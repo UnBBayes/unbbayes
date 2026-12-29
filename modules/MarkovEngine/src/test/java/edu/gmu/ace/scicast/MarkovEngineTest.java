@@ -32295,20 +32295,20 @@ public class MarkovEngineTest extends TestCase {
 		assertTrue(engine.getQuestionAssumptionGroups().toString() , found);
 		
 		
-		// check that marginals did not change
+		// Without the arc, E no longer depends on S, so D changes a little (0.43597 to 0.43931). The incremental compilation used to
+		// keep the old number, because the clique of D wasn't near the arc. The right one is that of a full compile (issue #37).
+		ProbabilisticNetwork full = new JunctionTreeAlgorithm().cloneProbabilisticNetwork(engine.getProbabilisticNetwork());
+		new JunctionTreeAlgorithm(full).run();
 		newProbs = engine.getProbLists(null, null, null);
 		assertEquals("Prev=" + probLists + " ; New=" + newProbs, probLists.size(), newProbs.size());
-		for (Entry<Long, List<Float>> entry : probLists.entrySet()) {	// key in entry is question ID, value in entry is the prob
-			// check number of states for current question
-			assertEquals("old="+ entry + "; new=" + newProbs.get(entry.getKey()), entry.getValue().size(), newProbs.get(entry.getKey()).size());
-			// check values
+		for (Entry<Long, List<Float>> entry : newProbs.entrySet()) {	// key in entry is question ID, value in entry is the prob
+			ProbabilisticNode expected = (ProbabilisticNode) full.getNode(entry.getKey().toString());
+			assertEquals(entry.toString(), expected.getStatesSize(), entry.getValue().size());
 			for (int i = 0; i < entry.getValue().size(); i++) {
-				assertEquals("old="+ entry + "; new=" + newProbs.get(entry.getKey()), 	// message to show in case of failure
-						entry.getValue().get(i), newProbs.get(entry.getKey()).get(i), 	// pair to compare
-						0.00001															// error margin
-					);
+				assertEquals(entry.toString(), expected.getMarginalAt(i), entry.getValue().get(i), 0.00001);
 			}
 		}
+		assertEquals("D without the arc", 0.43931, newProbs.get(Long.valueOf(Character.getNumericValue('D'))).get(0), 0.00001);
 		
 		// make sure the cliques still follows a tree structure
 		if (engine.getProbabilisticNetwork().getJunctionTree() instanceof JunctionTree) {

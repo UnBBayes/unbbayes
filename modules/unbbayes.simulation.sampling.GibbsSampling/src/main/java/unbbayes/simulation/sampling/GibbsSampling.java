@@ -1,6 +1,5 @@
 package unbbayes.simulation.sampling;
 
-import java.awt.GraphicsEnvironment;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -11,9 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 
-import javax.swing.JOptionPane;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -87,11 +84,12 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 
 	/** Sums of the sampled Markov-blanket distributions of the one-chain sampler. */
 	protected Map<Node, Float[]> marginalMap;
+	/** The sums behind {@link #marginalMap}. A <code>float</code> rounded each addend when there were millions of samples (#4317). */
+	private Map<Node, double[]> marginalSums;
 
 	/** Load resource file from util */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.util.resources.UtilResources.class.getName());
-	private INetworkMediator mediator;
 
 	/** Listeners notified by {@link #run()}, {@link #reset()} and {@link #propagate()} (issue #326). */
 	private final List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
@@ -111,7 +109,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	/** The chains of the last run; null after a one-chain run. */
 	private GibbsChains lastChains;
 
-	/** Whether the editor shows a warning after an unreliable run (when it has a mediator). */
+	/** Whether the editor shows a warning after an unreliable run; its option panel does that. */
 	private boolean warningShown = true;
 
 	/** Cached queue indexes of the one-chain sampler, rebuilt for every run. */
@@ -162,6 +160,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		this.sampleSize = nTrials;
 		this.lastChains = null;
 		this.marginalMap = new HashMap<Node, Float[]>();
+		this.marginalSums = new HashMap<Node, double[]>();
 		Float[] marginal;
 		for (Node node : pn.getNodes()) {
 			marginal = new Float[node.getStatesSize()];
@@ -169,6 +168,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				marginal[i] = 0.0f;
 			}
 			marginalMap.put(node, marginal);
+			marginalSums.put(node, new double[marginal.length]);
 		}
 		this.indexCache = null;
 		this.parentsCache = null;
@@ -273,13 +273,14 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			TreeVariable node = (TreeVariable)samplingNodeOrderQueue.get(i);
 			if (!isObserved(node)) {
 				marginal = new float[node.getStatesSize()];
-				float sum = 0.0f;
+				double[] sums = marginalSums.get(node);
+				double sum = 0;
 				for (int j = 0; j < marginal.length; j++) {
 					// NOTE dividing by nTrials can also normalize, but it is not certain whether we really executed nTrials samples in an anytime inference
 					// because we may have had aborted execution, so it is unsafe to divide by nTrials
-					sum += marginalMap.get(node)[j];
+					sum += sums[j];
 				}
-				if (sum <= 0.0f) {
+				if (sum <= 0) {
 					// number of samples was not enough to fill this marginal. Fill with uniform by default
 					for (int j = 0; j < marginal.length; j++) {
 						marginal[j] = 1f/marginal.length;
@@ -287,7 +288,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				} else {
 					// just normalize
 					for (int j = 0; j < marginal.length; j++) {
-						marginal[j] = marginalMap.get(node)[j]/sum;
+						marginal[j] = (float) (sums[j] / sum);
 					}
 				}
 				node.initMarginalList();
@@ -385,9 +386,11 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 * @param pmf its distribution given its Markov blanket in the current state
 	 */
 	private void addToMarginals(Node node, double[] pmf) {
-		Float[] unweighted = marginalMap.get(node);
+		Float[] unweighted = marginalMap.get(node); // for subclasses
+		double[] sums = marginalSums.get(node);
 		for (int j = 0; j < pmf.length; j++) {
-			unweighted[j] += (float)pmf[j];
+			sums[j] += pmf[j];
+			unweighted[j] = (float) sums[j];
 		}
 	}
 
@@ -580,7 +583,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterRun(this);
 		}
-		showWarningIfUnreliable();
 	}
 
 	/**
@@ -596,21 +598,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			runChains(pn, sampleSize, getElapsedTimeMillis(), true, false);
 		} else {
 			startOneChain(pn, sampleSize, getElapsedTimeMillis());
-		}
-	}
-
-	/**
-	 * Shows {@link #getReliabilityWarning()} in a dialog over the network window, if the last run is not
-	 * reliable, the algorithm has a mediator (it runs in the editor) and there is a display.
-	 */
-	protected void showWarningIfUnreliable() {
-		if (!warningShown || mediator == null || GraphicsEnvironment.isHeadless()) {
-			return;
-		}
-		String warning = getReliabilityWarning();
-		if (warning != null) {
-			JOptionPane.showMessageDialog(mediator.getScreen(), warning,
-					resources().getString("gibbsUnreliableTitle"), JOptionPane.WARNING_MESSAGE);
 		}
 	}
 
@@ -849,7 +836,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
 		}
-		showWarningIfUnreliable();
 	}
 
 	/*
@@ -878,22 +864,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 */
 	public List<IInferenceAlgorithmListener> getInferenceAlgorithmListeners() {
 		return new ArrayList<IInferenceAlgorithmListener>(inferenceAlgorithmListeners);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return mediator;
 	}
 
 }

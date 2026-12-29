@@ -21,8 +21,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.IconController;
@@ -31,7 +29,6 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.AssetNetwork;
 import unbbayes.prs.bn.AssetNode;
-import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.inference.extension.IAssetNetAlgorithm;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.ICompilationPanelBuilder;
@@ -135,13 +132,6 @@ public class AssetCompilationPanelBuilder implements ICompilationPanelBuilder {
 	 */
 	public void addAssetNetToTab(Graph assetNet, String name) {
 		
-		// init graphical requirements of network, because they are not usually initialized when called from non-GUI apps.
-		if (assetNet instanceof SingleEntityNetwork) {
-			SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) assetNet;
-			if (singleEntityNetwork.getHierarchicTree() == null) {
-				singleEntityNetwork.setHierarchicTree(new HierarchicTree(new DefaultTreeModel(new DefaultMutableTreeNode("root"))));
-			}
-		}
 		// init graphical requirements of nodes, because they are not usually initialized when called from non-GUI apps
 		for (Node node : assetNet.getNodes()) {
 			if (node instanceof AssetNode) {

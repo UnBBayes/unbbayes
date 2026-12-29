@@ -95,3 +95,78 @@ test('undo and redo of remove_edge, set_cpt, set_states and remove_node return a
     await page.keyboard.press('Delete');
   });
 });
+
+// What the server's way back leaves out (Inverses.java), the page puts back itself (#3742): the folder, colour, explanation
+// and finding. With the tables read, the page has a way back of its own; while they are being read again, only the server has one.
+for (const tables of ['read', 'being read again'] as const) {
+  test(`a deleted node comes back with its folder, colour, explanation and finding, its tables ${tables}`, async ({ page }) => {
+    let held = 0;
+    if (tables === 'being read again') {
+      await page.routeWebSocket(/\/ws\/networks\//, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((message) => {
+          if (JSON.parse(message.toString()).action === 'get_cpt') {
+            held++; // the read of the table never ends
+          } else {
+            server.send(message);
+          }
+        });
+      });
+    }
+    await openFile(page, 'asia.net');
+    const network = `/api/v1/networks/${encodeURIComponent(new URL(page.url()).searchParams.get('network')!)}`;
+    const described = async () => {
+      const { data } = await (await page.request.get(network)).json();
+      const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+      const nodes = data.nodes.map(({ name, color, explanation }: Record<string, unknown>) => ({ name, color, explanation })).sort(byName);
+      return JSON.stringify({ nodes, evidence: data.evidence, folder: data.hierarchy?.find((item: unknown) => typeof item === 'object') });
+    };
+    const run = async (action: string, args: object) => {
+      const response = await page.request.post(`${network}/actions/${action}`, { data: args });
+      expect(response.status(), await response.text()).toBe(200);
+    };
+    await run('set_explanation', { name: 'S', explanation: true, description: 'Smoking', phrases: [{ node: 'A', type: 'trigger', phrase: 'a trip' }] });
+    await run('set_hierarchy', { hierarchy: [{ folder: 'Travel', items: ['A'] }] });
+    await run('set_node_color', { name: 'S', color: '#ff0000' });
+    await run('set_node_color', { name: 'A', color: '#00ff00' });
+    await run('set_states', { name: 'S', states: ['smokes', 'does not'] });
+    await run('set_states', { name: 'A', states: ['went', 'stayed'] });
+    await run('set_evidence', { evidence: { S: 'smokes', A: { likelihood: [0.8, 0.2] } } });
+    await expect(page.getByLabel('Observe A = went').first()).toBeVisible();
+    await expect(page.getByText(/Likelihood of the evidence = /).first()).toBeVisible();
+    if (tables === 'being read again') {
+      await expect.poll(() => held).toBeGreaterThan(0);
+    }
+
+    const before = await described();
+    expect(before).toContain('"S":');
+    expect(before).toContain('Travel');
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    const redo = page.getByRole('button', { name: 'Redo', exact: true });
+    const card = (name: string) => page.getByTestId(`node-${name}`);
+    for (const names of [['S'], ['A'], ['A', 'B', 'D', 'E', 'L', 'S', 'T', 'X']]) {
+      // a card's own box, not its title, so that the canvas has the keys
+      await card(names[0]).click({ position: { x: 4, y: 4 } });
+      if (names.length > 1) {
+        await page.keyboard.press('ControlOrMeta+a');
+      }
+      await page.keyboard.press('Delete');
+      for (const step of ['deleted', 'undone', 'redone', 'undone again']) {
+        if (step.startsWith('undone')) {
+          await undo.click();
+        } else if (step === 'redone') {
+          await redo.click();
+        }
+        const back = step.startsWith('undone');
+        for (const name of names) {
+          await expect(card(name), `${names}: ${step}`).toHaveCount(back ? 1 : 0);
+        }
+        if (back) {
+          await expect.poll(described, { message: `${names}: ${step}` }).toBe(before);
+        } else {
+          await expect.poll(described).not.toBe(before);
+        }
+      }
+    }
+  });
+}

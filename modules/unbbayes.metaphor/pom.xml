@@ -149,6 +149,9 @@
 		     Learning's, #1503). A property, so set_versions.py, which moves every literal core version to the core's
 		     own SNAPSHOT, leaves the pin alone. -->
 		<unbbayes.core.release>4.53.0</unbbayes.core.release>
+		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
+		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
+		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
 	<build>
@@ -188,7 +191,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>${unbbayes.core.release}</version>
+				<version>${unbbayes.core.version}</version>
 			</dependency>
 			
 		<!-- TutorialPage, to check the medical metaphor's numbers in docs/tutorials/metaphor.md (#505, #443) -->
@@ -213,6 +216,8 @@
 			<id>release</id>
 			<properties>
 				<release.allowSnapshots>false</release.allowSnapshots>
+				<!-- a release is built on the released core only (see unbbayes.core.version above) -->
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 			</properties>
 			<build>
 				<plugins>

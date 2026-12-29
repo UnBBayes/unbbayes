@@ -19,6 +19,7 @@ import org.junit.rules.TemporaryFolder;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.controller.SENController;
+import unbbayes.controller.resources.ControllerResources;
 import unbbayes.gui.assistant.EditorWorkspace;
 import unbbayes.io.DneEvidenceTest;
 import unbbayes.io.DneIO;
@@ -28,6 +29,7 @@ import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.ResourceController;
 
 /** The window enters the evidence of a Netica file with the first <i>Compile</i> (#4119). The values are by hand, see {@link DneEvidenceTest}. */
 public class FileEvidenceInWindowTest {
@@ -116,6 +118,26 @@ public class FileEvidenceInWindowTest {
 				assertAnswer("Sick", which == 2 ? 4 / 13. : .1, which == 2 ? 9 / 13. : .9);
 			});
 		}
+	}
+
+	/** With an algorithm whose update changes the network the evidence waits, and the status line says so (#2989). */
+	@Test
+	public void theStatusLineSaysThatEvidenceWaits() throws Throwable {
+		String waits = ResourceController.newInstance().getBundle(ControllerResources.class.getName()).getString("fileEvidenceWaits");
+		open("evidence = positive;\n", "", () -> {
+			sen.setInferenceAlgorithm(new JunctionTreeAlgorithm() {
+				@Override
+				public boolean propagationChangesNetwork() {
+					return true;
+				}
+			});
+			compile();
+			assertAnswer("Sick", .1, .9);
+			assertEquals(waits, window.getStatus().getText());
+			sen.propagate();
+			assertFalse(window.getStatus().getText(), window.getStatus().getText().contains(waits));
+		});
+		assertEquals("[]", messages.toString());
 	}
 
 	@Test

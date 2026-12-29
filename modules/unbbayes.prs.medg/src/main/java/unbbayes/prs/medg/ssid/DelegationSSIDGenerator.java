@@ -12,6 +12,7 @@ import java.util.Map;
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
 
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.mebn.IMEBNMediator;
@@ -349,12 +350,7 @@ public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISS
 			
 			// extract controller from BN module
 			NetworkController controller = idModule.getController();
-			try {
-				algorithm.setMediator(controller);
-			} catch (Exception e) {
-				// algorithm should work without mediator, so let's ignore and try going on
-				e.printStackTrace();
-			}
+			JunctionTreeAlgorithmGUIListener.install(algorithm, () -> controller); // a junction tree updates the window
 			controller.setInferenceAlgorithm(algorithm);
 			
 			// Make sure the tree (JTree in the left side of compilation panel) is updated with the network changes, if there is any.

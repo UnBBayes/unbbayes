@@ -352,6 +352,23 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
+	/**
+	 * The unique index on (network_id, author, client_op_id) answers it: it reads the entries of this one network, and a network
+	 * has a limited number of ops.
+	 */
+	@Override
+	public List<OpRecord> findByIds(String networkId, java.util.Collection<String> clientOpIds) {
+		if (clientOpIds.isEmpty()) {
+			return List.of();
+		}
+		try {
+			return jdbc.query("SELECT * FROM op WHERE network_id = ? AND client_op_id = ANY (?) ORDER BY version", OP, networkId,
+					clientOpIds.toArray(new String[0]));
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
 	@Override
 	public long latestVersion(String networkId) {
 		try {

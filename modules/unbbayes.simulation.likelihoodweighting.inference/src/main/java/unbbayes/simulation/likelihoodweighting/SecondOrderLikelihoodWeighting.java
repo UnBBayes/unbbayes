@@ -17,7 +17,6 @@ import java.util.ResourceBundle;
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -53,7 +52,6 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 
 	private Graph network;
 	
-	private INetworkMediator mediator;
 	
 	private List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>(0);
 
@@ -277,20 +275,12 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		// calculate marginal from samples if not evidence; "not this state" and uncertain evidence leave states open (#4260)
 		if (!node.hasEvidence() || node.isNegativeFinding() || node.hasLikelihood()) {
 			
-			// the marginal to set
-			float[] marginal = new float[node.getStatesSize()]; 
-			
 			// extract the marginal from samples
 			ILikelihoodWeightingSampling lwSampling = getLikelihoodWeightingSampler();
 			byte[][] sampledMatrix = lwSampling.getSampledStatesMatrix();
 			float[] probEvdGivenPar = lwSampling.getFullStatesSetWeight();
 			int nodeIndex = lwSampling.getSamplingNodeOrderQueue().indexOf(node);
-			for (int i = 0; i < sampledMatrix.length; i++) {
-				// Get the corresponding state for this trial.
-				int state = sampledMatrix[i][nodeIndex];
-				// Add this trial associated probability for its corresponding state. 
-				marginal[state] += probEvdGivenPar[i];
-			}
+			float[] marginal = SampleWeights.addUp(sampledMatrix, nodeIndex, probEvdGivenPar, node.getStatesSize());
 			
 			// set the marginal after normalization
 			normalize(marginal);
@@ -394,22 +384,6 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		getInferenceAlgorithmListeners().remove(listener);
 	}
 
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return this.mediator;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
 
 	/**
 	 * @return the inferenceAlgorithmListeners

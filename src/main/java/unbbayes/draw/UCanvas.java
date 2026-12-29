@@ -6,6 +6,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -41,6 +42,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.Debug;
 
 /**
@@ -190,44 +192,61 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * 
 	 * @param n
 	 *            : node to look for
-	 * @return an instance of UShape representing the parameter n.
+	 * @return the shape of this very node; if it has none here, of a node with its name, because after a network is read or
+	 *         copied again the caller can still have the node of before; if there is none either, null
 	 */
 	public UShape getNodeUShape(Node n) {
+		UShape own = findNodeUShape(n, false);
+		return own != null ? own : findNodeUShape(n, true);
+	}
+
+	/** The search of {@link #getNodeUShape(Node)}: for the node itself, or for a node with its name. */
+	private UShape findNodeUShape(Node n, boolean byName) {
 		int size = this.getComponentCount();
 		for (int i = 0; i < size; i++) {
-			UShape shapeResult = null;
 			UShape shape = (UShape) this.getComponent(i);
 			if (shape == null) {
 				continue;
 			}
-
-			shapeResult = getNodeUShape(shape, n);
-			if (shapeResult != null)
-				return shapeResult;
-
-			if (shape.getNode() != null
-					&& (shape.getNode() == n || shape.getNode().equals(n)))
+			UShape inside = findNodeUShape(shape, n, byName);
+			if (inside != null) {
+				return inside;
+			}
+			if (isShapeOf(shape, n, byName)) {
 				return shape;
+			}
 		}
-
 		return null;
 	}
 
+	/**
+	 * The same as {@link #getNodeUShape(Node)}, among the shapes inside another one.
+	 * @param parent the shape to look into, or null
+	 * @param n the node to look for
+	 * @return its shape, or null
+	 */
 	public UShape getNodeUShape(UShape parent, Node n) {
-		if (parent == null)
-			return null;
+		UShape own = findNodeUShape(parent, n, false);
+		return own != null ? own : findNodeUShape(parent, n, true);
+	}
 
+	private static UShape findNodeUShape(UShape parent, Node n, boolean byName) {
+		if (parent == null) {
+			return null;
+		}
 		int size = parent.getComponentCount();
 		for (int i = 0; i < size; i++) {
 			UShape shape = (UShape) parent.getComponent(i);
-
-			if (shape != null)
-				if (shape.getNode() != null
-						&& (shape.getNode() == n || shape.getNode().equals(n)))
-					return shape;
+			if (shape != null && isShapeOf(shape, n, byName)) {
+				return shape;
+			}
 		}
-
 		return null;
+	}
+
+	private static boolean isShapeOf(UShape shape, Node n, boolean byName) {
+		Node own = shape.getNode();
+		return own != null && (own == n || (byName && SameName.same(own, n)));
 	}
 
 	/**
@@ -684,6 +703,164 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	/** @return whether the arcs of the selected nodes are shown, see {@link #setSelectedArcsShown(boolean)} */
 	public boolean isSelectedArcsShown() {
 		return selectedArcsShown;
+	}
+
+	/** Whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)}. */
+	private boolean namesPreferred = false;
+
+	/**
+	 * Shows the nodes' full or short names as the user chose in {@link NamesPreference} (#2985), instead of their labels.
+	 * Off unless a window switches it on.
+	 *
+	 * @param preferred whether to follow the choice
+	 */
+	public void setNamesPreferred(boolean preferred) {
+		this.namesPreferred = preferred;
+		fitBoxesToNames();
+		repaint();
+	}
+
+	/** The sizes that the user gave to nodes here, which their boxes keep; see {@link #fitBoxesToNames()}. */
+	private final Map<Node, Dimension> sizesOfUser = new java.util.IdentityHashMap<Node, Dimension>();
+
+	void keepSize(Node node, int width, int height) {
+		if (namesPreferred) {
+			sizesOfUser.put(node, new Dimension(width, height));
+		}
+	}
+
+	/**
+	 * Draws the box of each node large enough for its name, on the screen only: the nodes and the files keep their positions and
+	 * sizes (#2985). A node whose larger box would touch another keeps its old size, and so does one whose size the user chose here.
+	 * Does nothing where the names don't follow the user's choice ({@link #setNamesPreferred(boolean)}).
+	 */
+	public void fitBoxesToNames() {
+		if (!namesPreferred) {
+			return;
+		}
+		List<UShape> shapes = new ArrayList<UShape>();
+		List<Rectangle> places = new ArrayList<Rectangle>();
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getNode() != null) {
+				shapes.add((UShape) each);
+				places.add(((UShape) each).getOwnBounds());
+			}
+		}
+		// first a narrow box for each, so that neighbours both get one; then one line for those that still have the room
+		for (boolean narrow : new boolean[] {true, false}) {
+			for (int i = 0; i < shapes.size(); i++) {
+				UShape shape = shapes.get(i);
+				Rectangle own = shape.getOwnBounds();
+				Rectangle wanted = shape.getBoundsForName(narrow);
+				if (!wanted.equals(own) && !own.getSize().equals(sizesOfUser.get(shape.getNode())) && isFree(wanted, places, i)) {
+					places.set(i, wanted);
+				}
+			}
+		}
+		for (int i = 0; i < shapes.size(); i++) {
+			shapes.get(i).drawAt(places.get(i));
+			shapes.get(i).updateNameTip();
+		}
+		repaint();
+	}
+
+	private static boolean isFree(Rectangle wanted, List<Rectangle> places, int except) {
+		for (int i = 0; i < places.size(); i++) {
+			if (i != except && wanted.intersects(places.get(i))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)} */
+	public boolean isNamesPreferred() {
+		return namesPreferred;
+	}
+
+	/** Whether only the node under the mouse shows its handles, see {@link #setHandlesUnderMouseOnly(boolean)}. */
+	private boolean handlesUnderMouseOnly = false;
+
+	/** The node that the mouse is over, where only that one shows its handles. */
+	private Node nodeUnderMouse;
+
+	/** Whether a handle is being dragged: its node keeps its handles wherever the mouse goes. */
+	private boolean draggingHandle = false;
+
+	/**
+	 * Shows the handles of a selected node only while the mouse is over the node or one of them, and while its size is dragged, so
+	 * that they don't cover the heads of its arrows; and none on a selected arc, where they do nothing (#2985). Off unless a window
+	 * switches it on.
+	 *
+	 * @param only whether to do so
+	 */
+	public void setHandlesUnderMouseOnly(boolean only) {
+		this.handlesUnderMouseOnly = only;
+	}
+
+	/** @return whether only the node under the mouse shows its handles, see {@link #setHandlesUnderMouseOnly(boolean)} */
+	public boolean isHandlesUnderMouseOnly() {
+		return handlesUnderMouseOnly;
+	}
+
+	/** @return whether this shape shows its handles when it is selected */
+	boolean isShowingHandles(UShape shape) {
+		return !handlesUnderMouseOnly || shape.getNode() != null && shape.getNode() == nodeUnderMouse;
+	}
+
+	/**
+	 * Notes which node the mouse is over. A press counts too: a tap on a touch screen has no movement before it.
+	 *
+	 * @param shape the shape that got the event, a node's or one inside it; null for the canvas itself
+	 * @param e     the event, relative to the shape
+	 */
+	void mouseSeen(UShape shape, MouseEvent e) {
+		if (!handlesUnderMouseOnly) {
+			return;
+		}
+		if (shape instanceof UShapeSizeBtn && e.getID() == MouseEvent.MOUSE_PRESSED) {
+			draggingHandle = true;
+		} else if (e.getID() == MouseEvent.MOUSE_RELEASED && draggingHandle) {
+			draggingHandle = false;
+			// the handle has moved, so only the place on the screen says where the mouse is
+			Point at = e.getLocationOnScreen();
+			SwingUtilities.convertPointFromScreen(at, this);
+			if (getVisibleRect().contains(at)) {
+				return; // the next event says over which node
+			}
+			shape = null; // beyond the edge, no next event comes
+		}
+		if (draggingHandle) {
+			return;
+		}
+		Node over = null;
+		if (shape != null) {
+			// its whole rectangle, where the handles are too: going from the node to a handle isn't leaving it
+			UShape whole = shape;
+			int x = e.getX();
+			int y = e.getY();
+			while (whole.getParent() instanceof UShape) {
+				x += whole.getX();
+				y += whole.getY();
+				whole = (UShape) whole.getParent();
+			}
+			if (x >= 0 && y >= 0 && x < whole.getWidth() && y < whole.getHeight()) {
+				over = whole.getNode();
+			}
+		}
+		if (over != nodeUnderMouse) {
+			nodeUnderMouse = over;
+			for (Component each : getComponents()) {
+				if (each instanceof UShape && ((UShape) each).getNode() != null && ((UShape) each).isSelectedState()) {
+					((UShape) each).moveResizeBtn();
+				}
+			}
+		}
+	}
+
+	/** @return how large a pixel of the screen is on the canvas as it is painted now */
+	double getScreenPixel() {
+		return 1 / paintScale;
 	}
 
 	/** @return whether to paint the arcs of the selected nodes in the accent colour now */
@@ -2010,16 +2187,60 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		JViewport viewport = getScrollViewport();
 		if (content == null) {
 			applyZoom(1.0, null);
+			JScrollPane empty = paneWithBarsAsNeeded();
+			if (empty != null) {
+				coverOnly(new Rectangle(), empty);
+			}
 			return;
 		}
 		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
+		JScrollPane pane = paneWithBarsAsNeeded();
+		if (pane != null) { // none will show, so their room counts too
+			Insets border = pane.getInsets();
+			extent = new Dimension(pane.getWidth() - border.left - border.right, pane.getHeight() - border.top - border.bottom);
+		}
 		applyZoom(Math.min(largest, CanvasZoom.fitZoom(content, extent)), null);
+		if (pane != null) {
+			coverOnly(content, pane);
+			extent = viewport.getExtentSize();
+		}
 		if (viewport != null) {
 			Point origin = canvasOriginInView(viewport);
 			Point wanted = new Point((int) Math.round(content.getCenterX() * zoom) - extent.width / 2 + origin.x,
 					(int) Math.round(content.getCenterY() * zoom) - extent.height / 2 + origin.y);
 			viewport.setViewPosition(CanvasZoom.clampViewPosition(wanted, viewport.getViewSize(), extent));
 		}
+	}
+
+	/** Whether fitting leaves no scroll bars, see {@link #setFitWithoutScrollBars(boolean)}. */
+	private boolean fitWithoutScrollBars = false;
+
+	/**
+	 * Lets {@link #zoomToFit()} make the canvas as small as the network, so that a scroll pane with bars only as needed shows
+	 * none (#2985). Off unless a window switches it on.
+	 *
+	 * @param without whether to do so
+	 */
+	public void setFitWithoutScrollBars(boolean without) {
+		this.fitWithoutScrollBars = without;
+	}
+
+	/** @return the scroll pane around this canvas if fitting has to leave it without scroll bars, else null */
+	private JScrollPane paneWithBarsAsNeeded() {
+		if (!fitWithoutScrollBars) {
+			return null;
+		}
+		JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+		return pane != null && pane.getViewport() == getScrollViewport() ? pane : null;
+	}
+
+	/** Forgets the room the canvas had for an earlier zoom or a larger window, so that it needs no scroll bars for it. */
+	private void coverOnly(Rectangle content, JScrollPane pane) {
+		Dimension network = new Dimension(content.x + content.width, content.y + content.height);
+		setModelPreferredSize(network, network);
+		setSize(toViewSize(network));
+		revalidate();
+		pane.validate();
 	}
 
 	/**
@@ -2209,6 +2430,14 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		popup.show(this, (int) Math.round((x + offset.x) * zoom), (int) Math.round((y + offset.y) * zoom));
 	}
 
+	/**
+	 * Space was pressed and let go on the canvas, which has the focus, and it didn't move the canvas in between. The key itself never arrives
+	 * here while the pointer is over the canvas. Does nothing; a canvas with something to choose can use it.
+	 */
+	protected void spaceTapped() {
+		// nothing to choose
+	}
+
 	/** Pan gestures first, then the event in model coordinates. */
 	@Override
 	protected void processMouseEvent(MouseEvent e) {
@@ -2218,6 +2447,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 		MouseEvent model = toModelEvent(this, e);
 		super.processMouseEvent(model);
+		mouseSeen(null, model);
 		if (model != e && model.isConsumed()) {
 			e.consume();
 		}
@@ -2232,6 +2462,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 		MouseEvent model = toModelEvent(this, e);
 		super.processMouseMotionEvent(model);
+		mouseSeen(null, model);
 		if (model != e && model.isConsumed()) {
 			e.consume();
 		}

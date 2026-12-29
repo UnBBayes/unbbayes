@@ -155,6 +155,12 @@ function restoreOps(before: NetworkDoc, after: NetworkDoc, staled: string[]): Op
     }
     ops.push({ action: 'set_cpt', args: { node: node.name, rows: node.table.rows } });
   }
+  return [...ops, ...findingsBack(before, after)];
+}
+
+/** The ops that set back every finding that differs between {@code before} and {@code after}. */
+function findingsBack(before: NetworkDoc, after: NetworkDoc): Op[] {
+  const ops: Op[] = [];
   const set: Record<string, Finding> = {};
   const clear: string[] = [];
   for (const node of before.nodes) {
@@ -178,6 +184,24 @@ function restoreOps(before: NetworkDoc, after: NetworkDoc, staled: string[]): Op
     ops.push({ action: 'set_evidence', args: { evidence: set } });
   }
   return ops;
+}
+
+/**
+ * The ops that put back what the server's way back of {@code op} leaves out (Inverses.java): the explanation, folder and
+ * colour of the nodes that {@code op} removes, and the findings that went with the edit. To send after that way back, when
+ * the nodes are there again.
+ */
+export function leftOut(before: NetworkDoc, after: NetworkDoc, op: Op): Op[] {
+  const calls = op.action === 'batch' && Array.isArray(op.args.actions) ? (op.args.actions as Op[]) : [op];
+  const names = new Set(calls.filter((c) => c?.action === 'remove_node').map((c) => c.args?.name));
+  const removed = before.nodes.filter((n) => names.has(n.name));
+  return [
+    // before the folders, because only plain nodes are in them (#969)
+    ...removed.filter((n) => n.explanation).map((n) => ({ action: 'set_explanation', args: explanationArgs(n) })),
+    ...(removed.some((n) => folderOf(before.hierarchy, n.name)?.length) ? [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy } }] : []),
+    ...removed.filter((n) => n.color).map((n) => ({ action: 'set_node_color', args: { name: n.name, color: n.color } })),
+    ...findingsBack(before, after),
+  ];
 }
 
 /** The op that takes {@code op} back, run right after it; null if this editor can't. */

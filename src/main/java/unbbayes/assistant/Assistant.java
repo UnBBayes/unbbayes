@@ -413,10 +413,16 @@ public class Assistant {
 			return id;
 		}
 
-		/** The evidence in the window after this step: node name to state. */
+		/** The evidence in the window after this step: node name to state, or to an object as in {@link unbbayes.actions.Finding}. */
 		public JSONObject getEvidence() {
 			JSONObject ret = data.optJSONObject("evidence");
 			return ret == null ? new JSONObject() : ret;
+		}
+
+		/** @return the unit of a number with evidence, as it was in this step; null if it had none (#3775) */
+		public String getUnit(String node) {
+			JSONObject units = data.optJSONObject("units");
+			return units == null ? null : units.optString(node, null);
 		}
 
 		/** The nodes whose evidence this step removed. */
@@ -945,15 +951,25 @@ public class Assistant {
 			if (!read && !editTools.contains(action.getName())) {
 				continue;
 			}
-			String description = action.getDescription() + (read ? ""
+			boolean table = "set_cpt".equals(action.getName()) || "suggest_cpt".equals(action.getName());
+			String description = action.getDescription()
+					+ (table ? " In this program, a node with parents takes 'rows' only: rows without names are refused." : "")
+					+ (read ? ""
 					: askFirst ? " (Proposed to the user, who applies or rejects it.)"
 							: " (Runs at once; the user can undo it.)");
-			ret.put(function(action.getName(), description, action.getInputSchema()));
+			JSONObject schema = action.getInputSchema();
+			if (table) {
+				schema = new JSONObject(schema.toString()); // the same as in the workspace's session (#4387)
+				schema.getJSONObject("properties").getJSONObject("probabilities").put("description",
+						"Only for a node without parents: one number per state. For a node with parents, give 'rows'");
+			}
+			ret.put(function(action.getName(), description, schema));
 		}
 		ret.put(function(Workspace.SHOW, SHOW_DESCRIPTION, new JSONObject().put("type", "object")
 				.put("properties", new JSONObject()
 						.put("evidence", new JSONObject().put("type", "object").put("description",
-								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}. For a number, "
+								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}, or to {\"not\": \"yes\"} for a state "
+										+ "that is ruled out. For a number, "
 										+ "{\"value\": 85} or {\"range\": [80, 92]}, with null for an end that is open"))
 						.put("clear", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
 								.put("description", "Nodes whose evidence to remove first"))

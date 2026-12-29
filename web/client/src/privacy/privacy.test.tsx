@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider } from '../account/AccountProvider';
 import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
-import { SignInDialog } from '../account/SignInDialog';
+import type { Account } from '../account/account';
+import { SignInDialog, type DialogReason } from '../account/SignInDialog';
 import { NARROW } from '../shell/MoreMenu';
 import { TopBar } from '../shell/Shell';
 import { PrivacyProvider } from './PrivacyProvider';
@@ -136,6 +137,27 @@ describe('with a privacy notice', () => {
     expect(document.body.textContent).toContain(line);
     const link = screen.getByRole('link', { name: new RegExp(`^${messages.privacy.terms}`) });
     expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/terms?lang=pt', '_blank']);
+  });
+
+  it.each([
+    ['en', 'To make an account, you must be at least 17.'],
+    ['pt', 'Para criar uma conta, é preciso ter pelo menos 17 anos.'],
+  ] as const)('the sign-in dialog says the minimum age above the buttons, only on the public copy and to whoever is not signed in (#3892, %s)', (locale, line) => {
+    const messages = messagesFor(locale);
+    const guest: Account = { signedIn: false, providers: [{ id: 'google', name: 'Google' }] };
+    const dialog = (account: Account, termsOfUse: string | null, reason: DialogReason = { kind: 'start' }) => {
+      cleanup();
+      render(<SignInDialog messages={messages} account={account} reason={reason} refresh={async () => null} termsOfUse={termsOfUse} onClose={() => undefined} />);
+      return screen.getByRole('dialog');
+    };
+    const shown = dialog(guest, `/terms?lang=${locale}`);
+    const text = within(shown).getByText(line);
+    expect(text.compareDocumentPosition(within(shown).getByRole('button', { name: /Google/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(shown.getAttribute('aria-describedby')!.split(' ')).toContain(text.id);
+    expect(dialog(guest, 'https://uni.example/terms').textContent).not.toContain('17');
+    expect(dialog(guest, null).textContent).not.toContain('17');
+    const ana: Account = { ...guest, signedIn: true, identities: [{ provider: 'google', linkedAt: '2026-12-20T10:00:00Z' }] };
+    expect(dialog(ana, '/terms', { kind: 'again' }).textContent).not.toContain('17');
   });
 
   it('/account links it at the top (#3830)', async () => {

@@ -11,6 +11,13 @@
 #       macOS JDK with Contents/Home/jmods); it defaults to the JDK that runs this script. jpackage
 #       builds only for the platform it runs on, so each platform is built on its own runner (#1783).
 #
+#   tools/release/desktop/package.sh disk-image <macos platform> <app folder>
+#       target/desktop-release/unbbayes-<version>-<platform>.dmg from the UnBBayes.app that app-image left in <app folder>
+#       (#3903, design: docs/design/mac-disk-image.md): a double click opens a window with the app, an arrow and the
+#       Applications folder. jpackage arranges that window by driving the Finder, which opens windows for some seconds, so
+#       this runs on GitHub's runners only and is refused elsewhere. It goes on without a word when the Finder step fails, and
+#       then the link to Applications is missing: always run disk_image.py check on the result.
+#
 #   tools/release/desktop/package.sh archive <folder>
 #       zips <folder> into <folder>.zip (zip, or 7z where zip is missing, as on the Windows runners); app-image
 #       uses it for its output, and test_package.py checks both ways.
@@ -162,10 +169,47 @@ archive() {
 	fi
 }
 
+# Sets JAVA_HOME and PATH to the pinned JDK for platform $1 (its row in jdks.txt), fetched into the folder $2, and jdk to its
+# folder. fetch-jdk.sh checks its SHA-256; a JDK from the PATH is never used.
+use_pinned_jdk() {
+	row=$(jdk_row "$1")
+	# shellcheck disable=SC2086
+	jdk=$(JDKS_FILE="$JDKS" "$ROOT/tools/release/mcp/fetch-jdk.sh" $row "$2") || die "could not fetch the pinned JDK for $1"
+	case "$jdk" in
+	"$2"/*) ;;
+	*) die "fetch-jdk.sh printed $jdk, outside $2" ;;
+	esac
+	JAVA_HOME=$jdk
+	[ -d "$jdk/Contents/Home" ] && JAVA_HOME=$jdk/Contents/Home
+	export JAVA_HOME
+	PATH="$JAVA_HOME/bin:$PATH"
+	export PATH
+}
+
+make_disk_image() {
+	[ $# -eq 2 ] || die "usage: package.sh disk-image <macos platform> <app folder>"
+	case "$1" in macos-*) ;; *) die "disk-image: only for macos-aarch64 and macos-x64, not $1" ;; esac
+	[ -d "$2/UnBBayes.app" ] || die "disk-image: no UnBBayes.app in $2: run package.sh app-image $1 first"
+	[ "${GITHUB_ACTIONS:-}" = true ] ||
+		die "disk-image: jpackage would open Finder windows on this Mac: build it on GitHub's runners (desktop-packages.yml)"
+	work="$OUT/work-dmg-$1"
+	rm -rf "$work"
+	mkdir -p "$work/jdk" "$work/dmg"
+	use_pinned_jdk "$1" "$work/jdk"
+	ver=$(version)
+	dmg="$OUT/unbbayes-$ver-$1.dmg"
+	# --resource-dir: the picture of the window and the icon of the disk image, which jpackage finds by the app's name
+	"$(tool jpackage)" --type dmg --name UnBBayes --app-version "$(app_version "$ver")" --vendor UnBBayes \
+		--app-image "$2/UnBBayes.app" --resource-dir "$HERE/icons/mac-window" --dest "$work/dmg" --verbose
+	mv "$work/dmg"/UnBBayes-*.dmg "$dmg"
+	rm -rf "$work"
+	echo "package.sh: wrote $dmg ($(wc -c < "$dmg" | awk '{ printf "%.1f MiB", $1 / 1048576 }'))"
+}
+
 make_image() {
 	[ $# -ge 1 ] || die "usage: package.sh app-image <platform> [<target JDK>]"
 	platform=$1
-	row=$(jdk_row "$platform")
+	jdk_row "$platform" >/dev/null
 	work="$OUT/work-$platform"
 	if [ "${ALLOW_UNPINNED_JDK:-0}" = 1 ]; then
 		# local try: the JDK of JAVA_HOME or the PATH, or the one given; only its version is checked
@@ -176,17 +220,7 @@ make_image() {
 		# release build: the pinned archive, its SHA-256 checked by fetch-jdk.sh, never a JDK from the PATH
 		rm -rf "$work"
 		mkdir -p "$work/jdk"
-		# shellcheck disable=SC2086
-		jdk=$(JDKS_FILE="$JDKS" "$ROOT/tools/release/mcp/fetch-jdk.sh" $row "$work/jdk") || die "could not fetch the pinned JDK for $platform"
-		case "$jdk" in
-		"$work"/*) ;;
-		*) die "fetch-jdk.sh printed $jdk, outside $work" ;;
-		esac
-		JAVA_HOME=$jdk
-		[ -d "$jdk/Contents/Home" ] && JAVA_HOME=$jdk/Contents/Home
-		export JAVA_HOME
-		PATH="$JAVA_HOME/bin:$PATH"
-		export PATH
+		use_pinned_jdk "$platform" "$work/jdk"
 	fi
 	jlink=$(tool jlink)
 	jpackage=$(tool jpackage)
@@ -258,6 +292,7 @@ make_image() {
 
 case "${1:-}" in
 app-image) shift; mkdir -p "$OUT"; make_image "$@" ;;
+disk-image) shift; mkdir -p "$OUT"; make_disk_image "$@" ;;
 archive) shift; [ $# -eq 1 ] || die "usage: package.sh archive <folder>"; archive "$1" ;;
 check-jdk)
 	jlink=$(tool jlink)
@@ -267,5 +302,5 @@ check-jdk)
 	echo "$java_version"
 	echo "$java_version" | grep -q '"21' || die "Java 21 needed"
 	;;
-*) die "usage: package.sh app-image <platform> [<target JDK>] | archive <folder> | check-jdk" ;;
+*) die "usage: package.sh app-image <platform> [<target JDK>] | disk-image <macos platform> <app folder> | archive <folder> | check-jdk" ;;
 esac

@@ -9,6 +9,19 @@
   font-size: 0.875rem;
 }
 
+/* six tabs are wider than the panel: they take a second line, and the button that closes it stays in the corner (#3745) */
+.analysis-panel > .evidence-tabs {
+  position: relative;
+  flex-wrap: wrap;
+  padding-right: 50px;
+}
+
+.analysis-panel > .evidence-tabs > .panel-close {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+}
+
 .analysis-body {
   flex: 1;
   overflow-y: auto;
@@ -83,14 +96,6 @@
 .analysis-paths {
   color: var(--ub-muted);
   font-size: 12px;
-}
-
-.analysis-change.up {
-  color: var(--ub-evidence);
-}
-
-.analysis-change.down {
-  color: var(--ub-warning);
 }
 
 .analysis-node {

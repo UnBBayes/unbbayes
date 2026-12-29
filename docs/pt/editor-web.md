@@ -16,8 +16,10 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Novidades da 1.3.0
 
-Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120), menos os dois últimos.
+Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
+- **Arquivos do Netica:** a evidência salva no arquivo conta nas respostas, e a página mostra os avisos da leitura do arquivo, por exemplo
+  que um nó não tem tabela de probabilidades. Até a 1.2.0, ela abria esses arquivos sem dizer nada (#4185).
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
   decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
   Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
@@ -26,7 +28,15 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
   Se você usou esses números da 1.2.0 ou de uma versão anterior, abra a rede de novo e confira.
 - **Você pode descartar uma opção de uma decisão** (#3675), e as outras continuam em aberto.
 - **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
+- **Mostre uma rede a uma turma** (#3888): o dono pode deixar os outros só assistirem e, depois, trabalharem na mesma rede.
+  [Com uma turma](#com-uma-turma) tem os passos.
+- **Ver a galeria** (#4042), na página inicial, está sempre lá, também quando você já tem redes suas. **De uma URL…**, abaixo dos cartões, abre um arquivo de qualquer endereço.
+- **No celular, a rede vem primeiro** (#3658): o painel de evidências começa fechado. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel.
+- **No celular ou no tablet, escolher um nó não esconde mais a rede** (#3745): [um painel por vez](#no-celular-ou-no-tablet) abre embaixo da rede ou ao lado dela.
+- **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
+- **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
+  [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
 
 ## Novidades da 1.2.0
 
@@ -55,7 +65,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 
 ### Limites conhecidos da 1.2.0
 
-A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige, menos os dois últimos.
+A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige.
 
 - **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
 - **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
@@ -147,9 +157,14 @@ rede, 1000 por padrão).
 
 - **Nova rede** começa uma rede vazia.
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
-  ou um arquivo XMLBIF `.xml`.
-- **Da galeria ou de uma URL…** abre um de 11 modelos clássicos, com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o
-  seu navegador, nunca o servidor. O menu **Arquivo** do editor também tem essa opção.
+  ou um arquivo XMLBIF `.xml`. Se um arquivo do Netica foi salvo com evidência, ela é inserida e conta nas respostas. Uma
+  mensagem diz quais são os nós, e **Limpar evidências** a retira.
+
+  ![A mensagem depois de abrir um arquivo do Netica com evidência](../assets/user-guide/web-pt/netica-evidence.png)
+
+- **Ver a galeria** mostra redes prontas: um clique abre uma cópia só sua. Abaixo delas, **Da galeria ou de uma URL…** abre um de 11 modelos clássicos,
+  com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o seu navegador, nunca o servidor. **De uma URL…**, abaixo dos
+  cartões, e o menu **Arquivo** do editor abrem a mesma janela. Até a 1.2.0, o próprio cartão se chama **Da galeria ou de uma URL…**.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
   que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você
@@ -183,7 +198,11 @@ rede, 1000 por padrão).
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
-- **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
+  O navegador lembra se o painel de evidências estava aberto. No celular ele sempre começa fechado, para você ver primeiro a
+  rede toda, e o que você faz ali não muda o que encontra em uma tela larga.
+- **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop. As barras têm uma
+  cor só, com o estado mais provável em azul. Verde quer dizer apenas que você observou algo, e a evidência
+  incerta tem contorno verde tracejado e *≈ evidência suave*. (Até a versão 1.2.0, as barras vão do azul ao verde.)
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
 
@@ -195,13 +214,42 @@ Para construir uma rede, escolha uma ferramenta de nó e clique no canvas, ou cl
 canvas. Arraste da parte de baixo de um nó até o topo de outro para adicionar um arco. Selecione um nó ou
 um arco e pressione Delete para removê-lo. **Organizar automaticamente** (L) arruma a rede.
 
+Arraste um nó para movê-lo. As teclas de seta também movem os nós selecionados, em passos pequenos, ou maiores com Shift.
+Vários toques seguidos são um só passo para **Desfazer**.
+
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
+
+Uma rede grande pode levar alguns minutos para abrir em uma conexão lenta. O que outras pessoas mudam enquanto isso já aparece quando ela abre.
 
 Em uma rede muito grande, uma edição pode ser grande demais para desfazer de uma vez. Antes de remover ou recortar
 tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
 tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
 faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
+
+Se o servidor recusar uma edição, só ela se perde: **Desfazer** ainda desfaz as anteriores.
+
+### No celular ou no tablet
+
+Em uma janela com menos de 960 pixels de largura, o painel de evidências, a análise e o painel do nó escolhido aparecem um por vez, para a
+rede manter o seu espaço: ao lado dela, ou embaixo dela em uma janela com menos de 600 pixels.
+
+- **Escolha um nó** pelo nome no canvas, no painel de evidências ou com **Buscar**: o painel dele abre, e o nó continua à vista.
+  No canvas, aproxime com dois dedos até conseguir ler os nomes antes de tocar em um.
+- **O último painel que você abriu fica à vista.** Os outros esperam: **Fechar**, ou um toque no canvas vazio, traz de volta o painel de evidências como você o
+  deixou, com a mesma aba, o mesmo lugar na lista e o que você digitou.
+- **Os botões da barra de ferramentas** trazem um painel de volta ou ocultam o que está à vista.
+
+### Quando uma alteração ainda não foi salva
+
+Cada alteração é salva no servidor na hora, e a barra de status diz **Conectado**. Se isso demora mais de 2 segundos, ela diz
+**Salvando alterações…**, ou **Conectando… alterações ainda não salvas** enquanto não há conexão. Até lá, ninguém mais vê a alteração.
+
+- **Você pode recarregar a página ou sair dela.** As alterações que ainda não foram salvas ficam neste navegador e são feitas quando você abre a rede
+  aqui de novo. Se uma delas esperou mais de 2 segundos, o navegador pergunta antes se você quer sair.
+- **Uma alteração só é feita se aquilo que ela muda continua como estava.** Caso contrário, uma lista diz quais alterações não puderam ser feitas e por quê.
+- **De quem são as alterações:** as que você fez com a conta aberta esperam pela sua conta. As que foram feitas sem conta esperam por este navegador.
+- **Depois de 30 dias** elas são apagadas. Se o navegador não consegue guardar nada, ele pergunta antes de você sair, porque as alterações se perderiam.
 
 ## Evidências
 
@@ -253,6 +301,7 @@ outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que esco
 
 Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 Depois de observar uma das opções, as outras mostram **–**: nada é calculado para uma opção que não foi escolhida.
+A opção que você escolheu fica então marcada como observada, como um estado de qualquer outro nó. Ela não é mais marcada como a melhor, porque nada mais é comparado.
 Opções que mostram **?** ainda não têm número, porque parte das evidências depende de outra decisão ainda em aberto. A barra
 de status diz o que fazer.
 
@@ -326,6 +375,7 @@ Os nós de que um resultado trata ficam destacados no canvas.
 Esta parte trata dos servidores em que é possível entrar em uma conta: a barra superior tem o botão **Entrar** na ponta direita. O caminho passo a passo está no
 [passo 11 do tutorial](tutorial-web.md#11-entre-na-sua-conta-e-compartilhe-a-rede). Um servidor que você mesmo roda só tem contas se você
 [ligar o login](web-hosting.md#login-no-seu-próprio-servidor).
+Em web.unbbayes.org, é preciso ter pelo menos 17 anos para criar uma conta.
 
 ### Usar como visitante
 
@@ -356,7 +406,7 @@ página inicial, pergunta de novo.
 
 O botão com o seu nome abre o menu da conta, com **Sair** no fim. Sua conta fica aberta por até 90 dias, ou até você passar 14 dias sem
 usar o editor. Se a sessão terminar enquanto você edita, o editor avisa. As alterações que ainda não tinham sido salvas ficam naquele navegador por 30 dias
-e são salvas quando você entra com a mesma conta.
+e são salvas quando você entra com a mesma conta e abre a rede. O resto está em [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
 
 ### Suas redes
 
@@ -393,6 +443,27 @@ linha da rede na página inicial.
 
 Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evidências.
 
+#### Com uma turma
+
+Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). O tutorial
+[Mostre uma rede à sua turma](tutorial-web-turma.md) passa por isso com imagens. Um link basta:
+
+1. Clique em **Compartilhar** e ligue **Os outros só assistem**. Agora só você pode mudar a rede.
+2. Crie um link com **Pode editar** que termine depois da aula e mande-o para todos. Eles veem na hora o que você faz, inclusive as evidências, e não precisam de conta.
+3. Quando for a vez deles, clique em **Os outros só assistem**, ao lado do nome da rede, e depois em **Desligar**. Todos trabalham na mesma rede.
+   Para voltar a mostrar, ligue de novo.
+4. Depois da aula, use **Revogar** no link, se ele ainda não tiver terminado.
+
+Bom saber:
+
+- **A chave só tira.** Os links e os papéis ficam como estão. Quando você desliga, cada pessoa pode fazer o que podia antes, e nada mais.
+- **A chave fica ligada até você desligar,** mesmo que você feche o navegador. **Buscar** (⌘K / Ctrl+K) também tem os comandos: **Deixar os outros só assistirem** e **Liberar a edição**.
+- **O que alguém estava fazendo** não é salvo por cima do seu trabalho. Uma alteração que o servidor ainda não tinha aparece em uma lista na página da pessoa. O que ela digitou
+  no painel do nó continua lá, e ela pode aplicar quando puder editar de novo.
+- **Para testar algo por conta própria,** o aluno clica em **Só leitura** e em **Abrir uma cópia**. A cópia é dele.
+- **Uma turma grande atrás de uma só conexão de internet:** no máximo 60 editores podem ficar abertos ali ao mesmo tempo, e as pessoas sem conta podem fazer, juntas, 100 edições
+  por segundo. Quem mantém o servidor pode [mudar esses limites](#limites-de-segurança).
+
 ### Sua conta
 
 **Conta e formas de entrar**, no menu da conta, tem quatro partes:
@@ -417,6 +488,8 @@ entrou há mais de 10 minutos, ela pede que você entre de novo.
   outras pessoas compartilharam com você; o que você mudou nelas continua lá.
 - **As suas redes** fecham na hora e não podem ser restauradas. O servidor as exclui de vez depois do número de dias que a janela diz, 7 na cópia pública.
 - **Você pode entrar de novo** depois com a mesma conta do Google ou do GitHub. Aí você recebe uma conta nova, vazia.
+- **Outro navegador** que estava sem conexão nesse momento pode ainda ter alterações que não foram salvas. Não é mais possível salvá-las, e esse navegador as esquece
+  depois de 30 dias, quando o UnBBayes for aberto ali de novo. Para removê-las na hora, exclua os dados deste site nesse navegador.
 
 
 ### Tokens de API
@@ -446,14 +519,16 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 
 - **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
 - **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
-- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos e as suas preferências de exibição (tema, painéis) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos, as suas preferências de exibição (tema, painéis) e as alterações que não tinham sido salvas quando você saiu da página (por no máximo 30 dias) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar; as alterações vão para o servidor quando você abre a rede de novo.
 - **Onde é possível entrar em uma conta,** o servidor também define os cookies de que precisa para manter a sua conta aberta, abrir as suas redes de visitante e proteger formulários. O que uma conta guarda, e por quanto
   tempo, está no **Aviso de privacidade** do site. A janela para entrar e o menu da conta apontam para ele.
 
 ## Limitações conhecidas
 
 - **Nós contínuos são só para leitura:** uma rede com nós contínuos abre e mostra a distribuição de cada nó, mas o
-  editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop.
+  editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop. Também não dá
+  para remover um pai de um nó contínuo nem mudar os estados dele, nem criar ou remover um arco de um nó contínuo: o
+  editor diz por quê, e nada muda. (Até a 1.2.0, a mensagem vem em inglês e **Desfazer** pode perder as alterações anteriores.)
 - **Excluir a sua conta exclui também as redes que você compartilhou.** Ainda não dá para passá-las a outra pessoa nem para baixar tudo de uma vez (#3825).
 - **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
   login, todo chamador REST é o mesmo autor anônimo, `rest`.

@@ -122,4 +122,18 @@ public class GalleryBulkDownloaderTest {
 		assertTrue(new File(folder.getRoot(), "a/a.net").isFile());
 		assertFalse(new File(folder.getRoot(), "b").exists());
 	}
+
+	/** #4141: CC BY asks for the authors, the page, the licence, our changes and no warranty with every copy. */
+	@Test
+	public void creditsOfABnmaModelHaveItsWholeNotice() throws Exception {
+		for (String id : new String[] { "brown-trout", "motion" }) {
+			GalleryEntry e = GalleryCatalogue.load().find(id);
+			String credits = GalleryBulkDownloader.creditsText(e);
+			for (String part : new String[] { e.getModelBy(), e.getSourcePage(), "https://creativecommons.org/licenses/by/3.0/",
+					e.getChanges(), "give no warranty", "do not endorse UnBBayes", e.getSha256() }) {
+				assertTrue(part + " in " + credits, credits.contains(part));
+			}
+			assertTrue(credits, !credits.contains("null"));
+		}
+	}
 }

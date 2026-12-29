@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { messagesFor, type Locale } from '../i18n';
 import { rememberNetwork, recentNetworks } from '../home/recent';
-import { keepUnsent } from '../protocol/unsent';
+import { keepAs } from '../test/unsent';
 import type { Account, Deletion } from './account';
 import { AccountPage } from './AccountPage';
 import { AccountProvider } from './AccountProvider';
@@ -21,6 +21,7 @@ const ANA: Account = {
   providers: PROVIDERS,
 };
 const NOTHING: Deletion = { networks: 0, shared: [], deletedBefore: false };
+const NOTE = 'unbbayes.deleted-account.ana';
 const OP = { clientOpId: 'a1', action: 'move_node', args: {}, baseVersion: 1 };
 
 const refusal = (status: number, code: string) => () => Response.json({ code, message: 'no' }, { status });
@@ -109,8 +110,8 @@ describe('the dialog that deletes the account', () => {
   });
 
   it('deletes only once the name fits, then forgets the account in this browser and says so on the start page', async () => {
-    keepUnsent('ana', 'n1', [OP]);
-    keepUnsent('anabel', 'n1', [OP]);
+    keepAs('ana', 'n1', [OP]);
+    const gone = keepAs('anabel', 'n1', [OP]);
     rememberNetwork('n1', 'Asia', new Date(), 'ana');
     const { deletes, leave } = page(NOTHING);
     const dialog = await open();
@@ -125,12 +126,53 @@ describe('the dialog that deletes the account', () => {
     fireEvent.click(danger(dialog)); // a double-click deletes once
     await waitFor(() => expect(leave).toHaveBeenCalledWith('/'));
     expect(deletes).toHaveLength(1);
-    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual(['unbbayes.unsent.anabel.n1']);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual([`unbbayes.unsent.anabel.n1.${gone}`]);
     expect(recentNetworks()).toEqual([]);
 
     cleanup();
     page(NOTHING);
-    expect((await screen.findByText('Your account was deleted.')).closest('[role="status"]')).toBeTruthy();
+    await waitFor(() => expect(sessionStorage.getItem('unbbayes.notice')).toBeNull()); // the start page shows it, see notices.test.tsx
+  });
+
+  it('notes the deleted account before it clears what is kept, for tabs that were offline (#3848)', async () => {
+    keepAs('ana', 'n1', [OP]);
+    const steps: string[] = [];
+    const [set, remove] = [Storage.prototype.setItem, Storage.prototype.removeItem];
+    const spies = [
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+        steps.push(`set ${key}`);
+        set.call(this, key, value);
+      }),
+      vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key) {
+        steps.push(`remove ${key}`);
+        remove.call(this, key);
+      }),
+    ];
+    const { leave } = page(NOTHING);
+    const dialog = await open();
+    expect(localStorage.getItem(NOTE)).toBeNull();
+    fireEvent.change(field(dialog), { target: { value: 'Ana Souza' } });
+    fireEvent.click(danger(dialog));
+    await waitFor(() => expect(leave).toHaveBeenCalled());
+    spies.forEach((spy) => spy.mockRestore());
+    expect(steps.filter((s) => s.includes('unsent') || s.includes(NOTE)).map((s) => s.replace(/\.gone\d+$/, ''))).toEqual([`set ${NOTE}`, 'remove unbbayes.unsent.ana.n1']);
+    expect(localStorage.getItem(NOTE)).not.toBeNull();
+  });
+
+  it.each([
+    ['refused', refusal(503, 'unavailable')],
+    ['lost', () => {
+      throw new TypeError('Failed to fetch');
+    }],
+  ])('notes nothing and clears nothing if the answer is %s (#3848)', async (_what, answer) => {
+    keepAs('ana', 'n1', [OP]);
+    page(NOTHING, answer as () => Response);
+    const dialog = await open();
+    fireEvent.change(field(dialog), { target: { value: 'Ana Souza' } });
+    fireEvent.click(danger(dialog));
+    await within(dialog).findByRole('alert');
+    expect(localStorage.getItem(NOTE)).toBeNull();
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.ana.'))).toHaveLength(1);
   });
 
   it('stays open and says so when it fails', async () => {

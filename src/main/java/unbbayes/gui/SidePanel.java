@@ -202,7 +202,7 @@ public class SidePanel extends JPanel {
 	}
 
 	/** Holds the caller's component, as wide as the panel, so that only its height scrolls. */
-	private static class Body extends JPanel implements Scrollable {
+	static class Body extends JPanel implements Scrollable {
 
 		private static final long serialVersionUID = 1L;
 

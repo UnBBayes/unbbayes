@@ -19,16 +19,16 @@ O botão **Ajuda** trouxe você aqui a partir de *Testar o aprendiz*? Essa parte
 
 ## O que você precisa
 
-1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
-   `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.24.0`, descompacte o novo nela e apague a pasta do antigo.
-2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.4.0-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
-   Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se você tem a 0.2.0, apague antes a pasta `unbbayes.learning.mebn-0.2.0` que está nela.
+1. **O UnBBayes** 4.53.0 ou mais novo (mas não 5.0), com o plug-in MEBN [1.26.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.26.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
+   `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.25.0`, descompacte o novo nela e apague a pasta do antigo.
+2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.5.0-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.5.0).
+   Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se ela já tem uma pasta `unbbayes.learning.mebn-…` de uma versão mais antiga, apague-a antes.
 3. **O [uv](https://docs.astral.sh/uv/getting-started/installation/),** um instalador gratuito de programas em Python. Quem aprende é um pequeno
    programa separado, que o UnBBayes instala com ele.
 4. **As tabelas do exemplo.** Crie uma pasta chamada `flights` e salve nela estes três arquivos:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/planes.csv) e
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/planes.csv) e
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/weather.csv).
    Se o navegador mostrar o texto em vez de salvar, use *Salvar página como* e mantenha o nome.
 
 Os dados são reais: voos que saíram dos três aeroportos de Nova York em 2013.
@@ -56,7 +56,7 @@ Escolha **Ferramentas > Aprendizado MEBN...**.
 ![A página inicial: Aprender dos seus dados e Testar o aprendiz](../assets/tutorials/mebn-learning-own-data-pt/dark/01-start.png#only-dark)
 
 Na primeira vez, um cartão diz que falta o programa que aprende. Clique em **Instalar** e espere o cartão sumir.
-Se você tem um programa mais antigo, como o 0.3.1, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.4.0**.
+Se você tem um programa mais antigo, como o 0.3.1, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.5.0**.
 
 **Só quer dar uma olhada?** Clique em **Experimentar tabelas de exemplo**. Ele copia um conjunto pequeno de tabelas para a pasta
 `.unbbayes/mebn-learning-examples/vehicles`, na sua pasta pessoal, e as abre: 400 objetos, com as regiões onde estão e os laudos sobre eles. Um programa as
@@ -130,6 +130,20 @@ Embaixo agora aparece *20 colunas a aprender, de 3 tabelas*. Se o seu número fo
 - **Uma coluna de uma chave começa desmarcada.** Role até as primeiras linhas de `weather`. Embaixo de `origin`, o aeroporto, aparece *Faz parte da chave.
   flights.origin aponta para cá.* Com uma marca ali, os voos também poderiam depender do aeroporto. Aqui a deixamos desmarcada, para que os seus números batam com
   os desta página.
+
+### Uma coluna de números
+
+*Novo na versão 0.5.0. O editor MEBN precisa do plug-in MEBN 1.26.0 ou mais novo para ela.*
+
+Clique na linha `seats`. É um número de assentos, de 2 a 400:
+
+![Colunas: os assentos, em três grupos, e a nota de que o modelo aceita qualquer número](../assets/tutorials/mebn-learning-own-data-pt/light/11-number.png#only-light)
+![Colunas: os assentos, em três grupos, e a nota de que o modelo aceita qualquer número](../assets/tutorials/mebn-learning-own-data-pt/dark/11-number.png#only-dark)
+
+- **Quais colunas viram números:** as do tipo *Número* que não têm célula vazia. Uma coluna com poucos números diferentes, como `engines`, é uma *Categoria*. Um número com células vazias, como `year`, fica só com os grupos, porque nenhum número representa *missing*.
+- **Os grupos:** até três, cortados para que cada um tenha cerca de um terço das linhas: até 140, 140 a 179 e acima de 179.
+- **No modelo salvo, uma coluna assim é um nó numérico.** `planes__seats` recebe o próprio número, como 149. Um segundo nó, `planes__seats_group`, guarda o grupo dele, e o resto do modelo lê esse. Se você só sabe o grupo, informe-o ali.
+- **As respostas são as dos grupos.** 149 e 170 dão a mesma resposta, porque o aprendiz olhou só os grupos. Assim o modelo não dá um número médio de assentos, e um número além de tudo o que há nas suas tabelas conta no primeiro ou no último grupo.
 
 Clique em **Aprender**.
 
@@ -211,7 +225,7 @@ tabela com um lugar para cada um. A [parte 7](#7-quando-importa-a-maioria-das-li
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/light/07-review-not-tried.png#only-light)
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/dark/07-review-not-tried.png#only-dark)
 
-**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes.
+**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes. A [parte 9](#9-leve-as-suas-linhas-para-o-editor-mebn) mostra como levar as suas linhas junto.
 
 ??? tip "Remover um arco que não faz sentido"
     O teste não sabe dizer se um arco faz sentido. Só você sabe. *humid → hour* recebeu um ✓, porque a noite e a manhã têm umidades diferentes. Mas não é
@@ -247,14 +261,21 @@ Agora pergunte o mesmo sobre o voo `287351`. Ele deveria sair do JFK às 18h de 
 Os dois voos de fato atrasaram. Uma chance de 33,5% não quer dizer *no horário*: quer dizer um em cada três. E *Calculada exatamente* fala da conta, não do
 modelo. O cartão do alto repete o que a Qualidade disse sobre `late`.
 
+**Escreva qualquer número.** *Novo na versão 0.5.0.* Numa coluna de números, você pode escrever um número seu em **Valor**. O modelo acha o grupo dele e responde por esse grupo. Aqui, o voo `1` recebeu a temperatura 120:
+
+![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/light/13-ask-number.png#only-light)
+![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/dark/13-ask-number.png#only-dark)
+
+A janela diz que 120 é mais que qualquer temperatura com que o modelo aprendeu (10,94 a 100,04), e o conta como *acima de 66,92*. **Voltar às minhas tabelas** desfaz o que você mudou. A resposta continua em 86,1% aqui: o valor de `temp` está em cinza, então essa coluna não pode mudar esta resposta.
+
 ## 7. Quando importa a maioria das linhas
 
 *Novo na versão 0.4.0.*
 
 Um avião tem um fabricante só. Mas uma cidade tem muitas casas, e então "a cor das casas" não é um valor só. O aprendiz tem dois modos de olhar para elas: se **ao menos uma**
 casa é azul, e qual é a cor **mais comum**. Um exemplo pequeno mostra a diferença. Crie uma pasta chamada `towns` e salve nela estes dois arquivos:
-[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/town.csv) (as cidades) e
-[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/house.csv) (as casas). Eles foram inventados, por isso conhecemos a regra: no clima frio (`cold`), o estilo da cidade
+[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/towns/town.csv) (as cidades) e
+[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/towns/house.csv) (as casas). Eles foram inventados, por isso conhecemos a regra: no clima frio (`cold`), o estilo da cidade
 (`style`) é a cor (`paint`) que a maioria das casas tem. No quente (`hot`), é branco (`white`).
 
 1. Clique em **Página inicial** e abra a pasta `towns` em **Aprender dos seus dados**. Duas tabelas precisam de uma chave. Clique em **Usar esta chave** nas duas: `id` está certo, e a ligação de `house` para `town` também.
@@ -287,6 +308,65 @@ As suas próprias tabelas raramente vêm com uma regra conhecida. Então compare
     - **Ele precisa do plug-in MEBN 1.25.0 ou mais novo.** A versão 1.24.0 abre o arquivo, mas uma pergunta termina com *'if' or '[' expected, but found 'l'*. Nesse caso, atualize o plug-in. Se você der o arquivo a outra pessoa, avise também: *Revisar* diz isso ao lado de **Salvar como…**, e o `report.md` também.
     - **Você pode acrescentar casas a uma cidade, até um limite.** Com 3 cores, o aprendiz usa o valor mais comum para até 11 casas numa cidade. Com algumas a mais, o UnBBayes talvez ainda responda, e certo. Com muitas
       a mais, ele diz logo que a tabela teria células demais (*would have … cells*), e não dá resposta.
+
+## 8. Quando você tem poucos dados: o prior
+
+*Novidade da versão 0.5.0.*
+
+Com poucas linhas, uma tabela tem células com quase nenhum caso. O **prior** decide como o aprendiz as preenche e, por isso, também quais ligações ele aceita. Você o escolhe em **Colunas**, em **Configurações do aprendizado…** ([imagem](#7-quando-importa-a-maioria-das-linhas)):
+
+- **BDeu1 (usual):** mais cauteloso com poucas linhas. Pode deixar de encontrar uma ligação que existe de verdade.
+- **CELL1:** muitas vezes aceita uma ligação com menos linhas. Assim pode encontrar mais das ligações reais quando há poucos dados, mas também pode aceitar uma ligação que não existe.
+
+**Várias linhas para cada pessoa, cliente ou paciente? Fique com BDeu1.** O aprendiz conta cada linha como uma evidência separada, embora as linhas de uma mesma pessoa sejam parecidas. `CELL1` pode então
+tomar por influência real algo que só distingue as pessoas da sua tabela, como a cor favorita. Para pessoas novas, o modelo pode errar.
+`BDeu1` comete esse erro com menos frequência, mas também pode cometê-lo, principalmente quando as linhas de uma mesma pessoa são muito parecidas. Por isso, confira uma ligação que vem de uma coluna sobre a pessoa antes de confiar nela.
+
+**Com muitos dados, e linhas que não são agrupadas por pessoa,** os dois muitas vezes dão quase o mesmo modelo. Se você não tiver certeza, aprenda com os dois e compare em **Qualidade** como cada um prevê as linhas que não viu.
+Se os ganhos das duas execuções forem próximos, fique com `BDeu1`. Cada ganho tem uma faixa, mas não há uma para a diferença entre duas execuções.
+Use um dos dois e diga no seu relatório que testou ambos. A segunda execução conta como mais um uso das linhas de teste.
+
+**Com várias linhas para cada pessoa, essa comparação só ajuda se pessoas inteiras ficam fora do aprendizado.** Senão, há linhas da mesma pessoa dos dois lados, e um modelo que só conhece
+as pessoas parece bom. Olhe em **Qualidade**, em *Testado em*, a linha da coluna que tem várias linhas para cada pessoa, como a nota de uma avaliação. Uma coluna da própria pessoa pode ter outros grupos:
+
+| *Testado em* diz | Pessoas inteiras ficam de fora? |
+|---|---|
+| grupos **por Person** (a pessoa), ou por uma tabela para a qual só Person aponta, como City (a cidade) | Sim |
+| grupos por outra tabela, como Restaurant | Não, uma pessoa avalia vários restaurantes. O teste usa o menor número de grupos que chega a 30, e aqui esses são os restaurantes |
+| só as linhas dessa tabela, como *300 linhas de Rating* (a avaliação), porque as pessoas não têm uma tabela própria, ou são menos de 10 | Não. Se as pessoas não têm tabela, crie uma com uma chave, ligue as linhas a ela e olhe aqui de novo |
+| dias | Não. O teste usa linhas posteriores, também de pessoas que o modelo conhece. A opção *Nenhuma: testar em linhas sorteadas*, em **Datas a usar**, testa em grupos |
+
+Onde a resposta é *Não*, a comparação não diz qual dos dois é melhor para pessoas novas. Fique com `BDeu1`.
+
+A página inicial e **Qualidade** mostram `CELL1` quando uma execução o usou. Se você remover um arco de uma execução assim e aprender de novo, a nova execução também usa `CELL1`. Um modelo que você aprendeu antes fica como está.
+
+## 9. Leve as suas linhas para o editor MEBN
+
+*Novidade da versão 0.5.0. Para a maioria das tabelas, o editor precisa do plug-in MEBN 1.26.0 ou mais novo.*
+
+O modelo sozinho não conhece nenhuma das suas linhas. **Salvar como…** pode gravá-las num segundo arquivo, e então você pode perguntar sobre elas no editor MEBN. Continuamos com as cidades da parte 7.
+
+**Você testou *ao menos uma* no fim da parte 7?** Aquele modelo dá outra resposta. Volte a **Colunas**, marque de novo *Tentar também o valor mais comum das linhas ligadas* em **Configurações do aprendizado…** e clique em **Aprender**.
+
+1. Em **Revisar**, clique em **Salvar como…** e marque **Salvar também os dados**. Embaixo aparece o que o arquivo recebe: 907 linhas, 160 de `town` e 747 de `house`. Salve como `towns.ubf`. As linhas ficam em `towns.plm`, ao lado dele.
+
+    ![A janela que salva o modelo aprendido, com Salvar também os dados marcado: 907 linhas](../assets/tutorials/mebn-learning-own-data-pt/light/12-save-data.png#only-light)
+    ![A janela que salva o modelo aprendido, com Salvar também os dados marcado: 907 linhas](../assets/tutorials/mebn-learning-own-data-pt/dark/12-save-data.png#only-dark)
+
+2. No UnBBayes, abra `towns.ubf`. Na barra do editor, clique em **Carregar Base de Conhecimento** e escolha `towns.plm`.
+3. Clique em **Evidências** e selecione `town__style`. A lista embaixo tem o estilo de cada cidade. Selecione `town__style(t12 (town))=blue` e clique em **Remover evidência selecionada**. O seu arquivo fica como está.
+4. Clique em **Executar Query**. Selecione `town__style`, clique no botão que segue adiante, escolha `t12` e comece a pergunta.
+
+O editor diz *blue, 99,81%*, o mesmo que **Perguntar** na parte 7. Ele também mostra de onde vem a resposta: as sete casas da cidade, a cor mais comum delas e o clima.
+
+**Por que o passo 3?** O arquivo diz que `t12` é `blue`. Então, sem esse passo, o editor responde *blue, 100%*: para ele, o que foi informado é certo. **Perguntar** deixa o valor de fora sozinho.
+
+!!! warning "São as suas linhas"
+    `towns.plm` é um arquivo de texto com as chaves, as ligações e os valores aprendidos de todas as suas linhas. Olhe o arquivo antes de compartilhá-lo. As primeiras linhas dele dizem, em inglês, o que ele tem, e começam com `;`.
+
+??? note "Os voos são linhas demais"
+    Com os voos deste tutorial, não dá para marcar a opção: são 13.862 linhas, e o editor MEBN fica lento com mais de umas 10.000. Uma única pergunta pode levar minutos. **Perguntar** funciona também com tabelas maiores, porque usa só as linhas que importam.
+    Para gravar o arquivo mesmo assim, use o comando [`save-data`](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/save-data.md) com `--all-rows`.
 
 ## O que levar daqui
 

@@ -55,6 +55,10 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"firstStateDecisionName","Ação 0"},
 		{"firstStateProbabilisticName","false"},
 		{"secondStateProbabilisticName","true"},
+		{"newNodeName","No_"},
+		{"newNodeFullName","Nó "},
+		{"newNodeFirstState","sim"},
+		{"newNodeSecondState","não"},
 		{"nodeName","Nó: "},
 		
 		// Error message
@@ -68,6 +72,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		
 		//MainController
 		{"NewPNName","Nova BN"},
+		{"newNetworkName","Nova rede"},
 		{"NewMSBNName","Nova MSBN"},
 		
 		{"probabilisticNodeName","C"},
@@ -102,6 +107,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"likelihoodsTakenBack","As verossimilhanças de {0} foram retiradas, porque o algoritmo escolhido agora entende esses números como novas probabilidades. As outras evidências continuam. Para usar evidência incerta de novo, insira novas probabilidades."},
 		{"uncertainBesideStateTakenBack","A evidência incerta de {0} foi retirada, porque o algoritmo escolhido agora não consegue usá-la junto com um estado do mesmo nó. Os estados e as outras evidências continuam."},
 		{"fileEvidenceTitle","Evidência do arquivo"},
+		{"fileEvidenceWaits","Estas cren\u00e7as ainda n\u00e3o contam com as suas evid\u00eancias."},
 		{"fileEvidenceEntered","{0,choice,1#1 evidência|1<{0} evidências} do arquivo inserida{0,choice,1#|1<s}."},
 		{"fileEvidenceGone","A evidência do arquivo para {1} não foi inserida, porque {0,choice,1#este nó foi excluído ou recebeu|1<estes nós foram excluídos ou receberam} outros estados depois que o arquivo foi aberto."},
 		{"fileEvidenceUnclear","As verossimilhanças do arquivo para {0} não foram inseridas. O algoritmo das opções não entende números como verossimilhanças. Para que contem, escolha lá {1} com evidência de verossimilhança e abra o arquivo de novo."},
@@ -155,7 +161,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		
 		/* Junction Tree Inference */
 		{"junctionTreeNotApplicableError", 
-			"O algoritmo de Árvore de Junção só pode ser usado com uma \n" +
+			"O algoritmo de Árvore de junção só pode ser usado com uma \n" +
 			"rede bayesiana ou diagrama de influência. Favor escolher \n" +
 			"outro algoritmo."},
 

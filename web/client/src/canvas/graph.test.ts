@@ -3,6 +3,7 @@ import {
   asOne,
   clearAllOp,
   decisionBars,
+  mostLikely,
   deleteOps,
   edgeId,
   evidenceOp,
@@ -42,6 +43,14 @@ const garden: NetworkDoc = {
 };
 
 describe('toFlowNodes', () => {
+  it('keeps the measured size of a node, so that it is not hidden until it is measured again (#4038)', () => {
+    const [first, ...others] = toFlowNodes(garden, null, false);
+    const measured = { width: 185, height: 79 };
+    const next = toFlowNodes(garden, null, false, [{ ...first, measured }, ...others]);
+    expect(next[0].measured).toEqual(measured);
+    expect(next[1]).not.toHaveProperty('measured');
+  });
+
   const beliefs = {
     type: 'beliefs' as const,
     networkId: 'n1',
@@ -235,10 +244,25 @@ describe('expected utilities on decision cards (#908)', () => {
     const decided = { options: ['drill', 'wait', 'sell'], expectedUtilities: [0, -10, null], best: 'wait', fixedByEvidence: true };
     expect(decisionBars(decided.options, decided)).toEqual([
       { state: 'drill', probability: null, chosen: 'wait' },
-      { state: 'wait', utility: -10, probability: 1, best: true },
+      { state: 'wait', utility: -10, probability: 1, best: false },
       { state: 'sell', probability: null, chosen: 'wait' },
     ]);
     expect(utilitiesOf({ decisions: [{ node: 'D', ...decided }] })!.get('D')).toEqual(decided);
+  });
+
+  it('marks no option as the best once the decision is made, whatever the chosen one is worth (#3609)', () => {
+    const options = ['drill', 'wait'];
+    // the server names the option chosen in best and bestOptions; an older one has no bestOptions
+    for (const chosen of options) {
+      for (const more of [{}, { bestOptions: [chosen] }]) {
+        const eu = { options, expectedUtilities: [20, -10], best: chosen, ...more };
+        const made = decisionBars(options, { ...eu, fixedByEvidence: true });
+        expect(made.some((b) => b.best)).toBe(false);
+        expect(made.find((b) => b.state === chosen)!.utility).toBe(chosen === 'drill' ? 20 : -10);
+        // open again
+        expect(decisionBars(options, eu).filter((b) => b.best).map((b) => b.state)).toEqual([chosen]);
+      }
+    }
   });
 
   it('reads the expected_utilities result and formats a utility', () => {
@@ -280,5 +304,20 @@ describe('expected utilities on decision cards (#908)', () => {
     expect(note(['D1', eu({ noBest: ['F'] })], ['D2', missing('D1')])).toContain('for D2 yet');
     expect(note(['D2', eu({ noBest: ['F'] })], ['D1', eu({ noBest: ['F'] })])).toContain('No best option for D1');
     expect(note(['D1', eu({ best: 'a' })])).toBeNull();
+  });
+});
+
+describe('the most likely states, drawn in blue (#3034)', () => {
+  const of = (...probabilities: (number | null)[]) => mostLikely(probabilities.map((probability, i) => ({ state: `s${i}`, probability })));
+
+  it('are all those that share the longest bar, compared before rounding', () => {
+    expect(of(0.2, 0.8)).toEqual([false, true]);
+    expect(of(0.50000006, 0.49999994)).toEqual([true, true]);
+    expect(of(0.33334, 0.33333, 0.33333)).toEqual([true, false, false]);
+  });
+
+  it('are none while the numbers are not known', () => {
+    expect(of(null, null)).toEqual([false, false]);
+    expect(of(0, 0)).toEqual([false, false]);
   });
 });

@@ -98,7 +98,7 @@ starts in *edit mode*. From top to bottom it has:
 
 To rename a node, select it, type the new name in **Name:** and press **Enter**. The description works
 the same way in **Description:**. A node name is its identifier in files and on the command line; the
-description is free text.
+description is free text. From UnBBayes 5.0, a description that is still the node's old name changes with it.
 
 To delete a node, select it and press **Delete**, or use **Delete Item**.
 
@@ -106,6 +106,9 @@ Right-click a node for more commands: **Resize to fit text**, **Color Change**, 
 horizontally**, **Auto distribute vertically**, **Node Align: Left**, **Node Align: Right**, **Node Align:
 Top**, **Node Align: Bottom**, **Node Distribution: Vertical**, **Node Distribution: Horizontal**, **Belief
 bar** and **Properties...**.
+
+In the new window of UnBBayes 5.0, a node can look larger than it is saved, to show its whole name. If you resize it, the size you
+see becomes the node's own, so a small drag can be a large step for the node.
 
 ### Arcs
 
@@ -135,6 +138,14 @@ states; the parents' states are the header rows of the table. Each column must a
 marked in orange.
 
 To change a value, double-click its cell, type the number and press **Enter**.
+
+**How numbers are read.** A comma and a point both work as the decimal sign. From UnBBayes 4.54.2:
+
+- A large number is shown without groups, for example 250000 in a utility. You can copy it and paste it back.
+- Groups from a spreadsheet work when they can be read in one way only: *1,234.50* is 1234.5, and *1,250,000* is 1250000.
+- With English as the language, *250,000* can mean 250000 or 250, so UnBBayes doesn't use it: type 250000. If you paste a block that has
+  such a number, nothing is pasted.
+- A cell shows four decimals. Copying it takes all of them.
 
 The list at the left of the table applies a function to the whole table when you click **Apply**:
 

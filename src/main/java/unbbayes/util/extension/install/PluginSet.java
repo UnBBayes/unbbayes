@@ -117,6 +117,27 @@ final class PluginSet {
 		return copies.stream().filter(each -> each.isChangeable() && each.getKey().equals(key)).findFirst().orElse(null);
 	}
 
+	/** @return the copies that UnBBayes can use now, by the id of each plug-in in them */
+	Map<String, PluginCopy> getUsed() {
+		return getUsed(Collections.<WaitingChange>emptyList());
+	}
+
+	/** @return the copies that UnBBayes can use after these changes. A plug-in that a new release brings isn't in it */
+	Map<String, PluginCopy> getUsed(Collection<WaitingChange> changes) {
+		Map<String, PluginCopy> used = new LinkedHashMap<String, PluginCopy>();
+		new State(changes).used.forEach((id, unit) -> {
+			if (unit.copy != null) {
+				used.put(id, unit.copy);
+			}
+		});
+		return used;
+	}
+
+	/** @return all copies, in the order in which the loader looks at them */
+	List<PluginCopy> getCopies() {
+		return Collections.unmodifiableList(copies);
+	}
+
 	/** @return the plug-ins that are there after these changes, for {@link UpdatePlan} */
 	List<InstalledPlugin> getInstalled(Collection<WaitingChange> changes) {
 		State state = new State(changes);

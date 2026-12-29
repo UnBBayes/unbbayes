@@ -233,7 +233,7 @@ final class ReviewPage extends JPanel {
 		for (Joined a : model.arcs) {
 			drawn.add(new ModelPicture.Arc(a.parent, a.child, say.sign(a), !a.helps()));
 		}
-		picture = new ModelPicture(model.columns, drawn, new ModelPicture.Picked() {
+		picture = new ModelPicture(model.columns, say.cardLines(), drawn, new ModelPicture.Picked() {
 			public void arc(int number) {
 				choose(number);
 			}

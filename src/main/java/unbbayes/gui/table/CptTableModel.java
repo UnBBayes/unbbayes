@@ -3,6 +3,7 @@ package unbbayes.gui.table;
 import java.text.MessageFormat;
 import java.util.Locale;
 
+import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 
 import unbbayes.actions.NumericNodes;
@@ -23,9 +24,44 @@ public class CptTableModel extends DefaultTableModel {
 
 	private final transient PotentialTable table;
 
+	private final int firstCell;
+
 	/** @param table what the cells show */
 	public CptTableModel(PotentialTable table) {
+		this(table, 0);
+	}
+
+	/**
+	 * @param table     what the cells show
+	 * @param firstCell the index in {@code table} of the first value shown, for a table with pages
+	 */
+	public CptTableModel(PotentialTable table, int firstCell) {
 		this.table = table;
+		this.firstCell = firstCell;
+	}
+
+	/**
+	 * The whole number of a cell. Its text has four decimals only, so what copies, edits or calculates uses this (issue #4426).
+	 *
+	 * @return the number, or null if the cell has none, such as a state's name
+	 */
+	public Float numberAt(int row, int column) {
+		if (table == null || table.getVariablesSize() == 0 || row < 0 || column < 1) {
+			return null;
+		}
+		int cell = firstCell + (column - 1) * table.getVariableAt(0).getStatesSize() + row;
+		return row < table.getVariableAt(0).getStatesSize() && cell < table.tableSize() ? table.getValue(cell) : null;
+	}
+
+	/** @return the whole number of a view's cell as text, or the cell's own text if it has no number */
+	static Object exactText(JTable view, int row, int column) {
+		if (view.getModel() instanceof CptTableModel) {
+			Float number = ((CptTableModel) view.getModel()).numberAt(view.convertRowIndexToModel(row), view.convertColumnIndexToModel(column));
+			if (number != null) {
+				return TableNumber.exact(number, Locale.getDefault());
+			}
+		}
+		return view.getValueAt(row, column);
 	}
 
 	@Override

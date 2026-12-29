@@ -1,6 +1,6 @@
 # MEBN editor 2.0: UX spec
 
-**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-24 — **Owner:** Org · Product designer
+**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-28 — **Owner:** Org · Product designer
 
 > **This page replaces the first spec (#2230).** Rommel asked for a new design as part of the product-wide revamp
 > (#1768). He approved the direction and the teal pills on 2026-12-23, after seeing the mockups (#2206).
@@ -204,7 +204,10 @@ LPD 2 ([design note](lpd2.md), [#2597](https://github.com/UnBBayes/unbbayes/issu
 
 The column beside the script has two tabs, and the title line says which language the script uses.
 
-- **Insert** follows the language: LPD 2's `count`, `any`, `case` and `noisy_or` ([#3362](https://github.com/UnBBayes/unbbayes/issues/3362)) replace today's list.
+- **Insert** follows the language that the script's first word says, also while it is typed. In LPD 2 it has the parents with their arguments, a row
+  of the node's states or the distributions that fit its number, `case`, `… -> …` (one more condition of a `case`), `any`, `all`, `count`, `let` and the
+  functions. It offers only what *Check* accepts, so `noisy_or` comes with [#3362](https://github.com/UnBBayes/unbbayes/issues/3362). A node
+  without parents has no conditions, in both languages.
 - **Check** lists every problem with its line and its fix, not only the first. A click goes to the line.
 - **How it is calculated** ([#3363](https://github.com/UnBBayes/unbbayes/issues/3363)) says in one sentence what the compile report calls its route:
 
@@ -222,7 +225,9 @@ The column beside the script has two tabs, and the title line says which languag
 
 - **After a question,** the report's warnings are with the others in Beliefs, under *3 warnings while building this network*: an `all` that was true because there was nothing to check, and each entity that was left out because a parent isn't in the network, with
   that parent's name. Each has a link to its line of the script.
-- **A new table starts in the new language,** with its marker in the first line, once MEBN has it. A table that exists keeps its language until it is translated.
+- **A new table starts in the new language,** with its marker in the first line. A table that exists keeps its language until it is translated.
+  The marker alone counts as no script, so closing the table asks nothing and the file gets nothing. A node with a plug-in's compiler, or with
+  the option that limits its parents, starts empty as before, because LPD 2 can't be used there.
 
 **Translate to LPD 2…** ([#3164](https://github.com/UnBBayes/unbbayes/issues/3164)) is in the title line of an old script. It changes nothing by itself:
 
@@ -372,6 +377,7 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | No resident nodes | *This model has no resident nodes yet.* and **Add a resident** |
 | A type has no entities | The type is named, with **Load evidence…** above *Ask*. Typing a name is still possible, except for ordered types. |
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
+| A table has a problem | Which node's, and the link **Edit table**, which opens it under the canvas. The question stays, to ask again after the correction. |
 | A table or the network is too large | The table, its size and the limit, and that fewer entities make it smaller. The engine's own message is in **Show details**. |
 | No answer within 60 s | The time keeps counting, and a line says that the question can be stopped and another algorithm tried in *More › Options* |
 
@@ -399,24 +405,174 @@ picks states that other nodes already use. Removing a state that a table or an o
 
 ### A number as a resident node
 
-For [#2595](https://github.com/UnBBayes/unbbayes/issues/2595), MEBN 1.26.0. It is Core's [numeric node](https://github.com/UnBBayes/unbbayes/pull/3386) with arguments, so the words, the fields and the rules are the same.
+For [#4151](https://github.com/UnBBayes/unbbayes/issues/4151). MEBN 1.26.0 calculates with numbers and has them in the classic window ([#2595](https://github.com/UnBBayes/unbbayes/issues/2595), [guide](../user-guide/mebn-numbers.md)). This is
+their place in the new editor. A number here is Core's [numeric node](numeric-nodes.md) with arguments, so the words, the fields and the rules are the same.
+
+**Who and what for:** someone has a model of rooms, machines or patients in which something is measured. They say what range the number has and how it is distributed, type what the
+sensors showed, and read an average and a range.
+
+The pictures use the example `ServerRoom`: a room's cooling may be broken, and sensors show the room's temperature with a small error.
 
 ![After: Temperature of a machine, a resident node whose values are a number](../assets/design/mebn-editor-2/light/22-number.png#only-light)
 ![After: Temperature of a machine, a resident node whose values are a number](../assets/design/mebn-editor-2/dark/22-number.png#only-dark)
 
+- **On the canvas and in the lists** a number has Core's curve sign. Its range stands where the states would be: `-50 to 150 °C`, `0 °C or more`, `100 °C or less`, or `any value, in °C`. Without a unit
+  they end after the number.
+- **The inspector** has *Values*, *Distribution* and *Accuracy* in the place of *States* and *Probability table*.
+
+#### What values it has
+
+![After: the values of Reading, with a highest value that is not a number](../assets/design/mebn-editor-2/light/23-number-values.png#only-light)
+![After: the values of Reading, with a highest value that is not a number](../assets/design/mebn-editor-2/dark/23-number-values.png#only-dark)
+
 - **Values › Edit…** has a fourth kind, **A number**, with *Lowest*, *Highest*, *Unit* and *Whole numbers only*.
-- **On the canvas and in the lists** it has Core's curve sign, and its range stands where the states would be.
-- **Edit distribution** opens Core's lines in the place of the script: *When*, *Shape*, *Average* and *Std. dev.*, with the picture beside them. *When* lists this MFrag's
+- **A field counts when you leave it or press Enter.** Text that can't be used stays in its field with an outline and the reason below it, and the model keeps the value it had. A comma or a point
+  can be the decimal sign, as in Core.
+- **The unit is only a label.** Changing it changes no number and asks nothing.
+- **A new number can answer a question at once.** It goes from 0 to 100 in 32 steps and is normal, with average 50 and standard deviation 20. As in Core, these starting numbers follow the limits until the user writes
+  their own or a limit is empty.
+- **Whole numbers can't be normal,** in Core too. While the node still has the starting numbers, ticking *Whole numbers only* makes them uniform. After that, the box is off while the user's own text has a normal, and the reason stands below it:
+  *Its distribution uses a normal, which gives numbers with decimals.* Core doesn't have the first of these two rules yet. Without it, nobody could tick the box of a new number here before part 4.
+- **A distribution that the user wrote stays when the limits change.** If it doesn't fit any more, it is marked in the tree and in *Check*, as any table with a problem.
+- **A number without its type** comes from a model that was opened from the `.owl` file alone. The tree marks it. This page then says *This file doesn't have the limits and the unit of Reading.* The fields are empty, and **Use these**
+  gives it what they say, empty limits included.
+
+![After: the question before Temperature becomes a number](../assets/design/mebn-editor-2/light/24-number-question.png#only-light)
+![After: the question before Temperature becomes a number](../assets/design/mebn-editor-2/dark/24-number-question.png#only-dark)
+
+- **A node with states asks before it becomes a number,** and a number asks before it gets states again. The question names the states, the table and the observations that go away, and the tables and conditions that may
+  use them. Lists show five names and *and 12 more*. A line without anything to say is left out. A node that nobody has filled in changes without a question.
+- **New limits ask only if an observation is outside them:** *Change Reading?*, with *Reading has no value above 25 °C.* and the observations that go away.
+- **The button that keeps things is the main one.** Enter and Esc press it.
+
+#### Undo
+
+**Each change on this page is one step of Undo and Redo,** in *Edit* and as **Undo** in the status line: another kind of values, a limit, the unit, *Whole numbers only*, the steps, the ends of steps, the
+distribution, and an observation that was added or removed.
+
+- **One step brings everything back:** the values, the table with text that wasn't applied yet, and the observations that went away with the change.
+- **This is new work.** Today the new editor can undo only the places of nodes and the text of a table. Its other changes to the model empty the list of steps. The changes of a number need a step that keeps the node and its
+  observations as they were.
+- **A change that can't be undone still ends the list,** as today: loading or clearing evidence, or deleting an MFrag. The question before a number changes says *Undo brings everything back.* only because it is true at that moment.
+- A change of a node with states can use the same step. That isn't needed for #4151. Where the step is used, *This can't be undone.* goes from the question.
+
+#### Its distribution
+
+- **Edit distribution** opens Core's lines in the place of the script, as in the first picture: *When*, *Shape*, *Average* and *Std. dev.*, with the curve beside them. *When* lists this MFrag's
   residents and inputs. A formula writes a node with its arguments, `Load(m)`, because an MFrag can have the same node for two different entities.
+- **It is Core's own component,** not a copy. MEBN gives it the names with arguments and takes its text.
 - **A parent that can occur many times**, such as the load of every machine in a room, needs one number made of them: `mean`, `sum`, `min`, `max` or `count`. The
   list for a formula offers these for such a parent, and *Check* explains it when one is missing.
 - **When there is none of them,** such as a room without machines: `sum` and `count` are 0, but a `mean`, `min` or `max` of nothing has no answer. So a formula with one of these adds a line **When there is none**, with its own shape and numbers. Until it is
-  filled in, *Check* says *Say what Temperature(r) is when there is no machine*, and **Apply** is off. In LPD 2 it is a case of its own.
-- **As text** shows the same in LPD 2. A node with states that depends on a number uses *By limits* or *By a curve*, or a script.
-- **Accuracy** is Core's too. The automatic steps come from the numbers before evidence, for each network that a question builds; typed evidence only splits the step in which it ends.
-- **In Beliefs**, the card, the curve, *Chance of 90 or more* and typed evidence are Core's.
-- **An observation** is typed: *Temperature(M1) = 95 °C*. It is exact, so it has no sign. In Beliefs an answer that is *close, not exact* has Core's ≈. When a file has a number outside the range, that line isn't loaded and is in [the list](#when-a-file-doesnt-fit).
-- **The file:** a `.ubf` file keeps everything. PR-OWL 2 has no numbers of this kind yet, so saving in that format says which nodes would be lost, and asks.
+  filled in, *Check* says *Say what Temperature(r) is when there is no Machine*, and **Apply** is off. In LPD 2 it is a case of its own.
+- **As text** shows the same in LPD 2. Text that the lines can't show stays text, with Core's sentence *The lines are off, because they can't show …*.
+
+![After: the table of Alarm, whose chances change at 30 °C of the highest reading](../assets/design/mebn-editor-2/light/29-number-limits.png#only-light)
+![After: the table of Alarm, whose chances change at 30 °C of the highest reading](../assets/design/mebn-editor-2/dark/29-number-limits.png#only-dark)
+
+**A node with states that depends on a number** has *By limits* or *My own table*, which is the script.
+
+- **For a parent that occurs many times,** two lists say which value counts: *the highest*, *the lowest*, *the average* or *the sum*, and of which node. Otherwise there is only the node.
+- **The line *when there is no Sensor*** is there for the highest, the lowest and the average. Its chances start as those of the first line, so *Alarm* is off in a room without sensors.
+- **A limit is compared exactly** for the highest and the lowest. The average and the sum use the value of each number that nobody observed, so they are close, not exact, and need larger tables.
+- **`> 30` stays a text.** The lines say *from 30 °C up*, and a reading of exactly 30.0 °C would then give another answer. *The lines are off* says so. For whole numbers, `> 30` is *from 31 up* and opens as lines. The script of *Alarm* in the example has `> 30`; the picture
+  shows it with `>= 30`.
+- *By a curve* comes with Core's ([#4074](https://github.com/UnBBayes/unbbayes/issues/4074)). Until then it is written as text.
+
+#### How closely it is calculated
+
+![After: the accuracy of Reading, with an end of its own and one that Alarm needs](../assets/design/mebn-editor-2/light/25-number-accuracy.png#only-light)
+![After: the accuracy of Reading, with an end of its own and one that Alarm needs](../assets/design/mebn-editor-2/dark/25-number-accuracy.png#only-dark)
+
+- **Accuracy › Change…** opens this page: *Steps*, from 1 to 1,000, and the values at which a step always ends. An end that a table of any MFrag compares with is listed too, with the name of that node, and can't be removed here.
+- **How many steps are good:** 32 is the usual number, and the page says so beside the field while it has that number. Nobody has to guess when more are needed: the answer says it, with a button that [adds them](#the-answer).
+- **There is no size of a table here.** The steps are chosen for each question, because they depend on the entities, and the page says so.
+- **A number that is given in shares,** `bins { … }`, has the steps of its shares. *Steps* is off then and says why, in Core's words.
+
+#### What was measured
+
+![After: a third reading is typed, with the unit beside the field](../assets/design/mebn-editor-2/light/26-number-observation.png#only-light)
+![After: a third reading is typed, with the unit beside the field](../assets/design/mebn-editor-2/dark/26-number-observation.png#only-dark)
+
+- **Value is a field,** with the unit beside it and the limits below it. Enter adds the observation. The list shows it with its unit: *S1 = 28.4 °C*.
+- **A value that can't be is refused beside the field,** and what was typed stays: *Type a number.* · *Type a whole number.* · *Reading has no value above 150 °C.*
+- **There is no *Uncertain evidence…* for a number.** When that option is on, a line says what to do instead: *For a reading that can be wrong, make a node for it, as Reading is for Temperature.* The example in it is the model's own
+  only if there is one; otherwise the line ends after *make a node for it*.
+- **For a node with states, the form warns** before *Add*, when the model has a number: *With this, a question whose network has a number can't be answered.* **Add** stays on, because whether a number is in the network depends on the question. The question
+  says it again [if it stops](#when-it-doesnt-fit).
+- **A file with a number outside the limits** loads without that line, which is in [the list](#when-a-file-doesnt-fit) with its reason. A clash shows both values with their unit.
+- **A range,** such as *from 28 to 30 °C*, comes with [#4150](https://github.com/UnBBayes/unbbayes/issues/4150). Its place is here: Core's *It is* and *From … to* in the place of the one field.
+
+#### The answer
+
+![After: what three readings say about the temperature of room R1](../assets/design/mebn-editor-2/light/27-number-answer.png#only-light)
+![After: what three readings say about the temperature of room R1](../assets/design/mebn-editor-2/dark/27-number-answer.png#only-dark)
+
+- **The asked number is Core's panel:** the curve, *The average is 28.0 °C. In 9 of 10 cases it is between 26 and 30 °C.*, and *Chance of … °C or more*. **Copy** takes the average, the range and the reason of ≈ too.
+- **≈ is on every answer that is close, not exact,** on the card, in the list and before the state's probability. The panel says why, once, and **Accuracy…** opens the page of the number that the reason names.
+- **An observed number shows its value** and Core's green tick, without a curve and without ✕. The network was built from it, so changing it means changing the evidence and asking again, as for every observation from the knowledge base.
+- **Arcs are those of the model.** The engine takes away the arc from an observed number to its child, because the value is already in the child's table, and it adds nodes that only compare. Beliefs draws the arc and hides
+  these nodes. *Depends on* lists the number, and the counts are those of what is drawn.
+- **A number can't be observed in the answer's network,** because its steps were chosen without that value. So *What do you know about it?* has **Add an observation…**, which opens the form above with the node and its entities filled in. After *Add*, the status line offers
+  **Ask again**. Nodes with states are observed with a click, as before.
+- **When most of the answer is in one step,** the panel says so above the average, in Core's words: *! This can be far off. Most of the answer is in one step, 29.5 to 31 °C. With more steps it gets closer.* *Undo brings the 64 back.* **Use 128 steps and ask** doubles
+  the steps of that number in the model and asks again with what was added here. It is a step of Undo. With 1,000 steps there is only the sentence.
+  When Core adds steps by itself, on the copy that it calculates with ([#3439](https://github.com/UnBBayes/unbbayes/issues/3439)), the line and the button are there only where that wasn't enough. The steps it adds belong to one answer and never go into the model.
+- **The cards have no coloured dot.** In Core's networks it says the kind of a node. Here every node is of one kind, so it would only look like a warning. This holds for every answer in [Beliefs](#beliefs).
+- **No small window for a number.** The panel has *Chance of … or more* and nothing to observe with, which is what [#4201](https://github.com/UnBBayes/unbbayes/issues/4201) asks for. So part 3 closes that issue for the new editor. What it needs from Core is the panel itself, public and without its fields to observe, in the
+  place of a public way to open the window.
+- **Save network…** warns, as 1.26.0 does, that the file is right only with all its observed numbers entered ([#4212](https://github.com/UnBBayes/unbbayes/issues/4212)).
+
+![After: the same answer in Portuguese](../assets/design/mebn-editor-2/light-pt/27-number-answer.png#only-light)
+![After: the same answer in Portuguese](../assets/design/mebn-editor-2/dark-pt/27-number-answer.png#only-dark)
+
+#### When it doesn't fit
+
+![After: a question whose table is too large, with a number of steps that fits](../assets/design/mebn-editor-2/light/28-number-too-large.png#only-light)
+![After: a question whose table is too large, with a number of steps that fits](../assets/design/mebn-editor-2/dark/28-number-too-large.png#only-dark)
+
+The question stops before it calculates, as for [any table that is too large](#asking-a-question). For numbers, the panel also names those that nobody observed, and what helps.
+
+- **Use 16 steps and ask** is there only if the engine says that this many are enough. It changes *Steps* of that number in the model, as one step of Undo, and asks again at once. The text above it says both, with the number of steps that it has now. It takes the place of **Ask**, which would only stop at the same table; another node or another entity brings **Ask** back.
+- **Add an observation…** is always there, because an observation makes the table smaller and the answer no less close. It opens the form with the first of these numbers filled in.
+- **When the numbers belong to several nodes,** such as *Temperature* and *Reading*, the engine suggests no number of steps, so there is no button. The panel says to observe some of them. Core plans a button for all nodes involved ([#4051](https://github.com/UnBBayes/unbbayes/issues/4051)); the same for a question is [#4356](https://github.com/UnBBayes/unbbayes/issues/4356).
+- **An algorithm that doesn't know numbers** says so here, with a link to *Options*.
+- **Uncertain evidence on any node stops the question** when its network has a number, also for a node with states. The panel says *The evidence of Cooling(R1) is uncertain, and that isn't possible in a network with a number.* and *What helps: a node for the reading, with a
+  table that says how often it is wrong.* **Show the evidence** opens it in the *Evidence* tab, where it can be removed.
+
+#### What was in the classic window
+
+| MEBN 1.26.0 | 2.0 |
+|---|---|
+| The button *A number* in the page of the states | **Values › Edit…**, *A number* |
+| *Real* or *Int*, limits, unit | *Whole numbers only*, *Lowest*, *Highest*, *Unit* |
+| *Calculation steps* | **Accuracy › Change…** |
+| Ends of steps, only from a file or a program | *A step always ends at* |
+| *Make it a number* · *Change* · *Give it states*, with a question that says *This can't be undone.* | The same questions, and Undo |
+| The table, only as a script | **Edit distribution**, *By limits*, or **As text** |
+| After *Make it a number*, the old table stays and has to be written again | The new number has the starting distribution and can answer at once |
+| *Value:* in the form for a finding | *Value*, with the unit and the limits |
+| Average, 9 of 10 cases and ≈ in the list; the reason in the status line | The panel, the cards and the list |
+| The probability of the evidence in the status line, except when a number was observed | [**More › Show log**](#beliefs), with the reason when there is none |
+| *any other value* under an observed number | Dropped: the value alone says it |
+| The message after a double-click on a number, *add a finding to the model and ask again* | **Add an observation…** |
+| The warnings about one wide step and about a table that is too large | The same, with a button that helps |
+| Uncertain evidence on any node of a network with a number: the question stops | The same, with **Show the evidence**, and a line in the form before that |
+| A number without a type: the question stops | It is marked before that, with a page to give it one |
+| *Save generated SSBN* with its warning | **Save network…**, with the same one |
+| PR-OWL 2 refuses to save, and names the nodes | The same |
+
+**Not possible in the engine, so not here:** a number in a condition; a number that its parents fix; a decision or a utility that depends on a number. *Check* says so where it is typed.
+
+#### In which order
+
+Each part is a pull request with its own design review. **1 to 3 are what #4151 asks for.** 4 and 5 can follow in a later 2.x, because until then *Edit distribution* and *Edit table* open the script.
+
+1. The step of Undo; *Values* and *Accuracy*; the questions; the number without a type.
+2. The observation, and what a file does.
+3. The answer: panel, cards, list, arcs, *Add an observation…*, *Use 16 steps and ask* and *Use 128 steps and ask*. It needs Core's panel in public, without its fields to observe.
+4. Core's lines for the distribution.
+5. *By limits*, also over several numbers.
 
 ## Beliefs
 
@@ -446,7 +602,10 @@ on the right.
   partly contradicts its evidence. Here `OperatorSpecies(ST3)` has a 0.007% chance of being absurd, which the card shows as *<0.1%*. No other state is ever hidden.
 - **Numbers never round to certainty.** One decimal, as in Core: *0.0%* and *100.0%* only for exactly 0 and 1; *<0.1%* and *>99.9%* for what is close to them. A percentage outside a card
   always names its state.
-- The cards are Core's belief cards. An observation updates them at once.
+- The cards are Core's belief cards, without the dot for the kind of a node, because here all are of one kind. An observation updates them at once.
+- **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. **More › Show log** has it after each question and after each
+  observation that is added or taken back: *The probability of the evidence is 0.042%.* · *A probabilidade das evidências é 0,042%.* When a number was observed there is none, as in the classic window, and the log says why, in Core's words:
+  *There is no probability here, because one exact value of Reading(S1) has none.*
 - Going back to *Model* keeps the result. When the model or the evidence changes, the status line says *The model has changed
   since this answer.*, with **Ask again**.
 
@@ -551,7 +710,8 @@ part of the pieces under [Delivery](#delivery). A later release gets its own rev
 | **1.24.0** | Renaming a node changes the tables that use it ([#3253](https://github.com/UnBBayes/unbbayes/issues/3253)) | No control. The status line says how many tables changed |
 | In 2.0 | Deleting a node or changing its arguments keeps what uses it right ([#3384](https://github.com/UnBBayes/unbbayes/issues/3384), [#3406](https://github.com/UnBBayes/unbbayes/issues/3406)) | The question before a deletion lists the input nodes, formulas and tables that use the node, in every MFrag, and the observations that go with it. After a change of arguments, a formula that no longer fits is marked in the tree and in *Check* |
 | **1.25.0** | The new table language, its report and the translation | [Above](#the-new-table-language) |
-| **1.26.0** | A number as a resident node | [Above](#a-number-as-a-resident-node) |
+| In 2.0 | A number as a resident node ([#4151](https://github.com/UnBBayes/unbbayes/issues/4151)); the engine has it since 1.26.0 | [Above](#a-number-as-a-resident-node) |
+| Later | A range as an observation ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)); larger tables of numbers ([#4158](https://github.com/UnBBayes/unbbayes/issues/4158)); fewer steps for several nodes at once ([#4356](https://github.com/UnBBayes/unbbayes/issues/4356)) | [What was measured](#what-was-measured); no control for the second; the button in [When it doesn't fit](#when-it-doesnt-fit) for the third |
 | **1.27.0**, or 2.1 | The model as text ([#1213](https://github.com/UnBBayes/unbbayes/issues/1213)) | **More › Model as text**, in the place of the canvas, with the same *Check* and *Apply*. Import and export are in *Open…* and *Save as…*. It has its own pictures and review before it is built |
 | **1.27.0**, or 2.1 | A new reader for PR-OWL files ([#345](https://github.com/UnBBayes/unbbayes/issues/345)), and a check of them ([#1328](https://github.com/UnBBayes/unbbayes/issues/1328)) | No control for the reader. What it can't read is listed when a file opens, as [above](#when-a-file-doesnt-fit). **More › Check the model** lists what breaks PR-OWL's rules; a click selects the node |
 | Later, not in the queue yet | Many entities at once | *Entities*: **Add…** takes a pasted list or a CSV column, or makes *n* names from a start, such as *ST0 to ST99*. It shows the names, and those already there, before it adds them |
@@ -699,6 +859,7 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 | 10 | Options (#2884) | 3 | auto |
 | 11 | PR-OWL 2 and MEDG on the new extension points (#2217, #2218) | 4, 5 | TL |
 | 12 | Tutorials and pictures, in English and Portuguese (#2885) | what ships | auto |
+| 13 | Numbers (#4151), in [five parts](#in-which-order) | 4, 5, 7 | TL |
 
 **When this page merges,** 1, 1b and 2 can start side by side; 1b merges after 1, whose tests guard it. 6b starts once Table scale agrees.
 
@@ -751,7 +912,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | 1 observation was deleted too. · {0} observations were deleted too. | 1 observação também foi excluída. · {0} observações também foram excluídas. |
 | Globally exclusive · Only one combination of entities can have this state. · {0} is globally exclusive now. · {0} is no longer globally exclusive. | Exclusivo globalmente · Só uma combinação de entidades pode ter este estado. · {0} agora é exclusivo globalmente. · {0} não é mais exclusivo globalmente. |
 | Depends on · No other node yet · Add a parent | Depende de · De nenhum outro nó ainda · Adicionar um pai |
-| Probability table · No script yet: every state has the same probability. · A script with an error · A script with 1 case · A script with {0} cases | Tabela de probabilidades · Sem script ainda: todos os estados têm a mesma probabilidade. · Um script com erro · Um script com 1 caso · Um script com {0} casos |
+| Probability table · No script yet: every state has the same probability. · No script yet. (a number) · A script with an error · A script with 1 case · A script with {0} cases | Tabela de probabilidades · Sem script ainda: todos os estados têm a mesma probabilidade. · Sem script ainda. (um número) · Um script com erro · Um script com 1 caso · Um script com {0} casos |
 | Changed the colour of {0}. · Changed the colour of {0} nodes. | Cor de {0} alterada. · Cor de {0} nós alterada. |
 | Description · What does this node mean? · What does this MFrag describe? · What is this model about? | Descrição · O que este nó significa? · O que esta MFrag descreve? · De que trata este modelo? |
 | Copies · No node yet. An input node is a copy of a resident node. | Copia · Nenhum nó ainda. Um nó de entrada é uma cópia de um nó residente. |
@@ -862,7 +1023,36 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | It goes through the entities of type {0} one at a time. As one table, {1} of them would need {2} numbers. | Passa pelas entidades do tipo {0} uma por vez. Em uma só tabela, {1} delas precisariam de {2} números. |
 | It could go through them one at a time, but this is turned off. | Poderia passar por elas uma por vez, mas isso está desligado. |
 | How it is calculated | Como é calculado |
-| A number, {0} to {1} {2} · Edit distribution | Um número, {0} a {1} {2} · Editar distribuição |
+| A number · A number, {0} to {1} {2} · Edit distribution | Um número · Um número, {0} a {1} {2} · Editar distribuição |
+| {0} or more · {0} or less · any value, in {0} · any value | {0} ou mais · {0} ou menos · qualquer valor, em {0} · qualquer valor |
+| {reason} Until then the lowest value stays {0}. · {reason} Until then the highest value stays {0}. | {motivo} Até lá, o mínimo continua {0}. · {motivo} Até lá, o máximo continua {0}. |
+| {reason} Until then there is no limit. | {motivo} Até lá, não há limite. |
+| This file doesn't have the limits and the unit of {0}. · Use these | Este arquivo não tem os limites e a unidade de {0}. · Usar estes |
+| Make {0} a number? · Make it a number · Keep the states | Transformar {0} em número? · Transformar em número · Manter os estados |
+| Its {0} states go away: {1}. · Its table goes away: {0}. | Os {0} estados são apagados: {1}. · A tabela é apagada: {0}. |
+| {0} observations go away too: {1}. | {0} observações também são apagadas: {1}. |
+| These tables may use its states and need a look: {0}. · These conditions use it and need a look: {0}. | Estas tabelas podem usar os estados e precisam ser conferidas: {0}. · Estas condições usam o nó e precisam ser conferidas: {0}. |
+| Undo brings everything back. | Desfazer traz tudo de volta. |
+| Undone: {0}. (in the status line, with the name of the step) | Desfeito: {0}. |
+| table of {0} · observation of {0} (steps, after *Undo* in the menu) | tabela de {0} · observação de {0} |
+| Give {0} states? · Give it states · Keep the number · Its limits and its distribution go away. | Dar estados a {0}? · Dar estados · Manter o número · Os limites e a distribuição são apagados. |
+| Change {0}? · Change and remove them · Keep it as it is · {0} has no value below {1}. · {0} has no value above {1}. | Mudar {0}? · Mudar e apagar · Manter como está · {0} não tem valor abaixo de {1}. · {0} não tem valor acima de {1}. |
+| {0} is a number now. · {0} goes from {1} to {2} now. · {0} has {1} steps now. | {0} agora é um número. · {0} agora vai de {1} a {2}. · {0} agora tem {1} passos. |
+| the highest · the lowest · the average · the sum · The highest {0} | o maior · o menor · a média · a soma · O maior {0} |
+| when there is no {0} | quando não há {0} |
+| Its distribution uses a normal, which gives numbers with decimals. | Sua distribuição usa uma normal, que dá números com casas decimais. |
+| A step always ends at · for {0} · {0} stays while the table of {1} compares with it. | Um passo sempre termina em · para {0} · {0} fica enquanto a tabela de {1} comparar com ele. |
+| The other steps are chosen when you ask a question, where the values are likely. A number that was observed needs no steps. | Os outros passos são escolhidos quando você pergunta, onde os valores são prováveis. Um número observado não precisa de passos. |
+| From {0} to {1}. (below the field *Value*) | De {0} a {1}. (abaixo do campo *Valor*) |
+| For a reading that can be wrong, make a node for it, as {0} is for {1}. | Para uma leitura que pode estar errada, crie um nó para ela, como {0} é para {1}. |
+| observed · Add an observation… | observado · Adicionar observação… |
+| Most of the answer is in one step, {0}. With more steps it gets closer. · Use {0} steps | A maior parte da resposta está em um só passo, de {0}. Com mais passos, ela fica mais próxima. · Usar {0} passos |
+| The evidence of {0} is uncertain, and that isn't possible in a network with a number. · Show the evidence | A evidência de {0} é incerta, e isso não é possível em uma rede com um número. · Mostrar a evidência |
+| What helps: a node for the reading, with a table that says how often it is wrong. | O que ajuda: um nó para a leitura, com uma tabela que diga com que frequência ela erra. |
+| With this, a question whose network has a number can't be answered. | Com isto, uma pergunta cuja rede tem um número não pode ser respondida. |
+| Its formula uses {0} numbers that nobody observed: {1}. | Sua fórmula usa {0} números que ninguém observou: {1}. |
+| What helps: observe one of them, or give {0} {1} steps in place of {2}. With fewer steps, the answer is less close. Undo brings the {2} back. | O que ajuda: observar um deles, ou dar {1} passos a {0} no lugar de {2}. Com menos passos, a resposta fica menos próxima. Desfazer traz os {2} de volta. |
+| Undo brings the {0} back. (below *With more steps it gets closer.*) | Desfazer traz os {0} de volta. |
 | When there is none · Say what {0} is when there is no {1} | Quando não há nenhuma · Diga quanto vale {0} quando não há {1} |
 | {0} finds more than one {1}: {2}. This node can use only one. | {0} encontra mais de uma entidade do tipo {1}: {2}. Este nó só pode usar uma. |
 | The answer and its parents · Everything the answer depends on · All nodes | A resposta e seus pais · Tudo de que a resposta depende · Todos os nós |
@@ -882,6 +1072,8 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
   focus in the inspector. **Esc** closes the query panel, then the inspector.
 - A finished or failed query is announced through the status line's accessible text.
 - Nothing is told by colour alone.
+- **A number's fields** have the word above them as their name, with the unit: *Highest, in °C*. The reason below a wrong field is part of its description and is read when it appears. ≈ is read as *close, not exact*, and a curve as its sentence: *Average 28.0 °C, 9 of 10
+  cases between 26 and 30 °C*.
 - **Fields, lists, check boxes and radio buttons** have an outline of at least 3:1 (3.6:1 in light, 3.5:1 in dark). The theme gives 1.4:1 and less today; Core 5.0 sets it for the whole program.
 
 ## Done when
@@ -892,13 +1084,18 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - A plug-in that hasn't moved still works in the classic editor, and the new one says so once.
 - Closing the window during a query frees it once the engine ends.
 - A test shows that no knowledge base call runs on the interface thread during a run.
-- Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01` and `05` also in Portuguese.
+- Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01`, `05` and `27` also in Portuguese.
 - No node covers another in any MFrag of the example models, and opening one and closing it leaves the file as it was.
 - With twelve placed nodes and two of them on one spot, the other ten don't move, unless one is in the way.
 - After any load, no node has two values for the same entities, and each line that wasn't loaded is in the list. The tests have a true/false node and a node with states, each with another value than the model's and with two values inside
   the file, and one line for every other reason in the list.
 - A script can't be applied as a translation when its table differs or wasn't compared.
 - A node with a colour of its own shows it in light and dark, also from a file saved by the classic editor, and the first colour takes it back.
+- **Numbers:** a user can make *Temperature* a number, change its limits, unit, steps and ends of steps, and give it states again, with the keyboard alone. After each of these, one Undo gives back the same file, byte for byte, and the same observations, and Redo gives
+  the change again.
+- `ServerRoom` with *Reading(S3) = 29.3* gives what the pictures show: 28.0 °C, 26 to 30 °C, and *broken* ≈ 72.7%. The network drawn has the arcs of the model and no helper node, also with an observed number between two others.
+- With uncertain evidence on *Cooling(R1)*, a question about *Temperature(R1)* stops with the sentence above, and *Show the evidence* leads to it.
+- Each number is written as the language writes it, and *29,3* and *29.3* are the same observation in both languages.
 - Each interface pull request has the designer's `Design: ok`.
 
 ## Decisions taken here
@@ -919,6 +1116,9 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D12 | A load asks once when values differ, and never keeps two | Letting the file win in silence, or an answer for each line |
 | D13 | A translated script needs *Apply*, and only the same table can be applied. One that couldn't be compared can't | Translating a model when it opens, or letting a script through after a question |
 | D14 | A number has Core's lines and words, with arguments | A second editor for the same thing |
+| D15 | A number is observed in the model, and the question is asked again | A field in Beliefs, which would count the whole step and give another answer than the same value in the evidence |
+| D16 | One wide step: twice as many steps | Core's *Add steps there*, which sets ends at fixed values. In a model they would hold for every room, and be right for one. Steps that Core adds by itself (#3439) stay on its copy |
+| D17 | Undo brings back the observations too | Undo for the node alone, which would leave the evidence poorer than before |
 
 ## About the pictures
 
@@ -926,5 +1126,7 @@ They are painted off screen by `tools/design-mockups/MebnEditor2Mockups.java` on
 mockups share. The model, findings and probabilities are what UnBBayes 4.50.0 with MEBN 1.23.0 gives for `examples/mebn/StarTrek`
 with `KnowledgeBase_Situation1.plm`; `17` is painted by `CoreFamilyMockups.java`, and its beliefs after the added
 observation come from the same network. In `20`, two observations were changed to make them differ from the file. In `21`, the new script was translated by hand by the design note's rules, because the translator doesn't exist yet, and
-the 419,904 numbers are 4 states × (6 species × 3 kinds of harm)⁴. `22` is the example of the numeric nodes page, for any machine. The plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions
+the 419,904 numbers are 4 states × (6 species × 3 kinds of harm)⁴. `22` is the example of the numeric nodes page, for any machine.
+`23` to `29` are painted by `MebnNumberMockups.java` and show `examples/mebn/ServerRoom`. The answer in `27` is that of MEBN 1.26.0 on UnBBayes 4.53.0, with *Reading(S3) = 29.3* added. The numbers in `28` are the engine's, for a table with the average of five readings.
+The states in `24` and the end at 25 °C in `25` are made up. The plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions
 were adjusted, and the elapsed time is illustrative. The mockup code reports any two nodes that are less than 16 px apart.

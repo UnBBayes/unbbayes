@@ -16,7 +16,7 @@
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.learning.mebn</artifactId>
 	<name>MEBN learning: export of a learned theory as an MTheory (internal)</name>
-	<version>0.5.0-SNAPSHOT</version>
+	<version>0.6.0-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -49,7 +49,7 @@
 		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
 		<!-- The released core the bridge jar of a release is built on (#2100; the same property and rule as the MEBN plug-in's, versioning.md section 8):
 		     python/mebn-learning/bridge/build_bridge.py takes it as its core-release option (the workflows pass it explicitly) and Maven is not involved. -->
-		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<unbbayes.core.release>4.53.0</unbbayes.core.release>
 		<!-- The tests run headless (java.awt.headless) unless a display is set; the "display" profile below turns it off under xvfb-run (#2738). -->
 		<learning.mebn.headless>true</learning.mebn.headless>
 	</properties>

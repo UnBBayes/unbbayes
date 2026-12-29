@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,6 +57,7 @@ import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
 import unbbayes.actions.SessionUndoManager;
+import unbbayes.io.LoadWarning;
 import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.RateLimiter;
@@ -537,6 +539,49 @@ public class NetworkService {
 	}
 
 	/**
+	 * As {@link #submit}, for an edit from the editor (#3809): one that is logged already under another author is not made
+	 * again. A browser keeps the edits that had no answer when its page was left, and makes them again later, perhaps after
+	 * somebody signed in. The first copy can still be on its way then, so it can also arrive after the second.
+	 * <p>
+	 * Everybody who has the network open sees the ids of its edits, so the id alone does not prove that it is the same edit:
+	 * the action and the arguments must be the same too. The log keeps the first author.
+	 */
+	public CompletableFuture<OpResult> submitFromEditor(String networkId, Op op) {
+		String clientOpId = op == null ? null : op.clientOpId();
+		return onExecutor(networkId, clientOpId, net -> {
+			if (clientOpId != null && !clientOpId.isBlank() && !isReadOnly(op.action()) && logged(net, op).isEmpty()) {
+				Optional<OpRecord> others = oplog.findByIds(net.id, List.of(clientOpId)).stream()
+						.filter(record -> sameCall(record, op)).findFirst();
+				if (others.isPresent()) {
+					return firstResult(net, others.get());
+				}
+			}
+			return apply(net, op);
+		});
+	}
+
+	/**
+	 * Which of these edits are logged, by their ids and whoever made them (#3809). It is asked on the network's executor, so
+	 * every edit that arrived before the question counts. The ids are enough here: each is 128 random bits, and only somebody
+	 * who saw the logged edit can know it.
+	 *
+	 * @return accepted, with the ids that are logged as {@code data.logged}
+	 */
+	public CompletableFuture<OpResult> whichAreLogged(String networkId, String clientOpId, Collection<String> ids) {
+		return onExecutor(networkId, clientOpId, net -> {
+			JSONArray logged = new JSONArray(oplog.findByIds(net.id, ids).stream().map(OpRecord::clientOpId).distinct().toList());
+			return OpResult.accepted(net.id, net.version, clientOpId, false,
+					new JSONObject().put("ok", true).put("data", new JSONObject().put("logged", logged)));
+		});
+	}
+
+	/** The answer that a logged edit got when it was made, for a resend. */
+	private static OpResult firstResult(OpenNetwork net, OpRecord record) {
+		return OpResult.accepted(net.id, record.version(), record.clientOpId(), true, new JSONObject(record.result()))
+				.asDuplicate();
+	}
+
+	/**
 	 * Runs an edit only if the network is still at {@code expectedVersion} (REST v1's {@code If-Match},
 	 * #1465), checked on the network's executor so no other edit can slip in between. A replay of an
 	 * edit already logged under the same author and clientOpId returns its first result, whatever the
@@ -685,6 +730,9 @@ public class NetworkService {
 			}
 			NetworkSession session = newSession(loaded.network());
 			net.guests = guest != null;
+			if (enterFileEvidence(net, session, loaded)) {
+				args.put("evidence", loaded.evidence());
+			}
 			ActionResult described = actions.run(session, "describe_network", new JSONObject());
 			if (!described.isOk()) {
 				return OpResult.rejected(net.id, net.version, clientOpId, described);
@@ -1640,12 +1688,78 @@ public class NetworkService {
 		return session;
 	}
 
-	/** Reads the network an {@link #IMPORT} op logged. */
+	/**
+	 * Enters the evidence a file was saved with (#4119), if its findings are possible together and the network can be
+	 * calculated here. The check runs here, once, and not at the first query as in the desktop app: a query isn't logged, so
+	 * evidence that it took back would come back when the network is loaded again.
+	 *
+	 * @return whether it was entered; if it was left out, the warning says so and why
+	 */
+	private boolean enterFileEvidence(OpenNetwork net, NetworkSession session, NetworkFiles.Loaded loaded) {
+		if (loaded.evidence().isEmpty()) {
+			return false;
+		}
+		// through run(), so that a guest's import keeps to what a guest may compile
+		ActionResult result = setEvidence(loaded.evidence(), args -> run(net, session, "set_evidence", args).result());
+		if (result.isOk()) {
+			result = run(net, session, "query", new JSONObject()).result();
+		}
+		if (result.isOk()) {
+			String nodes = String.join(", ", session.getEvidence().keySet());
+			sayOfEvidence(loaded, LoadWarning.DNE_EVIDENCE_ENTERED,
+					"The file has evidence for " + nodes + ". It is entered, so the answers count it. Clear evidence takes it out.",
+					"O arquivo tem evidência para " + nodes + ". Ela foi inserida e conta nas respostas. Limpar evidências a retira.");
+			return true;
+		}
+		actions.run(session, "clear_evidence", new JSONObject());
+		// the core's own sentence is in English only; in Portuguese the two reasons we know are named, and no other is guessed
+		String why = switch (result.getError().getCode()) {
+			case ActionException.IMPOSSIBLE_EVIDENCE -> "ela é impossível nesta rede.";
+			case ActionException.TOO_LARGE -> "a rede é grande demais para ser calculada aqui.";
+			default -> "a rede não pôde ser calculada.";
+		};
+		sayOfEvidence(loaded, LoadWarning.DNE_EVIDENCE_LEFT_OUT,
+				"The evidence of the file was not entered, so the answers do not count it: " + result.getError().getMessage() + ".",
+				"A evidência do arquivo não foi inserida, então as respostas não a contam: " + why);
+		return false;
+	}
+
+	/** Puts what happened here in the place of the reader's message, which speaks of the desktop app's Compile. */
+	private static void sayOfEvidence(NetworkFiles.Loaded loaded, String code, String message, String messagePt) {
+		for (int i = 0; i < loaded.warnings().length(); i++) {
+			JSONObject warning = loaded.warnings().getJSONObject(i);
+			if (LoadWarning.DNE_EVIDENCE_ENTERED.equals(warning.getString("code"))) {
+				warning.put("code", code).put("message", message).put("messagePt", messagePt);
+			}
+		}
+	}
+
+	/** Enters findings one by one, which keeps their order; stops at the first that is refused. */
+	private static ActionResult setEvidence(JSONArray findings, java.util.function.Function<JSONObject, ActionResult> act) {
+		ActionResult result = null;
+		for (int i = 0; i < findings.length() && (result == null || result.isOk()); i++) {
+			JSONObject each = findings.getJSONObject(i);
+			result = act.apply(new JSONObject().put("evidence", new JSONObject().put(each.getString("node"), each.get("finding"))));
+		}
+		return result;
+	}
+
+	/** Reads the network an {@link #IMPORT} op logged, with the evidence it entered: none in an op from before #4119. */
 	private NetworkSession imported(OpRecord record) throws LoadException {
 		JSONObject args = new JSONObject(record.args());
 		try {
-			return newSession(NetworkFiles.read(args.getString("fileName"),
+			NetworkSession session = newSession(NetworkFiles.read(args.getString("fileName"),
 					Base64.getDecoder().decode(args.getString("content")), Integer.MAX_VALUE).network());
+			JSONArray evidence = args.optJSONArray("evidence");
+			ActionResult result = evidence == null ? null
+					: setEvidence(evidence, each -> actions.run(session, "set_evidence", each));
+			if (result != null && !result.isOk()) {
+				// a network always opens: without the file's evidence, if a later version can't enter it any more
+				log.warn("network {}: the evidence of the file imported at version {} no longer applies: {}", record.networkId(),
+						record.version(), result.getError().getMessage());
+				actions.run(session, "clear_evidence", new JSONObject());
+			}
+			return session;
 		} catch (ActionException e) {
 			throw new LoadException("network " + record.networkId() + ": the imported file of version "
 					+ record.version() + " no longer reads: " + e.getMessage());
@@ -1797,9 +1911,7 @@ public class NetworkService {
 		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
 		Optional<OpRecord> logged = oplog.find(net.id, author, clientOpId);
 		if (logged.isPresent()) {
-			OpRecord record = logged.get();
-			return OpResult.accepted(net.id, record.version(), clientOpId, true, new JSONObject(record.result()))
-					.asDuplicate();
+			return firstResult(net, logged.get());
 		}
 		OpResult rejectedBefore = net.rejections.get(key(author, clientOpId));
 		if (rejectedBefore != null) {

@@ -53,6 +53,10 @@ public class GalleryFetcherTest {
 			ex.sendResponseHeaders(404, -1);
 			ex.close();
 		});
+		server.createContext("/error.net.gz", ex -> {
+			ex.sendResponseHeaders(500, -1);
+			ex.close();
+		});
 		server.createContext("/big.net.gz", ex -> {
 			// a real body over the limit: the fetcher refuses on the Content-Length header, before reading it
 			byte[] body = new byte[(int) GalleryFetcher.MAX_DOWNLOAD + 1];
@@ -141,6 +145,31 @@ public class GalleryFetcherTest {
 		}
 	}
 
+	/** #4141: when we take out one of our own copies, every version says so; a model at its source may only be down. */
+	@Test
+	public void aCopyThatWeTookOutIsReportedAsGone() throws Exception {
+		assertEquals(Kind.GONE, failureOfOurCopy(url("/gone.net.gz")));
+		// a server error or no answer at all never says that we took the model out
+		assertEquals(Kind.SOURCE_DOWN, failureOfOurCopy(url("/error.net.gz")));
+		int free;
+		try (java.net.ServerSocket s = new java.net.ServerSocket(0)) {
+			free = s.getLocalPort();
+		}
+		assertEquals(Kind.SOURCE_DOWN, failureOfOurCopy("http://127.0.0.1:" + free + "/a.net"));
+		assertEquals(0, folder.getRoot().list().length);
+	}
+
+	private Kind failureOfOurCopy(String address) throws IOException {
+		String json = "{\"version\":1,\"models\":[{\"id\":\"m\",\"title\":\"M\",\"url\":\"" + address + "\",\"sha256\":\"" + "a".repeat(64)
+				+ "\",\"nodes\":1,\"arcs\":0,\"changes\":\"Converted.\"}]}";
+		try {
+			fetcher().fetch(GalleryCatalogue.parse(new java.io.StringReader(json)).find("m"), new File(folder.getRoot(), "t.net"), null);
+		} catch (GalleryException e) {
+			return e.getKind();
+		}
+		throw new AssertionError("nothing failed");
+	}
+
 	@Test
 	public void unreachableSourceIsReportedAsDown() throws Exception {
 		int port = server.getAddress().getPort();
@@ -197,9 +226,12 @@ public class GalleryFetcherTest {
 		java.util.Set<String> ids = new java.util.HashSet<String>();
 		for (GalleryEntry e : c.getEntries()) {
 			assertTrue(e.getId() + " unique", ids.add(e.getId()));
-			assertTrue(e.getId() + " is https", e.getUrl().startsWith("https://www.bnlearn.com/"));
+			// a classic network comes from bnlearn; a model from the BNMA repository is our converted copy (#4141)
+			boolean ours = e.getChanges() != null;
+			assertTrue(e.getId() + " is https", e.getUrl().startsWith(ours ? "https://raw.githubusercontent.com/UnBBayes/unbbayes/"
+					: "https://www.bnlearn.com/"));
 			assertTrue(e.getId() + " has a 64-digit pin", e.getSha256().matches("[0-9a-f]{64}"));
-			assertNotNull(e.getCitation());
+			assertNotNull(e.getId() + " has a credit", ours && e.getCitation() == null ? e.getModelBy() : e.getCitation());
 			assertNotNull(e.getLicence());
 		}
 		assertEquals("UnBBayes's own file, LGPL", c.find("asia").getLicence());

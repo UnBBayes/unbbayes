@@ -65,6 +65,11 @@
   border: 1.5px solid var(--ub-evidence);
 }
 
+/* uncertain evidence is dashed, so that it is not taken for an observation (#3034) */
+.belief-node.observed.soft {
+  border-style: dashed;
+}
+
 .belief-node.selected {
   border: 1.5px solid var(--ub-accent);
   box-shadow: 0 0 0 4px var(--ub-selection), var(--ub-shadow);
@@ -80,6 +85,11 @@
 .ub-exporting .belief-node.observed.selected,
 .ub-exporting .belief-node.observed.highlighted {
   border: 1.5px solid var(--ub-evidence);
+}
+
+.ub-exporting .belief-node.observed.soft.selected,
+.ub-exporting .belief-node.observed.soft.highlighted {
+  border-style: dashed;
 }
 
 .belief-node-name {
@@ -149,7 +159,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--ub-evidence-tint);
-  color: var(--ub-evidence);
+  color: var(--ub-text);
   font-size: 11px;
   font-weight: 500;
 }
@@ -223,12 +233,16 @@ button.belief-soft:hover {
   overflow: hidden;
 }
 
-/* the desktop's ramp, CanvasPalette.barColor(p): from bar-low at 0 to bar-high at 1 */
+/* one colour, with the most likely state in blue; green is only for what was observed (#3034) */
 .belief-fill {
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--ub-bar-high) calc(var(--p, 0) * 100%), var(--ub-bar-low));
+  background: var(--ub-bar-other);
+}
+
+.most .belief-fill {
+  background: var(--ub-bar-most);
 }
 
 /* without a bar, the word (#3490) or the number (#3528) takes its room too, and ends where the bar would */
@@ -264,8 +278,9 @@ button.belief-soft:hover {
   background: var(--ub-node-border);
 }
 
-.belief-node.stale .belief-value {
-  color: var(--ub-node-border);
+/* the old numbers can still be read while the new ones are calculated */
+.belief-node.stale .belief-bar .belief-value {
+  color: var(--ub-muted);
 }
 
 /* Compact view: the desktop's edit-mode pill */
@@ -342,6 +357,7 @@ button.belief-soft:hover {
   display: flex;
   min-width: 0;
   min-height: 0;
+  position: relative; /* for the panels that wait */
 }
 
 .node-panel {
@@ -586,7 +602,7 @@ button.belief-soft:hover {
   font-weight: 600;
 }
 
-/* influence diagrams (#908): a decision's best option, and a utility card without bars */
+/* influence diagrams (#908): an open decision's best option, and a utility card without bars */
 .belief-bar.best .belief-state,
 .belief-bar.best .belief-value {
   font-weight: 700;

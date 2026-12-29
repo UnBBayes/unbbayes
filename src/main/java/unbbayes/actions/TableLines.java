@@ -136,7 +136,7 @@ public final class TableLines {
 	}
 
 	private static int step(PotentialTable table, Node parent) {
-		return NumberOrStates.step(table, table.getVariableIndex(parent));
+		return NumberOrStates.step(table, table.requireVariableIndex(parent));
 	}
 
 	/** The steps that most cases have become the last case, for all of them. */

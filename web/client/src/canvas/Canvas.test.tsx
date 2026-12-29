@@ -83,8 +83,8 @@ describe('Canvas', () => {
     ['pt', 4403, 'Você não tem mais acesso a esta rede.', null, ''],
   ] as const)('says in %s why it stopped after a %i, and lists the edits that were lost (#3075)', (locale, code, text, signIn, line) => {
     const messages = messagesFor(locale);
+    store.signedInAs('ana');
     render(<Canvas store={store} messages={messages} fitView={false} />);
-    act(() => store.signedInAs('ana'));
     act(join);
     act(() => socket.onclose?.({ code }));
     act(() => socket.onclose?.({ code }));
@@ -143,8 +143,8 @@ describe('Canvas', () => {
     ['pt', 1, 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'],
     ['pt', 2, 'Sua sessão terminou. 2 alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las.'],
   ] as const)('says in %s that %i edits wait for the account (#3376)', (locale, count, text) => {
+    store.signedInAs('ana');
     render(<Canvas store={store} messages={messagesFor(locale)} fitView={false} />);
-    act(() => store.signedInAs('ana'));
     act(join);
     act(() => {
       for (let i = 1; i <= count; i++) {
@@ -158,8 +158,8 @@ describe('Canvas', () => {
   });
 
   it('does not promise to keep edits that the browser does not store (#3376)', () => {
+    store.signedInAs('ana');
     render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
-    act(() => store.signedInAs('ana'));
     act(join);
     act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
     const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -191,6 +191,50 @@ describe('Canvas', () => {
   });
 
   it.each([
+    ['en', 'Saving changes…', 'Connecting… changes not saved yet', 'Connected'],
+    ['pt', 'Salvando alterações…', 'Conectando… alterações ainda não salvas', 'Conectado'],
+  ] as const)('says in %s in the status line that an edit waits (#3809)', (locale, saving, notSaved, connected) => {
+    vi.useFakeTimers();
+    try {
+      const messages = messagesFor(locale);
+      render(<Canvas store={store} messages={messages} fitView={false} />);
+      act(join);
+      const line = () => document.querySelector('.ub-connection')!;
+      act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
+      expect(line().textContent).toBe(connected);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(line().querySelector('[role="status"]')!.textContent).toBe(saving);
+      expect(line().classList.contains('ok')).toBe(false);
+      expect(screen.queryByText(messages.updating)).toBeNull();
+      act(() => socket.onclose?.({ code: 1006 }));
+      expect(line().textContent).toBe(notSaved);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['en', "Your last changes here hadn't been saved. They are now.", "2 changes kept in this browser couldn't be made."],
+    ['pt', 'Suas últimas alterações aqui não tinham sido salvas. Agora estão.', '2 alterações guardadas neste navegador não puderam ser feitas.'],
+  ] as const)('says in %s, also with sign-in off, that edits from an earlier visit are made or not (#3809)', async (locale, made, notMade) => {
+    const messages = messagesFor(locale);
+    const fetcher = (() => Promise.resolve(Response.json({ service: 's', actions: [] }))) as typeof fetch;
+    render(
+      <AccountProvider messages={messages} fetcher={fetcher}>
+        <Canvas store={store} messages={messages} fitView={false} />
+      </AccountProvider>,
+    );
+    await act(async () => join());
+    act(() => {
+      store.keptMade = 1;
+      store.dropped = ['x', 'y'].map((clientOpId) => ({ clientOpId, action: 'move_node', args: { name: 'Rain' }, baseVersion: 1 }));
+      socket.push({ type: 'pong' });
+    });
+    expect(screen.getByText(made).closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText(notMade).closest('[role="alert"]')).toBeTruthy();
+  });
+
+  it.each([
     ['en', '1 change may not have been saved.'],
     ['pt', '1 alteração pode não ter sido salva.'],
   ] as const)('says in %s that an edit without an answer may be lost when the access ends (#3075)', (locale, text) => {
@@ -208,13 +252,13 @@ describe('Canvas', () => {
       asked += path === '/api/account' ? 1 : 0;
       return Promise.resolve(Response.json(path === '/api/info' ? { service: 's', actions: [], signIn: true } : { signedIn: false, providers: [] }));
     }) as typeof fetch;
+    store.signedInAs('ana');
     render(
       <AccountProvider messages={messagesFor('en')} fetcher={fetcher}>
         <Canvas store={store} messages={messagesFor('en')} fitView={false} />
       </AccountProvider>,
     );
     await screen.findByRole('button', { name: 'Sign in' });
-    act(() => store.signedInAs('ana'));
     act(join);
     const before = asked;
     act(() => socket.onclose?.({ code: 4401 }));
@@ -600,6 +644,33 @@ describe('Canvas', () => {
     });
 
     it.each([
+      ['en', 18, 'Expected utility of Drill = yes: 18'],
+      ['en', -4, 'Expected utility of Drill = yes: -4'],
+      ['pt', 18, 'Utilidade esperada de Drill = yes: 18'],
+    ] as const)('marks the option chosen as observed and not as the best, on the card and in the panel (%s, %d, #3609)', async (locale, utility, title) => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor(locale)} />);
+      socket.push({ type: 'state', ...oil, evidence: { Drill: 'yes' } });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [utility, 0], impossible: [], best: 'yes', bestOptions: ['yes'], fixedByEvidence: true }] } } }),
+      );
+      const card = screen.getByTestId('node-Drill');
+      const panel = [...document.querySelectorAll('.evidence-node')].find((n) => n.textContent!.includes('Drill'))!;
+      for (const [node, row, value] of [[card, '.belief-bar', '.belief-value'], [panel, '.evidence-row', '.evidence-value']] as const) {
+        const chosen = node.querySelector(row)!;
+        expect(chosen.className).toContain('observed');
+        expect(chosen.querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
+        expect(chosen.querySelector(value)!.textContent).toBe(String(utility));
+        expect(node.querySelector('.best')).toBeNull();
+        expect(node.outerHTML).not.toMatch(/\((best|melhor)\)/);
+      }
+      expect(card.querySelector('.belief-bar')!.getAttribute('title')).toBe(title);
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
+    it.each([
       ['en', {}, 'Observe Drill = no. ', 'Expected utility of Drill = no: not known yet.', 'No expected utilities for Drill yet. Decide Test, add evidence on Oil, or remove the evidence on Review.'],
       ['pt', {}, 'Observar Drill = no. ', 'Utilidade esperada de Drill = no: ainda desconhecida.', 'Ainda não há utilidades esperadas para Drill. Decida Test, adicione uma evidência em Oil ou remova a evidência de Review.'],
     ] as const)('has a question mark while the expected utilities can be wrong, and says what to do (%s, %o, #3528)', async (locale, access, observe, label, why) => {
@@ -865,8 +936,12 @@ describe('Canvas', () => {
     });
 
     it('sends the centre where a dragged node is dropped, and draws it centred there', async () => {
-      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      const { container } = render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
       join();
+      // Without a size every point is at the canvas's edge, where React Flow pans. As the events below come in one go, that
+      // panning would go on after the drop and move the node 15 px further in every frame (#3899).
+      vi.spyOn(container.querySelector('.react-flow')!, 'getBoundingClientRect')
+        .mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 1000, bottom: 800, width: 1000, height: 800 } as DOMRect);
       const rain = screen.getByTestId('node-Rain').closest('.react-flow__node') as HTMLElement;
       // d3-drag reads event.view, which jsdom will not take in the MouseEvent constructor here
       const mouse = (type: string, target: Element, x: number, y: number) => {
@@ -1051,7 +1126,9 @@ describe('Canvas', () => {
     // shown at once: on the card as a badge with the ratios, and in the inspector
     expect(inspector.getByText('Soft evidence (0.8 : 0.2)')).toBeTruthy();
     const badge = within(screen.getByTestId('node-Rain')).getByLabelText('Soft evidence on Rain…');
-    expect(badge.textContent).toBe('soft evidence');
+    expect(badge.textContent).toBe('≈ soft evidence');
+    // its outline is dashed and its bars stay neutral and blue (#3034)
+    expect(screen.getByTestId('node-Rain').className).toContain('soft');
     expect(badge.title).toContain('0.8 : 0.2');
     fireEvent.click(badge);
     const again = within(screen.getByRole('dialog', { name: 'Soft evidence: Rain' }));
@@ -1384,6 +1461,8 @@ describe('Canvas', () => {
         expect(screen.getByText(text).closest('[role="alert"]')).toBeTruthy();
         // an edit without a way back brings the other message
         await act(async () => void store.edit('set_cpt', { node: 'Rain', rows: [{ given: {}, probabilities: [1, 0] }] }));
+        expect(screen.queryByText(en.undoReset), 'the server has not made it yet (#3742)').toBeNull();
+        socket.answer('accepted', socket.ops()[0], 4);
         expect(screen.getByText(en.undoReset)).toBeTruthy();
         const box = screen.getByText(text).closest('[role="alert"]') as HTMLElement;
         expect(box.contains(screen.getByText(en.undoReset))).toBe(false);
@@ -1436,6 +1515,129 @@ describe('Canvas', () => {
     beforeEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+
+    describe('on a phone (#3658)', () => {
+      let width = 375;
+      /** Answers the two queries about the window's width for a window of this many pixels. */
+      const windowOf = (px: number) => {
+        width = px;
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          get matches() {
+            const [, side, limit] = /\((min|max)-width: (\d+)px\)/.exec(query) ?? [];
+            return side === 'min' ? width >= Number(limit) : side === 'max' && width <= Number(limit);
+          },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      };
+      const shown = () => screen.queryByRole('complementary', { name: 'Evidence and nodes' }) !== null;
+      const remembered = () => localStorage.getItem('unbbayes.leftPanel');
+      const load = () => {
+        render(<Canvas store={store} messages={messagesFor('en')} />);
+        join();
+      };
+      afterEach(() => vi.unstubAllGlobals());
+
+      it.each([
+        [375, null, false], [375, 'open', false], [375, 'closed', false], [599, 'open', false],
+        [600, null, true], [600, 'open', true], [600, 'closed', false], [1280, null, true],
+      ])('at %d px with %s remembered, the panel is there at the start: %s', (px, kept, there) => {
+        windowOf(px);
+        if (kept) {
+          localStorage.setItem('unbbayes.leftPanel', kept);
+        }
+        load();
+        expect(shown()).toBe(there);
+        expect(remembered()).toBe(kept);
+      });
+
+      it.each(['open', 'closed'])('opens and closes there without changing the choice of a wide window (%s)', (kept) => {
+        localStorage.setItem('unbbayes.leftPanel', kept);
+        windowOf(375);
+        load();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Show the evidence panel' })[0]);
+        expect(shown()).toBe(true);
+        expect(remembered()).toBe(kept);
+        fireEvent.click(panel().getByRole('button', { name: 'Hide the evidence panel' }));
+        expect(shown()).toBe(false);
+        expect(remembered()).toBe(kept);
+        fireEvent.keyDown(document.body, { key: 'l', ctrlKey: true });
+        expect(shown()).toBe(true);
+        expect(remembered()).toBe(kept);
+      });
+
+      it('counts the width at the moment of the click: a window made wide remembers again', () => {
+        windowOf(375);
+        load();
+        width = 1280;
+        fireEvent.click(screen.getAllByRole('button', { name: 'Show the evidence panel' })[0]);
+        expect(remembered()).toBe('open');
+      });
+    });
+
+    describe('one side panel at a time below 960 px (#3745)', () => {
+      const load = (width: number) => {
+        vi.stubGlobal('matchMedia', (query: string) => {
+          const [, side, limit] = /\((min|max)-width: (\d+)px\)/.exec(query) ?? [];
+          return { matches: side === 'min' ? width >= Number(limit) : side === 'max' && width <= Number(limit), addEventListener: () => {}, removeEventListener: () => {} };
+        });
+        render(<Canvas store={store} messages={messagesFor('en')} />);
+        join();
+      };
+      afterEach(() => vi.unstubAllGlobals());
+      /** The panels in sight; one that waits is hidden, so it has no role. */
+      const inSight = () => screen.queryAllByRole('complementary').map((panel) => panel.getAttribute('aria-label'));
+      const choose = (node: string, more = {}) => fireEvent.click(screen.getByTestId(`node-${node}`).querySelector('.belief-title')!, more);
+      const rail = (name: string) => fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name }));
+
+      it.each([[959, ['Node Rain']], [960, ['Evidence and nodes', 'Node Rain']]])('at %d px, choosing a node leaves in sight: %s', (width, there) => {
+        load(width);
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        choose('Rain');
+        expect(inSight()).toEqual(there);
+      });
+
+      it('brings the evidence panel back when the chosen node is deleted, by anybody, or a second one is chosen', () => {
+        load(800);
+        choose('Rain');
+        expect(inSight()).toEqual(['Node Rain']);
+        socket.push({ type: 'state', ...garden, version: 4, nodes: [{ ...garden.nodes[1], parents: [] }], edges: [] });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        socket.push({ type: 'state', ...garden, version: 5 });
+        choose('Rain');
+        expect(inSight()).toEqual(['Node Rain']);
+        fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+      });
+
+      it.each(['Enter', ' '])('brings the panel of a node that is chosen already into sight with the key "%s" on its card, not on a state', (key) => {
+        load(800);
+        choose('Rain');
+        rail('Show the evidence panel');
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        const card = screen.getByTestId('node-Rain');
+        fireEvent.keyDown(card.querySelector('.belief-state-button')!, { key });
+        fireEvent.keyDown(card.closest('.react-flow__node')!, { key: 'ArrowRight' });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        fireEvent.keyDown(card.closest('.react-flow__node')!, { key });
+        expect(inSight()).toEqual(['Node Rain']);
+      });
+
+      it('remembers a panel that is opened or closed, not one that waits or comes back', () => {
+        localStorage.removeItem('unbbayes.leftPanel');
+        load(800);
+        const kept = () => localStorage.getItem('unbbayes.leftPanel');
+        choose('Rain');
+        rail('Show the evidence panel');
+        choose('Rain');
+        fireEvent.keyDown(window, { key: 'l', ctrlKey: true });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        expect(kept()).toBeNull();
+        rail('Hide the evidence panel');
+        expect(kept()).toBe('closed');
+        expect(inSight()).toEqual(['Node Rain']);
+      });
+    });
 
     it('lists every node with its beliefs; click observes, Alt-click rules out, Clear all clears', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
@@ -1604,18 +1806,37 @@ describe('Canvas', () => {
     expect(screen.getByLabelText('Observe Rain = yes')).toBeTruthy();
   });
 
-  it('draws an observed node as the desktop does: green ring and check, bars on the ramp (#899)', () => {
+  it('draws an observed node as the desktop does: green ring and check, one blue bar (#899, #3034)', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
     const rain = screen.getByTestId('node-Rain');
     expect(rain.className).toContain('kind-chance');
     expect(rain.querySelector('.belief-check')).toBeNull();
-    // the fill carries its probability for the azul→verde ramp
-    expect((rain.querySelector('.belief-fill') as HTMLElement).style.getPropertyValue('--p')).toBe('0.2');
+    // only the most likely state is blue, here the second one
+    expect([...rain.querySelectorAll('.belief-bar')].map((row) => row.classList.contains('most'))).toEqual([false, true]);
 
     fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
     expect(screen.getByTestId('node-Rain').className).toContain('observed');
     expect(screen.getByTestId('node-Rain').querySelector('.belief-check')).toBeTruthy();
+  });
+
+  it('marks observed with a green check and uncertain evidence with ≈ beside the names (#3034)', () => {
+    localStorage.removeItem('unbbayes.leftPanel');
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+    // the panel has the card's blue bar: Rain's two rows come first, and only the likelier one is marked
+    const rows = [...screen.getByRole('complementary', { name: 'Evidence and nodes' }).querySelectorAll('.evidence-row')];
+    expect(rows.slice(0, 2).map((row) => row.classList.contains('most'))).toEqual([false, true]);
+    act(() => socket.push({ type: 'state', ...garden, version: 4, evidence: { Rain: { likelihood: [0.8, 0.2] }, WetGrass: 'yes' } }));
+    const marks = () => ['Rain', 'WetGrass'].map((name) => {
+      const row = panel().getByText(name, { selector: 'span' }).parentElement!;
+      return [row.querySelector('.finding-soft') !== null, row.querySelector(':scope > svg') !== null];
+    });
+    expect(marks()).toEqual([[true, false], [false, true]]);
+    fireEvent.click(panel().getByRole('tab', { name: 'Nodes' }));
+    expect(marks()).toEqual([[true, false], [false, true]]);
+    localStorage.setItem('unbbayes.leftPanel', 'closed');
   });
 
   it('switches to the compact view without beliefs and keeps the choice (#899)', () => {

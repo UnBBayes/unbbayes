@@ -43,7 +43,7 @@ public class LearningPNEditionPane extends GraphPane implements MouseListener, M
 	{		
 		 
         try {
-        	net.addEdge(edge);
+        	((ProbabilisticNetwork) getGraph()).addEdge(edge);
         	
 		} catch (InvalidParentException e) {
 			JOptionPane.showMessageDialog(null, e.getMessage(), resource

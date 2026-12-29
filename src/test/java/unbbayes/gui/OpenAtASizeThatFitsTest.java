@@ -112,6 +112,41 @@ public class OpenAtASizeThatFitsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals(1, window.getGraphPane().getZoom(), 0));
 	}
 
+	private String scrollBars() {
+		javax.swing.JScrollPane pane = window.getJspGraph();
+		return (pane.getHorizontalScrollBar().isVisible() ? "across " : "") + (pane.getVerticalScrollBar().isVisible() ? "down " : "")
+				+ "(canvas " + pane.getViewport().getViewSize().width + "x" + pane.getViewport().getViewSize().height + ")";
+	}
+
+	/** A scroll bar says that there is more to see. Several sizes, because a pixel of rounding would bring them back. */
+	@Test
+	public void theScrollBarsShowOnlyWhenThereIsMoreToSee() throws Throwable {
+		open("new", 8);
+		EdtTestSupport.runOnEdt(() -> assertTrue(scrollBars(), scrollBars().startsWith("(")));
+		for (int width = 900; width < 1100; width += 23) {
+			int w = width;
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(w, w - 200);
+				frame.validate();
+				window.getGraphPane().zoomToFit();
+			});
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertTrue(w + ": " + scrollBars(), scrollBars().startsWith("("));
+				assertAllInView();
+			});
+		}
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().setZoom(1));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(scrollBars(), scrollBars().startsWith("across down ")));
+	}
+
+	@Test
+	public void theClassicWindowAlwaysShowsItsScrollBars() throws Throwable {
+		open("classic", 1);
+		EdtTestSupport.runOnEdt(() -> assertTrue(scrollBars(), scrollBars().startsWith("across down ")));
+	}
+
 	/** Once it is open, the zoom is the user's. */
 	@Test
 	public void aLaterChangeOfSizeKeepsTheUsersZoom() throws Throwable {

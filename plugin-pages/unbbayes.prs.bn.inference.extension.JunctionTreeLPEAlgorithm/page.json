@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Most likely combination",
+    "pt": "Combinação mais provável"
+  },
+  "sentence": {
+    "en": "Finds the most and the least likely combination of states.",
+    "pt": "Encontra a combinação de estados mais provável e a menos provável."
+  },
+  "goodFor": {
+    "en": [
+      "You usually ask about one node at a time. This plug-in gives the whole story instead: which diseases, habits and symptoms together explain an X-ray best.",
+      "The least likely combination that is still possible helps to find odd cases: choose Junction Tree Least PE for it, in the same place."
+    ],
+    "pt": [
+      "Normalmente, você pergunta sobre um nó de cada vez. Este plug-in dá a história inteira: quais doenças, hábitos e sintomas, juntos, explicam melhor uma radiografia.",
+      "A combinação menos provável que ainda é possível ajuda a encontrar casos estranhos: para ela, escolha Árvore de Junção - LPE, no mesmo lugar."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "Keep all nodes checked in the options: with some of them unchecked, the states can be wrong without a message.",
+      "pt": "Deixe todos os nós marcados nas opções: com alguns desmarcados, os estados podem estar errados sem nenhum aviso.",
+      "upTo": "2.0.6"
+    },
+    {
+      "en": "When you save a network, UnBBayes may ask for one of two formats: keep NET, unless the network has value trees.",
+      "pt": "Ao salvar uma rede, o UnBBayes pode pedir que você escolha entre dois formatos: fique com NET, a não ser que a rede tenha árvores de valores."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Maximum a Posteriori",
+      "pt": "Máximo a Posteriori"
+    },
+    "place": {
+      "en": "in a network's window, under More, then Options and Calculation",
+      "pt": "na janela de uma rede, em Mais, depois Opções e Cálculo"
+    }
+  },
+  "reads": [".net"],
+  "tutorial": {
+    "en": "docs/tutorials/most-probable-explanation.md",
+    "pt": "docs/pt/explicacao-mais-provavel.md"
+  }
+}

@@ -178,8 +178,8 @@ and node sets.
   a number with a decimal point in `evidence`) goes to its range, or to the state that has this value. On the border of two ranges it
   goes to the upper one. If a node has both `evidence` and `value`, `evidence` counts.
   Any other evidence is left out, and a message names it. A Java program enters it with
-  [`FileEvidence`](../../src/main/java/unbbayes/io/FileEvidence.java); the web version, the other plug-ins and text mode don't
-  enter it.
+  [`FileEvidence`](../../src/main/java/unbbayes/io/FileEvidence.java). The web version enters it when the
+  file is opened; the other plug-ins and text mode don't enter it.
 - **Names must be Netica identifiers when saving**: letters, digits and `_`. Other characters are replaced, so
   `Chest-clinic` becomes `Chest_clinic`.
 - **Continuous nodes cannot be saved.**

@@ -21,6 +21,6 @@ public class GibbsResources_pt extends ListResourceBundle {
 				+ "Aumente o tamanho da amostra em Opções Globais ou use a árvore de junção." },
 		{ "gibbsDependentEvidence", "A amostragem de Gibbs não consegue considerar a evidência incerta em {0}, porque ela depende de "
 				+ "outros nós.\nUse a ponderação pela verossimilhança ou a árvore de junção." },
-		{ "chainsLabel", "Cadeias (1: uma só cadeia, sem diagnóstico):" },
+		{ "chainsLabel", "Cadeias (1: sem verificação, pode errar se uma tabela tiver zeros):" },
 	};
 }

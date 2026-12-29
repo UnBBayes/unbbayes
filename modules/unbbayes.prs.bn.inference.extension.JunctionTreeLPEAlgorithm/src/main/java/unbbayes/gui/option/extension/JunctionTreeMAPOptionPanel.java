@@ -61,7 +61,6 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 		super();
 
 		JunctionTreeMAPAlgorithm algorithmToSet = new JunctionTreeMAPAlgorithm();
-		algorithmToSet.setOptionPanel(this);
 		this.setInferenceAlgorithm(algorithmToSet);
 
 		this.setName("MAP");
@@ -247,6 +246,13 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 	 */
 	public void setInferenceAlgorithm(JunctionTreeMAPAlgorithm algorithm) {
 		this.algorithm = algorithm;
+		if (algorithm != null) {
+			algorithm.setStatusLine(text -> {
+				if (getMediator() != null) {
+					getMediator().getScreen().setStatus(text);
+				}
+			});
+		}
 	}
 
 	@Override

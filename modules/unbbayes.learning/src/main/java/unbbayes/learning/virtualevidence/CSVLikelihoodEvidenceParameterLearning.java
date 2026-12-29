@@ -8,11 +8,16 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.function.Predicate;
 
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -59,6 +64,14 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * </p>
  * 
  * <p>
+ * The state of Var_N that counts as true (#4532): the one that {@link #setTrueState(String, String)} named; else the
+ * only state whose whole name is one of {@link #TRUE_STATE_NAMES} (capitals and spaces around it don't matter);
+ * <i>1</i> counts only beside <i>0</i>, and <i>t</i> only beside <i>f</i>, as the node's only two states.
+ * Otherwise it is a guess, the first state with <i>true</i> in its name, or <i>T</i> or <i>yes</i>, or else the last
+ * state: {@link #getGuessedTrueStates()} names these clues.
+ * </p>
+ * 
+ * <p>
  * Each record is a case of its own, and its number for Var_N is the chance, from 0 to 1, that Var_N is true in
  * that case. So for a class state with n records that have a number for Var_N (#4238):
  * </p>
@@ -99,6 +112,24 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			.withAllowMissingColumnNames(false)
 			// parse empty cells as null
 			.withNullString("");
+
+	/**
+	 * A state with one of these names, and no other state of its node with one, is surely the true state.
+	 * <i>1</i> is such a name only if the node's two states are <i>1</i> and <i>0</i>, and <i>t</i> only if they are
+	 * <i>t</i> and <i>f</i>: elsewhere they can be a level or a letter.
+	 */
+	public static final List<String> TRUE_STATE_NAMES = Collections.unmodifiableList(
+			Arrays.asList("true", "t", "yes", "1", "verdadeiro", "sim", "present", "presente"));
+
+	/** The states that a program named with {@link #setTrueState(String, String)}; the key is the node's name in lower case. */
+	private final Map<String, String> namedTrueStates = new HashMap<String, String>();
+
+	/** The guesses of the last {@link #run()}, see {@link #getGuessedTrueStates()}. */
+	private final Map<String, String> guessedTrueStates = new LinkedHashMap<String, String>();
+
+	private Predicate<Map<String, String>> guessConfirmation = null;
+
+	private boolean cancelled = false;
 
 	private CSVFormat csvFormat = DEFAULT_CSV_FILE_FORMAT;
 
@@ -232,6 +263,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 		skippedCells.clear();
 		classStatesWithoutRecords.clear();
+		guessedTrueStates.clear();
+		cancelled = false;
 
 		// open the data stream and parse as CSV
 		try (CSVParser csvParser = new CSVParser(new BufferedReader(new InputStreamReader(getData())),
@@ -285,6 +318,22 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			int[] classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
 
 			checkHeader(headerNodes);
+
+			// before any number is used: which state each clue's numbers count for (#4532)
+			for (int column = 1; column < headerNodes.length; column++) {
+				ProbabilisticNode clue = headerNodes[column];
+				if (!namedTrueStates.containsKey(clue.getName().toLowerCase(Locale.ROOT)) && getSureTrueState(clue) < 0) {
+					guessedTrueStates.put(clue.getName(), clue.getStateAt(getTrueState(clue)));
+				} else {
+					getTrueState(clue); // a state that was named and doesn't exist stops the run here
+				}
+			}
+			if (!guessedTrueStates.isEmpty() && guessConfirmation != null
+					&& !guessConfirmation.test(getGuessedTrueStates())) {
+				cancelled = true;
+				return;
+			}
+
 			clueSums = new double[headerNodes.length][classVarAbsoluteFrequency.length];
 			clueCounts = new int[headerNodes.length][classVarAbsoluteFrequency.length];
 
@@ -305,6 +354,11 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			throw new UncheckedIOException(e);
 		}
 
+		if (!guessedTrueStates.isEmpty() && guessConfirmation == null) {
+			System.err.println("[WARNING] " + getClass().getSimpleName()
+					+ ": no state of these clues clearly means true; their numbers were counted for the state shown."
+					+ " setTrueState(clue, state) names another one: " + guessedTrueStates);
+		}
 		if (!skippedCells.isEmpty()) {
 			// Debug.println is off by default: tell the user which cells were ignored (issue #374)
 			System.err.println("[WARNING] " + getClass().getSimpleName() + ": " + skippedCells.size()
@@ -408,11 +462,27 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 */
 	protected void skipCell(CSVRecord record, int column, ProbabilisticNode node, Exception cause) {
 		String value = (column < record.size()) ? record.get(column) : null;
-		String message = "row " + record.getRecordNumber() + ", column " + (column + 1)
-				+ ((node == null) ? "" : " (" + node.getName() + ")") + ": \""
-				+ value + "\": " + ((cause.getMessage() == null) ? cause.toString() : cause.getMessage());
+		String message = MessageFormat.format(LearningWindows.text("skippedCell"), Long.toString(record.getRecordNumber()),
+				Integer.toString(column + 1), (node == null) ? "" : " (" + node.getName() + ")",
+				(value == null) ? "" : value, reason(value, cause));
 		skippedCells.add(message);
 		Debug.println(getClass(), "Skipped " + message);
+	}
+
+	/** Why a cell was skipped, in the language of the interface. */
+	private static String reason(String value, Exception cause) {
+		if (value == null || value.trim().isEmpty()) {
+			return LearningWindows.text("cellIsEmpty");
+		}
+		try {
+			float chance = Float.parseFloat(value);
+			if (!(chance >= 0f && chance <= 1f)) {
+				return LearningWindows.text("cellOutOfRange");
+			}
+		} catch (NumberFormatException e) {
+			return LearningWindows.text("cellIsNoNumber");
+		}
+		return (cause.getMessage() == null) ? cause.toString() : cause.getMessage();
 	}
 
 	/**
@@ -486,7 +556,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		// (assuming that the class variable was in the column 0)
 		for (int column = 1; column < record.size(); column++) {
 			try {
-				// this will throw NumberFormatException if not a number
+				// this will throw if the cell is empty or not a number
 				float chance = Float.parseFloat(record.get(column));
 				// NaN is neither
 				if (!(chance >= 0f && chance <= 1f)) {
@@ -594,27 +664,103 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	}
 
 	/**
-	 * @param node
-	 * @return the index of the state that represents values like "true", "T",
-	 *         "yes", etc. The last state will be returned if not found.
+	 * @param node : a clue
+	 * @return the index of the state that the numbers of this clue count for: the one that
+	 *         {@link #setTrueState(String, String)} named, else {@link #getSureTrueState(ProbabilisticNode)}, else a
+	 *         guess (the first state with <i>true</i> in its name, or <i>T</i> or <i>yes</i>, else the last state).
+	 * @throws IllegalArgumentException if the node has no state with the name that was given for it
 	 * 
 	 * @see #addVirtualEvidence(ProbabilisticNode, float, ProbabilisticNode, String)
 	 */
 	protected int getTrueState(ProbabilisticNode node) {
-		int trueState = 0;
-		for (; trueState < node.getStatesSize(); trueState++) {
-			if (node.getStateAt(trueState).toLowerCase().contains("true")
-					|| node.getStateAt(trueState).equalsIgnoreCase("T")
-					|| node.getStateAt(trueState).equalsIgnoreCase("yes")) {
-				break;
+		String named = namedTrueStates.get(node.getName().toLowerCase(Locale.ROOT));
+		if (named != null) {
+			int state = node.getStateIndex(named);
+			if (state < 0) {
+				throw new IllegalArgumentException("State " + named + " was not found in node " + node);
+			}
+			return state;
+		}
+		int sure = getSureTrueState(node);
+		if (sure >= 0) {
+			return sure;
+		}
+		for (int state = 0; state < node.getStatesSize(); state++) {
+			String name = node.getStateAt(state);
+			if (name.toLowerCase(Locale.ROOT).contains("true") || name.equalsIgnoreCase("T")
+					|| name.equalsIgnoreCase("yes")) {
+				return state;
 			}
 		}
-		if (trueState >= node.getStatesSize()) {
-			// use the last state as the true state by default
-			// (e.g., assume that false = 0 and true = 1)
-			trueState = node.getStatesSize() - 1;
+		// e.g. assume that false = 0 and true = 1
+		return node.getStatesSize() - 1;
+	}
+
+	/**
+	 * @param node : a clue
+	 * @return the index of the only state whose whole name is one of {@link #TRUE_STATE_NAMES}, or -1 if no state or
+	 *         more than one has such a name. <i>1</i> and <i>t</i> count only in a node with the two states
+	 *         <i>1</i> and <i>0</i>, or <i>t</i> and <i>f</i>.
+	 */
+	public static int getSureTrueState(ProbabilisticNode node) {
+		int found = -1;
+		for (int state = 0; state < node.getStatesSize(); state++) {
+			if (isTrueName(node, state)) {
+				if (found >= 0) {
+					return -1;
+				}
+				found = state;
+			}
 		}
-		return trueState;
+		return found;
+	}
+
+	/** @return whether the whole name of this state says that it is the true one */
+	private static boolean isTrueName(ProbabilisticNode node, int state) {
+		String name = node.getStateAt(state).trim().toLowerCase(Locale.ROOT);
+		if (!TRUE_STATE_NAMES.contains(name)) {
+			return false;
+		}
+		String opposite = name.equals("1") ? "0" : name.equals("t") ? "f" : null;
+		return opposite == null || node.getStatesSize() == 2
+				&& node.getStateAt(1 - state).trim().equalsIgnoreCase(opposite);
+	}
+
+	/**
+	 * Says which state of a clue counts as true, so that {@link #run()} doesn't have to guess it.
+	 * 
+	 * @param clueName  : the name of the clue's node (capitals don't matter)
+	 * @param stateName : the name of its state, or null to forget what was said before
+	 */
+	public void setTrueState(String clueName, String stateName) {
+		if (stateName == null) {
+			namedTrueStates.remove(clueName.toLowerCase(Locale.ROOT));
+		} else {
+			namedTrueStates.put(clueName.toLowerCase(Locale.ROOT), stateName);
+		}
+	}
+
+	/**
+	 * @return the clues of the last {@link #run()} that had no state that is surely the true one, each with the state
+	 *         that its numbers count for, in the order of the columns. Empty if nothing was guessed.
+	 */
+	public Map<String, String> getGuessedTrueStates() {
+		return Collections.unmodifiableMap(guessedTrueStates);
+	}
+
+	/**
+	 * @param confirmation : asked by {@link #run()}, before any table changes, if it has to guess the true state of a
+	 *                     clue; it gets {@link #getGuessedTrueStates()}. If it answers false, the run ends, nothing
+	 *                     changes and {@link #isCancelled()} is true. Null (the default): the run goes on and prints a
+	 *                     warning instead.
+	 */
+	public void setGuessConfirmation(Predicate<Map<String, String>> confirmation) {
+		this.guessConfirmation = confirmation;
+	}
+
+	/** @return whether the confirmation of {@link #setGuessConfirmation(Predicate)} ended the last {@link #run()} */
+	public boolean isCancelled() {
+		return cancelled;
 	}
 
 	/**
@@ -717,6 +863,12 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		this.dirichletDefaultPrior = dirichletDefaultPrior;
 	}
 
+	/**
+	 * Loads the network to train with {@link #getIoDelegator()} and keeps it as {@link #getNet()}.
+	 * <p>
+	 * It trains only if the data was given before, with {@link #setData(InputStream)}. Without data it only loads the
+	 * network, as the Tools menu asks for the network first and for the data file afterwards (issue #4521).
+	 */
 	@Override
 	public Graph load(File input) throws LoadException, IOException {
 
@@ -724,7 +876,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 		this.setNet(graph);
 
-		this.run();
+		if (getData() != null) {
+			this.run();
+		}
 
 		return getNet();
 	}

@@ -83,6 +83,7 @@ public final class Main {
 	static final String USAGE_TEXT = String.join("\n",
 			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node] [--any-as hub|chain|parents]",
 			"                  [--mode-as helper|none] [--labels LABELS.json --mapping MAPPING.json]",
+			"                  [--numbers GROUPS.json]",
 			"       Main query MODEL FINDINGS.json --node NODE --entity ENTITY [--node NODE --entity ENTITY ...]",
 			"                  [--observe ATTR,ATTR] [--any-as hub|chain|parents] [--mode-as helper|none] [--check always] [--mapping MAPPING.json]",
 			"                  --out POSTERIORS.json",
@@ -105,6 +106,9 @@ public final class Main {
 			"        none lists such a family as not exported.",
 			"        --labels names the states after the values in the data (labels.json of 'import': template -> the value of each state),",
 			"        as far as a table script can hold them; --mapping gets the original of each one. Without them state k is <node>_s<k>.",
+			"        --numbers writes the columns of numbers as numbers (groups.json of 'check-data': column -> its cuts), each with a second",
+			"        node, <node>_group, that has the learner's groups. A column with empty cells keeps its groups as states. The default",
+			"        writes the groups alone.",
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
 			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
@@ -113,6 +117,8 @@ public final class Main {
 			"        --check always checks the answer in logarithms also when no node has a finding, and adds the check's numbers as \"exact\".",
 			"        --mapping reads the file that 'export --labels' wrote with this .ubf: it is needed to observe a state, and each query",
 			"        then also has 'values', what each state is called in the data.",
+			"        A column that is a number in MODEL is answered for its groups. FINDINGS.json can give its numbers in \"numbers\" (column ->",
+			"        a number or null per entity), which then count and not its states.",
 			"",
 			"exit codes: 0 done, 1 failed (message on stderr), 2 usage error.");
 
@@ -214,7 +220,7 @@ public final class Main {
 
 	private static void export(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as", "--any-as", "--mode-as", "--labels", "--mapping"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as", "--any-as", "--mode-as", "--labels", "--mapping", "--numbers"));
 		if (o.containsKey("--labels") != o.containsKey("--mapping")) {
 			throw new UsageException("--labels and --mapping go together");
 		}
@@ -229,6 +235,7 @@ public final class Main {
 		JSONObject theory = readJson(positional.get(0));
 		TheoryExporter exporter = new TheoryExporter();
 		helpersAs(exporter, o);
+		exporter.setNumbers(o.containsKey("--numbers") ? readJson(o.get("--numbers").get(0)) : null);
 		exporter.setNativeGates(gateAs.equals(TheoryExporter.GATE_AS_CONTEXT_NODE));
 		MultiEntityBayesianNetwork mebn = o.containsKey("--labels") ? exporter.export(theory, name, readJson(o.get("--labels").get(0)))
 				: exporter.export(theory, name);
@@ -335,7 +342,7 @@ public final class Main {
 				RoundTrip.Result result = check ? RoundTrip.queryChecked(mebn, gates, node, entities.get(i))
 						: RoundTrip.queryWithEngineBudgets(mebn, gates, node, entities.get(i));
 				JSONArray states = new JSONArray(), probabilities = new JSONArray();
-				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(node))) {
+				for (String s : TheoryExporter.stateNames(NumberNodes.learned(mebn, node))) {
 					states.put(s);
 				}
 				for (double p : result.marginals) {

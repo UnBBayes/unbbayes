@@ -24,6 +24,7 @@ from typing import TextIO
 import numpy as np
 
 from . import __version__, bytime, estimate, heldout, mode, mtheory, owndata, uses
+from .core import PRIOR_BDEU1, PRIOR_CELL1, check_prior
 from .e2e import (
     InputError,
     JavaRunner,
@@ -177,12 +178,14 @@ def new_values(tables: heldout.Tables, days: heldout.Groups) -> list[dict]:
 
 
 def _with_groups(tables: heldout.Tables, column: str, picks: list[dict]) -> list[dict]:
-    """With the exact limits of each group when the column has numbers. ``value`` stays the name that the saved model has."""
+    """With the limits of each group when the column has numbers. They are rounded, because ``report.json`` may be given to others
+    and a limit can be a number of the table (#4392). ``value`` stays the name that the saved model has."""
     of = next(c for c in tables.whole.columns if f"{c.table}.{c.column}" == column)
     if of.kind != "numeric":
         return picks
-    years = are_years(of.column, tables.db.tables[of.table].data[of.column])
-    limits = owndata.group_limits([owndata.limit(x) for x in of.cuts])
+    cells = tables.db.tables[of.table].data[of.column]
+    years, known = are_years(of.column, cells), owndata.numbers(cells)
+    limits = owndata.group_limits(owndata.shared_limits(of.cuts, known, all(x.is_integer() for x in known)))
     return [p | {"group": g | ({"years": True} if years else {})} for p, g in zip(picks, limits, strict=False)]
 
 
@@ -657,6 +660,19 @@ def _by(c: dict) -> str:
     return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
 
 
+def _prior(prior: str) -> list[str]:
+    """Names the prior, and for CELL1 says when the other one is safer."""
+    if prior == PRIOR_CELL1:
+        return [
+            (
+                "**Prior: CELL1.** It often accepts an arc with fewer rows than the usual BDeu1. Do your tables have several rows for each person, "
+                "customer or patient? Then BDeu1 is safer."
+            ),
+            "",
+        ]
+    return ["**Prior:** BDeu1, the usual one.", ""]
+
+
 def _uses_most_common(theory: dict) -> bool:
     return any("MODE" in f["agg"] for x in theory["families"].values() for f in x["map"]["features"])
 
@@ -901,6 +917,7 @@ def render(r: dict) -> str:
     ]
     if (r.get("most_common") or {}).get("used"):
         lines += ["To open this model, you need the MEBN plug-in 1.25.0 or later.", ""]
+    lines += _prior(r.get("prior", PRIOR_BDEU1))
     lines += _arc_table(r["arcs"], columns, level, r["halves"], unit) if r["arcs"] else ["None."]
     lines += _equal_paths(r["arcs"])
     lines += _too_large(r.get("most_common"))
@@ -937,11 +954,12 @@ def run(
     dates: Dates = Dates(),
     go_on: bool = False,
     most_common: bool = True,
+    prior: str = PRIOR_BDEU1,
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out``, or with ``go_on`` go on with the run that stopped there, and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
     nobody said to go ahead. ``most_common`` also offers the most common value of
-    the related rows as a parent, where UnBBayes can hold it (``mode.py``). Without ``out`` it only says how long it would take, and writes nothing."""
+    the related rows as a parent, where UnBBayes can hold it (``mode.py``). ``prior`` is one of ``core.PRIORS``. Without ``out`` it only says how long it would take, and writes nothing."""
     progress = Progress(events)
     given = (
         Path(source),
@@ -958,7 +976,7 @@ def run(
 
     def work() -> str:
         with Pool() as pool:  # how many jobs is known after the estimate
-            return _steps(*given, limits, dates, go_on, events is None, steps, pool, most_common)
+            return _steps(*given, limits, dates, go_on, events is None, steps, pool, most_common, prior)
 
     return guarded(progress, work)
 
@@ -989,6 +1007,7 @@ def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -
         "dates": settings["dates"] if dated and dated["split"] == LATER else None,
         **{k: settings[k] for k in ("seed", "max_parents")},
         **({"most_common": True} if tables.most_common else {}),  # without it, as before there was a choice
+        **({"prior": tables.prior} if tables.prior != PRIOR_BDEU1 else {}),  # the same
     }
 
 
@@ -1056,6 +1075,7 @@ def _agreed(
             data.values,
             max_parents,
             aggregators=tables.aggregators,
+            prior=tables.prior,
             mode_slots=tables.mode_slots,
             learnings=times,
             most_bytes=None if most is None else most - prepared,
@@ -1115,6 +1135,7 @@ def _steps(
     steps,
     pool,
     most_common=True,
+    prior=PRIOR_BDEU1,
 ) -> str:
     from .learn import learn_theory
     from .report import render_report
@@ -1122,6 +1143,10 @@ def _steps(
     with steps.first("check") as detail:
         if max_parents not in (2, 3):
             raise InputError("--max-parents is 2 or 3")
+        try:
+            check_prior(prior)
+        except ValueError as e:
+            raise InputError(f"--{e}") from None
         if out and out.exists() and not out.is_dir():
             raise InputError(f"{out.name}: this is a file; choose a new or empty folder")
         go_on = go_on and out is not None and not is_new(out)
@@ -1140,7 +1165,7 @@ def _steps(
             raise NotReadyError(
                 f"the tables aren't ready to learn from. Run 'check-data', and give your choices with --choices\n{left}"
             )
-        settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support}
+        settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support, "prior": prior}
         checked = {
             "rows_left_out": sum(t["left_out"] for t in done.report["tables"] if t.get("left_out")),
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
@@ -1168,7 +1193,7 @@ def _steps(
             for a in done.choices.arcs
         ]
         try:
-            tables = heldout.Tables(done.db, done.links, data, arcs, most_common)
+            tables = heldout.Tables(done.db, done.links, data, arcs, most_common, prior)
         except ValueError as e:
             raise InputError(e) from None
         settings["aggregators"] = list(tables.aggregators)
@@ -1253,6 +1278,7 @@ def _steps(
                 min_support=min_support,
                 aggregators=list(tables.aggregators),
                 mode_slots=tables.mode_slots if tables.most_common else None,
+                prior=prior,
                 among=tables.among,
                 pool=pool,
             )

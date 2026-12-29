@@ -149,7 +149,7 @@ final class MainToolBar extends WordToolBar {
 		EditMenu menu = edit.get();
 		boolean on = menu != null && menu.canPerform(command);
 		tool.setEnabled(on);
-		String step = on ? menu.nameNow(command) : null;
+		String step = on ? menu.nameNow(command) : menu != null && command == EditMenu.Command.UNDO && menu.isNetworkUpdated() ? words.getString("undoNotUpdate") : null;
 		step = tool.getText().equals(step) ? null : step;
 		if (step == null ? tool.getToolTipText() != null : !step.equals(tool.getToolTipText())) {
 			tool.setToolTipText(step);

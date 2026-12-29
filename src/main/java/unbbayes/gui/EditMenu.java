@@ -201,6 +201,11 @@ public class EditMenu extends JMenu {
 				|| ((NetworkWindow) window).isCompiling()) {
 			return null;
 		}
+		GraphPane shown = ((NetworkWindow) window).getGraphPane();
+		ViewSteps steps = shown == null ? null : shown.stepsOfBothViews();
+		if (steps != null) {
+			return command == Command.SELECT_ALL || command == Command.UNDO && steps.canUndo() || command == Command.REDO && steps.canRedo() ? shown : null;
+		}
 		NetworkController controller = ((NetworkWindow) window).getController();
 		SENController evidence = controller == null ? null : controller.getSENController();
 		boolean can = evidence != null && (command == Command.UNDO ? evidence.canUndoEvidence()
@@ -295,6 +300,16 @@ public class EditMenu extends JMenu {
 	String nameNow(Command command) {
 		JInternalFrame window = windows.getSelectedWindow();
 		GraphPane canvas = editableCanvasOf(window);
+		GraphPane compiled = canvas == null ? evidenceOf(command, window) : null;
+		ViewSteps steps = canvas != null ? canvas.stepsOfBothViews() : compiled != null ? compiled.stepsOfBothViews() : null;
+		if (steps != null && !isForFocus(command, focusOwner(), window)) {
+			if (command == Command.UNDO && (compiled != null || steps.isUndoElsewhere())) {
+				return steps.getUndoTip();
+			}
+			if (command == Command.REDO && (compiled != null || steps.isRedoElsewhere())) {
+				return steps.getRedoTip();
+			}
+		}
 		if (canvas != null && !isForFocus(command, focusOwner(), window)) {
 			if (command == Command.UNDO && canvas.canUndo()) {
 				return canvas.getUndoManager().getUndoPresentationName();
@@ -304,6 +319,14 @@ public class EditMenu extends JMenu {
 			}
 		}
 		return labels.get(command);
+	}
+
+	/** @return whether there is nothing to undo because an update has just changed the network of the window for good (#2989) */
+	boolean isNetworkUpdated() {
+		JInternalFrame window = windows.getSelectedWindow();
+		GraphPane canvas = window instanceof NetworkWindow ? ((NetworkWindow) window).getGraphPane() : null;
+		ViewSteps steps = canvas == null ? null : canvas.stepsOfBothViews();
+		return steps != null && steps.isNetworkUpdated();
 	}
 
 	private static Component focusOwner() {

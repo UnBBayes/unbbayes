@@ -196,6 +196,17 @@
 					<exclude>application.properties</exclude>
 				</excludes>
 			</resource>
+			<!-- The texts and small pictures of the plug-ins' pages, so that they can be read without the internet (#4069) -->
+			<resource>
+				<directory>plugin-pages</directory>
+				<targetPath>unbbayes/plugin-pages</targetPath>
+				<filtering>false</filtering>
+				<includes>
+					<include>*/page.json</include>
+					<include>*/icon-*.svg</include>
+					<include>*/whats-new/*.json</include>
+				</includes>
+			</resource>
 		</resources>
 		<plugins>
 			<!-- No log4j 1.2 (end of life since 2015, open CVEs) and no second SLF4J binding, now or by accident through a new
@@ -290,6 +301,9 @@
 						<parity.dir>${project.basedir}/testdata/parity</parity.dir>
 						<parity.root>${project.basedir}</parity.root>
 						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
+						<!-- The test servers (com.sun.net.httpserver) wait for Nagle's algorithm by default: about 40 ms for each
+						     download on Linux, which was most of the time of some tests (#4583). -->
+						<sun.net.httpserver.nodelay>true</sun.net.httpserver.nodelay>
 					</systemPropertyVariables>
 					<properties>
 						<property>

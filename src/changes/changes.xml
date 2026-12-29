@@ -57,8 +57,78 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4204">
 				Plug-in MEBN 1.26.0: Each answer of the Bayes-Ball Algorithm comes with a warning, because it can miss a finding or a parent. Some of its wrong answers in models with time steps are repaired. (4204)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Plug-in Gibbs Sampling 1.4.2: Gibbs sampling counts "not this state" and uncertain evidence. It took them for one observed state. (4260)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4317">
+				Plug-in Gibbs Sampling 1.4.2: Gibbs sampling with one chain and a million samples or more gave less exact probabilities, without a message. (4317)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4153">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting refuses evidence that no sample agrees with, with a message, instead of showing NaN or 100%. (4153)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4259">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting that reaches its time limit answers from the samples that were drawn, and the status line says how many. (4259)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting counts "not this state" and uncertain evidence. It took them for one observed state. (4260)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4317">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting with a million samples or more gave less exact probabilities, without a message. (4317)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4288">
+				Plug-in MEBN Learning 0.5.0: For programs that call ForwardSampler with their own network: evidence that says "not this state", or gives a number for each state, is refused with a message. It was taken for one observed state. The window and the mebn-learning program never enter such evidence, so their results don't change. (4288)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3399">
+				Plug-in MEBN Learning 0.5.0: Learning settings&#8230; has a new choice, Prior: how the learner treats small counts. BDeu1 (usual) is what it always used, and stays the usual one. CELL1 often accepts a link with fewer rows. That can find more of the real links when you have little data, but it can also accept a link that isn't there. With several rows for each person, customer or patient, keep BDeu1. The start page and Quality name CELL1 when a run used it, and removing an arc from such a run keeps it. CELL1 needs mebn-learning 0.5.0 or later. (3399)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4178">
+				Plug-in MEBN Learning 0.5.0: Checking the learner on a known model gives the right answers when your population leaves out a link, such as where each object is. The answer of the original model could be wrong, and nothing said so. If you saved such answers, ask again. In a model that you learned, too, a row without a link now means that nobody knows the link, so every row that it could lead to counts. If UnBBayes can't count them all, the window says that the answer can be wrong. This needs version 0.5.0 of the mebn-learning program, which the window offers to install. (4178)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3398">
+				Plug-in MEBN Learning 0.5.0: A learned model now knows that a column of numbers is a number. Open it in UnBBayes and enter the number itself, such as 149 seats, instead of choosing its group. The answers are the same as with the group. If you know only the group, a second node takes it. A column with empty cells keeps only its groups. This needs version 0.5.0 of the mebn-learning program, which the window offers to install. (3398)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4392">
+				Plug-in MEBN Learning 0.5.0: The limits of the groups of numbers are rounded, and the same everywhere. The report could have the exact number of one of your rows as a limit, although the guide said that it has none. The learning program 0.5.0 rounds the limits up to six digits, or to more if two values are very close. Columns, Quality, Review and Ask show the same limits, and Ask compares a new number with the limit that you see. If you gave a report.json or a report.md of an earlier version to others, check its limits against your table. (4392)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4121">
+				Plug-in MEBN Learning 0.5.0: You can take your own rows along into the MEBN editor: tick Also save the data under Save as&#8230;. Open the model there, load the second file with Load Knowledge Base, and ask about your rows. It works for up to 10,000 rows. The new command mebn-learning save-data does the same without a window. Both need version 0.5.0 of the mebn-learning program, and the MEBN editor needs version 1.26.0 of the MEBN plug-in for most tables. (4121)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3400">
+				Plug-in MEBN Learning 0.5.0: The window now shows that a number stays a number. Columns gives the smallest and the largest value of the column, and says that you can give the model any number. Review shows the range that each number was learned from. In Ask, a number beyond everything the model learned from gets a note with the range and the group it counts as, and you still get the answer. A column with missing values stays a category in the model, and Columns says so. A run from an earlier version looks as before. Needs version 0.5.0 of the mebn-learning program. (3400)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4521">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning from the Tools menu no longer stops with an error after the network is chosen; it now asks for the data and trains the network. (4521)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4238">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning takes each record as a case of its own, instead of multiplying the numbers of all records of a class. Networks that a Java program trained with it should be trained again. (4238)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4532">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning no longer counts the numbers for the opposite state with states such as present/absent or sim/nao; it asks when the true state isn't clear. Networks that a Java program trained with such a clue should be trained again. (4532)
+			</action>
 		</release>
 
+		<release version="4.54.2" date="unreleased" description="Changes after 4.54.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3365">
+				For Java programs: after a second compilation, reset() shows the probabilities of the new tables, not those of the first compilation. (3365)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4464">
+				For Java programs: after removing a node without children from a compiled network, findings and `reset()` give the right probabilities. Until now they gave those for the first state of the removed node, without a message. After removing a node that has children, compile again. (4464)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4426">
+				Numbers of 1,000 or more in a table no longer become a thousandth when they are copied and pasted, or typed the way they are shown. Copying takes all decimals. (4426)
+			</action>
+		</release>
+		<release version="4.54.1" date="unreleased" description="Changes after 4.54.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="4148">
+				ProbabilisticNetwork.compile() could give wrong expected utilities for an influence diagram with several decisions. It now gives the numbers of JunctionTreeAlgorithm.run(). Java programs that call it for an influence diagram should calculate again. (4148)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4259">
+				A sampling that stops early no longer counts the samples that weren't drawn. (4259)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Evaluate network with likelihood weighting counts "not this state" and uncertain evidence. (4260)
+			</action>
+		</release>
 		<release version="4.54.0" date="2026-12-26" description="Changes after 4.53.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="4140">
 				A Netica file with a node without a table gives the right answers: its states are equally likely, and the result that Netica saved is no longer read as the table. (4140)

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Logic sampling",
+    "pt": "Amostragem lógica"
+  },
+  "sentence": {
+    "en": "Draws example cases from a network.",
+    "pt": "Sorteia casos de exemplo de uma rede."
+  },
+  "goodFor": {
+    "en": [
+      "You have a network and want data that behaves like it, for a class, a test or to try learning. Say how many cases you want, and you get a file with one line for each."
+    ],
+    "pt": [
+      "Você tem uma rede e quer dados que se comportem como ela, para uma aula, um teste ou para experimentar a aprendizagem. Diga quantos casos quer e receba um arquivo com uma linha para cada um."
+    ]
+  },
+  "where": {
+    "item": {
+      "en": "Logic Sampling",
+      "pt": "Amostragem lógica"
+    },
+    "place": {
+      "en": "in the Sampling menu",
+      "pt": "no menu Amostragem"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/approximate-inference.md#1-simulate-cases-with-logic-sampling",
+    "pt": "docs/pt/inferencia-aproximada.md#1-simule-casos-com-a-amostragem-lógica"
+  }
+}

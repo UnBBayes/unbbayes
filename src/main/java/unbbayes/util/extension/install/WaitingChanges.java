@@ -116,10 +116,13 @@ public final class WaitingChanges {
 	/**
 	 * Adds everything that an update or an installation brings with it. The files can be downloaded before or after:
 	 * {@link #save()} leaves out what isn't ready.
+	 * <p>
+	 * A change that waited and that the plan stops is taken back, because it would never be made: {@link UpdatePlan#getStopping()} names it.
 	 * @param plan made with {@link #getInstalled()}
+	 * @return the changes that were taken back; mostly empty
 	 * @throws IllegalArgumentException if it isn't {@link UpdatePlan#isPossible()}
 	 */
-	public void add(UpdatePlan plan) {
+	public List<WaitingChange> add(UpdatePlan plan) {
 		if (!plan.isPossible()) {
 			throw new IllegalArgumentException(plan.getWanted() + " can't be installed");
 		}
@@ -128,6 +131,15 @@ public final class WaitingChanges {
 		plan.getWanted().forEach(each -> add(each, true, Collections.<String>emptyList(), stops));
 		plan.getAlsoUpdated().forEach(each -> add(each, false, asked, stops));
 		plan.getAlsoInstalled().forEach(each -> add(each, false, asked, stops));
+		List<WaitingChange> back = new ArrayList<WaitingChange>();
+		Set<String> broken = set.getTakenBackWith(changes.values(), Collections.<String>emptySet());
+		while (!broken.isEmpty()) { // without one of them, an older copy counts again, so each round looks anew
+			String key = broken.iterator().next();
+			back.addAll(getTakenBackWith(key));
+			takeBack(key);
+			broken = set.getTakenBackWith(changes.values(), Collections.<String>emptySet());
+		}
+		return back;
 	}
 
 	private void add(PluginRelease release, boolean asked, List<String> broughtBy, List<String> stops) {
@@ -199,9 +211,13 @@ public final class WaitingChanges {
 		if (!copy.isChangeable()) {
 			throw new IllegalArgumentException(copy + " isn't in the user's folder");
 		}
-		Removal removal = getRemovedWith(copy);
+		replaceAll(getChangesAfter(getRemovedWith(copy)));
+	}
+
+	/** @return what would wait after this removal. Nothing is changed yet */
+	List<WaitingChange> getChangesAfter(Removal removal) {
 		Set<String> back = removal.getTakenBack().stream().map(WaitingChange::getKey).collect(Collectors.toSet());
-		replaceAll(after(removal.getRemoved(), back, removal.getStopping()));
+		return after(removal.getRemoved(), back, removal.getStopping());
 	}
 
 	/**
@@ -253,9 +269,16 @@ public final class WaitingChanges {
 	/**
 	 * Writes down what the next start has to do. A change whose files aren't ready yet is left out of the file, with those that need it. So
 	 * when UnBBayes is closed during a download, what is ready stays and works.
+	 * @return the changes whose own files aren't ready. If one isn't being downloaded either, say so: it won't be made
 	 * @throws IOException if it wasn't saved. The next start then does what was saved before
 	 */
-	public void save() throws IOException {
+	public List<WaitingChange> save() throws IOException {
+		synchronized (PluginInstaller.MOVES) {
+			return saveAll();
+		}
+	}
+
+	private List<WaitingChange> saveAll() throws IOException {
 		PluginInstaller.putBackWhatWasReady(arriving, disk);
 		Set<String> notReady = changes.values().stream()
 				.filter(each -> each.getRelease() != null && !Files.isRegularFile(getReady(arriving, each.getRelease()).resolve(PluginInstaller.NOTE)))
@@ -263,6 +286,7 @@ public final class WaitingChanges {
 		Set<String> without = set.getTakenBackWith(changes.values(), notReady);
 		write(disk, arriving, changes.values().stream().filter(each -> !without.contains(each.getKey())).collect(Collectors.toList()));
 		deleteUnused(arriving, changes.values());
+		return notReady.stream().map(changes::get).collect(Collectors.toList());
 	}
 
 	static Path getReady(Path arriving, PluginRelease release) {
