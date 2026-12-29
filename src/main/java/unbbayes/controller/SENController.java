@@ -942,6 +942,9 @@ public class SENController {
 		}
 		if (entered > 0 && getInferenceAlgorithm().propagationChangesNetwork()) {
 			showFindings(false); // it waits, as in enterCopiedEvidence: opening a file never changes the network (#2989)
+			compiledStatus = screen.getStatus().getText();
+			enteredStatus = resource.getString("fileEvidenceWaits"); // until the next change of the evidence, as below
+			screen.setStatus(enteredStatus);
 			screen.getEvidenceTree().updateTree(false);
 		} else if (entered > 0) {
 			String problem = calculateFileEvidence(entered);
