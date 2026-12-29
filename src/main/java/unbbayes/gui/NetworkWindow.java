@@ -858,6 +858,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 				});
 		Runnable look = () -> {
 			boolean empty = controller.getNetwork().getNodeCount() == 0;
+			if (empty && pane.getMiddle() == null) {
+				graphPane.zoomToFit(1); // forgets the room of the nodes that were there, so no scroll bar comes for it
+			}
 			pane.setMiddle(empty ? start : null);
 			pnEditionPane.getBtnCompile().setEnabled(!empty);
 		};

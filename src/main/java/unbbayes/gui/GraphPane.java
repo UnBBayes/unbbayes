@@ -2787,6 +2787,20 @@ public class GraphPane extends UCanvas {
 	}
 
 	/**
+	 * In the new window, gives a node that was just added the full name that was typed, as one <i>Rename</i> step (#2985).
+	 *
+	 * @return whether it did, see {@link NetworkController#nameNewNode(Node, String)}
+	 */
+	public boolean nameNewNode(Node node, String typed) {
+		if (!isNamesPreferred() || controller == null) {
+			return false;
+		}
+		boolean[] named = new boolean[1];
+		recordingNodeEdit(node, "renameEdit", () -> named[0] = controller.nameNewNode(node, typed));
+		return named[0];
+	}
+
+	/**
 	 * Makes these columns add up to 1, as one undo step: each is divided by its sum, and a column of zeros gets the same
 	 * probability for every state (#4250). The other columns keep their numbers.
 	 */
