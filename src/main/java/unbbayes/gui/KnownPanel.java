@@ -135,6 +135,10 @@ final class KnownPanel extends JPanel {
 	private final Text refusal = new Text("knownRefusal", false);
 	/** The last reason that {@link #refusal} got from {@link #say}. */
 	private transient String refusalShown;
+	/** Why a number that the panel no longer shows couldn't be observed. */
+	private transient String refusedElsewhere;
+	/** What the rows were made for, see {@link #rowsKey()}. */
+	private transient String rowsFor;
 	private final JButton swap = DistributionPanel.link("knownSwap", "knownSwap");
 	/** the nearest range that needs no other steps */
 	private final JButton wider = DistributionPanel.link("knownWider", "knownSwap");
@@ -298,7 +302,10 @@ final class KnownPanel extends JPanel {
 
 	/** Shows the present answer. A text that couldn't be used stays while the evidence about this number is the same. */
 	void refresh() {
-		if (shown != evidence.getWanted(node)) {
+		if (getAnswer().getNumberBefore(node) != null && !rowsKey().equals(rowsFor)) {
+			asked.remove(node); // it was a value of the old scale
+			show(node); // its unit, type or steps were changed in Model
+		} else if (shown != evidence.getWanted(node)) {
 			fill();
 		} else if (refusedFinding != null && refusedFor != getAnswer().getRenewals()) {
 			// the reason came from the evidence of another answer. The text isn't used, so it stays marked; Enter tries it again
@@ -348,7 +355,14 @@ final class KnownPanel extends JPanel {
 
 	// ---- the fields
 
+	/** @return the unit, the kind of number and, if only steps can be asked for, where they end */
+	private String rowsKey() {
+		String key = getType().getUnit() + " " + getType().isWhole();
+		return isOfSteps() ? key + ends(0) + ends(1) + ends(2) : key;
+	}
+
 	private void makeRows() {
+		rowsFor = rowsKey();
 		boolean steps = isOfSteps();
 		String unit = getType().getUnit();
 		is = field("knownIs", 5);
@@ -649,17 +663,20 @@ final class KnownPanel extends JPanel {
 
 	// ---- observing
 
-	/** Uses what was typed and not used yet, as if its field was left. Call it before the panel shows something else. */
-	void leave() {
-		if (node != null) {
-			asked.put(node, textOf(limit));
-			commit(false);
+	/**
+	 * Uses what was typed and not used yet, as if its field was left. Call it before the panel shows something else.
+	 *
+	 * @return why what the fields have for this number isn't used, or null if nothing is wrong with it
+	 */
+	String leave() {
+		if (node == null) {
+			return null;
 		}
-	}
-
-	/** @return why what the fields have isn't used, as it shows beside them; null if nothing is wrong with it */
-	String getRefusalShown() {
-		return refusal.isVisible() ? refusalShown : null;
+		ProbabilisticNode left = node;
+		refusedElsewhere = null;
+		asked.put(node, textOf(limit));
+		commit(false);
+		return node != left ? refusedElsewhere : refusal.isVisible() ? refusalShown : null;
 	}
 
 	/** What is typed now isn't used, also when its field loses the focus because the panel goes away. */
@@ -717,8 +734,11 @@ final class KnownPanel extends JPanel {
 	}
 
 	private void observe(NumericFinding finding, JComponent... fields) {
-		String refused = evidence.observe(node, finding);
-		if (refused != null) {
+		ProbabilisticNode about = node;
+		String refused = evidence.observe(about, finding);
+		if (node != about) {
+			refusedElsewhere = refused; // the update has put another number into the panel, which has nothing to do with this
+		} else if (refused != null) {
 			sayRefused(finding, refused, fields);
 		} else {
 			fill();

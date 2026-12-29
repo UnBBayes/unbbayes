@@ -329,6 +329,42 @@ public class NumbersInBeliefsTest {
 		}
 	}
 
+	/** The update that refuses the number that is left has put the next one into the panel already. */
+	@Test
+	public void aRefusalDoesNotShowOnTheNextNumber() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("Alarm"), Observation.is(node("Alarm").getStateIndex("off"))));
+		await(() -> !beliefs().getUpdates().isRunning());
+		choose("Temperature");
+		EdtTestSupport.runOnEdt(() -> field("knownIs").setText("150"));
+		choose("Load");
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertNull(observed("Temperature"));
+		assertNull(observed("Load"));
+		assertFalse(shows("knownRefusal"));
+	}
+
+	/** The rows of the panel name the unit that the number has now. */
+	@Test
+	public void thePanelFollowsAnEditOfTheNumber() throws Throwable {
+		open(new FlatLightLaf());
+		choose("Temperature");
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			NumericType scale = NumericType.real(200, 500).withUnit("K");
+			ParentTypes parents = ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.<String, List<String>>emptyMap());
+			node("Temperature").setNumericPart(NumericPart.numeric(scale,
+					NumericParser.numeric("truncate(normal(340, 10), 200, 500)", scale, parents), Collections.<Double>emptyList(), 32));
+			NumericTables.compute(window.getSingleEntityNetwork());
+		});
+		seeBeliefs();
+		await(() -> !beliefs().getUpdates().isRunning());
+		choose("Temperature");
+		String name = field("knownIs").getAccessibleContext().getAccessibleName();
+		assertTrue(name, name.endsWith(", K"));
+	}
+
 	/** The refusal of an update that takes longer than 0.2 seconds comes after the panel has the old value again. */
 	@Test
 	public void aLateRefusalPutsTheTypedRangeBack() throws Throwable {

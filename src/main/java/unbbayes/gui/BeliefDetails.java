@@ -263,8 +263,7 @@ final class BeliefDetails extends JPanel {
 		knownNode = null; // the observation comes back to setNode
 		if (beliefs.canObserve(was)) {
 			int said = beliefs.getSaidTimes();
-			known.leave();
-			String why = known.getRefusalShown();
+			String why = known.leave();
 			if (why != null && said == beliefs.getSaidTimes()) { // the panel goes, and with it the reason beside the field
 				beliefs.say(shown.getName(was) + ": " + why);
 			}
