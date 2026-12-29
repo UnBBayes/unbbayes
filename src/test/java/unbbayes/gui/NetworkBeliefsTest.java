@@ -376,6 +376,8 @@ public class NetworkBeliefsTest {
 			assertEquals("Expected value 22.5. The other option, \u201cno\u201d, has 20.0: 2.5 less.", said("decisionSentence"));
 			assertEquals("These numbers assume the best choice in Drill? afterwards.\nThe nodes that come later show what follows from the best choice.",
 					said("decisionAssumes"));
+			beliefs().choose(drill); // only the utility comes after it
+			assertEquals("", said("decisionAssumes"));
 		});
 		click("Test", 0);
 		await(() -> test.hasEvidence());
@@ -384,6 +386,7 @@ public class NetworkBeliefsTest {
 			beliefs().choose(test);
 			assertEquals("You decided: yes", said("decisionHeading"));
 			assertEquals("Expected value 22.5.", said("decisionSentence"));
+			assertEquals("These numbers assume the best choice in Drill? afterwards.", said("decisionAssumes"));
 			assertEquals("What did you decide?", ((JLabel) find(beliefs().getDetails(), "knowTitle")).getText());
 			assertEquals("Nothing", ((WrappedText) find(beliefs().getDetails(), "dependsNone")).getText());
 			assertTrue(find(beliefs().getDetails(), "editInModelBelow").isShowing());

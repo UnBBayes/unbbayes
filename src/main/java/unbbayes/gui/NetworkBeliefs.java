@@ -1329,10 +1329,22 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			} else if (later.size() > 1) {
 				lines.add(MessageFormat.format(words.getString("decisionAssumesSeveral"), String.valueOf(later.size())));
 			}
-			if (plan.getEntries().stream().anyMatch(each -> each.getStatus() == BestPlan.Status.PROBABILITIES)) {
+			if (!updates.getCounted().containsKey(node) && showsAfter(node, new HashSet<Node>())) {
 				lines.add(words.getString("decisionNodesAfter"));
 			}
 			return String.join("\n", lines);
+		}
+
+		/** Whether a chance node that the arrows lead to from this one shows what follows from a best choice. */
+		private boolean showsAfter(Node node, Set<Node> seen) {
+			for (Node child : node.getChildren()) {
+				BestPlan.Entry entry = getEntry(child);
+				if (seen.add(child) && (child instanceof ProbabilisticNode && entry != null && entry.getStatus() == BestPlan.Status.PROBABILITIES
+						|| showsAfter(child, seen))) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */
