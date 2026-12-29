@@ -10,6 +10,7 @@ import static org.junit.Assume.assumeFalse;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Container;
 import java.awt.Graphics2D;
 import unbbayes.controller.NetworkController;
@@ -18,6 +19,7 @@ import java.awt.event.KeyListener;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -44,6 +46,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
@@ -55,6 +58,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -91,7 +95,13 @@ public class NetworkBeliefsTest {
 
 	private static final String ASIA = "examples/bn/net/asia.net";
 
-	private UnBBayesFrame frame;
+	/**
+	 * The program's window. The next test with the same style and look gets it too, with a network window of its own: opening the program for each
+	 * test took more than a third of this class's time (#4583).
+	 */
+	private static UnBBayesFrame frame;
+	private static String frameKind;
+	private static Dimension frameSize;
 	private NetworkWindow window;
 	private String styleBefore;
 	private LookAndFeel lookBefore;
@@ -119,31 +129,66 @@ public class NetworkBeliefsTest {
 			System.setProperty(WindowStyle.PROPERTY, styleBefore);
 		}
 		EdtTestSupport.runOnEdt(() -> {
+			MenuSelectionManager.defaultManager().clearSelectedPath();
 			if (frame != null) {
-				frame.dispose();
+				for (Window each : frame.getOwnedWindows()) {
+					each.dispose();
+				}
+				for (JInternalFrame each : frame.getDesktop().getAllFrames()) {
+					each.dispose();
+				}
 			}
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> {
 			FlatLaf.setGlobalExtraDefaults(null);
 			UIManager.setLookAndFeel(lookBefore);
 		});
 	}
 
+	@AfterClass
+	public static void closeProgram() throws Throwable {
+		if (frame != null) {
+			EdtTestSupport.runOnEdt(() -> frame.dispose());
+			frame = null;
+			EdtTestSupport.settle();
+		}
+	}
+
 	private void open(String style, FlatLaf look, ProbabilisticNetwork network) throws Throwable {
+		String kind = style + " " + look.getName();
+		if (!kind.equals(frameKind)) {
+			closeProgram();
+			frameKind = kind;
+		}
 		System.setProperty(WindowStyle.PROPERTY, style);
+		boolean[] atDisplay = new boolean[1];
 		EdtTestSupport.runOnEdt(() -> {
 			FlatLaf.setGlobalExtraDefaults(Theme.uiOverrides(look.isDark(), WindowStyle.current()));
 			UIManager.setLookAndFeel(look);
-			frame = new MainController().getScreen();
-			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			atDisplay[0] = frame == null || !frame.getSize().equals(frameSize);
+			if (frame == null) {
+				frame = new MainController().getScreen();
+				frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+				frameSize = frame.getSize();
+			}
+			frame.setSize(frameSize);
 			window = new NetworkWindow(network);
 			frame.addWindow(window);
 			window.setVisible(true);
 			frame.validate();
 		});
-		EdtTestSupport.settle();
-		EdtTestSupport.settle();
+		if (atDisplay[0]) {
+			EdtTestSupport.settle();
+			EdtTestSupport.settle();
+		} else {
+			runQueued();
+		}
+	}
+
+	/** {@link EdtTestSupport#settle()} without its 20 ms for the display: for what stays inside a window that is open already. */
+	private static void runQueued() throws Throwable {
+		EdtTestSupport.runOnEdt(EdtTestSupport::settle);
 	}
 
 	private void open(ProbabilisticNetwork network) throws Throwable {
@@ -167,12 +212,13 @@ public class NetworkBeliefsTest {
 	private void await(Question question) throws Throwable {
 		long deadline = System.currentTimeMillis() + 60000;
 		boolean[] yes = new boolean[1];
+		EdtTestSupport.runOnEdt(() -> yes[0] = question.ask());
 		while (!yes[0]) {
 			assertTrue("in time", System.currentTimeMillis() < deadline);
+			Thread.sleep(2);
 			EdtTestSupport.runOnEdt(() -> yes[0] = question.ask());
-			Thread.sleep(5);
 		}
-		EdtTestSupport.settle();
+		runQueued();
 	}
 
 	private static AbstractButton named(Container in, String name) {
@@ -1295,10 +1341,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void picturesOfAWait() throws Throwable {
 		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2494,10 +2537,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void picturesOfSeveralCards() throws Throwable {
 		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2516,10 +2556,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void picturesOfMore() throws Throwable {
 		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2538,10 +2575,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void picturesOfTheFilterAndOnPaper() throws Throwable {
 		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2708,10 +2742,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void escAndAnObservationTakeTheExplanationAway() throws Throwable {
 		for (boolean esc : new boolean[] {true, false}) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			open(load(ASIA));
 			seeBeliefsInALargeWindow();
 			drag("X", -1, 10, 10);
@@ -2936,10 +2967,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void pictures() throws Throwable {
 		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2965,10 +2993,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void picturesOfAMove() throws Throwable {
 		for (String name : new String[] {"asia", "Football"}) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			FlatLaf look = name.equals("asia") ? new FlatLightLaf() : new FlatDarkLaf();
 			open("new", look, load("examples/bn/net/" + name + ".net"));
 			EdtTestSupport.runOnEdt(() -> {
@@ -3068,10 +3093,7 @@ public class NetworkBeliefsTest {
 	@Test
 	public void picturesOfStatesRuledOut() throws Throwable {
 		for (int count = 2; count < 4; count++) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			FlatLaf look = count == 2 ? new FlatLightLaf() : new FlatDarkLaf();
 			open("new", look, seasons());
 			EdtTestSupport.runOnEdt(() -> {
