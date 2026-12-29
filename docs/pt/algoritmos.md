@@ -28,7 +28,7 @@ classe. A primeira parte trata do programa principal; os [plug-ins](#em-plug-ins
 
 | Algoritmo | Classe | Editor | Modo texto (`-a CLASSE`) |
 |---|---|---|---|
-| Árvore de junção (exato) | `unbbayes.prs.bn.JunctionTreeAlgorithm` | **Árvore de Junção**, o padrão e, sem plug-ins, a única opção | padrão |
+| Árvore de junção (exato) | `unbbayes.prs.bn.JunctionTreeAlgorithm` | **Árvore de junção**, o padrão e, sem plug-ins, a única opção | padrão |
 | Árvore de junção, com outra heurística de triangulação | `unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm` | não | sim |
 | Redes bayesianas de segunda ordem | `unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm` | não | sim |
 | Sensibilidade de segunda ordem (quase Monte Carlo) | `unbbayes.prs.bn.sensitivity.SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm` | não | sim |
@@ -43,7 +43,7 @@ A amostragem de Gibbs, a aprendizagem e outros estão em [plug-ins](#em-plug-ins
 ### No editor
 
 Na janela da rede, clique em **Opções Globais**. A aba **Algoritmo de Inferência** os lista em **Algoritmos
-disponíveis**. Sem plug-ins a lista tem um só item, **Árvore de Junção**. Os parâmetros dele aparecem em inglês
+disponíveis**. Sem plug-ins a lista tem um só item, **Árvore de junção**. Os parâmetros dele aparecem em inglês
 também na interface em português:
 
 - **Use soft evidence instead of likelihood evidence**: usa evidência *soft* no lugar da verossimilhança;

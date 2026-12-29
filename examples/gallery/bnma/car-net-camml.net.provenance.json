@@ -1,0 +1,235 @@
+{
+  "nodes": {
+    "acceleration": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.01149425,
+          0.4942529,
+          0.4291188,
+          0.0651341
+        ],
+        [
+          0.1775701,
+          0.728972,
+          0.07476635,
+          0.01869159
+        ],
+        [
+          0.6944444,
+          0.2222222,
+          0.05555556,
+          0.02777778
+        ]
+      ]
+    },
+    "horsepower": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.9514563,
+          0.04368932,
+          0.004854369
+        ],
+        [
+          0.3333333,
+          0.3333333,
+          0.3333333
+        ],
+        [
+          0.3333333,
+          0.3333333,
+          0.3333333
+        ],
+        [
+          0.3636364,
+          0.5909091,
+          0.04545455
+        ],
+        [
+          0.7714286,
+          0.2142857,
+          0.01428571
+        ],
+        [
+          0.3333333,
+          0.3333333,
+          0.3333333
+        ],
+        [
+          0.3333333,
+          0.3333333,
+          0.3333333
+        ],
+        [
+          0.04,
+          0.88,
+          0.08
+        ],
+        [
+          0.03389831,
+          0.4576271,
+          0.5084746
+        ]
+      ]
+    },
+    "mpg": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.0821256,
+          0.7149758,
+          0.1980676,
+          0.004830918
+        ],
+        [
+          0.7444444,
+          0.2111111,
+          0.03333334,
+          0.01111111
+        ],
+        [
+          0.9345794,
+          0.03738318,
+          0.009345794,
+          0.01869159
+        ]
+      ]
+    },
+    "origin": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.3377778,
+          0.3066667,
+          0.3555556
+        ],
+        [
+          0.982906,
+          0.008547009,
+          0.008547009
+        ],
+        [
+          0.9661017,
+          0.01694915,
+          0.01694915
+        ]
+      ]
+    },
+    "weight": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.6908212,
+          0.2995169,
+          0.004830918,
+          0.004830918
+        ],
+        [
+          0.02222222,
+          0.6333333,
+          0.3333333,
+          0.01111111
+        ],
+        [
+          0.009345794,
+          0.05607476,
+          0.5420561,
+          0.3925234
+        ]
+      ]
+    },
+    "displacement": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.564557,
+        0.2911392,
+        0.1443038
+      ]]
+    },
+    "cylinders": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.9066667,
+          0.08888889,
+          0.004444445
+        ],
+        [
+          0.008547009,
+          0.5811966,
+          0.4102564
+        ],
+        [
+          0.01694915,
+          0.01694915,
+          0.9661017
+        ]
+      ]
+    },
+    "modelyear": {
+      "provenance": {
+        "reference": "car-net-camml, by Kevin Korb: https://bnma.co/bn/89 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.1535088,
+          0.131579,
+          0.1359649,
+          0.1622807,
+          0.1842105,
+          0.2324561
+        ],
+        [
+          0.225,
+          0.1833333,
+          0.2416667,
+          0.2083333,
+          0.09166667,
+          0.05
+        ],
+        [
+          0.4032258,
+          0.2741936,
+          0.1129032,
+          0.08064516,
+          0.09677419,
+          0.03225806
+        ]
+      ]
+    }
+  },
+  "format": "unbbayes-provenance",
+  "version": 1,
+  "network": "car_net_camml"
+}

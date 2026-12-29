@@ -40,29 +40,45 @@ abstract class UnBBayesMethod implements Method {
 		random = newRandom;
 		network = new ProbabilisticNetwork("random");
 		for (int i = 0; i < of.states.length; i++) {
-			ProbabilisticNode node = new ProbabilisticNode();
+			Node node = create(i);
 			node.setName("N" + i);
 			for (int s = 0; s < of.states[i]; s++) {
 				node.appendState("s" + s);
 			}
-			node.getProbabilityFunction().addVariable(node);
+			if (node instanceof ProbabilisticNode) {
+				((ProbabilisticNode) node).getProbabilityFunction().addVariable(node);
+			}
 			network.addNode(node);
 		}
 		for (int i = 0; i < of.states.length; i++) {
 			for (int parent : of.parents[i]) {
-				network.addEdge(new Edge(node(parent), node(i)));
+				network.addEdge(new Edge(variable(parent), variable(i)));
 			}
 			fill(i);
 		}
+		addMore();
 		compile();
+	}
+
+	protected Node create(int number) {
+		return new ProbabilisticNode();
+	}
+
+	/** For a method whose network has more than the nodes of the case. */
+	protected void addMore() throws Exception {
 	}
 
 	protected ProbabilisticNode node(int number) {
 		return (ProbabilisticNode) network.getNode("N" + number);
 	}
 
+	/** The same as {@link #node(int)}, also for a node that isn't a chance node. */
+	protected TreeVariable variable(int number) {
+		return (TreeVariable) (Node) network.getNode("N" + number);
+	}
+
 	/** Every cell is found by the names of its variables, so the order in UnBBayes's table doesn't matter. */
-	private void fill(int number) {
+	protected void fill(int number) {
 		fill(node(number).getProbabilityFunction(), number, of.tables[number]);
 	}
 
@@ -70,10 +86,10 @@ abstract class UnBBayesMethod implements Method {
 		int[] coordinate = new int[of.parents[number].length + 1];
 		for (int cell = 0; cell < values.length; cell++) {
 			int rest = cell;
-			coordinate[table.indexOfVariable(node(number))] = rest % of.states[number];
+			coordinate[table.indexOfVariable(variable(number))] = rest % of.states[number];
 			rest /= of.states[number];
 			for (int parent : of.parents[number]) {
-				coordinate[table.indexOfVariable(node(parent))] = rest % of.states[parent];
+				coordinate[table.indexOfVariable(variable(parent))] = rest % of.states[parent];
 				rest /= of.states[parent];
 			}
 			table.setValue(coordinate, values[cell]);
@@ -83,16 +99,16 @@ abstract class UnBBayesMethod implements Method {
 	@Override
 	public void enter(int node, Kind kind, int state, float[] numbers) throws Exception {
 		if (kind == Kind.STATE || kind == Kind.NOT) {
-			node(node).addFinding(state, kind == Kind.NOT);
+			variable(node).addFinding(state, kind == Kind.NOT);
 		} else {
-			node(node).addLikeliHood(numbers.clone());
+			variable(node).addLikeliHood(numbers.clone());
 		}
 	}
 
 	@Override
 	public void takeBack(int node) throws Exception {
-		node(node).resetLikelihood();
-		node(node).resetEvidence();
+		variable(node).resetLikelihood();
+		variable(node).resetEvidence();
 	}
 
 	@Override
@@ -104,12 +120,12 @@ abstract class UnBBayesMethod implements Method {
 			List<Integer> after = list(to.parents[i]);
 			for (int parent : before) {
 				if (!after.contains(parent)) {
-					network.removeEdge(network.getEdge(node(parent), node(i)));
+					network.removeEdge(network.getEdge(variable(parent), variable(i)));
 				}
 			}
 			for (int parent : after) {
 				if (!before.contains(parent)) {
-					network.addEdge(new Edge(node(parent), node(i)));
+					network.addEdge(new Edge(variable(parent), variable(i)));
 				}
 			}
 			if (!before.equals(after) || !java.util.Arrays.equals(from.tables[i], to.tables[i])) {
@@ -144,7 +160,7 @@ abstract class UnBBayesMethod implements Method {
 		for (int i = 0; i < ret.length; i++) {
 			ret[i] = new double[of.states[i]];
 			for (int s = 0; s < ret[i].length; s++) {
-				ret[i][s] = ((TreeVariable) (Node) node(i)).getMarginalAt(s);
+				ret[i][s] = variable(i).getMarginalAt(s);
 			}
 		}
 		return ret;
