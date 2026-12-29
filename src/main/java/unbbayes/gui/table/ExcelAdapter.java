@@ -8,8 +8,8 @@ import unbbayes.util.Debug;
 
 import java.awt.datatransfer.*;
 import java.util.*;
-import java.util.List;
-import java.util.Locale; // not the one of java.awt
+import java.util.List; // not the one of java.awt
+import java.util.Locale;
 
 /**
  * ExcelAdapter enables Copy-Paste Clipboard functionality on JTables. The
