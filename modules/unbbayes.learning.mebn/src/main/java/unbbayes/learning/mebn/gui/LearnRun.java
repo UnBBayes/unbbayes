@@ -101,6 +101,12 @@ final class LearnRun {
 		begin(true);
 	}
 
+	/** @return why this version of the program can't learn from tables with these settings, or null when it can */
+	static String tooOld(String version, LearnSettings settings) {
+		return ProgramInstaller.isOlder(version, StartPage.OWN_DATA_SINCE) ? RunModel.TOO_OLD
+				: LearnSettings.CELL1.equals(settings.getPrior()) && ProgramInstaller.isOlder(version, LearnSettings.PRIOR_SINCE) ? RunModel.TOO_OLD_FOR_PRIOR : null;
+	}
+
 	private void begin(final boolean goOn) {
 		if (GOING.putIfAbsent(getDir(), this) != null) {
 			return;
@@ -116,7 +122,7 @@ final class LearnRun {
 			public void run() {
 				String version = installer.version(located);
 				final String refused = goOn && isOtherVersion(new RunFolder(getDir()).madeBy(), version) ? RunModel.OTHER_VERSION
-						: request instanceof OwnDataRequest && version != null && ProgramInstaller.isOlder(version, StartPage.OWN_DATA_SINCE) ? RunModel.TOO_OLD : null;
+						: request instanceof OwnDataRequest && version != null ? tooOld(version, ((OwnDataRequest) request).getSettings()) : null;
 				SwingUtilities.invokeLater(new Runnable() {
 					public void run() {
 						launch(program, goOn, refused);

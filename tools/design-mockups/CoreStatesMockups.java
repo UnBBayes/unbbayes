@@ -445,7 +445,7 @@ public class CoreStatesMockups {
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
 		x.add(head, BorderLayout.NORTH);
 		x.add(c);
-		x.add(DesignKit.status(t("Dyspnoea? observed as yes", "Dispneia? observada como sim"), "100%"), BorderLayout.SOUTH);
+		x.add(DesignKit.status(t("Observed: Dyspnoea? = “yes”", "Observado: Dispneia? = “sim”"), "100%"), BorderLayout.SOUTH);
 		return x;
 	}
 

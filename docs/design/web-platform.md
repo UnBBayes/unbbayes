@@ -102,6 +102,12 @@ sequenceDiagram
 - **The largest message.** `ready` has `maxMessage`: the most characters the server takes in one message
   (`unbbayes.web.ws-max-message-size`, 1,048,576 by default). The page doesn't send a larger one. A client that does
   has its connection closed with 1009, and must not send that message again (#3670).
+- **Long messages from the server come in pieces** (#3809), so that a large network also opens over a slow connection. A page
+  asks for it with `pieces=1` in the connection's address. A message of more than 64 kB (65,536 bytes) then comes as several
+  text messages: each starts with `+`, the last one with `.`, and what follows is the next part of the message. A whole message
+  starts with `{`. The page answers every piece with `{type: "piece"}`, which is not an edit and counts towards no limit. The
+  server has at most 8 pieces on their way, and closes the connection if none is confirmed for 60 seconds
+  (`unbbayes.web.ws-confirm-limit-ms`). Without `pieces=1` everything comes whole, as from an older server.
 - **Renaming with sign-in on.** `ready` may say `renameNeedsToken: true`: the network was made before accounts, and a
   rename op must then carry `ownerToken` (#2972).
 - **The end of a link.** For a network made before accounts, `ready` has `legacy: true` while its link opens it, and
@@ -138,7 +144,9 @@ sequenceDiagram
     - **Two instances own one network.** The unique `(network, version)` key makes one
       insert fail, and that instance steps down.
     - **A slow client.** Its outbound buffer is bounded, so presence is dropped first,
-      then the client is disconnected and catches up on reconnect.
+      then the client is disconnected and catches up on reconnect. The network itself isn't counted, everybody who opens it
+      at one version shares its text, and of the beliefs only the newest wait. Only a ping overtakes what waits. Whoever comes
+      back and has missed so many edits that they would fill half the buffer gets the whole network instead (#3809).
     - **A full executor queue.** Ops are rejected with `busy` rather than letting latency
       grow.
 

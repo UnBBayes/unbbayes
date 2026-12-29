@@ -28,6 +28,10 @@ export interface NetworkSnapshot {
   shared: Shared | null;
   /** Whether this browser may look at it but not change it (#1349). */
   viewOnly: boolean;
+  /** Whether the owner has switched editing off for everybody else (#3888). */
+  onlyOwnerEdits: boolean;
+  /** Whether this browser could edit it otherwise. */
+  watching: boolean;
   /** Why this browser may not edit it any more (#3075). */
   ended: AccessEnd | null;
   /** Whose limit keeps this editor waiting for room (#3592). */
@@ -64,6 +68,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       linkEnds: store.linkEnds,
       shared: store.shared,
       viewOnly: store.viewOnly,
+      onlyOwnerEdits: store.onlyOwnerEdits,
+      watching: store.watching,
       ended: store.ended,
       full: store.full,
       waiting: store.status !== 'ready' && store.pending.length > 0,
@@ -89,6 +95,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.linkEnds === next.linkEnds &&
       old.shared === next.shared &&
       old.viewOnly === next.viewOnly &&
+      old.onlyOwnerEdits === next.onlyOwnerEdits &&
+      old.watching === next.watching &&
       old.ended === next.ended &&
       old.full === next.full &&
       old.waiting === next.waiting &&

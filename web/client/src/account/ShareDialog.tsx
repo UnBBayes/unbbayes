@@ -18,6 +18,8 @@ import {
   makeLink,
   removeMember,
   revokeLink,
+  someoneEdits,
+  works,
   type LinkEnd,
   type Member,
   type NewShareLink,
@@ -25,12 +27,17 @@ import {
   type ShareLink,
 } from './sharing';
 import { useDialogKeys } from './useDialogKeys';
+import { WindowNotices } from './WindowNotices';
 
 export interface ShareDialogProps {
   messages: Messages;
   networkId: string;
   name: string | null;
   account: Account;
+  /** Whether nobody but the owner may edit now (#3888). */
+  onlyOwnerEdits: boolean;
+  /** Switches that; fails as the server did. */
+  onSwitch: (onlyOwner: boolean) => Promise<void>;
   onClose: () => void;
   fetcher?: typeof fetch;
 }
@@ -41,7 +48,7 @@ type Question = { revoke: ShareLink } | { remove: Member };
 /** Two names that look alike to a reader. */
 const alike = (a: string, b: string) => a.normalize('NFKC').trim().toLowerCase() === b.normalize('NFKC').trim().toLowerCase();
 
-export function ShareDialog({ messages, networkId, name, account, onClose, fetcher = fetch }: ShareDialogProps) {
+export function ShareDialog({ messages, networkId, name, account, onlyOwnerEdits, onSwitch, onClose, fetcher = fetch }: ShareDialogProps) {
   const words = messages.account;
   const { explain } = useAccount();
   const [links, setLinks] = useState<ShareLink[] | null>(null);
@@ -51,19 +58,27 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
   const [problem, setProblem] = useState<string | null>(null);
   const [asked, setAsked] = useState<Question | null>(null);
   const [busy, setBusy] = useState(false);
+  /** What the person asked the switch for, until the server has answered. */
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  const onlyWatch = wanted ?? onlyOwnerEdits;
+  /** What the switch did, or why not, until the next action. `spoken` is only for a screen reader: the text above it says the same. */
+  const [switched, setSwitched] = useState<{ text: string; problem?: boolean; spoken?: boolean } | null>(null);
   /** Who may only view since this dialog changed it: an edit link that still works would let them edit again. */
   const [lowered, setLowered] = useState<ReadonlySet<string>>(new Set());
   const { frame, onKeyDown } = useDialogKeys('.share-new', () => !busy && onClose());
+  const switchHint = useId();
   const linksHead = useRef<HTMLHeadingElement>(null);
   const peopleHead = useRef<HTMLHeadingElement>(null);
 
+  const whyFailed = (error: unknown) =>
+    !(error instanceof AccountError) ? words.unreachable : error.status === 404 || error.status === 403 ? words.ended['no-access'] : words.failed;
   /** Signed out meanwhile: only signing in helps. Anything else may pass, and is said here. */
   const failed = (error: unknown) => {
     if (error instanceof AccountError && error.status === 401) {
       onClose();
       explain(error);
     } else {
-      setProblem(!(error instanceof AccountError) ? words.unreachable : error.status === 404 || error.status === 403 ? words.ended['no-access'] : words.failed);
+      setProblem(whyFailed(error));
     }
   };
   const fail = useRef(failed);
@@ -90,6 +105,7 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
     }
     setBusy(true);
     setProblem(null);
+    setSwitched(null);
     try {
       await run();
       return true;
@@ -101,7 +117,28 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
     }
   };
 
-  const working = (links ?? []).filter((l) => !l.expiresAt || Date.parse(l.expiresAt) > Date.now());
+  const working = (links ?? []).filter((l) => works(l));
+
+  /** Shows at once, and goes back if the server doesn't do it. What it says stands right below the switch. */
+  const flip = () => {
+    const on = !onlyWatch;
+    return change(async () => {
+      setWanted(on);
+      try {
+        await onSwitch(on);
+        // while the lists aren't read, nothing is claimed about them
+        const nobody = !on && links !== null && !someoneEdits(links, members);
+        setSwitched({ text: on ? words.nowOnlyWatch : nobody ? words.nowNobodyEdits : words.nowEditAgain, spoken: !nobody });
+      } catch (error) {
+        if (error instanceof AccountError && error.status === 401) {
+          throw error;
+        }
+        setSwitched({ text: whyFailed(error), problem: true });
+      } finally {
+        setWanted(null);
+      }
+    });
+  };
 
   const make = (role: Role, end: Date | null) =>
     change(async () => {
@@ -176,6 +213,17 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
               <span aria-hidden="true">✕</span>
             </button>
           </div>
+          <button type="button" role="switch" className="share-switch" aria-checked={onlyWatch} aria-disabled={busy} aria-describedby={switchHint} onClick={() => void flip()}>
+            <span>{words.onlyWatch}</span>
+            <span className="share-switch-track" aria-hidden="true" />
+          </button>
+          <p id={switchHint} className="account-hint">
+            {onlyWatch ? words.onlyWatchOn : words.onlyWatchOff}
+          </p>
+          {/* there before their text, so that a screen reader reads the text when it comes */}
+          <div role="status">{switched && !switched.problem && <p className={switched.spoken ? 'ub-visually-hidden' : 'share-switched'}>{switched.text}</p>}</div>
+          <div role="alert">{switched?.problem && <p className="sign-in-problem">{switched.text}</p>}</div>
+          <hr className="share-rule" />
           <p id="share-about">{words.shareAbout}</p>
           {/* there before its text, so that a screen reader reads the text when it comes */}
           <div role="alert">{problem && <p className="sign-in-problem">{problem}</p>}</div>
@@ -189,7 +237,7 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
               {words.links}
             </h3>
             <NewLink messages={messages} busy={busy || links === null} onMake={(role, end) => void make(role, end)} />
-            {made && <Once key={made.id} link={made} networkId={networkId} messages={messages} />}
+            {made && <Once key={made.id} link={made} networkId={networkId} later={onlyWatch} messages={messages} />}
             {working.length > 0 && (
               <ul className="share-rows">
                 {[...working].reverse().map((link) => (
@@ -225,6 +273,7 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
               ))}
             </ul>
           </section>
+          <WindowNotices />
         </div>
       </div>
       {asked && (
@@ -293,14 +342,14 @@ function today(): string {
 }
 
 /** The new link, which is only here: the server keeps a fingerprint of it, and no list has it. */
-function Once({ link, networkId, messages }: { link: NewShareLink; networkId: string; messages: Messages }) {
+function Once({ link, networkId, later, messages }: { link: NewShareLink; networkId: string; /** Nobody but the owner may edit now. */ later: boolean; messages: Messages }) {
   const words = messages.account;
   const { notify } = useAccount();
   const field = useRef<HTMLInputElement>(null);
   const said = useId();
   const copy = async () => {
     if (await copyText(field.current!.value)) {
-      notify({ text: words.linkCopied(link.role === 'editor') });
+      notify({ text: later && link.role === 'editor' ? words.linkCopiedForLater : words.linkCopied(link.role === 'editor') });
     } else {
       field.current!.select();
       notify({ text: words.copyRefused, problem: true });

@@ -1,0 +1,218 @@
+package unbbayes.gui.plugins;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Desktop;
+import java.awt.Dimension;
+import java.awt.EventQueue;
+import java.awt.Graphics;
+import java.awt.Point;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+
+import org.java.plugin.registry.PluginDescriptor;
+
+import unbbayes.gui.plugins.PluginWords.Question;
+import unbbayes.util.ApplicationDirectory;
+import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
+import unbbayes.util.extension.install.PluginCopy;
+import unbbayes.util.extension.install.PluginInstaller;
+import unbbayes.util.extension.install.PluginShelf;
+import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
+
+/**
+ * The plug-in manager of UnBBayes 5 (#4069), <i>Plugins &gt; Manage plug-ins…</i>: a card over the main window, which is darker meanwhile.
+ * It is drawn in docs/design/plugin-manager.md.
+ * <p>
+ * <b>Not yet public API.</b>
+ */
+public final class PluginManagerWindow extends JDialog {
+
+	private static final long serialVersionUID = 1L;
+
+	/** Around the card, at least. */
+	private static final int MARGIN = 28;
+
+	private final JFrame owner;
+	private final transient PluginShelf shelf;
+	private final transient PluginWords words;
+	private final transient Consumer<Runnable> quit;
+	private final transient List<String> again = Restarter.getCommand();
+	private final Component before;
+	private final JComponent shade = new JComponent() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			g.setColor(new Color(0, 0, 0, 97));
+			g.fillRect(0, 0, getWidth(), getHeight());
+		}
+	};
+	private final transient ComponentAdapter follow = new ComponentAdapter() {
+		@Override
+		public void componentMoved(ComponentEvent e) {
+			placeOverOwner();
+		}
+
+		@Override
+		public void componentResized(ComponentEvent e) {
+			placeOverOwner();
+		}
+	};
+
+	/**
+	 * Shows it, and returns when it is closed.
+	 * @param quit asks about unsaved work, and if the user doesn't cancel, runs what it gets and ends the program
+	 */
+	public static void open(JFrame owner, UnBBayesPluginContextHolder holder, Consumer<Runnable> quit) {
+		PluginDescriptor core = holder.getPluginManager().getRegistry().getPluginDescriptor(holder.getPluginCoreID());
+		File folder = PluginInstaller.getFolder(core.getVersion().getMajor());
+		PluginShelf shelf;
+		try {
+			shelf = PluginShelf.open(folder, readOthers(holder, folder), core.getVersion(), EventQueue::invokeLater);
+		} catch (IOException e) {
+			Debug.println(PluginManagerWindow.class, "Can't read the plug-ins", e);
+			JOptionPane.showMessageDialog(owner, e.getLocalizedMessage(), new PluginWords(getLanguage()).get("title"), JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), quit);
+		shelf.check();
+		window.setVisible(true);
+	}
+
+	/** @return what is in the other folders that UnBBayes loads: its own, and the one that it shares with UnBBayes 4 */
+	private static List<PluginCopy> readOthers(UnBBayesPluginContextHolder holder, File folder) throws IOException {
+		List<PluginCopy> others = new ArrayList<PluginCopy>(PluginCopy.readOtherFolder(ApplicationDirectory.resolve(holder.getPluginsDirectoryName())));
+		File shared = holder.getUserPluginsDirectory();
+		if (shared != null && !shared.getAbsoluteFile().equals(folder.getAbsoluteFile())) {
+			others.addAll(PluginCopy.readOtherFolder(shared));
+		}
+		return others;
+	}
+
+	private static Locale getLanguage() {
+		return ResourceController.newInstance().getDefaultLocale();
+	}
+
+	PluginManagerWindow(JFrame owner, PluginShelf shelf, Locale language, Consumer<Runnable> quit) {
+		super(owner, new PluginWords(language).get("title"), ModalityType.APPLICATION_MODAL);
+		this.owner = owner;
+		this.shelf = shelf;
+		this.words = new PluginWords(language);
+		this.quit = quit;
+		this.before = owner.getGlassPane();
+		setUndecorated(true);
+		PluginManagerPanel panel = new PluginManagerPanel(shelf, language, new Around());
+		setContentPane(panel);
+		if (getGraphicsConfiguration().isTranslucencyCapable()) {
+			setBackground(new Color(0, 0, 0, 0)); // the corners are round
+		}
+		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+		addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowOpened(WindowEvent e) {
+				panel.getSearch().requestFocusInWindow();
+			}
+		});
+		placeOverOwner();
+	}
+
+	/** In the middle of the main window, as large as in the design if there is room. */
+	private void placeOverOwner() {
+		Dimension room = owner.getRootPane().getSize();
+		int width = Math.min(PluginSizes.px(960), room.width - 2 * MARGIN);
+		int height = Math.min(PluginSizes.px(788), room.height - 2 * MARGIN);
+		Point corner = owner.getRootPane().isShowing() ? owner.getRootPane().getLocationOnScreen() : new Point();
+		width = Math.max(width, 360); // a tiny main window: the card is larger than it
+		height = Math.max(height, 320);
+		setBounds(corner.x + (room.width - width) / 2, corner.y + (room.height - height) / 2, width, height);
+		validate();
+	}
+
+	@Override
+	public void setVisible(boolean visible) {
+		if (visible) {
+			owner.setGlassPane(shade);
+			shade.setVisible(true);
+			owner.addComponentListener(follow);
+		}
+		try {
+			super.setVisible(visible); // returns when it is closed
+		} finally {
+			end();
+		}
+	}
+
+	/** Gives the main window back. */
+	private void end() {
+		if (owner.getGlassPane() == shade) {
+			owner.setGlassPane(before);
+			owner.removeComponentListener(follow);
+			shelf.close();
+		}
+	}
+
+	/** What the buttons of the panel need from its window. */
+	private final class Around implements PluginManagerPanel.Host {
+
+		@Override
+		public boolean ask(Question question) {
+			String cancel = words.get("cancel");
+			FlowText text = new FlowText().add(question.title, 14, true, palette -> palette.text(), 0);
+			text.newLine();
+			text.add(question.text, 13, false, palette -> palette.text(), 0);
+			int width = PluginSizes.px(420);
+			text.setPreferredSize(new Dimension(width, text.getHeightFor(width)));
+			Object[] choices = { question.yes, cancel };
+			return JOptionPane.showOptionDialog(PluginManagerWindow.this, text, words.get("title"), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
+					choices, cancel) == 0;
+		}
+
+		@Override
+		public void close() {
+			dispose();
+		}
+
+		@Override
+		public void restart() {
+			dispose();
+			EventQueue.invokeLater(() -> quit.accept(() -> {
+				if (again != null) {
+					Restarter.start(again);
+				}
+			}));
+		}
+
+		@Override
+		public boolean canStartAgain() {
+			return again != null;
+		}
+
+		@Override
+		public void openFolder(File folder) {
+			try {
+				if (folder.isDirectory() || folder.mkdirs()) {
+					Desktop.getDesktop().open(folder);
+					return;
+				}
+			} catch (IOException | RuntimeException e) {
+				Debug.println(PluginManagerWindow.class, "Can't show " + folder, e);
+			}
+			JOptionPane.showMessageDialog(PluginManagerWindow.this, words.get("folderNotOpened", folder), words.get("title"), JOptionPane.PLAIN_MESSAGE);
+		}
+	}
+}

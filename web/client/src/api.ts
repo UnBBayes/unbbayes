@@ -172,6 +172,8 @@ export interface ListedNetwork {
   /** Set if it was deleted and can still be restored (#3434). */
   deletedAt?: string;
   restorableUntil?: string;
+  /** True while nobody but this account, its owner, may edit it (#3888). */
+  onlyOwnerEdits?: boolean;
 }
 
 /** The networks on the service, the most recently changed first. `more` adds to the query. */

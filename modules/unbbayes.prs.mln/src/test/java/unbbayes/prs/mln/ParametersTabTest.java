@@ -148,7 +148,24 @@ public class ParametersTabTest {
 			if (button.equals("paramSaveButton")) { // Save also sets the values for this window's Infer, as before
 				CommandOptions options = (CommandOptions) get(window, "options");
 				assertEquals(value, options.maxTries);
+				assertEquals("a;b", options.cwaPreds);
 			}
+		}
+		assertEquals(messages.toString(), 0, messages.size());
+	}
+
+	/** An empty field gives Tuffy nothing: with an empty text it looked for a predicate without a name in every run (#3096). */
+	@Test
+	public void saveWithAnEmptyFieldGivesNothing() throws Exception {
+		for (String empty : new String[] {"", "  "}) {
+			Janela window = window();
+			CommandOptions options = (CommandOptions) get(window, "options");
+			options.cwaPreds = "Smokes";
+			((JTextField) window.parameterGuiMap.get("-cw")).setText(empty);
+			AbstractButton save = (AbstractButton) get(window, "paramSaveButton");
+			save.setEnabled(true);
+			save.doClick();
+			assertEquals(null, options.cwaPreds);
 		}
 		assertEquals(messages.toString(), 0, messages.size());
 	}

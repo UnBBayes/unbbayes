@@ -76,7 +76,7 @@ contract (§1):
 - **The Java API: removed only in a major, with no notice period.** This is the plug-in-facing API
   of §1: extension points and the classes plug-ins import. No earlier release has to deprecate it first.
   Instead:
-  - every removed or changed API has a row in the migration guide (#1050): what it was, what replaces
+  - every removed or changed API has a row in the [migration guide](../developer/migrate-plug-in-to-5.md) (#1050): what it was, what replaces
     it, and the last 4.x (or N.x) release that has it. The major doesn't ship without the guide;
   - earlier versions stay available for download.
 
@@ -167,6 +167,11 @@ contract (§1):
     An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
     one. Each check prints a line for every case it lets through. On main nothing changes, and on product branches
     only the next rule applies.
+  - **A plug-ins release may carry an older plug-in that it doesn't ship** (#3232, #4274). Two plug-ins releases can be
+    open at once: `plugins-4.54.1-p6` shipped two samplers while `plugins-4.54.0-p7` had cut MLN 1.0.9. On
+    `release/plugins-x.y.z-pN`, in pull requests into it and on its tag, `versions.txt` may name an older released version
+    of MEBN and Learning, and of a plug-in whose line is still the one at the core tag `vx.y.z`. A plug-in that the
+    release raises is checked in full.
   - **A release isn't asked for notes published after its cut** (the Uber TL's ruling, 2026-12-23, #3065). On every
     release branch (`release/**`), in pull requests into it and on every release tag, `--check-shipped-notes` doesn't
     ask for a published version newer than the one in that branch's `versions.txt`, and prints a line for each one it
@@ -296,11 +301,15 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 - **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
   version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on
   the list in `tools/checks/allowlist.toml`. The list only gets shorter, and it is empty before 5.0 is cut (#1438).
-- **What #1048 enforces in CI:**
-  - japicmp compares the plug-in-facing packages against the last release tag of the same major;
-  - a binary or source break fails the build unless the major is bumped;
+- **What #1048 enforces in CI** (`tools/checks/plugin_api.py`; what it compares is in `tools/checks/plugin_api.toml`):
+  - japicmp compares the packages that plug-ins use, and a script the core's extension points, with a released core: for 5.0 the
+    last 4.x release, after that the last release of the same major. Whoever prepares a release of the core raises `baseline`
+    there once it is published;
+  - a binary or source break fails the build, unless the file accepts exactly that change, with its issue. It can only do that for the next major;
   - an addition passes;
-  - the list of plug-in-facing packages is checked in, so a change to the list is reviewed (`gate:tl`).
+  - the list of packages is checked in, so a change to it is reviewed (`gate:tl`). A plug-in of ours that uses another package
+    fails the check too;
+  - it can't see a method that is still there but behaves differently.
 - **The project's own plug-ins** (in `modules/` and `plugins/`) are rebuilt and their tests run
   against every core change, as today in the `modules` and `plugins` jobs. A 5.0 release ships only
   when all of them are migrated (the release gate: "every plug-in and module works").

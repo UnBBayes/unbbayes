@@ -249,6 +249,13 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
 
+      # The core that was just built against the last release: a change that breaks plug-ins fails here, before the tests, unless
+      # tools/checks/plugin_api.toml accepts it with its issue (#1048). About 5 s, drafts included.
+      - name: Plug-in API against the last release
+        run: |
+          jar=$(ls target/unbbayes-*.jar | grep -v -e '-tests.jar$')
+          python3 tools/checks/plugin_api.py compare --jar "$jar" --summary "$GITHUB_STEP_SUMMARY"
+
       # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
       # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
       - name: Build the coverage-map agent (nightly)
