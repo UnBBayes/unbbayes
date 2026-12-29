@@ -96,9 +96,19 @@ public class PluginShelfTest {
 		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
 		open("alone, 2.0.0");
 		assertNull(shelf.get("alone").getProblem());
-		shelf.run(() -> shelf.shelf.setNotStarted(Collections.singleton("alone")));
+		shelf.run(() -> shelf.shelf.setNotStarted(Collections.singleton("alone"), Collections.<String, String> emptyMap()));
 		assertEquals(Problem.DIDNT_START, shelf.get("alone").getProblem());
 		assertTrue("it can be removed, which is what the sentence says to do", shelf.get("alone").isRemovable());
+	}
+
+	/** One that needs a plug-in that didn't start needs attention too, and says which (#4558). */
+	@Test
+	public void aPluginThatNeedsOneThatDidNotStartNeedsAttention() throws Exception {
+		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
+		open("alone, 2.0.0");
+		shelf.run(() -> shelf.shelf.setNotStarted(Collections.<String> emptySet(), Collections.singletonMap("alone", "base")));
+		assertEquals(Problem.NEEDS_UNUSABLE, shelf.get("alone").getProblem());
+		assertEquals("base", shelf.get("alone").getProblemName());
 	}
 
 	@Test
