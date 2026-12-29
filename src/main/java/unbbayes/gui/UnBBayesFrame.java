@@ -1155,7 +1155,7 @@ public class UnBBayesFrame extends JFrame {
 			alOpen.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "start"));
 		}
 
-		/** The entries of <i>File &rsaquo; New from a plug-in</i>. The last one opens the plug-in manager. */
+		/** The entries of <i>File &rsaquo; New from a plug-in</i>. The last one opens the plug-in manager at <i>More plug-ins</i>. */
 		public JPopupMenu otherKinds() {
 			JPopupMenu menu = new JPopupMenu();
 			for (Component entry : newMenu.getMenuComponents()) {
@@ -1171,7 +1171,7 @@ public class UnBBayesFrame extends JFrame {
 				menu.addSeparator();
 			}
 			menu.add(new JMenuItem(resource.getString("startMorePlugIns")))
-					.addActionListener(alManagePlugins);
+					.addActionListener(e -> pluginManager.accept(true));
 			return menu;
 		}
 
@@ -1756,12 +1756,12 @@ public class UnBBayesFrame extends JFrame {
 		System.exit(0);
 	}
 
-	/** What <i>Manage plug-ins</i> and the start page's <i>More plug-ins</i> do. */
-	final ActionListener alManagePlugins = e -> managePlugins();
+	/** Shows the plug-in manager: with true at <i>More plug-ins</i>, with false at <i>Installed</i>. Tests put another in its place. */
+	java.util.function.Consumer<Boolean> pluginManager = this::managePlugins;
 
 	/** Shows the plug-in manager (#4069). */
-	private void managePlugins() {
-		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), again -> {
+	private void managePlugins(boolean isMore) {
+		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), isMore, again -> {
 			if (confirmQuit()) {
 				again.run();
 				exit();
@@ -2354,7 +2354,7 @@ public class UnBBayesFrame extends JFrame {
 		if (WindowStyle.current() == WindowStyle.NEW) {
 			JMenuItem manage = new JMenuItem(resource.getString("managePlugins"));
 			manage.setName("managePlugins");
-			manage.addActionListener(alManagePlugins);
+			manage.addActionListener(e -> pluginManager.accept(false));
 			pluginMenu.add(manage);
 		}
 		pluginMenu.add(reloadPluginsMenuItem);

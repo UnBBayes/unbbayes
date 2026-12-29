@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -466,8 +465,34 @@ public class StartPageTest {
 			JPopupMenu kinds = does.otherKinds();
 			JMenuItem more = (JMenuItem) kinds.getComponent(kinds.getComponentCount() - 1);
 			assertEquals(GraphPane.text("startMorePlugIns"), more.getText());
-			assertSame("the plug-in manager, as in the menu", frame.alManagePlugins, more.getActionListeners()[0]);
 		});
+	}
+
+	/** The manager itself goes online, so another stands in its place. */
+	@Test
+	public void morePluginsOpensThePluginManagerAtThatView() throws Throwable {
+		openFrame("new");
+		List<Boolean> opened = new ArrayList<Boolean>();
+		EdtTestSupport.runOnEdt(() -> {
+			frame.pluginManager = opened::add;
+			JPopupMenu kinds = frame.new StartActions().otherKinds();
+			((JMenuItem) kinds.getComponent(kinds.getComponentCount() - 1)).doClick(0);
+			menuItem(frame.getJMenuBar(), "managePlugins").doClick(0);
+		});
+		assertEquals("the start page at More plug-ins, the menu at Installed", Arrays.asList(true, false), opened);
+	}
+
+	private static JMenuItem menuItem(javax.swing.MenuElement in, String name) {
+		if (name.equals(in.getComponent().getName())) {
+			return (JMenuItem) in;
+		}
+		for (javax.swing.MenuElement each : in.getSubElements()) {
+			JMenuItem found = menuItem(each, name);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	@Test
