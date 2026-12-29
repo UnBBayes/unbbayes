@@ -21,6 +21,8 @@
  * <li>Right after that, {@link unbbayes.util.extension.install.KeptFiles#keep} moves the user's own files out of the old folders, to
  * <code>~/.unbbayes/kept</code>, and deletes the rest.</li>
  * </ol>
+ * {@link unbbayes.util.extension.install.PluginStart} does the last two at the start of UnBBayes (#4072), and
+ * {@link unbbayes.util.extension.install.StartMemory} remembers what the message at the start has said.
  * In the folder for plug-ins, everything of this package has a name that starts with a dot, and none is taken for a plug-in:
  *
  * <pre>
