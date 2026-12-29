@@ -21,6 +21,7 @@ import unbbayes.datamining.classifiers.NeuralNetwork;
 import unbbayes.datamining.classifiers.decisiontree.C45;
 import unbbayes.datamining.classifiers.decisiontree.DecisionTreeLearning;
 import unbbayes.datamining.classifiers.decisiontree.Id3;
+import unbbayes.datamining.discretize.sample.UniformDistributionSampler;
 import unbbayes.datamining.discretize.FrequencyDiscretization;
 import unbbayes.datamining.discretize.IDiscretization;
 import unbbayes.datamining.discretize.RangeDiscretization;
@@ -208,5 +209,15 @@ public class MissingValuesTest {
 			assertEquals(tree.getClass().getSimpleName(), 3 / 7.0, found[0], 1e-5);
 			assertEquals(tree.getClass().getSimpleName(), 4 / 7.0, found[1], 1e-5);
 		}
+	}
+
+	@Test
+	public void samplingBackFromIntervalsKeepsAGapMissing() throws Exception {
+		InstanceSet set = load("@relation t\n@attribute width {_0_to_1, _1_to_2}\n@data\n_1_to_2\n?\n");
+		UniformDistributionSampler sampler = new UniformDistributionSampler(set);
+		sampler.transformAttribute(sampler.getInstances().getAttribute(0), 2);
+		InstanceSet sampled = sampler.getInstances();
+		assertTrue(sampled.getInstance(1).isMissing(0));
+		assertTrue(sampled.getInstance(0).getValue(0) >= 1);
 	}
 }
