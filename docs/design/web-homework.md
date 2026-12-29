@@ -61,9 +61,13 @@ flowchart LR
 ![The page of the link: from whom and until when, the task, what the teacher sees, the field for the name, and Start](../assets/design/web-homework/dark/02-start.png#only-dark)
 
 - **_Before you start_ is a box between the task and the name field.** It has four lines, each with a picture and its main words in bold: the age, what the teacher sees, what classmates see, and where the copy is. The age comes first, because it is the one line that can stop somebody. The date is bold under the title. In a first look at the earlier picture (by AI agents who knew nothing about it), *Start* came first, and what stood in grey below it was missed. Nothing stands below *Start* any more.
+- **One line directly above _Start_,** only for somebody who isn't signed in: *By starting, you accept the Terms of use. The privacy notice says what we keep, and for how long.* This page has no guest banner, which has the first sentence elsewhere. Whoever is signed in accepted the terms at the sign-in, so the line isn't there for them.
+  Both names are links that open a new tab, so that a typed name isn't lost. Each sentence is there only if the server has that text. Without both there is no line and no empty space ([as in the sign-in design](web-sign-in-ux.md#11b-where-the-terms-of-use-are-linked-3863)).
 - **Whoever still doesn't read it** finds both again in the copy: the strip says that the teacher can see the work at any time, and after *I'm done* the strip offers *Take this copy off this browser…* to somebody without an account.
 - **The name** has 1 to 40 characters and is needed. The page asks for a first name or a nickname, never for a full name or an e-mail address. Two students may type the same name; the list then adds the time each one started.
+  The server keeps the name with the copy and sends it to this browser. **The browser itself stores it nowhere,** and the field has `autocomplete="off"`, so that the next person at a shared computer isn't offered the names typed before.
 - **Without an account** the copy is in this browser only. The page says so before the start, also that the next person at a shared computer can open it.
+  They find it again by the link, or [on the site's start page](#find-the-copy-again-on-the-sites-start-page).
 - **With an account** the copy is under *My networks* on every computer. The teacher still sees only the typed name. Somebody who started without an account and signs in later keeps the copy by the step that exists today (*Keep*), and it stays in the teacher's list.
   The window *Keep* says today that networks nobody keeps are deleted 7 days after their last edit. For a homework copy its row says *This copy is homework. If you don't keep it, it is deleted on 28 Feb 2027.*
   At a shared computer that window could take somebody else's copy. So for homework copies it shows the typed name beside the network's name, and only the copy that is open has its tick set.
@@ -83,6 +87,25 @@ flowchart LR
 | This browser has 5 copies of it (section 11) | The names to go on with, and *Sign in* for another one |
 | The link is wrong, or the teacher's account is closed | The page *This link doesn't work* that exists |
 
+### Find the copy again on the site's start page
+
+![The site's start page without an account: the browser's own network, and below it the copies for homework, each with its student's name, and Delete or Restore](../assets/design/web-homework/light/13-home.png#only-light)
+![The site's start page without an account: the browser's own network, and below it the copies for homework, each with its student's name, and Delete or Restore](../assets/design/web-homework/dark/13-home.png#only-dark)
+
+**Without an account,** the tab *This browser's networks* has a part of its own below the other networks: **Copies for homework**, with the line *These copies don't count towards your 3 networks.* It is there only while this browser has such a copy, or one that can still be restored. If it has no other network, this part is all that the tab shows.
+
+- **The typed name is in the title of the row,** *Wet grass, Carla's copy*, because at a shared computer all rows can have the same network. The title opens the copy.
+- **Beside it** stand the teacher and the day it is due, and when the copy was last edited. After the end, the date on which it is deleted takes the place of the day it was due. Once the tie has ended, the teacher's name goes too.
+- **_Delete_ and _Restore_ work as for every network of a guest** ([sign-in design, section 6](web-sign-in-ux.md)). *Delete* asks first, and the question names the student and says that the teacher won't see the copy any more. A deleted copy keeps its row for 7 days, with *Deleted on …* and *Restore*. For a screen reader both buttons have the whole title: *Delete: Wet grass, Carla's copy*.
+- **What counts:** the number in the tab counts these copies, because they are in it. *1 of 3 networks used* doesn't. Somebody whose browser has only homework copies finds this tab open, not the gallery.
+- **The order** is that of the other networks: the last edited first, deleted ones at the end. *Search my networks* finds the typed name too.
+
+**With an account** the copy is a row among the others under *My networks*, with the same title and the same words beside it, because there it counts like every network. When the tie ends, the row becomes an ordinary one.
+
+**At a shared computer** everybody who opens this browser sees these rows, and can open or delete a copy, as the box *Before you start* says. *Take this copy off this browser…* takes the row away too.
+
+### The copy
+
 ![The copy of a student: the strip that names the teacher and the end, with I am done; the task in a panel at the right](../assets/design/web-homework/light/03-copy.png#only-light)
 ![The copy of a student: the strip that names the teacher and the end, with I am done; the task in a panel at the right](../assets/design/web-homework/dark/03-copy.png#only-dark)
 
@@ -99,6 +122,8 @@ flowchart LR
 - **The Assistant** isn't in the web editor. When it comes, its own design says whether it helps in a homework copy.
 
 **Taking the copy off a shared computer.** For somebody without an account, `File` has *Take this copy off this browser…* It asks first. After it nobody can open the copy in this browser, the student included; the teacher sees it until the list is deleted.
+Nothing about the copy stays behind in the browser: its row on the site's start page goes, and so do its entry in the browser's own list of opened networks and any change that was waiting to be sent. So it is taken off only when the server has all changes. If the server can't be reached, the dialog stays and says so, like every action that needs it.
+**It isn't deleting:** the dialog says that the teacher still sees the copy. Whoever wants it gone uses *Delete* on the site's start page before that. Afterwards only the teacher can take it off the list.
 
 ## 4. I'm done
 
@@ -179,9 +204,9 @@ All lines above the canvas, for each person:
 |---|---|---|
 | ![The start page on a phone](../assets/design/web-homework/light/08-phone-start.png#only-light)![The start page on a phone](../assets/design/web-homework/dark/08-phone-start.png#only-dark) | ![The copy on a phone, with What to do and I am done in the strip](../assets/design/web-homework/light/09-phone-copy.png#only-light)![The copy on a phone, with What to do and I am done in the strip](../assets/design/web-homework/dark/09-phone-copy.png#only-dark) | ![The list on a phone, one block for each copy](../assets/design/web-homework/light/10-phone-list.png#only-light)![The list on a phone, one block for each copy](../assets/design/web-homework/dark/10-phone-list.png#only-dark) |
 
-| The teacher looks at a copy |
-|---|
-| ![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/light/12-phone-look.png#only-light)![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/dark/12-phone-look.png#only-dark) |
+| The teacher looks at a copy | The site's start page (Portuguese) |
+|---|---|
+| ![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/light/12-phone-look.png#only-light)![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/dark/12-phone-look.png#only-dark) | ![The copies for homework on the site's start page on a phone, in Portuguese](../assets/design/web-homework/light/14-phone-home.png#only-light)![The copies for homework on the site's start page on a phone, in Portuguese](../assets/design/web-homework/dark/14-phone-home.png#only-dark) |
 
 Dialogs are full sheets, as elsewhere, also *Give as homework…* In the list the number of nodes and the time of the last change are left out, and the last change has its label. Above a copy, the arrows stay in the bar with *3/9*, which a screen reader reads as *3 of 9*. The name of the student takes the place of the chip *View only*, and *All copies* goes into the menu ⋯. With a tap on the name, the note says both: *You can look at this copy, not change it.*, and while it is shown without the name, the chip has *Student 3* and the note the name.
 
@@ -192,7 +217,7 @@ Dialogs are full sheets, as elsewhere, also *Give as homework…* In the list th
 | The homework ends | Stays and can be changed | Stays for 30 days, then it is deleted with all names |
 | 30 days after the end, student with an account | An ordinary network; the strip is gone | Deleted |
 | 30 days after the end, without an account | Deleted, as the strip has said since the end. *Export…* or *Sign in to keep it* prevents the loss | Deleted |
-| The student deletes the copy | Deleted, with *Restore* for 7 days as today | The row goes at once; one more in *copies were deleted*. After *Restore* it comes back, if the list still exists |
+| The student deletes the copy [on the site's start page](#find-the-copy-again-on-the-sites-start-page), with or without an account | Deleted, with *Restore* for 7 days as today | The row goes at once; one more in *copies were deleted*. After *Restore* it comes back, if the list still exists |
 | The student deletes the account | Deleted, as today | The same, without a way back |
 | The student hands the copy to somebody else ([#3825](https://github.com/UnBBayes/unbbayes/issues/3825)) | Belongs to the new owner, without the tie | The row goes |
 | **The tie ends:** the teacher takes a copy off the list, deletes the list, or deletes the account | Stays. Without an account it is deleted **30 days after that day**, or on the date it already had, and the strip names the date | The row or the list goes at once; without the account nobody can start any more |
@@ -203,6 +228,8 @@ Dialogs are full sheets, as elsewhere, also *Give as homework…* In the list th
 *Prof. Lima doesn't see this copy any more. Without an account, it is deleted on 28 Feb 2027. Export it, or sign in to keep it.* With an account the chip just goes away.
 
 *Deleted* means that nobody can open it. As with every network, the server keeps it for 7 more days for *Restore*. Only a copy that was never changed, and is taken off while the homework runs, is gone at once.
+
+**A restored copy keeps its date.** If that date has passed, for example when somebody without an account restores it 3 days after it was deleted, it becomes an ordinary guest's network without the tie: it is kept for 7 days after the restoring or the last edit, and it counts towards the 3. If there is no room, *Restore* opens the sign-in dialog, as today.
 
 *Delete account* names running homework, as it names shared networks. Handing networks over (#3825) doesn't hand over homework in the first version. *Download my data* has the teacher's homework with title and task, without the students' names, and a student's copies with the name the student typed.
 
@@ -245,7 +272,7 @@ The server decides this in the one place that decides it today (`Authorizer`). T
 | Copies for each homework | 100 | Two or three classes; a link that gets around can't fill the server. A guest's copy that was changed counts until it is gone from the server, also when it was taken off the list. One that was never changed stops counting when it is taken off while the homework runs, and so does one with an account at any time, which is then an ordinary network of that account |
 | Lists for each account | 10 | A homework each week. Ended ones count until their list is deleted, because their copies are still there |
 | Copies in all the homework of an account | 300 | The start page then says that there is no room. If changed copies fill three lists, places come back only when those copies are gone, at most 37 days after their list was deleted. Until then only the server's operator can help |
-| Homework copies for each browser without an account | 5 | Several students at one computer |
+| Homework copies for each browser without an account | 5 of the same homework | Several students at one computer. *Start* checks it; copies that were deleted or taken off this browser don't count, and *Restore* always works |
 | Nodes of the network that is given | 40 | Section 2 |
 | Nodes and cells of a copy | As for a guest or an account today | |
 
@@ -267,8 +294,11 @@ The privacy notice has to say, in words that Rommel approves:
 5. Everybody who has the link can read the teacher's name and the task, without an account.
 6. What is deleted can still be restored for 7 days, so *deleted* means gone for good a week later.
 7. Homework is for people of 17 and older, like accounts. The notice's sentence about younger guests goes with Web 1.3.0, before homework comes. When homework is turned on, [our assessment about young people](../developer/web-young-people.md) is read again.
+8. A student deletes the copy without having to ask anybody, with or without an account. Taking it off the browser doesn't delete it.
 
-**The terms of use need two changes.** They say that everybody who can open a network can also copy and export it: that isn't so for a homework copy, neither for the teacher nor for the class. And they have to name the age for homework, for the teacher who gives it and for the student: the sentences for accounts are in [the sign-in design](web-sign-in-ux.md#11c-the-minimum-age-3892), and homework adds itself to them.
+**What the browser keeps:** the cookie that every guest has, and the copy's ID and network name in the list of opened networks, as for every network. It doesn't keep the typed name (section 3), so the notice's list of what is stored in the browser needs nothing new.
+
+**The terms of use need three changes.** They say that everybody who can open a network can also copy and export it: that isn't so for a homework copy, neither for the teacher nor for the class. And they have to name the age for homework, for the teacher who gives it and for the student: the sentences for accounts are in [the sign-in design](web-sign-in-ux.md#11c-the-minimum-age-3892), and homework adds itself to them. The third is a sentence for schools: we sign no contracts about data ([Rommel, 2026-12-29](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8195970102)).
 
 **Homework is off until the operator turns it on:** `unbbayes.web.homework.enabled`, by default `false`, because part 1 is built before these words are approved. The public copy turns it on only together with the words that Rommel approved.
 
@@ -297,23 +327,26 @@ Also not in the first version: comments on a copy, marks, a class list, giving t
 - **D5. 30 days after the end.** Long enough to talk about the work in class, short enough for the names of students. The alternatives are 7 days, or until the teacher deletes it.
 - **D6. The homework keeps its own start network.** The alternative, a copy of the network as it is at each start, gives students different tasks without telling anybody.
 
-- **D7. Homework is for people of 17 and older,** the same age as accounts, although it needs none. It is made for students at a university. Not 16, because a law in Brazil asks for a parent's account up to that age, if it counts for us. Not 18, because first-year students can be 17. The price: a teacher with younger students can't use it. Opening it for them is a new decision, with the rules for children's data looked up first.
+- **D7. Homework is for people of 17 and older,** the same age as accounts, although it needs none. It is made for students at a university. 16 would be possible too: a law in Brazil asks for a parent's account only [until the 16th birthday](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-mecanismos-de-afericao-de-idade.pdf/@@display-file/file) (page 19 of the authority's guide of December 2026), if it counts for us. But hardly anybody at a university is 16, and one age for everything is easier to say. Not 18, because first-year students can be 17. The price: a teacher with younger students can't use it. Opening it for them is a new decision, with the rules for children's data looked up first.
 
-[Rommel decided](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8166978299) D1, D4, D5, D7, the points of section 12 and the changes in the terms on 2026-12-28. For D7 he first said 16, and [then 17](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169071346). The exact words of the notice and the terms, in English and Portuguese, still go to Rommel.
+- **D8. Without an account, the copies stand on the site's start page too,** with *Delete* and *Restore*. The alternative, only through the homework's link, shows fewer names at a shared computer. But the link shows them there as well, and somebody who has lost it could neither go on nor delete the copy.
+- **D9. The server sends the typed name, the browser doesn't store it.** The alternative, keeping it in the browser, saves nothing, because the server has it for the teacher anyway. It would leave names behind at a shared computer.
+
+[Rommel decided](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8166978299) D1, D4, D5, D7, the points of section 12 and the changes in the terms on 2026-12-28. For D7 he first said 16, and [then 17](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169071346). On 2026-12-29 he [confirmed 17](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8195970102), and approved the line above *Start* and the sentence for schools. The exact words of the notice and the terms, in English and Portuguese, still go to Rommel.
 
 ## 15. Accessibility
 
 - The strips and dialogs follow the rules of the [sign-in screens](web-sign-in-ux.md#accessibility). A strip that appears while somebody works (*is showing your work*, *would like to show*) is `role="status"`.
 - *Done* is a word with a check mark, never only a colour. The table has real headings; on a phone each block is read as name, state, last change and *See Carla's copy*. The groups are headings of rows.
 - The arrows have names (*Previous copy*, *Next copy* · *Cópia anterior*, *Próxima cópia*) and work with the keyboard. After a step the focus stays on the arrow, and the new name is read out.
-- On the start page the focus begins at the heading, so that a screen reader reads *Before you start*, which is a heading too, before the field. Enter in the field starts.
+- On the start page the focus begins at the heading, so that a screen reader reads *Before you start*, which is a heading too, before the field. Enter in the field starts. The line about the terms comes between the field and *Start*, and the button refers to it (`aria-describedby`), so that a screen reader reads it with the button.
 
 ## 16. Plan
 
 | Part | Builds | Done when |
 |---|---|---|
 | 0 | Measure copies on a local server, never on the public copy; the share for homework | The Uber TL has seen the results before part 1 starts. `docs/developer/web-limits.md` has the limits and how they were measured |
-| 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock, also a copy that was never changed before and after the end, and a tab with changes that the server doesn't know. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export, no copy, no nodes by ⌘C and no print. The test in a real browser goes through giving, starting, *I'm done* and looking at 375 px too. Class mode leads into the homework |
+| 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock, also a copy that was never changed before and after the end, and a tab with changes that the server doesn't know. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export, no copy, no nodes by ⌘C and no print. The test in a real browser goes through giving, starting, *I'm done* and looking at 375 px too. Class mode leads into the homework. Without an account, a copy is opened, deleted and restored from the site's start page; it doesn't count towards the 3, and restored after its date it does. After *Take this copy off this browser*, a test finds nothing of the copy in the browser's storage, and the typed name is never there. The line above *Start* is there only without an account |
 | 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is. One test goes through every way to the data with the right of a classmate: the open connection, each question, export, copy and earlier versions; another one tries ⌘C and *Print*. 39 classmates open one copy at the same time. While a copy is shown without its name, the teacher's page has that name nowhere on the screen: not above the copy, in the list, in the title of the browser's tab or for a screen reader, until the note is opened. Showing, asking and changing the answer work after the end |
 | 3 | The tutorial in English and Portuguese ([#3611](https://github.com/UnBBayes/unbbayes/issues/3611) or its own), the privacy notice and the terms | The five steps work as written, by somebody who didn't build them. The sentence about the age is checked against the official rules, and Rommel has approved the words |
 
@@ -355,6 +388,7 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | **{teacher} sees** the name you type here, your copy while you work on it, and when you last changed it. | **{professor} vê** o nome que você digitar aqui, sua cópia enquanto você trabalha nela e quando você a alterou pela última vez. |
 | **Your classmates** see your work only if you allow it. | **Seus colegas** só veem seu trabalho se você permitir. |
 | Your first name or a nickname that {teacher} knows | Seu primeiro nome ou um apelido que {professor} conheça |
+| By starting, you accept the **Terms of use**. The **privacy notice** says what we keep, and for how long. | Ao começar, você aceita os **Termos de uso**. O **aviso de privacidade** diz o que guardamos, e por quanto tempo. |
 | Start | Começar |
 | **Without an account, your copy is only in this browser.** On a shared computer, the next person can open it. To go on at another computer, sign in first. | **Sem conta, sua cópia fica só neste navegador.** Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes. |
 | You're signed in, so you can go on at any computer. {teacher} sees only the name you type here, not your account. | Você entrou na sua conta, então pode continuar em qualquer computador. {professor} vê só o nome que você digitar aqui, não sua conta. |
@@ -367,6 +401,20 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | 100 people have started this homework, the most it can have. Ask {teacher}. | 100 pessoas começaram esta tarefa, o máximo que ela pode ter. Fale com {professor}. |
 | This browser has 5 copies of this homework, the most it can have without an account. Sign in to start another one. | Este navegador tem 5 cópias desta tarefa, o máximo possível sem conta. Entre na sua conta para começar outra. |
 | There is no room for another copy right now. Tell {teacher}, and try again later. | Não há espaço para mais uma cópia agora. Avise {professor} e tente de novo mais tarde. |
+
+**The copy on the site's start page**
+
+| English | Português |
+|---|---|
+| Copies for homework | Cópias de tarefas |
+| These copies don't count towards your {n} networks. | Estas cópias não contam para as suas {n} redes. |
+| {network}, {student}'s copy | {rede}, cópia de {aluno} |
+| for {teacher}, due {date} | para {professor}, prazo: {data} |
+| for {teacher}, is deleted on {date2} | para {professor}, será excluída em {data2} |
+| is deleted on {date2} | será excluída em {data2} |
+| Delete "{network}", {student}'s copy? You can restore it for {n} days. {teacher} won't see it any more. | Excluir "{rede}", a cópia de {aluno}? Você pode restaurá-la por {n} dias. {professor} não a verá mais. |
+
+Once the tie has ended, the last sentence of the question isn't there. *edited …*, *Deleted on …*, *Delete* and *Restore* are the words of today.
 
 **The copy**
 
