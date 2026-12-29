@@ -290,6 +290,23 @@ public class EntityOrderTest extends TestCase {
 		}
 	}
 
+	/** Issue #3229: long numbers that a float takes for the same one are different states, in their numeric order. */
+	@Test
+	public void testLongNumericNamesAreToldApart() {
+		CategoricalStatesEntityContainer container = new CategoricalStatesEntityContainer();
+		String[][] inOrder = { { "16777216", "16777217" }, { "-16777217", "-16777216" }, { "1.00000001", "1.00000002" },
+				{ "123456789012f", "123456789013" }, { "1e40", "1e50" } };
+		for (String[] pair : inOrder) {
+			Entity first = container.createCategoricalEntity(pair[0]);
+			Entity second = container.createCategoricalEntity(pair[1]);
+			assertFalse(pair[0] + " equals " + pair[1], first.equals(second));
+			assertTrue(pair[0] + " before " + pair[1], first.compareTo(second) < 0);
+			assertTrue(pair[1] + " after " + pair[0], second.compareTo(first) > 0);
+		}
+		assertEquals("the same number written two ways", container.createCategoricalEntity("16777217"),
+				container.createCategoricalEntity("16777217.0"));
+	}
+
 	/** How {@link Entity#compareTo(Entity)} compared two names before #2617. */
 	private static int compareAsBefore(String a, String b) {
 		try {
