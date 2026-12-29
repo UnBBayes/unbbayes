@@ -261,6 +261,13 @@ Agora pergunte o mesmo sobre o voo `287351`. Ele deveria sair do JFK às 18h de 
 Os dois voos de fato atrasaram. Uma chance de 33,5% não quer dizer *no horário*: quer dizer um em cada três. E *Calculada exatamente* fala da conta, não do
 modelo. O cartão do alto repete o que a Qualidade disse sobre `late`.
 
+**Escreva qualquer número.** *Novo na versão 0.5.0.* Numa coluna de números, você pode escrever um número seu em **Valor**. O modelo acha o grupo dele e responde por esse grupo. Aqui, o voo `1` recebeu a temperatura 120:
+
+![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/light/13-ask-number.png#only-light)
+![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/dark/13-ask-number.png#only-dark)
+
+A janela diz que 120 é mais que qualquer temperatura com que o modelo aprendeu (10,94 a 100,04), e o conta como *acima de 66,92*. **Voltar às minhas tabelas** desfaz o que você mudou.
+
 ## 7. Quando importa a maioria das linhas
 
 *Novo na versão 0.4.0.*

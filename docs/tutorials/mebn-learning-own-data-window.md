@@ -259,6 +259,13 @@ Now ask the same about flight `287351`. It was due to leave JFK at 18:00 on a da
 Both flights were in fact late. A 33.5% chance doesn't mean *on time*: it means one in three. And *Calculated exactly* is about the arithmetic, not about the model. The
 card at the top repeats what Quality said about `late`.
 
+**Type any number.** *New in version 0.5.0.* For a column of numbers, you can write a number of your own in **Value**. The model finds its group and answers for it. Here, flight `1` got a temperature of 120:
+
+![Ask: a temperature of 120, more than any the model learned from, counts as over 66.92](../assets/tutorials/mebn-learning-own-data/light/13-ask-number.png#only-light)
+![Ask: a temperature of 120, more than any the model learned from, counts as over 66.92](../assets/tutorials/mebn-learning-own-data/dark/13-ask-number.png#only-dark)
+
+The window says that 120 is more than any temperature the model learned from (10.94 to 100.04), and counts it as *over 66.92*. **Use my tables again** takes back what you changed.
+
 ## 7. When most of the rows matter
 
 *New in version 0.4.0.*
