@@ -112,7 +112,7 @@ e inicie o UnBBayes por um terminal.
 ## O que mudou no núcleo
 
 **Até agora, nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura.** Comparamos todos os públicos e
-protegidos com o núcleo da `main` em 28 de dezembro de 2026. Estes funcionam de outro modo, e um plug-in que os usa talvez
+protegidos com o núcleo da `main` em 29 de dezembro de 2026. Estes funcionam de outro modo, e um plug-in que os usa talvez
 precise mudar:
 
 | O quê | Até a 4.54 | Na 5.0 | O que fazer |
@@ -124,6 +124,10 @@ precise mudar:
 | `NetworkController.setNodeName(Node, String)` | mudava só o nome | muda também uma descrição que era o nome antigo ([#2985](https://github.com/UnBBayes/unbbayes/issues/2985)) | Nada, a não ser que você contasse com a descrição antiga |
 | `SENController.setInferenceAlgorithm` | mantinha os números do algoritmo anterior numa rede compilada | compila de novo e informa as evidências de novo ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)) | Retire a sua segunda compilação, se tinha uma |
 | `EvidenceTree.setLikelihoodEvidenceDialogBuilder` | escolhia a janela para evidências incertas e, com isso, se as pessoas digitam verossimilhanças ou novas probabilidades | quem escolhe é o `takesNewProbabilities()` do algoritmo. O método só troca a janela do tipo que você passa ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)) | Se você define um `SoftEvidenceDialogBuilder`, sobrescreva `takesNewProbabilities()` e `getNewProbabilities(INode)` no seu algoritmo. Senão, as pessoas têm de digitar verossimilhanças, sem nenhuma mensagem |
+| `PotentialTable.opTab(table, operator)` | com uma variável que falta na sua tabela, usava só os números do primeiro estado dela, sem nenhuma mensagem | lança `IllegalArgumentException` ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Se falta de propósito uma variável na sua tabela, como nas utilidades de um clique, chame `opTab(table, operator, leftOut)` |
+| `ProbabilisticTable.removeVariable(INode)` | não conferia se a variável está na tabela | lança `IllegalArgumentException` se não está ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Se isso pode acontecer no seu plug-in, chame `removeVariable(variable, false)`, que ignora essa variável |
+| `Network.removeNode`, com o nó de outra rede, como uma cópia | deixava os arcos do nó desta rede | retira os arcos também ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nada, a não ser que você retirasse os arcos depois |
+| `BestPlan`, o melhor plano de um diagrama de influência | com achados que não podem ser todos verdadeiros, dava zeros, e todas as opções eram as melhores | recusa esses achados com uma exceção ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e avise o usuário |
 
 **Se o seu plug-in é um algoritmo de inferência,** `IInferenceAlgorithm` tem métodos novos. Cada um tem um valor padrão, e por
 isso a sua classe ainda compila. Confira se o padrão vale para o seu:
@@ -131,6 +135,7 @@ isso a sua classe ainda compila. Confira se o padrão vale para o seu:
 | Método novo | Padrão | Sobrescreva se |
 |---|---|---|
 | `takesNewProbabilities()` | `false`: os números da evidência incerta são verossimilhanças | seu algoritmo os toma como novas probabilidades, ou passa a evidência a um que faz isso |
+| `evidenceRemoved(INode)` | não faz nada | seu algoritmo guarda algo sobre a evidência fora do nó, ou passa a evidência a outro algoritmo: repasse a chamada ([#4294](https://github.com/UnBBayes/unbbayes/issues/4294)) |
 | `getNewProbabilities(INode)` | `null` | você sobrescreve `takesNewProbabilities()` |
 | `propagationChangesNetwork()` | `false` | propagar apaga nós ou muda a rede de vez |
 | `getStatusNotice()` | `null` | as pessoas devem saber algo sobre o último cálculo, por exemplo que ele parou antes do fim |

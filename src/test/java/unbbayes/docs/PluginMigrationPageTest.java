@@ -33,12 +33,15 @@ import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.LikelihoodEvidenceDialogBuilder;
 import unbbayes.gui.SoftEvidenceDialogBuilder;
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
@@ -108,6 +111,8 @@ public class PluginMigrationPageTest {
 		assertTrue(IInferenceAlgorithm.class.getMethod("getNewProbabilities", INode.class).isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("propagationChangesNetwork").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("getStatusNotice").isDefault());
+		assertTrue(IInferenceAlgorithm.class.getMethod("evidenceRemoved", INode.class).isDefault());
+		assertNotNull(PotentialTable.class.getMethod("opTab", PotentialTable.class, int.class, INode.class));
 		for (String name : new String[] {"simulate", "sampleWithEvidence", "weighDependentEvidence", "getSampledStatesMatrix"}) {
 			assertTrue(name, hasMethod(LikelihoodWeightingSampling.class, name));
 		}
@@ -136,6 +141,46 @@ public class PluginMigrationPageTest {
 		new NormalizeTableFunction().applyFunction(((ProbabilisticNode) repaired.getNode("x")).getProbabilityFunction());
 		new JunctionTreeAlgorithm(repaired).run();
 		assertEquals(0.25, ((ProbabilisticNode) repaired.getNode("x")).getMarginalAt(0), 1e-6);
+	}
+
+	/** What the rows of issue #37 say about a variable that a table lacks, and about removing the node of a copy. */
+	@Test
+	public void tablesAndCopiesBehaveAsThePageSays() {
+		ProbabilisticNetwork one = network(0.5f, 0.5f);
+		ProbabilisticNetwork other = network(0.5f, 0.5f);
+		PotentialTable table = ((ProbabilisticNode) one.getNode("x")).getProbabilityFunction();
+		ProbabilisticNode stranger = new ProbabilisticNode();
+		stranger.setName("y");
+		stranger.appendState("s0");
+		ProbabilisticTable larger = new ProbabilisticTable();
+		larger.addVariable(one.getNode("x"));
+		larger.addVariable(stranger);
+		try {
+			table.opTab(larger, PotentialTable.PRODUCT_OPERATOR);
+			fail("opTab should refuse a variable that the table lacks");
+		} catch (IllegalArgumentException expected) {
+			// as the page says
+		}
+		table.opTab(larger, PotentialTable.PRODUCT_OPERATOR, stranger);
+		try {
+			table.removeVariable(stranger);
+			fail("removeVariable should refuse a variable that isn't in the table");
+		} catch (IllegalArgumentException expected) {
+			// as the page says
+		}
+		table.removeVariable(stranger, false);
+
+		ProbabilisticNode child = new ProbabilisticNode();
+		child.setName("y");
+		child.appendState("s0");
+		one.addNode(child);
+		try {
+			one.addEdge(new Edge(one.getNode("x"), child));
+		} catch (InvalidParentException e) {
+			throw new IllegalStateException(e);
+		}
+		one.removeNode(other.getNode("x"));
+		assertTrue(one.getEdges().isEmpty());
 	}
 
 	/** Without an algorithm that takes new probabilities, setting the window for them changes nothing, as the page warns. */
