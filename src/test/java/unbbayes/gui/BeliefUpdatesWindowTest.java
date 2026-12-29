@@ -158,7 +158,7 @@ public class BeliefUpdatesWindowTest {
 		public void beliefsChanged() {
 		}
 
-		public void refused(TreeVariable node, Observation observation, RuntimeException why) {
+		public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 			throw new AssertionError(why);
 		}
 

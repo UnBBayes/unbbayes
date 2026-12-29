@@ -867,11 +867,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	@Override
-	public void refused(TreeVariable node, Observation observation, RuntimeException why) {
-		if (!(why instanceof ImpossibleEvidenceException)) {
-			say(BeliefUpdates.getReason(node, observation, why));
-			return;
-		}
+	public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+		say(BeliefUpdates.getReason(node, observation, why));
+	}
+
+	@Override
+	public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 		String name = shown.getName(node), what;
 		if (observation.getNumber() != null) {
 			what = MessageFormat.format(words.getString(observation.getNumber().isValue() ? "refusedNumber" : "refusedRange"), name,
@@ -884,7 +885,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			what = MessageFormat.format(words.getString(observation.isNot() ? "refusedStateNot" : "refusedState"), name,
 					node.getStateAt(observation.getState()));
 		}
-		say(MessageFormat.format(words.getString(((ImpossibleEvidenceException) why).isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"), what));
+		say(MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"), what));
 	}
 
 	@Override

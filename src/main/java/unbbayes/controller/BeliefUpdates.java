@@ -77,11 +77,18 @@ public class BeliefUpdates {
 		/**
 		 * There is no answer for an observation together with the others, so it wasn't added. The one it should replace stays.
 		 * If that one doesn't fit any more either, because of others that were new, it is refused with a call of its own.
-		 * @param why an {@link ImpossibleEvidenceException}, whose {@link ImpossibleEvidenceException#isTooImprobable()} tells <i>can't be
-		 *            true</i> from <i>too unlikely to calculate</i>. For a number also a {@link NumericModelException} or a
-		 *            {@link TableTooLargeException}, if it can't be used or its ends would make a table too large
+		 * @param why its {@link ImpossibleEvidenceException#isTooImprobable()} tells <i>can't be true</i> from <i>too unlikely to calculate</i>
 		 */
-		void refused(TreeVariable node, Observation observation, RuntimeException why);
+		void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why);
+
+		/**
+		 * What was observed of a number can't be used, so it wasn't added. As in {@link #refused}, the one it should replace stays.
+		 * Only a window that gave its {@link WindowAnswer} can observe numbers, so others need not have this method.
+		 * @param why a {@link NumericModelException}, or a {@link TableTooLargeException} if its ends would make a table too large;
+		 *            {@link BeliefUpdates#getReason} has the words
+		 */
+		default void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+		}
 
 		/** The update failed. The beliefs stay as they were, and out of date. */
 		void failed(Throwable why);
@@ -531,11 +538,15 @@ public class BeliefUpdates {
 			window.failed(result.failure);
 		}
 		for (Refusal refusal : result.refusals) {
-			window.refused(refusal.node, refusal.observation, refusal.why);
+			if (refusal.why instanceof ImpossibleEvidenceException) {
+				window.refused(refusal.node, refusal.observation, (ImpossibleEvidenceException) refusal.why);
+			} else {
+				window.unusable(refusal.node, refusal.observation, refusal.why);
+			}
 		}
 	}
 
-	/** @return why an observation was refused, in words for the user, if {@link Window#refused} got another reason than impossible evidence */
+	/** @return why an observation was refused, in words for the user, as {@link Window#unusable} needs them */
 	public static String getReason(TreeVariable node, Observation observation, RuntimeException why) {
 		return observation.getNumber() == null ? NumberRefusals.textOf(why)
 				: NumberRefusals.textOf(why, (ProbabilisticNode) node, observation.getNumber());
