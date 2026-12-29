@@ -126,7 +126,7 @@ workflow made the draft, Rommel published it).
    refuses if `git status` shows modified or untracked files, because Cloud Build uploads the working tree):
 
     ```bash
-    git clone --depth 1 --branch web-v1.2.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
+    git clone --depth 1 --branch web-v1.3.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
     PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
 
@@ -240,7 +240,7 @@ A preview starts on the live database, and Flyway runs the new migrations at tha
 people on the changed database, and starts again on it after each idle time (#3303). Does the release have new ones? This prints them:
 
 ```bash
-git diff --name-only --diff-filter=A web-v1.1.0 HEAD -- web/server/src/main/resources/db/migration
+git diff --name-only --diff-filter=A web-v1.2.0 HEAD -- web/server/src/main/resources/db/migration
 ```
 
 If it prints nothing, only the go is needed. Otherwise:
@@ -249,7 +249,7 @@ If it prints nothing, only the go is needed. Otherwise:
    empty database that it deletes again. It ends with `The live version works on the new schema, and so does going back.`
 
     ```bash
-    python3 tools/web/migration_trial.py --live ghcr.io/unbbayes/unbbayes-web:1.1.0 --next ghcr.io/unbbayes/unbbayes-web:1.2.0
+    python3 tools/web/migration_trial.py --live ghcr.io/unbbayes/unbbayes-web:1.2.0 --next ghcr.io/unbbayes/unbbayes-web:1.3.0
     ```
 
 2. **Ask for the go.** Rommel's go for such a preview says that it changes the live database, and names the migrations, for example "V3 to V9".
