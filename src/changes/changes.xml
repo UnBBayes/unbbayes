@@ -24,6 +24,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4238">
 				Plug-in Learning 1.18.1: Virtual Evidence Learning takes each record as a case of its own, instead of multiplying the numbers of all records of a class. Networks that a Java program trained with it should be trained again. (4238)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4532">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning no longer counts the numbers for the opposite state with states such as present/absent or sim/nao; it asks when the true state isn't clear. Networks that a Java program trained with such a clue should be trained again. (4532)
+			</action>
 		</release>
 
 		<release version="4.54.1" date="unreleased" description="Changes after 4.54.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
