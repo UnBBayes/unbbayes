@@ -299,7 +299,7 @@
    "licenceEvidence": "version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version",
    "licencePages": null,
    "changes": "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. Nodes without a table in the file have a table with equal probabilities, as in Netica.",
-   "terms": "The authors and UnBBayes give no warranty for this model. The authors have not checked this copy and do not endorse UnBBayes.",
+   "terms": "The authors and UnBBayes give no warranty for this model. The authors have not checked this copy and do not endorse UnBBayes. The author publishes as Gang Xie and as John Xie. See https://orcid.org/0000-0002-3173-7609",
    "note": null,
    "notePt": null
   },

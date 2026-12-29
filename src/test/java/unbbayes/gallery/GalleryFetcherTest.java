@@ -53,6 +53,10 @@ public class GalleryFetcherTest {
 			ex.sendResponseHeaders(404, -1);
 			ex.close();
 		});
+		server.createContext("/error.net.gz", ex -> {
+			ex.sendResponseHeaders(500, -1);
+			ex.close();
+		});
 		server.createContext("/big.net.gz", ex -> {
 			// a real body over the limit: the fetcher refuses on the Content-Length header, before reading it
 			byte[] body = new byte[(int) GalleryFetcher.MAX_DOWNLOAD + 1];
@@ -144,17 +148,26 @@ public class GalleryFetcherTest {
 	/** #4141: when we take out one of our own copies, every version says so; a model at its source may only be down. */
 	@Test
 	public void aCopyThatWeTookOutIsReportedAsGone() throws Exception {
-		String address = "http://127.0.0.1:" + server.getAddress().getPort() + "/gone.net.gz";
+		assertEquals(Kind.GONE, failureOfOurCopy(url("/gone.net.gz")));
+		// a server error or no answer at all never says that we took the model out
+		assertEquals(Kind.SOURCE_DOWN, failureOfOurCopy(url("/error.net.gz")));
+		int free;
+		try (java.net.ServerSocket s = new java.net.ServerSocket(0)) {
+			free = s.getLocalPort();
+		}
+		assertEquals(Kind.SOURCE_DOWN, failureOfOurCopy("http://127.0.0.1:" + free + "/a.net"));
+		assertEquals(0, folder.getRoot().list().length);
+	}
+
+	private Kind failureOfOurCopy(String address) throws IOException {
 		String json = "{\"version\":1,\"models\":[{\"id\":\"m\",\"title\":\"M\",\"url\":\"" + address + "\",\"sha256\":\"" + "a".repeat(64)
 				+ "\",\"nodes\":1,\"arcs\":0,\"changes\":\"Converted.\"}]}";
-		GalleryEntry copy = GalleryCatalogue.parse(new java.io.StringReader(json)).find("m");
 		try {
-			fetcher().fetch(copy, new File(folder.getRoot(), "t.net"), null);
-			fail();
+			fetcher().fetch(GalleryCatalogue.parse(new java.io.StringReader(json)).find("m"), new File(folder.getRoot(), "t.net"), null);
 		} catch (GalleryException e) {
-			assertEquals(Kind.GONE, e.getKind());
+			return e.getKind();
 		}
-		assertEquals(0, folder.getRoot().list().length);
+		throw new AssertionError("nothing failed");
 	}
 
 	@Test

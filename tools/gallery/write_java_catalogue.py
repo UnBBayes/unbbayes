@@ -87,7 +87,8 @@ def bnma_entries():
             "licenceEvidence": "version " + bnma.LICENCE["version"],
             "licencePages": None,
             "changes": notice["changes"],
-            "terms": notice["warranty"] + " " + notice["endorsement"],
+            "terms": " ".join([notice["warranty"], notice["endorsement"]]
+                              + (["%s See %s" % (e["names"], e["names_source"])] if e.get("names") else [])),
             "note": note,
             "notePt": note_pt,
         })
