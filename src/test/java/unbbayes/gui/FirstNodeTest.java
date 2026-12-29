@@ -96,7 +96,7 @@ public class FirstNodeTest {
 	}
 
 	private static ProbabilisticNetwork empty() {
-		return new ProbabilisticNetwork("New");
+		return new ProbabilisticNetwork(Locale.getDefault().getLanguage().equals("pt") ? "Nova rede" : "New network");
 	}
 
 	private JComponent card() {
@@ -255,7 +255,8 @@ public class FirstNodeTest {
 		EdtTestSupport.runOnEdt(() -> {
 			unbbayes.controller.NetworkController controller = window.getController();
 			String[][] cases = {{"Rain?", "Rain"}, {"Rain!", "Rain_2"}, {" Will it rain today? ", "Will_it_rain_today"},
-					{"Est\u00e1 chovendo?", "Esta_chovendo"}};
+					{"Est\u00e1 chovendo?", "Esta_chovendo"},
+					{"Stra\u00dfe?", "Strasse"}, {"\u0141\u00f3d\u017a, \u00d8l", "Lodz_Ol"}};
 			for (String[] each : cases) {
 				Node node = controller.insertChanceNode(50, 50);
 				assertTrue(controller.nameNewNode(node, each[0]));

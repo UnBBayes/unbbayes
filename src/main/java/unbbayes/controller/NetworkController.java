@@ -1032,7 +1032,9 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		if (!isNew || Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
 			return false;
 		}
-		String base = Normalizer.normalize(full, Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-zA-Z0-9]+", "_")
+		String latin = full.replace("\u00df", "ss").replace("\u00e6", "ae").replace("\u00c6", "Ae").replace("\u0153", "oe")
+				.replace("\u0152", "Oe").replace('\u00f8', 'o').replace('\u00d8', 'O').replace('\u0142', 'l').replace('\u0141', 'L');
+		String base = Normalizer.normalize(latin, Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-zA-Z0-9]+", "_")
 				.replaceAll("^_|_$", "");
 		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
 				: null;

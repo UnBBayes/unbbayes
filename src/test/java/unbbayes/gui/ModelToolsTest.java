@@ -94,7 +94,7 @@ public class ModelToolsTest {
 	}
 
 	private static ProbabilisticNetwork empty() {
-		return new ProbabilisticNetwork("New");
+		return new ProbabilisticNetwork(Locale.getDefault().getLanguage().equals("pt") ? "Nova rede" : "New network");
 	}
 
 	private void click(Component to, int x, int y) {
