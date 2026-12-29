@@ -49,9 +49,9 @@ public class DecisionOrderTest {
 
 	/**
 	 * A Build runs one round in {@value #SHORT}, the nightly Build all of them (#3624): GitHub names the event that started a Build. To run
-	 * them all here: <code>mvn test -Dtest=DecisionOrderTest -Dunbbayes.allRounds=true</code>.
+	 * them all here: <code>mvn test -Dtest=DecisionOrderTest -Dunbbayes.test.full=true</code>.
 	 */
-	private static final int PART = "schedule".equals(System.getenv("GITHUB_EVENT_NAME")) || Boolean.getBoolean("unbbayes.allRounds") ? 1 : SHORT;
+	private static final int PART = "schedule".equals(System.getenv("GITHUB_EVENT_NAME")) || Boolean.getBoolean("unbbayes.test.full") ? 1 : SHORT;
 
 	/** the seed of the round that runs, or null */
 	private Integer seed;
