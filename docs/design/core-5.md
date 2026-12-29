@@ -1,6 +1,6 @@
 # Core 5.0 windows: UX spec
 
-**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-29 (the table for every kind of node, typing and pasting, *Beliefs* before any evidence, a long compile; Core reviewer 2 checks them) — **Owner:** Org · Product designer
+**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-29 (the start page's examples and their small pictures, [#4513](https://github.com/UnBBayes/unbbayes/issues/4513)) — **Owner:** Org · Product designer
 
 **Context.** Core is the main window of UnBBayes and its editor for *Bayesian networks*: nodes, the arcs between them,
 and a probability table for each node (*conditional probability table*, CPT). Compiling a network calculates what to
@@ -38,7 +38,7 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | | In Core 5.0 | What ships in 5.0 |
 |---|---|---|
 | 1 | **Main window:** menus, one tool bar, tabs, status line | All of it, without *Search commands…* |
-| 2 | **Start page:** new, open, recent files, examples | Without the small pictures of the networks |
+| 2 | **Start page:** new, open, recent files, examples | All of it, with the small pictures of the networks if they are ready in time: see below |
 | 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight, and every node keeps its words at any zoom |
 | 4 | **Probability table** under the network, also for decisions and utilities | All of it, without *Open large* |
 | 5 | **Network, Beliefs:** evidence, node list, cards, what the evidence changed | All of it. This is the reason for the release |
@@ -47,8 +47,11 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | 8 | **Options** | Today's options, regrouped, with one line that explains each method |
 | 9 | **The menus** *File*, *More* and *List* | All of it: this is where the old buttons went |
 
-**The only optional extra:** arcs that curve around nodes join 5.0 if phases 1 to 4 of the [plan](#plan) are merged and the tests in
-[D5](#how-it-is-built) pass before the release candidate is cut. Otherwise they come in 5.1. They never hold 5.0.
+**Two optional extras.** They never hold 5.0. What isn't ready when the first release candidate is cut comes in 5.1.
+
+- **The small pictures of the networks** on the [start page](#start-page). Rommel added them on 28 December 2026
+  ([decision](https://github.com/UnBBayes/unbbayes/issues/2992#issuecomment-8177144499)); it is [#4513](https://github.com/UnBBayes/unbbayes/issues/4513).
+- **Arcs that curve around nodes,** if phases 1 to 4 of the [plan](#plan) are merged and the tests in [D5](#how-it-is-built) pass.
 
 | In Core 5.1 | In 5.0 |
 |---|---|
@@ -56,7 +59,7 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | *Show only its neighbours* | *Show only some nodes…* opens today's filter |
 | *Print…* and *Save as picture…* as one window each, with a preview | The choice of network or table comes first, then today's windows |
 | *Search commands…* | Not there |
-| Arcs that curve around nodes (the optional extra above) | Straight arcs, and the selected node's arcs in blue |
+| Arcs that curve around nodes (an optional extra, above) | Straight arcs, and the selected node's arcs in blue |
 | Marks and chosen names below 40% zoom | The whole network at a size that fits. The filter brings a node into view |
 | Uncertain evidence as a grid, with its effect before you apply it | Today's dialog, opened from the panel, and the word *uncertain* on the node |
 | *Compare*: the differences between two tabs | *Open a copy*, then *Tile* |
@@ -127,11 +130,34 @@ is one step, so one undo brings all of it back.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
 
+**The six examples,** in this order. They are the first six of UnBBayes' own list of examples (`release-examples/examples.json`), so *Open example* has the same order. The others follow as they are today.
+
+| Example | Why it is here |
+|---|---|
+| Chest clinic | The one to start with: small, and one observation changes a lot |
+| Oil wildcatter | The smallest one with decisions |
+| Car buyer | Three decisions, one after the other |
+| Alarm | A medical network of medium size |
+| Mildew | Two decisions, and a cost and a gain that are apart |
+| Pathfinder | Shows how large a network can be. It is the last, because its names can't be read before you zoom in |
+
+*Machine temperature* and *Wet grass* have four nodes each, so their pictures would say little. They stay in *All examples…*. The names and the sentences come from the list. Alarm's loses *37 nodes*, because the card already says it: *What is wrong with a patient under anaesthesia?* · *O que há de errado com um paciente anestesiado?*
+
+**The small picture** is the network itself: every node where its file puts it, in the shape and colour of its kind, and the arcs as thin lines without arrowheads.
+
+- It fills the card's width, is 185 px high at any size of text, and has the canvas' colour behind it. The network is stretched to fill it, with a margin, so no node is cut.
+- The more nodes, the smaller they are: 18 px wide up to 20 nodes, 10 px up to 60, and 6 px above that.
+- The places are those written in the file, not those after opening it. Some nodes of *Car buyer* have a coordinate of 0. UnBBayes moves such nodes when it opens the file, and then two of them stand almost on each other.
+- It has no names and no tooltip, and nothing in it can be clicked: the whole card is one button, as without it. A screen reader reads the card's name, sentence and number of nodes, and not the picture.
+- **Opening the window takes no longer than before.** No example file is read for it: *Pathfinder*'s alone has 1 MB. The places, the kinds and the arcs stand in `examples.json`, so the pictures are there at once.
+- It changes with the theme at once.
+
 | State | What it shows |
 |---|---|
 | First use | No *Recent* part |
 | No examples installed | The right side shows *No examples are installed* and *Open from gallery…* |
-| The small picture can't be drawn (and always in 5.0) | The card without it |
+| An example without a small picture, or with one that can't be read | Only the words, and no error. Beside cards with pictures, its place stays empty in the canvas' colour, so the names stand in one line. A row without any picture is low, as it is built now |
+| Narrow window | Two cards beside each other, then one. The page scrolls |
 
 ## A new network
 
@@ -1072,6 +1098,7 @@ runs out, the cards of decisions keep today's look in the new colours, without n
 | 3 | Model and the table (3, 4) | The first-network tutorial works from start to end with the new tools |
 | 4 | Beliefs, uncertain evidence, options (5, 7, 8) | #2923 is fixed. *asia.net* with three observations shows the numbers of 4.50.0, and an impossible one changes nothing. A state that shows 0 after 23 agreeing reports, but is possible, can still be observed. A double-click on a state observes it and doesn't take it back, also with *Observed nodes on top*. ⌘ and one click change nothing |
 | 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows no number that ignores an open decision. #3531, #3528, #3491 and #3488 are fixed |
+| Extra | The small pictures of the start page | The six cards show their networks, light and dark, and the window opens as fast as before |
 | Extra | Curved arcs, after phase 4, and only once phase 5's work is safe | The conditions of D5 are met before the release candidate is cut. Otherwise they come in 5.1 |
 
 **Done when, for the release:** every row of the tables in [Where every function goes](#where-every-function-goes) works
