@@ -1391,9 +1391,16 @@ public class SENController {
 	/**
 	 * Last step of {@link #compileNetwork()} when {@link #runCompilation()} threw: reports
 	 * the error (with {@link #getErrorReporter()}) and restores the cursor. Must run on the event dispatch thread.
+	 * <p>
+	 * The algorithm is told {@link #returnToEditing()} first: it may have changed the network before it failed (#54).
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
+		try {
+			returnToEditing();
+		} catch (RuntimeException fault) {
+			Debug.println(getClass(), "The network was not put back", fault); // the error of the compile is reported below
+		}
 		forgetCopiedEvidence(); // the network can change before it is compiled again
 		if (e instanceof TablesRefusedException) {
 			TablesRefusedException refused = (TablesRefusedException) e;
