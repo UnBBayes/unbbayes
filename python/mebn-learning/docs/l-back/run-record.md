@@ -482,6 +482,12 @@ as below.
    earlier tables stay in the side-by-side view.
 9. **CI cost:** `tests/test_lback_run.py` gains 8 tests, about a second together, with no Java.
 
+**Note of 28 December 2026, after the run.** The rules above are unchanged.
+
+- **Result:** no answer moved, for either model ([report](report.md#the-same-worlds-with-an-engine-that-checks-its-answers)).
+- **Item 8 doesn't apply yet:** the report keeps its do-not-cite note. Both engines ignore the earlier time step in Vehicle Identification (repaired by #3574), so the reference's answers there can be wrong. A later amendment computes the numbers again.
+- **A correction to section 12, item 1:** five of the reference's calls that it read as vanished in float32 are ones that the newer engine calls impossible. They aren't impossible: the engine had two faults, both repaired in MEBN 1.26.0 (#3574, #4194). They stay *not answered* in these tables.
+
 ## 15. Amendment 6 (2026-12-24): the baseline's `uv.lock`
 
 This changes one thing in amendment 3, item 2, before the baseline runs: the `uv.lock` that it runs with.

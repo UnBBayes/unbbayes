@@ -1,10 +1,11 @@
 # Learn-back (demonstration): the counted runs
 
-> **Do not cite any decision-quality number on this page.** They are being computed again (23 December 2026, [#2567](https://github.com/UnBBayes/unbbayes/issues/2567)).
+> **Do not cite any decision-quality number on this page** (28 December 2026, [#2567](https://github.com/UnBBayes/unbbayes/issues/2567)). They will be computed once more, with one published engine for everything.
 >
-> - **Why:** with many findings, the engine can give a wrong answer that looks normal and still adds up to 1 ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The checks used here catch only answers that vanish or don't add up to 1. Answers in double precision (#2792) don't remove the problem.
-> - **What it covers:** every decision-quality table, paired table and log-loss below, for small queries as well as large ones.
-> - **What still stands:** repair effort and the 40 worlds as sampled and learned. The archives stay as the record of these runs, but the decision-quality numbers in their `measures.json` files are the same ones, so don't cite those either.
+> - **The first doubt is settled.** With many findings, the engine could give a wrong answer that looks normal ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). We asked everything again with an engine that checks its answers, and [no answer changed](#the-same-worlds-with-an-engine-that-checks-its-answers).
+> - **There is a second reason.** In Vehicle Identification, an object's speed depends on its speed one time step earlier. The data were made that way, but both engines ignored the earlier speed, so the reference's answers there can be wrong. [#3574](https://github.com/UnBBayes/unbbayes/pull/3574) repaired this in MEBN on 24 December, after both engines were built.
+> - **What it covers:** every decision-quality table, paired table and log-loss below, and all of [comparison.md](comparison.md).
+> - **What still stands:** repair effort, and the 40 worlds as sampled and learned. The decision-quality numbers in the archives' `measures.json` files are the same ones, so don't cite those either.
 
 Made at commit `086aff1b5601d480e4f0ec678e7f39fe1f041e24` (#2757), as amendment 2 of the [run record](run-record.md) fixes, on 2026-12-23: 40 worlds (Vehicle Identification at scales 10 and 20, Fraud in Public Procurement v04 at scales 3 and 5, five worlds each, settings A0 and G-large), each through `heavyrun`, one at a time. The frozen learner ran from a clean checkout; each world's `run.json` records its commit, interpreter and `uv.lock` hash, and all 40 agree with the line below. How the runs work: [runs.md](runs.md).
 
@@ -16,6 +17,49 @@ The stored worlds (every world folder, its `run.json` and `measures.json`, and t
 - the engine it called is the counted runs' build, at `086aff1b`. Section 12 runs only the evaluation again: main's engine has since changed its answers themselves (#2731 refuses evidence of probability zero; #2792 answers underflowing evidence in double precision), which would change what the systems answer, not only how the answers are read;
 - the re-evaluated worlds are one archive, 4.2 MB, sha256 `feff158543d0ce5a7c9f30bf064732a086510ea15d0ef8fe81f6291e302c6979`, with the run's log;
 - an earlier caveat here covered only the large mechanical queries, and said that an engine with #2792 would be enough. Both were wrong: see the note at the top.
+
+## The same worlds with an engine that checks its answers
+
+**No answer changed.** Amendment 5 ([run record](run-record.md), section 14) asked every question again on the 40 stored worlds, with the old engine and with a newer one. The newer one computes each question with findings a second time, in logarithms. [comparison.md](comparison.md) has every table side by side.
+
+| model asked | answers from both engines | changed by more than 0.00001 | calls that neither engine answered |
+|---|---|---|---|
+| learned | 12,100 | 0 | 6 |
+| reference | 7,102 | 0 | 10 |
+
+The largest change was 0. The old engine also gave every score that was published before.
+
+**What this shows:** the defect of #2926 changed no answer here. **What it doesn't show:** that the numbers are right, because both engines share the fault with the earlier time step. It also says nothing about how good the learned models are.
+
+**The calls that neither engine answered**
+
+- **Too large:** all 6 of the learned model and 5 of the reference's need more table cells than the engine allows.
+- **Called impossible, but possible:** the other 5 of the reference's. The generator drew these findings, so they can happen. The tables below say *evidence of probability 0 in float32* for them, and that reason is wrong. We looked for the cause in three of them:
+  - **Vehicle Identification ×20, `TerrainType` (1 call):** the ignored earlier speed. An object that isn't a vehicle was *Slow* and then *Stationary*. The generator gave that a probability of 0.05. The engine used the row for *no earlier speed*, which gives 0.
+  - **Fraud, `hasRelatedParticipants` and `hasMemberRelatedToParticipant` (4 calls, 2 of them examined):** the engine left out a relation that the question didn't depend on, but kept the finding that this relation explained. Without it, the finding looked impossible. [#4194](https://github.com/UnBBayes/unbbayes/pull/4194) repaired this in MEBN 1.26.0. By the code's reasoning, this fault can only block a call; it can't change an answer.
+  - With MEBN 1.26.0's repairs, all 5 calls get an answer. We asked only that, and calculated no scores.
+
+**How it was run** (28 December 2026)
+
+- **The evaluation's code,** for both engines: `fa2a450dc3ceb8b2c9fdefe2d3f4159088673b51`, the approved head of UnBBayes PR [#3032](https://github.com/UnBBayes/unbbayes/pull/3032), with no uncommitted changes. To get it: `git fetch origin pull/3032/head`.
+- **Old engine:** `086aff1b5601d480e4f0ec678e7f39fe1f041e24`, class path sha256 `09311bdde4906059a52f76f89101278528952014755adad52f232ddd2570f71a`.
+- **New engine:** `b7b55c46b6b5b941958d2c0a42c444a784450697` (#2966), class path sha256 `c0d16d582dc645b34763145c30d35db71213e003925c11641941ef25518fcd14`.
+- **Java:** Temurin 21.0.13.1+2. `javac` compiled both engines, without Maven. The hashes are the same as those of the first builds, of 23 December.
+- **A first attempt** stopped after 13 worlds of the old engine. Its files were lost, and nothing from it was used.
+- **The worlds** with every answer are one archive, 9.4 MB, sha256 `b336609ca10a9dd71a260cd712df9837a1fab356eaef9490c114ea5225e105f8`.
+
+**What merges isn't exactly what ran,** because `main` went on. The git tree of `python/mebn-learning/src` was `77f2d993481211dc080731a208cacf844ec8ce21` at the run's commit, and is `9250bcd309377cf09d02e6ef4058e02872954c48` after `main` was merged in (`28d31c430620e14af119940034bcb329f305e7fa`).
+
+- **The check:** with the merged code, all 40 worlds were scored again from their stored answers, without an engine. Every score is the same, and no field is new.
+- **The evaluation itself** (`lback_dq.py` and `lback_run.py`) is the code that ran, unchanged.
+- **Five other files that it uses changed.** The check covers what scoring uses of them:
+  - `core.py`: scoring and listing a family's candidate parents, which `ONE` uses.
+  - `relational.py` and `importer.py`: options and records for a user's own tables, which the evaluation doesn't use.
+  - `e2e.py`: how `e2e` runs. The evaluation uses only its function that writes JSON files.
+  - `mtheory.py`: how the Java part is found and started. Scoring from stored answers doesn't start it, so the check doesn't cover this.
+- The other changed files take no part in it.
+
+## The counted runs' tables
 
 **Reading the Vehicle Identification tables** (the research lead's read of the re-evaluation):
 
