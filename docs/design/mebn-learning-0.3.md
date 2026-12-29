@@ -1,6 +1,6 @@
 # MEBN Learning 0.3.0: learn from your own data
 
-**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model), in review) — **Updated:** 2026-12-28
+**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model)) — **Updated:** 2026-12-28
 
 **Context.** MEBN Learning learns a *multi-entity Bayesian network* (MEBN) theory, an **MTheory**, from tables that
 point at each other. Version 0.2.0 can do it only as a test: it draws data from an MTheory you already have, learns a

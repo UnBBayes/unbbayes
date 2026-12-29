@@ -180,8 +180,12 @@ final class ReviewModel {
 		/** The limits of its groups of numbers, which come first; null for a column of categories. */
 		final List<Double> limits;
 		final boolean years;
+		/** The smallest and the largest number that it was learned from, for a column that is a number in the model; else null. */
+		final Double smallest, largest;
+		/** The second node that this number has in the MEBN editor, with its groups; null when the model has no number for the column. */
+		final String groupNode;
 
-		private States(List<String> names, JSONObject cuts) {
+		private States(List<String> names, JSONObject cuts, JSONObject written) {
 			this.names = names;
 			List<Double> read = cuts == null ? null : new ArrayList<Double>();
 			JSONArray shown = cuts == null ? new JSONArray() : cuts.getJSONArray(cuts.has("limits") ? "limits" : "cuts"); // an older program has the cuts only
@@ -190,6 +194,11 @@ final class ReviewModel {
 			}
 			limits = read;
 			years = cuts != null && cuts.optBoolean("years");
+			JSONObject number = written == null ? null : written.optJSONObject("number");
+			groupNode = number == null ? null : number.getString("group");
+			boolean known = groupNode != null && cuts != null && cuts.has("smallest") && cuts.has("largest");
+			smallest = known ? cuts.getDouble("smallest") : null;
+			largest = known ? cuts.getDouble("largest") : null;
 		}
 
 		boolean isGroup(int state) {
@@ -214,6 +223,8 @@ final class ReviewModel {
 		results = HeldOutResults.read(folder.report());
 		JSONObject theory = AskTables.read(folder.theory()), labels = AskTables.read(new File(folder.data(), "labels.json"));
 		File cuts = new File(folder.data(), "groups.json");
+		File names = new File(folder.theory().getParentFile(), "mapping.json"); // what the model has for each column (docs/export-mtheory.md)
+		JSONObject mapping = names.isFile() ? AskTables.read(names).optJSONObject("attributes") : null;
 		JSONObject groups = cuts.isFile() ? AskTables.read(cuts) : new JSONObject(), families = theory.getJSONObject("families");
 		minSupport = theory.optInt("min_support", 20);
 		List<String> all = new ArrayList<String>();
@@ -224,7 +235,7 @@ final class ReviewModel {
 		}
 		columns = Collections.unmodifiableList(all);
 		for (String c : columns) {
-			states.put(c, new States(AskTables.strings(labels.getJSONArray(c)), groups.optJSONObject(c)));
+			states.put(c, new States(AskTables.strings(labels.getJSONArray(c)), groups.optJSONObject(c), mapping == null ? null : mapping.optJSONObject(c)));
 		}
 		Map<String, Joined> joined = new LinkedHashMap<String, Joined>();
 		int found = 0;

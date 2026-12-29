@@ -192,6 +192,85 @@ final class AskWords extends PageWords {
 		return say("instead", c.number == null ? now : say("group", number(v.column, plainNumber(c.number)), now), own(v.column, v.inTables));
 	}
 
+	/** @return the number that the user typed, or that the tables have, or null when only a state is known */
+	private Double numberOf(Value v) {
+		Change c = model.changeOf(v);
+		if (c.state != null) {
+			return c.number;
+		}
+		if (!v.inTables.own || v.inTables.text == null || !states(v.column).isNumbers()) {
+			return null;
+		}
+		try {
+			return Double.valueOf(v.inTables.text.trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	/** @return 1 for a number above everything that the model learned from, -1 for one below, else 0 */
+	private int beyond(Value v) {
+		double[] range = model.tables.rangeOf(v.column);
+		Double x = range == null || !model.isUsed(v) ? null : numberOf(v);
+		return x == null ? 0 : x > range[1] ? 1 : x < range[0] ? -1 : 0;
+	}
+
+	/** @return a sentence for each known number that is beyond the data, for example <i>120 is more than any Load the model learned from (5 to 100). It counts as over 65.97.</i> */
+	List<String> beyondData() {
+		return beyondData("");
+	}
+
+	/** @param copy <code>"copy."</code> for a text that can be given to others: without the smallest and the largest, which are numbers of other rows */
+	private List<String> beyondData(String copy) {
+		Set<String> lines = new LinkedHashSet<String>();
+		for (Value v : model.getKnown().known) {
+			int side = beyond(v);
+			if (side != 0) {
+				boolean years = model.tables.isYears(v.column);
+				double[] range = model.tables.rangeOf(v.column);
+				lines.add(say(copy + (side > 0 ? "beyond.more" : "beyond.less"), exact(numberOf(v), years, locale), name(v.column), stateNames(v.column).get(model.stateOf(v)),
+						exact(range[0], years, locale), exact(range[1], years, locale)));
+			}
+		}
+		return new ArrayList<String>(lines);
+	}
+
+	/**
+	 * @return that none of the cases behind the answer has a number like the one that is known, for example <i>None of them has a Load over 100.</i> Only
+	 *         where the asked column depends on that number itself: null when it doesn't, or when it could be the number of another row
+	 */
+	String noCaseLikeIt(Cases c) {
+		if (!c.column.equals(model.getColumn()) || c.cases == null || c.cases == 0) {
+			return null;
+		}
+		Set<String> lines = new LinkedHashSet<String>();
+		for (When w : c.when) {
+			States s = states(w.column);
+			if (!"is".equals(w.how) || s == null) {
+				continue;
+			}
+			boolean mine = model.tables.tableOf(w.column) == model.table(), more = false, less = false, within = false;
+			for (Value v : model.getKnown().known) {
+				boolean own = mine && v.row == model.getRow();
+				if (v.column.equals(w.column) && model.isUsed(v) && s.names.get(model.stateOf(v)).equals(w.state)) {
+					if (own) {
+						more = less = within = false; // the asked row's own number is meant, whatever the others are
+					}
+					more |= beyond(v) > 0;
+					less |= beyond(v) < 0;
+					within |= beyond(v) == 0;
+					if (own) {
+						break;
+					}
+				}
+			}
+			if (!within && more != less) {
+				lines.add(say(more ? "cases.noneOver" : "cases.noneUnder", name(w.column), exact(model.tables.rangeOf(w.column)[more ? 1 : 0], model.tables.isYears(w.column), locale)));
+			}
+		}
+		return lines.isEmpty() ? null : String.join(" ", lines);
+	}
+
 	/** A cell with what the model knows of it: the group of a number, and <i>other</i> for a rare value. */
 	private String cell(String column, Cell cell) {
 		String state = stateNames(column).get(cell.state);
@@ -506,6 +585,7 @@ final class AskWords extends PageWords {
 				all.add("- " + say("copy.line", place(v), value(v)));
 			}
 		}
+		all.addAll(beyondData("copy."));
 		if (before() != null) {
 			all.add("");
 			all.add(say("before"));

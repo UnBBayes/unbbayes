@@ -945,7 +945,7 @@ public class ReviewPageTest {
 						w.show(m.getPath().steps().get(4));
 						Component needs = Ui.named(w, "opensWith"), save = Ui.named(w, "save");
 						if (run.equals("town")) {
-							assertEquals("On another computer, this model needs the MEBN plug-in 1.25.0 or later.", ((JLabel) needs).getText());
+							assertEquals("On another computer, this model needs the MEBN plug-in 1.25.0 or later.", plain(((JLabel) needs).getText()));
 							assertSame("above the buttons", save.getParent().getParent(), needs.getParent());
 						} else {
 							assertNotNull(save);
@@ -965,8 +965,8 @@ public class ReviewPageTest {
 	@Test
 	public void theButtonsStayInsideASmallWindow() throws Exception {
 		for (final Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
-			for (final String run : new String[] { "town", "factory", "vehicle-60" }) { // the last has a long status
-				final File dir = copy(run);
+			for (final String run : new String[] { "town", "factory", "vehicle-60", "numbers" }) { // the third has a long status, and the last a long line about the MEBN editor
+				final File dir = run.equals("numbers") ? withNumbers() : copy(run);
 				final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
 				try {
 					final LearningWindow w = onSwing(new Callable<LearningWindow>() {
@@ -986,7 +986,7 @@ public class ReviewPageTest {
 								w.show(m.getPath().steps().get(step));
 								SmallWindow.check(w, language + ", " + run + ", " + w.getStep().getId());
 							}
-							assertEquals(run.equals("town"), Ui.named(w, "opensWith") != null);
+							assertEquals(run.equals("town") || run.equals("numbers"), Ui.named(w, "opensWith") != null);
 							for (String more : new String[] { "asList", "notTried" }) {
 								if (Ui.named(w, more) != null) {
 									((javax.swing.AbstractButton) Ui.named(w, more)).doClick(0);
@@ -1040,6 +1040,86 @@ public class ReviewPageTest {
 		}
 		Arrays.sort(names, Collections.reverseOrder());
 		return names;
+	}
+
+	/** @return the factory as mebn-learning 0.5.0 writes it: Load and Temperature are numbers in the model (#3398) */
+	private File withNumbers() throws Exception {
+		File dir = copy("factory");
+		JSONObject groups = json(dir, "check/data/groups.json"), attributes = new JSONObject();
+		groups.getJSONObject("Reading.Load").put("smallest", 5.0).put("largest", 100.0);
+		groups.getJSONObject("Reading.Temperature").put("smallest", 32.0).put("largest", 99.7);
+		write(dir, "check/data/groups.json", groups);
+		for (String c : new String[] { "Load", "Temperature" }) {
+			attributes.put("Reading." + c, new JSONObject().put("written", "Reading__" + c).put("number", new JSONObject().put("group", "Reading__" + c + "_group").put("whole", false)));
+		}
+		attributes.put("Machine.Type", new JSONObject().put("written", "Machine__Type"));
+		write(dir, "learned/mapping.json", new JSONObject().put("attributes", attributes));
+		return dir;
+	}
+
+	/** #3400: the card, the list and the line above the buttons say what a number is in the model. */
+	@Test
+	public void aNumberSaysWhatItWasLearnedFrom() throws Exception {
+		File dir = withNumbers();
+		ReviewWords say = words(dir, Locale.US), diga = words(dir, PT);
+		assertEquals("learned from 32 to 99.7", say.learnedFrom("Reading.Temperature"));
+		assertEquals("aprendido de 32 a 99,7", diga.learnedFrom("Reading.Temperature"));
+		assertNull(say.learnedFrom("Machine.Type"));
+		assertEquals(2, say.cardLines().size());
+		has(say.spoken(arc(say, "Reading.Load", "Reading.Temperature")), "Load to Temperature, Load learned from 5 to 100, Temperature learned from 32 to 99.7, support 1.00");
+		assertEquals("In the MEBN editor, each number has a second node with its groups, such as Reading__Load_group. It needs the MEBN plug-in 1.26.0 or later.", say.opensWith());
+		assertEquals("No editor MEBN, cada número tem um segundo nó com os grupos, como Reading__Load_group. É preciso o plug-in MEBN 1.26.0 ou mais novo.", diga.opensWith());
+		assertEquals("the tables stay as they are", words("factory", Locale.US).heads("Reading.Temperature"), say.heads("Reading.Temperature"));
+	}
+
+	/** A run of 0.4.0 has only groups in its model, and one of 0.5.0 too where an empty cell is a state. */
+	@Test
+	public void aModelWithGroupsAloneSaysNothingOfNumbers() throws Exception {
+		ReviewWords old = words("factory", Locale.US);
+		assertTrue(old.cardLines().isEmpty());
+		assertNull(old.opensWith());
+		File dir = withNumbers();
+		JSONObject mapping = json(dir, "learned/mapping.json");
+		mapping.getJSONObject("attributes").getJSONObject("Reading.Load").remove("number");
+		write(dir, "learned/mapping.json", mapping);
+		ReviewWords say = words(dir, Locale.US);
+		assertNull(say.learnedFrom("Reading.Load"));
+		assertEquals("learned from 32 to 99.7", say.learnedFrom("Reading.Temperature"));
+		has(say.opensWith(), "such as Reading__Temperature_group.");
+	}
+
+	/** The second line has room in its card, and nothing else moves onto it. */
+	@Test
+	public void cardsWithASecondLineKeepClear() throws Exception {
+		final ReviewWords say = words(withNumbers(), PT);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				List<ModelPicture.Arc> arcs = new ArrayList<ModelPicture.Arc>();
+				for (ReviewModel.Joined a : say.model.arcs) {
+					arcs.add(new ModelPicture.Arc(a.parent, a.child, say.sign(a), !a.helps()));
+				}
+				ModelPicture p = new ModelPicture(say.model.columns, say.cardLines(), arcs, null);
+				for (Map.Entry<String, String> line : say.cardLines().entrySet()) {
+					Rectangle2D card = p.cards().get(line.getKey());
+					assertTrue(line.getValue(), card.getWidth() - 12 >= p.getFontMetrics(Ui.font(Font.PLAIN, Ui.CAPTION)).stringWidth(line.getValue()));
+				}
+				List<Rectangle2D> taken = new ArrayList<Rectangle2D>(p.cards().values());
+				taken.addAll(p.titles().values());
+				for (int i = 0; i < taken.size(); i++) {
+					for (int k = 0; k < i; k++) {
+						assertFalse(taken.get(i) + " and " + taken.get(k), taken.get(i).intersects(taken.get(k)));
+					}
+					for (int a = 0; a < arcs.size(); a++) {
+						assertFalse("a sign on a card or a title", p.signOf(a).intersects(taken.get(i)));
+					}
+				}
+				Rectangle2D load = p.cards().get("Reading.Load");
+				p.setSize(p.getPreferredSize());
+				assertEquals("Reading.Load, aprendido de 5 a 100",
+						plain(p.getToolTipText(new MouseEvent(p, MouseEvent.MOUSE_MOVED, 0, 0, (int) load.getCenterX(), (int) load.getCenterY(), 0, false))));
+				return null;
+			}
+		});
 	}
 
 	/** The page names a group as the report does. A run of an older program has the exact cuts only (#4392). */
