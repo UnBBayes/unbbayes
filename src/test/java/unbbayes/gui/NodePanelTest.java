@@ -155,6 +155,9 @@ public class NodePanelTest {
 			field("nodeShortName").setText("a b");
 			window.applyTypedText();
 			assertEquals("Use only letters from A to Z, numbers and _.", window.getRefusedName());
+			assertTrue("a stopped Save says which node and that nothing was saved", window.explainRefusedName(false)
+					.startsWith("Not saved: the short name of "));
+			assertTrue(window.explainRefusedName(true).startsWith("The short name of "));
 			assertEquals("the typed text stays to be corrected", "a b", field("nodeShortName").getText());
 		});
 	}
@@ -240,6 +243,17 @@ public class NodePanelTest {
 		select(node);
 		EdtTestSupport.runOnEdt(() -> assertEquals("11 states",
 				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "stateNames")).getText()));
+	}
+
+	/** Several selected nodes are counted; without arcs a node's panel says how to draw one. */
+	@Test
+	public void severalNodesAreCounted() throws Throwable {
+		select(net.getNodes().get(0));
+		EdtTestSupport.runOnEdt(() -> {
+			columns().getNodeFields().setSelectedCount(3);
+			columns().getNodeFields().show(null);
+			assertEquals("3 nodes selected", columns().getNodeFields().titleOf(null));
+		});
 	}
 
 	private void press(String button) throws Throwable {

@@ -1407,7 +1407,8 @@ public class UnBBayesFrame extends JFrame {
 	private String saveModule(UnBBayesModule module, boolean saveAs, boolean closes) {
 		applyTypedText(module);
 		if (module instanceof NetworkWindow && ((NetworkWindow) module).getRefusedName() != null) {
-			return ((NetworkWindow) module).getRefusedName(); // nothing is saved while a refused name stands in the panel
+			// nothing is saved while a refused name stands in the panel
+			return ((NetworkWindow) module).explainRefusedName(false);
 		}
 		if (module instanceof NetworkWindow && !saveQuestions.savesWithMarks((NetworkWindow) module, closes)) {
 			return "";
@@ -1858,7 +1859,10 @@ public class UnBBayesFrame extends JFrame {
 				if (line.save) {
 					bringToFront(line.module);
 					String problem = saveModule(line.module, notKept(line.module) != null, true);
-					if (line.module instanceof NetworkWindow && saveQuestions.isCorrecting()) {
+					if (line.module instanceof NetworkWindow && ((NetworkWindow) line.module).getRefusedName() != null) {
+					problem = ((NetworkWindow) line.module).explainRefusedName(true); // the line says "not saved" itself
+				}
+				if (line.module instanceof NetworkWindow && saveQuestions.isCorrecting()) {
 						return false; // the user sees the place to correct now
 					}
 					line.failed = problem != null && problem.length() > 0;
