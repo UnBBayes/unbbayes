@@ -4,7 +4,9 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.java.plugin.registry.Version;
 
@@ -45,7 +47,7 @@ public final class PluginStart {
 					}
 					List<WaitingChange> done = PluginExchange.run(folder, others, core, lock).getDone();
 					remember(folder, others, done);
-					KeptFiles.keep(folder, KeptFiles.getFolder(), lock);
+					rememberKept(folder, KeptFiles.keep(folder, KeptFiles.getFolder(), lock));
 				}
 			} finally {
 				lock.started(); // others may start now
@@ -53,6 +55,26 @@ public final class PluginStart {
 		} catch (IOException | RuntimeException e) {
 			System.err.println("[WARNING] The changes of plug-ins in " + folder + " weren't made: " + e.getMessage());
 			Debug.println(PluginStart.class, "Can't exchange plug-ins in " + folder, e);
+		}
+	}
+
+	/** The row of a changed plug-in says which of the user's files were kept, and shows them (#4558). */
+	static void rememberKept(File folder, Collection<KeptFiles.Kept> kept) {
+		StartMemory memory = StartMemory.read(folder);
+		boolean has = false;
+		for (KeptFiles.Kept each : kept) {
+			// NAME-VERSION; a name can have a hyphen itself, so the longest one that fits
+			String name = memory.getChanged().keySet().stream().filter(one -> each.getPlugin().matches(Pattern.quote(one) + "-\\d.*"))
+					.max(Comparator.comparingInt(String::length)).orElse(null);
+			if (name != null) {
+				StartMemory.Change done = memory.getChanged().get(name);
+				memory.getChanged().put(name, new StartMemory.Change(done.from(), done.isRemoved(), each.getFolder().getAbsolutePath(),
+						each.isWhole() ? 0 : each.getFiles().size()));
+				has = true;
+			}
+		}
+		if (has) {
+			memory.write();
 		}
 	}
 

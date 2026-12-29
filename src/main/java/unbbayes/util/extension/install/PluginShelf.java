@@ -551,6 +551,12 @@ public final class PluginShelf {
 	 */
 	public void setChanged(Map<String, StartMemory.Change> changed) {
 		this.changed = new HashMap<String, StartMemory.Change>(changed);
+		// one that was removed and isn't in the list, such as one added by hand, has no copy left; it still says that it went
+		changed.forEach((name, change) -> {
+			if (change.isRemoved()) {
+				entry(name);
+			}
+		});
 		listener.run();
 	}
 
@@ -576,7 +582,9 @@ public final class PluginShelf {
 
 	/** @return all that can be shown, by name of the ZIP. One without texts and without a version for this UnBBayes that isn't installed is left out */
 	public List<PluginEntry> getEntries() {
-		return entries.values().stream().filter(each -> each.isInstalled() || each.page != null && (list == null || each.newest != null || each.forNewer != null))
+		return entries.values().stream()
+				.filter(each -> each.isInstalled() || each.page != null && (list == null || each.newest != null || each.forNewer != null)
+						|| getLastChange(each) != null && getLastChange(each).isRemoved())
 				.collect(Collectors.toList());
 	}
 

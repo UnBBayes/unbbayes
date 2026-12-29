@@ -56,7 +56,6 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 	public JunctionTreeOptionPanel() {
 		super();
 		JunctionTreeAlgorithm alg = new JunctionTreeAlgorithm();
-		alg.setOptionPanel(this);
 		this.setInferenceAlgorithm(alg);
 		this.initComponents();
 		this.initListeners();

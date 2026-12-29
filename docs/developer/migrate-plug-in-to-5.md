@@ -109,7 +109,8 @@ UnBBayes 5 and start UnBBayes from a terminal.
 
 ## What changed in the core
 
-**No public class or method of 4.54.0 is gone or has another signature so far.** We compared every public and protected one
+**5.0 takes away the ways by which the model and the algorithms reached the window**, listed [below](#gone-in-50).
+Otherwise no public class or method of 4.54.0 is gone or has another signature so far. We compared every public and protected one
 with the core on `main` on 29 December 2026. These work differently, and a plug-in that uses them may have to change:
 
 | What | Until 4.54 | In 5.0 | What to do |
@@ -140,12 +141,34 @@ compiles. Check whether the default is true for yours:
 | `getNodesToBeRemoved()` | `null`: it can't say | you override `propagationChangesNetwork()`: return the nodes that the next `propagate()` will delete, or an empty list if none goes. Asking must be quick and change nothing. Or your algorithm hands the evidence to another one: pass on its answer ([#2989](https://github.com/UnBBayes/unbbayes/issues/2989)) |
 | `getStatusNotice()` | `null` | people should know something about the last calculation, for example that it stopped early |
 
-**These are deprecated and go before 5.0.0 is final** ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
-`setMediator` and `getMediator` of `IInferenceAlgorithm`, and `getOptionPanel`, `setOptionPanel`, `getResource` and
-`setResource` of `JunctionTreeAlgorithm`. Don't call them. If your algorithm needs the window, ask its option panel,
-`InferenceAlgorithmOptionPanel.getMediator()`. To hear that the user goes back to editing, override `returnToEditing()`.
-Your own `setMediator` and `getMediator` stay for now, without `@Override`, so that your class compiles before and after
-they are gone. For the texts that your plug-in shows, use its own.
+### Gone in 5.0
+
+The model and the algorithms know no window any more ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
+
+| Gone | Instead |
+|---|---|
+| `IInferenceAlgorithm.setMediator`, `getMediator` | the option panel has the window: `InferenceAlgorithmOptionPanel.getMediator()`. To hear that the user goes back to editing, override `returnToEditing()` |
+| `JunctionTreeAlgorithm.getOptionPanel`, `setOptionPanel` | the panel keeps its algorithm, not the other way round |
+| `JunctionTreeAlgorithm.getResource`, `setResource` | a text bundle of your own |
+| `SingleEntityNetwork.getHierarchicTree`, `setHierarchicTree`, and the field `hierarchicTree` | `getNodeHierarchy()` and `setNodeHierarchy`; in a window, `HierarchicTree.createView(hierarchy)` |
+| `NetIO.loadHierarchicTree`, `saveHierarchicTree`, `processTreeNode` (protected) | `loadNodeHierarchy` and `saveNodeHierarchy` |
+| `JunctionTreeAlgorithmGUIListener.getInstance`, `install(algorithm)` | `install(algorithm, this::getMediator)`; an option panel does it already in `setMediator` |
+| `AbstractEdgeStrengthAlgorithm.getMediator`, `setMediator` | `setNetworkRestoredAction`, called by your option panel: draw the network again there |
+
+**A `setMediator` of your own in an algorithm is not called any more,** and without `@Override` it still compiles, so nothing
+tells you. Move what it did to the option panel:
+
+```java
+// in your option panel (it extends InferenceAlgorithmOptionPanel)
+@Override
+public void setMediator(INetworkMediator mediator) {
+    super.setMediator(mediator);
+    // your algorithm no longer asks for the window: give it what it did with it
+    algorithm.setStatusListener(text -> mediator.getScreen().setStatus(text));
+}
+```
+
+(`setStatusListener` stands for a method of your own algorithm.)
 
 **If your class extends `LikelihoodWeightingSampling`** and has its own `simulate(int)`: call `sampleWithEvidence` for a node
 with uncertain evidence or a finding *not this state*, and `weighDependentEvidence` at the end of each trial

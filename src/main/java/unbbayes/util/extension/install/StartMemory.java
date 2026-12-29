@@ -39,8 +39,15 @@ public final class StartMemory {
 	 *
 	 * @param from the version that it had; null if it was installed
 	 * @param isRemoved whether it was removed
+	 * @param kept the folder where the user's files of the version that went are now; null if there were none
+	 * @param files how many of them are the user's; 0 with a folder if the whole folder was kept, because nobody can tell
 	 */
-	public record Change(String from, boolean isRemoved) {
+	public record Change(String from, boolean isRemoved, String kept, int files) {
+
+		/** One whose version that went had no files of the user. */
+		public Change(String from, boolean isRemoved) {
+			this(from, isRemoved, null, 0);
+		}
 	}
 
 	/** whether the plug-in manager asked for the restart that this start is */
@@ -63,7 +70,7 @@ public final class StartMemory {
 				if (made != null) {
 					for (String name : made.keySet()) {
 						JSONObject one = made.getJSONObject(name);
-						memory.changed.put(name, new Change(one.optString("from", null), one.optBoolean("removed")));
+						memory.changed.put(name, new Change(one.optString("from", null), one.optBoolean("removed"), one.optString("kept", null), one.optInt("files")));
 					}
 				}
 			} catch (IOException | JSONException e) {
@@ -159,7 +166,8 @@ public final class StartMemory {
 	/** Writes it. If the folder can't be written, the message comes back at the next start, which does no harm. */
 	public void write() {
 		JSONObject made = new JSONObject();
-		changed.forEach((name, change) -> made.put(name, new JSONObject().put("from", change.from()).put("removed", change.isRemoved())));
+		changed.forEach((name, change) -> made.put(name, new JSONObject().put("from", change.from()).put("removed", change.isRemoved()).put("kept", change.kept())
+				.put("files", change.files())));
 		try {
 			Files.createDirectories(file.getParentFile().toPath());
 			Files.write(file.toPath(), new JSONObject().put("told", told).put("removed", removed).put("restarted", restarted).put("changed", made)

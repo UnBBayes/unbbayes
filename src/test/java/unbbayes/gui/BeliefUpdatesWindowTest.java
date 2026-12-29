@@ -141,7 +141,8 @@ public class BeliefUpdatesWindowTest {
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(window.getStatus().getText(), window.getStatus().getText().startsWith(
-					JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic") + "1.0"));
+					unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.controller.resources.ControllerResources.class.getName())
+							.getString("statusEvidenceProbabilistic") + "1.0"));
 			assertEquals(1, updates[0].getBeliefs(node[0])[0], 1e-6);
 		});
 		assertEquals(Arrays.asList(), wrong);

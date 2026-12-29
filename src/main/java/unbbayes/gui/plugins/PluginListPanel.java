@@ -243,7 +243,7 @@ final class PluginListPanel extends JPanel implements Scrollable {
 	}
 
 	private static boolean isAllExperimental(List<PluginEntry> all) {
-		return all.stream().filter(each -> !each.isInstalled()).noneMatch(each -> each.getPage().isSupported());
+		return all.stream().filter(each -> !each.isInstalled() && each.getPage() != null).noneMatch(each -> each.getPage().isSupported());
 	}
 
 	/** @return the box on top; under More plug-ins, what is said about experimental ones comes after everything else */
@@ -253,7 +253,8 @@ final class PluginListPanel extends JPanel implements Scrollable {
 		if (view == View.INSTALLED || notice != null && !isAboutUpdates) {
 			return notice;
 		}
-		List<PluginEntry> more = all.stream().filter(each -> !each.isInstalled()).collect(Collectors.toList());
+		// one that was removed and was never published has no page
+		List<PluginEntry> more = all.stream().filter(each -> !each.isInstalled() && each.getPage() != null).collect(Collectors.toList());
 		if (more.stream().allMatch(each -> each.getPage().isSupported())) {
 			return null;
 		}

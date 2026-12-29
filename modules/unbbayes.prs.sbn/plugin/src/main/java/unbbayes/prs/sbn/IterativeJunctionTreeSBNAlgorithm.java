@@ -10,7 +10,6 @@ import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -30,7 +29,6 @@ import unbbayes.prs.sbn.IMarginalOpinionEstimator.IOpinionDTO;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
-import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 
 /**
  * <p>
@@ -1021,33 +1019,6 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	}
 
 	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getOptionPanel()
-	 * @see #getDelegate()
-	 */
-	@Override
-	public InferenceAlgorithmOptionPanel getOptionPanel() {
-		return delegate.getOptionPanel();
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setOptionPanel(unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel)
-	 * @see #getDelegate()
-	 */
-	@Override
-	public void setOptionPanel(InferenceAlgorithmOptionPanel optionPanel) {
-		delegate.setOptionPanel(optionPanel);
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getMediator()
-	 * @see #getDelegate()
-	 */
-	@Override
-	public INetworkMediator getMediator() {
-		return delegate.getMediator();
-	}
-
-	/**
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getJunctionTree()
 	 * @see #getDelegate()
 	 */
@@ -1112,15 +1083,6 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	@Override
 	public void setSortedDecisionNodes(List<INode> orderedDecisionNodes) {
 		delegate.setSortedDecisionNodes(orderedDecisionNodes);
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 * @see #getDelegate()
-	 */
-	@Override
-	public void setMediator(INetworkMediator mediator) {
-		delegate.setMediator(mediator);
 	}
 
 	/**

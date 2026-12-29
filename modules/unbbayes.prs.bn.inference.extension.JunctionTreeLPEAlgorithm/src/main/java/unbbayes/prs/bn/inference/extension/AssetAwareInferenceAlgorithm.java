@@ -15,7 +15,6 @@ import java.util.Map.Entry;
 import java.util.Set;
 
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -814,25 +813,6 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 		
 		return ret;
 	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.getProbabilityPropagationDelegator().setMediator(mediator);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return this.getProbabilityPropagationDelegator().getMediator();
-	}
-
-
-	
 
 	/**
 	 * @return the assetPropagationDelegator
