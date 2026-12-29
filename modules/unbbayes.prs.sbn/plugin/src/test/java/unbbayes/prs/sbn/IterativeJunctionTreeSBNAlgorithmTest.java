@@ -15,6 +15,7 @@ import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 
 /**
@@ -80,6 +81,38 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 		}
 		for (int state = 0; state < sum.length; state++) {
 			assertEquals(expected[state], sum[state] / runs, 0.02, "state " + state);
+		}
+	}
+
+	/**
+	 * Nodes without counts have nothing to be uncertain about: Compile shows their tables, also for a node with one
+	 * state, which used to stop it (#562).
+	 */
+	@Test
+	final void compileShowsTheTablesOfNodesWithoutCounts() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("no counts");
+		float[][] tables = { { 0.2f, 0.3f, 0.5f }, { 0.1f, 0.9f }, { 1f } };
+		for (int i = 0; i < tables.length; i++) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("N" + i);
+			for (int state = 0; state < tables[i].length; state++) {
+				node.appendState("s" + state);
+			}
+			node.getProbabilityFunction().addVariable(node);
+			for (int state = 0; state < tables[i].length; state++) {
+				node.getProbabilityFunction().setValue(state, tables[i][state]);
+			}
+			net.addNode(node);
+		}
+		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+		algorithm.setNet(net);
+		algorithm.run();
+		for (int i = 0; i < tables.length; i++) {
+			TreeVariable node = (TreeVariable) net.getNode("N" + i);
+			for (int state = 0; state < tables[i].length; state++) {
+				assertEquals(tables[i][state], node.getMarginalAt(state), 1e-5f, node + " " + state);
+			}
+			assertEquals(0f, node.getMarginalAt(tables[i].length), node + " uncertainty");
 		}
 	}
 

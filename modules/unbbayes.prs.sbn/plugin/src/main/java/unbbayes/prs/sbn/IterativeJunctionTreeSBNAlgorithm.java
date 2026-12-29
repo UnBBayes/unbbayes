@@ -148,6 +148,29 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 			algorithm.addUncertaintyStates(originalNet);
 		}
 
+		/** @return true if there is more than one state and the samples of some state differ */
+		private boolean isVarying(List<StatisticalSummary> statList) {
+			if (statList.size() < 2) {
+				return false;
+			}
+			for (StatisticalSummary state : statList) {
+				if (state.getVariance() >= MarginalOpinionEstimatorImpl.ERROR_MARGIN) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** @return false if a belief or the uncertainty is not a finite number */
+		private boolean isNumber(IOpinionDTO opinion) {
+			for (Float belief : opinion.getMarginals()) {
+				if (!Float.isFinite(belief)) {
+					return false;
+				}
+			}
+			return Float.isFinite(opinion.getEpistemicUncertainty());
+		}
+
 		/**
 		 * This method reads the
 		 * {@link IterativeSecondOrderJunctionTreeAlgorithm#STATE_SUMMARY_STATISTICS_PROPERTY_NAME}
@@ -236,8 +259,17 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 						continue;
 					}
 
-					// calculate the opinion
-					IOpinionDTO opinion = opinionEstimator.getOpinion(nodeInOrigNet, statList);
+					// Samples that don't vary (a node without counts, or with a great many) hold no opinion to estimate, and
+					// the estimator reads them as evidence or gives no number (#562). Such a node shows its average.
+					IOpinionDTO opinion = isVarying(statList) ? opinionEstimator.getOpinion(nodeInOrigNet, statList) : null;
+					if (opinion == null || !isNumber(opinion)) {
+						for (int state = 0; state < statList.size(); state++) {
+							((TreeVariable) nodeInOrigNet).setMarginalAt(state, (float) statList.get(state).getMean());
+						}
+						((TreeVariable) nodeInOrigNet).setMarginalAt(
+								nodeInOrigNet.getStateIndex(algorithm.getUncertaintyStateName()), 0f);
+						continue;
+					}
 
 					// fill marginals with the above opinion
 					List<Float> opinionMarginals = opinion.getMarginals();

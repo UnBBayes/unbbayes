@@ -65,6 +65,7 @@ public class SubjectiveNetwork {
 
         // 3. Compile with Monte-Carlo SBN: each node gets an "uncertainty" state
         IterativeJunctionTreeSBNAlgorithm sbn = new IterativeJunctionTreeSBNAlgorithm();
+        sbn.setSeed(1); // semente fixa: as mesmas opiniões a cada execução
         sbn.setNet(net);
         sbn.run();
         System.out.println("After Compile:");
@@ -158,15 +159,15 @@ Opinions of Alarm:
   Intruder = absent   off 0.6667 on 0.1111 uncertainty 0.2222
   Intruder = present  off 0.2000 on 0.4000 uncertainty 0.4000
 After Compile:
-  Intruder  absent        70.00 %
-  Intruder  present       30.00 %
-  Intruder  uncertainty    0.00 %
-  Alarm     off           70.00 %
-  Alarm     on            30.00 %
-  Alarm     uncertainty    0.00 %
-  Dog       quiet         50.00 %
-  Dog       barks         50.00 %
-  Dog       uncertainty    0.00 %
+  Intruder  absent        56.01 %
+  Intruder  present       25.87 %
+  Intruder  uncertainty   18.12 %
+  Alarm     off           55.08 %
+  Alarm     on            31.19 %
+  Alarm     uncertainty   13.73 %
+  Dog       quiet         39.01 %
+  Dog       barks         45.97 %
+  Dog       uncertainty   15.03 %
 Given Alarm = on, average of 10000 runs, to the nearest 5 %:
   Intruder  absent        20 %
   Intruder  present       35 %
@@ -179,8 +180,9 @@ Given Alarm = on, average of 10000 runs, to the nearest 5 %:
   Dog       uncertainty   25 %
 ```
 
-As opiniões são as do passo 2, e as probabilidades depois de compilar as do passo 3
-[do tutorial com a interface](sbn.md). O último bloco é a tabela do passo 4, arredondada para os 5 % mais
+As opiniões do primeiro bloco são as do passo 2 [do tutorial com a interface](sbn.md). Depois de compilar, cada nó
+mostra as opiniões que a amostragem dá com a semente 1; a tabela do passo 3 daquele tutorial é a média delas em
+muitas execuções. O último bloco é a tabela do passo 4, arredondada para os 5 % mais
 próximos: o Monte Carlo dá médias um pouco diferentes a cada execução, e esse arredondamento deixa a saída
 igual todas as vezes.
 
@@ -193,8 +195,8 @@ igual todas as vezes.
    como a aba **Opinion Table** faz: uma coluna por estado dos pais, a contagem de cada estado dividida pelo
    total mais o número de estados, e a incerteza por último.
 3. **Compile.** `IterativeJunctionTreeSBNAlgorithm` é o **Monte-Carlo SBN**. `run()` compila uma cópia da
-   rede e acrescenta um estado `uncertainty` a cada nó seu; antes de qualquer propagação, esse estado é 0
-   ([#562](https://github.com/UnBBayes/unbbayes/issues/562)).
+   rede, acrescenta um estado `uncertainty` a cada nó seu e propaga uma vez, então os nós já mostram as
+   opiniões antes de qualquer evidência.
 4. **Insira a evidência e propague.** `addFinding(state)` põe Alarm em on. `propagate()` sorteia 100
    conjuntos de tabelas a partir das contagens (distribuições de Dirichlet), roda a árvore de junção com cada
    um e transforma a dispersão dos resultados numa opinião por nó. O programa faz isso 10.000 vezes, cada vez
