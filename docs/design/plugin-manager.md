@@ -489,6 +489,7 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Link, when UnBBayes is too old | Open the download page | Abrir a página de download |
 | Card | Not in use, because it was made for UnBBayes 4. A version for UnBBayes 5 is ready. | Não está em uso, porque foi feito para o UnBBayes 4. Há uma versão para o UnBBayes 5. |
 | Card | Not in use, because it was made for UnBBayes 4. You can leave it here or remove it. | Não está em uso, porque foi feito para o UnBBayes 4. Você pode deixá-lo aqui ou removê-lo. |
+| Row and card, when the last start couldn't finish | The update isn't finished. · The installation isn't finished. · The removal isn't finished. | A atualização não terminou. · A instalação não terminou. · A remoção não terminou. |
 | Card | Updated. It works after the restart. | Atualizado. Funciona depois de reiniciar. |
 | Row | Not updated. You still have {0}. | Não atualizado. Você continua com a {0}. |
 | Row | Goes away at the restart. Your files stay. | Sai ao reiniciar. Seus arquivos ficam. |

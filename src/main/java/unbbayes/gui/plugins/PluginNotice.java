@@ -2,7 +2,9 @@ package unbbayes.gui.plugins;
 
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.util.Arrays;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.JButton;
@@ -88,7 +90,7 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 
 	/** @return the text with the path or link in it, as it is read */
 	private String getAllText() {
-		return (text.getText() + (link.isVisible() ? " " + link.getText() : "") + (after.isEmpty() ? "" : " " + after.getText())).trim();
+		return (text.getText() + (link.isVisible() ? " " + notice.link.text : "") + (after.isEmpty() ? "" : " " + after.getText())).trim();
 	}
 
 	JButton getButton() {
@@ -102,8 +104,7 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 
 	private int getTextWidth(int width) {
 		int inner = width - 2 * PluginSizes.px(16);
-		// lines longer than in the pictures are hard to read
-		return Math.min(PluginSizes.px(790), large || !button.isVisible() ? inner : Math.min(PluginSizes.px(500), inner - getButtonsWidth() - PluginSizes.px(16)));
+		return Math.min(PluginSizes.px(790), large || !button.isVisible() ? inner : inner - getButtonsWidth() - PluginSizes.px(16));
 	}
 
 	/** Puts the text, the link and what comes after it below each other. @return their height */
@@ -114,11 +115,20 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 			text.setBounds(x, y, width, height);
 		}
 		if (link.isVisible()) {
+			if (apply) { // a long path loses its middle, and its tooltip has all of it
+				String whole = notice.link.text;
+				String fitting = notice.link.action == Action.OPEN_FOLDER ? shorten(whole, link.getFontMetrics(link.getFont())::stringWidth, width) : whole;
+				if (!fitting.equals(link.getText())) {
+					link.setText(fitting);
+				}
+				if (link.isEnabled()) {
+					link.setToolTipText(fitting.equals(whole) ? null : whole);
+				}
+			}
 			Dimension size = link.getPreferredSize();
-			if (apply) { // a long path is cut, and its tooltip has all of it
+			if (apply) {
 				int edge = link.getInsets().left; // its letters stand below those of the text
-				link.setBounds(x - edge, y + height + gap, Math.min(size.width, width + edge), size.height);
-				link.setToolTipText(link.isEnabled() && size.width > width ? link.getText() : link.isEnabled() ? null : link.getToolTipText());
+				link.setBounds(x - edge, y + height + gap, Math.min(size.width, width + 2 * edge), size.height);
 			}
 			height += gap + size.height;
 		}
@@ -132,6 +142,31 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 			after.setBounds(x, y, 0, 0);
 		}
 		return height;
+	}
+
+	/**
+	 * Leaves out folders in the middle of a path, as in <code>/Users/ana/\u2026/5/plugins</code>: the end says which folder it is.
+	 * @param width measures a text
+	 * @return the path if there is room for it
+	 */
+	static String shorten(String path, ToIntFunction<String> width, int room) {
+		if (width.applyAsInt(path) <= room) {
+			return path;
+		}
+		char slash = path.indexOf('/') < 0 ? '\\' : '/';
+		String[] parts = path.split(slash == '/' ? "/" : "\\\\");
+		String shorter = path;
+		for (int last = Math.min(2, parts.length - 1); last > 0; last--) {
+			String end = String.join(String.valueOf(slash), Arrays.asList(parts).subList(parts.length - last, parts.length));
+			for (int first = parts.length - last - 1; first >= 0; first--) {
+				String start = first == 0 ? "" : String.join(String.valueOf(slash), Arrays.asList(parts).subList(0, first)) + slash;
+				shorter = start + "\u2026" + slash + end;
+				if (width.applyAsInt(shorter) <= room) {
+					return shorter;
+				}
+			}
+		}
+		return shorter;
 	}
 
 	@Override

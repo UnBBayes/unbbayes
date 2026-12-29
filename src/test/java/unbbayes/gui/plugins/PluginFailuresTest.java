@@ -22,6 +22,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.formdev.flatlaf.util.UIScale;
+
 import unbbayes.util.extension.install.PluginEntry.State;
 import unbbayes.util.extension.install.PluginShelf.Blocked;
 import unbbayes.util.extension.install.PluginShelf.Connection;
@@ -513,6 +515,68 @@ public class PluginFailuresTest {
 		assertEquals("Undo of the new one keeps the old one", "alone 1.0.0", shelf.restart());
 	}
 
+	/** The new one needs an older version of what is there. A Replace that does nothing would leave the user without a word (review of #4468). */
+	@Test
+	public void theNewOneDoesNotFit() throws Exception {
+		String[] releases = { "base, 1.0.0", "base, 2.0.0", "alone, 1.0.0", "fresh, 1.0.0, base 1.0.0" };
+		show(new Shelf.Start(new File(root.getRoot(), "one"), new String[] { "base 2.0.0", "alone 1.0.0" }, releases)
+				.open(Collections.singletonMap("alone", OLD_PAGE), false, releases));
+		assertRow("alone", "Old one is now part of Name of fresh. UnBBayes found no versions that work together.");
+		assertFalse("no button", find("button.alone").isVisible());
+		assertEquals("Update all doesn't offer it either", null, box());
+	}
+
+	/** The newest one failed, and since then another update took away what it needs: Try again would do nothing (review of #4468). */
+	@Test
+	public void tryAgainGoesAwayWhenNothingFits() throws Exception {
+		String[] releases = { "base, 1.0.0", "base, 2.0.0", "strict, 1.0.0, base 1.0.0" };
+		show(new Shelf.Start(new File(root.getRoot(), "one"), new String[] { "base 1.0.0" }, releases).open(releases));
+		shelf.run(() -> shelf.failWith("strict", "1.0.0"));
+		click("button.base");
+		assertEquals(State.NO_WAY, shelf.get("strict").getState());
+		assertTrue(String.valueOf(box()), box() == null || !box().contains("strict"));
+		click("view.MORE");
+		assertRow("strict", "UnBBayes found no versions that work together.");
+	}
+
+	/** Two that failed don't fit together. Try again gets the first one, and says why the other one can't come. */
+	@Test
+	public void tryAllAgainTakesWhatFits() throws Exception {
+		String[] releases = { "base, 1.0.0", "base, 2.0.0", "older, 1.0.0, base 1.0.0", "newer, 1.0.0, base 2.0.0" };
+		show(new Shelf.Start(new File(root.getRoot(), "one"), new String[] { "base 1.0.0" }, releases).open(releases));
+		shelf.run(() -> {
+			shelf.failWith("older", "1.0.0");
+			shelf.failWith("newer", "1.0.0");
+			shelf.shelf.getAgain(java.util.Arrays.asList(shelf.get("older"), shelf.get("newer")));
+		});
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertEquals(State.INSTALLED, shelf.get("older").getState());
+		assertEquals("base 1.0.0, older 1.0.0", shelf.restart());
+	}
+
+	/** The box says that the start couldn't finish, so no row says that it worked (Product designer on #4070). */
+	@Test
+	public void noRowSaysThatItWorkedAfterAnUnfinishedStart() throws Exception {
+		show(start("alone 1.0.0", "base 1.0.0").add("base 2.0.0", "fresh 1.0.0").remove("alone").start(2).open(RELEASES));
+		assertTrue(box(), box().contains("couldn't finish"));
+		assertTrue(panel.getClass().getName(), texts(panel).contains("The update isn't finished."));
+		assertTrue(texts(panel), texts(panel).contains("The removal isn't finished."));
+		assertFalse(texts(panel), texts(panel).contains("Updated.") || texts(panel).contains("Goes away"));
+		click("view.MORE");
+		assertTrue(texts(panel), texts(panel).contains("The installation isn't finished."));
+	}
+
+	/** The end of a path says which folder it is. */
+	@Test
+	public void aLongPathLosesItsMiddle() {
+		String path = "/Users/ana/Library/Application Support/UnBBayes/5/plugins";
+		assertEquals(path, PluginNotice.shorten(path, String::length, path.length()));
+		assertEquals("/Users/ana/\u2026/5/plugins", PluginNotice.shorten(path, String::length, 24));
+		assertEquals("/\u2026/plugins", PluginNotice.shorten(path, String::length, 10));
+		assertEquals("\u2026/plugins", PluginNotice.shorten(path, String::length, 9));
+		assertEquals("C:\\Users\\\u2026\\5\\plugins", PluginNotice.shorten("C:\\Users\\ana\\AppData\\UnBBayes\\5\\plugins", String::length, 22));
+	}
+
 	/** Names can be long. The text wraps, so that the question isn't as wide as the screen. */
 	@Test
 	public void aQuestionIsNotTooWide() throws Exception {
@@ -544,5 +608,46 @@ public class PluginFailuresTest {
 		assertNotNull("the box is there", box());
 		assertTrue("the box moved the row down in the list", row.getY() > before);
 		SwingUtilities.invokeAndWait(() -> assertEquals(before, row.getY() + list.getY()));
+	}
+
+	/** An icon that was made before the text grew would grow twice, and fill its frame (Product designer on #4070). */
+	@Test
+	public void thePlainPictureFitsItsFrameAfterTheTextGrew() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			Object before = javax.swing.UIManager.get("Label.font");
+			Object standard = javax.swing.UIManager.get("defaultFont");
+			try {
+				java.awt.Font large = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 26);
+				javax.swing.UIManager.put("Label.font", large);
+				paintPlain();
+				float small = UIScale.getUserScaleFactor();
+				UIScale.setZoomFactor(2); // what FlatLaf does when its font grows
+				assertTrue(small + " grew", UIScale.getUserScaleFactor() > 1.5f * small);
+				int top = paintPlain();
+				assertTrue("the piece begins " + top + " pixels below the frame", top >= PluginSizes.px(4));
+			} finally {
+				UIScale.setZoomFactor(1);
+				javax.swing.UIManager.put("Label.font", before);
+				javax.swing.UIManager.put("defaultFont", standard);
+			}
+		});
+	}
+
+	/** @return how far below its frame the puzzle piece begins, in the middle half of the picture */
+	private static int paintPlain() {
+		PluginPicture picture = new PluginPicture("not.ours", 1);
+		java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(picture.getIconWidth(), picture.getIconHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		java.awt.Graphics g = image.getGraphics();
+		picture.paintIcon(new javax.swing.JLabel(), g, 0, 0);
+		g.dispose();
+		int fill = image.getRGB(image.getWidth() / 8, image.getHeight() / 2);
+		for (int y = 3; y < image.getHeight(); y++) {
+			for (int x = image.getWidth() / 4; x < image.getWidth() * 3 / 4; x++) {
+				if (image.getRGB(x, y) != fill) {
+					return y;
+				}
+			}
+		}
+		return image.getHeight();
 	}
 }

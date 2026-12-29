@@ -72,7 +72,7 @@ public class PluginShelfTest {
 		assertState("org.river", State.NOTHING);
 		assertTrue(shelf.get("org.river").isByHand());
 
-		shelf.run(() -> shelf.shelf.get(shelf.shelf.getUpdatable()));
+		shelf.run(() -> shelf.shelf.getAll());
 		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
 		for (String each : new String[] { "alone", "base", "user" }) {
 			assertState(each, State.UPDATED);
@@ -385,5 +385,17 @@ public class PluginShelfTest {
 		assertEquals("Learning", PluginPage.readAll().get("unbbayes.learning").getName(Locale.ENGLISH));
 		assertEquals("the same folders as in the repository", new java.io.File("plugin-pages").list((dir, name) -> new java.io.File(dir, name + "/page.json").isFile()).length,
 				PluginPage.readAll().size());
+	}
+
+	/** The plan for two together takes a version that isn't the newest one. Update all has to ask for that plan (review of #4468). */
+	@Test
+	public void updateAllMakesThePlanThatItShowed() throws Exception {
+		String[] releases = { "base, 1.0.0", "base, 2.0.0", "base, 3.0.0", "user, 1.0.0, base 2.0.0", "user, 2.0.0", "user, 3.0.0, base 1.0.0" };
+		folder.install(Folder.list(releases), "base 2.0.0", "user 1.0.0");
+		open(releases);
+		assertEquals("base, user", names(shelf.shelf.getUpdatable()));
+		shelf.run(shelf.shelf::getAll);
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertEquals("base 3.0.0, user 2.0.0", shelf.restart());
 	}
 }
