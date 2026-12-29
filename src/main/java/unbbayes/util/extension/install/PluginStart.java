@@ -59,9 +59,8 @@ public final class PluginStart {
 	/** A plug-in that the user removed isn't named at the start any more, also if a copy for UnBBayes 4 stays. */
 	private static void remember(File folder, Collection<PluginCopy> others, Collection<WaitingChange> done) {
 		StartMemory memory = StartMemory.read(folder);
-		if (!done.isEmpty()) {
-			memory.getChanged().clear(); // the window says what the newest start did
-		}
+		boolean forgot = !memory.getChanged().isEmpty();
+		memory.getChanged().clear(); // only what this start did is news; what the start before did is over, seen or not (#4558)
 		for (WaitingChange each : done) {
 			memory.getChanged().put(each.getName(), new StartMemory.Change(each.getFrom(), each.getRelease() == null));
 			memory.getRemoved().removeIf(one -> one.startsWith(each.getName() + " ")); // installed again, or removed anew
@@ -70,7 +69,7 @@ public final class PluginStart {
 						.forEach(copy -> memory.getRemoved().add(each.getName() + " " + copy.getVersion()));
 			}
 		}
-		if (!done.isEmpty()) {
+		if (forgot || !done.isEmpty()) {
 			memory.write();
 		}
 	}

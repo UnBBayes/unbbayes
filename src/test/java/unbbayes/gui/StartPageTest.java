@@ -193,6 +193,30 @@ public class StartPageTest {
 		EdtTestSupport.runOnEdt(() -> part(page, word).doClick(0));
 	}
 
+	/** The line at the bottom is there only while it has something to say, and its link works once (#4558). */
+	@Test
+	public void theLineAtTheBottomSaysWhatWasChanged() throws Throwable {
+		show(examples(2));
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull("nothing to say", named(page, "startNews"));
+			page.setNews("6 plug-ins were changed.", "Show", () -> done.add("show"));
+			StatusLine line = (StatusLine) named(page, "startNews");
+			assertEquals("6 plug-ins were changed.", line.getText());
+			((javax.swing.JButton) named(line, "statusAction")).doClick(0);
+			assertNull(named(page, "startNews"));
+			page.setNews("1 plug-in was changed.", "Show", () -> done.add("show"));
+			page.setNews(null, "Show", () -> done.add("show"));
+			assertNull(named(page, "startNews"));
+		});
+		assertEquals(java.util.Collections.singletonList("show"), done);
+	}
+
+	private static Component named(Container in, String name) {
+		List<Component> all = new ArrayList<Component>();
+		collect(in, all);
+		return all.stream().filter(c -> name.equals(c.getName())).findFirst().orElse(null);
+	}
+
 	@Test
 	public void eachPartDoesWhatItSays() throws Throwable {
 		files.add(new StartPage.Recent(folder.newFile("mine.net"), System.currentTimeMillis()));

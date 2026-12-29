@@ -123,6 +123,8 @@ class StartPage extends JPanel {
 	private final Locale locale;
 	private final Body body = new Body();
 	private final JScrollPane scroll = new JScrollPane(body);
+	/** Below the page, so it stays in sight; it is part of the page only while it has something to say (#4558). */
+	private final StatusLine news;
 	private transient SwingWorker<Set<File>, Void> check;
 
 	/** @param examples the app's own examples; may be empty */
@@ -138,7 +140,32 @@ class StartPage extends JPanel {
 		scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
 		add(scroll);
+		news = new StatusLine(words);
+		news.setName("startNews"); // the same in every language, for tests and picture scenarios
 		refresh();
+	}
+
+	/**
+	 * Says something in a line at the bottom of the page, with a link for what there is to do about it (#4558). The line goes away when the link is
+	 * used.
+	 *
+	 * @param message the text; null or empty takes the line away
+	 * @param label   what the link says
+	 * @param run     what it does, on the interface thread
+	 */
+	void setNews(String message, String label, Runnable run) {
+		boolean has = message != null && !message.isEmpty();
+		news.setText(has ? message : null, label, !has ? null : () -> {
+			setNews(null, null, null);
+			run.run();
+		});
+		if (has) {
+			add(news, java.awt.BorderLayout.SOUTH);
+		} else {
+			remove(news);
+		}
+		revalidate();
+		repaint();
 	}
 
 	/** Coming to the front, it looks for the recent files again. */
