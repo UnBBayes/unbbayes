@@ -1840,7 +1840,9 @@ public class UShape extends JComponent implements ActionListener,
 
 				arg0.consume();
 
-				setState(STATE_WAIT_EDIT, null);
+				if (getCanvas() == null || !getCanvas().onShapeOpened(this)) {
+					setState(STATE_WAIT_EDIT, null);
+				}
 			}
 		}
 

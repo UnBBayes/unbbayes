@@ -1,0 +1,319 @@
+package unbbayes.gui;
+
+import javax.swing.SwingUtilities;
+import java.awt.KeyboardFocusManager;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.text.MessageFormat;
+import java.util.ResourceBundle;
+
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JSplitPane;
+import javax.swing.JTable;
+import javax.swing.KeyStroke;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.NamesPreference;
+import unbbayes.prs.Node;
+
+/**
+ * The middle of <i>Model</i> in the window of Core 5.0 (#2987): the canvas, and under it the table of the node that is selected.
+ * The table is closed until it is opened. It then stays open for the next node, until it is closed with its ×, with Esc, or
+ * because its node is deleted. The line above it can be dragged.
+ * <p>
+ * It opens as high as its content needs, up to half of the height, and grows if the next node needs more. A height that the user
+ * dragged stays as long as the window is open.
+ */
+class ModelTableDock extends JPanel {
+
+	private static final long serialVersionUID = 1L;
+
+	private final Component canvas;
+	private final JPanel place = new JPanel(new BorderLayout());
+	private final JLabel title = new JLabel();
+	private final ResourceBundle words;
+	private final JSplitPane split;
+	private Component content;
+	private boolean open;
+	/** The height that the user dragged, or -1 while the table takes what its content needs. */
+	private int chosen = -1;
+	/** The height that this class gave the table last: another one was dragged. */
+	private int given = -1;
+	/** The height of the whole when the table was given its own, to tell a drag from a window that changed. */
+	private int of = -1;
+	/** What had the focus before the table opened, which gets it back. */
+	private Component before;
+	/** Where the focus goes when the table closes. */
+	private Runnable whenClosed = () -> { };
+
+	/** @param canvas what stands above the table: the canvas with its tools */
+	ModelTableDock(Component canvas, ResourceBundle words) {
+		super(new BorderLayout());
+		this.canvas = canvas;
+		this.words = words;
+		split = new JSplitPane(JSplitPane.VERTICAL_SPLIT) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void doLayout() {
+				if (open) {
+					noticeDrag();
+					place();
+				}
+				super.doLayout();
+			}
+		};
+		split.setName("modelTableHeight");
+		split.getAccessibleContext().setAccessibleName(words.getString("modelTableHeight"));
+		split.setContinuousLayout(true);
+		split.setResizeWeight(1); // a taller window gives its room to the canvas
+		split.setBorder(null);
+
+		title.setName("modelTableTitle");
+		title.setFont(title.getFont().deriveFont(Font.BOLD));
+		JButton close = new JButton("\u00d7");
+		close.setName("modelTableClose");
+		close.setToolTipText(words.getString("modelTableClose"));
+		close.getAccessibleContext().setAccessibleName(words.getString("modelTableClose"));
+		close.putClientProperty("JButton.buttonType", "toolBarButton");
+		close.addActionListener(e -> close());
+		JPanel head = new JPanel(new BorderLayout(UIScale.scale(8), 0));
+		head.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
+		head.add(title, BorderLayout.CENTER);
+		head.add(close, BorderLayout.EAST);
+		place.add(head, BorderLayout.NORTH);
+		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
+		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
+
+		// Esc closes the table from the canvas and from the table; a cell that is edited, and a tool of the canvas, take Esc first
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeTable");
+		getActionMap().put("closeTable", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled() {
+				return open; // while it is closed, Esc is for whoever else wants it
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				// only Esc takes a typed number back, also in a table whose cell field doesn't have the focus while typing
+				if (e != null && e.getSource() instanceof JTable && ((JTable) e.getSource()).isEditing()) {
+					((JTable) e.getSource()).getCellEditor().cancelCellEditing();
+				} else {
+					close();
+				}
+			}
+		});
+		add(canvas, BorderLayout.CENTER);
+	}
+
+	/** @param action what to do after the table was closed, for example to give the canvas the focus */
+	void setWhenClosed(Runnable action) {
+		whenClosed = action;
+	}
+
+	/** @return whether the table shows */
+	boolean isOpen() {
+		return open;
+	}
+
+	/**
+	 * Puts a node's table here, in the place of the one that was here. It doesn't open a closed table.
+	 *
+	 * @param table the table, or the panel of a plug-in; null for none, which also closes
+	 * @param owner the node whose table it is; null for none
+	 */
+	void show(Component table, Node owner) {
+		if (content != null) {
+			endEditing(content);
+			place.remove(content);
+		}
+		content = table;
+		if (content != null) {
+			askForItsRows(content);
+			place.add(content, BorderLayout.CENTER);
+		}
+		title.setText(owner == null ? "" : titleOf(owner));
+		if (content == null || owner == null) {
+			close();
+		} else {
+			split.revalidate();
+			place.revalidate();
+			place.repaint();
+		}
+	}
+
+	/** A table asks for 400 pixels of height unless it is told otherwise. Here it asks for what its rows need. */
+	private void askForItsRows(Component in) {
+		if (in instanceof JTable) {
+			JTable table = (JTable) in;
+			table.setPreferredScrollableViewportSize(new Dimension(table.getPreferredScrollableViewportSize().width,
+					table.getPreferredSize().height));
+			// a table takes a key that it has no use for as the start of typing, Esc too: here Esc closes it
+			table.getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeTable");
+			table.getActionMap().put("closeTable", getActionMap().get("closeTable"));
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				askForItsRows(child);
+			}
+		}
+	}
+
+	private String titleOf(Node owner) {
+		String key = owner.getType() == Node.UTILITY_NODE_TYPE ? "modelTableOfValues"
+				: owner.getType() == Node.DECISION_NODE_TYPE ? "modelTableOfOptions" : "modelTableOf";
+		return MessageFormat.format(words.getString(key), NamesPreference.fullNameOf(owner));
+	}
+
+	/** Opens the table. @return false if there is no table to open */
+	boolean open() {
+		if (content == null || title.getText().isEmpty()) {
+			return false;
+		}
+		if (!open) {
+			open = true;
+			given = -1;
+			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			remove(canvas);
+			split.setTopComponent(canvas);
+			split.setBottomComponent(place);
+			add(split, BorderLayout.CENTER);
+			revalidate();
+			repaint();
+			before = focused;
+		} else {
+			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			if (focused != null && !SwingUtilities.isDescendingFrom(focused, place)) {
+				before = focused;
+			}
+		}
+		// whoever opens a table wants to type; later, because a double-click on a node still gives the canvas the focus
+		SwingUtilities.invokeLater(() -> {
+			if (open) {
+				focusFirstNumber(content);
+			}
+		});
+		return true;
+	}
+
+	/** Closes the table. */
+	void close() {
+		if (!open) {
+			return;
+		}
+		endEditing(content); // a number that was typed counts: it must not stay in an editor that nobody sees
+		noticeDrag();
+		Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		// the canvas moves out of the split, and would lose the focus on the way
+		Component back = focused != null && SwingUtilities.isDescendingFrom(focused, canvas) ? focused : before;
+		open = false;
+		remove(split);
+		split.setTopComponent(null);
+		split.setBottomComponent(null);
+		add(canvas, BorderLayout.CENTER);
+		revalidate();
+		repaint();
+		if (back == null || !back.isShowing() || !back.requestFocusInWindow()) {
+			whenClosed.run();
+		}
+	}
+
+	/** Ends the editing of a cell of the table that is here, as Enter would; what can't be taken is dropped. */
+	void endEditing() {
+		if (content != null) {
+			endEditing(content);
+		}
+	}
+
+	/** Ends the editing of a cell of the table that is here, without what was typed. */
+	void dropEditing() {
+		if (content != null) {
+			dropEditing(content);
+		}
+	}
+
+	private static void dropEditing(Component in) {
+		if (in instanceof JTable && ((JTable) in).isEditing()) {
+			((JTable) in).getCellEditor().cancelCellEditing();
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				dropEditing(child);
+			}
+		}
+	}
+
+	/** Ends the editing of a cell in there, as Enter would; what can't be taken is dropped. */
+	private static void endEditing(Component in) {
+		if (in instanceof JTable && ((JTable) in).isEditing() && !((JTable) in).getCellEditor().stopCellEditing()) {
+			((JTable) in).getCellEditor().cancelCellEditing();
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				endEditing(child);
+			}
+		}
+	}
+
+	/** Puts the focus on the first number of the table in there. @return whether there is a table */
+	private static boolean focusFirstNumber(Component in) {
+		if (in instanceof JTable) {
+			JTable table = (JTable) in;
+			if (table.getRowCount() > 0 && table.getColumnCount() > 0) {
+				table.changeSelection(0, table.getColumnCount() > 1 ? 1 : 0, false, false);
+				table.requestFocusInWindow();
+				return true;
+			}
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				if (focusFirstNumber(child)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Takes a line that isn't where this class put it for one that the user dragged. */
+	private void noticeDrag() {
+		// after the height of the whole changed, the split has not moved its line yet, and it is no drag
+		if (given >= 0 && split.getHeight() == of && place.getHeight() > 0) {
+			int now = split.getHeight() - split.getDividerLocation() - split.getDividerSize();
+			if (now != given) {
+				chosen = now;
+				given = now;
+			}
+		}
+	}
+
+	private void place() {
+		int height = split.getHeight();
+		if (height <= 0) {
+			return;
+		}
+		int wanted = chosen >= 0 ? chosen : Math.min(height / 2, place.getPreferredSize().height);
+		wanted = Math.max(place.getMinimumSize().height, Math.min(wanted, height - split.getDividerSize()));
+		split.setDividerLocation(height - split.getDividerSize() - wanted);
+		given = wanted;
+		of = height;
+	}
+
+	/** @return where the table and its title line are, for tests */
+	JComponent getPlace() {
+		return place;
+	}
+}
