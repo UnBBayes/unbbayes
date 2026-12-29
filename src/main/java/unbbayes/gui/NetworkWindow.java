@@ -211,6 +211,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		graphPane = new GraphPane(controller, graphViewport);
 		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
 		graphPane.setHandlesUnderMouseOnly(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setSecondLines(WindowStyle.current() == WindowStyle.NEW ? ModelNodeLines::of : null);
 		graphPane.setNamesPreferred(WindowStyle.current() == WindowStyle.NEW);
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
