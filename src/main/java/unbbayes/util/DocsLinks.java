@@ -81,6 +81,16 @@ public final class DocsLinks {
 	}
 
 	/**
+	 * Where a newer UnBBayes can be downloaded, for the plug-in manager (#4070).
+	 *
+	 * @param locale the UI's locale; {@code null} means English
+	 * @return the Portuguese install page, which has the downloads, for Portuguese; the English downloads page otherwise
+	 */
+	public static URI downloads(Locale locale) {
+		return URI.create(base() + (isPortuguese(locale) ? "pt/instalar/" : "get-started/downloads/"));
+	}
+
+	/**
 	 * The tutorial on making a first network (#2992).
 	 *
 	 * @param locale the UI's locale; {@code null} means English

@@ -106,7 +106,7 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 		text.add(line.text, size, false, card ? CanvasPalette::text : CanvasPalette::mutedText, 0);
 		if (line.note != null) {
 			text.newLine();
-			text.add(line.note, size, true, card ? CanvasPalette::text : CanvasPalette::mutedText, 0);
+			text.add(line.note, size, entry.getState() != State.NEEDS_NEWER_UNBBAYES, card ? CanvasPalette::text : CanvasPalette::mutedText, 0);
 		}
 		bar.setBackground(CanvasPalette.current().nodeBorder());
 		bar.setVisible(entry.getState() == State.DOWNLOADING);
@@ -143,6 +143,7 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 		}
 		button.setToolTipText(next.off);
 		button.setText(next.text);
+		PluginLook.asLink(button, next.action == Action.DOWNLOAD_PAGE); // it changes nothing here
 		button.getAccessibleContext().setAccessibleName(next.spoken);
 		if (!canPress) {
 			return;

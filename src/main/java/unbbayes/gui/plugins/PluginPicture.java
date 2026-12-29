@@ -11,6 +11,7 @@ import java.util.Map;
 import javax.swing.Icon;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 
@@ -42,10 +43,15 @@ final class PluginPicture implements Icon {
 		return PluginSizes.px(HEIGHT * larger);
 	}
 
+	/** An icon grows with FlatLaf's factor when it is painted. So one that was made for another text size must not be used again. */
+	private static String getSizeNow(int size) {
+		return size + "@" + UIScale.getUserScaleFactor();
+	}
+
 	/** @return null if there is none */
 	private Icon load(boolean dark) {
 		String file = "unbbayes/plugin-pages/" + id + "/icon-" + (dark ? "dark" : "light") + ".svg";
-		return LOADED.computeIfAbsent(file + getIconWidth(), key -> PluginPicture.class.getClassLoader().getResource(file) == null ? null
+		return LOADED.computeIfAbsent(file + getSizeNow(getIconWidth()), key -> PluginPicture.class.getClassLoader().getResource(file) == null ? null
 				: new FlatSVGIcon(file, PluginLook.unscaled(getIconWidth()), PluginLook.unscaled(getIconHeight()), PluginPicture.class.getClassLoader()));
 	}
 
@@ -66,7 +72,7 @@ final class PluginPicture implements Icon {
 		g2.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[] { 3, 2 }, 0));
 		g2.drawRoundRect(x, y, getIconWidth() - 1, getIconHeight() - 1, arc, arc);
 		g2.dispose();
-		Icon plain = LOADED.computeIfAbsent("plain" + PluginSizes.px(18 * larger), key -> PluginLook.icon("puzzle", 18 * larger, CanvasPalette::mutedText));
+		Icon plain = LOADED.computeIfAbsent("plain" + getSizeNow(PluginSizes.px(18 * larger)), key -> PluginLook.icon("puzzle", 18 * larger, CanvasPalette::mutedText));
 		plain.paintIcon(c, g, x + (getIconWidth() - plain.getIconWidth()) / 2, y + (getIconHeight() - plain.getIconHeight()) / 2);
 	}
 }

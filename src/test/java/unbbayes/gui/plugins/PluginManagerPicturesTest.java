@@ -122,6 +122,87 @@ public class PluginManagerPicturesTest {
 		shoot("15-offline-more", 0);
 		open(language, false, Blocked.ANOTHER_OPEN);
 		shoot("another-open", 0);
+		failures(language);
+		questions(language);
+	}
+
+	private static final String[] RELEASES = { "base, 1.0.0", "base, 2.0.0", "alone, 1.0.0", "alone, 2.0.0", "fresh, 1.0.0", "user, 1.0.0, base 1.0.0",
+			"user, 2.0.0, base 2.0.0", "strict, 1.0.0, base 1.0.0" };
+	private static final String OLD_PAGE = "{\"format\": 1, \"theme\": \"learn\", \"status\": \"supported\", \"name\": {\"en\": \"Old one\", \"pt\": \"Antigo\"}, "
+			+ "\"sentence\": {\"en\": \"What it does.\", \"pt\": \"O que faz.\"}, \"replacedBy\": \"fresh\"}";
+
+	private Shelf.Start start(String... installed) throws Exception {
+		return new Shelf.Start(new File(root.getRoot(), String.valueOf(number++)), installed, RELEASES);
+	}
+
+	private void open(Locale language, Shelf opened) throws Exception {
+		shelf.close();
+		shelf = opened;
+		SwingUtilities.invokeAndWait(() -> panel = new PluginManagerPanel(shelf.shelf, language, new QuietHost()));
+		shelf.check();
+	}
+
+	/** What the design has as text only: the boxes and rows when something is wrong. */
+	private void failures(Locale language) throws Exception {
+		open(language, start("alone 1.0.0", "base 1.0.0").add("alone 2.0.0", "base 2.0.0").start(1).open(RELEASES));
+		shoot("f1-in-use", 0);
+		open(language, start("user 1.0.0", "alone 1.0.0").add("user 2.0.0").delete("base 2.0.0").start().open(RELEASES));
+		shoot("f2-not-ready", 0);
+		open(language, start("base 1.0.0").add("base 2.0.0").start(2).open(RELEASES));
+		shoot("f3-unfinished", 0);
+		open(language, start("base 1.0.0").add("base 2.0.0").start(2).start(1).open(RELEASES));
+		shoot("f4-still-unfinished", 0);
+		open(language, start("alone 1.0.0").add("alone 2.0.0").damage("exchange.json").open(RELEASES));
+		shoot("f5-unreadable", 0);
+		open(language, start("alone 1.0.0").open(Blocked.NOT_WRITABLE, RELEASES));
+		shoot("f6-not-writable", 0);
+		open(language, start("alone 1.0.0").open(Blocked.NO_LOCKS, RELEASES));
+		shoot("f7-no-locks", 0);
+		open(language, start("alone 1.0.0", "base 1.0.0").open(java.util.Collections.singletonMap("alone", OLD_PAGE), false, "alone, 1.0.0", "fresh, 1.0.0",
+				"base, 1.0.0", "base@5.1.0, 2.0.0"));
+		shoot("f8-replaced-and-too-new", 0);
+		open(language, start("alone 1.0.0").open(RELEASES));
+		click("button.alone");
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		shelf.setAround(null, true);
+		shelf.await(shelf.shelf::isAnotherOpen);
+		shoot("f9-close-the-other", 0);
+	}
+
+	/** What is asked before an update stops another plug-in, and before a removal takes others with it. */
+	private void questions(Locale language) throws Exception {
+		PluginWords words = new PluginWords(language);
+		open(language, start("base 1.0.0", "strict 1.0.0").open("base, 1.0.0", "base, 2.0.0", "strict, 1.0.0, base 1.0.0"));
+		shootQuestion("q1-update", words, words.ask(shelf.get("base")));
+		shootQuestion("q2-remove", words, words.ask(shelf.shelf.getRemovedWith(shelf.get("base"))));
+	}
+
+	private void shootQuestion(String name, PluginWords words, PluginWords.Question question) throws Exception {
+		org.junit.Assert.assertNotNull(name, question);
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JOptionPane pane = new javax.swing.JOptionPane(PluginManagerWindow.getText(question), javax.swing.JOptionPane.PLAIN_MESSAGE,
+					javax.swing.JOptionPane.DEFAULT_OPTION, null, new Object[] { question.yes, words.get("cancel") }, words.get("cancel"));
+			pane.setSize(pane.getPreferredSize());
+			layOut(pane);
+			save(pane, name);
+		});
+	}
+
+	private void save(java.awt.Component part, String name) {
+		BufferedImage image = new BufferedImage(2 * part.getWidth(), 2 * part.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		g.setColor(java.awt.Color.GRAY);
+		g.fillRect(0, 0, image.getWidth(), image.getHeight());
+		g.scale(2, 2);
+		part.printAll(g);
+		g.dispose();
+		File folder = new File(System.getProperty("plugin.manager.shots"));
+		folder.mkdirs();
+		try {
+			ImageIO.write(image, "png", new File(folder, name + suffix + ".png"));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
 	}
 
 	private void click(String name) throws Exception {
@@ -149,26 +230,13 @@ public class PluginManagerPicturesTest {
 
 	private void shoot(String name, int down) throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
-			try {
-				panel.setSize(width, height);
-				layOut(panel);
-				layOut(panel); // the scroll bar changes the width of the list
-				JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, find(panel, "pluginList"));
-				int most = scroll.getViewport().getView().getHeight() - scroll.getViewport().getHeight();
-				scroll.getViewport().setViewPosition(new java.awt.Point(0, Math.max(0, Math.min(down, most))));
-				BufferedImage image = new BufferedImage(2 * width, 2 * height, BufferedImage.TYPE_INT_RGB);
-				Graphics2D g = image.createGraphics();
-				g.setColor(java.awt.Color.GRAY);
-				g.fillRect(0, 0, 2 * width, 2 * height);
-				g.scale(2, 2);
-				panel.printAll(g);
-				g.dispose();
-				File folder = new File(System.getProperty("plugin.manager.shots"));
-				folder.mkdirs();
-				ImageIO.write(image, "png", new File(folder, name + suffix + ".png"));
-			} catch (java.io.IOException e) {
-				throw new java.io.UncheckedIOException(e);
-			}
+			panel.setSize(width, height);
+			layOut(panel);
+			layOut(panel); // the scroll bar changes the width of the list
+			JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, find(panel, "pluginList"));
+			int most = scroll.getViewport().getView().getHeight() - scroll.getViewport().getHeight();
+			scroll.getViewport().setViewPosition(new java.awt.Point(0, Math.max(0, Math.min(down, most))));
+			save(panel, name);
 		});
 	}
 }

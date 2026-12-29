@@ -1746,11 +1746,19 @@ public class UnBBayesFrame extends JFrame {
 
 	/** Ends the program, after {@link #confirmQuit()}. */
 	private void exit() {
+		saveSettings();
+		end();
+	}
+
+	private void saveSettings() {
 		try {
 			controller.saveConfigurations();
 		} catch (IOException e) {
 			Debug.println(getClass(), "Could not save configurations", e);
 		}
+	}
+
+	private void end() {
 		setVisible(false);
 		dispose();
 		System.exit(0);
@@ -1763,8 +1771,9 @@ public class UnBBayesFrame extends JFrame {
 	private void managePlugins(boolean isMore) {
 		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), isMore, again -> {
 			if (confirmQuit()) {
+				saveSettings(); // before the new UnBBayes starts and reads them, and not after that
 				again.run();
-				exit();
+				end();
 			}
 		});
 	}

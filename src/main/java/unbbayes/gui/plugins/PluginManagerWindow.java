@@ -13,6 +13,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +28,7 @@ import org.java.plugin.registry.PluginDescriptor;
 
 import unbbayes.gui.plugins.PluginListPanel.View;
 import unbbayes.gui.plugins.PluginWords.Question;
+import unbbayes.gui.util.DocsBrowser;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
@@ -175,13 +177,8 @@ public final class PluginManagerWindow extends JDialog {
 		@Override
 		public boolean ask(Question question) {
 			String cancel = words.get("cancel");
-			FlowText text = new FlowText().add(question.title, 14, true, palette -> palette.text(), 0);
-			text.newLine();
-			text.add(question.text, 13, false, palette -> palette.text(), 0);
-			int width = PluginSizes.px(420);
-			text.setPreferredSize(new Dimension(width, text.getHeightFor(width)));
 			Object[] choices = { question.yes, cancel };
-			return JOptionPane.showOptionDialog(PluginManagerWindow.this, text, words.get("title"), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
+			return JOptionPane.showOptionDialog(PluginManagerWindow.this, getText(question), words.get("title"), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
 					choices, cancel) == 0;
 		}
 
@@ -191,13 +188,30 @@ public final class PluginManagerWindow extends JDialog {
 		}
 
 		@Override
-		public void restart() {
+		public void restart(PluginManagerPanel.Step before) {
 			dispose();
 			EventQueue.invokeLater(() -> quit.accept(() -> {
-				if (again != null) {
-					Restarter.start(again);
+				if (before != null) {
+					try {
+						before.run();
+					} catch (IOException e) { // the next start shows the same box again
+						Debug.println(PluginManagerWindow.class, "Can't put aside what waited", e);
+						say(owner, words.get("notWritable", shelf.getFolder()));
+					}
+				}
+				if (again != null && !Restarter.start(again)) { // without a command, the button only said Quit
+					say(owner, words.get("startAgain"));
 				}
 			}));
+		}
+
+		private void say(Component over, String text) {
+			JOptionPane.showMessageDialog(over, text, words.get("title"), JOptionPane.PLAIN_MESSAGE);
+		}
+
+		@Override
+		public void browse(URI page) {
+			DocsBrowser.open(PluginManagerWindow.this, page, DocsBrowser.DESKTOP, DocsBrowser.DIALOG);
 		}
 
 		@Override
@@ -217,5 +231,15 @@ public final class PluginManagerWindow extends JDialog {
 			}
 			JOptionPane.showMessageDialog(PluginManagerWindow.this, words.get("folderNotOpened", folder), words.get("title"), JOptionPane.PLAIN_MESSAGE);
 		}
+	}
+
+	/** @return what a question shows above its buttons */
+	static JComponent getText(Question question) {
+		FlowText text = new FlowText().add(question.title, 14, true, palette -> palette.text(), 0);
+		text.newLine();
+		text.add(question.text, 13, false, palette -> palette.text(), 0);
+		int width = PluginSizes.px(420);
+		text.setPreferredSize(new Dimension(width, text.getHeightFor(width)));
+		return text;
 	}
 }

@@ -95,6 +95,8 @@ final class PluginListPanel extends JPanel implements Scrollable {
 	/** above each other; each has the sections of the left and of the right column */
 	private transient List<List<List<Section>>> shownRows = Collections.emptyList();
 	private boolean isEmpty;
+	/** what stays in its place when something comes above it */
+	private transient java.util.function.Supplier<PluginTile> anchors = this::getAnchor;
 	/** the one row that the Tab key reaches */
 	private transient PluginTile current;
 
@@ -158,7 +160,7 @@ final class PluginListPanel extends JPanel implements Scrollable {
 
 	/** Shows what is so now. */
 	void update() {
-		PluginTile anchor = getAnchor();
+		PluginTile anchor = anchors.get();
 		int before = anchor == null ? 0 : anchor.getY();
 		List<Component> next = new ArrayList<Component>();
 		List<PluginEntry> all = new ArrayList<PluginEntry>(shelf.getEntries());
@@ -216,6 +218,11 @@ final class PluginListPanel extends JPanel implements Scrollable {
 				}
 			}
 		}
+	}
+
+	/** For tests, which have no pointer: what stays in its place. */
+	void setAnchor(java.util.function.Supplier<PluginTile> anchors) {
+		this.anchors = anchors;
 	}
 
 	/** @return the row or card under the pointer, or else the one with the focus; null if there is none */

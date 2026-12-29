@@ -38,7 +38,11 @@ public final class PluginEntry {
 		/** It goes away at the restart. */
 		REMOVED,
 		/** An update or an installation failed, see {@link #getFailure()}. */
-		FAILED
+		FAILED,
+		/** The last start couldn't make its change, see {@link #getNotChanged()}. The next one tries again. */
+		NOT_CHANGED,
+		/** It became part of another plug-in: {@link #getReplacement()}. */
+		CAN_REPLACE
 	}
 
 	/** Why an installed one isn't in use. */
@@ -50,7 +54,28 @@ public final class PluginEntry {
 		/** {@link #getProblemName()} isn't there. */
 		NEEDS_MISSING,
 		/** {@link #getProblemName()} is there, but in no version that it can use, or isn't in use itself. */
-		NEEDS_UNUSABLE
+		NEEDS_UNUSABLE,
+		/** An older copy is in use, because the newest one, {@link #getUnusedVersion()}, needs another UnBBayes: {@link #getProblemVersion()}. */
+		NEWEST_NEEDS_UNBBAYES,
+		/** An older copy is in use, because the newest one, {@link #getUnusedVersion()}, needs {@link #getProblemName()}. */
+		NEWEST_NEEDS_ANOTHER
+	}
+
+	/** What {@link #getOther()} has to do with a change that wasn't made. */
+	public enum Blame {
+		/** Its version that waits would stop this one. */
+		STOPS,
+		/** This one needs it, and it wasn't changed or isn't there. */
+		NEEDED,
+		/** Only both together work, and it wasn't changed. */
+		TOGETHER
+	}
+
+	/** Why a file couldn't be saved. */
+	public enum NotSaved {
+		DISK_FULL, NOT_ALLOWED,
+		/** Neither of the two. What is left is mostly a file in use. */
+		IN_USE
 	}
 
 	/** What a click on <i>Update</i> or <i>Install</i> would do. */
@@ -113,6 +138,17 @@ public final class PluginEntry {
 	PluginInstallException.Kind failure;
 	/** what failed first, if it failed only because it needs that one */
 	PluginEntry failedWith;
+	/** for {@link PluginInstallException.Kind#NOT_SAVED} */
+	NotSaved notSaved;
+	/** for {@link State#NOT_CHANGED} */
+	WaitingChange.Failure notChanged;
+	/** the plug-in that is to blame for {@link WaitingChange.Failure#NEEDS_ANOTHER}; null if nobody knows */
+	PluginEntry other;
+	Blame blame;
+	String otherVersion;
+	/** the newest copy, if an older one is in use */
+	PluginCopy unused;
+	PluginEntry replacement;
 	final List<PluginEntry> takenBackWith = new ArrayList<PluginEntry>();
 	PluginCopy removable;
 	/** for {@link State#NO_WAY} */
@@ -229,6 +265,51 @@ public final class PluginEntry {
 	/** @return the plug-in that failed, if this one only needs it; null if it failed itself */
 	public PluginEntry getFailedWith() {
 		return failedWith;
+	}
+
+	/** @return why it couldn't be saved, for {@link PluginInstallException.Kind#NOT_SAVED} */
+	public NotSaved getNotSaved() {
+		return notSaved;
+	}
+
+	/** @return why the last start didn't make its change; null if it did, or if there was none */
+	public WaitingChange.Failure getNotChanged() {
+		return notChanged;
+	}
+
+	/** @return whether the change that wasn't made is a removal */
+	public boolean isNotRemoved() {
+		return state == State.NOT_CHANGED && coming == null;
+	}
+
+	/** @return the plug-in to blame for {@link WaitingChange.Failure#NEEDS_ANOTHER}; null if nobody knows */
+	public PluginEntry getOther() {
+		return other;
+	}
+
+	/** @return what {@link #getOther()} has to do with it; null if there is none */
+	public Blame getBlame() {
+		return blame;
+	}
+
+	/** @return the version of {@link #getOther()} that stops this one or that it needs; null for {@link Blame#TOGETHER} */
+	public String getOtherVersion() {
+		return otherVersion;
+	}
+
+	/** @return the UnBBayes that the version needs which waits; null if there is none */
+	public String getComingUnBBayes() {
+		return coming == null || coming.getUnBBayes().getFrom() == null ? null : PluginShelf.text(coming.getUnBBayes().getFrom());
+	}
+
+	/** @return the version of the newest copy, if an older one is in use; null if not */
+	public String getUnusedVersion() {
+		return unused == null ? null : unused.getVersion();
+	}
+
+	/** @return the plug-in that it became part of, if that can be installed; null otherwise */
+	public PluginEntry getReplacement() {
+		return replacement;
 	}
 
 	/** @return the others that <i>Undo</i> takes back too */

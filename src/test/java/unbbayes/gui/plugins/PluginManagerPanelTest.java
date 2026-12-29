@@ -358,8 +358,10 @@ public class PluginManagerPanelTest {
 	@Test
 	public void changesThatCantBeReadBlockEverything() throws Exception {
 		open(Locale.ENGLISH, false, Blocked.UNREADABLE);
-		assertEquals("The changes that waited can't be read. A plug-in may be missing.", box());
-		assertEquals(5, off(box()).size());
+		String why = "The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted. "
+				+ "A plug-in may be missing until then.";
+		assertEquals(why + " [Put them aside and restart]", box());
+		assertEquals(5, off(why).size());
 	}
 
 	@Test

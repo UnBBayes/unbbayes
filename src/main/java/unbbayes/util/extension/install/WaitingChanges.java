@@ -265,15 +265,16 @@ public final class WaitingChanges {
 	/**
 	 * Writes down what the next start has to do. A change whose files aren't ready yet is left out of the file, with those that need it. So
 	 * when UnBBayes is closed during a download, what is ready stays and works.
+	 * @return the changes whose own files aren't ready. If one isn't being downloaded either, say so: it won't be made
 	 * @throws IOException if it wasn't saved. The next start then does what was saved before
 	 */
-	public void save() throws IOException {
+	public List<WaitingChange> save() throws IOException {
 		synchronized (PluginInstaller.MOVES) {
-			saveAll();
+			return saveAll();
 		}
 	}
 
-	private void saveAll() throws IOException {
+	private List<WaitingChange> saveAll() throws IOException {
 		PluginInstaller.putBackWhatWasReady(arriving, disk);
 		Set<String> notReady = changes.values().stream()
 				.filter(each -> each.getRelease() != null && !Files.isRegularFile(getReady(arriving, each.getRelease()).resolve(PluginInstaller.NOTE)))
@@ -281,6 +282,7 @@ public final class WaitingChanges {
 		Set<String> without = set.getTakenBackWith(changes.values(), notReady);
 		write(disk, arriving, changes.values().stream().filter(each -> !without.contains(each.getKey())).collect(Collectors.toList()));
 		deleteUnused(arriving, changes.values());
+		return notReady.stream().map(changes::get).collect(Collectors.toList());
 	}
 
 	static Path getReady(Path arriving, PluginRelease release) {
