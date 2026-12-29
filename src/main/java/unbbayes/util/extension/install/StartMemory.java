@@ -74,7 +74,10 @@ public final class StartMemory {
 		return removed.contains(entry.getId() + " " + entry.getVersion());
 	}
 
-	/** @return whether the message has something to say that it didn't say before */
+	/**
+	 * @return whether the message has something to say that it didn't say before. That one of the things that it told is resolved isn't news
+	 *         (#4558)
+	 */
 	public boolean isNews(List<PluginEntry> named) {
 		return isNews(named, Collections.<String>emptyList());
 	}
@@ -86,7 +89,7 @@ public final class StartMemory {
 	public boolean isNews(List<PluginEntry> named, Collection<String> more) {
 		Set<String> now = keys(named);
 		now.addAll(more);
-		return !now.isEmpty() && !told.equals(now);
+		return !told.containsAll(now);
 	}
 
 	/** Remembers that the message has named these. */

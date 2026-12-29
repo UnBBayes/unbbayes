@@ -115,6 +115,7 @@ public class PluginManagerResources extends ListResourceBundle {
 		{"cardOldStays", "You can leave it here or remove it."},
 		{"cardNeedsUnBBayes", "It needs UnBBayes {0}, and this is {1}."},
 		{"cardMissing", "It needs {0}, which isn't installed."},
+		{"didntStart", "It didn't start. Remove it and install it again."},
 		{"cardUnusable", "It needs {0}, which can't be used either."},
 		{"updateUnfinished", "The update isn't finished."},
 		{"installationUnfinished", "The installation isn't finished."},

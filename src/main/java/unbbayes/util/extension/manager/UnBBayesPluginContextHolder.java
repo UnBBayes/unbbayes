@@ -390,10 +390,24 @@ public class UnBBayesPluginContextHolder {
 			failed.removeAll(findUnsatisfiedPlugins().keySet()); // already named, with what they need
 			for (String id : failed) {
 				String needed = findNeeded(getPluginManager().getRegistry().getPluginDescriptor(id), failed);
+				if (needed == null) {
+					notStarted.add(id);
+				}
 				reportPluginProblem((needed != null) ? needsUnusable(id, needed) : cannotBeUsed(id)
 						+ "it is installed but did not start. Check that its ZIP was unzipped completely and is for this version of UnBBayes.");
 			}
 		}
+	}
+
+	/** The plug-ins that are installed, have what they need and still didn't start. */
+	private final Set<String> notStarted = new java.util.TreeSet<String>();
+
+	/**
+	 * @return the ids of the plug-ins that {@link #activateConnectedPlugins()} couldn't start, for a reason of their own: not those that are only
+	 *         missing another plug-in. The plug-in manager says it in the user's language (#4558)
+	 */
+	public synchronized Set<String> getNotStarted() {
+		return new java.util.TreeSet<String>(notStarted);
 	}
 
 	/** How every problem starts: which plug-in, and what the user will notice. */

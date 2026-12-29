@@ -51,6 +51,8 @@ public final class PluginEntry {
 	public enum Problem {
 		/** It was made for an older major version of UnBBayes. */
 		MADE_FOR_OLDER,
+		/** It has what it needs, and the loader still couldn't start it: a ZIP unzipped in part, or a class that is missing. */
+		DIDNT_START,
 		/** It needs a newer UnBBayes: {@link #getProblemVersion()}. */
 		NEEDS_NEWER_UNBBAYES,
 		/** {@link #getProblemName()} isn't there. */

@@ -90,6 +90,17 @@ public class PluginShelfTest {
 		assertEquals("no version for UnBBayes 5 is known", Problem.MADE_FOR_OLDER, shelf.get("org.river").getProblem());
 	}
 
+	/** A plug-in that the loader couldn't start needs attention, and one that did start doesn't (#4558). */
+	@Test
+	public void aPluginThatDidNotStartNeedsAttention() throws Exception {
+		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
+		open("alone, 2.0.0");
+		assertNull(shelf.get("alone").getProblem());
+		shelf.run(() -> shelf.shelf.setNotStarted(Collections.singleton("alone")));
+		assertEquals(Problem.DIDNT_START, shelf.get("alone").getProblem());
+		assertTrue("it can be removed, which is what the sentence says to do", shelf.get("alone").isRemovable());
+	}
+
 	@Test
 	public void theTextsSayWhereItStands() throws Exception {
 		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
