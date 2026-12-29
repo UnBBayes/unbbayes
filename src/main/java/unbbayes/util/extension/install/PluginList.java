@@ -37,7 +37,7 @@ public final class PluginList {
 	/** Names and versions become names of folders. */
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]");
 	private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+)+([-.][A-Za-z0-9]+)*");
-	private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
+	static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
 
 	private final Map<String, List<PluginRelease>> plugins;
 	private final Map<String, PluginPage> pages;

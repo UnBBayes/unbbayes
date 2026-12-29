@@ -42,6 +42,7 @@ public final class PluginPage {
 
 	/** The form that this UnBBayes knows. */
 	private static final int FORMAT = 1;
+	private static final int MOST_SCREENSHOTS = 3;
 
 	/** Where the build puts the folders of <code>plugin-pages</code>. */
 	static final String FOLDER = "unbbayes/plugin-pages/";
@@ -49,12 +50,15 @@ public final class PluginPage {
 	private final Theme theme;
 	private final boolean supported;
 	private final JSONObject text;
+	/** where it is inside UnBBayes; null if it comes from the list */
+	private final String folder;
 
-	private PluginPage(JSONObject text) {
+	private PluginPage(JSONObject text, String folder) {
 		if (text.getInt("format") != FORMAT) {
 			throw new JSONException("format " + text.get("format"));
 		}
 		this.text = text;
+		this.folder = folder;
 		// one that a later UnBBayes brought in counts as the one that promises least
 		this.theme = theme(text.getString("theme"));
 		this.supported = "supported".equals(text.getString("status"));
@@ -74,8 +78,13 @@ public final class PluginPage {
 
 	/** @return null if this UnBBayes can't read it: then the texts that it came with are shown */
 	static PluginPage read(JSONObject text) {
+		return read(text, null);
+	}
+
+	/** @param folder where it is inside UnBBayes, with a slash at its end; null if it comes from the list */
+	static PluginPage read(JSONObject text, String folder) {
 		try {
-			return new PluginPage(text);
+			return new PluginPage(text, folder);
 		} catch (JSONException e) {
 			Debug.println(PluginPage.class, "Can't read the texts of a plug-in: " + e.getMessage());
 			return null;
@@ -93,7 +102,7 @@ public final class PluginPage {
 		try {
 			for (String name : names(folder)) {
 				try (InputStream in = loader.getResourceAsStream(FOLDER + name + "/page.json")) {
-					PluginPage page = in == null ? null : read(new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+					PluginPage page = in == null ? null : read(new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8)), FOLDER + name + "/");
 					if (page != null) {
 						all.put(name, page);
 					}
@@ -207,6 +216,19 @@ public final class PluginPage {
 			boolean isOver = version != null && !last.isEmpty() && Version.parse(version).compareTo(Version.parse(last)) > 0;
 			if (!sentence.isEmpty() && !isOver) {
 				all.add(sentence);
+			}
+		}
+		return all;
+	}
+
+	/** @return up to three, in their order; without those that this UnBBayes can't show */
+	public List<PluginScreenshot> getScreenshots(Locale language) {
+		List<PluginScreenshot> all = new ArrayList<PluginScreenshot>();
+		JSONArray from = text.optJSONArray("screenshots");
+		for (int i = 0; from != null && i < Math.min(from.length(), MOST_SCREENSHOTS); i++) {
+			PluginScreenshot each = PluginScreenshot.read(from.opt(i), folder, language);
+			if (each != null) {
+				all.add(each);
 			}
 		}
 		return all;

@@ -19,7 +19,7 @@ import unbbayes.util.extension.install.PluginInstallException.Kind;
  * Asks the internet for the list of plug-ins and for their files.
  * <p>
  * <b>The addresses are fixed,</b> and no setting changes them: the list is at {@value #LIST}, and a file comes only from the releases at
- * {@value #RELEASES}. The list can't change that either: another address in it is refused before anything is asked for there. GitHub
+ * {@value #RELEASES}. A screenshot is at {@value #PICTURES}, under its SHA-256. The list can't change that either: another address in it is refused before anything is asked for there. GitHub
  * sends a download on to a server of its own. That is followed, as long as it stays encrypted, and the SHA-256 is still compared.
  * <p>
  * Nothing about the user or the installed plug-ins is sent.
@@ -30,6 +30,7 @@ public final class PluginDownload {
 
 	static final String LIST = "https://unbbayes.org/unbbayes/plugins.json";
 	static final String RELEASES = "https://github.com/UnBBayes/unbbayes/releases/download/";
+	static final String PICTURES = "https://unbbayes.org/unbbayes/plugin-pages/";
 
 	/** The tag of the release, which can have a slash, and the name of the ZIP. No part begins with a dot, and nothing is encoded. */
 	private static final Pattern FILE = Pattern.compile("([A-Za-z0-9][A-Za-z0-9._+-]*/)+[A-Za-z0-9][A-Za-z0-9._+-]*\\.zip");
@@ -40,15 +41,21 @@ public final class PluginDownload {
 
 	private final String list;
 	private final String releases;
+	private final String pictures;
 
 	public PluginDownload() {
-		this(LIST, RELEASES);
+		this(LIST, RELEASES, PICTURES);
 	}
 
 	/** For tests with a server on this computer. It isn't public, so nothing else can choose another address. */
 	PluginDownload(String list, String releases) {
+		this(list, releases, releases + "pictures/");
+	}
+
+	private PluginDownload(String list, String releases, String pictures) {
 		this.list = list;
 		this.releases = releases;
+		this.pictures = pictures;
 	}
 
 	/** Hears how far a download is, and can stop it. */
@@ -138,6 +145,28 @@ public final class PluginDownload {
 		if (!found.equals(release.getSha256())) {
 			throw new PluginInstallException(Kind.WRONG_FILE, release + ": the SHA-256 is " + found + ", and the published one is "
 					+ release.getSha256());
+		}
+	}
+
+	/**
+	 * @return the file at its address, not yet compared with the list
+	 * @throws PluginInstallException {@link Kind#OFFLINE}, {@link Kind#DOWNLOAD_STOPPED}, or {@link Kind#WRONG_FILE} as soon as it is longer
+	 *             than the list says
+	 */
+	byte[] getPicture(PluginScreenshot wanted) throws PluginInstallException {
+		HttpURLConnection connection = open(pictures + wanted.getSha256() + ".png", Kind.DOWNLOAD_STOPPED);
+		try (InputStream in = connection.getInputStream()) {
+			byte[] all = in.readNBytes(wanted.getSize() + 1);
+			if (all.length > wanted.getSize()) {
+				throw new PluginInstallException(Kind.WRONG_FILE, wanted + " has more than " + wanted.getSize() + " bytes");
+			}
+			return all;
+		} catch (PluginInstallException e) {
+			throw e;
+		} catch (IOException e) {
+			throw new PluginInstallException(Kind.DOWNLOAD_STOPPED, wanted + " stopped: " + e, e);
+		} finally {
+			connection.disconnect();
 		}
 	}
 
