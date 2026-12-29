@@ -211,6 +211,31 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 		}
 
 		// choose the data file
+		File dataFile = chooseTrainingData(fileHistoryController);
+		if (dataFile == null) {
+			return null;
+		}
+
+		// read the training data and perform parameter learning
+		Debug.println(getClass(), "Reading data file: " + dataFile);
+		try (InputStream stream = new BufferedInputStream(new FileInputStream(dataFile))) {
+			learning.setNet(graph);
+			learning.setData(stream);
+			learning.run();
+		}
+		showWarnings(learning);
+
+		return learning.getNet();
+	}
+
+	/**
+	 * Asks for the CSV file with the training data.
+	 *
+	 * @param fileHistoryController : remembers the folder of the file chooser
+	 * @return the chosen file, or null if the user cancelled
+	 */
+	protected File chooseTrainingData(FileHistoryController fileHistoryController) {
+		// choose the data file
 		Debug.println(getClass(), "Choosing the training data file.");
 		File dataFile = null;
 		String[] nets = new String[] { "csv" };
@@ -231,19 +256,9 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 		} else {
 			// user has cancelled
 			Debug.println(getClass(), "User has cancelled operation to choose the training data.");
-			return null;
 		}
 
-		// read the training data and perform parameter learning
-		Debug.println(getClass(), "Reading data file: " + dataFile);
-		try (InputStream stream = new BufferedInputStream(new FileInputStream(dataFile))) {
-			learning.setNet(graph);
-			learning.setData(stream);
-			learning.run();
-		}
-		showWarnings(learning);
-
-		return learning.getNet();
+		return dataFile;
 	}
 
 	/**
