@@ -343,6 +343,7 @@ Os nós de que um resultado trata ficam destacados no canvas.
 Esta parte trata dos servidores em que é possível entrar em uma conta: a barra superior tem o botão **Entrar** na ponta direita. O caminho passo a passo está no
 [passo 11 do tutorial](tutorial-web.md#11-entre-na-sua-conta-e-compartilhe-a-rede). Um servidor que você mesmo roda só tem contas se você
 [ligar o login](web-hosting.md#login-no-seu-próprio-servidor).
+Em web.unbbayes.org, é preciso ter pelo menos 17 anos para criar uma conta.
 
 ### Usar como visitante
 
