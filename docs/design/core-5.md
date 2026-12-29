@@ -145,7 +145,7 @@ is one step, so one undo brings all of it back.
 
 **The small picture** is the network itself: every node where its file puts it, in the shape and colour of its kind, and the arcs as thin lines without arrowheads.
 
-- It fills the card's width, is 185 px high at any size of text, and has the canvas' colour behind it. The network is stretched to fill it, with a margin, so no node is cut.
+- It fills the card's width, is 185 px high at 100%, and larger with the rest of the page, and has the canvas' colour behind it. The network is stretched to fill it, with a margin, so no node is cut.
 - The more nodes, the smaller they are: 18 px wide up to 20 nodes, 10 px up to 60, and 6 px above that.
 - The places are those written in the file, not those after opening it. Some nodes of *Car buyer* have a coordinate of 0. UnBBayes moves such nodes when it opens the file, and then two of them stand almost on each other.
 - It has no names and no tooltip, and nothing in it can be clicked: the whole card is one button, as without it. A screen reader reads the card's name, sentence and number of nodes, and not the picture.
