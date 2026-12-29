@@ -24,6 +24,8 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1264,6 +1266,51 @@ public class NetworkBeliefsTest {
 		press(KeyEvent.VK_ENTER, 0);
 		assertEquals(Collections.singleton(node("A")), observed().keySet());
 		assertEquals("without the uncertain evidence", 0.1450, belief("X", 0), 0.0005);
+	}
+
+	private void somebodyElsePropagates(String node, float... numbers) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			node(node).addLikeliHood(numbers);
+			window.getController().getSENController().propagate();
+		});
+		EdtTestSupport.settle();
+	}
+
+	/** Beliefs took it for evidence that somebody had taken back. */
+	@Test
+	public void uncertainEvidenceThatAnotherReplacedStaysObserved() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		somebodyElsePropagates("X", 0.8f, 0.2f);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		somebodyElsePropagates("X", 0.3f, 0.7f);
+		click("S", 0);
+		somebodyElsePropagates("B", 0.6f, 0.4f);
+		Map<TreeVariable, Observation> all = new HashMap<TreeVariable, Observation>();
+		all.put(node("X"), Observation.uncertain(0.3f, 0.7f));
+		all.put(node("S"), Observation.is(0));
+		all.put(node("B"), Observation.uncertain(0.6f, 0.4f));
+		assertEquals(all, observed());
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
+		EdtTestSupport.settle();
+		assertEquals(all, beliefs().getUpdates().getCounted());
+		assertEquals(all, beliefs().getUpdates().getHeld());
+	}
+
+	@Test
+	public void undoPutsReplacedUncertainEvidenceIntoTheNetworkAgain() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		somebodyElsePropagates("X", 0.8f, 0.2f);
+		int nodes = window.getSingleEntityNetwork().getNodeCount();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		somebodyElsePropagates("X", 0.3f, 0.7f);
+		assertEquals(nodes - 1, window.getSingleEntityNetwork().getNodeCount());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.settle();
+		assertEquals(Collections.singletonMap(node("X"), Observation.uncertain(0.8f, 0.2f)), observed());
+		assertFalse(beliefs().getUpdates().isOutOfDate());
+		assertEquals("a copy has the evidence", nodes, window.getSingleEntityNetwork().getNodeCount());
 	}
 
 	// ---- pictures

@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -180,7 +182,8 @@ public class BeliefUpdates {
 
 	/**
 	 * @return what the network holds, if nobody else entered anything: the observations that the beliefs count, without a state that the user has
-	 *         taken back or replaced since the last update. So when somebody enters that state again, it can be told from the old one
+	 *         taken back or replaced since the last update. So when somebody enters that state again, it can be told from the old one.
+	 *         Uncertain evidence is here only while the network has its added node
 	 */
 	public Map<TreeVariable, Observation> getHeld() {
 		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(held));
@@ -198,19 +201,28 @@ public class BeliefUpdates {
 			return false;
 		}
 		boolean found = false;
-		held = new LinkedHashMap<TreeVariable, Observation>(counted);
-		held.entrySet().removeIf(each -> each.getValue().getLikelihood() == null && !each.getValue().equals(wanted.get(each.getKey())));
+		Set<TreeVariable> uncertain = new HashSet<TreeVariable>();
+		held.forEach((node, observation) -> {
+			if (observation.getLikelihood() != null) {
+				uncertain.add(node);
+			}
+		});
 		IInferenceAlgorithm now = algorithm.get();
 		for (INode each : new ArrayList<INode>(EnteredEvidence.addedNodes(network))) {
 			INode about = each.getParentNodes().get(0);
 			Observation observation = counted.get(about);
 			if (observation == null || !observation.hasProportionsOf(EnteredEvidence.numbersOf(each, now))) {
 				now.evidenceRemoved(about); // the next update enters everything again
-				held.remove(about);
 				found = true;
 			}
 		}
 		Collection<INode> added = EnteredEvidence.addedNodes(network); // the uncertain evidence that is counted
+		Set<INode> still = new HashSet<INode>();
+		added.forEach(each -> still.add(each.getParentNodes().get(0)));
+		found |= !still.containsAll(uncertain); // somebody took it out
+		held = new LinkedHashMap<TreeVariable, Observation>(counted);
+		held.entrySet().removeIf(each -> each.getValue().getLikelihood() == null ? !each.getValue().equals(wanted.get(each.getKey()))
+				: !still.contains(each.getKey()));
 		for (Node each : network.getNodesCopy()) {
 			if (!(each instanceof TreeVariable) || added.contains(each)) {
 				continue;
@@ -310,16 +322,24 @@ public class BeliefUpdates {
 	}
 
 	private void changed() {
-		if (isAtOnce() && isOutOfDate()) {
+		if (isAtOnce() && isOutOfDate() || isMissing()) {
 			update();
 		} else {
 			window.beliefsChanged();
 		}
 	}
 
+	/**
+	 * @return whether the beliefs count exactly what is observed, but the network has lost some of it: the user went back to uncertain
+	 *         evidence that somebody else had replaced. Only an update puts it in again, and a copy of the network would be without it
+	 */
+	private boolean isMissing() {
+		return !isOutOfDate() && !held.equals(counted);
+	}
+
 	/** Brings the beliefs up to date with the observations. Does nothing if they are, or while an update runs. */
 	public void update() {
-		if (isRunning() || !isOutOfDate()) {
+		if (isRunning() || !isOutOfDate() && !isMissing()) {
 			return;
 		}
 		final IInferenceAlgorithm now = algorithm.get();
@@ -366,6 +386,8 @@ public class BeliefUpdates {
 			held = new LinkedHashMap<TreeVariable, Observation>(counted);
 			wanted = new LinkedHashMap<TreeVariable, Observation>(counted);
 			beliefs = result.beliefs;
+		} else {
+			enterCountedAgain(); // the network may hold a part of what was tried
 		}
 		if (closed) {
 			closed = false;
