@@ -6,7 +6,7 @@ import { Icon } from '../shell/Icon';
 import { useAccount } from './AccountProvider';
 
 export function DeletedStrip({ messages }: { messages: Messages }) {
-  const { accountDeleted, closeAccountDeleted } = useAccount();
+  const { accountDeleted, accountGave, closeAccountDeleted } = useAccount();
   const words = messages.account;
   // the region is always there, so that a screen reader reads its text when it comes
   return (
@@ -15,7 +15,7 @@ export function DeletedStrip({ messages }: { messages: Messages }) {
         <div className="guest-banner account-deleted">
           <Icon name="check" />
           <p>
-            <strong>{words.accountDeleted}</strong> {words.accountDeletedMore}
+            <strong>{words.accountDeleted}</strong> {accountGave > 0 ? words.accountGave(accountGave) : words.accountDeletedMore}
           </p>
           <button type="button" className="ub-icon-button" aria-label={words.close} onClick={closeAccountDeleted}>
             <span aria-hidden="true">✕</span>

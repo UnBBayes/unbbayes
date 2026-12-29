@@ -5,6 +5,7 @@ import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.TableKeys;
 import java.awt.KeyEventDispatcher;
 import unbbayes.gui.table.CptTableListener;
+import javax.swing.UIManager;
 import javax.swing.BoxLayout;
 import javax.swing.Box;
 import java.awt.event.HierarchyEvent;
@@ -525,7 +526,10 @@ class ModelTableDock extends JPanel {
 		if (height <= 0) {
 			return;
 		}
-		int wanted = chosen >= 0 ? chosen : Math.min(height / 2, place.getPreferredSize().height);
+		Dimension all = place.getPreferredSize();
+		// a table that is wider than its place gets a scrollbar along the bottom, which must not hide a row (#2986)
+		int bar = all.width > split.getWidth() ? UIManager.getInt("ScrollBar.width") : 0;
+		int wanted = chosen >= 0 ? chosen : Math.min(height / 2, all.height + bar);
 		wanted = Math.max(place.getMinimumSize().height, Math.min(wanted, height - split.getDividerSize()));
 		split.setDividerLocation(height - split.getDividerSize() - wanted);
 		given = wanted;

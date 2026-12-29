@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -41,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -53,6 +55,7 @@ import unbbayes.actions.ActionException;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
 import unbbayes.web.access.LinkGrants.Grant;
+import unbbayes.web.access.GivenNetworks;
 import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
@@ -106,6 +109,7 @@ public class NetworkController {
 	private final GuestCookies guests;
 	/** Null with sign-in off. */
 	private final NetworkMembers members;
+	private final GivenNetworks given;
 	private final long timeoutSeconds;
 
 	/**
@@ -127,12 +131,14 @@ public class NetworkController {
 
 	public NetworkController(NetworkService networks, Authorizer authorizer, GuestCookies guests,
 			ObjectProvider<NetworkMembers> members,
+			ObjectProvider<GivenNetworks> given,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
 			ObjectProvider<BuildProperties> build, EditRates rates, ReadRates reads) {
 		this.rates = rates;
 		this.reads = reads;
 		this.networks = networks;
 		this.authorizer = authorizer;
+		this.given = given.getIfAvailable();
 		this.guests = guests;
 		this.members = members.getIfAvailable();
 		this.timeoutSeconds = timeoutSeconds;
@@ -319,6 +325,24 @@ public class NetworkController {
 				.header("Vary", "Cookie", "Authorization").body(ret);
 	}
 
+	/**
+	 * The owner of a network that was handed over to them has seen that it is theirs (#3825). Only the owner, in the browser.
+	 */
+	@Hidden
+	@DeleteMapping("/{id}/given")
+	ResponseEntity<Void> seen(@PathVariable String id, HttpServletRequest http) {
+		Caller caller = caller(http);
+		try {
+			authorizer.requireSwitcher(caller, id, http.getHeader(OWNER_TOKEN));
+		} catch (RuntimeException e) {
+			throw translate(e);
+		}
+		if (given != null) {
+			given.seen(id, UUID.fromString(caller.principalId()));
+		}
+		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+	}
+
 	/** Whose networks this caller's own are; empty for a caller who has none. */
 	private static Optional<Ownership> ownerOf(Caller caller) {
 		return switch (caller.kind()) {
@@ -340,6 +364,8 @@ public class NetworkController {
 						ret.add(NetworkService.joined(network, grant.role().wire(), grant.by().displayName(), grant.by().providers()));
 					});
 		}
+		Set<String> marked = given == null || SHARED.equals(scope) ? Set.of() : given.of(user);
+		ret.replaceAll(network -> marked.contains(network.id()) ? NetworkService.given(network) : network);
 		ret.sort(Comparator.comparing(NetworkService.Listed::lastChange).reversed().thenComparing(NetworkService.Listed::id));
 		return ret.subList(0, Math.min(limit, ret.size()));
 	}

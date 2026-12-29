@@ -1,0 +1,268 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.KeyEvent;
+import java.io.File;
+
+import javax.swing.JLabel;
+import javax.swing.JTextField;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.draw.UShape;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/** The panel of the selected node in the window of Core 5.0 (#2986). */
+public class NodePanelTest {
+
+	private String style;
+	private UnBBayesFrame frame;
+	private NetworkWindow window;
+	private ProbabilisticNetwork net;
+
+	@Before
+	public void open() throws Throwable {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		style = System.setProperty(WindowStyle.PROPERTY, "new");
+		EdtTestSupport.runOnEdt(() -> {
+			frame = new unbbayes.controller.MainController().getScreen();
+			net = (ProbabilisticNetwork) new NetIO().load(new File(getClass().getResource("/testCases/asia.net").toURI()));
+			window = new NetworkWindow(net);
+			frame.addWindow(window);
+			frame.setSize(1300, 800);
+			frame.setVisible(true);
+			window.setVisible(true);
+			frame.validate();
+		});
+		settle();
+	}
+
+	@After
+	public void close() throws Throwable {
+		if (frame != null) {
+			EdtTestSupport.runOnEdt(() -> frame.dispose());
+		}
+		if (style == null) {
+			System.clearProperty(WindowStyle.PROPERTY);
+		} else {
+			System.setProperty(WindowStyle.PROPERTY, style);
+		}
+	}
+
+	@Test
+	public void thePanelSaysWhatTheSelectedNodeIsOrElseTheNetwork() throws Throwable {
+		Node node = net.getNodes().get(net.getNodes().size() - 1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("open from the start", columns().isPanelOpen());
+			assertEquals("Network", columns().getNodePanel().getTitle());
+			assertEquals("8 nodes \u00b7 8 arcs", ((JLabel) find(columns().getNodePanel(), "networkSize")).getText());
+		});
+		select(node);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("Chance node", columns().getNodePanel().getTitle());
+			assertEquals(node.getDescription(), field("nodeName").getText());
+			assertEquals(node.getName(), field("nodeShortName").getText());
+		});
+		select();
+		EdtTestSupport.runOnEdt(() -> assertEquals("Network", columns().getNodePanel().getTitle()));
+	}
+
+	@Test
+	public void theNameAndTheShortNameAreChangedHereEachAsOneStep() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String full = node.getDescription(), name = node.getName();
+		select(node);
+		type("nodeName", "Went to Asia last year?");
+		assertEquals("Went to Asia last year?", node.getDescription());
+		assertEquals("the short name stays", name, node.getName());
+		type("nodeShortName", "Travel");
+		assertEquals("Travel", node.getName());
+		EdtTestSupport.runOnEdt(() -> assertTrue("the fields above the canvas follow",
+				window.getNetWindowEdition().getTxtName().getText().equals("Travel")));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(name, node.getName());
+		EdtTestSupport.runOnEdt(() -> assertEquals(name, field("nodeShortName").getText()));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(full, node.getDescription());
+		assertFalse(window.getGraphPane().canUndo());
+	}
+
+	@Test
+	public void aShortNameThatCannotBeSaysWhyAndChangesNothing() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String name = node.getName();
+		select(node);
+		for (String wrong : new String[] {net.getNodes().get(1).getName(), "two words", ""}) {
+			type("nodeShortName", wrong);
+			assertEquals(name, node.getName());
+			EdtTestSupport.runOnEdt(() -> assertTrue(wrong, find(columns().getNodePanel(), "nodeShortNameError").isVisible()));
+		}
+		assertFalse(window.getGraphPane().canUndo());
+		EdtTestSupport.runOnEdt(() -> {
+			JTextField text = field("nodeShortName");
+			text.getActionMap().get(text.getInputMap().get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)))
+					.actionPerformed(null);
+			assertEquals(name, text.getText());
+			assertNull(find(columns().getNodePanel(), "nodeShortNameError").isVisible() ? "shown" : null);
+		});
+	}
+
+	/** Leaving the field, as a click elsewhere does: the old name comes back and the reason stays until the user types. */
+	@Test
+	public void aRefusedShortNameLeftBehindShowsTheOldOneAndWhy() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String name = node.getName();
+		select(node);
+		EdtTestSupport.runOnEdt(() -> {
+			JTextField text = field("nodeShortName");
+			text.setText("");
+			for (java.awt.event.FocusListener each : text.getFocusListeners()) {
+				each.focusLost(new java.awt.event.FocusEvent(text, java.awt.event.FocusEvent.FOCUS_LOST));
+			}
+			assertEquals(name, text.getText());
+			assertTrue(find(columns().getNodePanel(), "nodeShortNameError").isVisible());
+			assertEquals("A node needs a short name.", text.getAccessibleContext().getAccessibleDescription());
+			text.setText(name + "2");
+			assertFalse(find(columns().getNodePanel(), "nodeShortNameError").isVisible());
+			assertNull(text.getAccessibleContext().getAccessibleDescription());
+		});
+	}
+
+	/** Ctrl+S doesn't leave the field, so Save takes what is typed there, and says why when it can't. */
+	@Test
+	public void saveTakesWhatIsTypedInThePanel() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		EdtTestSupport.runOnEdt(() -> {
+			field("nodeName").setText("Been to Asia?");
+			window.applyTypedText();
+			assertEquals("Been to Asia?", node.getDescription());
+			assertNull(window.getRefusedName());
+			field("nodeShortName").setText("a b");
+			window.applyTypedText();
+			assertEquals("Use only letters from A to Z, numbers and _.", window.getRefusedName());
+			assertEquals("the typed text stays to be corrected", "a b", field("nodeShortName").getText());
+		});
+	}
+
+	/** A field shows a line break as a space; selecting and leaving such a node changes nothing. */
+	@Test
+	public void aNameWithALineBreakIsNotRewrittenByLookingAtIt() throws Throwable {
+		Node node = net.getNodes().get(0);
+		node.setDescription("Visit to\nAsia?");
+		select(node);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("Visit to Asia?", field("nodeName").getText());
+			window.applyTypedText();
+		});
+		select(net.getNodes().get(1));
+		assertEquals("Visit to\nAsia?", node.getDescription());
+	}
+
+	/** A new node named with one word takes it as both names, in one step. */
+	@Test
+	public void aNewNodeNamedWithOneWordTakesItAsBothNames() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetworkController().insertChanceNode(300, 300);
+			window.getGraphPane().update();
+		});
+		Node node = net.getNodes().get(net.getNodes().size() - 1);
+		String added = node.getName();
+		String addedFull = node.getDescription();
+		select(node);
+		type("nodeName", "Rain");
+		assertEquals("Rain", node.getName());
+		assertEquals("Rain", node.getDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("one step", added, node.getName());
+		assertEquals(addedFull, node.getDescription());
+	}
+
+	@Test
+	public void aNameTypedAndLeftForAnotherNodeGoesToItsOwnNode() throws Throwable {
+		Node first = net.getNodes().get(0), second = net.getNodes().get(1);
+		String untouched = second.getDescription();
+		select(first);
+		EdtTestSupport.runOnEdt(() -> field("nodeName").setText("Left without Enter"));
+		select(second);
+		assertEquals("Left without Enter", first.getDescription());
+		assertEquals(untouched, second.getDescription());
+		EdtTestSupport.runOnEdt(() -> assertEquals(untouched, field("nodeName").getText()));
+	}
+
+	@Test
+	public void thePanelThatWasClosedStaysClosedUntilAnotherNodeIsSelected() throws Throwable {
+		select(net.getNodes().get(0));
+		EdtTestSupport.runOnEdt(() -> {
+			columns().getNodePanel().getCloseButton().doClick();
+			window.getGraphPane().update();
+		});
+		settle();
+		assertFalse(columns().isPanelOpen());
+		select(net.getNodes().get(1));
+		assertTrue(columns().isPanelOpen());
+	}
+
+	private ModelColumns columns() {
+		return window.getNetWindowEdition().getModelColumns();
+	}
+
+	private void select(Node... nodes) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			GraphPane pane = window.getGraphPane();
+			pane.setShapeStateAll(UShape.STATE_NONE, null);
+			for (Node node : nodes) {
+				pane.showNode(node);
+			}
+			if (nodes.length == 0) { // as a click beside the nodes does
+				pane.onSelectionChanged();
+			}
+		});
+		settle();
+	}
+
+	private void type(String field, String text) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			field(field).setText(text);
+			field(field).postActionEvent();
+		});
+		settle();
+	}
+
+	private JTextField field(String name) {
+		return (JTextField) find(columns().getNodePanel(), name);
+	}
+
+	private static Component find(Container in, String name) {
+		for (Component each : in.getComponents()) {
+			if (name.equals(each.getName())) {
+				return each;
+			}
+			Component found = each instanceof Container ? find((Container) each, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	private static void settle() throws Throwable {
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+	}
+}

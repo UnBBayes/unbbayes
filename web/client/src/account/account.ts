@@ -47,6 +47,8 @@ export class AccountError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** The network concerned, where one of several is (#3825). */
+    readonly network?: string,
   ) {
     super(`${status} ${code}`);
     this.name = 'AccountError';
@@ -67,8 +69,8 @@ export async function call(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
-    const refusal = (await response.json().catch(() => null)) as { code?: unknown } | null;
-    throw new AccountError(response.status, typeof refusal?.code === 'string' ? refusal.code : '');
+    const refusal = (await response.json().catch(() => null)) as { code?: unknown; network?: unknown } | null;
+    throw new AccountError(response.status, typeof refusal?.code === 'string' ? refusal.code : '', typeof refusal?.network === 'string' ? refusal.network : undefined);
   }
   return response;
 }
@@ -98,6 +100,28 @@ export interface Deletion {
   networks: number;
   shared: (string | null)[];
   deletedBefore: boolean;
+  /** The networks that others can open, each with who could take it over (#3825). */
+  handOver?: SharedNetwork[];
+}
+
+export interface SharedNetwork {
+  id: string;
+  name: string | null;
+  /** Whoever may edit it; with nobody it can only be deleted. */
+  editors: Editor[];
+}
+
+export interface Editor {
+  id: string;
+  name: string;
+  providers: string[];
+  joined: string;
+}
+
+/** What happens to the shared networks: who gets one, by its id, and which are deleted although somebody can edit them. */
+export interface Choices {
+  handOver: Record<string, string>;
+  delete: string[];
 }
 
 /** *Download my data* (#3825): a ZIP with what the server keeps about the account and each of its networks. */
@@ -110,8 +134,8 @@ export async function fetchDeletion(fetcher: typeof fetch): Promise<Deletion> {
 }
 
 /** Deletes the account for good and signs it out everywhere. The server asks for a recent sign-in. */
-export async function deleteAccount(fetcher: typeof fetch): Promise<void> {
-  await call(fetcher, 'DELETE', '/api/account');
+export async function deleteAccount(fetcher: typeof fetch, choices?: Choices): Promise<void> {
+  await call(fetcher, 'DELETE', '/api/account', choices);
 }
 
 /** The linked providers that still open the account: one the server no longer has does not (the server's own rule). */
