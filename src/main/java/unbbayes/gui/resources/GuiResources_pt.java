@@ -371,6 +371,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"toolUtility","Utilidade"},
         {"toolMoreNodes","Mais nós"},
         {"toolArc","Arco"},
+        {"toolNodeHint","Clique na área da rede para adicionar um nó. Clique duas vezes aqui para adicionar vários."},
+        {"toolArcHint","Arraste de uma causa até seu efeito. Clique duas vezes aqui para desenhar vários arcos."},
         {"firstNodeHeading","Adicione o primeiro nó"},
         {"firstNodeText","Um nó é algo que você quer saber, como <b>Chuva?</b> Escolha <b>Probabilidade</b> acima e clique aqui. Ele começa com os estados sim e não."},
         {"firstNodeThen","Depois desenhe um arco da causa para o efeito."},

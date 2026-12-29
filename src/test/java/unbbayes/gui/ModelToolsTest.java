@@ -178,8 +178,106 @@ public class ModelToolsTest {
 	}
 
 	private void enter(Component to) {
-		to.dispatchEvent(new java.awt.event.KeyEvent(to, java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
-				java.awt.event.KeyEvent.VK_ENTER, '\n'));
+		key(to, java.awt.event.KeyEvent.VK_ENTER, '\n');
+	}
+
+	private void key(Component to, int code, char letter) {
+		for (int id : new int[] {java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_RELEASED}) {
+			to.dispatchEvent(new java.awt.event.KeyEvent(to, id, System.currentTimeMillis(), 0, code, letter));
+		}
+	}
+
+	private void space(GraphAction action) {
+		key(tool(action), java.awt.event.KeyEvent.VK_SPACE, ' ');
+	}
+
+	/** Design review of #4460: as a double-click. */
+	@Test
+	public void spaceOnTheChosenToolKeepsIt() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		EdtTestSupport.runOnEdt(() -> {
+			space(GraphAction.CREATE_PROBABILISTIC_NODE);
+			assertEquals(GraphAction.CREATE_PROBABILISTIC_NODE, window.getGraphPane().getAction());
+			click(window.getGraphPane(), 100, 100);
+		});
+		check(GraphAction.NONE, 1);
+		EdtTestSupport.runOnEdt(() -> {
+			space(GraphAction.CREATE_DECISION_NODE);
+			space(GraphAction.CREATE_DECISION_NODE);
+			click(window.getGraphPane(), 250, 100);
+		});
+		check(GraphAction.CREATE_DECISION_NODE, 2);
+		EdtTestSupport.runOnEdt(() -> {
+			space(GraphAction.CREATE_UTILITY_NODE); // another tool isn't kept
+			click(window.getGraphPane(), 400, 100);
+		});
+		check(GraphAction.NONE, 3);
+	}
+
+	/** Design review of #4460. */
+	@Test
+	public void escapePutsAToolDown() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		for (GraphAction action : new GraphAction[] {GraphAction.CREATE_PROBABILISTIC_NODE, GraphAction.CREATE_EDGE}) {
+			for (int clicks = 1; clicks <= 2; clicks++) { // chosen, and kept
+				for (boolean onTheCanvas : new boolean[] {true, false}) {
+					int times = clicks;
+					EdtTestSupport.runOnEdt(() -> press(action, times));
+					check(action, 0);
+					EdtTestSupport.runOnEdt(() -> key(onTheCanvas ? window.getGraphPane() : tool(action),
+							java.awt.event.KeyEvent.VK_ESCAPE, (char) 27));
+					check(GraphAction.NONE, 0);
+				}
+			}
+		}
+	}
+
+	/** Without this, the rest of the drag would move the node. */
+	@Test
+	public void escapeWaitsWhileAnArcIsDrawn() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		for (int i = 0; i < 2; i++) {
+			int x = 100 + 250 * i;
+			EdtTestSupport.runOnEdt(() -> {
+				press(GraphAction.CREATE_PROBABILISTIC_NODE, 1);
+				click(window.getGraphPane(), x, 150);
+			});
+			check(GraphAction.NONE, i + 1);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			press(GraphAction.CREATE_EDGE, 1);
+			unbbayes.draw.UShape from = window.getGraphPane().getNodeUShape(window.getSingleEntityNetwork().getNodeAt(0));
+			java.awt.geom.Point2D before = window.getSingleEntityNetwork().getNodeAt(0).getPosition();
+			double x = before.getX();
+			mouse(from, MouseEvent.MOUSE_PRESSED, 0);
+			mouse(from, MouseEvent.MOUSE_DRAGGED, 120);
+			key(window.getGraphPane(), java.awt.event.KeyEvent.VK_ESCAPE, (char) 27);
+			assertEquals(GraphAction.CREATE_EDGE, window.getGraphPane().getAction());
+			mouse(from, MouseEvent.MOUSE_DRAGGED, 250);
+			mouse(from, MouseEvent.MOUSE_RELEASED, 250);
+			assertEquals("the node didn't move", x, window.getSingleEntityNetwork().getNodeAt(0).getPosition().getX(), 0);
+			assertEquals(1, window.getSingleEntityNetwork().getEdges().size());
+		});
+		check(GraphAction.NONE, 2);
+	}
+
+	private void mouse(Component to, int id, int right) {
+		to.dispatchEvent(new MouseEvent(to, id, System.currentTimeMillis(),
+				id == MouseEvent.MOUSE_RELEASED ? 0 : java.awt.event.InputEvent.BUTTON1_DOWN_MASK, to.getWidth() / 2 + right,
+				to.getHeight() / 2, 1, false, MouseEvent.BUTTON1));
+	}
+
+	@Test
+	public void theTooltipsSayThatAToolCanBeKept() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		EdtTestSupport.runOnEdt(() -> {
+			String several = isPortuguese() ? "Clique duas vezes aqui" : "Double-click here";
+			for (GraphAction action : new GraphAction[] {GraphAction.CREATE_PROBABILISTIC_NODE, GraphAction.CREATE_DECISION_NODE,
+					GraphAction.CREATE_UTILITY_NODE, GraphAction.CREATE_EDGE}) {
+				assertTrue(action.name(), tool(action).getToolTipText().contains(several));
+			}
+			assertEquals(null, tool(GraphAction.NONE).getToolTipText());
+		});
 	}
 
 	/** Design review of #4395. */
@@ -197,22 +295,43 @@ public class ModelToolsTest {
 				press(GraphAction.CREATE_DECISION_NODE, 1);
 				java.awt.Rectangle seen = window.getGraphPane().getVisibleRect();
 				enter(window.getGraphPane());
-				java.awt.geom.Point2D at = window.getSingleEntityNetwork().getNodeAt(before).getPosition();
-				assertEquals("at zoom " + zoom, seen.getCenterX() / zoom, at.getX(), 1);
-				assertEquals("at zoom " + zoom, seen.getCenterY() / zoom, at.getY(), 1);
+				isAround(window.getSingleEntityNetwork().getNodeAt(before), seen.getCenterX() / zoom, seen.getCenterY() / zoom);
 			});
 			check(GraphAction.NONE, i + 1);
 		}
 		EdtTestSupport.runOnEdt(() -> {
 			press(GraphAction.CREATE_UTILITY_NODE, 2);
 			enter(window.getGraphPane());
+		});
+		check(GraphAction.CREATE_UTILITY_NODE, 3); // the canvas has told the node its place by now
+		EdtTestSupport.runOnEdt(() -> {
+			java.awt.Rectangle seen = window.getGraphPane().getVisibleRect();
 			enter(window.getGraphPane());
-			java.awt.geom.Point2D one = window.getSingleEntityNetwork().getNodeAt(2).getPosition();
-			java.awt.geom.Point2D other = window.getSingleEntityNetwork().getNodeAt(3).getPosition();
-			assertFalse("not on top of each other", one.equals(other));
+			isAround(window.getSingleEntityNetwork().getNodeAt(3), seen.getCenterX() / 2 + 40, seen.getCenterY() / 2 + 40); // not on the two before
 			window.getGraphPane().getUndoManager().undo();
 			assertEquals("one step each", 3, window.getSingleEntityNetwork().getNodeCount());
 		});
+	}
+
+	private static void isAround(unbbayes.prs.Node node, double x, double y) {
+		assertEquals(x, node.getPosition().getX() + node.getWidth() / 2, 1);
+		assertEquals(y, node.getPosition().getY() + node.getHeight() / 2, 1);
+	}
+
+	/** The first node jumped by half its size, because the card that goes away draws the canvas again. */
+	@Test
+	public void everyNodeIsAroundItsClick() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		for (int i = 0; i < 2; i++) {
+			int x = 200 + 250 * i;
+			EdtTestSupport.runOnEdt(() -> {
+				press(GraphAction.CREATE_PROBABILISTIC_NODE, 1);
+				click(window.getGraphPane(), x, 150);
+			});
+			check(GraphAction.NONE, i + 1);
+			int which = i;
+			EdtTestSupport.runOnEdt(() -> isAround(window.getSingleEntityNetwork().getNodeAt(which), x, 150));
+		}
 	}
 
 	/** Design review of #4395: as chance nodes. */
