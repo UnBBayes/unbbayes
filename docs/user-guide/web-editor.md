@@ -224,6 +224,7 @@ In a window narrower than 960 pixels the evidence panel, the analysis and the pa
 network keeps its room: beside it, or below it in a window narrower than 600 pixels.
 
 - **Choose a node** by its name on the canvas, in the evidence panel or with **Find**: its panel opens, and the node stays in sight.
+  On the canvas, zoom in with two fingers until you can read the names before you tap one.
 - **The panel that you opened last is in sight.** The others wait: **Close**, or a tap on the empty canvas, brings back the evidence panel as you left it,
   with the same tab, the same place in the list and what you typed.
 - **The buttons in the tool rail** bring a panel into sight, or hide the one that is.

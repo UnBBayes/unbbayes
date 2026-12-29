@@ -417,6 +417,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, [focusOn]);
   /** Whether the node was chosen in the list of the evidence panel, where closing its panel goes back to. */
   const fromList = useRef(false);
+  /** A click or a key chose a node on the canvas: its panel comes into sight, also for a node that is chosen already. */
+  const chosenOnCanvas = useCallback(() => {
+    fromList.current = false;
+    setFront('right');
+  }, []);
   const closeNode = useCallback(() => {
     setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
     setEdges((es) => es.map((e) => (e.selected ? { ...e, selected: false } : e)));
@@ -1573,10 +1578,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               onDelete={onDelete}
               onPaneClick={onPaneClick}
               onNodeDragStart={() => setHeld(true)}
-              onNodeClick={() => {
-                // also a node that is chosen already, which changes nothing else
-                fromList.current = false;
-                setFront('right');
+              onNodeClick={chosenOnCanvas}
+              onKeyDown={(event) => {
+                // the keys with which React Flow chooses a node, on the card itself and not on a button in it
+                if ((event.key === 'Enter' || event.key === ' ') && (event.target as Element).matches('.react-flow__node')) {
+                  chosenOnCanvas();
+                }
               }}
               deleteKeyCode={viewOnly ? null : deleteKeys}
               nodesDraggable={!viewOnly}

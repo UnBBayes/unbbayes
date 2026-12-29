@@ -183,6 +183,8 @@ From left to right:
   doesn't reach it. The panel of the chosen node also waits behind the analysis in a wide window.
 - Closing the *Evidence* panel brings back the analysis, or else the node's panel. Closing the analysis brings back the node's panel, or else the *Evidence* panel. Closing the
   node's panel ends the choice of the node and brings back the *Evidence* panel.
+- Choosing a node brings the panel at the right into sight, also for a node that is chosen already: with a click or a tap, with Enter or Space on its card, in the list or
+  with ⌘K. Dragging a node that is chosen already doesn't.
 - The rail's buttons and the commands in ⌘K say *Hide* only for the panel in sight. Only opening and closing the *Evidence* panel is remembered, not waiting.
 - The whole card of the chosen node stays in sight, not behind the view switch or the minimap, and the zoom stays. While a node is dragged, no panel opens or closes.
 - Below 600 px the minimap is hidden while a panel is open, and the buttons that close a panel are 40 px in size.

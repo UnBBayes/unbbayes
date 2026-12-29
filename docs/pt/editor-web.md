@@ -225,6 +225,7 @@ Em uma janela com menos de 960 pixels de largura, o painel de evidências, a an�
 rede manter o seu espaço: ao lado dela, ou embaixo dela em uma janela com menos de 600 pixels.
 
 - **Escolha um nó** pelo nome no canvas, no painel de evidências ou com **Buscar**: o painel dele abre, e o nó continua à vista.
+  No canvas, aproxime com dois dedos até conseguir ler os nomes antes de tocar em um.
 - **O último painel que você abriu fica à vista.** Os outros esperam: **Fechar**, ou um toque no canvas vazio, traz de volta o painel de evidências como você o
   deixou, com a mesma aba, o mesmo lugar na lista e o que você digitou.
 - **Os botões da barra de ferramentas** trazem um painel de volta ou ocultam o que está à vista.

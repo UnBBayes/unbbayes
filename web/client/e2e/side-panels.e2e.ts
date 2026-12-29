@@ -217,6 +217,69 @@ test('after a choice on the canvas or with Search, closing the panel leads to th
   await expect(card).toBeFocused();
 });
 
+test('a node chosen in the list is in the middle of the room that its panel leaves', async ({ page }) => {
+  await open(page, PHONE);
+  await rail(page, 'Show the evidence panel').click();
+  await chooseInList(page, 'S');
+  await alone(page, inspector(page));
+  await still(page);
+  const canvas = (await page.locator('.canvas').boundingBox())!;
+  const box = (await card(page, 'S').boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - canvas.x - canvas.width / 2)).toBeLessThan(5);
+  expect(Math.abs(box.y + box.height / 2 - canvas.y - canvas.height / 2)).toBeLessThan(5);
+});
+
+test('Enter on a card brings its panel, also for a node that is chosen already, and a drag only for a new one', async ({ page }) => {
+  await open(page, TABLET); // where the evidence panel starts open
+  const node = (name: string) => page.locator(`.react-flow__node[data-id="${name}"]`);
+  const evidenceWithKey = async () => {
+    await page.keyboard.press('ControlOrMeta+l');
+    await expect(evidence(page).getByLabel('Filter nodes')).toBeFocused(); // a frame later, which would take the focus from a card
+    await alone(page, evidence(page));
+  };
+  await chooseInList(page, 'S');
+  await alone(page, inspector(page));
+  await evidenceWithKey();
+  await node('B').focus();
+  await page.keyboard.press('Enter');
+  await expect(inspector(page)).toHaveAccessibleName('Node B');
+  await alone(page, inspector(page));
+  await cardInSight(page, 'B');
+
+  await evidenceWithKey();
+  await node('B').focus();
+  await page.keyboard.press('Enter');
+  await alone(page, inspector(page));
+  await expect(node('B'), 'the focus stays on the canvas').toBeFocused();
+  await close(page).click();
+  await expect(node('B'), 'and comes back there, not to the list').toBeFocused();
+
+  // Enter on a state sets the evidence and leaves the panel of the chosen node waiting
+  await page.keyboard.press('Enter');
+  await alone(page, inspector(page));
+  await evidenceWithKey();
+  await card(page, 'B').locator('.belief-bar').getByRole('button').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'B')).toHaveClass(/observed/);
+  await still(page);
+  await alone(page, evidence(page));
+
+  const drag = async (name: string) => {
+    const at = (await card(page, name).locator('.belief-title').boundingBox())!;
+    await page.mouse.move(at.x + 5, at.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 25, at.y + 25, { steps: 4 });
+    await expect(page.locator('.react-flow__node.dragging')).toHaveCount(1);
+    await page.mouse.up();
+    await still(page);
+  };
+  await drag('B');
+  await alone(page, evidence(page));
+  await drag('S');
+  await expect(inspector(page)).toHaveAccessibleName('Node S');
+  await alone(page, inspector(page));
+});
+
 test('while a node is dragged the canvas keeps its size, and the panel comes when it is let go', async ({ page }) => {
   await open(page, PHONE);
   const size = async () => (await page.locator('.canvas').boundingBox())!.height;

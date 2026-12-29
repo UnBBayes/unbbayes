@@ -1579,6 +1579,19 @@ describe('Canvas', () => {
         expect(inSight()).toEqual(['Evidence and nodes']);
       });
 
+      it.each(['Enter', ' '])('brings the panel of a node that is chosen already into sight with the key "%s" on its card, not on a state', (key) => {
+        load(800);
+        choose('Rain');
+        rail('Show the evidence panel');
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        const card = screen.getByTestId('node-Rain');
+        fireEvent.keyDown(card.querySelector('.belief-state-button')!, { key });
+        fireEvent.keyDown(card.closest('.react-flow__node')!, { key: 'ArrowRight' });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        fireEvent.keyDown(card.closest('.react-flow__node')!, { key });
+        expect(inSight()).toEqual(['Node Rain']);
+      });
+
       it('remembers a panel that is opened or closed, not one that waits or comes back', () => {
         localStorage.removeItem('unbbayes.leftPanel');
         load(800);
