@@ -466,7 +466,7 @@ Bom saber:
 
 ### Sua conta
 
-**Conta e formas de entrar**, no menu da conta, tem quatro partes:
+**Conta e formas de entrar**, no menu da conta, tem cinco partes:
 
 ![A página da conta](../assets/user-guide/web-pt/account.png#only-light)
 ![A página da conta](../assets/user-guide/web-pt/account-dark.png#only-dark)
@@ -475,6 +475,11 @@ Bom saber:
 - **Formas de entrar:** vincule uma segunda. Se você perder a conta do Google ou do GitHub e não tiver outra forma de entrar, ninguém poderá abrir a
   sua conta do UnBBayes para você.
 - **Sessões:** **Sair de todos os lugares** encerra a sessão neste navegador e em todos os outros. Os tokens de API continuam funcionando até você revogá-los.
+- **Seus dados:** **Baixar meus dados** (#3825) salva um arquivo ZIP. O `data.json` tem o seu nome, as suas formas de entrar, os seus tokens de API (sem os
+  segredos), as suas redes com os links de compartilhamento e as pessoas, as redes excluídas que ainda podem ser restauradas e as redes compartilhadas com
+  você. Cada rede sua é um arquivo `.net` em `networks/`, que o UnBBayes abre. O `.net` não guarda evidências nem a origem dos números das tabelas (fonte,
+  referência, intervalo, contagens), por isso o `data.json` traz os dois com a rede. As redes que outras pessoas compartilharam com você aparecem
+  na lista, mas não vêm no arquivo.
 - **Excluir conta** (#3824): veja abaixo.
 
 #### Exclua a sua conta
