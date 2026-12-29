@@ -66,7 +66,16 @@ mebn-learning setup-java
 
 ## How it was tried
 
-*To be written from the tries of the release candidate.*
+Programs tried the release candidate from its packages on macOS, with the published UnBBayes 4.54.2 and MEBN plug-in 1.26.0, one window at a time, started and
+pressed from inside UnBBayes. **Nobody has yet tried it by hand, on Windows, or with a screen reader**, and the start page's install and update buttons weren't
+tried: the program and its Java part were installed from a terminal.
+
+- **In the window, in English and Portuguese,** on the flights example: the columns of numbers, a number typed past everything the model has seen, one with a
+  decimal comma in Portuguese, and one in a column of years.
+- **In the MEBN editor, in English and Portuguese:** the towns and houses of part 7 of the tutorial, learned from a terminal, saved with their rows and opened.
+  Asked about a town without its style, the editor and `mebn-learning ask` give the same answer (blue, 99.81%).
+- **With the program of 0.4.0 still installed,** in English: the window learns with `BDeu1`, and with `CELL1` it says that the program is too old for it and what
+  to do.
 
 If something doesn't work for you, please [tell us](https://github.com/UnBBayes/unbbayes/issues).
 
@@ -120,6 +129,15 @@ Para a linha de comando, use as três linhas [acima](#install-or-update).
 
 ### Como foi testada
 
-*A escrever a partir dos testes da versão candidata.*
+Programas testaram a versão candidata a partir dos seus pacotes, no macOS, com o UnBBayes 4.54.2 e o plug-in MEBN 1.26.0 publicados, uma janela por vez, aberta e
+acionada de dentro do UnBBayes. **Ninguém a testou ainda à mão, no Windows ou com um leitor de tela**, e os botões de instalar e atualizar da página inicial não
+foram testados: o programa e a parte dele em Java foram instalados pelo terminal.
+
+- **Na janela, em inglês e em português,** no exemplo dos voos: as colunas de números, um número digitado além de tudo o que o modelo viu, um com vírgula decimal
+  em português, e um numa coluna de anos.
+- **No editor MEBN, em inglês e em português:** as cidades e casas da parte 7 do tutorial, aprendidas pelo terminal, salvas com as linhas e abertas. Perguntados
+  sobre uma cidade sem o estilo dela, o editor e o `mebn-learning ask` dão a mesma resposta (blue, 99,81%).
+- **Com o programa da 0.4.0 ainda instalado,** em inglês: a janela aprende com `BDeu1`, e com `CELL1` diz que o programa é antigo demais para isso e o que
+  fazer.
 
 Se algo não funcionar para você, [conte para nós](https://github.com/UnBBayes/unbbayes/issues).
