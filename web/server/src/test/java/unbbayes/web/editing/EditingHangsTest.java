@@ -21,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
 
 import unbbayes.web.network.NetworkService;
 
@@ -129,15 +131,11 @@ class EditingHangsTest {
 	@Test
 	void anEditOnTheOldConnectionIsNotMade() throws Exception {
 		String id = service.create();
-		EditingHandlerTest.Client old = join(SCHOOL, id, page(1));
-		old.next("ready");
+		join(SCHOOL, id, page(1)).next("ready");
+		WebSocketSession old = (WebSocketSession) ((Set<?>) ReflectionTestUtils.getField(handler, "sockets")).iterator().next();
 		EditingHandlerTest.Client now = join(SCHOOL, id, page(1));
 		now.next("ready");
-		try {
-			old.send(newNetwork("late"));
-		} catch (RuntimeException e) {
-			// the server has closed it already
-		}
+		handler.handleMessage(old, new TextMessage(newNetwork("late").toString())); // it was still on its way
 		now.send(newNetwork("again"));
 		assertEquals(1, now.next("accepted").getLong("version"));
 		assertEquals("again", service.opsAfter(id, 0).get(0).clientOpId());
