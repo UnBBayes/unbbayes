@@ -372,6 +372,7 @@ Nodes that a result is about are ringed on the canvas.
 This part is about servers where you can sign in: their top bar has a **Sign in** button at the right end. The step-by-step way in is
 [step 11 of the tutorial](../tutorials/web.md#11-sign-in-and-share-your-network). A server you run yourself has no sign-in unless you
 [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server).
+On web.unbbayes.org, you must be at least 17 to make an account.
 
 ### Working as a guest
 

@@ -11,6 +11,12 @@ CI or docs are not listed.
 The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core repairs the
 [known limits of 1.2.0](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
 
+### Features
+
+| Issue | Summary |
+|---|---|
+| 3892 | On web.unbbayes.org you must be at least 17 to make an account; it was 16. The sign-in dialog, the terms of use and the privacy notice say so. Accounts that exist already stay. |
+
 ### Bugs
 
 | Issue | Summary |
