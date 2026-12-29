@@ -200,8 +200,9 @@ class DataDownloadTest {
 		TestBrowser ana = signIn("Ana");
 		String bens = create(signIn("Ben"));
 		String file = "x".repeat(100_000);
-		insert(ana, bens, 1000, new JSONObject().put("content", file));
-		insert(ana, bens, 1001, new JSONObject().put("name", "after"));
+		UUID author = userId(ana);
+		insert(author, bens, 1000, new JSONObject().put("content", file));
+		insert(author, bens, 1001, new JSONObject().put("name", "after"));
 
 		JSONArray own = new JSONArray(download(ana).get("edits.json")).getJSONObject(0).getJSONArray("edits");
 
@@ -216,9 +217,10 @@ class DataDownloadTest {
 		String bens = create(signIn("Ben"));
 		Random random = new Random(1);
 		byte[] bytes = new byte[768 * 1024]; // 1 MB as text, which compresses badly
+		UUID author = userId(ana); // once: it is read from a download, which grows with each edit
 		for (int i = 0; i < 64; i++) {
 			random.nextBytes(bytes);
-			insert(ana, bens, 1000 + i, new JSONObject().put("content", Base64.getEncoder().encodeToString(bytes)));
+			insert(author, bens, 1000 + i, new JSONObject().put("content", Base64.getEncoder().encodeToString(bytes)));
 		}
 		long before = used();
 		long[] written = new long[1];
@@ -241,7 +243,7 @@ class DataDownloadTest {
 			}
 		};
 
-		SERVER.context.getBean(DataDownload.class).write(userId(ana), sink);
+		SERVER.context.getBean(DataDownload.class).write(author, sink);
 		SERVER.context.getBean(JdbcTemplate.class).update("DELETE FROM op WHERE network_id = ? AND version >= 1000", bens);
 
 		assertTrue(written[0] > 40 << 20, "the edits are in it: " + written[0]);
@@ -258,10 +260,10 @@ class DataDownloadTest {
 		return UUID.fromString(new JSONObject(download(browser).get("data.json")).getJSONObject("account").getString("id"));
 	}
 
-	private static void insert(TestBrowser author, String network, long version, JSONObject args) throws Exception {
+	private static void insert(UUID author, String network, long version, JSONObject args) throws Exception {
 		SERVER.context.getBean(JdbcTemplate.class).update("INSERT INTO op (network_id, version, author, client_op_id,"
 				+ " base_version, action, args, created_at) VALUES (?, ?, ?, ?, 0, 'import', ?, now())", network, version,
-				Ownership.authorOf(userId(author)), UUID.randomUUID().toString(), args.toString());
+				Ownership.authorOf(author), UUID.randomUUID().toString(), args.toString());
 	}
 
 	@Test
