@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import javax.swing.table.JTableHeader;
+import java.awt.FontMetrics;
+import java.awt.Font;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -495,6 +498,13 @@ public class ModelTableDockTest {
 			Node first = (Node) tableOf("D").getVariableAt(1);
 			assertEquals(NamesPreference.fullNameOf(first),
 					window.getTable().getTable().getColumnModel().getColumn(0).getHeaderValue());
+			JTableHeader header = window.getTable().getTable().getTableHeader();
+			FontMetrics bold = header.getFontMetrics(header.getFont().deriveFont(Font.BOLD));
+			for (int i = 1; i < tableOf("D").getVariablesSize(); i++) {
+				String name = NamesPreference.fullNameOf((Node) tableOf("D").getVariableAt(i));
+				assertTrue(name + " is not cut off", window.getTable().getTable().getColumnModel().getColumn(0).getWidth()
+						> bold.stringWidth(name));
+			}
 		});
 	}
 

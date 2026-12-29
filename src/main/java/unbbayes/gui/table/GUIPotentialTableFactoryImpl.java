@@ -1,5 +1,8 @@
 package unbbayes.gui.table;
 
+import java.awt.Font;
+import java.awt.FontMetrics;
+import javax.swing.table.TableColumn;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -320,6 +323,9 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			}
 		}
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			fitNamesColumn(table, potentialTable);
+		}
 		
 		// the following code was migrated from SEN controller to here
 		// (feature:3315773) Allow copy/paste between JTable and Excel
@@ -466,6 +472,26 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		isToGroupHeaders = isToGroup;
 	}
 
+
+	/** Widest that the column of names gets for the sake of a parent's name, in pixels. */
+	private static final int NAMES_COLUMN_MAX_WIDTH = 260;
+
+	/** Widens the first column until the parents' names in its heading are not cut off. */
+	private static void fitNamesColumn(JTable table, PotentialTable potentialTable) {
+		if (table.getTableHeader() == null || table.getColumnCount() == 0) {
+			return;
+		}
+		FontMetrics metrics = table.getTableHeader()
+				.getFontMetrics(table.getTableHeader().getFont().deriveFont(Font.BOLD));
+		TableColumn names = table.getColumnModel().getColumn(0);
+		int width = names.getPreferredWidth();
+		for (int i = 1; i < potentialTable.getVariablesSize(); i++) {
+			String name = headingNameOf((Node) potentialTable.getVariableAt(i));
+			width = Math.max(width, Math.min(NAMES_COLUMN_MAX_WIDTH, metrics.stringWidth(name) + 3 * CptTableStyle.PADDING_X));
+		}
+		names.setPreferredWidth(width);
+		names.setWidth(width);
+	}
 
 	/** @return the parent's name in the table's heading: in the new window its full name, <i>Has bronchitis</i> and not <i>B</i> (#2987) */
 	private static String headingNameOf(Node parent) {
