@@ -46,7 +46,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from itertools import pairwise
 from pathlib import Path
 
@@ -1184,6 +1184,27 @@ def limit(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
 
+def group_edges(cuts: Sequence[float], values: Sequence[float], whole: bool) -> list[float | None]:
+    """Where each group but the first begins, for a model that has the numbers themselves (#3398). A number that is exactly a cut
+    point is in the lower group, so a group begins above it. The model may be given to others and a cut can be a value of the user's
+    tables, so the edge is the cut rounded up to six digits, as the group's name has it, or to as many more as keep each of ``values`` in its group."""
+    out: list[float | None] = []
+    for cut in map(float, cuts):
+        above = min((v for v in values if v > cut), default=math.inf)
+        found = None if math.isinf(cut) else math.floor(cut) + 1.0 if whole else math.nextafter(cut, math.inf)
+        size = cut or (above if math.isfinite(above) else 1.0)
+        for digits in range(6, 17) if found is not None else ():
+            unit = Decimal(1).scaleb(Decimal(repr(size)).adjusted() - digits + 1)
+            if whole:
+                unit = max(unit, Decimal(1))
+            edge = float((Decimal(repr(cut)) / unit).to_integral_value(ROUND_FLOOR) * unit + unit)
+            if cut < edge < above:
+                found = edge
+                break
+        out.append(found)
+    return out
+
+
 def column_facts(
     ld: Loaded,
     db: RawDatabase,
@@ -1229,6 +1250,11 @@ def column_facts(
             if col.kind == "numeric":
                 cuts = [limit(x) for x in col.cuts]
                 fact["cuts"] = cuts
+                known = [x for x in map(_to_float, written) if x is not None and math.isfinite(x)]
+                if known:
+                    fact["whole"] = all(x.is_integer() for x in known)
+                    fact["edges"] = group_edges(col.cuts, known, fact["whole"])
+                    fact["smallest"], fact["largest"] = min(known), max(known)
                 if are_years(c, written):
                     fact["years"] = True
                 for s, limits in zip(fact["states"], group_limits(cuts), strict=False):
@@ -1897,7 +1923,9 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
         if merged:
             (data / MERGED_FILE).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         groups = {
-            f"{c['table']}.{c['column']}": {k: c[k] for k in ("cuts", "years") if k in c}
+            f"{c['table']}.{c['column']}": {
+                k: c[k] for k in ("cuts", "years", "whole", "edges", "smallest", "largest") if k in c
+            }
             for c in done.report["columns"]
             if "cuts" in c
         }
