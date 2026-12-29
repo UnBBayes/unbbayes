@@ -1186,7 +1186,8 @@ def limit(x: float) -> float | None:
 
 def _rounded_up(cut: float, values: Sequence[float], whole: bool, equal: bool) -> float | None:
     """The smallest number with six digits above ``cut``, or not below it when ``equal``. It has more digits if a value lies
-    between the two or on it, so that each of ``values`` stays on its side. ``None`` for a cut that isn't a number."""
+    between the two or on it, so that each of ``values`` stays on its side. With more than six digits it isn't the cut itself, unless
+    nothing lies between the cut and the next value. ``None`` for a cut that isn't a number."""
     if math.isinf(cut):
         return None
     above = min((v for v in values if v > cut), default=math.inf)
@@ -1197,6 +1198,8 @@ def _rounded_up(cut: float, values: Sequence[float], whole: bool, equal: bool) -
             unit = max(unit, Decimal(1))
         steps = (Decimal(repr(cut)) / unit).to_integral_value(ROUND_CEILING if equal else ROUND_FLOOR)
         found = float(steps * unit if equal else steps * unit + unit)
+        if equal and digits > 6 and found == cut:  # a long number that a row may have: the next one says as much
+            found = float(steps * unit + unit)
         if (cut <= found if equal else cut < found) and found < above:
             return found
     if equal:

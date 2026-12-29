@@ -1019,7 +1019,10 @@ def test_a_cut_without_a_number_has_no_edge():
         (5.0, [5.0, 6.0], True, 5.0),
         (5980757.0, [5980757.0, 6000000.0], True, 5980760.0),
         (5980757.0, [5980757.0, 5980758.0], True, 5980757.0),  # nothing lies between the two
-        (86.84198, [86.84198, 86.842], False, 86.84198),  # a value is on the six digits, and seven are the cut itself
+        (86.84198, [86.84198, 86.842], False, 86.84199),  # a value is on the six digits, and seven are the cut itself
+        (86.84132, [86.84132, 86.84139], False, 86.84133),
+        (86.84132, [86.84132, 86.84133], False, 86.841321),
+        (5980757.0, [5980757.0, 5980759.0], True, 5980758.0),
         (86.841981, [86.841981, 86.842], False, 86.84199),
         (0.1234567, [0.1234567], False, 0.123457),
         (float("inf"), [1.0], False, None),
@@ -1033,14 +1036,19 @@ def test_a_limit_that_is_shared_is_rounded_and_moves_no_row(cut, values, whole, 
 
 
 def test_every_row_stays_in_its_group_with_the_limits_that_are_shared():
+    """Also when the value after the limit is so close to it that six digits can't tell them apart."""
     rng = np.random.default_rng(4392)
     for k in range(400):
         whole = k % 2 == 0
         values = rng.normal(0, 10.0 ** rng.integers(-6, 9), 30)
         values = np.rint(values) if whole else np.round(values, int(rng.integers(0, 12)))
-        for cut in (float(np.quantile(values, 1 / 3)), float(rng.choice(values))):
-            limit = owndata.shared_limits([cut], values.tolist(), whole)[0]
-            assert limit >= cut and ((values > cut) == (values > limit)).all(), (cut, limit)
+        row = float(rng.choice(values))
+        near = row + 2 if whole else row + abs(row) * 3e-7
+        for cut, column in ((float(np.quantile(values, 1 / 3)), values), (row, values), (row, np.append(values, near))):
+            limit = owndata.shared_limits([cut], column.tolist(), whole)[0]
+            assert limit >= cut and ((column > cut) == (column > limit)).all(), (cut, limit)
+            if limit in column:  # a row's number: it is short, or the next whole number is a row's too
+                assert float(f"{limit:.6g}") == limit or (whole and limit + 1 in column), (cut, limit)
 
 
 def test_check_data_names_the_groups_by_the_limits_that_are_shared():

@@ -14,9 +14,10 @@ from mebn_learning import cli, learndata
 RARE = {7: "onlyonce", 80: "seldom", 81: "seldom"}  # these become *other*, whose values aren't named
 
 
-def made_parts(folder: Path) -> tuple[Path, set[float], list[str]]:
+def made_parts(folder: Path, close: bool = False) -> tuple[Path, set[float], list[str]]:
     """304 rows: then both limits of a column in three groups are values of single rows. Every number has more digits than a
-    limit keeps: five decimals, or seven digits before the point. The folder, the numbers and the keys."""
+    limit keeps: five decimals, or seven digits before the point. ``close``: the value after each limit is so close to it that six
+    digits can't tell them apart. The folder, the numbers and the keys."""
     rng = np.random.default_rng(4392)
     rows = [
         {
@@ -27,6 +28,11 @@ def made_parts(folder: Path) -> tuple[Path, set[float], list[str]]:
         }
         for i in range(304)
     ]
+    if close:
+        for column, step in (("Weight", 7e-5), ("Length", 7)):
+            by_size = sorted(rows, key=lambda r: r[column])
+            for i in (101, 202):  # the limits of three groups of 304 rows
+                by_size[i + 1][column] = round(by_size[i][column] + step, 5)
     numbers = {float(r[c]) for r in rows for c in ("Weight", "Length")}
     assert len(numbers) == 608 and all(float(f"{x:.6g}") != x for x in numbers)
     return write(folder, {"Part": rows}, {"Part": "id"}, []), numbers, [r["id"] for r in rows]
@@ -53,15 +59,15 @@ WINDOW = [
 
 
 @pytest.mark.parametrize("java", [False, True])
-@pytest.mark.parametrize("window", [False, True])
-def test_nothing_exact_is_in_the_files_that_can_be_shared(window, java, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("window", "close"), [(False, False), (True, False), (False, True)])
+def test_nothing_exact_is_in_the_files_that_can_be_shared(window, close, java, tmp_path, monkeypatch):
     """By the command as a person types it, and as UnBBayes' window starts it (``OwnDataRequest``, ``LearnSettings``)."""
     if java and not os.environ.get("MEBN_LEARNING_CLASSPATH"):
         pytest.skip("needs the Java side ($MEBN_LEARNING_CLASSPATH)")
     if not java:
         run_it = learndata.run
         monkeypatch.setattr(learndata, "run", lambda *a, **k: run_it(*a, **(k | {"runner": exported})))
-    source, numbers, keys = made_parts(tmp_path / "mine")
+    source, numbers, keys = made_parts(tmp_path / "mine", close)
     run = tmp_path / "run"
     (tmp_path / "choices.json").write_text('{"v": 1, "choices": []}')
     more = ["--choices", str(tmp_path / "choices.json"), *WINDOW] if window else []
@@ -71,6 +77,8 @@ def test_nothing_exact_is_in_the_files_that_can_be_shared(window, java, tmp_path
     assert all(
         len(g["cuts"]) == 2 and set(g["cuts"]) <= numbers for g in groups.values()
     )  # each limit is a row's value
+    after = [min(x for x in numbers if x > cut) - cut for g in groups.values() for cut in g["cuts"]]
+    assert not close or all(gap < (8 if gap > 1 else 8e-5) for gap in after)
     report = json.loads((run / "report.json").read_text())
     shown = {c["column"]: [p["group"] for p in c["picks"] if "group" in p] for c in report["columns"]}
     assert all(len(shown[c]) == 3 for c in groups)  # all of them are in the report
