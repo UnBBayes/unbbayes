@@ -342,8 +342,10 @@ class StartPage extends JPanel {
 				for (Example example : examples) {
 					String nodes = example.getNodes() <= 0 ? ""
 							: MessageFormat.format(words.getString("startNodes"), example.getNodes());
-					cards.add(put(new Card(null, example.getName(), nodes, example.getDescription(), false,
-							() -> actions.openExample(example))));
+					Card card = put(new Card(null, example.getName(), nodes, example.getDescription(), false,
+							() -> actions.openExample(example)));
+					card.picture = example.getPicture();
+					cards.add(card);
 				}
 			}
 			revalidate();
@@ -437,7 +439,9 @@ class StartPage extends JPanel {
 			for (int first = 0; first < cards.size(); first += columns) {
 				List<Card> line = cards.subList(first, Math.min(cards.size(), first + columns));
 				int high = 0;
+				boolean pictures = line.stream().anyMatch(card -> card.picture != null);
 				for (Card card : line) {
+					card.pictureRoom = pictures; // so that the names of a row stand in one line
 					high = Math.max(high, card.heightFor(wide));
 				}
 				for (int i = 0; i < line.size(); i++) {
@@ -554,6 +558,12 @@ class StartPage extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		private static final int SIDE = 14, ABOVE = 11, LINE_GAP = 2, SHAPE_GAP = 12;
+		/** Around the small picture, and how high it is at any size of text. */
+		private static final int PICTURE_SIDE = 11, PICTURE_HEIGHT = 185, PICTURE_GAP = 9;
+
+		private transient ExamplePicture picture;
+		/** Whether the card keeps room for a picture above its name: its row has one. */
+		private boolean pictureRoom;
 
 		private final String name, count, line;
 		private final boolean main;
@@ -594,8 +604,12 @@ class StartPage extends JPanel {
 			return line.isEmpty() ? new ArrayList<String>() : wrap(lineMetrics(), line, width - textAt() - scaled(SIDE));
 		}
 
+		private int textTop() {
+			return scaled(ABOVE) + (pictureRoom ? PICTURE_HEIGHT + scaled(PICTURE_GAP) : 0);
+		}
+
 		int heightFor(int width) {
-			return 2 * scaled(ABOVE) + scaled(LINE_GAP) + nameLines(width).size() * nameMetrics().getHeight()
+			return textTop() - scaled(ABOVE) + 2 * scaled(ABOVE) + scaled(LINE_GAP) + nameLines(width).size() * nameMetrics().getHeight()
 					+ lines(width).size() * lineMetrics().getHeight();
 		}
 
@@ -633,13 +647,31 @@ class StartPage extends JPanel {
 			}
 		}
 
+		private void paintPicture(Graphics2D g, CanvasPalette palette) {
+			int side = scaled(PICTURE_SIDE);
+			java.awt.geom.Rectangle2D area = new java.awt.geom.Rectangle2D.Double(side, scaled(ABOVE), getWidth() - 2 * side,
+					PICTURE_HEIGHT);
+			Graphics2D to = (Graphics2D) g.create();
+			to.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			to.setColor(palette.canvas());
+			to.fill(new java.awt.geom.RoundRectangle2D.Double(area.getX(), area.getY(), area.getWidth(), area.getHeight(),
+					scaled(10), scaled(10)));
+			if (picture != null) {
+				picture.paint(to, area, palette);
+			}
+			to.dispose();
+		}
+
 		@Override
 		void paintAfter(Graphics2D g, CanvasPalette palette) {
 			painting = false;
 			if (getIcon() != null) {
 				getIcon().paintIcon(this, g, scaled(SIDE), (getHeight() - getIcon().getIconHeight()) / 2);
 			}
-			int x = textAt(), y = scaled(ABOVE);
+			if (pictureRoom) {
+				paintPicture(g, palette);
+			}
+			int x = textAt(), y = textTop();
 			FontMetrics names = nameMetrics(), texts = lineMetrics();
 			g.setColor(palette.text());
 			g.setFont(names.getFont());
