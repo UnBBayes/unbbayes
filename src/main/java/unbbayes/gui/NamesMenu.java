@@ -8,6 +8,8 @@ import java.util.ResourceBundle;
 import javax.swing.ButtonGroup;
 import javax.swing.JMenu;
 import javax.swing.JRadioButtonMenuItem;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 
 import unbbayes.draw.NamesPreference;
 import unbbayes.draw.UCanvas;
@@ -26,17 +28,37 @@ final class NamesMenu {
 			String key = full ? "fullNames" : "shortNames";
 			JRadioButtonMenuItem item = new JRadioButtonMenuItem(words.getString(key), full == NamesPreference.isFull());
 			item.setMnemonic(words.getString(key + "Mn").charAt(0));
-			item.addActionListener(e -> {
-				NamesPreference.setFull(full);
-				for (Window window : Window.getWindows()) {
-					fitBoxes(window);
-					window.repaint();
+			item.addActionListener(e -> choose(full));
+			// the options (#3000) change it too
+			menu.addMenuListener(new MenuListener() {
+				@Override
+				public void menuSelected(MenuEvent e) {
+					item.setSelected(full == NamesPreference.isFull());
+				}
+
+				@Override
+				public void menuDeselected(MenuEvent e) {
+					// nothing to do
+				}
+
+				@Override
+				public void menuCanceled(MenuEvent e) {
+					// nothing to do
 				}
 			});
 			group.add(item);
 			menu.add(item);
 		}
 		return menu;
+	}
+
+	/** Remembers the choice and shows it in every window. */
+	static void choose(boolean full) {
+		NamesPreference.setFull(full);
+		for (Window window : Window.getWindows()) {
+			fitBoxes(window);
+			window.repaint();
+		}
 	}
 
 	private static void fitBoxes(Container parent) {

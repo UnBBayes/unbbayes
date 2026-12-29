@@ -132,6 +132,11 @@ test('someone who may only view reads everything, tries a state, and opens a cop
   await node.locator('.belief-title').click();
   await expect(page.getByRole('complementary', { name: /Rain/ })).toContainText('You can view this network, not change it.');
   await shot(page, '56-view-only-panel');
+  const place = () => page.locator('.react-flow__node').evaluate((e) => (e as HTMLElement).style.transform);
+  const there = await place();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.waitForTimeout(800); // longer than a move with the keys waits for the next press
+  expect(await place()).toBe(there);
   await page.keyboard.press('Delete');
   await page.locator('.react-flow__pane').dblclick({ position: { x: 60, y: 60 } });
   await expect(page.locator('.react-flow__node')).toHaveCount(1);

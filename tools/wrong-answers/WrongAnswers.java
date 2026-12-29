@@ -9,7 +9,7 @@ import java.util.TreeMap;
 /**
  * Compares a way to calculate in UnBBayes with the sum over all combinations, on small random networks (#4275). See README.md.
  * <p>
- * Usage: {@code WrongAnswers [--methods a,b] [--situations STATE,NOT] [--networks 300] [--first-seed 1] [--samples 50000]}
+ * Usage: {@code WrongAnswers [--methods a,b] [--situations STATE,NOT] [--networks 300] [--first-seed 1] [--samples 50000] [--nodes 12]}
  */
 public final class WrongAnswers {
 
@@ -23,6 +23,8 @@ public final class WrongAnswers {
 	private static final double[] AVERAGE = { 0.72, 1.34 };
 	private static final double[] AVERAGE_OF_RUNS = { 0.79, 1.57 };
 	private static final int EXAMPLES = 3;
+	/** More nodes take too long to add up. */
+	private static final int MOST_NODES = 12;
 	/** A method may say of so many networks that its numbers aren't reliable. */
 	private static final double MOST_UNSURE = 0.1;
 
@@ -39,6 +41,10 @@ public final class WrongAnswers {
 		/** Networks where the message was right. */
 		int rightlyRefused;
 		int failed;
+		/** Numbers that were compared, so that a method where nothing is compared can't look right. */
+		long numbers;
+		/** Numbers that UnBBayes doesn't show here. */
+		long leftOut;
 		double largest;
 		double squares;
 		int squared;
@@ -62,17 +68,19 @@ public final class WrongAnswers {
 		private final Random random;
 		private final Result result;
 		private final long samples;
+		private final int nodes;
 		private final StringBuilder steps = new StringBuilder();
 		private RandomCase now;
 		private RandomCase.Evidence[] evidence;
 		/** The squared distance of one number of the last answer; NaN if no number has enough samples. */
 		private double square = Double.NaN;
 
-		private Walk(Method method, Random random, Result result, long samples) {
+		private Walk(Method method, Random random, Result result, long samples, int nodes) {
 			this.method = method;
 			this.random = random;
 			this.result = result;
 			this.samples = samples;
+			this.nodes = nodes;
 		}
 
 		private void open(RandomCase of) throws Exception {
@@ -94,7 +102,11 @@ public final class WrongAnswers {
 				}
 				RandomCase.Evidence each = evidence(kind, node, random.nextInt(now.states[node]));
 				evidence[node] = each;
-				RandomCase.Answer right = method.expected(now).answer(evidence);
+				if (!method.allows(now, evidence)) {
+					evidence[node] = null;
+					continue;
+				}
+				RandomCase.Answer right = method.right(now, evidence);
 				if (right.total > 0 && right.probabilities != null && right.samplesForOne < method.rarest()) {
 					enter(node, kind, each);
 					return node;
@@ -161,7 +173,7 @@ public final class WrongAnswers {
 
 		private void check(long wanted) throws Exception {
 			steps.append(" | =");
-			RandomCase.Answer right = method.expected(now).answer(evidence);
+			RandomCase.Answer right = method.right(now, evidence);
 			// rare findings need more samples: this many are worth 5,000 without weights
 			long needed = right.probabilities == null ? wanted : (long) Math.min(2e7, Math.max(wanted, 5000 * right.samplesForOne));
 			compare(right, method.calculate(needed));
@@ -169,10 +181,11 @@ public final class WrongAnswers {
 
 		/** Compares what is shown already, right after compiling or <i>Clear evidence</i>. */
 		private void look() throws Exception {
+			RandomCase.Answer right = method.right(now, evidence); // first, as in check(): it can say what may be missing
 			Method.Shown shown = method.shown();
 			if (shown != null) {
 				steps.append(" | look");
-				compare(method.expected(now).answer(evidence), shown);
+				compare(right, shown);
 			}
 		}
 
@@ -183,10 +196,18 @@ public final class WrongAnswers {
 			square = Double.NaN;
 			result.isOfRuns = shown.standardErrors != null;
 			List<Double> squares = new ArrayList<>();
-			for (int i = 0; i < now.states.length; i++) {
-				boolean isKnown = evidence[i] != null && Arrays.stream(evidence[i].numbers).filter(n -> n > 0).count() == 1;
-				for (int s = 0; s < now.states[i]; s++) {
+			for (int i = 0; i < right.probabilities.length; i++) {
+				boolean isKnown = i < evidence.length && evidence[i] != null && Arrays.stream(evidence[i].numbers).filter(n -> n > 0).count() == 1;
+				for (int s = 0; s < right.probabilities[i].length; s++) {
 					double expected = right.probabilities[i][s];
+					if (expected == Method.NOT_JUDGED) {
+						continue;
+					}
+					if (shown.probabilities[i][s] == Method.LEFT_OUT) {
+						result.leftOut++;
+						continue;
+					}
+					result.numbers++;
 					double distance = shown.probabilities[i][s] - expected;
 					double error = 0;
 					double limit = EXACT;
@@ -209,7 +230,7 @@ public final class WrongAnswers {
 						result.largest = Math.max(result.largest, Math.abs(distance));
 					}
 					if (!(Math.abs(distance) <= limit)) { // also true for NaN
-						throw new Wrong(String.format("N%d state %d shows %.6f, right is %.6f (limit %.6f)", i, s, shown.probabilities[i][s], expected, limit));
+						throw new Wrong(String.format("line %d number %d shows %.6f, right is %.6f (limit %.6f)", i, s, shown.probabilities[i][s], expected, limit));
 					}
 				}
 			}
@@ -220,7 +241,7 @@ public final class WrongAnswers {
 
 		/** @return false if this network doesn't have the situation, so that another one is needed */
 		private boolean go(Situation situation) throws Exception {
-			open(RandomCase.random(random));
+			open(RandomCase.random(random, nodes));
 			switch (situation) {
 			case NOTHING:
 				check();
@@ -298,7 +319,7 @@ public final class WrongAnswers {
 				if (random.nextBoolean()) {
 					find(anyKind());
 				}
-				long end = method.earlyEnd(method.expected(now).answer(evidence).samplesForOne, random);
+				long end = method.earlyEnd(method.right(now, evidence).samplesForOne, random);
 				steps.append(" | ends after ").append(end);
 				method.stopAfter(end);
 				check(10 * end);
@@ -342,7 +363,7 @@ public final class WrongAnswers {
 					}
 				}
 				RandomCase expected = method.expected(now);
-				if (expected.answer(all).total > 0) {
+				if (!method.allows(now, all) || expected.answer(all).total > 0) {
 					continue;
 				}
 				RandomCase.Evidence[] less = all.clone();
@@ -376,12 +397,12 @@ public final class WrongAnswers {
 		}
 	}
 
-	private static Result search(Method method, Situation situation, int networks, long firstSeed, long samples) {
+	private static Result search(Method method, Situation situation, int networks, long firstSeed, long samples, int nodes) {
 		Result ret = new Result();
 		int done = 0;
 		for (long seed = firstSeed; done < networks && seed < firstSeed + 100L * networks; seed++) {
 			Random random = new Random((seed * 31 + situation.ordinal()) * 0x9E3779B97F4A7C15L);
-			Walk walk = new Walk(method, random, ret, samples);
+			Walk walk = new Walk(method, random, ret, samples, nodes);
 			String problem = null;
 			try {
 				if (!walk.go(situation)) {
@@ -418,7 +439,7 @@ public final class WrongAnswers {
 		return ret;
 	}
 
-	private static final List<String> OPTIONS = List.of("--methods", "--situations", "--networks", "--first-seed", "--samples");
+	private static final List<String> OPTIONS = List.of("--methods", "--situations", "--networks", "--first-seed", "--samples", "--nodes");
 
 	/** @throws IllegalArgumentException for anything unknown: a typing mistake must not look like a round without faults */
 	private static Map<String, String> options(String[] args) {
@@ -465,11 +486,16 @@ public final class WrongAnswers {
 		if (networks < 1 || samples < 1000) {
 			throw new IllegalArgumentException("at least 1 network and 1000 samples");
 		}
+		int nodes = Integer.parseInt(options.getOrDefault("--nodes", "0"));
+		if (options.containsKey("--nodes") && (nodes < 5 || nodes > MOST_NODES)) {
+			throw new IllegalArgumentException("--nodes from 5 to " + MOST_NODES);
+		}
 		SamplerMethods.gibbsSamples = (int) (samples * 2 / 5);
 		List<String> only = names("--methods", options.get("--methods"), Methods.all().stream().map(Method::name).toList());
 		List<String> situations = names("--situations", options.get("--situations"), Arrays.stream(Situation.values()).map(Enum::name).toList());
 		PrintStream out = System.out;
-		out.println("first seed " + firstSeed + ", " + networks + " networks for each situation, " + samples + " samples or more");
+		System.setOut(new PrintStream(java.io.OutputStream.nullOutputStream())); // some methods print their time
+		out.println("first seed " + firstSeed + ", " + networks + " networks for each situation, " + samples + " samples or more" + (nodes == 0 ? "" : ", " + (nodes - 2) + " to " + nodes + " nodes"));
 		boolean isAnyWrong = false;
 		int rounds = 0;
 		for (Method method : Methods.all()) {
@@ -486,16 +512,17 @@ public final class WrongAnswers {
 					continue;
 				}
 				long start = System.currentTimeMillis();
-				Result result = search(method, situation, networks, firstSeed, samples);
+				Result result = search(method, situation, networks, firstSeed, samples, nodes);
 				double average = result.squares / result.squared;
 				double[] range = result.isOfRuns ? AVERAGE_OF_RUNS : AVERAGE;
 				boolean isOff = result.squared >= 200 && (average < range[0] || average > range[1]);
-				boolean isToLookAt = isOff || result.wrong + result.failed + result.refused + result.missing > 0 || result.unsure > networks * MOST_UNSURE;
+				boolean isToLookAt = isOff || result.wrong + result.failed + result.refused + result.missing > 0 || result.numbers == 0 || result.unsure > networks * MOST_UNSURE;
 				isAnyWrong |= isToLookAt;
 				rounds++;
-				out.printf("%-28s %s right %d, wrong %d, failed %d, message instead of an answer %d, rightly refused %d, says itself it isn't sure %d%s; largest %.3g%s; %.1f s%n",
+				out.printf("%-28s %s right %d, wrong %d, failed %d, message instead of an answer %d, rightly refused %d, says itself it isn't sure %d%s; %d numbers%s; largest %.3g%s; %.1f s%n",
 						situation.text, isToLookAt ? "LOOK " : "ok   ", result.right, result.wrong, result.failed, result.refused, result.rightlyRefused, result.unsure,
 						result.missing == 0 ? "" : ", NOT FOUND " + result.missing,
+						result.numbers, result.leftOut == 0 ? "" : " and " + result.leftOut + " not shown",
 						result.largest, result.squared == 0 ? "" : String.format(" errors, average square %.3f of %d%s", average, result.squared, isOff ? " OUTSIDE" : ""),
 						(System.currentTimeMillis() - start) / 1000.);
 				result.messages.forEach((message, count) -> out.println("  " + count + " x " + message));

@@ -1016,7 +1016,7 @@ public class AskTest {
 	public void aFailureIsForgottenWhenTheModelChanges() throws Exception {
 		openAbout("HarmPotential", "ST4", "T0");
 		on(() -> {
-			editor.getQueryPanel().showFailure("Old", "news", "details");
+			editor.getQueryPanel().showFailure("Old", "news", "details", null);
 			assertEquals("Old", shown("queryMessageTitle"));
 			esc();
 			editor.getController().editedElsewhere();
@@ -1288,6 +1288,74 @@ public class AskTest {
 		askAndWait("WineType", "wine1"); // it depends on WineSugar
 		on(() -> {
 			assertEquals("The table of WineSugar has a problem. Correct it and ask again.", shown("queryMessageText"));
+			return null;
+		});
+	}
+
+	/** Its MFrag isn't on the canvas, and the question isn't about that node: it must still be there to ask again (#3897). */
+	@Test
+	public void theLinkOpensTheTableAndTheQuestionStays() throws Exception {
+		open(new File("../../examples/mebn/WineAndPizza/WineAndPizza.ubf"));
+		on(() -> {
+			ObjectEntityContainer all = editor.getModel().getObjectEntityContainer();
+			all.addEntityInstance(all.getObjectEntityByName("Wine").addInstance("wine1"));
+			editor.getController().editedElsewhere();
+			return null;
+		});
+		askAndWait("WineType", "wine1");
+		on(() -> {
+			MFrag other = editor.getModel().getDomainMFragList().stream().filter(one -> one != node("WineSugar").getMFrag()).findFirst().get();
+			editor.getController().setCurrentMFrag(other);
+			AbstractButton link = button("queryEditTable");
+			assertTrue(isShown(link));
+			assertEquals("Edit table", link.getText());
+			assertTrue("the keyboard reaches it", link.isFocusable());
+			assertEquals("a screen reader says which", shown("queryMessageText"), link.getAccessibleContext().getAccessibleDescription());
+			press(link);
+			return null;
+		});
+		on(() -> { // the panel hears of the selection after the click
+			assertSame(node("WineSugar"), editor.getDock().getTable().getNode());
+			assertSame(node("WineSugar").getMFrag(), editor.getController().getCurrentMFrag());
+			assertQuestion("WineType", "wine1");
+			assertEquals("The table of WineSugar has a problem. Correct it and ask again.", shown("queryMessageText"));
+
+			text().setText("[ Dry = 1 ]".replace("Dry", node("WineSugar").getPossibleValueList().get(0).getName()));
+			assertTrue(editor.getDock().getTable().apply());
+			return null;
+		});
+		on(() -> {
+			assertQuestion("WineType", "wine1");
+			return null;
+		});
+	}
+
+	private void assertQuestion(String node, String... names) {
+		assertTrue("the panel is there", isShown(button("askNow")));
+		assertSame(node(node), editor.getQueryPanel().getNode());
+		assertEquals(Arrays.asList(names), editor.getQueryPanel().getNames());
+	}
+
+	/** No link if a table isn't the reason, and none to a node that was deleted meanwhile. */
+	@Test
+	public void theLinkIsThereOnlyForATable() throws Exception {
+		loadSituation();
+		on(() -> {
+			editor.openAsk();
+			QueryPanel panel = editor.getQueryPanel();
+			ResidentNode danger = node("DangerToSelf");
+			panel.showFailure("Title", "text", "log", null);
+			assertFalse(isShown(button("queryEditTable")));
+			panel.showFailure("Title", "text", "log", danger);
+			assertTrue(isShown(button("queryEditTable")));
+			danger.setTableFunction("if any");
+			Exception named = new Exception("DangerToSelf__ST0_T0 has a problem");
+			assertSame(danger, QueryProblem.tableOf(named, editor.getModel(), new Words(Locale.ENGLISH)));
+			assertNull("too large is the reason", QueryProblem.tableOf(new Exception("DangerToSelf", new OutOfMemoryError()), editor.getModel(),
+					new Words(Locale.ENGLISH)));
+			danger.delete();
+			panel.showState();
+			assertFalse("the node is gone", isShown(button("queryEditTable")));
 			return null;
 		});
 	}
