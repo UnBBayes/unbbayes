@@ -675,7 +675,7 @@ footer is on those pages already.
 |---|---|---|
 | The sign-in dialog, above the buttons | To make an account, you must be at least 17. | Para criar uma conta, é preciso ter pelo menos 17 anos. |
 | The terms of use, a new part *Your age* · *A sua idade* after *The site* | You must be at least 17 to make an account. If you are under 18, read these terms with a parent or guardian first. | Você precisa ter pelo menos 17 anos para criar uma conta. Se você tem menos de 18 anos, leia estes termos primeiro com a sua mãe, o seu pai ou outro responsável. |
-| The privacy notice, *Age* | You must be at least 17 to make an account. | Você precisa ter pelo menos 17 anos para criar uma conta. |
+| The privacy notice, *Age* · *Idade*, the whole part | You must be at least 17 to make an account. | Você precisa ter pelo menos 17 anos para criar uma conta. |
 
 **These words are a proposal.** Rommel approves them, and the day from which they apply, before they go live. They are proposed for Web 1.3.0.
 
@@ -683,7 +683,8 @@ footer is on those pages already.
 - **It is a rule of web.unbbayes.org.** The dialog shows the line only with the site's own terms (`/terms`). Whoever runs their own server decides about ages in their own terms.
 - **No box to tick, and no date of birth.** The server couldn't check either, and we would keep one more thing about everybody.
 - **Accounts that exist already stay.** We can't tell how old their owners are: an account has a name, an ID from Google or GitHub, and two times. The new words are about *making* an account, so they ask nothing of somebody who has one.
-- **The next sentence of the notice,** *Younger people can use the editor as guests*, isn't decided. It stays or goes by Rommel's answer on the same issue.
+- **The notice's sentence about guests goes:** *Younger people can use the editor as guests.* · *Quem é mais novo pode usar o editor como visitante.* It reads like an invitation to people under the minimum age ([Rommel, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169148245)). Who can use the editor stays the same.
+- **Why 17, and what we think about Brazil's law on children online:** [our own assessment](../developer/web-young-people.md).
 - **With homework (Web 1.4.0)** the sentences in the terms and the notice become *to make an account, and to give or do homework* · *para criar uma conta e para dar ou fazer tarefas*.
 
 ## 12. Session ends while editing (WebSocket 4401, 4403)

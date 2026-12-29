@@ -331,6 +331,7 @@ nav:
       - Safety limits of the web server: developer/web-limits.md
       - How the web server stores networks (op log and snapshots): developer/web-storage.md
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
+      - Young people and the web editor: developer/web-young-people.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - MEBN golden tests: developer/mebn-golden-tests.md

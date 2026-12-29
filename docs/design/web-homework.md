@@ -43,7 +43,7 @@ flowchart LR
 ![The dialog over the network: title, end, what to do, the name of the teacher, and Make the link](../assets/design/web-homework/dark/01-give.png#only-dark)
 
 - **What is given is the network as it is now,** without its evidence, like every copy. It is kept with the homework. Later changes to the network, or deleting it, change nothing for the students. So everybody starts from the same network, also somebody who starts a week later.
-- **The students' age** stands in the first paragraph: *Your students must be at least 17.* A teacher with younger students can't use homework, but can still share a network with a link.
+- **The students' age** stands in the first paragraph: *Your students must be at least 17.* A teacher with younger students can't use homework.
 - **Title** starts as the network's name, up to 80 characters. **What to do** may stay empty, up to 1,000 characters, shown as plain text: an address in it isn't a link. A copy has no field for a written answer. A teacher who wants one says where it goes, for example into the description of a node.
 - **The teacher's name** starts as the display name. It is what students read, also those without an account, so the teacher sees and can change it here. This is the one place where a name of an owner is shown to people without an account.
 - **Due** is the last day. The line below it says what happens then: nobody can start any more, and the teacher sees the copies for 30 more days. It starts at two weeks from today and can be at most 50 days after the day the homework was given, also when it is changed later. Later days can't be picked. A browser keeps its access for 90 days after its last use, and 50 days, 30 days for the list and 7 days for *Restore* are 87. So nobody who comes back after the end finds the copy gone. The homework ends at the end of that day in the teacher's time zone.
@@ -265,7 +265,7 @@ The privacy notice has to say, in words that Rommel approves:
 4. The teacher or the school decides whether their students may use it, and tells them or their parents what their rules ask for.
 5. Everybody who has the link can read the teacher's name and the task, without an account.
 6. What is deleted can still be restored for 7 days, so *deleted* means gone for good a week later.
-7. Homework is for people of 17 and older, like accounts. The notice says today that younger people can use the editor as guests. Rommel decides if that sentence goes. If it stays, it has to say that it isn't so for homework.
+7. Homework is for people of 17 and older, like accounts. The notice's sentence about younger guests goes with Web 1.3.0, before homework comes. When homework is turned on, [our assessment about young people](../developer/web-young-people.md) is read again.
 
 **The terms of use need two changes.** They say that everybody who can open a network can also copy and export it: that isn't so for a homework copy, neither for the teacher nor for the class. And they have to name the age for homework, for the teacher who gives it and for the student: the sentences for accounts are in [the sign-in design](web-sign-in-ux.md#11c-the-minimum-age-3892), and homework adds itself to them.
 
