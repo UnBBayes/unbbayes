@@ -963,6 +963,7 @@ def test_no_file_of_the_run_names_the_users_folders(spoiled, tmp_path):
         (86.84198, [86.84198, 86.842], False, 86.84199),
         (-86.84198, [-86.84198, 3.5], False, -86.8419),
         (1.5, [1.5, 2.5], False, 1.50001),
+        (72.5, [72.5, 80.0], False, 72.5001),
         (0, [-1.5, 0, 2.5], False, 0.00001),
         (3e-7, [3e-7, 1.5], False, 3.00001e-7),
     ],
@@ -986,6 +987,18 @@ def test_every_row_stays_in_its_group_with_the_edges():
             edge = owndata.group_edges([cut], [float(x) for x in values], whole)[0]
             assert ((values > cut) == (values >= edge)).all(), (cut, edge)
             assert not whole or edge.is_integer()
+
+
+@pytest.mark.parametrize(
+    ("values", "cuts", "whole", "edges"),
+    [
+        ([12, 13, 14], [12, 13], True, [13, 14]),
+        ([72.5, 72.50001, 72.50002], [72.5, 72.50001], False, [72.500001, 72.500011]),
+    ],
+)
+def test_two_cuts_close_together_keep_their_order(values, cuts, whole, edges):
+    found = owndata.group_edges(cuts, values, whole)
+    assert found == edges and cuts[0] < found[0] <= cuts[1] < found[1]
 
 
 def test_a_cut_without_a_number_has_no_edge():

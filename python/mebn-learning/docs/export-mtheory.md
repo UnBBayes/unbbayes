@@ -165,8 +165,8 @@ What to know:
   gives no mean of the number: its outer ranges are open, and a number beyond everything in your data is in the last group.
 - **A group begins just above its limit.** A number that is exactly on a limit is in the lower group, so whole numbers up to 140 give a range that
   begins at 141. For other numbers it is the limit rounded up to six digits (more if one of your numbers lies in between), because the exact limit
-  can be a number of your tables, and `learned/` has none. So a new number that is closer to the limit than that can be in the other group in
-  [`ask`](ask.md), which knows the exact limit.
+  can be a number of your tables, and `learned/` has none. The editor and [`ask`](ask.md) give the same
+  answers, except for a new number in that small gap: `ask` knows the exact limit and puts it into the upper group.
 - **A column with empty cells keeps only its groups,** as states: *missing* is a state there, and no number stands for it. The export report names these columns.
 - **With a data folder of `import`,** all columns of numbers keep only their groups, as before 0.5.0.
 - **In `mapping.json`** such a column has `number`: its `group` node, and whether its numbers are `whole`. The export report has both nodes in `numbers`.
