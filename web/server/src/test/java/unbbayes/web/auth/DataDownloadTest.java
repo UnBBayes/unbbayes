@@ -157,6 +157,39 @@ class DataDownloadTest {
 	}
 
 	@Test
+	void itHasTheirOwnEditsAndSignInsAndNobodyElses() throws Exception {
+		TestBrowser ana = signIn("Ana");
+		String id = create(ana);
+		TestBrowser ben = signIn("Ben");
+		assertEquals(200, redeem(ben, share(ana, id, "editor", null)).statusCode());
+		assertEquals(200, ben.script("POST", "/api/networks/" + id + "/members", null).statusCode());
+		edit(ana, id, "Rain");
+		edit(ben, id, "Sun");
+
+		JSONObject data = new JSONObject(download(ben).get("data.json"));
+		JSONArray edits = data.getJSONArray("yourEdits");
+		assertEquals(1, edits.length(), edits.toString());
+		assertEquals(id, edits.getJSONObject(0).getString("networkId"));
+		JSONArray own = edits.getJSONObject(0).getJSONArray("edits");
+		assertEquals(1, own.length(), own.toString());
+		assertEquals("add_node", own.getJSONObject(0).getString("action"));
+		assertEquals("Sun", own.getJSONObject(0).getJSONObject("args").getString("name"));
+		assertTrue(own.getJSONObject(0).has("time"));
+		assertFalse(edits.toString().contains("Rain"), "Ana's edit");
+		assertEquals(1, data.getJSONArray("signedInSessions").length());
+		assertTrue(data.getJSONArray("signedInSessions").getJSONObject(0).has("lastUsed"));
+		assertFalse(data.toString().contains(ben.session()), "no session id");
+		assertTrue(data.getJSONArray("sharedWithMe").getJSONObject(0).has("joined"));
+	}
+
+	private static void edit(TestBrowser browser, String id, String node) throws Exception {
+		TestSocket socket = ShareLinkTest.open(browser, SERVER.base, id);
+		socket.next("ready");
+		socket.op("add_node", new JSONObject().put("name", node).put("states", new JSONArray().put("yes").put("no")).toString());
+		socket.next("accepted");
+	}
+
+	@Test
 	void oneIsMadeAtATimeAndOnlyForWhoIsSignedIn() throws Exception {
 		assertEquals(401, new TestBrowser().file("/api/account/data").statusCode());
 		TestBrowser ana = signIn("Ana");

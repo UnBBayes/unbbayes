@@ -21,6 +21,7 @@ import java.util.zip.ZipOutputStream;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,7 +42,7 @@ import unbbayes.web.network.Ownership;
  *
  * <p>The download closes the networks it opened.
  *
- * <p>Secrets are never in it: no token or link secret, no hash and no session. A network that can't be written is listed
+ * <p>Secrets are never in it: no token or link secret, no hash and no session id. A network that can't be written is listed
  * with the reason and no file, so that one of them doesn't take the others' place in the download.
  */
 @Component
@@ -94,6 +95,8 @@ class DataDownload {
 			data.put("networks", owned(user, zip));
 			data.put("deletedNetworks", deleted(user));
 			data.put("sharedWithMe", joined(user));
+			data.put("signedInSessions", sessions(user));
+			data.put("yourEdits", edits(user));
 			entry(zip, "data.json", data.toString(2).getBytes(StandardCharsets.UTF_8));
 		} catch (IOException e) {
 			throw new UncheckedIOException(e); // it is all in memory
@@ -122,6 +125,39 @@ class DataDownload {
 		}
 		data.put("apiTokens", made);
 		return data;
+	}
+
+	/** When each of the account's sign-ins that still count was made and last used; never its id. */
+	private JSONArray sessions(UUID user) {
+		JSONArray list = new JSONArray();
+		jdbc.query("SELECT creation_time, last_access_time, expiry_time FROM spring_session WHERE principal_name = ?"
+				+ " AND expiry_time > ? ORDER BY creation_time", rs -> {
+					list.put(new JSONObject().put("signedIn", text(Instant.ofEpochMilli(rs.getLong("creation_time"))))
+							.put("lastUsed", text(Instant.ofEpochMilli(rs.getLong("last_access_time"))))
+							.put("expires", text(Instant.ofEpochMilli(rs.getLong("expiry_time")))));
+				}, user.toString(), System.currentTimeMillis());
+		return list;
+	}
+
+	/**
+	 * The account's own edits, network by network, also in networks that are somebody else's. What others did there is their
+	 * data: the file does not say who else edits, or how much.
+	 */
+	private JSONArray edits(UUID user) {
+		JSONArray list = new JSONArray();
+		Map<String, JSONArray> byNetwork = new HashMap<>();
+		jdbc.query("SELECT network_id, action, args, created_at FROM op WHERE author = ? ORDER BY network_id, version", rs -> {
+			String network = rs.getString("network_id");
+			JSONArray edits = byNetwork.computeIfAbsent(network, id -> {
+				JSONArray made = new JSONArray();
+				list.put(new JSONObject().put("networkId", id).put("edits", made));
+				return made;
+			});
+			String args = rs.getString("args");
+			edits.put(new JSONObject().put("time", text(rs.getTimestamp("created_at").toInstant()))
+					.put("action", rs.getString("action")).putOpt("args", args == null ? null : new JSONTokener(args).nextValue()));
+		}, Ownership.authorOf(user));
+		return list;
 	}
 
 	private JSONArray owned(UUID user, ZipOutputStream zip) throws IOException {
@@ -258,11 +294,14 @@ class DataDownload {
 	/** The networks of others that the account joined: what its list shows of them, not their files. */
 	private JSONArray joined(UUID user) {
 		Map<String, String> roles = new HashMap<>();
-		jdbc.query("SELECT network_id, role FROM network_members WHERE user_id = ?",
-				rs -> { roles.put(rs.getString("network_id"), rs.getString("role")); }, user);
+		Map<String, Instant> since = new HashMap<>();
+		jdbc.query("SELECT network_id, role, added_at FROM network_members WHERE user_id = ?", rs -> {
+			roles.put(rs.getString("network_id"), rs.getString("role"));
+			since.put(rs.getString("network_id"), rs.getTimestamp("added_at").toInstant());
+		}, user);
 		JSONArray list = new JSONArray();
 		for (NetworkService.Listed network : networks.listJoined(user, Integer.MAX_VALUE)) {
-			list.put(new JSONObject().put("id", network.id()).put("name", network.name()).put("role", roles.get(network.id())));
+			list.put(new JSONObject().put("id", network.id()).put("name", network.name()).put("role", roles.get(network.id())).put("joined", text(since.get(network.id()))));
 		}
 		return list;
 	}
