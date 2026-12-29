@@ -335,6 +335,10 @@ public class BeliefCanvas extends UCanvas {
 				heard.append(Double.isNaN(row.getValue()) ? "" : String.format(" %.1f", row.getValue()));
 			}
 		}
+		String hint = beliefs.getHint(node);
+		if (hint != null) {
+			heard.append(". ").append(hint);
+		}
 		return heard.toString();
 	}
 

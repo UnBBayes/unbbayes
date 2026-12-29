@@ -60,6 +60,8 @@ final class BeliefDetails extends JPanel {
 	private transient PercentText percent;
 
 	private final WrappedText size = new WrappedText(true);
+	/** The first line of a node whose numbers assume choices. */
+	private final WrappedText assumed = new WrappedText(true);
 	private final JLabel statesTitle = new JLabel();
 	private final NodeBars bars;
 	private final JLabel legend;
@@ -112,6 +114,7 @@ final class BeliefDetails extends JPanel {
 		decisionHeading.setName("decisionHeading");
 		decisionSentence.setName("decisionSentence");
 		decisionAssumes.setName("decisionAssumes");
+		assumed.setName("assumedChoices");
 		knowTitle.setName("knowTitle");
 		knowTitle.setText(words.getString("knowTitle"));
 		choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
@@ -147,7 +150,7 @@ final class BeliefDetails extends JPanel {
 		closeLine.setOpaque(false);
 		closeLine.add(closeTitle, BorderLayout.CENTER);
 		closeLine.add(accuracy, BorderLayout.EAST);
-		for (JComponent each : new JComponent[] {size, statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine,
+		for (JComponent each : new JComponent[] {size, assumed, statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine,
 				parents, noParents, editBelow, closeLine, closeWhy, below}) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			JPanel line = new Line(each);
@@ -203,7 +206,7 @@ final class BeliefDetails extends JPanel {
 	/** Shows a list of nodes, each with its most likely state. A click on one selects only that one. */
 	void setNodes(List<Node> nodes) {
 		setNode(null);
-		for (JComponent part : new JComponent[] {size, statesTitle, clickName}) {
+		for (JComponent part : new JComponent[] {size, assumed, statesTitle, clickName}) {
 			show(part, false);
 		}
 		show(sentence, beliefs.getUpdates().isOutOfDate()); // the numbers are the old ones then
@@ -236,6 +239,7 @@ final class BeliefDetails extends JPanel {
 			show(part, one && !number && known);
 		}
 		boolean decision = node instanceof DecisionNode;
+		sayAssumed(one && !decision ? beliefs.getAssumedSentence(node) : null); // a decision says it under its sentence
 		sayDecision(one && decision);
 		knowTitle.setText(words.getString(decision ? "knowTitleDecision" : "knowTitle"));
 		choices.getAccessibleContext().setAccessibleName(knowTitle.getText());
@@ -485,6 +489,11 @@ final class BeliefDetails extends JPanel {
 		}
 	}
 
+	private void sayAssumed(String sentence) {
+		assumed.setWords(sentence == null ? "" : sentence);
+		show(assumed, sentence != null);
+	}
+
 	private void sayDecision(boolean decision) {
 		DecisionWords said = decision ? beliefs.getDecisionWords(node) : DecisionWords.NONE;
 		String assumes = decision ? beliefs.getDecisionAssumes(node) : "";
@@ -545,9 +554,9 @@ final class BeliefDetails extends JPanel {
 		for (Choice each : all) {
 			each.setFont(PartButton.font(Font.PLAIN, 13));
 		}
-		JComponent[] parts = {statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine, parents, noParents, editBelow,
+		JComponent[] parts = {assumed, statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine, parents, noParents, editBelow,
 				closeLine, closeWhy, below};
-		int[] spaces = {8, 4, 6, 8, 10, 4, 8, 4, 8, 22, 4, 8, 22, 4, 4, 4, 22, 4, 22};
+		int[] spaces = {8, 8, 4, 6, 8, 10, 4, 8, 4, 8, 22, 4, 8, 22, 4, 4, 4, 22, 4, 22};
 		for (int i = 0; i < parts.length; i++) {
 			((Line) parts[i].getParent()).setSpaceAbove(spaces[i]);
 		}

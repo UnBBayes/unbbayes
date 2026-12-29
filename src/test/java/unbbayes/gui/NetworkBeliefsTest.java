@@ -361,6 +361,19 @@ public class NetworkBeliefsTest {
 				.collect(Collectors.joining(", "));
 	}
 
+	/** Which choices the numbers assume, in the tooltip, the panel and for a screen reader (#2993). */
+	@Test
+	public void aNodeAfterTwoDecisionsNamesBothChoices() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/car_buyer.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			Node result = network.getNodes().stream().filter(node -> node.getName().equals("C6")).findFirst().get(); // R2: Test 2 result
+			assertEquals("These numbers assume T1: Do test 1? = \u201ctransmission\u201d, and then the best choice in T2: Do test 2? for each result.",
+					beliefs().getAssumedSentence(result));
+		});
+	}
+
 	/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
 	@Test
 	public void aClickOnAnOptionDecidesIt() throws Throwable {
@@ -377,7 +390,12 @@ public class NetworkBeliefsTest {
 			assertEquals("These numbers assume the best choice in Drill? afterwards.\nThe nodes that come later show what follows from the best choice.",
 					said("decisionAssumes"));
 			beliefs().choose(drill); // only the utility comes after it
+			assertEquals("a decision says it once", "", said("assumedChoices"));
 			assertEquals("", said("decisionAssumes"));
+			Node structure = network.getNode("Seismic");
+			beliefs().choose(structure);
+			assertEquals("These numbers assume the best choice: Seismic test? = \u201cyes\u201d.", said("assumedChoices"));
+			assertEquals(said("assumedChoices"), beliefs().getAssumedSentence(structure));
 		});
 		click("Test", 0);
 		await(() -> test.hasEvidence());

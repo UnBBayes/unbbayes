@@ -1110,6 +1110,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return shown.getDecisionAssumes(node);
 	}
 
+	/** @return which choices the numbers of a node assume; null for none */
+	String getAssumedSentence(Node node) {
+		return shown.getHint(node);
+	}
+
 	WindowAnswer getAnswer() {
 		return window.getController().getSENController().getAnswer();
 	}
@@ -1378,6 +1383,34 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				}
 			}
 			return false;
+		}
+
+		/** The choices that the numbers assume and the user hasn't made (#2993): for the tooltip, the panel and screen readers. */
+		@Override
+		public String getHint(Node node) {
+			BestPlan.Entry entry = getEntry(node);
+			if (entry == null) {
+				return null;
+			}
+			List<String> choices = new ArrayList<String>();
+			for (Map.Entry<String, String> each : entry.getAssumedChoices().entrySet()) {
+				choices.add(getName(getNode(each.getKey())));
+				choices.add(each.getValue());
+			}
+			String later = entry.getDecision() == null || entry.getStatus() != BestPlan.Status.PROBABILITIES ? null
+					: getName(getNode(entry.getDecision()));
+			if (later != null) {
+				return choices.isEmpty() ? MessageFormat.format(words.getString("assumesForEachResult"), later)
+						: MessageFormat.format(words.getString("assumesOneThenForEachResult"), choices.get(0), choices.get(1), later);
+			}
+			if (choices.isEmpty()) {
+				return null;
+			}
+			return MessageFormat.format(words.getString(choices.size() == 2 ? "assumesChoice" : "assumesTwoChoices"), choices.toArray());
+		}
+
+		private Node getNode(String name) {
+			return getNodes().stream().filter(each -> each.getName().equals(name)).findFirst().get();
 		}
 
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */
