@@ -32,7 +32,7 @@ class GalleryModelsTest {
 	private final Gallery gallery = new Gallery();
 
 	/**
-	 * A version never changes. {@code gallery/versions.txt} has a hash of each version's file, starting evidence, licence
+	 * A version never changes. {@code gallery/released.txt} has a hash of each version's file, starting evidence, licence
 	 * and source: to change one of them, add a new version in models.json and a new line there, and keep the old ones.
 	 */
 	@Test
@@ -45,7 +45,7 @@ class GalleryModelsTest {
 			lines.add(model.ref() + " " + HexFormat.of()
 					.formatHex(MessageDigest.getInstance("SHA-256").digest(all.getBytes(StandardCharsets.UTF_8))));
 		}
-		try (InputStream pinned = getClass().getResourceAsStream("/gallery/versions.txt")) {
+		try (InputStream pinned = getClass().getResourceAsStream("/gallery/released.txt")) {
 			assertEquals(new String(pinned.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), lines);
 		} catch (IOException e) {
 			throw new AssertionError(e);
