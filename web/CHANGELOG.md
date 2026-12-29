@@ -25,6 +25,12 @@ of an empty network makes the view zoom in (#3783). *Undo* after a deleted node 
 changed it (#4527). In an influence diagram, ruling out every option of a decision but one says that you decided it (#4538).
 [What helps](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-130).
 
+### Features
+
+| Issue | Summary |
+|---|---|
+| 3892 | On web.unbbayes.org you must be at least 17 to make an account; it was 16. The sign-in dialog, the terms of use and the privacy notice say so. Accounts that exist already stay. |
+
 ### Bugs
 
 | Issue | Summary |
