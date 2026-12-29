@@ -176,6 +176,18 @@ public class EvaluateUncertainEvidenceTest {
 		assertEquals(Collections.<INode>singletonList(a), b.getLikelihoodParents());
 	}
 
+	/** What depends on other nodes still says something about them after a state is chosen on its own node, so it stays. */
+	@Test
+	public void aStateAfterWhatDependsOnOtherNodes() throws Throwable {
+		compile(junctionTree(false));
+		float[] numbers = { .2f, .3f, .5f, .5f, .3f, .2f, .1f, .1f, .8f };
+		enter(() -> b.addLikeliHood(numbers.clone(), Collections.<INode>singletonList(a)));
+		enter(() -> b.addFinding(1));
+		edit();
+		assertArrayEquals(numbers, b.getLikelihood(), 1e-6f);
+		assertEquals(Collections.<INode>singletonList(a), b.getLikelihoodParents());
+	}
+
 	/** Edit mode has only the user's nodes (#3972), and the next Compile has no evidence. */
 	@Test
 	public void nothingElseChanges() throws Throwable {

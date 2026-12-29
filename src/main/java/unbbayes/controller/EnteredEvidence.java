@@ -121,7 +121,7 @@ public final class EnteredEvidence {
 
 	/**
 	 * @return the uncertain evidence in the nodes that a junction tree added, as weights: new probabilities too, because the added node
-	 *         has the weights that lead to them. It leaves out what isn't propagated, and the nodes on which something newer was entered
+	 *         has the weights that lead to them. It leaves out what isn't propagated, and the numbers, on no other node, of a node on which a state was entered later
 	 */
 	static EnteredEvidence inAddedNodes(SingleEntityNetwork network) {
 		EnteredEvidence all = new EnteredEvidence(Collections.<ProbabilisticNode, NumericFinding>emptyMap(), null, false); // weights
@@ -132,7 +132,8 @@ public final class EnteredEvidence {
 			}
 			TreeVariable node = (TreeVariable) about.get(0);
 			boolean excluded = node.isNegativeFinding(); // "not this state" entered later: both count, as in the compiled view
-			if (node.hasEvidence() && !excluded) {
+			// a state takes the place of numbers alone; numbers that depend on other nodes still say something about those nodes
+			if (node.hasEvidence() && !excluded && about.size() == 1) {
 				continue;
 			}
 			float[] numbers = weights((ProbabilisticNode) added);
