@@ -3,6 +3,7 @@ package unbbayes.util.extension.install;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.nio.channels.ClosedChannelException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -25,6 +26,8 @@ import java.nio.file.StandardOpenOption;
  */
 public final class PluginFolderLock implements Closeable {
 
+	/** The name of the file whose locks tell who is open. */
+	static final String FILE = "lock";
 	private static final long STARTING = 0;
 	private static final long OPEN = 1;
 	private static final long CHANGING = 2;
@@ -36,7 +39,8 @@ public final class PluginFolderLock implements Closeable {
 	private FileLock changing;
 	private boolean alone;
 
-	private PluginFolderLock(FileChannel channel) {
+	/** For tests: a channel of a disk that knows no locks. */
+	PluginFolderLock(FileChannel channel) {
 		this.channel = channel;
 	}
 
@@ -45,12 +49,13 @@ public final class PluginFolderLock implements Closeable {
 	 * @param plugins the folder for the user's plug-ins, see {@link PluginInstaller#getFolder(int)}
 	 * @param patienceMs how long to wait until others are closed or have started. After <i>Restart UnBBayes</i>, the old program may need a
 	 *            moment to end
-	 * @throws IOException if the folder can't be written, or its disk knows no locks. Then nothing may be changed
+	 * @throws NoLocksException if the disk of the folder knows no locks. Then nothing may be changed
+	 * @throws IOException if the folder can't be written. Then nothing may be changed either
 	 */
 	public static PluginFolderLock open(File plugins, long patienceMs) throws IOException {
 		Path arriving = Files.createDirectories(plugins.toPath().toAbsolutePath().normalize().resolve(PluginInstaller.ARRIVING));
 		PluginFolderLock lock = new PluginFolderLock(
-				FileChannel.open(arriving.resolve("lock"), StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE));
+				FileChannel.open(arriving.resolve(FILE), StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE));
 		try {
 			long end = System.nanoTime() + patienceMs * 1000000;
 			do {
@@ -62,6 +67,16 @@ public final class PluginFolderLock implements Closeable {
 		} catch (IOException | RuntimeException e) {
 			lock.close();
 			throw e;
+		}
+	}
+
+	/** The disk of the folder knows no locks, such as some network folders. So nobody can tell whether another UnBBayes uses it. */
+	public static final class NoLocksException extends IOException {
+
+		private static final long serialVersionUID = 1L;
+
+		NoLocksException(IOException cause) {
+			super("no locks: " + cause.getMessage(), cause);
 		}
 	}
 
@@ -81,6 +96,10 @@ public final class PluginFolderLock implements Closeable {
 			return channel.tryLock(position, 1, shared);
 		} catch (OverlappingFileLockException e) { // it is held in this same program
 			return null;
+		} catch (ClosedChannelException e) { // this program closed it, and that says nothing about the disk
+			throw e;
+		} catch (IOException e) {
+			throw new NoLocksException(e);
 		}
 	}
 

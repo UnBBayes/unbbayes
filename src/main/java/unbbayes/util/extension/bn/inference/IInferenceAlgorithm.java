@@ -90,6 +90,17 @@ public interface IInferenceAlgorithm {
 	}
 	
 	/**
+	 * The user took the evidence of a node away. The node itself was reset before. An algorithm that keeps something about the
+	 * evidence elsewhere, such as the node that it added to the network for uncertain evidence, takes that away here. The next
+	 * {@link #propagate()} then doesn't count it (#4294).
+	 * An algorithm that hands the evidence to another one has to pass this on.
+	 * @param node the node that had the evidence
+	 */
+	public default void evidenceRemoved(INode node) {
+		// nothing is kept elsewhere
+	}
+	
+	/**
 	 * Obtains the name of this algorithm
 	 * @return : name of this algorithm.
 	 */

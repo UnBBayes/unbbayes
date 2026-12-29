@@ -224,7 +224,7 @@ the probabilities.* So it also comes after **Don't send**, after a change from a
 - **When it is unclear** which kind was meant, the Assistant asks. It never turns *before* into *must be there*.
 - **Suggestions** (#1074) stand apart. Each has a reason and **starts without a tick**. Unticked ones don't reach the search.
 - Two facts that contradict each other are named before the search starts, and **Learn** is off until one goes. That includes arcs that go round in a circle.
-- **Go on in Learning** takes the file and the ticked facts to the Learning window. That one has every setting and, in [Learning 2.0](learning-2.md), how sure each arc is.
+- **Go on in Learning** takes the file and the ticked facts to the Learning window. That one has every setting and, in [Learning 2.0](learning-2.md), how often each arc came back.
 
 **What stops the learning is said on the card, before Learn:**
 
@@ -445,7 +445,7 @@ The list comes from the code, main at 798667b47, and was checked by the reviewer
 | The action can load any data file you can read, or cases typed in the chat. Today the desktop Assistant can't reach it yet (#3370) | **Only you choose the file**, in the usual window or by dropping it on the Assistant. The model can't name one or open one. It says how many cases and columns there are and what is missing ([Choose the file](#choose-the-file)). Typing cases still works |
 | Loading gives the model every column's name and its values | With an online model, you see all of it and agree **before** anything is sent, and you can leave columns out ([Before an online model sees anything](#before-an-online-model-sees-anything)). If you say no, you can still learn in the Learning window, without a model. A network learned from a file has a note that says so, also when you saved it or made it in the Learning window. An online model reads it only after you agree, on this computer. |
 | Arcs that the Assistant proposes from what it knows: planned (#1074) | Each is a box that starts empty, with a reason. It counts only if you tick it ([What you already know](#what-you-already-know)) |
-| The Learning window, with every setting and how sure each arc is: planned for Learning 2.0 (#1153) | **Go on in Learning** takes the file and what you already said to that window ([What you already know](#what-you-already-know)) |
+| The Learning window, with every setting and how often each arc came back: planned for Learning 2.0 (#1153) | **Go on in Learning** takes the file and what you already said to that window ([What you already know](#what-you-already-know)) |
 | Values that also mean *missing*, such as -99 | It asks when a column has a value that looks like one |
 | Numbers in a column are read as names of states | It says so before learning, and offers to leave the column out. Grouping them into ranges comes later, with Learning |
 | Limits: 100,000 cases, 200 columns and 64 MB | The card says which one the file goes over, and that the Learning window can take more |
@@ -471,7 +471,7 @@ The list comes from the code, main at 798667b47, and was checked by the reviewer
 | Arcs from general knowledge (#1074), and how well they work (#1072) | Picture 31. The measurement has no screen |
 | A lesson that learns from data (#1073) | In **Lessons**, with the same bar as the others ([Lessons, problems and saving](#lessons-problems-and-saving)) |
 | The panel in the web editor (#1076) | Picture 17. Where its model runs, who pays and what is stored are open there |
-| How sure each arc is, in Learning 2.0 (#1153) | In Learning's window, through **Go on in Learning** |
+| How often each arc came back, in Learning 2.0 (#1153) | In Learning's window, through **Go on in Learning** |
 | Numeric nodes (#3360) | They are read, changed and observed as other nodes. Their numbers have ≈ for two reasons then, so the tooltip says which: *chosen by the Assistant*, or *close, not exact* |
 
 **Lessons**

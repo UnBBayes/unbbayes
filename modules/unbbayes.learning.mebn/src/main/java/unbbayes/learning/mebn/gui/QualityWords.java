@@ -590,6 +590,9 @@ final class QualityWords extends PageWords {
 				}
 			}
 		}
+		if (results.cell1) {
+			notes.add(say("cell1Note"));
+		}
 		if (results.rowsLeftOut > 0) {
 			notes.add(results.rowsLeftOut == 1 ? say("leftOut.one") : say("leftOut", count("rows", results.rowsLeftOut)));
 		}

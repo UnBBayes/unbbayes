@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { WindowNotices } from '../account/WindowNotices';
 import type { Messages } from '../i18n';
 import { keys, search, type Command } from './commands';
 import './palette.css';
@@ -97,6 +98,7 @@ export function CommandPalette({ commands, messages, onClose }: CommandPalettePr
           })}
         </ul>
         {shown.length === 0 && <p className="palette-empty">{messages.paletteNothing}</p>}
+        <WindowNotices />
         <p className="palette-footer">{messages.paletteFooter}</p>
       </div>
     </div>

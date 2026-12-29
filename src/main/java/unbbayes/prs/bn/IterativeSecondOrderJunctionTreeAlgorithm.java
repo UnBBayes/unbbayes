@@ -20,6 +20,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -177,8 +178,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 					// find node by name
 					boolean found = false;
 					for (Node node : graph.getNodes()) {
-						// Node#equals will compare by name
-						if (nodeInMap.equals(node)) {
+						// the map can have the nodes of an earlier copy of the network
+						if (SameName.same(nodeInMap, node)) {
 							found = true;
 							break;
 						}

@@ -251,7 +251,7 @@ final class LearnPage extends JPanel {
 				}
 			}));
 		}
-		if ("java-side-missing".equals(why) || RunModel.CANNOT_START.equals(why) || RunModel.TOO_OLD.equals(why)) {
+		if ("java-side-missing".equals(why) || RunModel.CANNOT_START.equals(why) || RunModel.TOO_OLD.equals(why) || RunModel.TOO_OLD_FOR_PRIOR.equals(why)) {
 			buttons.add(act(Ui.button(words.getString("startPage")), "toStartPage", new Runnable() {
 				public void run() {
 					actions.startPage();

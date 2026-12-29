@@ -111,7 +111,9 @@ The plug-in also adds the algorithm **Junction Tree with ICI** to the **Global O
 the network window's toolbar, tab **Inference Algorithm**). It uses the Noisy-MAX structure to compile nodes
 with many parents more cheaply. While the network is compiled it shows the helper nodes it adds (`Leak_Cold`,
 `Leak_Flu`, `Leak_Malaria`, `Partition_Leak_Flu`); they go away in edit mode, and the four nodes of the
-network get the same probabilities as above.
+network get the same probabilities as above. Its option **Largest difference from Noisy-MAX (ε)** says how close a
+table must be to count as Noisy-MAX. Leave it as it is: with a larger value, probabilities can be wrong, above all
+those of rare events.
 
 ## Known issues
 

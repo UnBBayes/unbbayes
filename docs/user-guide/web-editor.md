@@ -17,7 +17,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ## What's new in 1.3.0
 
-Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120), except the last one.
+Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
   decisions each one shows the best expected utility you can still reach (#3531).
@@ -27,6 +27,8 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
   If you used such numbers from 1.2.0 or earlier, open the network again and check them.
 - **You can rule out one option of a decision** (#3675), and the others stay open.
 - **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
+- **Show a network to a class** (#3888): the owner can let everybody else only watch, and later let them work in the same network.
+  [With a class](#with-a-class) has the steps.
 - **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
@@ -59,7 +61,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
 
 ### Known limits of 1.2.0
 
-Web 1.1.0 has these limits too. Version 1.3.0 repairs them, except the last one.
+Web 1.1.0 has these limits too. Version 1.3.0 repairs them.
 
 - **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
 - **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
@@ -202,6 +204,8 @@ in a row are one step for **Undo**.
 
 Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
 the same network in two tabs, both see every change.
+
+A large network can take a few minutes to open over a slow connection. What others change meanwhile is there once it is open.
 
 In a very large network, an edit can be too large to undo in one step. Before you delete or cut that much, the
 editor asks, and you can cancel and export the network first. After any other edit like that, it says that undo
@@ -406,6 +410,26 @@ network's row on the start page.
   the earlier versions, [export the network](#copy-paste-export-and-print), open the file as a new network, and share that one.
 
 Everyone who has the network open sees each change at once, evidence included.
+
+#### With a class
+
+Since 1.3.0 you can show a network first and let the class work in it later (#3888). One link is enough:
+
+1. Click **Share** and switch on **Everybody else only watches**. Now only you can change the network.
+2. Make a link with **Can edit** that ends after the class, and send it to everybody. They see what you do at once, evidence included, and don't need an account.
+3. When it is their turn, click **Others only watch** beside the network's name, and then **Switch off**. Everybody works in the same network.
+   To go on showing, switch it on again.
+4. After the class, **Revoke** the link, unless it has ended by itself.
+
+Good to know:
+
+- **It only takes away.** Links and roles stay as they are. When you switch it off, everybody can do what they could before, and no more.
+- **It stays on until you switch it off,** also when you close the browser. **Find** (⌘K / Ctrl+K) has it too: **Let everybody else only watch** and **Let people edit again**.
+- **What somebody was just doing** isn't saved over your work. A change that the server didn't have yet is listed on their page. What they typed in the node panel stays there,
+  and they can apply it when they may edit again.
+- **To try something alone,** a student clicks **View only** and **Open a copy**. The copy is theirs.
+- **A large class behind one internet connection:** at most 60 editors can be open there at once, and people without an account can together make 100 edits a second.
+  Whoever runs the server can [change these limits](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).
 
 ### Your account
 

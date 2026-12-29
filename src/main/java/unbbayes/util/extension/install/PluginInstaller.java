@@ -53,6 +53,12 @@ public final class PluginInstaller {
 	private static final String PART = ".part";
 	private static final String OLD = ".old" + PART;
 
+	/**
+	 * Held while something in {@value #READY} is moved, or compared with what waits. The download of a window that was closed can still end
+	 * while the next window works in the same folder.
+	 */
+	static final Object MOVES = new Object();
+
 	private final Path arriving;
 	private final PluginDownload download;
 	private final PluginUnpacker unpacker;
@@ -102,7 +108,9 @@ public final class PluginInstaller {
 		Path part = null;
 		try {
 			Files.createDirectories(arriving);
-			deleteLeftovers();
+			synchronized (MOVES) {
+				deleteLeftovers();
+			}
 			part = Files.createDirectory(arriving.resolve(UUID.randomUUID() + PART));
 			Path zip = part.resolve("download");
 			try (OutputStream out = unpacker.create(zip)) {
@@ -114,14 +122,20 @@ public final class PluginInstaller {
 			writeNote(part.resolve(NOTE), release, unpacked);
 			Path ready = Files.createDirectories(arriving.resolve(READY)).resolve(release.getName() + "-" + release.getVersion());
 			Path old = part.resolveSibling(part.getFileName() + OLD);
-			if (Files.exists(ready)) {
-				disk.move(ready, old); // in one step, so that it is never half of one
-			}
-			try {
-				disk.move(part, ready);
-			} catch (IOException e) {
-				putBack(old, ready, e);
-				throw e;
+			synchronized (MOVES) {
+				// canceled after its last byte: somebody else can be getting the same plug-in ready by now
+				if (progress != null && !progress.update(release.getSize(), release.getSize())) {
+					throw new PluginInstallException(Kind.CANCELED, release + ": canceled after the download");
+				}
+				if (Files.exists(ready)) {
+					disk.move(ready, old); // in one step, so that it is never half of one
+				}
+				try {
+					disk.move(part, ready);
+				} catch (IOException e) {
+					putBack(old, ready, e);
+					throw e;
+				}
 			}
 			deleteQuietly(old);
 			return ready.toFile();

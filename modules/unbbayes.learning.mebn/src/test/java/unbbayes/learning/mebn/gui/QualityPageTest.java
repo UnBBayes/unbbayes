@@ -329,6 +329,16 @@ public class QualityPageTest {
 
 
 	/** The limits are copies of the program's: this keeps them together. Only where its sources are beside this module. */
+	/** Quality names the prior when it isn't the usual one (#3399). A report from before the choice names none. */
+	@Test
+	public void cell1IsSaid() throws Exception {
+		JSONObject report = report("many-regions");
+		String note = "Learned with the prior CELL1. Several rows for each person? BDeu1 is safer.";
+		assertFalse(words(report).notes().contains(note));
+		assertFalse(words(report.put("prior", "BDeu1")).notes().contains(note));
+		assertTrue(words(report.put("prior", "CELL1")).notes().toString(), words(report).notes().contains(note));
+	}
+
 	@Test
 	public void theLimitsAreTheProgramsOwn() throws Exception {
 		File program = new File("../../python/mebn-learning/src/mebn_learning");

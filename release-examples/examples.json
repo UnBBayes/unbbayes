@@ -2,6 +2,7 @@
 	"examples": [
 		{
 			"file": "bn/net/asia.net",
+			"nodes": 8,
 			"name": {
 				"en": "Chest clinic",
 				"pt": "Clínica torácica"
@@ -13,6 +14,7 @@
 		},
 		{
 			"file": "bn/net/oil-wildcatter.net",
+			"nodes": 6,
 			"name": {
 				"en": "Oil wildcatter",
 				"pt": "Prospecção de petróleo"
@@ -24,6 +26,7 @@
 		},
 		{
 			"file": "bn/net/car_buyer.net",
+			"nodes": 7,
 			"name": {
 				"en": "Car buyer",
 				"pt": "Compra de carro"
@@ -35,6 +38,7 @@
 		},
 		{
 			"file": "bn/net/machine.net",
+			"nodes": 4,
 			"name": {
 				"en": "Machine temperature",
 				"pt": "Temperatura de uma máquina"
@@ -46,6 +50,7 @@
 		},
 		{
 			"file": "bn/net/mildew3.net",
+			"nodes": 10,
 			"name": {
 				"en": "Mildew",
 				"pt": "Míldio"
@@ -57,6 +62,7 @@
 		},
 		{
 			"file": "bn/xml-bif/WetGrass.xml",
+			"nodes": 4,
 			"name": {
 				"en": "Wet grass",
 				"pt": "Grama molhada"
@@ -68,6 +74,7 @@
 		},
 		{
 			"file": "bn/dne/Threat_Assessment.dne",
+			"nodes": 13,
 			"name": {
 				"en": "Threat assessment",
 				"pt": "Avaliação de ameaça"
@@ -79,6 +86,7 @@
 		},
 		{
 			"file": "bn/net/Football.net",
+			"nodes": 19,
 			"name": {
 				"en": "Football",
 				"pt": "Futebol americano"
@@ -90,6 +98,7 @@
 		},
 		{
 			"file": "bn/net/alarm.net",
+			"nodes": 37,
 			"name": {
 				"en": "Alarm",
 				"pt": "Alarm"
@@ -101,6 +110,7 @@
 		},
 		{
 			"file": "bn/net/Cardio7Final4.net",
+			"nodes": 40,
 			"name": {
 				"en": "Congenital heart disease",
 				"pt": "Cardiopatia congênita"
@@ -112,6 +122,7 @@
 		},
 		{
 			"file": "bn/net/Pathfinder.net",
+			"nodes": 135,
 			"name": {
 				"en": "Pathfinder",
 				"pt": "Pathfinder"

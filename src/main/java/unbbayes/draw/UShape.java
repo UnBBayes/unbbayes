@@ -440,6 +440,12 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void setState(String s, Object o) {
+		if (STATE_CHANGECURSOR.equals(s) && getCanvas() != null && getCanvas().isSelectedArcsShown()) {
+			if (getUseSelection()) {
+				setCursor((Cursor) o);
+			}
+			return; // only the cursor: in the new window a selected node stays selected when the tool changes (#2985)
+		}
 		if (STATE_SELECTED.equals(s) != isSelectedState() && getCanvas() != null && getCanvas().isSelectedArcsShown()) {
 			getCanvas().repaint(); // the node's arcs change with it
 		}
@@ -975,7 +981,9 @@ public class UShape extends JComponent implements ActionListener,
 			if (node != null) {
 				// check if name matches with a pattern
 				Matcher matcher = getNodeNamePattern().matcher(textInput.getText());
-				if (matcher.matches()) {
+				if (getCanvas() instanceof GraphPane && ((GraphPane) getCanvas()).nameNewNode(node, textInput.getText())) {
+					setName(node.getName());
+				} else if (matcher.matches()) {
 					NetworkController controller = null;
 					if (getCanvas() instanceof GraphPane) {
 							controller = ((GraphPane)getCanvas()).getController();

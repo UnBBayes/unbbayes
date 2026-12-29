@@ -104,6 +104,56 @@ describe('NetworkStore', () => {
     vi.useRealTimers();
   });
 
+  describe('long messages in pieces (#3809)', () => {
+    const text = JSON.stringify({ type: 'state', ...garden });
+    const confirmations = () => socket().sent.filter((m) => m.type === 'piece').length;
+
+    it('puts them together, confirms each, and takes whole messages as before', () => {
+      store.connect();
+      socket().onmessage?.({ data: `+${text.slice(0, 20)}` });
+      socket().onmessage?.({ data: `+${text.slice(20, 40)}` });
+      expect(store.confirmed).toBeNull();
+      expect(confirmations()).toBe(2);
+      socket().onmessage?.({ data: `.${text.slice(40)}` });
+      expect(confirmations()).toBe(3);
+      expect(store.confirmed?.nodes.map((n) => n.name)).toEqual(['Rain']);
+      socket().push({ type: 'ready', networkId: 'n1', version: 2 });
+      expect(store.status).toBe('ready');
+      expect(confirmations()).toBe(3);
+    });
+
+    it('takes a second long message on the same connection', () => {
+      join();
+      const beliefs = JSON.stringify({ type: 'beliefs', networkId: 'n1', version: 2, posteriors: { Rain: { yes: 0.2, no: 0.8 } } });
+      for (const message of [JSON.stringify({ type: 'state', ...garden, name: 'Large' }), beliefs]) {
+        socket().onmessage?.({ data: `+${message.slice(0, 30)}` });
+        socket().onmessage?.({ data: `.${message.slice(30)}` });
+      }
+      expect(store.confirmed?.name).toBe('Large');
+      expect(store.beliefs?.version).toBe(2);
+    });
+
+    it('starts afresh after a lost connection', () => {
+      store.connect();
+      socket().onmessage?.({ data: `+${text.slice(0, 20)}` });
+      socket().drop();
+      vi.advanceTimersByTime(60_000);
+      expect(sockets).toHaveLength(2);
+      socket().onmessage?.({ data: `.${text}` });
+      expect(store.confirmed?.name).toBe('Garden');
+    });
+
+    it('asks for them in the address', () => {
+      vi.stubGlobal('location', { protocol: 'https:', host: 'example.org' });
+      let asked = '';
+      const page = new NetworkStore({ networkId: 'n1', author: 'ana', socketFactory: (url) => { asked = url; return new FakeSocket(url); } });
+      page.connect();
+      expect(new URL(asked).searchParams.get('pieces')).toBe('1');
+      page.close();
+      vi.unstubAllGlobals();
+    });
+  });
+
   it('starts from the state and is ready after ready', () => {
     const changes = vi.fn();
     store.subscribe(changes);

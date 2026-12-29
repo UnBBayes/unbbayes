@@ -609,4 +609,10 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	public boolean propagationChangesNetwork() {
 		return wrappedObject.propagationChangesNetwork();
 	}
+
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		wrappedObject.evidenceRemoved(node);
+	}
 }

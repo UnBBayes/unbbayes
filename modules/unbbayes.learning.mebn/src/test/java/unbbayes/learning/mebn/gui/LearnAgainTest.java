@@ -81,7 +81,11 @@ public class LearnAgainTest extends OwnTablesCase {
 	}
 
 	private void reopen() throws Exception {
-		final OwnDataRequest request = new OwnDataRequest(new File(tmp.getRoot(), "columns"), choices, LearnSettings.USUAL, true, run);
+		reopen(LearnSettings.USUAL);
+	}
+
+	private void reopen(LearnSettings settings) throws Exception {
+		final OwnDataRequest request = new OwnDataRequest(new File(tmp.getRoot(), "columns"), choices, settings, true, run);
 		open(request, false);
 		on(() -> {
 			w.show(w.getModel().getPath().steps().get(4));
@@ -386,6 +390,22 @@ public class LearnAgainTest extends OwnTablesCase {
 		click("main");
 		ended();
 		assertEquals("[remove Plane.Maker to Flight.Delay over [Flight.Plane]]", arcs(sent()));
+	}
+
+	/** The run without the arc is compared with this one, so it keeps the prior, whatever the user chose for other tables (#3399, the reviewer on #4322). */
+	@Test
+	public void removingAnArcKeepsTheRunsPrior() throws Exception {
+		review("tables");
+		for (String prior : new String[] { LearnSettings.CELL1, LearnSettings.BDEU1 }) {
+			reopen(LearnSettings.USUAL.withPrior(prior));
+			click("remove");
+			timed();
+			click("main");
+			ended();
+			String command = on(() -> w.getModel().getLines().get(0));
+			assertEquals(command, prior.equals(LearnSettings.CELL1), command.contains("--prior CELL1"));
+			assertEquals("[remove Plane.Maker to Flight.Delay over [Flight.Plane]]", arcs(sent()));
+		}
 	}
 
 	@Test

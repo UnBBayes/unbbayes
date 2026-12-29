@@ -116,10 +116,13 @@ public final class WaitingChanges {
 	/**
 	 * Adds everything that an update or an installation brings with it. The files can be downloaded before or after:
 	 * {@link #save()} leaves out what isn't ready.
+	 * <p>
+	 * A change that waited and that the plan stops is taken back, because it would never be made: {@link UpdatePlan#getStopping()} names it.
 	 * @param plan made with {@link #getInstalled()}
+	 * @return the changes that were taken back; mostly empty
 	 * @throws IllegalArgumentException if it isn't {@link UpdatePlan#isPossible()}
 	 */
-	public void add(UpdatePlan plan) {
+	public List<WaitingChange> add(UpdatePlan plan) {
 		if (!plan.isPossible()) {
 			throw new IllegalArgumentException(plan.getWanted() + " can't be installed");
 		}
@@ -128,6 +131,15 @@ public final class WaitingChanges {
 		plan.getWanted().forEach(each -> add(each, true, Collections.<String>emptyList(), stops));
 		plan.getAlsoUpdated().forEach(each -> add(each, false, asked, stops));
 		plan.getAlsoInstalled().forEach(each -> add(each, false, asked, stops));
+		List<WaitingChange> back = new ArrayList<WaitingChange>();
+		Set<String> broken = set.getTakenBackWith(changes.values(), Collections.<String>emptySet());
+		while (!broken.isEmpty()) { // without one of them, an older copy counts again, so each round looks anew
+			String key = broken.iterator().next();
+			back.addAll(getTakenBackWith(key));
+			takeBack(key);
+			broken = set.getTakenBackWith(changes.values(), Collections.<String>emptySet());
+		}
+		return back;
 	}
 
 	private void add(PluginRelease release, boolean asked, List<String> broughtBy, List<String> stops) {
@@ -256,6 +268,12 @@ public final class WaitingChanges {
 	 * @throws IOException if it wasn't saved. The next start then does what was saved before
 	 */
 	public void save() throws IOException {
+		synchronized (PluginInstaller.MOVES) {
+			saveAll();
+		}
+	}
+
+	private void saveAll() throws IOException {
 		PluginInstaller.putBackWhatWasReady(arriving, disk);
 		Set<String> notReady = changes.values().stream()
 				.filter(each -> each.getRelease() != null && !Files.isRegularFile(getReady(arriving, each.getRelease()).resolve(PluginInstaller.NOTE)))

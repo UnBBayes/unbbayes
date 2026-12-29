@@ -196,6 +196,16 @@
 					<exclude>application.properties</exclude>
 				</excludes>
 			</resource>
+			<!-- The texts and small pictures of the plug-ins' pages, so that they can be read without the internet (#4069) -->
+			<resource>
+				<directory>plugin-pages</directory>
+				<targetPath>unbbayes/plugin-pages</targetPath>
+				<filtering>false</filtering>
+				<includes>
+					<include>*/page.json</include>
+					<include>*/icon-*.svg</include>
+				</includes>
+			</resource>
 		</resources>
 		<plugins>
 			<!-- No log4j 1.2 (end of life since 2015, open CVEs) and no second SLF4J binding, now or by accident through a new

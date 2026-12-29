@@ -74,4 +74,13 @@ public class DocsLinksTest {
 		System.setProperty(DocsLinks.BASE_PROPERTY, "  ");
 		assertEquals(DocsLinks.SITE, DocsLinks.base());
 	}
+
+	/** The start page's links (#2992). */
+	@Test
+	public void theStartPagesLinksFollowTheLanguage() {
+		assertEquals(URI.create(DocsLinks.SITE + "get-started/first-network/"), DocsLinks.firstNetwork(Locale.ENGLISH));
+		assertEquals(URI.create(DocsLinks.SITE + "pt/primeira-rede/"), DocsLinks.firstNetwork(new Locale("pt", "BR")));
+		assertEquals(URI.create(DocsLinks.SITE + "project/whats-new/"), DocsLinks.whatsNew(Locale.ENGLISH));
+		assertEquals(URI.create(DocsLinks.SITE + "pt/novidades/"), DocsLinks.whatsNew(new Locale("pt", "BR")));
+	}
 }

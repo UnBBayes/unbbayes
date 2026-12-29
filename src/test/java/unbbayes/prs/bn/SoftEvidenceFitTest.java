@@ -125,6 +125,37 @@ public class SoftEvidenceFitTest {
 		}
 	}
 
+	/**
+	 * A tree of a plug-in, such as the one of Incremental Junction Tree: only {@link JunctionTree} itself repeats a propagation
+	 * with logarithms, so in any other class the tables can run down to NaN.
+	 */
+	public static class TreeOfAPlugin extends JunctionTree {
+		private static final long serialVersionUID = 1L;
+	}
+
+	/**
+	 * Without A there is no B, so 10% and 97% can't be. C has nothing to do with them and comes last: its good numbers hid the
+	 * NaN of A and B, and there was no message (#4423).
+	 */
+	@Test
+	public void theLastNodeDoesNotHideTheOthers() throws Exception {
+		net.setJunctionTreeBuilder(new DefaultJunctionTreeBuilder(TreeOfAPlugin.class));
+		a = node("A", 2, new float[] { .0004f, .9996f });
+		b = node("B", 2, new float[] { .8f, .2f, 0, 1 }, a);
+		c = node("C", 2, new float[] { .8f, .2f });
+		compile();
+		assertEquals(TreeOfAPlugin.class, net.getJunctionTree().getClass());
+		give(a, .1, .9);
+		give(b, .97, .03);
+		give(c, 0, 1);
+		try {
+			propagate();
+			fail("no message; A shows " + a.getMarginalAt(0) + ", B " + b.getMarginalAt(0));
+		} catch (NewProbabilitiesException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("A = no 90%, B = no 3%"));
+		}
+	}
+
 	/** The order in which the nodes are entered, together or one propagation after the other, doesn't matter. */
 	@Test
 	public void anyOrderGivesTheSame() throws Exception {

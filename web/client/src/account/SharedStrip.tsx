@@ -18,12 +18,14 @@ export interface SharedStripProps {
   messages: Messages;
   networkId: string;
   shared: Shared;
+  /** They could edit, but the owner has switched that off for now (#3888). */
+  watching?: boolean;
   /** The person is a member now, so the editor connects again. */
   onJoined: () => void;
   fetcher?: typeof fetch;
 }
 
-export function SharedStrip({ messages, networkId, shared, onJoined, fetcher = fetch }: SharedStripProps) {
+export function SharedStrip({ messages, networkId, shared, watching = false, onJoined, fetcher = fetch }: SharedStripProps) {
   const { state, account, openSignIn, notify, explain } = useAccount();
   const [busy, setBusy] = useState(false);
   const said = useId();
@@ -32,7 +34,7 @@ export function SharedStrip({ messages, networkId, shared, onJoined, fetcher = f
   if (state !== 'on' || !account || shared.member || (account.signedIn && shared.by === undefined)) {
     return null;
   }
-  const edits = shared.role === 'editor';
+  const may = watching ? 'watch' : shared.role === 'editor' ? 'edit' : 'view';
 
   const join = async () => {
     setBusy(true);
@@ -54,11 +56,11 @@ export function SharedStrip({ messages, networkId, shared, onJoined, fetcher = f
 
   const [text, button, run] = account.signedIn
     ? [
-        words.sharedBy(shared.by ?? '', named(shared.byProviders ?? [], account), edits, named((account.identities ?? []).map((i) => i.provider), account)),
+        words.sharedBy(shared.by ?? '', named(shared.byProviders ?? [], account), may, named((account.identities ?? []).map((i) => i.provider), account)),
         words.join,
         () => !busy && void join(),
       ] as const
-    : [words.sharedWithYou(edits), words.signIn, () => openSignIn()] as const;
+    : [words.sharedWithYou(may), words.signIn, () => openSignIn()] as const;
   return (
     <aside className="guest-banner shared-strip" aria-label={words.sharedLabel}>
       <Icon name="info" />
