@@ -259,6 +259,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			// inicia com a tela de edicao de rede(PNEditionPane)
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
 			card.show(getContentPane(), PN_PANE_PN_EDITION_PANE);
+			if (jspGraph instanceof CanvasScrollPane) {
+				sayHowToStart((CanvasScrollPane) jspGraph);
+			}
 		} else {
 			throw new IllegalArgumentException("net != SingleEntityNetwork");
 		}
@@ -844,6 +847,50 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** True once {@link #closeToInput(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
 	private boolean vetoesCloseWhileCompiling = false;
 
+	/** Shows a card on the canvas while the network has no nodes; until then there are no beliefs to see either (#2985). */
+	private void sayHowToStart(CanvasScrollPane pane) {
+		EmptyNetworkCard start = new EmptyNetworkCard(graphPane, resource,
+				() -> pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick(), () -> {
+					java.awt.Window frame = javax.swing.SwingUtilities.getWindowAncestor(this);
+					if (frame instanceof UnBBayesFrame) {
+						((UnBBayesFrame) frame).showExamples();
+					}
+				});
+		Runnable look = () -> {
+			boolean empty = controller.getNetwork().getNodeCount() == 0;
+			if (empty && pane.getMiddle() == null) {
+				graphPane.zoomToFit(1); // forgets the room of the nodes that were there, so no scroll bar comes for it
+			}
+			pane.setMiddle(empty ? start : null);
+			pnEditionPane.getBtnCompile().setEnabled(!empty);
+		};
+		look.run();
+		// the canvas takes all shapes off and puts them back to draw a network again, so look when it is done
+		graphPane.addContainerListener(new java.awt.event.ContainerListener() {
+			private boolean waiting;
+
+			@Override
+			public void componentAdded(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			@Override
+			public void componentRemoved(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			private void lookLater() {
+				if (!waiting) {
+					waiting = true;
+					javax.swing.SwingUtilities.invokeLater(() -> {
+						waiting = false;
+						look.run();
+					});
+				}
+			}
+		});
+	}
+
 	/**
 	 * Shows the whole network once the canvas has its size, never above 100% (#2985). A window gets its size in several steps
 	 * while it opens, so it fits at each of them, until the size has stayed the same for a moment or somebody zooms.
@@ -859,7 +906,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 					jspGraph.removeComponentListener(this);
 					return;
 				}
-				if (jspGraph.isShowing() && graphPane.getContentBounds() != null) {
+				if (jspGraph.isShowing()) {
 					graphPane.zoomToFit(1);
 					fitted[0] = graphPane.getZoom();
 				}

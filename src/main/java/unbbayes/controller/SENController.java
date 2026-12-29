@@ -1354,6 +1354,36 @@ public class SENController {
 		return node;
 	}
 
+	/** @see NetworkController#insertChanceNode(double, double) */
+	Node insertChanceNode(double x, double y) {
+		int number = 1;
+		while (singleEntityNetwork.getNode(newNodeName("newNodeName", number)) != null) {
+			number++;
+		}
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setPosition(x, y);
+		node.appendState(resource.getString("newNodeFirstState"));
+		node.appendState(resource.getString("newNodeSecondState"));
+		node.setName(newNodeName("newNodeName", number));
+		node.setDescription(newNodeName("newNodeFullName", number));
+		PotentialTable table = (PotentialTable) node.getProbabilityFunction();
+		table.addVariable(node);
+		table.setValue(0, 0.5f);
+		table.setValue(1, 0.5f);
+		singleEntityNetwork.addNode(node);
+		return node;
+	}
+
+	private static String newNodeName(String key, int number) {
+		return resource.getString(key) + number;
+	}
+
+	/** @return whether these are still the names that {@link #insertChanceNode(double, double)} gave, in any language of the program */
+	static boolean isNameOfNewNode(String name, String description) {
+		return description != null && name.matches("(Node|No)_[0-9]+")
+				&& description.matches("(Node|N\u00f3) " + name.substring(name.indexOf('_') + 1));
+	}
+
 	/**
 	 * Inserts the desired node inside a network creating a default state, symbol and description.
 	 * @param x The x position.
