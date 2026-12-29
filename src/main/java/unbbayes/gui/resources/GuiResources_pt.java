@@ -684,6 +684,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"moreAtOnce","Atualizar enquanto trabalho"},
         {"moreUpdateNow","Atualizar agora"},
         {"nodesSelected","{0} nós selecionados"},
+        {"cardShape","Mostrar como forma"},
+        {"cardBars","Mostrar com barras"},
         {"cardsAlign","Alinhar"},
         {"cardsDistribute","Distribuir"},
         {"cardsLeft","À esquerda"},

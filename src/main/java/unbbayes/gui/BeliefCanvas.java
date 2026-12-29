@@ -135,6 +135,10 @@ public class BeliefCanvas extends UCanvas {
 	private final transient Map<Node, Point> moves = new IdentityHashMap<Node, Point>();
 	/** What the canvas has to have room for, in the layout's coordinates: the layout, and the cards that were moved out of it. */
 	private transient Rectangle reach;
+	/** The nodes that show as shapes and not as cards. Each keeps the room of its card. */
+	private final transient Set<Node> shapes = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** What stands under the name of a node's shape. */
+	private transient Function<Node, String> shapeText = node -> "";
 	/** The nodes that the filter hides. Their cards keep their places. */
 	private final transient Set<Node> hidden = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** The pairs of nodes that are connected through hidden nodes only. */
@@ -269,6 +273,9 @@ public class BeliefCanvas extends UCanvas {
 
 	/** Goes to the next or the previous state of the selected card. */
 	private void focusState(int step) {
+		if (shapes.contains(selected)) {
+			return;
+		}
 		List<Integer> states = card.getStatesShown(selected);
 		int next = Math.max(0, Math.min(states.indexOf(focusedState) + step, states.size() - 1)); // from the card itself to the first one
 		focusShown = true;
@@ -296,11 +303,22 @@ public class BeliefCanvas extends UCanvas {
 		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText()
 				: beliefs.isNumber(selected) ? beliefs.getName(selected) + ": " + NumberTexts.spoken(beliefs.getNumber(selected), beliefs.getObservedNumber(selected),
 						((ProbabilisticNode) selected).getNumericPart().getType())
+				: shapes.contains(selected) ? describeNode(selected) + (beliefs.hasNumbers(selected) ? ": " + getSpokenBeliefs(selected) : "")
 				: focusedState < 0 ? describeNode(selected)
 				: !beliefs.hasNumbers(selected) ? beliefs.getName(selected) + ": " + selected.getStateAt(focusedState)
 				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " " + (beliefs.isApproximate(selected) ? NumberTexts.CLOSE + " " : "")
 						+ percent.format(beliefs.getBelief(selected, focusedState))
 						+ (words != null && beliefs.isRuledOut(selected, focusedState) ? ", " + words.getString("nodeRuledOut") : ""));
+	}
+
+	/** @return the numbers that a shape doesn't show, as <i>yes 39.2%, no 60.8%</i> */
+	private String getSpokenBeliefs(Node node) {
+		StringBuilder all = new StringBuilder();
+		for (int state : beliefs.getStates(node)) {
+			all.append(all.length() == 0 ? "" : ", ").append(node.getStateAt(state)).append(' ')
+					.append(beliefs.isApproximate(node) ? NumberTexts.CLOSE + " " : "").append(percent.format(beliefs.getBelief(node, state)));
+		}
+		return all.toString();
 	}
 
 	/** @return the name, what the title line says, and the rows of a decision's card */
@@ -461,6 +479,47 @@ public class BeliefCanvas extends UCanvas {
 		return box;
 	}
 
+	// ---- a node as a shape
+
+	/** @param text what stands under the name of a node's shape: its states, or what was observed */
+	void setShapeText(Function<Node, String> text) {
+		shapeText = text;
+	}
+
+	/** @return whether the node's shape can write this line under its name without cutting it */
+	boolean fitsShape(Node node, String line) {
+		return card.fitsShape(node, line);
+	}
+
+	boolean isShape(Node node) {
+		return shapes.contains(node);
+	}
+
+	/** Shows these nodes as shapes, or with their bars again. */
+	void setShapes(Collection<Node> some, boolean asShapes) {
+		for (Node node : some) {
+			if (asShapes) {
+				shapes.add(node);
+			} else {
+				shapes.remove(node);
+			}
+		}
+		focusedState = -1; // a shape shows no state that could have it
+		describe();
+		repaint();
+	}
+
+	/** @return where what shows of a node is inside the room of its card: all of the card, or the shape in its middle */
+	private Rectangle inside(Node node) {
+		Dimension room = layout.boxes.get(node).getSize();
+		int height = heights.get(node);
+		if (!shapes.contains(node)) {
+			return new Rectangle(0, 0, room.width, height);
+		}
+		Dimension shape = card.getShapeSize(node, shapeText.apply(node));
+		return new Rectangle((room.width - shape.width) / 2, Math.max(0, (height - shape.height) / 2), shape.width, shape.height);
+	}
+
 	/** Drags every selected card, or the one under the pointer, as far as the pointer went since the button went down. */
 	private void drag(Point to) {
 		int x = to.x - pressedAt.x, y = to.y - pressedAt.y;
@@ -469,16 +528,18 @@ public class BeliefCanvas extends UCanvas {
 		Dimension seen = viewport == null ? getSize() : viewport.getExtentSize();
 		for (Map.Entry<Node, Point> each : dragged.entrySet()) {
 			Rectangle box = layout.boxes.get(each.getKey());
+			Rectangle inside = inside(each.getKey()); // the limits hold for the whole room, also around a shape
 			if (getWidth() <= seen.width) {
-				x = Math.min(x, room.width - EDGE - box.width - each.getValue().x);
+				x = Math.min(x, room.width - EDGE - box.width - (each.getValue().x - inside.x));
 			}
 			if (getHeight() <= seen.height) {
-				y = Math.min(y, room.height - EDGE - box.height - each.getValue().y);
+				y = Math.min(y, room.height - EDGE - box.height - (each.getValue().y - inside.y));
 			}
 		}
-		for (Point from : dragged.values()) { // after the other edges: these two always hold
-			x = Math.max(x, EDGE - from.x);
-			y = Math.max(y, EDGE - from.y);
+		for (Map.Entry<Node, Point> each : dragged.entrySet()) { // after the other edges: these two always hold
+			Rectangle inside = inside(each.getKey());
+			x = Math.max(x, EDGE - (each.getValue().x - inside.x));
+			y = Math.max(y, EDGE - (each.getValue().y - inside.y));
 		}
 		Map<Node, Point> places = new IdentityHashMap<Node, Point>();
 		for (Map.Entry<Node, Point> each : dragged.entrySet()) {
@@ -491,13 +552,14 @@ public class BeliefCanvas extends UCanvas {
 	 * Moves cards, and no other ones: neither does the drawing slide while cards are dragged, nor when they are let go. They stop at the left and the
 	 * upper edge, and at the others too as long as the whole canvas can be seen. A canvas that scrolls gets larger instead.
 	 *
-	 * @param places where the upper left corner of each card should be on the canvas
+	 * @param places where the upper left corner of each card, or shape, should be on the canvas
 	 */
 	private void move(Map<Node, Point> places) {
 		Point shift = shift();
 		places.forEach((node, place) -> {
 			Rectangle box = layout.boxes.get(node);
-			moves.put(node, new Point(place.x - shift.x - box.x, place.y - shift.y - box.y));
+			Rectangle inside = inside(node);
+			moves.put(node, new Point(place.x - shift.x - inside.x - box.x, place.y - shift.y - inside.y - box.y));
 		});
 		reach = reach.union(getReach()); // it only grows: with less room, the other cards would slide
 		setModelPreferredSize(layout.size);
@@ -510,6 +572,16 @@ public class BeliefCanvas extends UCanvas {
 		Rectangle all = null;
 		for (Node node : selection) {
 			all = all == null ? boxOf(node) : all.union(boxOf(node));
+		}
+		for (Node node : selection) { // no room goes past the left or the upper edge: the canvas would slide
+			Rectangle inside = inside(node);
+			if (side == SwingConstants.LEFT && all.x < EDGE + inside.x) {
+				all.width -= EDGE + inside.x - all.x;
+				all.x = EDGE + inside.x;
+			} else if (side == SwingConstants.TOP && all.y < EDGE + inside.y) {
+				all.height -= EDGE + inside.y - all.y;
+				all.y = EDGE + inside.y;
+			}
 		}
 		Map<Node, Point> places = new IdentityHashMap<Node, Point>();
 		for (Node node : selection) {
@@ -666,7 +738,8 @@ public class BeliefCanvas extends UCanvas {
 
 	/** @return whether the arc goes straight from card to card, because one of them was moved or because there is nothing between them */
 	private boolean isStraight(BeliefLayout.Arc arc) {
-		return arc.straight || moves.containsKey(arc.parent) || moves.containsKey(arc.child);
+		return arc.straight || moves.containsKey(arc.parent) || moves.containsKey(arc.child)
+				|| shapes.contains(arc.parent) || shapes.contains(arc.child);
 	}
 
 	/** @return the selected node; null if there is none, or more than one */
@@ -810,9 +883,10 @@ public class BeliefCanvas extends UCanvas {
 		if (!shows(node)) {
 			return null;
 		}
-		Rectangle box = placeOf(node);
+		Rectangle box = getCard(node);
 		Point shift = shift();
-		return new Rectangle(box.x + shift.x, box.y + shift.y, box.width, heights.get(node));
+		box.translate(shift.x, shift.y);
+		return box;
 	}
 
 	@Override
@@ -837,7 +911,7 @@ public class BeliefCanvas extends UCanvas {
 
 	/** @return the state that a click at this point observes, or -1 */
 	private int stateAt(Node node, Point point) {
-		return node == null || observer == null || !beliefs.isObservable(node) ? -1
+		return node == null || observer == null || shapes.contains(node) || !beliefs.isObservable(node) ? -1
 				: card.getStateAt(node, boxOf(node), point.x, point.y);
 	}
 
@@ -1013,9 +1087,9 @@ public class BeliefCanvas extends UCanvas {
 		return !isNameCut(node) ? hint : hint == null ? beliefs.getName(node) : beliefs.getName(node) + ". " + hint;
 	}
 
-	/** @return whether the node's card can't show its whole name */
+	/** @return whether the node's card, or its shape, can't show its whole name */
 	boolean isNameCut(Node node) {
-		return card.isNameCut(node, boxOf(node).width); // as wide as it was laid out
+		return shapes.contains(node) ? card.isShapeNameCut(node, inside(node).width) : card.isNameCut(node, boxOf(node).width); // as wide as it was laid out
 	}
 
 	/** A tooltip that shows a name as it is. */
@@ -1063,8 +1137,8 @@ public class BeliefCanvas extends UCanvas {
 	/** @return the card as it is now, in the layout's coordinates */
 	private Rectangle getCard(Node node) {
 		Rectangle box = placeOf(node);
-		box.height = heights.get(node);
-		return box;
+		Rectangle inside = inside(node);
+		return new Rectangle(box.x + inside.x, box.y + inside.y, inside.width, inside.height);
 	}
 
 	@Override
@@ -1117,7 +1191,11 @@ public class BeliefCanvas extends UCanvas {
 				}
 				Rectangle box = getCard(node);
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
-					card.paint(g, node, box, !onPaper && isSelected(node), !onPaper && node == hovered ? hoveredState : -1);
+					if (shapes.contains(node)) {
+						card.paintShape(g, node, box, shapeText.apply(node), !onPaper && isSelected(node));
+					} else {
+						card.paint(g, node, box, !onPaper && isSelected(node), !onPaper && node == hovered ? hoveredState : -1);
+					}
 					if (focusShown && !onPaper && node == selected) {
 						card.paintFocus(g, node, box, focusedState); // without words, its states have the focus in NodeBars
 					}

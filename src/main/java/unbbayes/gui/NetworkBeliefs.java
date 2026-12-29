@@ -167,6 +167,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		};
 		canvas.setObserver(observer);
 		canvas.setMenu(this::openMenu);
+		canvas.setShapeText(this::getShapeText);
 		canvas.setMoveListener(this::cardMoved);
 		canvas.setClickListener(this::openPanel);
 		JViewport viewport = new JViewport();
@@ -737,6 +738,19 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			menu.add(back);
 		}
 		List<Node> selected = canvas.getSelectedNodes();
+		if (node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+			List<Node> chance = new ArrayList<Node>();
+			for (Node each : selected.contains(node) ? selected : Collections.singletonList(node)) {
+				if (each.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+					chance.add(each);
+				}
+			}
+			if (menu.getComponentCount() > 0) {
+				menu.addSeparator();
+			}
+			boolean shape = canvas.isShape(node);
+			ModelHeader.item(menu, shape ? "cardBars" : "cardShape", words, null, () -> canvas.setShapes(chance, !shape));
+		}
 		if (selected.size() > 1 && selected.contains(node)) {
 			if (menu.getComponentCount() > 0) {
 				menu.addSeparator();
@@ -755,6 +769,25 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			menu.add(distribute);
 		}
 		return menu;
+	}
+
+	/** @return what stands under the name of a node's shape: its states, or what was observed, as in <i>Model</i> */
+	String getShapeText(Node node) {
+		boolean marked = shown.isObserved(node) || shown.isRuledOut(node) || shown.isUncertain(node);
+		Observation observation = updates.getObservations().get(node);
+		if (marked && observation != null) {
+			return getObservationText(node, observation);
+		}
+		if (marked && shown.isObserved(node) && !shown.isNumber(node)) {
+			return node.getStateAt(shown.getMostLikely(node)); // taken back, and not counted yet
+		}
+		List<String> lines = ModelNodeLines.of(node);
+		for (String line : lines) { // as in Model: the names, or their number where they would be cut
+			if (canvas.fitsShape(node, line)) {
+				return line;
+			}
+		}
+		return lines.isEmpty() ? "" : lines.get(lines.size() - 1);
 	}
 
 	/** The user selected a node, or none. In a narrow window the panel waits for the button <i>Details</i>, because it would cover the canvas. */
