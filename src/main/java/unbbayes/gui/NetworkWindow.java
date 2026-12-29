@@ -612,6 +612,21 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		return numberWindow.open(node);
 	}
 
+	/**
+	 * Opens the table of a node under the canvas of Core 5.0 (#2987), while the network is edited.
+	 *
+	 * @return false if nothing opened: in today's window, in a compiled network, and without a node
+	 */
+	boolean openTable(Node node) {
+		if (node == null || isCompiled() || pnEditionPane == null || pnEditionPane.getTableDock() == null) {
+			return false;
+		}
+		if (getTableOwner() != node && !graphPane.showPanelOf(node)) {
+			return false;
+		}
+		return pnEditionPane.openTable();
+	}
+
 	/** If the small window is open and this is a number, the window shows this one. */
 	void followNumber(Node node) {
 		numberWindow.follow(node);

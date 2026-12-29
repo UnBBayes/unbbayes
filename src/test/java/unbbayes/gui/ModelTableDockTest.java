@@ -1,0 +1,205 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+
+import java.awt.Component;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.io.File;
+
+import javax.swing.AbstractButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+
+import unbbayes.controller.MainController;
+import unbbayes.draw.NamesPreference;
+import unbbayes.draw.UShape;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/** The table under the canvas in the new window of Core 5.0 (#2987). */
+public class ModelTableDockTest {
+
+	private UnBBayesFrame frame;
+	private NetworkWindow window;
+	private String styleBefore;
+	private LookAndFeel lookBefore;
+
+	@Before
+	public void setUp() {
+		assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		styleBefore = System.getProperty(WindowStyle.PROPERTY);
+		lookBefore = UIManager.getLookAndFeel();
+	}
+
+	@After
+	public void tearDown() throws Throwable {
+		if (GraphicsEnvironment.isHeadless()) {
+			return;
+		}
+		if (styleBefore == null) {
+			System.clearProperty(WindowStyle.PROPERTY);
+		} else {
+			System.setProperty(WindowStyle.PROPERTY, styleBefore);
+		}
+		close();
+		EdtTestSupport.runOnEdt(() -> {
+			FlatLaf.setGlobalExtraDefaults(null);
+			UIManager.setLookAndFeel(lookBefore);
+		});
+	}
+
+	private void close() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			if (frame != null) {
+				frame.dispose();
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	private void open(String style, FlatLaf look, ProbabilisticNetwork network) throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, style);
+		EdtTestSupport.runOnEdt(() -> {
+			FlatLaf.setGlobalExtraDefaults(Theme.uiOverrides(look.isDark(), WindowStyle.current()));
+			UIManager.setLookAndFeel(look);
+			frame = new MainController().getScreen();
+			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			window = new NetworkWindow(network);
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+	}
+
+	private static ProbabilisticNetwork asia() throws Exception {
+		return (ProbabilisticNetwork) new NetIO().load(new File(ModelTableDockTest.class.getResource("/testCases/asia.net").toURI()));
+	}
+
+	private Node node(String name) {
+		return window.getSingleEntityNetwork().getNode(name);
+	}
+
+	private ModelTableDock dock() {
+		return window.getNetWindowEdition().getTableDock();
+	}
+
+	private void settle() throws Throwable {
+		for (int i = 0; i < 4; i++) {
+			EdtTestSupport.settle();
+		}
+	}
+
+	private void doubleClick(Node node) {
+		UShape shape = window.getGraphPane().getNodeUShape(node);
+		shape.mouseClicked(new MouseEvent(shape, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, shape.getWidth() / 2,
+				shape.getHeight() / 2, 2, false, MouseEvent.BUTTON1));
+	}
+
+	private static Component named(Component in, String name) {
+		if (name.equals(in.getName())) {
+			return in;
+		}
+		if (in instanceof java.awt.Container) {
+			for (Component child : ((java.awt.Container) in).getComponents()) {
+				Component found = named(child, name);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	private String title() {
+		return ((JLabel) named(dock().getPlace(), "modelTableTitle")).getText();
+	}
+
+	private boolean showsTable() {
+		return dock().isOpen() && SwingUtilities.isDescendingFrom(window.getTable().getTable(), dock())
+				&& window.getTable().getTable().isShowing();
+	}
+
+	@Test
+	public void theTableOpensUnderTheCanvasAndStaysForTheNextNode() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("closed until it is opened", dock().isOpen());
+			window.getGraphPane().selectNode(node("D"));
+			assertFalse("a selection doesn't open it", dock().isOpen());
+			doubleClick(node("D"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(showsTable());
+			assertEquals(node("D"), window.getTableOwner());
+			assertTrue(title(), title().contains(NamesPreference.fullNameOf(node("D")).toString()));
+			assertTrue("under the canvas",
+					SwingUtilities.convertPoint(dock().getPlace(), 0, 0, dock()).y
+							>= SwingUtilities.convertPoint(window.getJspGraph(), 0, window.getJspGraph().getHeight(), dock()).y);
+			assertTrue("at most half", dock().getPlace().getHeight() <= dock().getHeight() / 2);
+			assertTrue("no higher than two rows need", dock().getPlace().getHeight() < dock().getHeight() / 3);
+			assertFalse("the name on the canvas isn't edited",
+					UShape.STATE_WAIT_EDIT.equals(window.getGraphPane().getNodeUShape(node("D")).getState()));
+			window.getGraphPane().setShapeStateAll(UShape.STATE_NONE, null);
+			window.getGraphPane().selectNode(node("S"));
+			window.getGraphPane().showPanelOf(node("S"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("open for the next node", showsTable());
+			assertTrue(title(), title().contains(NamesPreference.fullNameOf(node("S")).toString()));
+		});
+	}
+
+	@Test
+	public void itClosesWithItsButtonWithEscAndWithItsNode() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.openTable(node("D")));
+			((AbstractButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
+			assertFalse(dock().isOpen());
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			Object esc = dock().getPlace().getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+					.get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+			dock().getPlace().getActionMap().get(esc).actionPerformed(null);
+			assertFalse(dock().isOpen());
+			assertTrue(window.openTable(node("D")));
+			window.clearTable(); // as after its node was deleted
+			assertFalse(dock().isOpen());
+			assertFalse("no node, no table", window.openTable(null));
+		});
+	}
+
+	@Test
+	public void todaysWindowKeepsItsTableAboveTheCanvas() throws Throwable {
+		open("classic", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(null, dock());
+			assertFalse(window.openTable(node("D")));
+		});
+	}
+}

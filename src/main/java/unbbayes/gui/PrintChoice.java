@@ -90,10 +90,12 @@ final class PrintChoice extends JDialog {
 		buttons.add(cancel);
 		JButton main;
 		if (picture) {
-			main = beliefs == null
-					? button("save", words.getString("pictureSave"), controller::saveNetImage, controller::saveTableImage)
-					: button("save", words.getString("pictureSave"), () -> controller.saveNetImage(beliefs.getCanvas().getPicture()),
-							() -> controller.saveTableImage(printed(window, true).get(0)));
+			Runnable ofNetwork = beliefs == null ? controller::saveNetImage
+					: () -> controller.saveNetImage(beliefs.getCanvas().getPicture());
+			// a table that isn't on screen is made for the picture
+			Runnable ofTable = beliefs == null && !isTableClosed(window) ? controller::saveTableImage
+					: () -> controller.saveTableImage(printed(window, true).get(0));
+			main = button("save", words.getString("pictureSave"), ofNetwork, ofTable);
 		} else if (beliefs != null) {
 			buttons.add(button("preview", words.getString("printPreview"), () -> {
 				JComponent cards = beliefs.getCanvas().getPicture();
@@ -169,14 +171,30 @@ final class PrintChoice extends JDialog {
 		return beliefs != null && beliefs.isOpen() ? beliefs : null;
 	}
 
+	/** @return whether this is <i>Model</i> in the window of Core 5.0 with its table closed (#2987) */
+	private static boolean isTableClosed(NetworkWindow window) {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		return dock != null && !dock.isOpen();
+	}
+
 	/**
 	 * The tables of the selected nodes are printed, or else the one in the window; a picture is always of that one. <i>Beliefs</i> has no
-	 * table: there it is always the selected nodes, and for a picture the first of them.
+	 * table, and neither has <i>Model</i> while its table is closed: there it is always the selected nodes, and for a picture one of
+	 * them, the one whose table would open if it is among them.
 	 */
 	private static List<Node> printed(NetworkWindow window, boolean picture) {
 		if (beliefsOn(window) != null) {
 			List<Node> selected = beliefsOn(window).getCanvas().getSelectedNodes();
 			return picture && selected.size() > 1 ? selected.subList(0, 1) : selected;
+		}
+		if (picture && isTableClosed(window)) {
+			List<Node> selected = window.getGraphPane().getSelectedGroup();
+			for (Node node : selected) {
+				if (node == window.getTableOwner()) { // by identity: two nodes with the same name are equal
+					return java.util.Collections.singletonList(node);
+				}
+			}
+			return selected.isEmpty() ? selected : selected.subList(0, 1);
 		}
 		return picture ? java.util.Collections.<Node>emptyList() : window.getGraphPane().getSelectedGroup();
 	}

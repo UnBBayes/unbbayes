@@ -1426,10 +1426,14 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** In a compiled network, a number opens its small window (#4031). */
+	/**
+	 * In a compiled network, a number opens its small window (#4031). While the network is edited in the window of Core 5.0, a
+	 * double-click opens the node's table (#2987).
+	 */
 	@Override
 	protected boolean onShapeOpened(UShape shape) {
-		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		return screen != null && (screen.openNumber(shape.getNode()) || screen.openTable(shape.getNode()));
 	}
 
 	/** In the new window the arc tool stays on when a key is let go; otherwise the next drag would move the node (#2985). */
@@ -1465,7 +1469,8 @@ public class GraphPane extends UCanvas {
 		}
 		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
 				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
-				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode()))) {
+				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode())
+						|| controller.getScreen().openTable(controller.getSelectedNode()))) {
 			return true;
 		}
 		return super.processKeyBinding(stroke, e, condition, pressed);
