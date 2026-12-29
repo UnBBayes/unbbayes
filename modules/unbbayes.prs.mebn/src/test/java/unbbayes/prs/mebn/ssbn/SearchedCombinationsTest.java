@@ -300,7 +300,11 @@ public class SearchedCombinationsTest extends NumberTestModel {
 	}
 
 	private Seen random(Random random, int round) {
-		int flights = 2 + random.nextInt(2), crews = 2 + random.nextInt(2);
+		return random(random, round, 2 + random.nextInt(2));
+	}
+
+	private Seen random(Random random, int round, int flights) {
+		int crews = 2 + random.nextInt(2);
 		Seen seen = new Seen();
 		seen.goal = some(random, flights, 2, round % 3 == 0 ? 1 : .4);
 		seen.team = some(random, flights, crews, round % 3 == 1 ? 1 : .3);
@@ -326,6 +330,41 @@ public class SearchedCombinationsTest extends NumberTestModel {
 			}
 		}
 		assertTrue("models with an unknown crew: " + unknown, unknown > 100);
+	}
+
+	/** With four flights, the helpers of one flight can have no crew that fits after those of the flights before it had one. */
+	@Test
+	public void theAnswersWithFourFlightsAreThoseOfASumOverAllWorlds() throws Exception {
+		String[] scripts = { lpd2("any { f, c : f = F1 and Senior(c) }"), lpd2("count { f, c : Senior(c) } >= 2"), lpd2(PAIR) };
+		for (int i = 0; i < scripts.length; i++) { // only the crew of F1 is known
+			Seen seen = new Seen();
+			seen.goal = new Integer[4];
+			seen.team = new Integer[] { 0, null, null, null };
+			seen.loaded = new Integer[4];
+			seen.senior = new Integer[i == 0 ? 2 : 3];
+			check(scripts[i], answered().get(scripts[i]), seen);
+		}
+		Random random = new Random(41924);
+		int answered = 0;
+		for (int round = 0; round < 2; round++) {
+			for (Map.Entry<String, Truth> script : answered().entrySet()) {
+				Seen seen = random(random, round + 2, 4); // rounds 2 and 3: some crews are unknown
+				answered += check(script.getKey(), script.getValue(), seen) ? 1 : 0;
+			}
+		}
+		assertTrue("models that fit: " + answered, answered > 30);
+	}
+
+	/** @return false if the model is too large for MEBN, which says so; else the answers have to be right */
+	private boolean check(String script, Truth truth, Seen seen) throws Exception {
+		model(script, seen.goal.length, seen.senior.length);
+		find(seen);
+		Result result = ask();
+		if (isLeavingOut(result)) {
+			return false;
+		}
+		compare(script, truth, seen, result);
+		return true;
 	}
 
 	/** The new helpers look the same in worlds with other answers. A wrong answer has to come with a warning. */

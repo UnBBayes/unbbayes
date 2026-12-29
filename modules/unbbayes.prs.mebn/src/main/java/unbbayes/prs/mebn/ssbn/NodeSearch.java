@@ -622,7 +622,11 @@ public final class NodeSearch {
 		int[] wanted = values.get(from);
 		if (wanted == null) {
 			world.rows.add(null);
-			return assign(world, flights, values, modes, from + 1);
+			if (assign(world, flights, values, modes, from + 1)) {
+				return true;
+			}
+			world.rows.remove(world.rows.size() - 1); // or the rows after it would stand one place too far
+			return false;
 		}
 		for (Row row : flights.get(from).rows) {
 			List<SSBNNode> added = new ArrayList<SSBNNode>();
