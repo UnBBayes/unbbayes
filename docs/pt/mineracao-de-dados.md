@@ -189,6 +189,21 @@ este site. Em resumo:
 | **Neural Network** | Um perceptron de várias camadas treinado por *retropropagação*: o erro nas saídas volta pela rede ajustando os pesos, com taxa de aprendizagem, momento, função de ativação e critério de parada que você define. |
 | **Evaluation** | Mede um modelo salvo num conjunto de dados: instâncias classificadas certo e errado com limites de confiança, a matriz de confusão e taxas por classe (verdadeiros e falsos positivos, precisão, revocação). **Avaliação em Lote** (*Batch Evaluation*) faz isso para vários modelos e arquivos. |
 
+## Valores ausentes
+
+Escreva `?` onde falta um valor, num arquivo ARFF ou de texto. Uma palavra numa coluna numérica é um erro que diz a
+linha e a coluna. A partir desta versão, uma lacuna nunca é lida como um valor; o que cada ferramenta faz com ela:
+
+| Ferramenta | Uma lacuna nos dados |
+|---|---|
+| **Pré-processador** (discretização) | Continua ausente: os intervalos vêm dos valores que há. *Frequency (single bin for zeros)* é a exceção: ela faz de `?` um intervalo próprio. |
+| **Naive Bayes** e **Combinatorial Neural Model** | A pista ausente fica de fora. |
+| **Neural Network** | A pista ausente não soma nada às entradas; a normalização usa os valores que há. |
+| **ID3** | Não aprende de um conjunto de dados com lacunas e diz isso. Para classificar uma linha com uma lacuna, segue todos os ramos, cada um valendo tantas linhas quantas ensinaram o ramo. |
+| **C4.5** | Aprende de dados com lacunas e classifica uma linha com lacuna como o ID3. |
+
+Uma linha sem a classe fica fora do treino.
+
 ## Problemas conhecidos
 
 - [#516](https://github.com/UnBBayes/unbbayes/issues/516): o classificador Bayes ingênuo calcula as
