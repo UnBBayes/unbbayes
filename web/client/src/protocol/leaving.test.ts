@@ -5,7 +5,7 @@ import { keepAs, keptIn } from '../test/unsent';
 import { leaveQuietly, watchLeaving } from './leaving';
 import { LATE_MS, NETWORK_DELETED, NO_ACCESS, NetworkStore, SIGN_IN_NEEDED, type SocketLike } from './store';
 import type { NetworkDoc } from './types';
-import { BROWSER, type Locks } from './unsent';
+import { BROWSER, accountWasDeleted, type Locks } from './unsent';
 
 type Message = Record<string, unknown> & { clientOpId: string };
 
@@ -414,6 +414,47 @@ describe.each([['with locks', true], ['without locks', false]])('edits that wait
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
     await settle();
     expect(leave()).toBe(true); // signing out was then
+  });
+
+  it('keeps nothing for an account that was deleted here, and the browser asks before leaving (#3848)', async () => {
+    const p = page('a', 'ana');
+    await p.ready();
+    move(p, 5);
+    expect(p.store.keepToLeave()).toBe(false);
+    accountWasDeleted('ana');
+    expect(p.store.keepToLeave()).toBe(true);
+    p.store.hidden();
+    p.store.left();
+    await settle();
+    expect(keptIn('ana', 'n1')).toEqual([]);
+  });
+
+  it('still counts its edits after Back if the account was deleted meanwhile (#3848)', async () => {
+    const p = page('a', 'ana');
+    await p.ready();
+    move(p, 5);
+    p.store.left();
+    await settle();
+    expect(keptIn('ana', 'n1')).toHaveLength(1);
+    accountWasDeleted('ana');
+    p.store.cameBack();
+    await settle();
+    for (let i = 0; i < 2; i++) {
+      p.socket().onclose?.({ code: SIGN_IN_NEEDED });
+    }
+    expect([p.store.ended, p.store.lostCount, keptIn('ana', 'n1')]).toEqual(['account-deleted', 1, []]);
+  });
+
+  it('asks before leaving also if the account was deleted after the strip said what is kept (#3848)', async () => {
+    const p = page('a', 'ana');
+    await p.ready();
+    move(p, 5);
+    for (let i = 0; i < 2; i++) {
+      p.socket().onclose?.({ code: SIGN_IN_NEEDED });
+    }
+    expect([p.store.ended, p.store.keepToLeave()]).toEqual(['signed-out', false]);
+    accountWasDeleted('ana');
+    expect(p.store.keepToLeave()).toBe(true);
   });
 
   it('gives its edits up when the sign-in ends, so that another tab can make them for the account', async () => {

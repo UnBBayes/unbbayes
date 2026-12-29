@@ -544,6 +544,22 @@ From top to bottom:
 
 If the network opens without an account as well, it does so, as after any sign-in that ends, and the edits are sent then.
 
+**A tab that was offline while the account was deleted** (#3848) doesn't hear why the server ended its connection.
+
+- **In the browser that deleted the account,** the tab says so all the same. Once the server has said that the account is deleted, the page
+  notes the account's random id in the browser's storage (`unbbayes.deleted-account.*`), and then clears the account's kept edits. It stores
+  nothing else about the account. If the server's answer is lost, nothing is noted: a wrong note would throw away a living account's edits.
+    - **When a tab's sign-in turns out to have ended,** it looks for the note first. If its account is noted, it behaves as if the server had
+      said that the account was deleted, with the words above, and keeps no edits.
+    - **When a tab of a noted account is left or hidden,** it keeps nothing, and the browser asks before leaving.
+    - **Each start of the page** also clears what is kept for a noted account. The note is deleted after 30 days, as kept edits are.
+    - **Signed in again with a new account,** the tab connects with that one. If it has no access, the tab says
+      `You no longer have access to this network.`, lists the edits and keeps none.
+- **In another browser,** or with the browser's storage off, the words of a sign-in that ended stay (§12):
+  `You've been signed out. {n} changes are kept in this browser for 30 days. Sign in with the same account to save them.` Nearly everybody who
+  reads them has only been signed out. The server doesn't tell somebody who isn't signed in that an account was deleted. The edits stay in that browser until
+  their 30 days are over, and nobody can make them; the user guide says so, under *Delete your account*.
+
 **The words of Sessions** (#3335). Signing out ends no linked sign-in method and no API token, so scripts
 don't stop. Someone who presses the button because another person got in must know that, and must read it
 first: the button ends this session too and leaves the page.

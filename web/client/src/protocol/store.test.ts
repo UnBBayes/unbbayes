@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_DELETED, NETWORK_DELETED, NO_ACCESS, NetworkStore, SERVER_FULL, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
 import { judge } from './kept';
-import { UNSENT_KEPT_MS, forgetExpired } from './unsent';
+import { UNSENT_KEPT_MS, accountWasDeleted, forgetExpired } from './unsent';
 import type { NetworkDoc } from './types';
 import { keepAs, keptIn } from '../test/unsent';
 
@@ -591,6 +591,96 @@ describe('when the sign-in or the access ends (#3075)', () => {
     close(SIGN_IN_NEEDED);
     close(SIGN_IN_NEEDED);
     expect(store.ended).toBe('signed-out');
+  });
+
+  describe('while the account was deleted in this browser and the tab was offline (#3848)', () => {
+    const NOTE = 'unbbayes.deleted-account.ana';
+    const op = { clientOpId: 'k1', action: 'move_node', args: {}, baseVersion: 1 };
+
+    /** A tab of Ana's with an edit that the server never hears of, and her account is deleted in another tab. */
+    function offline(): NetworkStore {
+      const store = page('a', 'ana');
+      state();
+      ready();
+      void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+      store.hidden();
+      accountWasDeleted('ana');
+      return store;
+    }
+
+    it('says that it was deleted, counts the edits and keeps none', () => {
+      const store = offline();
+      close(SIGN_IN_NEEDED);
+      expect(store.ended).toBeNull(); // it may open without the account
+      close(SIGN_IN_NEEDED);
+      expect([store.ended, store.lostCount, store.keptCount]).toEqual(['account-deleted', 1, 0]);
+      expect(store.dropped).toEqual([]);
+      expect(Object.keys(localStorage)).toEqual([NOTE]);
+    });
+
+    it('says so too where only a link to look at it is left', () => {
+      const store = offline();
+      close(SIGN_IN_NEEDED);
+      ready({ shared: { role: 'viewer' } });
+      expect([store.ended, store.lostCount, store.keptCount]).toEqual(['account-deleted', 1, 0]);
+      expect(Object.keys(localStorage)).toEqual([NOTE]);
+    });
+
+    it('sends the edits where the network opens without an account', () => {
+      const store = offline();
+      close(SIGN_IN_NEEDED);
+      ready();
+      expect(last().ops().map((o) => o.action)).toEqual(['move_node']);
+      expect(store.ended).toBeNull();
+    });
+
+    it('lists the edits and keeps none if the person has signed in again with a new account that has no access', () => {
+      const store = offline();
+      close(1006);
+      vi.advanceTimersByTime(1000);
+      close(NO_ACCESS);
+      expect(store.ended).toBe('no-access');
+      expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1']);
+      expect(Object.keys(localStorage)).toEqual([NOTE]);
+    });
+
+    it('leaves the edits of another account alone, whose sign-in only ended', () => {
+      keepAs('bruno', 'n2', [op]);
+      offline();
+      forgetExpired();
+      const store = page('b', 'bruno');
+      state();
+      ready();
+      void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+      close(SIGN_IN_NEEDED);
+      close(SIGN_IN_NEEDED);
+      expect([store.ended, store.keptCount]).toEqual(['signed-out', 1]);
+      expect([keptIn('bruno', 'n1').length, keptIn('bruno', 'n2').length]).toEqual([1, 1]);
+    });
+
+    it('takes it for a sign-in that ended if the browser\'s storage is off', () => {
+      const off = () => {
+        throw new Error('storage off');
+      };
+      const spies = (['getItem', 'setItem', 'removeItem'] as const).map((name) => vi.spyOn(Storage.prototype, name).mockImplementation(off));
+      const store = offline();
+      close(SIGN_IN_NEEDED);
+      close(SIGN_IN_NEEDED);
+      spies.forEach((spy) => spy.mockRestore());
+      expect([store.ended, store.keptCount, store.lostCount]).toEqual(['signed-out', 0, 0]);
+    });
+
+    it('clears at the next start what was kept all the same, and forgets the note after 30 days', () => {
+      accountWasDeleted('ana');
+      keepAs('bruno', 'n1', [op]);
+      localStorage.setItem('unbbayes.unsent.ana.n1.late', JSON.stringify([{ at: Date.now(), op }]));
+      vi.advanceTimersByTime(UNSENT_KEPT_MS - 1);
+      forgetExpired();
+      expect([keptIn('ana', 'n1').length, keptIn('bruno', 'n1').length, localStorage.getItem(NOTE) !== null]).toEqual([0, 1, true]);
+      vi.advanceTimersByTime(1);
+      forgetExpired();
+      expect(localStorage).toHaveLength(0);
+    });
   });
 
   it('is not available to a browser that never had access, nor to a guest whose cookie is gone', () => {

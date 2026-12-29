@@ -355,6 +355,17 @@ describe('the account page', () => {
     localStorage.clear();
   });
 
+  it('deletes what is kept for an account that was deleted here when the page starts (#3848)', () => {
+    const op = { clientOpId: 'a1', action: 'move_node', args: {}, baseVersion: 1 };
+    keepAs('ana', 'n1', [op]);
+    const page = keepAs('bruno', 'n1', [op]);
+    localStorage.setItem('unbbayes.deleted-account.ana', String(Date.now()));
+    const fetcher = (() => Promise.resolve(Response.json({ service: 's', actions: [] }))) as typeof fetch;
+    render(<AccountProvider messages={messagesFor('en')} fetcher={fetcher}><p>page</p></AccountProvider>);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual([`unbbayes.unsent.bruno.n1.${page}`]);
+    localStorage.clear();
+  });
+
   it('says when the session has ended elsewhere', async () => {
     const { state, fetcher } = server(BOTH, () => {
       state.account = GUEST;

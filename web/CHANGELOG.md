@@ -31,6 +31,7 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | 4378 | The canvas no longer goes on scrolling by itself after a drag at its edge that a second finger ended, or whose node somebody else deleted meanwhile. |
 | 3742 | In a network with continuous nodes, an edit that such a node doesn't allow, such as deleting it or one of its parents, is no longer sent: the page says why, in English or Portuguese, and nothing leaves the canvas. An edit that the server refuses no longer empties **Undo** and **Redo**. When **Undo** brings back a deleted node, its colour, explanation and finding come back too. |
 | 3777 | In Portuguese, **Salvar evidências** in the evidence panel is no longer cut at the panel's edge: it stands below **Carregar evidências…** where the two don't fit side by side. |
+| 3848 | A tab that was offline while you deleted your account in the same browser says, when it is back, that the account was deleted and how many changes weren't saved, and keeps none. It used to promise to keep them until you sign in with the same account, which is gone. |
 
 ### Features
 

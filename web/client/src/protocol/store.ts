@@ -17,7 +17,7 @@ import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, leftOut, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
 import { FIRST_MS, SILENT_MS, Silence } from './silence';
-import { BROWSER, forgetAccount, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
+import { BROWSER, forgetAccount, isDeletedHere, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
 export interface SocketLike {
@@ -755,7 +755,8 @@ export class NetworkStore {
       return false;
     }
     if (this.status === 'closed') {
-      return this.keptCount === 0; // the sign-in ended, and the strip has said what is kept
+      // the sign-in ended, and the strip has said what is kept; that is gone if the account was deleted since (#3848)
+      return this.keptCount === 0 || (this.account !== null && isDeletedHere(this.account));
     }
     return !this.keep() || Date.now() - this.oldest() >= LATE_MS;
   }
@@ -831,6 +832,14 @@ export class NetworkStore {
         this.notify();
       }, left);
     }
+  }
+
+  /**
+   * Why the account's sign-in is over. A tab that was offline while the account was deleted hears only that nobody is signed
+   * in, so it looks for the note of the page that deleted it (#3848).
+   */
+  private signInGone(): AccessEnd {
+    return this.accountDeleted || (this.account !== null && isDeletedHere(this.account)) ? 'account-deleted' : 'signed-out';
   }
 
   /** Stops for good, since connecting again would be refused again. */
@@ -1320,7 +1329,7 @@ export class NetworkStore {
           return;
         }
         // also for someone who never signed in, when a network open to anyone with the link was claimed (#3083)
-        this.end(this.confirmed && this.accountDeleted ? 'account-deleted' : this.confirmed && this.account !== null ? 'signed-out' : 'unavailable');
+        this.end(this.confirmed && (this.accountDeleted || this.account !== null) ? this.signInGone() : 'unavailable');
         return;
       }
       this.socket = null;
@@ -1479,7 +1488,7 @@ export class NetworkStore {
           this.signInEnded = true;
           if (message.shared?.role === 'viewer' && this.pending.length > 0) {
             // what is left is a link to look at it, which would refuse the edits: they wait for the account
-            this.end(this.accountDeleted ? 'account-deleted' : 'signed-out');
+            this.end(this.signInGone());
             break;
           }
         }
