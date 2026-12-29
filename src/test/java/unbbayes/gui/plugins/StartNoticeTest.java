@@ -161,6 +161,7 @@ public class StartNoticeTest {
 		StartNotice.Plan plan = after(waiting().fail(Failure.IN_USE, "alone"), Locale.ENGLISH, true);
 		assertTrue(plan.isNews);
 		assertEquals("1 change couldn't be made", text("title"));
+		assertEquals(1, plan.count());
 		assertNotNull(find(message, "rows"));
 		StartMemory memory = StartMemory.read(root.getRoot());
 		memory.tell(plan.named, plan.more);
@@ -171,7 +172,9 @@ public class StartNoticeTest {
 	public void aLastStartThatCouldNotFinishAsksForARestart() throws Exception {
 		StartNotice.Plan plan = after(unfinished(), Locale.ENGLISH, true);
 		assertTrue(plan.isNews);
-		assertTrue(box(), box().startsWith("Restart UnBBayes first. The last start couldn't finish its changes."));
+		assertEquals("Restart UnBBayes first", text("title"));
+		assertTrue(box(), box().startsWith("The last start couldn't finish its changes."));
+		assertEquals("the box", 1, plan.count());
 		assertNull("the box says it, and not a row too", find(message, "ready base"));
 		JButton fix = (JButton) find(message, "fix");
 		assertEquals("Restart UnBBayes", fix.getText());
@@ -185,7 +188,8 @@ public class StartNoticeTest {
 	public void changesThatCannotBeReadArePutAside() throws Exception {
 		StartNotice.Plan plan = after(waiting().damage("exchange.json"), Locale.ENGLISH, true);
 		assertTrue(plan.isNews);
-		assertTrue(box(), box().startsWith("The changes that waited can't be read."));
+		assertEquals("The changes that waited can't be read", text("title"));
+		assertTrue(box(), box().startsWith("UnBBayes can put them aside"));
 		JButton fix = (JButton) find(message, "fix");
 		assertEquals("Put them aside and restart", fix.getText());
 		SwingUtilities.invokeAndWait(fix::doClick);
@@ -237,11 +241,11 @@ public class StartNoticeTest {
 			for (Locale language : new Locale[] { Locale.ENGLISH, PT }) {
 				look(false, 13);
 				after(waiting().fail(Failure.IN_USE, "alone"), language, true);
-				save(folder, "start-not-changed-" + language.getLanguage(), 620, 300);
+				save(folder, "start-not-changed-" + language.getLanguage(), 620, message.getPreferredSize().height);
 				after(unfinished(), language, true);
-				save(folder, "start-restart-first-" + language.getLanguage(), 620, 300);
+				save(folder, "start-restart-first-" + language.getLanguage(), 620, message.getPreferredSize().height);
 				after(waiting().damage("exchange.json"), language, true);
-				save(folder, "start-unreadable-" + language.getLanguage(), 620, 300);
+				save(folder, "start-unreadable-" + language.getLanguage(), 620, message.getPreferredSize().height);
 			}
 			look(false, 26);
 			open(Locale.ENGLISH, false, false);

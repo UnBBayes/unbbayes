@@ -7,7 +7,6 @@ import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -76,6 +75,9 @@ public final class StartNotice {
 		/** what of {@link #notChanged} and {@link #blocked} the memory keeps */
 		final List<String> more;
 
+		/** the names that the box of an unfinished start gives */
+		private List<String> missing = Collections.emptyList();
+
 		private Plan(List<PluginEntry> named, List<PluginEntry> notChanged, PluginShelf.Blocked blocked, List<String> more, boolean isNews,
 				List<RefusedPlugin> refused, List<String> problems) {
 			this.notChanged = notChanged;
@@ -92,11 +94,16 @@ public final class StartNotice {
 			return Stream.concat(refused.stream().map(String::valueOf), problems.stream()).map(StartNotice::capitalised).collect(Collectors.toList());
 		}
 
+		/** @return the number for the menu: the plug-ins of the list of the message, and one for the box */
+		int count() {
+			return listed().size() + (blocked == null ? 0 : 1);
+		}
+
 		/**
-		 * @param missing what the box names as missing until the restart; its sentence says enough about them
-		 * @return the plug-ins of the list of the message: the named ones and those whose change failed
+		 * @return the plug-ins of the list of the message: the named ones and those whose change failed, without those that the box names as
+		 *         missing until the restart, whose sentence says enough
 		 */
-		List<PluginEntry> listed(Collection<String> missing) {
+		List<PluginEntry> listed() {
 			return Stream.concat(named.stream(), notChanged.stream()).distinct()
 					.filter(each -> missing.stream().noneMatch(name -> name.equals(each.getId()) || each.getPluginIds().contains(name)))
 					.collect(Collectors.toList());
@@ -128,13 +135,11 @@ public final class StartNotice {
 		List<RefusedPlugin> leftRefused = refused.stream().filter(each -> !covered.contains(each.getId())).collect(Collectors.toList());
 		List<String> leftProblems = problems.stream().filter(each -> covered.stream().noneMatch(id -> each.contains("plug-in " + id + " ")))
 				.collect(Collectors.toList());
-		return new Plan(named, notChanged, blocked, more, memory.isNews(named, more), leftRefused, leftProblems);
-	}
-
-	/** @return the names that the box of an unfinished start gives */
-	private static Collection<String> missing(PluginShelf shelf, Plan plan) {
-		return plan.blocked == PluginShelf.Blocked.UNFINISHED && shelf.getTrouble() != null ? shelf.getTrouble().getMissing()
-				: Collections.<String>emptyList();
+		Plan plan = new Plan(named, notChanged, blocked, more, memory.isNews(named, more), leftRefused, leftProblems);
+		if (blocked == PluginShelf.Blocked.UNFINISHED && shelf.getTrouble() != null) {
+			plan.missing = shelf.getTrouble().getMissing();
+		}
+		return plan;
 	}
 
 	private static String capitalised(String text) {
@@ -161,7 +166,7 @@ public final class StartNotice {
 		/** @param canStartAgain whether UnBBayes can start itself again; if not, the button only quits */
 		Message(PluginShelf shelf, Plan plan, Locale language, boolean canStartAgain, Runnable done) {
 			super(new BorderLayout(0, PluginSizes.px(14)));
-			List<PluginEntry> named = plan.listed(missing(shelf, plan));
+			List<PluginEntry> named = plan.listed();
 			PluginWords words = new PluginWords(language);
 			words.setCanStartAgain(canStartAgain);
 			PluginWords.Notice box = plan.blocked != null ? words.notice(shelf) : null;
@@ -173,7 +178,9 @@ public final class StartNotice {
 					&& named.stream().map(PluginEntry::getProblemVersion).distinct().count() == 1;
 			boolean isOnlyChanges = plan.named.isEmpty() && plan.others().isEmpty() && !plan.notChanged.isEmpty();
 			int total = named.size() + plan.others().size();
-			String title = total == 0 ? words.get("title")
+			// with a box, its first sentence is the title, because the restart comes first
+			String first = box == null ? null : firstSentence(box.text);
+			String title = box != null ? first : total == 0 ? words.get("title")
 					: words.count(isOnlyOlder ? "startNewer" : isOnlyChanges ? "notDoneTitle" : "startAttention", isOnlyOlder || isOnlyChanges ? named.size() : total);
 
 			JPanel top = new JPanel(new BorderLayout(0, PluginSizes.px(10)));
@@ -183,7 +190,7 @@ public final class StartNotice {
 			heading.putClientProperty("FlatLaf.style", "font:bold +6");
 			top.add(heading, BorderLayout.NORTH);
 			if (box != null) {
-				JTextArea why = wrapping(sentences(box), 560);
+				JTextArea why = wrapping(sentences(box, first), 560);
 				why.setName("box");
 				top.add(why, BorderLayout.SOUTH);
 			}
@@ -202,10 +209,14 @@ public final class StartNotice {
 			at.gridy = 0;
 			for (PluginEntry each : named.stream().sorted(Comparator.comparing((PluginEntry one) -> one.getName(language), String.CASE_INSENSITIVE_ORDER))
 					.collect(Collectors.toList())) {
+				// with nothing to say on the right, the reason gets the whole width
+				String right = !isOnline || plan.notChanged.contains(each) || plan.blocked != null ? "" : each.getNewVersion() != null && each.getState() == State.CAN_UPDATE
+						? "\u2713  " + words.get("startReady", each.getNewVersion()) : "\u2014  " + words.get("startNoNewer");
 				at.gridx = 0;
+				at.gridwidth = right.isEmpty() ? 2 : 1;
 				at.weightx = 1;
 				at.anchor = GridBagConstraints.LINE_START;
-				at.insets = new Insets(PluginSizes.px(5), 0, PluginSizes.px(5), PluginSizes.px(16));
+				at.insets = new Insets(PluginSizes.px(5), 0, PluginSizes.px(5), right.isEmpty() ? 0 : PluginSizes.px(16));
 				JPanel name = new JPanel(new BorderLayout(PluginSizes.px(8), PluginSizes.px(2)));
 				name.setOpaque(false);
 				JLabel bold = new JLabel(each.getName(language));
@@ -216,15 +227,14 @@ public final class StartNotice {
 				name.add(version, BorderLayout.CENTER);
 				if (!isOnlyOlder) {
 					String why = plan.notChanged.contains(each) ? words.reason(each, shelf) : words.problem(each, shelf);
-					name.add(wrapping(why, 340), BorderLayout.SOUTH);
+					name.add(wrapping(why, right.isEmpty() ? 540 : 340), BorderLayout.SOUTH);
 				}
 				rows.add(name, at);
+				at.gridwidth = 1;
 				at.gridx = 1;
 				at.weightx = 0;
 				at.anchor = GridBagConstraints.LINE_END;
 				at.insets = new Insets(PluginSizes.px(5), 0, PluginSizes.px(5), 0);
-				String right = !isOnline || plan.notChanged.contains(each) || plan.blocked != null ? "" : each.getNewVersion() != null && each.getState() == State.CAN_UPDATE
-						? "\u2713  " + words.get("startReady", each.getNewVersion()) : "\u2014  " + words.get("startNoNewer");
 				JLabel ready = new JLabel(right);
 				ready.setName("ready " + each.getId());
 				rows.add(ready, at);
@@ -263,14 +273,17 @@ public final class StartNotice {
 				choice = wanted;
 				done.run();
 			});
-			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, PluginSizes.px(8), 0));
+			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0)); // no gap at the edges, so that it ends where the rows do
 			buttons.add(later);
+			buttons.add(Box.createHorizontalStrut(PluginSizes.px(8)));
 			buttons.add(main);
 			JPanel foot = new JPanel(new BorderLayout());
 			foot.add(buttons, BorderLayout.EAST);
 			if (updatable > 0 || fix != null) {
 				JButton manage = PluginLook.link(words.get("startManage"));
 				manage.setName("manage");
+				manage.setMargin(new Insets(0, 0, 0, 0));
+				manage.setBorder(BorderFactory.createEmptyBorder()); // starts where the title does
 				manage.addActionListener(e -> {
 					choice = Choice.MANAGE;
 					done.run();
@@ -283,9 +296,16 @@ public final class StartNotice {
 			getAccessibleContext().setAccessibleName(title);
 		}
 
-		/** @return the sentences of the box, with the folder's path where the box has a link to it */
-		private static String sentences(PluginWords.Notice box) {
-			return Stream.of(box.text, box.link == null ? null : box.link.text, box.after).filter(each -> each != null).collect(Collectors.joining(" "));
+		/** @return the first sentence of a text, without its full stop */
+		private static String firstSentence(String text) {
+			int stop = text.indexOf(". ");
+			return stop < 0 ? text.replaceFirst("\\.$", "") : text.substring(0, stop);
+		}
+
+		/** @return the sentences of the box after its title, with the folder's path where the box has a link to it */
+		private static String sentences(PluginWords.Notice box, String title) {
+			String rest = box.text.substring(title.length()).replaceFirst("^\\. ?", "");
+			return Stream.of(rest.isEmpty() ? null : rest, box.link == null ? null : box.link.text, box.after).filter(each -> each != null).collect(Collectors.joining(" "));
 		}
 
 		/** @return a text that wraps at this width, of the usual size */
@@ -316,8 +336,8 @@ public final class StartNotice {
 		dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), javax.swing.KeyStroke.getKeyStroke("ESCAPE"),
 				javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
-		dialog.setSize(PluginSizes.px(620), Math.min(PluginSizes.px(560), Math.max(PluginSizes.px(300),
-				PluginSizes.px(200 + 34 * plan.listed(missing(shelf, plan)).size() + 60 * plan.others().size() + (plan.blocked == null ? 0 : 70)))));
+		dialog.pack(); // as high as its contents, up to the height above which the list scrolls
+		dialog.setSize(PluginSizes.px(620), Math.min(PluginSizes.px(560), dialog.getHeight()));
 		dialog.setLocationRelativeTo((Component) owner);
 		dialog.setVisible(true);
 		return message.getChoice();

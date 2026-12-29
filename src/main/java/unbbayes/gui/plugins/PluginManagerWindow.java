@@ -118,7 +118,7 @@ public final class PluginManagerWindow extends JDialog {
 	 * once: the message opens when the published list has arrived, or can't. After <i>Restart UnBBayes</i> the window opens again and no message
 	 * comes (#4553, D9).
 	 * @param quit as for {@link #open}
-	 * @param count hears the number of plug-ins that the message names, for the menu
+	 * @param count hears the number for the menu: what the message names, and the box
 	 * @param refused the loader's refusals that no window has shown yet
 	 * @param problems the loader's problems that no window has shown yet
 	 * @param loader shows those of the two that the message doesn't cover, when the message itself isn't shown; both can be empty
@@ -135,7 +135,7 @@ public final class PluginManagerWindow extends JDialog {
 		}
 		StartMemory memory = StartMemory.read(shelf.getFolder());
 		StartNotice.Plan plan = StartNotice.plan(shelf, memory, refused, problems);
-		count.accept(plan.named.size());
+		count.accept(plan.count());
 		if (memory.isRestarted()) {
 			memory.setRestarted(false);
 			memory.tell(plan.named, plan.more); // the window says it
