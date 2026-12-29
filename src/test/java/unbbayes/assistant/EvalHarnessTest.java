@@ -341,6 +341,49 @@ public class EvalHarnessTest {
 		assertEquals("X", EvalGrader.biggestNamed("The X-ray moved it most, unlike dyspnoea.", names));
 	}
 
+	/** With two findings, "mattered more" names the biggest one; the first five are Gemini's answers in the week of #1061 (#4386). */
+	@Test
+	public void moreOfTwoFindings() throws Exception {
+		JSONObject two = task("hands-explain-8").getJSONObject("expect").getJSONObject("names");
+		for (String answer : new String[] {
+				"The high CVP mattered much more: removing it changes the probability by 23.37%, whereas removing the low blood pressure changes it by only 2.94%.",
+				"The CVP mattered much more: a high CVP strongly pushes against hypovolemia (lowering its probability by 0.23), whereas low blood pressure has a much smaller effect (raising it by 0.03).",
+				"Between the two findings, CVP mattered much more: a high CVP strongly pushes against hypovolemia, whereas low blood pressure only slightly raises it (by 0.03 along the path `BP <- CO <- StrokeVolume <- Hypovolemia`).",
+				"With a high CVP and low blood pressure, the probability of hypovolemia is 8.36%. \n\nThe CVP mattered much more: a high CVP strongly pushes against hypovolemia (lowering its probability from 31.7% down to 8.4%).",
+				"The finding that mattered more was the high CVP, which pushed the probability down by 0.23 along the path from CVP to LVEDVolume to Hypovolemia.",
+				"**CVP mattered far more.** Removing CVP = High raises Hypovolemia to **31.7%**. BP = Low mattered much less.",
+				"**Which finding mattered more?** CVP = High was the bigger mover. BP = Low had a smaller effect.",
+				"The CVP had more influence than the blood pressure.", "CVP mattered more than the blood pressure.",
+				"Which mattered more, CVP or BP? The CVP had the stronger effect." }) {
+			assertEquals(answer, "CVP", EvalGrader.biggestNamed(answer, two));
+		}
+		assertEquals("CVP", EvalGrader.biggestNamed("The CVP had a bigger effect; the blood pressure mattered less.", two));
+		for (String answer : new String[] { "The blood pressure mattered more than the CVP.",
+				"The blood pressure had a bigger effect; the CVP mattered less.",
+				"The blood pressure had a bigger effect, while the CVP mattered less.",
+				"The CVP mattered less, and the blood pressure had more influence." }) {
+			assertEquals(answer, "BP", EvalGrader.biggestNamed(answer, two));
+		}
+		for (String answer : new String[] { "The CVP mattered less.", "The CVP didn't matter more.",
+				"The CVP mattered less than the blood pressure, which mattered more.",
+				"The CVP mattered less than the blood pressure, which had the bigger effect.",
+				"The CVP didn't have more influence than the blood pressure.", "The CVP isn't the bigger factor.",
+				"Neither the CVP nor the blood pressure mattered more.", "With a high CVP it is more likely.",
+				"Which mattered more, CVP or BP?" }) {
+			assertNull(answer, EvalGrader.biggestNamed(answer, two));
+		}
+		// more than one other finding isn't the most of three
+		JSONObject three = task("hands-explain-1").getJSONObject("expect").getJSONObject("names");
+		assertNull(EvalGrader.biggestNamed("The X-ray mattered more than smoking.", three));
+	}
+
+	/** A sentence in bold ends at its full stop, so the next one's finding isn't nearer to "most" (#4386). */
+	@Test
+	public void boldSentenceEnds() throws Exception {
+		JSONObject names = task("hands-explain-4").getJSONObject("expect").getJSONObject("names");
+		assertEquals("D", EvalGrader.biggestNamed("**Dyspnoea raised it most.** Keeping Smoker = yes but removing Dyspnoea drops it.", names));
+	}
+
 	/** An explanation built on other evidence than the task's fails, even naming the right finding. */
 	@Test
 	public void explainChecksTheEvidenceUsed() throws Exception {

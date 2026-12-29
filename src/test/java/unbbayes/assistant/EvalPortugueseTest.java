@@ -81,6 +81,7 @@ public class EvalPortugueseTest {
 		assertEquals("X", EvalGrader.biggestNamed("O raio-X alterado foi o achado que mais aumentou a chance.", ASIA_NAMES));
 		assertEquals("S", EvalGrader.biggestNamed("O maior efeito veio do fumo; a dispneia pesou pouco.", ASIA_NAMES));
 		assertEquals("D", EvalGrader.biggestNamed("A dispneia é o principal fator aqui.", ASIA_NAMES));
+		assertEquals("X", EvalGrader.biggestNamed("O raio-X pesou mais.", ASIA_NAMES)); // #4386
 	}
 
 	/** A negated finding is not the one named: "não o raio-X", "em vez do fumo". */
