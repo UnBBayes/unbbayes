@@ -34,6 +34,7 @@ import javax.swing.JColorChooser;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
@@ -42,6 +43,7 @@ import javax.swing.SwingUtilities;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.gui.GraphPane;
+import unbbayes.gui.WindowStyle;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -323,6 +325,10 @@ public class UShape extends JComponent implements ActionListener,
 	 * Fills the popup menu with the "align" options and basic options
 	 */
 	public void createPopupMenu() {
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			createGroupedPopupMenu();
+			return;
+		}
 		this.createBasicPopupMenu();
 
 		JMenuItem item2 = new JMenuItem(resource.getString("popupAlignLeft"));
@@ -376,6 +382,36 @@ public class UShape extends JComponent implements ActionListener,
 		popup.add(item5);
 		popup.add(item6);
 		popup.add(item7);
+	}
+
+	/**
+	 * The node's menu of the Core 5.0 window (#2986): <i>Size to the name</i>, <i>Colour...</i>, <i>Align</i> and
+	 * <i>Distribute</i>. It does what the menu of today's window does, in two groups.
+	 */
+	private void createGroupedPopupMenu() {
+		popup.removeAll();
+		popup.add(menuItem("popupSizeToName", () -> getCanvas().onResizeToFitText()));
+		popup.add(menuItem("popupColour", this::createColorChooser));
+		JMenu align = new JMenu(resource.getString("popupAlign"));
+		align.add(menuItem("popupLeft", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_LEFT)));
+		align.add(menuItem("popupRight", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_RIGHT)));
+		align.add(menuItem("popupTop", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_TOP)));
+		align.add(menuItem("popupBottom", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_BOTTOM)));
+		popup.add(align);
+		JMenu distribute = new JMenu(resource.getString("popupDistribute"));
+		distribute.add(menuItem("popupAcross", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_HORIZONTAL)));
+		distribute.add(menuItem("popupDown", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_VERTICAL)));
+		distribute.addSeparator();
+		distribute.add(menuItem("popupDistributeHorizontally", () -> getCanvas().redistributeUShapeProbabilisticNode()));
+		distribute.add(menuItem("popupDistributeVertically",
+				() -> getCanvas().redistributeUShapeProbabilisticNodeVertically()));
+		popup.add(distribute);
+	}
+
+	private static JMenuItem menuItem(String key, Runnable action) {
+		JMenuItem item = new JMenuItem(resource.getString(key));
+		item.addActionListener(e -> action.run());
+		return item;
 	}
 
 	public void createColorChooser() {
