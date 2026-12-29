@@ -29,21 +29,7 @@ def read(*path):
 
 
 def entries():
-    """The entries of the committed gallery.yaml, whose values are all JSON (import_bnlearn.to_yaml)."""
-    out, block = [], None
-    for line in read(MODELS, "gallery.yaml").split("models:\n", 1)[1].splitlines():
-        depth, (key, value) = len(line) - len(line.lstrip(" -")), line.lstrip(" -").split(":", 1)
-        if line.startswith("  - "):
-            out.append({})
-        if depth == 4:
-            block = out[-1]
-            if not value:
-                block = out[-1][key] = {}
-                continue
-        block[key] = json.loads(value)
-        if depth == 4:
-            block = None
-    return {e["id"]: e for e in out}
+    return catalogue.entries(ROOT)
 
 
 DNE = """// ~->[DNET-1]->~
