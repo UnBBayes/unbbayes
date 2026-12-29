@@ -2,7 +2,8 @@
 // page is a whole address and stays as it is. The public copy's are pages of this server, /privacy and /terms, which are in
 // the editor's two languages.
 
-const isOwn = (notice: string) => notice.startsWith('/');
+/** Whether it is a page of this server, which only the public copy has. */
+export const isOwn = (notice: string) => notice.startsWith('/');
 
 /** The server's own page in the editor's language; the browser may ask for another one than the editor shows. */
 export function noticeAddress(notice: string, locale: string): string {

@@ -23,6 +23,7 @@ Somebody who loses the account at Google or GitHub, and has linked no second one
 node's name sets evidence instead of choosing the node (#4492), and the message after signing in covers buttons (#3980). The first node
 of an empty network makes the view zoom in (#3783). *Undo* after a deleted node is back can stop with a message that somebody else
 changed it (#4527). In an influence diagram, ruling out every option of a decision but one says that you decided it (#4538).
+API tokens work on `/api/v1` only, so a server that has the REST API off can't use them.
 [What helps](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-130).
 
 ### Bugs
@@ -56,6 +57,7 @@ changed it (#4527). In an influence diagram, ruling out every option of a decisi
 
 | Issue | Summary |
 |---|---|
+| 3892 | On web.unbbayes.org you must be at least 17 to make an account; it was 16. The sign-in dialog, the terms of use and the privacy notice say so. Accounts that exist already stay. |
 | 3034 | The belief bars have one colour, with the most likely state in blue, so that green means only that you observed something. Uncertain evidence has a dashed green outline and *≈ soft evidence*. In *Evidence impact*, rises and falls are both in the normal text colour, told apart by their sign. |
 | 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
 | 4039 | A deleted account is confirmed at the top of the start page, in colour, until you close the message. And no message lies over an open window any more: what went wrong shows in the window, and the rest waits until you close it. After signing in, *Keep the networks you made here?* says who signed in, and *Link copied* stands in the **Share** window. |
