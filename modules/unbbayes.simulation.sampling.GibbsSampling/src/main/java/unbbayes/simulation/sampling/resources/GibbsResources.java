@@ -22,6 +22,6 @@ public class GibbsResources extends ListResourceBundle {
 				+ "Raise the sample size in Global Option, or use the junction tree." },
 		{ "gibbsDependentEvidence", "Gibbs sampling can''t count the uncertain evidence on {0}, because it depends on other nodes.\n"
 				+ "Use likelihood weighting or the junction tree." },
-		{ "chainsLabel", "Chains (1: a single chain, without diagnostics):" },
+		{ "chainsLabel", "Chains (1: no checks, can be wrong if a table has zeros):" },
 	};
 }
