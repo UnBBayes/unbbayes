@@ -9,6 +9,7 @@ import java.util.Map;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.SetToolkit;
 
 /**
@@ -218,7 +219,7 @@ public class ProbabilisticNetwork
 	
 	/**
 	 * Removes a node from network.
-	 * @param nodeToRemove
+	 * @param nodeToRemove : the node, or one of another network: then the node with its name goes
 	 * @param isToDeleteCliqueAndSeparator : if true, it will remove the node from cliques and separators too
 	 */
 	public void removeNode(Node nodeToRemove, boolean isToDeleteCliqueAndSeparator) {
@@ -228,6 +229,10 @@ public class ProbabilisticNetwork
 		 * a link between cliques, but such link is used only for accessing cliques in a 
 		 * hierarchic ordering, and it is not supposed to propagate evidences - e.g. absorb will do nothing).
 		 */
+		Node own = SameName.find(getNodes(), nodeToRemove);
+		if (own != null) {
+			nodeToRemove = own;
+		}
 		if (isToDeleteCliqueAndSeparator && !this.isID() && !this.isHybridBN()) {
 			// attempt to remove probabilistic nodes from junction tree as well
 			// this only makes sense if we are attempting to remove nodes from a compiled BN

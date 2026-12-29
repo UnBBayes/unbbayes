@@ -1132,6 +1132,14 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	}
 
 	@Override
+	public void opTab(PotentialTable tab, int operator, INode leftOut) {
+		if (!isInitialized()) {
+			this.initializeProxy();
+		}
+		getProxySubject().opTab(tab, operator, leftOut);
+	}
+
+	@Override
 	public void fillTable(float value) {
 		this.fillTable(value, 0, tableSize());
 	}

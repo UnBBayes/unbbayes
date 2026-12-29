@@ -41,7 +41,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 	/** Default implementation of {@link CliqueEvidenceUpdater}. This is used by {@link #buildCondicionalProbability(INode, List, Graph, IInferenceAlgorithm)} */
 	public static final CliqueEvidenceUpdater DEFAULT_CLIQUE_EVIDENCE_UPDATER = new CliqueEvidenceUpdater() {
 		public void updateEvidenceWithinClique(Clique clique, PotentialTable cliqueTable, float[] marginalMultiplier, Node nodeWithEvidence) {
-			cliqueTable.updateEvidences(marginalMultiplier, cliqueTable.indexOfVariable(nodeWithEvidence));
+			cliqueTable.updateEvidences(marginalMultiplier, cliqueTable.requireVariableIndex(nodeWithEvidence));
 		}
 	};
 	
@@ -303,7 +303,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 			// array which will map the index of a variable in ret to cliqueTable. 
 			int[] mappingOfIndexesOfRetToCliqueTable = new int[ret.variableCount()]; //mappingOfIndexesOfRetToCliqueTable[x] = y means that ret.getVariableAt(x) cliqueTable.getVariableAt(y)
 			for (int i = 0; i < mappingOfIndexesOfRetToCliqueTable.length; i++) {
-				mappingOfIndexesOfRetToCliqueTable[i] = cliqueTable.indexOfVariable((Node) ret.getVariableAt(i));
+				mappingOfIndexesOfRetToCliqueTable[i] = cliqueTable.requireVariableIndex((Node) ret.getVariableAt(i));
 			}
 			
 			// prepare variables
@@ -428,7 +428,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 				}
 				
 				// prepare index of mainNode in the clique potential, so that we can obtain its marginal
-				int indexOfMainNode =  cloneCliqueTable.indexOfVariable((Node) mainNode);
+				int indexOfMainNode =  cloneCliqueTable.requireVariableIndex((Node) mainNode);
 				
 				// extract marginal of mainNode
 				for (int indForMarginal = 0; indForMarginal < clique.getProbabilityFunction().getVariablesSize(); indForMarginal++) {

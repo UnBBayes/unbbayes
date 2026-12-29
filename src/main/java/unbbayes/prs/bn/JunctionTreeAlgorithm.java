@@ -26,6 +26,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.bn.resources.BnResources;
@@ -4513,8 +4514,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				// in nodesAndStatesToConsider
 				ArrayList<Node> nodesToMarginalizeOut = new ArrayList<Node>(
 						cliques.get(0).getNodes());
-				nodesToMarginalizeOut
-						.removeAll(nodesAndStatesToConsider.keySet());
+				// by name: the nodes to consider can be of another network
+				SameName.removeAll(nodesToMarginalizeOut,
+						nodesAndStatesToConsider.keySet());
 				// marginalize-out nodes that are not specified in
 				// nodesAndStatesToConsider
 				for (Node node : nodesToMarginalizeOut) {
@@ -4531,7 +4533,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						hasNegativeState = true;
 						break;
 					}
-					coordinate[cliqueTable.indexOfVariable(node)] = state;
+					coordinate[cliqueTable.requireVariableIndex(node)] = state;
 					// TODO check if all values were really filled
 				}
 				if (!hasNegativeState) {
@@ -4549,12 +4551,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 								.keySet()) {
 							Integer state = nodesAndStatesToConsider.get(node);
 							if (state >= 0 && coordinate[cliqueTable
-									.indexOfVariable(node)] != state) {
+									.requireVariableIndex(node)] != state) {
 								// this cell is not related to the state
 								isExactMatch = false;
 								break;
 							} else if (state < 0
-									&& coordinate[cliqueTable.indexOfVariable(
+									&& coordinate[cliqueTable.requireVariableIndex(
 											node)] == Math.abs(state + 1)) {
 								// negative states indicates that we should not
 								// consider that state. So, this cell should not
@@ -5011,7 +5013,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// delete resolved nodes
 		if (isToDeleteNode) {
 			// only delete nodes which are not negative hard evidence
-			for (INode node : entriesToBeDeleted.keySet()) {
+			for (INode given : entriesToBeDeleted.keySet()) {
+				// the evidence can name the nodes of another network, but what leaves is the node of this one
+				INode node = getNet().getNode(given.getName());
 				// connect the parents, because they shall be conditionally
 				// dependent even after resolution
 				if (isToConnectParentsWhenAbsorbingNode()) {
@@ -6009,7 +6013,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 
 		// the mutual information of same node is its entropy
-		if (node1.equals(node2)) {
+		if (SameName.same(node1, node2)) {
 			return this.getEntropy(node1);
 		}
 

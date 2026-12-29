@@ -21,6 +21,7 @@ import {
   type ServiceInfo,
 } from '../api';
 import { useAccount } from '../account/AccountProvider';
+import { DeletedStrip } from '../account/DeletedStrip';
 import { GuestBanner } from '../account/GuestBanner';
 import { KeepStrip } from '../account/KeepDialog';
 import { fileSize } from '../account/messages';
@@ -230,6 +231,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
       )}
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
+        <DeletedStrip messages={messages} />
         <GuestBanner messages={messages} count />
         <KeepStrip messages={messages} />
         <div className="home-hero">

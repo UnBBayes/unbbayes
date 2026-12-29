@@ -112,6 +112,7 @@ export interface AccountMessages {
   /** `days` until the networks are deleted for good; null if the account has none. */
   deletedWhen: (days: number | null) => string;
   accountDeleted: string;
+  accountDeletedMore: string;
   notSaved: (n: number) => string;
   signedOutElsewhere: string;
   failed: string;
@@ -348,6 +349,7 @@ const en: AccountMessages = {
         ? 'Your name, your networks and the IDs from your sign-in providers are deleted now.'
         : `Your name and the IDs from your sign-in providers are deleted now, and your networks after ${days === 1 ? '1 day' : `${days} days`}.`,
   accountDeleted: 'Your account was deleted.',
+  accountDeletedMore: 'Your share links and API tokens no longer work.',
   notSaved: (n) => (n === 1 ? "1 change wasn't saved." : `${n} changes weren't saved.`),
   signedOutElsewhere: "You've been signed out. Sign in again to go on.",
   failed: "That didn't work. Try again in a minute.",
@@ -615,6 +617,7 @@ const pt: AccountMessages = {
         ? 'Seu nome, suas redes e os IDs dos provedores com que você entra são excluídos agora.'
         : `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e suas redes, depois de ${days === 1 ? '1 dia' : `${days} dias`}.`,
   accountDeleted: 'Sua conta foi excluída.',
+  accountDeletedMore: 'Seus links de compartilhamento e tokens de API não funcionam mais.',
   notSaved: (n) => (n === 1 ? '1 alteração não foi salva.' : `${n} alterações não foram salvas.`),
   signedOutElsewhere: 'Sua sessão terminou. Entre de novo para continuar.',
   failed: 'Não funcionou. Tente de novo em um minuto.',
