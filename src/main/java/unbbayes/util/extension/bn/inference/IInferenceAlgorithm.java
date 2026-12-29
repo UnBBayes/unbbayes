@@ -1,6 +1,8 @@
 
 package unbbayes.util.extension.bn.inference;
 
+import java.util.List;
+
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -87,6 +89,17 @@ public interface IInferenceAlgorithm {
 	 */
 	public default boolean propagationChangesNetwork() {
 		return false;
+	}
+	
+	/**
+	 * The nodes that {@link #propagate()} will delete, with the evidence as it is entered now, so that the window can say it
+	 * before the user updates (#2989). Asking changes nothing and has to be quick: the window asks on the event thread, after
+	 * each finding, and only if {@link #propagationChangesNetwork()} is true.
+	 * An algorithm that hands the evidence to another one has to pass on its answer.
+	 * @return the nodes; empty if none goes; null, unless an algorithm overrides this, if it can't say
+	 */
+	public default List<INode> getNodesToBeRemoved() {
+		return null;
 	}
 	
 	/**
