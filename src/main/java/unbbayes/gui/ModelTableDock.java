@@ -3,6 +3,7 @@ package unbbayes.gui;
 import javax.swing.BoxLayout;
 import javax.swing.Box;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.HierarchyListener;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -213,6 +214,7 @@ class ModelTableDock extends JPanel {
 			JTable table = (JTable) ((JScrollPane) in).getViewport().getView();
 			table.getModel().addTableModelListener(changed);
 			listened.add(table.getModel());
+			followNextPage(table);
 			if (numbers != null) {
 				ColumnTotals totals = new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal"));
 				place.add(totals, BorderLayout.SOUTH);
@@ -227,6 +229,40 @@ class ModelTableDock extends JPanel {
 				follow(child);
 			}
 		}
+	}
+
+	/** A paged table builds a new table for each page: when this one leaves the area, the one that took its place is followed. */
+	private void followNextPage(JTable table) {
+		Component area = content;
+		table.addHierarchyListener(new HierarchyListener() {
+			@Override
+			public void hierarchyChanged(HierarchyEvent e) {
+				if (content != area) {
+					table.removeHierarchyListener(this); // another node's table is here
+				} else if (!SwingUtilities.isDescendingFrom(table, area)) {
+					table.removeHierarchyListener(this);
+					SwingUtilities.invokeLater(() -> { // once the new page is in place
+						if (content == area) {
+							forgetTables();
+							askForItsRows(area);
+							follow(area);
+							check();
+							place.revalidate();
+						}
+					});
+				}
+			}
+		});
+	}
+
+	/** Takes away the row of totals, and stops listening to the tables that had it. */
+	private void forgetTables() {
+		Component totals = ((BorderLayout) place.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+		if (totals != null) {
+			place.remove(totals);
+		}
+		listened.forEach(model -> model.removeTableModelListener(changed));
+		listened.clear();
 	}
 
 	/** @return whether the table shows */
@@ -245,12 +281,7 @@ class ModelTableDock extends JPanel {
 			endEditing(content);
 			place.remove(content);
 		}
-		Component totals = ((BorderLayout) place.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
-		if (totals != null) {
-			place.remove(totals);
-		}
-		listened.forEach(model -> model.removeTableModelListener(changed));
-		listened.clear();
+		forgetTables();
 		content = table;
 		numbers = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode
 				? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
@@ -389,7 +420,9 @@ class ModelTableDock extends JPanel {
 		if (in instanceof JTable) {
 			JTable table = (JTable) in;
 			if (table.getRowCount() > 0 && table.getColumnCount() > 0) {
-				table.changeSelection(0, table.getColumnCount() > 1 ? 1 : 0, false, false);
+				if (table.getSelectedRow() < 0 || table.getSelectedColumn() < 1) { // else a column is being shown
+					table.changeSelection(0, table.getColumnCount() > 1 ? 1 : 0, false, false);
+				}
 				table.requestFocusInWindow();
 				return true;
 			}

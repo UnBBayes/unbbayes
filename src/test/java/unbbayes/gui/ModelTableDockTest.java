@@ -343,7 +343,7 @@ public class ModelTableDockTest {
 		open("new", new FlatLightLaf(), asia());
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
-			tableOf("B").setValue(0, -0.5f);
+			tableOf("D").setValue(4, -0.5f); // the third column
 			window.getRefusedTables().setQuestion((parent, title, message, text, buttons) -> {
 				throw new AssertionError("asked: " + text);
 			});
@@ -354,7 +354,8 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(window.isCompiled());
 			assertTrue(showsTable());
-			assertEquals(node("B"), window.getTableOwner());
+			assertEquals(node("D"), window.getTableOwner());
+			assertEquals("the wrong column is shown", 3, window.getTable().getTable().getSelectedColumn());
 			assertTrue(problem().isVisible());
 			assertFalse("a number below 0 can't be divided away", repair().isVisible());
 		});
@@ -559,6 +560,36 @@ public class ModelTableDockTest {
 			table.getParent().getParent().setVisible(true);
 			assertTrue(totals.isVisible());
 		});
+	}
+
+	@Test
+	public void theNextPageHasTotalsAndFullNamesToo() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setGUIPotentialTableFactory(new PagedGUIPotentialTableFactoryImpl());
+			window.getController().createTable(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl pages
+					= (PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) window.getTable();
+			pages.setPageSize(4);
+			pages.setCurrentPageCell(4);
+		});
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertEquals(NamesPreference.fullNameOf((Node) tableOf("D").getVariableAt(1)),
+					table.getColumnModel().getColumn(0).getHeaderValue());
+			Component totals = named(dock().getPlace(), "modelTableTotals");
+			assertTrue("totals on the second page", totals.isShowing());
+			table.setValueAt("0.5", 0, 1);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("the title line follows the new page", problem().isVisible()));
 	}
 
 	/** Leaves the first number of the table being typed. */

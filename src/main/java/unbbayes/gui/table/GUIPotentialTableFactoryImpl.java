@@ -477,7 +477,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	private static final int NAMES_COLUMN_MAX_WIDTH = 260;
 
 	/** Widens the first column until the parents' names in its heading are not cut off. */
-	private static void fitNamesColumn(JTable table, PotentialTable potentialTable) {
+	static void fitNamesColumn(JTable table, PotentialTable potentialTable) {
 		if (table.getTableHeader() == null || table.getColumnCount() == 0) {
 			return;
 		}
@@ -494,7 +494,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	}
 
 	/** @return the parent's name in the table's heading: in the new window its full name, <i>Has bronchitis</i> and not <i>B</i> (#2987) */
-	private static String headingNameOf(Node parent) {
+	static String headingNameOf(Node parent) {
 		return WindowStyle.current() == WindowStyle.NEW ? NamesPreference.fullNameOf(parent) : parent.getName();
 	}
 }
