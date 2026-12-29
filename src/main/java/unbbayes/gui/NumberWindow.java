@@ -61,7 +61,7 @@ final class NumberWindow {
 			return false;
 		}
 		if (panel == null) {
-			panel = new KnownPanel(window.getController().getSENController(), this::addSteps, this::closeAndReturn, this::place);
+			panel = new KnownPanel(window.getController().getSENController(), number -> addSteps(window, panel, number), this::closeAndReturn, this::place);
 			frame = new Frame(panel);
 			window.getLayeredPane().add(frame, JLayeredPane.PALETTE_LAYER);
 			listen();
@@ -86,7 +86,7 @@ final class NumberWindow {
 	}
 
 	/** @return null, or why no steps were added */
-	private String addSteps(ProbabilisticNode number) {
+	static String addSteps(NetworkWindow window, KnownPanel panel, ProbabilisticNode number) {
 		AddedSteps[] added = { null };
 		try {
 			String refused = window.getGraphPane().recordNumberChange(refresh -> added[0] = window.getController().getSENController()

@@ -5,7 +5,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.IntToDoubleFunction;
 
+import unbbayes.actions.NumberAnswer;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericFinding;
 
 /**
  * What the belief parts show of a node (Core 5.0, #2989; MEBN editor 2.0, #2881): the {@linkplain BeliefCard card} on
@@ -51,6 +53,26 @@ public interface NodeBeliefs {
 	/** @return the probability to compare with, for the mark on a bar; NaN for none */
 	default double getBeliefBefore(Node node, int state) {
 		return Double.NaN;
+	}
+
+	/** @return whether the node is a number: then {@link #getNumber} says what is believed about it, and it has no states to show */
+	default boolean isNumber(Node node) {
+		return false;
+	}
+
+	/** @return what the card of a number shows, for an observed one what was believed before any evidence; null while it is calculated */
+	default NumberAnswer getNumber(Node node) {
+		return null;
+	}
+
+	/** @return the value or the range that was observed of a number; null if nothing was */
+	default NumericFinding getObservedNumber(Node node) {
+		return null;
+	}
+
+	/** @return whether the probabilities or the average are close and not exact, because a formula uses the value of a number */
+	default boolean isApproximate(Node node) {
+		return false;
 	}
 
 	/** @return more about the node, for its tooltip; null for none */

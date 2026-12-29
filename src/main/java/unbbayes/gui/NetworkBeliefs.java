@@ -37,6 +37,7 @@ import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.EnteredEvidence;
 import unbbayes.controller.Observation;
 import unbbayes.controller.SENController;
+import unbbayes.controller.WindowAnswer;
 import unbbayes.draw.NamesPreference;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.gui.util.Shortcuts;
@@ -51,6 +52,8 @@ import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TableTooLargeException;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.actions.NumberAnswer;
 import unbbayes.actions.NumericNodes;
 import unbbayes.util.Debug;
 import unbbayes.util.PercentText;
@@ -86,6 +89,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/** Whether <i>Beliefs</i> shows, with the cards. */
 	private boolean open;
+	private final transient NumberEvidence numbers = new NumberEvidence();
 	/** Which compilation of the network the window shows, see {@link SENController#getCompilations()}. */
 	private int compilation = -1;
 	/** Whether the whole network was brought into view once. After that, the zoom is the user's. */
@@ -101,6 +105,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private String notice, beforeNotice;
 	/** What the status line will say in a moment; null for nothing new. */
 	private String toSay;
+	/** How often {@link #say} was called. */
+	private int saidTimes;
+	/** Whether an observation was refused since {@link #open} began. */
+	private boolean refusedNow;
 	/** What the tooltip says about {@link #toSay}; may be null. */
 	private String toExplain;
 	private transient List<Node> selectedAtNotice;
@@ -117,7 +125,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		this.words = words;
 		steps = (ViewSteps) window.getGraphPane().getUndoManager();
 		updates = new BeliefUpdates(window.getSingleEntityNetwork(), () -> window.getController().getInferenceAlgorithm(),
-				steps.listenFor(this));
+				steps.listenFor(this), window.getController().getSENController().getAnswer());
 		steps.connect(this, updates);
 
 		canvas = new BeliefCanvas(shown, window.getPercentText(), words) {
@@ -227,6 +235,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		});
 	}
 
+	/** @return how often something was said in the status line, to tell whether a step said something */
+	int getSaidTimes() {
+		return saidTimes;
+	}
+
 	BeliefCanvas getCanvas() {
 		return canvas;
 	}
@@ -272,8 +285,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	// ---- which networks have cards
 
 	/**
-	 * @return whether the cards can show the compiled network: its nodes are chances with states, and the algorithm calculated this
-	 *         whole network. Decisions and numbers have parts of the design that come later, and so has uncertain evidence as new
+	 * @return whether the cards can show the compiled network: its nodes are chances, and the algorithm calculated this
+	 *         whole network. Numbers need the junction tree of the core (#4031). Decisions have a part of the design that comes later, and so has uncertain evidence as new
 	 *         probabilities, unless an update changes the network: then it only waits here. A section of an MSBN is calculated together with the others, and a plug-in with a panel of its own keeps it,
 	 *         as the strengths of arcs keep the view that draws them.
 	 */
@@ -291,7 +304,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return false;
 		}
 		for (Node node : getNodes()) {
-			if (node.getClass() != ProbabilisticNode.class || NumericNodes.isNumber(node)) {
+			if (node.getClass() != ProbabilisticNode.class || NumericNodes.isNumber(node) && algorithm.getClass() != JunctionTreeAlgorithm.class) {
 				return false;
 			}
 		}
@@ -309,13 +322,21 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return window.getController().getSENController().getOwnNodes();
 	}
 
-	/** @return the evidence in the nodes; null if there is some that no card can show, such as numbers that depend on another node */
+	/** @return the evidence in the nodes; null if there is some that no card can show, such as uncertain evidence that depends on another node */
 	private Map<TreeVariable, Observation> readEvidence() {
 		EnteredEvidence evidence = window.getController().getSENController().getEvidence();
 		Map<TreeVariable, Observation> all = new LinkedHashMap<TreeVariable, Observation>();
 		for (Node node : evidence.getNodes()) {
 			Observation state = evidence.getState(node);
 			float[] uncertain = evidence.getUncertain(node);
+			if (NumericNodes.isNumber(node)) {
+				NumericFinding number = evidence.getNumbers().get(node);
+				if (number == null || state != null || uncertain != null) {
+					return null; // one of its calculation steps, which nothing here shows
+				}
+				all.put((TreeVariable) node, Observation.ofNumber(number));
+				continue;
+			}
 			Observation given = updates.getCounted().get(node);
 			if (state != null && uncertain != null && given != null && given.hasProportionsOf(uncertain)) {
 				uncertain = null; // the state is new, and takes its place
@@ -357,6 +378,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		canvas.setNodes(getNodes(), Node::getParentNodes, NetworkBeliefs::middle);
 		canvas.setSelectedNodes(canvas.getSelectedNodes());
 		// with evidence there, the update below first calculates the beliefs without it, to compare with
+		refusedNow = false;
 		updates.compiled(evidence.getCompilationMillis(), steps.getObservations(), !there.isEmpty() && !changing);
 		if (fromNodes || !there.isEmpty()) {
 			observeOnly(there);
@@ -365,7 +387,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		Map<String, KeptObservation> dropped = steps.takeDropped();
 		if (!dropped.isEmpty()) {
 			say(MessageFormat.format(words.getString("observationsDropped"), String.join(", ", dropped.keySet())));
-		} else if (!there.isEmpty() && (updates.isRunning() || window.getController().getInferenceAlgorithm().getStatusNotice() == null)) {
+		} else if (!refusedNow && !there.isEmpty() && (updates.isRunning() || window.getController().getInferenceAlgorithm().getStatusNotice() == null)) {
 			say(status); // it says how many findings the file had
 		}
 		if (numbersGone) {
@@ -649,7 +671,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	private void openMenu(Component on, Point at, Node node, int state) {
 		if (!updates.isRunning()) {
-			menu(node, state).show(on, at.x, at.y);
+			JPopupMenu menu = menu(node, state);
+			if (menu.getComponentCount() > 0) {
+				menu.show(on, at.x, at.y);
+			}
 		}
 	}
 
@@ -669,10 +694,20 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			not.addActionListener(e -> toggleNot(node, state));
 			menu.add(not);
 		}
-		ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
+		if (!shown.isNumber(node)) {
+			ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
+		} else if (updates.getObservations().containsKey(variable)) {
+			JMenuItem back = new JMenuItem(MessageFormat.format(words.getString("stateTakeBack"),
+					getObservationText(node, updates.getObservations().get(variable))));
+			back.setName("stateTakeBack");
+			back.addActionListener(e -> observe(variable, null));
+			menu.add(back);
+		}
 		List<Node> selected = canvas.getSelectedNodes();
 		if (selected.size() > 1 && selected.contains(node)) {
-			menu.addSeparator();
+			if (menu.getComponentCount() > 0) {
+				menu.addSeparator();
+			}
 			JMenu align = new JMenu(words.getString("cardsAlign")), distribute = new JMenu(words.getString("cardsDistribute"));
 			align.setName("cardsAlign");
 			distribute.setName("cardsDistribute");
@@ -732,14 +767,20 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return window.getPercentText();
 	}
 
-	/** @return the most likely state and its number, as <i>yes 70.2%</i> */
+	/** @return the most likely state and its number, as <i>yes 70.2%</i>, or for a number its average or what was observed */
 	String getMostLikelyText(Node node) {
+		if (shown.isNumber(node)) {
+			return NumberTexts.beside(shown.getNumber(node), shown.getObservedNumber(node), ((ProbabilisticNode) node).getNumericPart().getType());
+		}
 		int state = shown.getMostLikely(node);
-		return state < 0 ? "" : node.getStateAt(state) + "  " + getPercentText().format(shown.getBelief(node, state));
+		return state < 0 ? "" : node.getStateAt(state) + "  " + (shown.isApproximate(node) ? NumberTexts.CLOSE + " " : "") + getPercentText().format(shown.getBelief(node, state));
 	}
 
-	/** @return <i>yes</i>, <i>not yes</i>, <i>not low, not high</i>, <i>3 states ruled out</i> or <i>uncertain</i> */
+	/** @return <i>yes</i>, <i>not yes</i>, <i>not low, not high</i>, <i>3 states ruled out</i>, <i>uncertain</i> or <i>88 kW</i> */
 	String getObservationText(Node node, Observation observation) {
+		if (observation.getNumber() != null) {
+			return NumberTexts.observed(observation.getNumber(), ((ProbabilisticNode) node).getNumericPart().getType());
+		}
 		if (observation.getLikelihood() != null) {
 			return words.getString("beliefCardUncertain");
 		}
@@ -851,6 +892,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 		}
 		if (!parts.isEmpty()) {
+			parts.addAll(window.getController().getSENController().getSignTexts());
+		}
+		if (!parts.isEmpty()) {
 			say(String.join(" \u00b7 ", parts), notice == null ? null : notice.explanation());
 		}
 	}
@@ -858,6 +902,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** @return <i>0.02</i>, <i>&lt;0.01</i> for less, and one decimal from 10 seconds on */
 	static String secondsText(double seconds, Locale locale) {
 		return seconds < 0.01 ? "<" + String.format(locale, "%.2f", 0.01) : String.format(locale, seconds < 9.995 ? "%.2f" : "%.1f", seconds);
+	}
+
+	/** The curve of a large number is ready, which comes after the beliefs. While an update runs, the end of it shows everything. */
+	void numbersChanged() {
+		if (open && !updates.isRunning() && !window.isCompiling()) {
+			canvas.beliefsChanged();
+			refresh();
+		}
 	}
 
 	private void refresh() {
@@ -868,11 +920,23 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+		refusedNow = true;
+		tellThePanel(node, observation, why);
 		say(BeliefUpdates.getReason(node, observation, why));
+	}
+
+	/** The panel of a number says it beside the field. */
+	private void tellThePanel(TreeVariable node, Observation observation, RuntimeException why) {
+		if (observation.getNumber() != null) {
+			numbers.refused((ProbabilisticNode) node, observation.getNumber(), BeliefUpdates.getReason(node, observation, why),
+					why instanceof TableTooLargeException);
+		}
 	}
 
 	@Override
 	public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
+		refusedNow = true;
+		tellThePanel(node, observation, why);
 		String name = shown.getName(node), what;
 		if (observation.getNumber() != null) {
 			what = MessageFormat.format(words.getString(observation.getNumber().isValue() ? "refusedNumber" : "refusedRange"), name,
@@ -895,22 +959,92 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	/** Later, because the algorithm also writes to the status line when it ends, on this thread but later (#2988). */
-	private void say(String text) {
+	void say(String text) {
 		say(text, null);
 	}
 
 	/** @param explanation for the tooltip; may be null */
 	private void say(String text, String explanation) {
-		boolean first = toSay == null;
 		toSay = text;
 		toExplain = explanation;
-		if (first) { // of what comes together, only the last text counts: a refusal takes the place of the step
-			SwingUtilities.invokeLater(() -> {
-				String last = toSay;
-				toSay = null;
-				window.setStatus(last, toExplain);
-			});
+		int mine = ++saidTimes;
+		// of what comes together, only the last text counts: a refusal takes the place of the step. It is shown after what the algorithm
+		// wrote until then, so each call asks anew
+		SwingUtilities.invokeLater(() -> {
+			if (mine == saidTimes) {
+				window.setStatus(toSay, toExplain);
+			}
+		});
+	}
+
+	// ---- what the user knows about a number
+
+	/** What the panel of a number says goes the way of all evidence: into the one list, and one step of <i>Undo</i>. */
+	private final class NumberEvidence implements KnownPanel.Evidence {
+		private boolean asking, tooLarge;
+		private String refusal;
+
+		@Override
+		public NumericFinding getWanted(ProbabilisticNode number) {
+			Observation observation = updates.getObservations().get(number);
+			return observation == null ? null : observation.getNumber();
 		}
+
+		@Override
+		public String observe(ProbabilisticNode number, NumericFinding finding) {
+			tooLarge = false;
+			refusal = finding == null ? null : window.getController().getSENController().whyNever(number, finding);
+			if (refusal == null) {
+				asking = true;
+				try {
+					steps.observe(number, finding == null ? null : Observation.ofNumber(finding));
+				} finally {
+					asking = false;
+				}
+			}
+			return refusal;
+		}
+
+		@Override
+		public boolean isRefusedAsTooLarge() {
+			return tooLarge;
+		}
+
+		private void refused(ProbabilisticNode number, NumericFinding finding, String why, boolean large) {
+			tooLarge = large;
+			refusal = why;
+			if (!asking) {
+				details.numberRefused(number, finding, why);
+			}
+		}
+	}
+
+	KnownPanel.Evidence getNumberEvidence() {
+		return numbers;
+	}
+
+	/** @return the panel about numbers for the details */
+	KnownPanel newKnownPanel(Runnable resized) {
+		KnownPanel[] panel = new KnownPanel[1];
+		panel[0] = new KnownPanel(window.getController().getSENController(), numbers, number -> NumberWindow.addSteps(window, panel[0], number), null, resized);
+		return panel[0];
+	}
+
+	WindowAnswer getAnswer() {
+		return window.getController().getSENController().getAnswer();
+	}
+
+	/** @return whether what was typed about this number can still be used */
+	boolean canObserve(Node number) {
+		return open && !updates.isRunning() && !window.isCompiling() && shown.isNumber(number) && getNodes().contains(number)
+				&& compilation == window.getController().getSENController().getCompilations();
+	}
+
+	/** Goes to <i>Accuracy</i> of a number in <i>Model</i>, where its calculation steps are. */
+	void editAccuracy(Node number) {
+		window.changeToPNEditionPane();
+		window.getNetWindowEdition().getNumbers().setAccuracyOpen(number, true); // first: selecting shows it
+		select(Collections.singletonList(number));
 	}
 
 	// ---- what the cards show
@@ -960,7 +1094,35 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 		@Override
 		public List<Integer> getStates(Node node) {
-			return getStates(node.getStatesSize());
+			return isNumber(node) ? Collections.<Integer>emptyList() : getStates(node.getStatesSize());
+		}
+
+		@Override
+		public boolean isNumber(Node node) {
+			return NumericNodes.isNumber(node);
+		}
+
+		@Override
+		public NumberAnswer getNumber(Node node) {
+			return getObservedNumber(node) == null ? getAnswer().getNumber(node) : getAnswer().getNumberBefore(node);
+		}
+
+		/** What the beliefs count, also when the user has taken it back since. */
+		@Override
+		public NumericFinding getObservedNumber(Node node) {
+			return getAnswer().getObserved(node);
+		}
+
+		@Override
+		public boolean isApproximate(Node node) {
+			return getAnswer().isApproximate(node);
+		}
+
+		@Override
+		public boolean isObserved(Node node) {
+			Observation observation = observations.get(node);
+			return isNumber(node) ? observation != null && observation.getNumber() != null && updates.isCounted((TreeVariable) node)
+					: NodeBeliefs.super.isObserved(node);
 		}
 
 		/** An observed state comes among the first ones, also if it was unlikely, so that the card has a row for it. */

@@ -608,6 +608,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"columnsDetails","Detalhes"},
         {"columnsDetailsHint","Mostrar ou ocultar os detalhes do nó selecionado"},
         {"detailsChanged","O que as evidências mudaram"},
+        {"numberExpect","O que esperar"},
+        {"closeAccuracy","Precisão\u2026"},
         {"detailsProbable","A probabilidade de cada estado"},
         {"detailsNothing","Nada foi observado ainda. Observe algo, e todos os números mudam de acordo."},
         {"detailsCounts","{0,choice,1#Estes números contam com a sua observação.|1<Estes números contam com as suas {0} observações.}"},

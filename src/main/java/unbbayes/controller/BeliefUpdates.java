@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -333,7 +334,9 @@ public class BeliefUpdates {
 				found = true;
 			}
 		}
-		Collection<INode> added = EnteredEvidence.addedNodes(network); // the uncertain evidence that is counted
+		// the uncertain evidence that is counted. These very nodes: an added node of an earlier update can have the same name
+		Set<INode> added = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
+		added.addAll(EnteredEvidence.addedNodes(network));
 		Set<INode> still = new HashSet<INode>();
 		added.forEach(each -> still.add(each.getParentNodes().get(0)));
 		addedThen = new ArrayList<INode>(added);
