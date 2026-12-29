@@ -307,7 +307,14 @@ public class ModelToolsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			java.awt.Rectangle seen = window.getGraphPane().getVisibleRect();
 			enter(window.getGraphPane());
-			isAround(window.getSingleEntityNetwork().getNodeAt(3), seen.getCenterX() / 2 + 40, seen.getCenterY() / 2 + 40); // not on the two before
+			unbbayes.prs.Node added = window.getSingleEntityNetwork().getNodeAt(3);
+			double aside = added.getPosition().getX() + added.getWidth() / 2 - seen.getCenterX() / 2;
+			isAround(added, seen.getCenterX() / 2 + aside, seen.getCenterY() / 2 + aside);
+			assertTrue("one or two steps aside: " + aside, Math.abs(aside - 20) <= 1 || Math.abs(aside - 40) <= 1); // two, if the canvas changed its size meanwhile
+			for (int i = 0; i < 3; i++) {
+				java.awt.geom.Point2D other = window.getSingleEntityNetwork().getNodeAt(i).getPosition();
+				assertTrue("not on top of " + i, other.distance(added.getPosition()) >= 10);
+			}
 			window.getGraphPane().getUndoManager().undo();
 			assertEquals("one step each", 3, window.getSingleEntityNetwork().getNodeCount());
 		});
