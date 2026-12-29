@@ -84,6 +84,7 @@ import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.INode;
@@ -380,6 +381,39 @@ public class NetworkBeliefsTest {
 		} finally {
 			words.set(null, before);
 		}
+	}
+
+	/** No card can say yet that a number depends on an open decision, so such a network keeps today's view (#2993). */
+	@Test
+	public void aNumberAfterADecisionKeepsTodaysView() throws Throwable {
+		ProbabilisticNetwork network = load("release-examples/bn/net/machine.net");
+		DecisionNode decision = new DecisionNode();
+		decision.setName("Service");
+		decision.appendState("yes");
+		decision.appendState("no");
+		network.addNode(decision);
+		network.addEdge(new Edge(decision, network.getNode("Load")));
+		open(network);
+		EdtTestSupport.runOnEdt(() -> named(window, "seeBeliefs").doClick(0));
+		await(() -> window.isCompiled() && !window.isCompiling());
+		EdtTestSupport.runOnEdt(() -> assertFalse(beliefs().fits()));
+	}
+
+	/** What the second look found: nothing claimed about a change that isn't known, no error on a utility, no "?" in the list (#2993). */
+	@Test
+	public void afterAnOpenDecisionNothingIsClaimedThatIsNotKnown() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) network.getNode("Oil"), Observation.is(2)));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(network.getNode("Seismic"));
+			assertFalse("it did change", find(beliefs().getDetails(), "whatChanged").isShowing());
+			assertEquals("", beliefs().getList().getNodeList().numberOf(network.getNode("Test"), 0));
+			beliefs().choose(network.getNode("Cost"));
+			beliefs().takeBackSelected();
+		});
 	}
 
 	/** Cards don't jump: places and widths are the same, whatever is decided or observed (#2993). */

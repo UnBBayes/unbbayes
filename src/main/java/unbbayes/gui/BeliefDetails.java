@@ -205,13 +205,15 @@ final class BeliefDetails extends JPanel {
 		// a utility has nothing to observe; a decision, and a node after an open one, can have no probabilities
 		boolean one = node != null, known = node instanceof TreeVariable, probable = known && (number || shown.hasNumbers(node)), counts = !beliefs.getUpdates().getCounted().isEmpty();
 		int observed = beliefs.getUpdates().getCounted().size();
-		statesTitle.setText(words.getString(number ? "numberExpect" : one && counts ? "detailsChanged" : "detailsProbable"));
+		// after an open decision the numbers follow the best plan: what they were before the evidence isn't known
+		boolean compared = !one || !probable || number || !Double.isNaN(shown.getBeliefBefore(node, 0));
+		statesTitle.setText(words.getString(number ? "numberExpect" : one && counts && compared ? "detailsChanged" : "detailsProbable"));
 		show(size, !one);
 		show(statesTitle, true);
 		((Line) statesTitle.getParent()).setSpaceAbove(one ? 8 : 20);
 		show(statesTitle, !one || probable);
 		show(bars, one && !number && probable);
-		show(legend, one && !number && counts && probable);
+		show(legend, one && !number && counts && probable && compared);
 		show(numberPart, number);
 		show(clickName, !one);
 		for (JComponent part : new JComponent[] {knowTitle, choices, knowHint}) {
@@ -231,7 +233,7 @@ final class BeliefDetails extends JPanel {
 			show(sentence, false);
 			showParents();
 		} else if (one) {
-			if (probable) {
+			if (probable && (compared || beliefs.getUpdates().isOutOfDate())) {
 				sayWhatChanged(observed);
 			} else {
 				show(sentence, false);

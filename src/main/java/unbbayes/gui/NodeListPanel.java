@@ -315,6 +315,11 @@ public class NodeListPanel extends JPanel {
 		};
 	}
 
+	/** @return a state's number in an opened node; empty for a node without numbers, such as a decision */
+	String numberOf(Node node, int state) {
+		return beliefs.hasNumbers(node) ? percent.format(beliefs.getBelief(node, state)) : "";
+	}
+
 	void setPercentText(PercentText percent) {
 		this.percent = percent;
 		list.repaint();
@@ -875,7 +880,7 @@ public class NodeListPanel extends JPanel {
 
 		/** @return how much room a state's name has */
 		private int roomForState(Node node, int state, FontMetrics metrics, int width) {
-			return barLeft(width) - UIScale.scale(11 + 8) - metrics.stringWidth(percent.format(beliefs.getBelief(node, state))) - stateLeft();
+			return barLeft(width) - UIScale.scale(11 + 8) - metrics.stringWidth(numberOf(node, state)) - stateLeft();
 		}
 
 		boolean isCut(Node node, int state, int width) {
@@ -896,12 +901,14 @@ public class NodeListPanel extends JPanel {
 				g.setColor(BeliefCard.textColor(palette, beliefs, node, state));
 				FontMetrics metrics = g.getFontMetrics();
 				int base = top + (high - metrics.getHeight()) / 2 + metrics.getAscent();
-				String number = percent.format(beliefs.getBelief(node, state));
+				String number = numberOf(node, state);
 				FlatUIUtils.drawString(this, g, NodeStyle.fitInTheMiddle(metrics, node.getStateAt(state),
 						roomForState(node, state, metrics, getWidth())), stateLeft(), base);
 				FlatUIUtils.drawString(this, g, number, barLeft(getWidth()) - UIScale.scale(11) - metrics.stringWidth(number), base);
-				BeliefCard.paintBar(g, palette, barLeft(getWidth()), top + (high - bar) / 2, UIScale.scale(56), bar, beliefs.getBelief(node, state),
-						BeliefCard.barColor(palette, beliefs.isObserved(node, state), BeliefCard.isMostLikely(beliefs, node, state)));
+				if (beliefs.hasNumbers(node)) {
+					BeliefCard.paintBar(g, palette, barLeft(getWidth()), top + (high - bar) / 2, UIScale.scale(56), bar, beliefs.getBelief(node, state),
+							BeliefCard.barColor(palette, beliefs.isObserved(node, state), BeliefCard.isMostLikely(beliefs, node, state)));
+				}
 				top += high;
 			}
 			g.dispose();

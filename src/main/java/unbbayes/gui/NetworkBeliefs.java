@@ -8,6 +8,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Point2D;
 import java.text.MessageFormat;
+import java.util.HashSet;
 import java.util.stream.Stream;
 import java.util.stream.IntStream;
 import java.util.Comparator;
@@ -297,7 +298,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * @return whether the cards can show the compiled network: its nodes are chances, decisions and utilities, and the algorithm calculated this
 	 *         whole network. Numbers need the junction tree of the core (#4031). A part of the design that comes later has uncertain evidence as new
 	 *         probabilities, unless an update changes the network: then it only waits here. A section of an MSBN is calculated together with the others, and a plug-in with a panel of its own keeps it,
-	 *         as the strengths of arcs keep the view that draws them.
+	 *         as the strengths of arcs keep the view that draws them. A number that follows a decision waits too: its card can't say yet that the decision is open.
 	 */
 	boolean fits() {
 		SingleEntityNetwork network = window.getSingleEntityNetwork();
@@ -313,7 +314,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return false;
 		}
 		for (Node node : getNodes()) {
-			if (node.getClass() != ProbabilisticNode.class && node.getClass() != DecisionNode.class && node.getClass() != UtilityNode.class || NumericNodes.isNumber(node) && algorithm.getClass() != JunctionTreeAlgorithm.class) {
+			if (node.getClass() != ProbabilisticNode.class && node.getClass() != DecisionNode.class && node.getClass() != UtilityNode.class || NumericNodes.isNumber(node) && (algorithm.getClass() != JunctionTreeAlgorithm.class || followsDecision(node, new HashSet<Node>()))) {
 				return false;
 			}
 		}
@@ -565,10 +566,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		steps.clear();
 	}
 
+	private static boolean followsDecision(Node node, Set<Node> seen) {
+		return node.getParentNodes().stream().anyMatch(parent -> parent instanceof DecisionNode || seen.add((Node) parent) && followsDecision((Node) parent, seen));
+	}
+
 	/** Takes back what was observed about the selected node, if there is something. */
 	void takeBackSelected() {
 		Node node = canvas.getSelectedNode();
-		if (node != null) {
+		if (node instanceof TreeVariable) { // a utility has nothing to take back
 			steps.observe((TreeVariable) node, null);
 		}
 	}
