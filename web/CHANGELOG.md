@@ -15,6 +15,7 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 
 | Issue | Summary |
 |---|---|
+| 3778 | Opening and exporting a network through the REST API now have a rate limit, the same as the other reads: 20 a second after 100 in a row, per account or else per address. Past it: `429` with `Retry-After`. |
 | 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |
 | 3886 | Soft evidence on a large network: if it can't be calculated in 20 seconds, the server stops, keeps your evidence as it was and says so. Other people's changes to the network no longer wait behind it. |
 | 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.2.0. |
