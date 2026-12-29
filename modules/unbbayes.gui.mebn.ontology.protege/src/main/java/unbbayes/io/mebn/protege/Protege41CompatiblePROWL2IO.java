@@ -12,6 +12,8 @@ import java.util.function.BooleanSupplier;
 
 import org.osgi.framework.BundleException;
 import org.protege.editor.core.ProtegeManager;
+import org.protege.editor.core.ProtegeApplication;
+import org.protege.editor.core.editorkit.EditorKit;
 import org.protege.editor.owl.OWLEditorKit;
 import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.inference.ProtegeOWLReasonerInfo;
@@ -257,11 +259,13 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	}
 
 	/**
-	 * It starts protege and obtains the editor kit (a link to protege GUI and ontology)
-	 * @param uri : the default ontology to be opened by protege. If set to null, it will load nothing
-	 * @return
+	 * It starts protege and obtains the editor kit (a link to protege GUI and ontology).
+	 * The kit is always one that this call opened, with the ontology of the given file. A kit that was open before
+	 * may be of another file, or have an older content of the same one (#3911, #4213).
+	 * @param uri : the ontology to be opened by protege
+	 * @return the editor kit, or null if it could not be obtained
+	 * @throws IOException if Protege did not open the file, so that the caller reads it without Protege
 	 * @throws BundleException
-	 * @throws IOException
 	 * @throws InstantiationException
 	 * @throws IllegalAccessException
 	 */
@@ -272,6 +276,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		// loads the file with its own manager, which knows only the https redirection (#2177, as #601 did for RL)
 		this.registerLocalIRIMappers();
 		
+		// of an earlier file. The manager can't be asked before Protege's first start in this process.
+		final EditorKit kitBefore = ProtegeApplication.getContext() == null ? null : lastEditorKit(ProtegeManager.getInstance());
+		
 		// specify the bundle laucher that the desired URI is from file (this will set up the system properties and force protege to load this file)
 		this.getProtegeBundleLauncher().setDefaultOntolgyURI(uri);
 		
@@ -279,12 +286,10 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		this.getProtegeBundleLauncher().startProtegeBundles();
 		
 		// obtain manager. We expect it to be an instance of ProtegeManager
-		ProtegeManager manager = getProtegeManager();
+		final ProtegeManager manager = getProtegeManager();
 		
-
-		
-		// verify if at least one ontology is opened. If no ontology was opened previously, there is no kit (GUI) to display...
-		if (manager.getEditorKitManager().getEditorKitCount() <= 0 || !isLastKitOpenedFor(manager, uri)) {
+		// The start opens the file only sometimes, for example the first time. Otherwise the last kit is of an earlier file.
+		if (!isNewKitFor(manager, kitBefore, uri)) {
 			try {
 				Debug.println(this.getClass(), "Could not open Protege editor kit using bundle launcher's default ontology URI = " + this.getProtegeBundleLauncher().getDefaultOntolgyURI()
 						+ ". Retry calling ProtegeApplication#editURI(" + uri + ") instead.");
@@ -297,12 +302,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 			} catch (Exception e) {
 				throw new BundleException(this.getResource().getString("FileNotFoundException") + " : " + uri, e);
 			}
-			// wait for a while
-			try {
-				Thread.sleep(getSleepTimeWaitingReasonerInitialization());
-			} catch (Throwable t) {
-				t.printStackTrace();
-				// do not interrupt execution just because a waiting time was interrupted
+			// normally the kit is there already, and this doesn't wait
+			if (!waitUntil(() -> isNewKitFor(manager, kitBefore, uri), getSleepTimeWaitingReasonerInitialization(), REASONER_POLL_MILLIS)) {
+				throw new IOException("Protege did not open " + uri); // never the model of another file or an older one
 			}
 		}
 		
@@ -331,26 +333,36 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		return kit;
 	}
 
+	/** @return the editor kit that Protege opened last, or null if there is none */
+	public static EditorKit lastEditorKit(ProtegeManager manager) {
+		if (manager == null || manager.getEditorKitManager() == null) {
+			return null;
+		}
+		int count = manager.getEditorKitManager().getEditorKitCount();
+		return count <= 0 ? null : manager.getEditorKitManager().getEditorKits().get(count - 1);
+	}
+
 	/**
+	 * Used also by the PR-OWL 2 RL reader.
 	 * @param manager : protege manager
-	 * @param uri : the file we want protege to have opened
-	 * @return true if the last editor kit of the manager has an ontology loaded from uri. A kit left open by an earlier
-	 * load (e.g. in the same JVM) returns false, so that the caller opens uri instead of reusing the stale ontology.
+	 * @param before : the last editor kit before this file was asked for; null if there was none
+	 * @param uri : the file that Protege was asked to open
+	 * @return true if the last editor kit is a new one and its ontology was read from the file. False also when that
+	 * cannot be told, because a kit of another file, or of an older content, would give its model without an error
+	 * (#3911, #4213).
 	 */
-	protected boolean isLastKitOpenedFor(ProtegeManager manager, URI uri) {
+	public static boolean isNewKitFor(ProtegeManager manager, EditorKit before, URI uri) {
 		try {
-			int count = manager.getEditorKitManager().getEditorKitCount();
-			if (count <= 0) {
+			EditorKit last = lastEditorKit(manager);
+			if (last == null || last == before) {
 				return false;
 			}
-			OWLEditorKit lastKit = (OWLEditorKit) manager.getEditorKitManager().getEditorKits().get(count - 1);
-			OWLModelManager modelManager = lastKit.getOWLModelManager();
-			URI loaded = modelManager.getOntologyPhysicalURI(modelManager.getActiveOntology());
-			return loaded != null && new File(loaded).getAbsoluteFile().equals(new File(uri).getAbsoluteFile());
-		} catch (Throwable t) {
-			// if we cannot tell, keep the previous behavior (use the last kit)
-			t.printStackTrace();
-			return true;
+			OWLModelManager modelManager = ((OWLEditorKit) last).getOWLModelManager();
+			URI opened = modelManager.getOntologyPhysicalURI(modelManager.getActiveOntology());
+			return opened != null && new File(opened).getAbsoluteFile().equals(new File(uri).getAbsoluteFile());
+		} catch (RuntimeException e) {
+			Debug.println(Protege41CompatiblePROWL2IO.class, "Could not tell which file Protege opened", e);
+			return false;
 		}
 	}
 
