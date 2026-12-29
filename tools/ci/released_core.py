@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""The nightly test of MEBN and the Protégé module on the released core (#1438).
+"""The test of MEBN and the Protégé module on the released core (#1438).
 
 Every module is built and tested on main's own core (``unbbayes.core.version`` in its POM). A release is built on a released one
 (``unbbayes.core.release``), so a module that uses something new from main's core can't be released before that core is. MEBN 1.27.0,
 with the Protégé module, still comes from main and for Core 4.x. Once a night the job ``modules-released-core`` of build.yml builds and
-tests both on the released core, so that we notice something new the next morning and not when the release branch is cut.
+tests both on the released core, so that we notice something new the next morning and not when the release branch is cut. It also runs on
+each push to release/mebn-1.*, where no other job tests on the core that MEBN ships with.
 
-When release/mebn-1.27.0 is cut, the job, this script and its test go.
+When release/mebn-1.27.0 is cut, the job, this script and its test go from main. The branch keeps its copies.
 
 Usage::
 

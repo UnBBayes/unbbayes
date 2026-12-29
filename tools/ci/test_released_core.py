@@ -1,4 +1,4 @@
-"""The nightly test of MEBN and the Protégé module on the released core (UnBBayes#1438): the script, its wiring, and the core in the POMs."""
+"""The test of MEBN and the Protégé module on the released core (UnBBayes#1438): the script, its wiring, and the core in the POMs."""
 import contextlib
 import io
 import pathlib
@@ -94,8 +94,10 @@ class WiringTest(unittest.TestCase):
     def job_text(self, name):
         return re.split(r"\n  (?=\S)", self.yml.split("\n  %s:\n" % name, 1)[1], maxsplit=1)[0]
 
-    def test_the_job_runs_at_night_only(self):
-        self.assertIn("    if: github.event_name == 'schedule'\n", self.job)
+    def test_the_job_runs_at_night_and_on_a_release_branch_of_mebn(self):
+        """No other job of the branch tests on the core that MEBN ships with."""
+        self.assertTrue(self.job.startswith("    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')\n"))
+        self.assertIn("      - 'release/**'\n", self.yml.split("\njobs:\n", 1)[0], "a push to the branch starts the Build")
 
     def test_the_job_builds_and_tests_the_modules_on_the_released_core(self):
         runs = [line for line in self.job.splitlines() if "mvn " in line and "modules/pom.xml" in line]

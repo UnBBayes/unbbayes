@@ -1473,11 +1473,12 @@ jobs:
           overwrite: true
           retention-days: 30
 
-  # The nightly test of MEBN and the Protégé module on the released core (#1438). Every other build uses main's own core, but MEBN 1.27.0 still comes
-  # from main and is built on a released one, so both may use nothing new from the core until its release branch is cut. Then this job goes, with
-  # tools/ci/released_core.py, which knows the modules, the version and the check of the core really used. A failure opens the nightly issue.
+  # The test of MEBN and the Protégé module on the released core (#1438): every night, and on each push to a release branch of MEBN. Every other build
+  # uses main's own core, but MEBN 1.27.0 still comes from main and is built on a released one, so both may use nothing new from the core until its
+  # release branch is cut. Then this job goes from main, with tools/ci/released_core.py, which knows the modules, the version and the check of the core
+  # really used. The branch keeps its copy: no other job there tests on the core that MEBN ships with. A failure at night opens the nightly issue.
   modules-released-core:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
