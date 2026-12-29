@@ -85,6 +85,48 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 	}
 
 	/**
+	 * Evidence that is there before run() is part of what Compile shows, but reset() takes it away: it then shows what a
+	 * compile without evidence shows with the same seed (#562).
+	 */
+	@Test
+	final void resetAfterACompileWithEvidenceShowsNoneOfIt() throws Exception {
+		ProbabilisticNetwork plain = intruder();
+		compile(plain);
+		for (boolean likelihood : new boolean[] { false, true }) {
+			ProbabilisticNetwork net = intruder();
+			TreeVariable alarm = (TreeVariable) net.getNode("Alarm");
+			if (likelihood) {
+				alarm.addLikeliHood(new float[] { 0.2f, 0.8f });
+			} else {
+				alarm.addFinding(1);
+			}
+			IterativeJunctionTreeSBNAlgorithm algorithm = compile(net);
+			for (int times = 0; times < 2; times++) {
+				algorithm.reset();
+				for (Node node : plain.getNodes()) {
+					for (int state = 0; state < node.getStatesSize(); state++) {
+						assertEquals(((TreeVariable) node).getMarginalAt(state),
+								((TreeVariable) net.getNode(node.getName())).getMarginalAt(state), 1e-4f,
+								node.getName() + " state " + state + (likelihood ? " after a likelihood" : ""));
+					}
+				}
+			}
+		}
+	}
+
+	private static ProbabilisticNetwork intruder() throws Exception {
+		return (ProbabilisticNetwork) new CountCompatibleNetIO().load(new File("examples/intruder.net"));
+	}
+
+	private static IterativeJunctionTreeSBNAlgorithm compile(ProbabilisticNetwork net) {
+		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+		algorithm.setSeed(1);
+		algorithm.setNet(net);
+		algorithm.run();
+		return algorithm;
+	}
+
+	/**
 	 * Nodes without counts have nothing to be uncertain about: Compile shows their tables, also for a node with one
 	 * state, which used to stop it (#562).
 	 */

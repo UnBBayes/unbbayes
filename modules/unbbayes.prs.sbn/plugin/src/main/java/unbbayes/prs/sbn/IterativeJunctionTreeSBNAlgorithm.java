@@ -686,6 +686,10 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 			listener.onBeforeRun(this);
 		}
 
+		// asked before run(), which propagates with what the nodes have
+		boolean hadEvidence = hasAnyEvidence(false);
+		boolean hadLikelihood = hasAnyEvidence(true);
+
 		delegate.run();
 
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
@@ -693,8 +697,26 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 		}
 
 		// The opinions come from sampling, which only a propagation does: without one, every node shows no uncertainty (#562)
-		this.propagate();
-		opinionsAtCompile = opinionsOnScreen();
+		// The sampling can't take a likelihood yet: such a compile shows the answer of the junction tree, as before
+		if (!hadLikelihood) {
+			this.propagate();
+		}
+		// what reset() goes back to is the answer without evidence, which this isn't if there was some
+		opinionsAtCompile = hadEvidence ? null : opinionsOnScreen();
+	}
+
+	/** @return true if a node of the network has a likelihood or, unless only those count, a finding */
+	private boolean hasAnyEvidence(boolean likelihoodsOnly) {
+		if (getNet() == null) {
+			return false;
+		}
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof TreeVariable
+					&& (((TreeVariable) node).hasLikelihood() || !likelihoodsOnly && ((TreeVariable) node).hasEvidence())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** @return what each node of the network shows now */
@@ -726,6 +748,13 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 			listener.onAfterReset(this);
+		}
+
+		if (opinionsAtCompile == null) {
+			// Compiled with evidence: sample once without it, and keep that for the next resets
+			propagate();
+			opinionsAtCompile = opinionsOnScreen();
+			return;
 		}
 
 		// Back to what Compile showed (#562). Sampling again would give other numbers each time.
