@@ -62,7 +62,10 @@ public class C45 extends DecisionTreeLearning implements Serializable
 		}
 
 		//tree generation
-		makeTree(data);
+		// a row without a class teaches nothing, and its NaN class would read as the first one
+		InstanceSet train = new InstanceSet(data);
+		train.deleteWithMissingClass();
+		makeTree(train);
 	}
 
 	//-----------------------------------------------------------------------//
@@ -142,6 +145,7 @@ public class C45 extends DecisionTreeLearning implements Serializable
 			if (numInstances == 0) {
 				leaf = new Leaf(classAttribute, xNode.distribution, threshold,
 						positiveClass);
+				leaf.noRows = true;
 				xNode.add(leaf);
 				
 				/* Skip to next queue component */
@@ -397,32 +401,7 @@ public class C45 extends DecisionTreeLearning implements Serializable
 	//-----------------------------------------------------------------------//
 
 	protected Leaf classifyInstanceAux(Instance instance) {
-		Node node;
-		Attribute att;
-		double splitValue;
-		Node treeNode = xRootNode;
-		int index;
-
-		while (!(treeNode.children.get(0) instanceof Leaf)) {
-			node = (Node)treeNode.children.get(0);
-			att = node.getAttribute();
-			if (att.isNominal()) {
-				// Atributo nominal
-				index = (int) instance.getValue(node.getAttribute());
-				treeNode = (NominalNode) treeNode.children.get(index);
-			} else {
-				// Atributo numérico
-				splitValue = ((NumericNode) node).getSplitValue();
-
-				if (instance.getValue(att.getIndex()) >= splitValue) {
-					treeNode = (NumericNode) treeNode.children.get(0);
-				} else {
-					treeNode = (NumericNode) treeNode.children.get(1);
-				}
-			}
-		}
-
-		return (Leaf)treeNode.children.get(0);
+		return descend(xRootNode, instance);
 	}
 	
 	

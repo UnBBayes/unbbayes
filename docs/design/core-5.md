@@ -1011,6 +1011,14 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | 6 cases, from −70 to 200 | 6 casos, de −70 a 200 |
 | A decision has no probabilities: you decide. Beliefs shows which option is best. | Uma decisão não tem probabilidades: quem decide é você. Crenças mostra qual opção é a melhor. |
 | Options · Known when deciding | Opções · Conhecido ao decidir |
+| What did you decide? · Decided: {decision} = “{x}” | O que você decidiu? · Decidido: {decision} = “{x}” |
+| On the canvas, click an option to choose it, and click it again to take it back. | Na rede, clique em uma opção para escolhê-la e clique de novo para desfazer. |
+| Decide “{0}” (the menu of an option) · Nothing (nothing known when deciding) | Decidir “{0}” · Nada |
+| Best choice: {x} · No single best choice · Only choice left: {x} · You decided: {x} (the panel of a decision) | Melhor escolha: {x} · Não há uma única melhor escolha · Única opção possível: {x} · Você decidiu: {x} |
+| Expected value **22.5**. The other option, “{y}”, has **20.0**: 2.5 less. · The next best option, “{y}”, has … · The next best options have … | Valor esperado **22,5**. A outra opção, “{y}”, tem **20,0**: 2,5 a menos. · A segunda melhor opção, “{y}”, tem … · As segundas melhores opções têm … |
+| “{x}” and “{y}” are equally good. Each has the expected value **20.0**. · {n} options are equally good. … · The evidence rules out every other option. | “{x}” e “{y}” são igualmente boas. Cada uma tem o valor esperado **20,0**. · {n} opções são igualmente boas. … · As evidências excluem todas as outras opções. |
+| These numbers assume the best choice in **{B}** afterwards. · These numbers assume the best choices in the {n} decisions that come later. · The nodes that come later show what follows from the best choice. | Estes números supõem a melhor escolha em **{B}** depois. · Estes números supõem as melhores escolhas nas {n} decisões que vêm depois. · Os nós que vêm depois mostram o que decorre da melhor escolha. |
+| Click a state on the canvas to say what you observed or decided. | Clique em um estado na rede para dizer o que você observou ou decidiu. |
 | Cases 1 to 100 of 4,096 · Cases on a page · Previous cases · Next cases | Casos 1 a 100 de 4.096 · Casos por página · Casos anteriores · Próximos casos |
 | Not compiled: a column doesn't add up to 1 · Make it add up to 1 and compile | Rede não compilada: uma coluna não soma 1 · Fazer somar 1 e compilar |
 | Not compiled: 5 columns don't add up to 1 · Make them add up to 1 and compile | Rede não compilada: 5 colunas não somam 1 · Fazer somar 1 e compilar |

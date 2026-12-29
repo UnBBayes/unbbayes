@@ -50,6 +50,7 @@ import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.INode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.BestPlan;
@@ -167,6 +168,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		};
 		canvas.setObserver(observer);
 		canvas.setMenu(this::openMenu);
+		canvas.setShapeText(this::getShapeText);
 		canvas.setMoveListener(this::cardMoved);
 		canvas.setClickListener(this::openPanel);
 		JViewport viewport = new JViewport();
@@ -502,6 +504,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * takes the state back.
 	 */
 	private void toggleNot(Node node, int state) {
+		if (node instanceof DecisionNode) {
+			return; // one decides; "not this option" would say which of the others, and the card would show the wrong one
+		}
 		Observation now = updates.getObservations().get(node);
 		Set<Integer> excluded = now == null ? new TreeSet<Integer>() : new TreeSet<Integer>(now.getExcluded());
 		if (!excluded.remove(state)) {
@@ -710,7 +715,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		TreeVariable variable = (TreeVariable) node;
 		if (state >= 0) {
 			Observation is = Observation.is(state), now = updates.getObservations().get(variable);
-			String key = is.equals(now) ? "stateTakeBack" : "stateObserve";
+			String key = is.equals(now) ? "stateTakeBack" : decision ? "stateDecide" : "stateObserve";
 			JMenuItem observe = new JMenuItem(MessageFormat.format(words.getString(key), node.getStateAt(state)));
 			observe.setName(key);
 			observe.addActionListener(e -> toggle(node, is));
@@ -725,7 +730,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		if (!shown.isNumber(node) && !decision) {
 			ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
-		} else if (updates.getObservations().containsKey(variable)) {
+		} else if (updates.getObservations().containsKey(variable)
+				&& !(decision && state >= 0 && Observation.is(state).equals(updates.getObservations().get(variable)))) { // said above already
 			JMenuItem back = new JMenuItem(MessageFormat.format(words.getString("stateTakeBack"),
 					getObservationText(node, updates.getObservations().get(variable))));
 			back.setName("stateTakeBack");
@@ -733,8 +739,25 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			menu.add(back);
 		}
 		List<Node> selected = canvas.getSelectedNodes();
-		if (selected.size() > 1 && selected.contains(node)) {
+		if (node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+			List<Node> chance = new ArrayList<Node>();
+			for (Node each : selected.contains(node) ? selected : Collections.singletonList(node)) {
+				if (each.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+					chance.add(each);
+				}
+			}
 			if (menu.getComponentCount() > 0) {
+				menu.addSeparator();
+			}
+			boolean shape = canvas.isShape(node);
+			ModelHeader.item(menu, shape ? "cardBars" : "cardShape", words, null, () -> {
+				canvas.setShapes(chance, !shape);
+				showSelected(); // the panel says other things about a shape
+			});
+		}
+		if (selected.size() > 1 && selected.contains(node)) {
+			// with the entry for shapes they are one group
+			if (menu.getComponentCount() > 0 && node.getType() != Node.PROBABILISTIC_NODE_TYPE) {
 				menu.addSeparator();
 			}
 			JMenu align = new JMenu(words.getString("cardsAlign")), distribute = new JMenu(words.getString("cardsDistribute"));
@@ -751,6 +774,25 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			menu.add(distribute);
 		}
 		return menu;
+	}
+
+	/** @return what stands under the name of a node's shape: its states, or what was observed, as in <i>Model</i> */
+	String getShapeText(Node node) {
+		boolean marked = shown.isObserved(node) || shown.isRuledOut(node) || shown.isUncertain(node);
+		Observation observation = updates.getObservations().get(node);
+		if (marked && observation != null) {
+			return getObservationText(node, observation);
+		}
+		if (marked && shown.isObserved(node) && !shown.isNumber(node)) {
+			return node.getStateAt(shown.getMostLikely(node)); // taken back, and not counted yet
+		}
+		List<String> lines = ModelNodeLines.of(node);
+		for (String line : lines) { // as in Model: the names, or their number where they would be cut
+			if (canvas.fitsShape(node, line)) {
+				return line;
+			}
+		}
+		return lines.isEmpty() ? "" : lines.get(lines.size() - 1);
 	}
 
 	/** The user selected a node, or none. In a narrow window the panel waits for the button <i>Details</i>, because it would cover the canvas. */
@@ -1062,6 +1104,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return panel[0];
 	}
 
+	/** @return the heading and the sentence of a decision's panel */
+	DecisionWords getDecisionWords(Node node) {
+		return shown.getDecisionWords(node);
+	}
+
+	/** @return what the numbers of a decision's options assume about what comes later, a sentence a line; empty if nothing */
+	String getDecisionAssumes(Node node) {
+		return shown.getDecisionAssumes(node);
+	}
+
 	WindowAnswer getAnswer() {
 		return window.getController().getSENController().getAnswer();
 	}
@@ -1290,6 +1342,48 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return MessageFormat.format(words.getString(pattern), name);
 		}
 
+		DecisionWords getDecisionWords(Node node) {
+			List<ChoiceRows.Row> choices = getChoices(node);
+			BestPlan.Entry entry = getEntry(node);
+			if (choices == null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
+				return DecisionWords.NONE;
+			}
+			Observation made = updates.getCounted().get(node);
+			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words);
+		}
+
+		String getDecisionAssumes(Node node) {
+			if (plan == null || getChoices(node) == null) {
+				return "";
+			}
+			List<String> lines = new ArrayList<String>();
+			List<DecisionNode> order = DecisionOrder.of(getNodes()).getDecisions();
+			List<DecisionNode> later = order.subList(order.indexOf(node) + 1, order.size()).stream()
+					.filter(each -> !updates.getCounted().containsKey(each)).collect(Collectors.toList());
+			if (later.size() == 1) {
+				lines.add(MessageFormat.format(words.getString("decisionAssumesOne"),
+						DecisionWords.BOLD + getName(later.get(0)) + DecisionWords.BOLD));
+			} else if (later.size() > 1) {
+				lines.add(MessageFormat.format(words.getString("decisionAssumesSeveral"), String.valueOf(later.size())));
+			}
+			if (!updates.getCounted().containsKey(node) && showsAfter(node, new HashSet<Node>())) {
+				lines.add(words.getString("decisionNodesAfter"));
+			}
+			return String.join("\n", lines);
+		}
+
+		/** Whether a chance node that the arrows lead to from this one shows what follows from a best choice. */
+		private boolean showsAfter(Node node, Set<Node> seen) {
+			for (Node child : node.getChildren()) {
+				BestPlan.Entry entry = getEntry(child);
+				if (seen.add(child) && (child instanceof ProbabilisticNode && entry != null && entry.getStatus() == BestPlan.Status.PROBABILITIES
+						|| showsAfter(child, seen))) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */
 		private String getDecisionText(Node node) {
 			List<ChoiceRows.Row> choices = getChoices(node);
@@ -1419,10 +1513,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return Observation.is(state).equals(observations.get(node)) && updates.isCounted((TreeVariable) node);
 		}
 
-		/** A decision is made in the details: no click or key on its card observes it, whether it has rows or lists its options. */
+		/** An option is decided by a click or a key. The rows of a decision that waits for a result aren't options. */
 		@Override
 		public boolean isObservable(Node node) {
-			return !(node instanceof DecisionNode);
+			BestPlan.Entry entry = node instanceof DecisionNode ? getEntry(node) : null;
+			return entry == null || entry.getStatus() != BestPlan.Status.BEST_FOR_EACH_RESULT;
 		}
 
 		/** Like green, only when it is counted. */

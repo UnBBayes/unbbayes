@@ -533,20 +533,16 @@ public class PrmCompiler {
 			}
 			return value;
 		}
-		Float value = null;
+		float[] values = new float[parents.size()];
+		int count = 0;
 		for (ProbabilisticNode parent : parents) {
 			coordinates[level] = node[nodeTable.indexOfVariable(parent)];
-			float next = columnValue(level + 1, coordinates, node, conditional, instances, queryAtt, parentRels, nodeTable);
-			if (value == null) {
-				value = next;
-				continue;
-			}
-			if (rel.getAggregateFunction() == null) {
-				throw new Exception("Error: aggregate function is null for node: " + nodeTable.getVariableAt(0).getName());
-			}
-			value = AggregateFunction.calculate(rel.getAggregateFunction(), next, value);
+			values[count++] = columnValue(level + 1, coordinates, node, conditional, instances, queryAtt, parentRels, nodeTable);
 		}
-		return value;
+		if (count > 1 && rel.getAggregateFunction() == null) {
+			throw new Exception("Error: aggregate function is null for node: " + nodeTable.getVariableAt(0).getName());
+		}
+		return AggregateFunction.combine(rel.getAggregateFunction(), values);
 	}
 
 	/** @return the distribution of a parent that isn't in the data: its "no parent" table, or uniform if it has none */

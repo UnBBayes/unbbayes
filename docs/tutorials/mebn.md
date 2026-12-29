@@ -230,8 +230,8 @@ entities *y*, and the MTheory has three, **a**, **b** and **c**, each Parent bei
    **SSBN Algorithm**, select **NoisyMaxSSBN** and click **Confirm**. The parameter ε is the error margin
    below which a table counts as a Noisy-MAX.
 
-    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Bayes-Ball Algorithm, Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 5.0E-5; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/light/02-options.png#only-light)
-    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Bayes-Ball Algorithm, Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 5.0E-5; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/dark/02-options.png#only-dark)
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 1.0E-6; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/light/02-options.png#only-light)
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 1.0E-6; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/dark/02-options.png#only-dark)
 
 3. Run the same query again. The answer is the same, but the SSBN has a *Leak* node under each parent and a
    *Partition* node that combines two of them, so OR has two parents instead of three.

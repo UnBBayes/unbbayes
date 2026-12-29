@@ -295,8 +295,5 @@
     </extension>
     
    <!-- TODO migrate the following to another plugin.xml, or else version numbers of this plug-in cannot evolve independently to version numbers of MEBN plug-in -->
-   <extension plugin-id="unbbayes.prs.mebn" point-id="SSBN" id="BayesBall">
-        <parameter id="class" value="unbbayes.prs.mebn.ssbn.bayesballalgorithm.BayesBallSSBNGeneratorBuilder" />
-        <parameter id="name" value="Bayes-Ball" />
-    </extension>
+   <!-- The Bayes-Ball Algorithm is not an option (#4305): it can give wrong answers. BayesBallSSBNGenerator stays for programs. -->
 </plugin>

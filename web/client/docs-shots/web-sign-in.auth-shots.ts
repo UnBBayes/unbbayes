@@ -118,6 +118,8 @@ test('screenshots of signing in, keeping, finding and sharing a network', async 
   await row.getByRole('button', { name: `${words.share}: ${mine}` }).click();
   await expect(share.getByRole('combobox', { name: /Bruno Lima/ })).toBeVisible();
   await shot(page, guide, 'share');
+  // with "Can edit", the network can be handed over when the account is deleted
+  await share.getByRole('combobox', { name: /Bruno Lima/ }).selectOption('editor');
   await page.keyboard.press('Escape');
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: words.methodsTitle, exact: true })).toBeVisible();
@@ -126,4 +128,12 @@ test('screenshots of signing in, keeping, finding and sharing a network', async 
   await expect(page.getByRole('heading', { name: m.tokens.newTitle, exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: m.tokens.name }).fill('Notebook');
   await shot(page, guide, 'tokens');
+
+  // the choice for a shared network when the account is deleted (#3825); the account stays
+  await page.goto('/account');
+  await page.getByRole('button', { name: words.deleteAccountOpen }).click();
+  const leaving = page.getByRole('dialog', { name: words.deleteAccount });
+  await leaving.getByRole('combobox', { name: mine }).selectOption({ index: 1 });
+  await expect(leaving).toContainText(words.goesTo(1));
+  await shot(page, guide, 'delete-account');
 });
