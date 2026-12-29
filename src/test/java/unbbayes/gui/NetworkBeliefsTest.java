@@ -1562,6 +1562,29 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals(word("detailsOld"), updateLine()));
 	}
 
+	/** While a slow update runs, the wait says so, and the line with <i>Update</i> is gone (#3001). */
+	@Test
+	public void theUpdateLineGoesWhileASlowUpdateRuns() throws Throwable {
+		open(load(ASIA));
+		Sampler sampler = sample();
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		click("X", 0);
+		sampler.milliseconds = 1500;
+		EdtTestSupport.runOnEdt(() -> {
+			window.validate();
+			Component text = find(window, "updateLineText"), button = find(window, "updateHere");
+			int middle = SwingUtilities.convertPoint(text, 0, text.getHeight() / 2, window).y;
+			assertEquals("level with the button", SwingUtilities.convertPoint(button, 0, button.getHeight() / 2, window).y, middle, 1);
+			button.requestFocusInWindow();
+		});
+		await(() -> find(window, "updateHere").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateHere")).doClick(0));
+		await(() -> beliefs().getUpdates().isRunning() && !find(window, "updateLine").isVisible());
+		await(() -> !beliefs().getUpdates().isRunning() && beliefs().getCanvas().isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+	}
+
 	@Test
 	public void anotherAlgorithmFromBeliefs() throws Throwable {
 		open(load(ASIA));

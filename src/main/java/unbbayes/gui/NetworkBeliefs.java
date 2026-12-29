@@ -932,12 +932,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void setClosedToInput(boolean closed) {
+		if (closed) {
+			updateLine.keepKeyboard(); // before the wait takes it
+		}
 		window.setUpdating(closed);
 	}
 
 	@Override
 	public void showWait(BeliefUpdates.Wait wait) {
 		window.showWait(wait);
+		showUpdateLine(); // it goes while the wait says that the update runs
 	}
 
 	@Override

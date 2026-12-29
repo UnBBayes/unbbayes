@@ -57,7 +57,16 @@ final class UpdateLine extends JPanel {
 		super(new BorderLayout(UIScale.scale(12), 0));
 		setName("updateLine");
 		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(16), UIScale.scale(8), UIScale.scale(16)));
-		JPanel place = new JPanel(new BorderLayout()); // the text wraps at its width
+		JPanel place = new JPanel(new BorderLayout()) { // the text wraps at its width, and one line stands level with the button
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void doLayout() {
+				text.setSize(getWidth(), text.getHeight());
+				int high = Math.min(getHeight(), text.getPreferredSize().height);
+				text.setBounds(0, (getHeight() - high) / 2, getWidth(), high);
+			}
+		};
 		place.setOpaque(false);
 		text.setName("updateLineText");
 		place.add(text);
@@ -97,6 +106,11 @@ final class UpdateLine extends JPanel {
 		button.setText(name);
 		keys.setVisible(byKey);
 		button.putClientProperty("FlatLaf.style", byKey ? ModelHeader.MAIN_CHOICE : null); // the other one changes the network for good
+	}
+
+	/** Remembers that the keyboard is on the button, before something else takes it. */
+	void keepKeyboard() {
+		used |= button.isFocusOwner();
 	}
 
 	/** @return whether the keyboard is on the button or the button was used since the last call */
