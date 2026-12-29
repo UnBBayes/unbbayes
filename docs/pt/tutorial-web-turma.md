@@ -3,6 +3,8 @@
 Você mostra uma rede na sua tela, e cada aluno acompanha na dele: primeiro só assistindo, depois trabalhando nela
 com você. Este tutorial leva uns dez minutos. Desde a 1.3.0, uma única chave deixa a turma só assistindo.
 
+**Chega na Web 1.3.0, que ainda não foi publicada.** Até lá, a chave da seção 4 não existe.
+
 *In English: [Show a network to your class](../tutorials/web-class.md).*
 
 Você precisa de um editor web com entrada: a barra superior tem o botão **Entrar**, como em <https://web.unbbayes.org>.
@@ -86,7 +88,8 @@ Para um exercício em conjunto, dê um link para editar e fique com a edição a
 - **Muitos alunos atrás de uma só conexão de internet,** como numa escola: no máximo 60 editores, assistindo ou
   trabalhando, podem ficar abertos ali ao mesmo tempo, e as pessoas sem conta podem fazer, juntas, 100 edições por
   segundo. Em um servidor seu, dá para [mudar esses limites](editor-web.md#limites-de-segurança).
-- **Um link** pode ficar aberto em 1000 navegadores.
+- **O servidor inteiro** tem lugar para no máximo 180 editores abertos, contando todos que o usam, então uma turma muito
+  grande em web.unbbayes.org pode não caber toda. Em um servidor seu, dá para aumentar esse número também.
 
 ## Próximos passos
 

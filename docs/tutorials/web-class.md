@@ -3,6 +3,8 @@
 You show a network on your screen, and every student follows it on theirs: first only watching, later working in
 it with you. This tutorial takes about ten minutes. Since 1.3.0, one switch lets the class only watch.
 
+**Coming in Web 1.3.0, which isn't published yet.** Until then, the switch of section 4 isn't there.
+
 *Em português: [Mostre uma rede à sua turma](../pt/tutorial-web-turma.md).*
 
 You need a web editor with sign-in: its top bar has a **Sign in** button, as at <https://web.unbbayes.org>. Only an
@@ -86,7 +88,8 @@ For an exercise done together, give a link to edit, and keep the editing to your
 - **Many students behind one internet connection,** as in a school: at most 60 editors, watching or working, can be open
   there at once, and people without an account can together make 100 edits a second. A server you run yourself can
   [change these limits](../developer/web-limits.md).
-- **One link** can be open in 1000 browsers.
+- **The whole server** has room for at most 180 open editors, everybody who uses it counted, so a very large class on
+  web.unbbayes.org may not all get in. A server you run yourself can raise this too.
 
 ## What next
 
