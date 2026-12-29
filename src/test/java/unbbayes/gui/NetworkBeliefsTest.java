@@ -627,13 +627,13 @@ public class NetworkBeliefsTest {
 			assertTrue(window.getJspGraph().isShowing());
 			window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm());
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue("and Core's algorithm brings the cards", beliefs().isOpen());
 			assertTrue(beliefs().isShowing());
 			window.getController().setInferenceAlgorithm(withoutCards());
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(beliefs().isOpen());
 			assertTrue(window.getJspGraph().isShowing());
@@ -785,7 +785,7 @@ public class NetworkBeliefsTest {
 		});
 		filter("A", "X");
 		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane()); // as Undo does
-		EdtTestSupport.settle();
+		runQueued();
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals("the filter ends with the view", "ABDELSTX", shownCards());
@@ -977,7 +977,7 @@ public class NetworkBeliefsTest {
 			});
 		});
 		await(() -> !window.isCompiling() && !beliefs().getUpdates().isRunning());
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals(Collections.singletonList("not this network"), messages);
 			assertSame(before, window.getController().getInferenceAlgorithm());
@@ -1251,8 +1251,8 @@ public class NetworkBeliefsTest {
 	}
 
 	/** @param calculated whether the calculation and its time follow */
-	private void assertSaid(String what, boolean calculated) throws Exception {
-		EdtTestSupport.settle();
+	private void assertSaid(String what, boolean calculated) throws Throwable {
+		runQueued();
 		String status = window.getStatus().getText();
 		String how = isPortuguese() ? "\u00e1rvore de jun\u00e7\u00e3o, <?\\d+,\\d+ s" : "junction tree, <?\\d+\\.\\d+ s";
 		assertTrue(status, status.matches(java.util.regex.Pattern.quote(what) + (calculated ? " \u00b7 " + how : "")));
@@ -1270,7 +1270,7 @@ public class NetworkBeliefsTest {
 			window.setCompiling(true);
 			assertNull("not at once", findNamed(window, "statusBar"));
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertFalse(named(window, "seeBeliefs").isEnabled());
 		await(() -> findNamed(window, "statusBar") != null); // after 0.2 seconds
 		EdtTestSupport.runOnEdt(() -> {
@@ -1307,7 +1307,7 @@ public class NetworkBeliefsTest {
 		open(load(ASIA));
 		seeBeliefs();
 		click("X", 0);
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> {
 			String said = window.getStatus().getText();
 			int list = lookOf(beliefs().getList());
@@ -1340,8 +1340,7 @@ public class NetworkBeliefsTest {
 	/** For the pull request, next to the page's picture 36. */
 	@Test
 	public void picturesOfAWait() throws Throwable {
-		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			closeProgram();
+		for (FlatLaf look : looks()) {
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -1413,13 +1412,13 @@ public class NetworkBeliefsTest {
 			node("A").addFinding(0);
 			window.getController().getSENController().propagate();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals(2, observed().size());
 		assertEquals(1, belief("A", 0), 1e-6);
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		assertEquals("it is a step like any other", Collections.singleton(node("X")), observed().keySet());
 		EdtTestSupport.runOnEdt(() -> window.getController().getSENController().initialize());
-		EdtTestSupport.settle();
+		runQueued();
 		assertTrue(observed().isEmpty());
 	}
 
@@ -1432,7 +1431,7 @@ public class NetworkBeliefsTest {
 			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
 			window.getController().getSENController().propagate();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals(Collections.singleton(node("X")), observed().keySet());
 		assertNotNull(observed().get(node("X")).getLikelihood());
 		click("A", 0);
@@ -1441,7 +1440,7 @@ public class NetworkBeliefsTest {
 			assertTrue(beliefs().isOpen());
 			window.getEvidenceTree().updateTree(false); // as someone else would
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals("nothing new, so no step", 2, observed().size());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		assertEquals(Collections.singleton(node("X")), observed().keySet());
@@ -1462,7 +1461,7 @@ public class NetworkBeliefsTest {
 			}
 			throw new AssertionError(node);
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		await(() -> !beliefs().getUpdates().isRunning());
 	}
 
@@ -1486,7 +1485,7 @@ public class NetworkBeliefsTest {
 			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
 			window.evidenceEntered();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertNotNull(observed().get(node("X")).getLikelihood());
 		doubleClickInTree("X", 0);
 		assertTrue("the cards stay", beliefs().isOpen());
@@ -1503,7 +1502,7 @@ public class NetworkBeliefsTest {
 			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
 			window.evidenceEntered();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
 		doubleClickInTree("X", 0);
 		assertTrue("the cards stay", beliefs().isOpen());
@@ -1527,7 +1526,7 @@ public class NetworkBeliefsTest {
 		press(KeyEvent.VK_R, 0);
 		assertTrue(observed().isEmpty());
 		EdtTestSupport.runOnEdt(() -> window.evidenceEntered()); // the next look
-		EdtTestSupport.settle();
+		runQueued();
 		assertTrue(observed().isEmpty());
 		assertFalse(node("X").hasEvidence());
 	}
@@ -1544,7 +1543,7 @@ public class NetworkBeliefsTest {
 			window.getController().getSENController().propagate();
 			assertTrue(node("E").getMarginalAt(0) > before);
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals(2, observed().size());
 		assertFalse(node("X").hasEvidence());
 		assertEquals(before, node("E").getMarginalAt(0), 0);
@@ -1635,7 +1634,7 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
 		EdtTestSupport.runOnEdt(() -> beliefs().getSteps().observe(node("Season"), Observation.is(0)));
-		EdtTestSupport.settle();
+		runQueued();
 		click("Season", 4); // the last row is its own now
 		assertTrue("a click there takes it back", observed().isEmpty());
 	}
@@ -1748,7 +1747,7 @@ public class NetworkBeliefsTest {
 			assertEquals("that of Model doesn't show", CanvasZoom.format(0.5), zoomInTheStatusLine());
 			window.getController().setInferenceAlgorithm(withoutCards());
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> assertEquals("without cards", CanvasZoom.format(2), zoomInTheStatusLine()));
 	}
 
@@ -2090,7 +2089,7 @@ public class NetworkBeliefsTest {
 			assertEquals("knowNothing", chosen());
 			named(beliefs().getDetails(), "editInModel").doClick(0);
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertFalse(beliefs().isOpen());
 		assertEquals(Collections.singletonList(node("L")), window.getGraphPane().getSelectedGroup());
 	}
@@ -2115,12 +2114,12 @@ public class NetworkBeliefsTest {
 		}));
 		click("X", -1);
 		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowUncertain").doClick(0));
-		EdtTestSupport.settle();
+		runQueued();
 		assertTrue(observed().isEmpty());
 		assertEquals("knowNothing", chosen());
 		cancels[0] = false;
 		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowUncertain").doClick(0));
-		EdtTestSupport.settle();
+		runQueued();
 		await(() -> !beliefs().getUpdates().isRunning());
 		assertNotNull(observed().get(node("X")).getLikelihood());
 		assertEquals("knowUncertain", chosen());
@@ -2356,7 +2355,7 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, beliefs().getPanel()));
 		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(withoutCards()));
-		EdtTestSupport.settle();
+		runQueued();
 		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, window.getNetWindowCompilation().getCenterPanel()));
 	}
 
@@ -2370,7 +2369,7 @@ public class NetworkBeliefsTest {
 			Point2D place = canvas.toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT));
 			drag(new Point((int) place.getX(), (int) place.getY()), right, down);
 		});
-		EdtTestSupport.settle();
+		runQueued();
 	}
 
 	/** Drags from a place on the screen, on the interface thread. */
@@ -2530,14 +2529,13 @@ public class NetworkBeliefsTest {
 			((AbstractButton) find(open.getPopupMenu(), how)).doClick(0);
 			frame.validate();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 	}
 
 	/** Three cards selected, and the menu of one of them, for the pull request. */
 	@Test
 	public void picturesOfSeveralCards() throws Throwable {
-		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			closeProgram();
+		for (FlatLaf look : looks()) {
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2555,8 +2553,7 @@ public class NetworkBeliefsTest {
 	/** The menu <i>More</i>, for the pull request. */
 	@Test
 	public void picturesOfMore() throws Throwable {
-		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			closeProgram();
+		for (FlatLaf look : looks()) {
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2565,7 +2562,7 @@ public class NetworkBeliefsTest {
 			seeBeliefs();
 			click("X", 0);
 			EdtTestSupport.runOnEdt(() -> named(window.getNetWindowCompilation(), "beliefsMore").doClick(0));
-			EdtTestSupport.settle();
+			runQueued();
 			picture(look, "more-");
 			EdtTestSupport.runOnEdt(() -> MenuSelectionManager.defaultManager().clearSelectedPath());
 		}
@@ -2574,8 +2571,7 @@ public class NetworkBeliefsTest {
 	/** For the eye: the filter in <i>Beliefs</i>, and what is saved as a picture. */
 	@Test
 	public void picturesOfTheFilterAndOnPaper() throws Throwable {
-		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			closeProgram();
+		for (FlatLaf look : looks()) {
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -2733,7 +2729,7 @@ public class NetworkBeliefsTest {
 			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
 					InputEvent.BUTTON1_DOWN_MASK | InputEvent.BUTTON3_DOWN_MASK, to.x, to.y, 1, false, MouseEvent.BUTTON3));
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		expected.translate(40, 30);
 		assertEquals(expected, cards().get("X"));
 		assertEquals(GuiWords.of("cardsMoved"), window.getStatus().getText());
@@ -2863,13 +2859,13 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
 		click("X", 0);
 		assertTrue(observed().isEmpty());
-		EdtTestSupport.settle();
+		runQueued();
 		assertFalse("its node doesn't hold it any more", node("X").hasEvidence());
 		EdtTestSupport.runOnEdt(() -> {
 			node("X").addFinding(0);
 			window.evidenceEntered();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
 	}
 
@@ -2883,7 +2879,7 @@ public class NetworkBeliefsTest {
 			beliefs().getUpdates().setAtOnce(false);
 			beliefs().observe(node("X"), null);
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		somebodyElsePropagates("S", 0.6f, 0.4f);
 		assertEquals("what was taken back stays away", Collections.singleton(node("S")), observed().keySet());
 		somebodyElsePropagates("X", 0.8f, 0.2f);
@@ -2901,13 +2897,13 @@ public class NetworkBeliefsTest {
 			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
 			window.getController().getSENController().propagate();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals("it waits, like the others", Collections.singleton(node("X")), observed().keySet());
 		assertEquals(0.11, belief("X", 0), 0.001);
 		EdtTestSupport.runOnEdt(() -> named(window, "clearEvidence").doClick(0));
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> window.getEvidenceTree().updateTree(false)); // looks again
-		EdtTestSupport.settle();
+		runQueued();
 		assertTrue(observed().isEmpty());
 		assertEquals(nodes, window.getSingleEntityNetwork().getNodeCount());
 		click("A", 0);
@@ -2921,7 +2917,7 @@ public class NetworkBeliefsTest {
 			node(node).addLikeliHood(numbers);
 			window.getController().getSENController().propagate();
 		});
-		EdtTestSupport.settle();
+		runQueued();
 	}
 
 	/** Beliefs took it for evidence that somebody had taken back. */
@@ -2940,7 +2936,7 @@ public class NetworkBeliefsTest {
 		all.put(node("B"), Observation.uncertain(0.6f, 0.4f));
 		assertEquals(all, observed());
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals(all, beliefs().getUpdates().getCounted());
 		assertEquals(all, beliefs().getUpdates().getHeld());
 	}
@@ -2955,7 +2951,7 @@ public class NetworkBeliefsTest {
 		somebodyElsePropagates("X", 0.3f, 0.7f);
 		assertEquals(nodes - 1, window.getSingleEntityNetwork().getNodeCount());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
-		EdtTestSupport.settle();
+		runQueued();
 		assertEquals(Collections.singletonMap(node("X"), Observation.uncertain(0.8f, 0.2f)), observed());
 		assertFalse(beliefs().getUpdates().isOutOfDate());
 		assertEquals("a copy has the evidence", nodes, window.getSingleEntityNetwork().getNodeCount());
@@ -2966,8 +2962,7 @@ public class NetworkBeliefsTest {
 	/** For the pull request, next to the page's picture 04. */
 	@Test
 	public void pictures() throws Throwable {
-		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
-			closeProgram();
+		for (FlatLaf look : looks()) {
 			open("new", look, load(ASIA));
 			EdtTestSupport.runOnEdt(() -> {
 				frame.setSize(1280, 800);
@@ -3107,6 +3102,15 @@ public class NetworkBeliefsTest {
 			EdtTestSupport.runOnEdt(() -> beliefs().choose(node("Season")));
 			picture(look, "ruled-out-" + count + "-");
 		}
+	}
+
+	/**
+	 * The looks of the pictures: light in a Build, light and dark in the nightly one (#4583, as in #3624). Nothing here compares pictures, and tests
+	 * of their own look at colours. For the pictures of a pull request: <code>mvn test -Dtest=NetworkBeliefsTest -Dunbbayes.test.full=true</code>.
+	 */
+	private static FlatLaf[] looks() {
+		boolean all = "schedule".equals(System.getenv("GITHUB_EVENT_NAME")) || Boolean.getBoolean("unbbayes.test.full");
+		return all ? new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()} : new FlatLaf[] {new FlatLightLaf()};
 	}
 
 	private void picture(FlatLaf look, String name) throws Throwable {
