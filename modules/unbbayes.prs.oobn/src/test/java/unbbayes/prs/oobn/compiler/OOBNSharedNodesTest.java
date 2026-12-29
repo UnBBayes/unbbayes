@@ -234,10 +234,10 @@ public class OOBNSharedNodesTest {
 	public void aNodeIsCalledLikeOneInsideAnInstance() throws Exception {
 		String part = type("Part", "", "n", node("m", "0.9 0.1"), node("n | m", "0.8 0.2 0.1 0.9"));
 		String instance = instance("x", "Part", "; x_n = n");
-		assertRefused("Not compiled: two nodes would have the same name, x_m, because a node in an instance gets the name of the instance in front. "
-				+ "They are \"x_m\" (Top) and \"m\" (x: Part). Give one of them, or its instance, another name.",
-				"N\u00e3o compilada: dois n\u00f3s teriam o mesmo nome, x_m, porque um n\u00f3 de uma inst\u00e2ncia recebe o nome dela na frente. "
-				+ "S\u00e3o \"x_m\" (Top) e \"m\" (x: Part). D\u00ea outro nome a um deles ou \u00e0 sua inst\u00e2ncia.",
+		assertRefused("Not compiled: two nodes would have the same name, x_m,\nbecause a node in an instance gets the name of the instance in front.\n"
+				+ "They are \"x_m\" (Top) and \"m\" (x: Part).\nGive one of them, or its instance, another name.",
+				"N\u00e3o compilada: dois n\u00f3s teriam o mesmo nome, x_m,\nporque um n\u00f3 de uma inst\u00e2ncia recebe o nome dela na frente.\n"
+				+ "S\u00e3o \"x_m\" (Top) e \"m\" (x: Part).\nD\u00ea outro nome a um deles ou \u00e0 sua inst\u00e2ncia.",
 				part, type("Top", "", "", node("x_m", "0.3 0.7"), instance, node("y | x_m x_n", "0.9 0.1 0.6 0.4 0.5 0.5 0.2 0.8")));
 		// what the message says helps
 		SingleAgentMSBN msbn = compiled(part, type("Top", "", "", node("other", "0.3 0.7"), instance,
@@ -287,7 +287,7 @@ public class OOBNSharedNodesTest {
 					fail("it was compiled");
 				} catch (Exception e) {
 					String message = e.getMessage();
-					assertTrue(message, message.startsWith("en".equals(language) ? "Not compiled: instances share their nodes in a circle, and this can't be calculated. The node "
+					assertTrue(message, message.startsWith("en".equals(language) ? "Not compiled: instances share their nodes in a circle, and this can't be calculated.\nThe node "
 							: "N\u00e3o compilada: inst\u00e2ncias compartilham os n\u00f3s em c\u00edrculo"));
 					assertTrue(message, message.contains("Top") && message.contains("x") && message.contains("y") && !message.contains("{")
 							&& !message.contains("null") && !message.contains("section") && !message.contains("se\u00e7"));
