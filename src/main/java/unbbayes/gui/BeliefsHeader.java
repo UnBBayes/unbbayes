@@ -115,7 +115,7 @@ final class BeliefsHeader extends JPanel {
 		menu.addSeparator();
 		ModelHeader.item(menu, "morePutCardsBack", words, null, beliefs::putCardsBack).setEnabled(beliefs.getCanvas().hasMovedCards());
 		ModelHeader.item(menu, "moreFilter", words, Shortcuts.menuKey(KeyEvent.VK_L), beliefs::showFilter);
-		if (beliefs.canShowJunctionTree()) { // the same condition: a place in the main window
+		if (beliefs.hasTabs()) {
 			if (openCopy == null) {
 				openCopy = beliefs.newOpenCopy();
 			}

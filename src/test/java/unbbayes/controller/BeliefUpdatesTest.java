@@ -388,6 +388,32 @@ public class BeliefUpdatesTest {
 		assertEquals(.1, updates.getBeliefs(node("L"))[0], TOLERANCE);
 	}
 
+	/** A network that is compiled with evidence: nothing starts before update(), and a failure leaves the beliefs without it unknown. */
+	@Test
+	public void compiledWithEvidence() throws Exception {
+		hold();
+		held.release.countDown();
+		held.contradiction = () -> {
+			node("L").addFinding(0);
+			node("E").addFinding(1);
+		};
+		SwingThreads.runAndWait(() -> updates.compiled(10, java.util.Collections.<TreeVariable, Observation>emptyMap(), true));
+		observe("S", Observation.is(0));
+		assertFalse("it waits for update()", updates.isRunning());
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		assertTrue(log.events.toString(), log.take().contains("changed, failed "));
+		assertFalse(updates.isBeforeEvidenceKnown());
+
+		held.contradiction = null;
+		observe("A", Observation.is(0)); // at once again
+		waitUntilOver();
+		assertTrue(updates.isBeforeEvidenceKnown());
+		assertFalse(updates.isOutOfDate());
+		assertEquals(.055, updates.getBeliefsBeforeEvidence(node("L"))[0], TOLERANCE);
+		assertEquals(.1, updates.getBeliefs(node("L"))[0], TOLERANCE);
+	}
+
 	@Test
 	public void compilingStartsAgain() throws Exception {
 		observe("L", Observation.is(0));
