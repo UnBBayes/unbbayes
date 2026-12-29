@@ -243,6 +243,42 @@ describe('changes too large to send (#3670)', () => {
       expect(store.view()!.nodes.map((n) => n.name)).toEqual(['Wet']);
     });
 
+    /** Undo of a delete that the server refuses with 1009, with an edit made before the page has connected again. */
+    function editAfterRefusedUndo() {
+      ready(garden(200));
+      void store.edit('move_node', { name: 'Wet', x: 1, y: 1 });
+      accept();
+      void store.edit('remove_node', { name: 'Rain' });
+      accept();
+      store.undo(); // the node again, with its large table
+      again();
+      void store.edit('add_node', { name: 'New', states: ['a', 'b'], x: 0, y: 0 });
+      ready();
+      again();
+    }
+
+    it('is an undo with an edit made after it: the notice is for undo, which offers only that edit (#3791)', () => {
+      editAfterRefusedUndo();
+      expect(store.notMade).toEqual({ kind: 'undo', count: 1, change: null, needed: 0 });
+      expect(store.history).toMatchObject({ undo: 1, redo: 0, undoReady: false });
+      ready();
+      expect(accept().action).toBe('add_node');
+      expect(store.history).toMatchObject({ undo: 1, redo: 0, undoReady: true });
+      expect(store.undo()).toBeNull();
+      expect(accept().action).toBe('remove_node');
+      expect(store.undo()).toEqual({ kind: 'nothing' });
+      expect(store.view()!.nodes.map((n) => n.name)).toEqual(['Wet']);
+    });
+
+    it('is an undo, and the server then rejects the edit made after it: nothing is left to undo or redo (#3791)', () => {
+      editAfterRefusedUndo();
+      ready();
+      const added = now().sent.find((m) => m.action === 'add_node')!;
+      answered.add(added.clientOpId);
+      now().push({ type: 'rejected', networkId: 'n1', clientOpId: added.clientOpId, error: { code: 'invalid', message: 'no', hint: null } });
+      expect(store.history).toMatchObject({ undo: 0, redo: 0 });
+    });
+
     it('is a redo: then redo is empty, and undo keeps the steps before it', () => {
       ready(garden());
       void store.edit('move_node', { name: 'Wet', x: 1, y: 1 });

@@ -649,8 +649,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const agreed = useRef(false);
   /** Whether to go on: at once if it can be undone, else as the person answers. */
   const askFirst = useCallback(
-    (op: CanvasOp | null, cut: boolean) =>
-      op && store.undoTooLarge(op.action, op.args)
+    (op: CanvasOp | null, cut: boolean) => {
+      // a yes to an earlier question whose delete never ran says nothing about this one (#3791)
+      agreed.current = false;
+      return op && store.undoTooLarge(op.action, op.args)
         ? new Promise<boolean>((resolve) => {
             setLosing({
               cut,
@@ -661,7 +663,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               },
             });
           })
-        : null,
+        : null;
+    },
     [store],
   );
   useEffect(() => {

@@ -1,6 +1,6 @@
 // What a continuous node forbids is said by the page itself (#3742): nothing is sent, nothing leaves the canvas, and undo
 // still takes back the change from before.
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -162,5 +162,32 @@ describe.each(['en', 'pt'] as const)('what a continuous node forbids (#3742), in
     expect([field(1).value, field(2).value]).toEqual(how === 'renamed' ? ['typed', 'b'] : ['b', 'a']);
     expect(screen.queryByText(words.reorderNeedsTables)).toBeNull();
     check(says[locale].states);
+  });
+});
+
+// React Flow runs onDelete with what it took before the question, so only its two callbacks can show a yes left over
+describe('a yes to the question before a large delete (#3791)', () => {
+  it('is not carried over to the next delete when the first one never ran', async () => {
+    const words = messagesFor('en');
+    const { store, socket, join } = connectedStore();
+    const edit = vi.spyOn(store, 'edit');
+    render(<Canvas store={store} messages={words} />);
+    const large = { ...table, rows: [{ given: {}, probabilities: Array.from({ length: 1000 }, () => 0.001) }] };
+    join({ ...hybrid, nodes: hybrid.nodes.map((n) => (n.name === 'C' ? { ...n, table: large } : n)) });
+    socket().push({ type: 'ready', networkId: 'n1', version: 3, maxMessage: 3000 }); // too little to put C back, enough for Z
+    const only = (id: string) => ({ nodes: [{ id }], edges: [] }) as unknown as Parameters<NonNullable<typeof flow.onBeforeDelete>>[0];
+    // a parent of a continuous node is refused before any question, so it loses its child first
+    act(() => socket().push({ type: 'op', networkId: 'n1', version: 4, clientOpId: 'o1', author: 'bob', action: 'remove_node', args: { name: 'X' }, result: { ok: true } }));
+    expect([store.undoTooLarge('remove_node', { name: 'C' }), store.undoTooLarge('remove_node', { name: 'Z' })]).toEqual([true, false]);
+    let goesOn: unknown;
+    await act(async () => {
+      void Promise.resolve(flow.onBeforeDelete!(only('C'))).then((yes) => (goesOn = yes));
+    });
+    await act(async () => void fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: words.deleteStep })));
+    expect(goesOn).toBe(true);
+    await act(async () => void (await flow.onBeforeDelete!(only('Z'))));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    act(() => flow.onDelete!(only('Z')));
+    expect(edit.mock.calls).toEqual([['remove_node', { name: 'Z' }, false]]);
   });
 });
