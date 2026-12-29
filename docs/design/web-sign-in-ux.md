@@ -582,15 +582,15 @@ its owner, or it is deleted for everybody. It all happens in the dialog of *Dele
 | When | English | Português |
 |---|---|---|
 | **A. A shared network has somebody who can edit it:** heading | `The networks you shared` | `As redes que você compartilhou` |
-| Below it | `Give each one to somebody who can edit it, or delete it for everybody.` | `Passe cada uma para alguém que possa editá-la ou exclua-a para todos.` |
+| Below it | `Give each one to somebody who can edit it, or delete it for everybody. The person you choose isn't asked first.` | `Passe cada uma para alguém que possa editá-la ou exclua-a para todos. A pessoa escolhida não é consultada antes.` |
 | One row for each: the name, and a list that starts with | `Choose…` | `Escolha…` |
 | In the list, one entry for each person who can edit it | `Give to {name} ({Provider})` | `Passar para {nome} ({Provedor})` |
 | Two entries would read the same | `Give to {name} ({Provider}), joined {date}` | `Passar para {nome} ({Provedor}), participa desde {data}` |
 | Last in the list | `Delete for everybody` | `Excluir para todos` |
 | Below the rows, while more than 5 have no choice | `[Delete the other {n} for everybody]` | `[Excluir as outras {n} para todos]` |
-| **B. A shared network has nobody who can edit it:** 1 | `Nobody who joined this network can edit it, so it is deleted for everybody: {name}.` | `Ninguém que participa desta rede pode editá-la, então ela é excluída para todos: {nome}.` |
-| More | `Nobody who joined these networks can edit them, so they are deleted for everybody: {names}.` | `Ninguém que participa destas redes pode editá-las, então elas são excluídas para todos: {nomes}.` |
-| Right after it | `To change that, first give somebody "Can edit" under Share.` `[Go to My networks]` | `Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.` `[Ir para Minhas redes]` |
+| **B. A shared network has nobody who can edit it:** a row like the others, after them, with the name first and, where the list would be | `Deleted for everybody` | `Excluída para todos` |
+| Once below the rows, 1 such network | `Nobody who joined {name} can edit it, so you can't give it to anybody. To change that, first give somebody "Can edit" under Share.` `[Go to My networks]` | `Ninguém que participa de {nome} pode editá-la, então você não pode passá-la para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.` `[Ir para Minhas redes]` |
+| More | `Nobody who joined the last {n} networks can edit them, so you can't give them to anybody. To change that, first give somebody "Can edit" under Share.` `[Go to My networks]` | `Ninguém que participa das últimas {n} redes pode editá-las, então você não pode passá-las para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.` `[Ir para Minhas redes]` |
 | **C. What will happen,** while something is to be chosen: 1 | `1 network still needs a choice.` | `Falta escolher o que fazer com 1 rede.` |
 | {k} | `{k} networks still need a choice.` | `Falta escolher o que fazer com {k} redes.` |
 | Then, as today | `This deletes your account and {n} networks.` | `Isto exclui sua conta e {n} redes.` |
@@ -608,8 +608,9 @@ its owner, or it is deleted for everybody. It all happens in the dialog of *Dele
   them to export it first.` and `To keep a network, export it first.` Parts A, B and D say it instead.
 - **{n}** counts what is deleted: the networks that nobody shares, those of part B and those with `Delete for everybody`. With 0 the sentence is `This deletes your account.`
 - **Below the field,** when every network goes to somebody, stands the sentence without networks. So it does with {d} = 0, and part C has said how many are deleted.
-- **{names}** in part B: the first 5, then `and {m} more` / `e mais {m}`, as above. Part A has a row for every network and the dialog scrolls, because each needs a choice.
-  The rows have the order of *My networks*. A network without a name is `Untitled` / `Sem título`.
+- **Every shared network has a row,** first those of part A, then those of part B, each group in the order of *My networks*. None is left out as *and {m} more*: the dialog scrolls. So nobody loses
+  a network that the dialog didn't name. A network without a name is `Untitled` / `Sem título`. With part B alone the heading is the same, without the sentence below it.
+- **Who is in a list:** everybody whose role is *Can edit*, also while *Everybody else only watches* (§8) is on. The role counts, not whether somebody can edit just now.
 - **With several providers** an entry has all of them, `Ana (Google and GitHub)`, as in *Share*.
 - **Running homework** is named between parts B and C, with the words of the homework design (#3892).
 - **`Delete the other {n} for everybody`** sets the lists that still say `Choose…` and nothing else. Each can still be changed. It is there for a teacher with 30 networks, who would otherwise open 30 lists.
@@ -617,28 +618,35 @@ its owner, or it is deleted for everybody. It all happens in the dialog of *Dele
 **How it behaves**
 
 - **Nothing is chosen beforehand.** Giving a network away and deleting it for others can't be undone, so neither is a default. The danger button is off until every list has a
-  choice and the name fits.
+  choice and the name fits, and also while the file of `Download my data` is being made: deleting leaves the page, and the file would be lost.
 - **Part C is one `role="status"` region.** It changes with each choice, and a screen reader reads the new sentence.
 - **The lists are plain `select` elements,** each with the network's name as its label, so that the keyboard, a phone and a screen reader have what they know. The rows are a `fieldset` with the heading as its `legend`.
 - **Where the focus starts:** in the first list; without part A in the field, as today. Enter in a list never deletes the account.
-- **`Download my data`** does the same as the button on the page and leaves the dialog and its choices as they are. It is off while the file is being made.
+- **`Download my data`** does the same as the button on the page and leaves the dialog and its choices as they are. While the file is being made it is off, like the danger button.
 - **`Go to My networks`** closes the dialog and leaves the page, as today.
 - **The sign-in must be recent before the dialog opens,** not only when the account is deleted, so that nobody chooses everything and is then sent away to sign in. `Delete account…` shows the dialog that asks to
-  sign in again. If the 10 minutes end while the dialog is open, it asks again, and the choices have to be made again.
+  sign in again. If the 10 minutes end while the dialog is open, it asks again. The choices are kept in this tab over the sign-in (`sessionStorage`),
+  and the dialog opens with them; one that no longer fits is `Choose…` again. The name has to be typed again. They are forgotten when the dialog is closed.
 - **At 480 px or less** each list stands below its network's name, over the full width.
 
 ![On a phone, in Portuguese, each list below its network's name](../assets/design/web-handover/light/03-phone.png#only-light){ width="320" }
 ![On a phone, in Portuguese, each list below its network's name](../assets/design/web-handover/dark/03-phone.png#only-dark){ width="320" }
 
-**If a network can't go to the person chosen,** nothing at all happens: no network changes hands and the account stays. The dialog stays open with the name typed and the other choices. It
-loads the people again, the list of that network goes back to `Choose…` and has the focus, and the reason stands below it (`role="alert"`) until something else is chosen there:
+**A missing choice never means delete.** The request names every network that the dialog showed, each with the person or with *delete for everybody*. If a network has somebody who can edit it and the request has no choice for it, the server
+changes nothing and answers `choice_missing`. That happens when somebody got *Can edit* while the dialog was open (in another tab, on another device, or with a link opened before), when a network was shared for the first time, and
+with a page from before Web 1.4.0, which sends no choices. A page that old shows its sentence for a failure, and after a reload the new dialog.
+
+**If the server refuses,** because a choice is missing or a network can't go to the person chosen, nothing at all happens: no network changes hands and the account stays. The dialog stays open with the name typed and the other choices. It
+loads the people again, the list of that network says `Choose…` and has the focus, and the reason stands below it (`role="alert"`) until something else is chosen there:
 
 | The server's answer | English | Português |
 |---|---|---|
 | `recipient_full`: the person has as many networks as an account can have | `{name} has no room for another network. Choose somebody else, or delete it.` | `{nome} não tem espaço para mais uma rede. Escolha outra pessoa ou exclua a rede.` |
+| `choice_missing`: the network has somebody who can edit it, and nothing was chosen | `Somebody can edit this network now. Choose what happens to it.` | `Agora há alguém que pode editar esta rede. Escolha o que fazer com ela.` |
 | `not_an_editor`: the person can't edit it any more, or their account is gone | `The person you chose can't edit this network any more. Choose again.` | `A pessoa que você escolheu não pode mais editar esta rede. Escolha de novo.` |
 
-- **Nobody can edit it now:** its row goes, and it moves to part B, where the sentence is read out.
+- **Several networks at once:** each has its reason, and the first has the focus.
+- **Nobody can edit it now:** the row moves to part B, and its sentence below the rows is read out. The focus goes to the first list without a choice, else to the field for the name.
 - **The dialog doesn't say beforehand who is full,** because how many networks somebody has is nobody else's business. It comes out only for the person chosen.
 - **The limit is never passed.** Several networks given to one person at once count together.
 
@@ -654,6 +662,7 @@ loads the people again, the list of that network goes back to `Choose…` and ha
 | *Everybody else only watches* (§8) | Stays as it was. The switch is the new owner's, so the new owner can edit |
 | Its history, and what the person who left wrote in it | Stay, without the name |
 | Homework given from it (#3892) | Ends, as with a deleted account. The copies stay with their owners |
+| It is a student's homework copy | Its tie ends ([homework design, section 9](web-homework.md)): it leaves the teacher's list at once, with the name that the student typed. The new owner has an ordinary network, without the homework's strip |
 | Networks deleted before | Can't be handed over or restored |
 
 **What the new owner sees.** Nobody asks them first: they aren't there when the account goes, and until they answered the network would have no owner. They were let into this network and joined it themselves, and an owner can always delete it.
@@ -1071,6 +1080,7 @@ bottom for 6 seconds, and a problem until it is closed. While one is open:
   - a network from before accounts is unticked in §5, and claiming it asks first;
   - an account with two shared networks is deleted: one goes to somebody who can edit it, stays open there and has the strip of §9, the other is deleted;
     with the person chosen at the limit, nothing changes and the reason stands below the list (#3825);
+  - a network gets its first editor while the dialog is open, and a request without any choice is sent as from an older page: both times nothing is deleted (#3825);
   - a revoked link shows the page of §8, and someone with `Can view` finds the way to a copy;
   - someone opens a private network by link while signed in and signs out: its name is no longer on the start page, for a guest or for another account;
   - a guest signs in, keeps a network and signs out: its name is no longer on the start page. The same after claiming and after joining;

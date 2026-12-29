@@ -561,7 +561,7 @@ leave room for it.
     many there are) or `delete`. The networks are purged as any deleted network, whatever this says;
   - **from Web 1.4.0 (#3825):** a data export (JSON plus each network as `.net`), and a shared network can go to one of its editors in the same
     transaction. Its members and share links stay, and the links are the new owner's. If one network can't be handed over (the person is no editor any more, or
-    is at the limit), nothing changes. The screens: [Handing shared networks over](web-sign-in-ux.md#handing-shared-networks-over-3825-web-140).
+    is at the limit), or has an editor and no choice came for it, nothing changes: a missing choice never means delete. The screens: [Handing shared networks over](web-sign-in-ux.md#handing-shared-networks-over-3825-web-140).
 - **Recovery:** there is none beyond the provider. The account page asks users to link a second
   provider, and says why.
 - **The data notice** (`/privacy`, #1341) covers all of the above. Rommel approves the text.
