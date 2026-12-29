@@ -3844,7 +3844,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				}
 			}
 			if (best == null) {
-				throw new IllegalArgumentException(getResource().getString("noCliqueForNodes") + parentNodes);
+				throw new IllegalArgumentException(resource.getString("noCliqueForNodes") + parentNodes);
 			}
 			nodesOfNeighbors.put(best, nodesOfBest);
 			nodesToConnect.removeAll(nodesOfBest);
@@ -4130,7 +4130,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		
 		// if could not find smallest clique, the arguments are inconsistent
 		if (smallestCliqueContainingAllParents == null) {
-			throw new IllegalArgumentException(getResource().getString("noCliqueForNodes") + parentNodes);
+			throw new IllegalArgumentException(resource.getString("noCliqueForNodes") + parentNodes);
 		}
 		
 		// extract the clique potential, so that we can multiply it with the table we created in this method

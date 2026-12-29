@@ -39,7 +39,6 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 		// Instantiate an AssetAwareInferenceAlgorithm which works like a JunctionTreeAlgorithm
 		final AbsorptionJunctionTreeAlgorithm delegator = new AbsorptionJunctionTreeAlgorithm();
 		delegator.setLikelihoodExtractor(AssetAwareInferenceAlgorithm.DEFAULT_JEFFREYRULE_LIKELIHOOD_EXTRACTOR);
-		delegator.setOptionPanel(this);
 		AssetAwareInferenceAlgorithm alg = (AssetAwareInferenceAlgorithm)AssetAwareInferenceAlgorithm.getInstance(delegator);
 		// clear listener
 		alg.removeInferencceAlgorithmListener(null);

@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -52,7 +51,6 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 	private INode mainVariable = null;
 
-	private INetworkMediator mediator = null;
 
 	private IProbabilityFunctionFactory cptFactory;
 
@@ -310,15 +308,6 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
 		}
-	}
-
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-		// do not delegate mediators (GUI controllers) to wrapped object
-	}
-
-	public INetworkMediator getMediator() {
-		return this.mediator;
 	}
 
 	/**

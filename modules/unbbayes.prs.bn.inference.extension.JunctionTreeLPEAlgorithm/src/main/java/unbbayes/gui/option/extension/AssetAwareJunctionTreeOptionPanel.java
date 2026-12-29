@@ -42,7 +42,6 @@ public class AssetAwareJunctionTreeOptionPanel extends JunctionTreeOptionPanel {
 		super();
 		// Instantiate an AssetAwareInferenceAlgorithm which works like a JunctionTreeAlgorithm
 		JunctionTreeAlgorithm delegator = new JunctionTreeAlgorithm();
-		delegator.setOptionPanel(this);
 		AssetAwareInferenceAlgorithm alg = (AssetAwareInferenceAlgorithm)AssetAwareInferenceAlgorithm.getInstance(delegator);
 		alg.setToAllowZeroAssets(true);
 		alg.setToCalculateMarginalsOfAssetNodes(true);	// force GUI to display marginal assets (min-assets by default)

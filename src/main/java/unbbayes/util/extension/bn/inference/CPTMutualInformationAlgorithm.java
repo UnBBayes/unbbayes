@@ -3,7 +3,6 @@ package unbbayes.util.extension.bn.inference;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -105,16 +104,6 @@ public class CPTMutualInformationAlgorithm
 	public void removeInferencceAlgorithmListener(
 			IInferenceAlgorithmListener listener) {
 		getWrappedObject().removeInferencceAlgorithmListener(listener);
-	}
-
-	@Override
-	public void setMediator(INetworkMediator mediator) {
-		getWrappedObject().setMediator(mediator);
-	}
-
-	@Override
-	public INetworkMediator getMediator() {
-		return getWrappedObject().getMediator();
 	}
 
 	@Override

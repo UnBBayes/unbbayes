@@ -99,7 +99,6 @@ public class OptionsDialogTest {
 		final JTextField samples = new JTextField("1000", 8);
 
 		public SamplingPanel() {
-			algorithm.setOptionPanel(this); // without it the panel can't get the window
 			setLayout(new GridLayout(0, 1));
 			add(new JLabel("Sample size"));
 			samples.setName("samples");

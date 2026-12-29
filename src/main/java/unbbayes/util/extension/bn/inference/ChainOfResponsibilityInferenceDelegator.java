@@ -3,7 +3,6 @@ package unbbayes.util.extension.bn.inference;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.util.Debug;
@@ -274,42 +273,6 @@ public class ChainOfResponsibilityInferenceDelegator
 				alg.returnToEditing();
 			}
 		}
-	}
-
-	public void setMediator(INetworkMediator mediator) {
-		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
-			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
-			if (alg != null) {
-				alg.setMediator(mediator);
-			}
-		}
-	}
-
-	/**
-	 * Delegate to {@link #getCompatibleAlgorithm()}. If not found, delegate to
-	 * first entry in {@link #getChainOfResponsibility()}
-	 */
-	public INetworkMediator getMediator() {
-
-		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
-		if (algorithm != null) {
-			return algorithm.getMediator();
-		}
-
-		// did not find compatible algorithm. Just return from 1st non-null
-		// entry.
-		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
-			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
-			if (alg != null) {
-				INetworkMediator mediator = alg.getMediator();
-				if (mediator != null) {
-					return mediator;
-				}
-			}
-		}
-
-		// none was found... return nothing
-		return null;
 	}
 
 	/**

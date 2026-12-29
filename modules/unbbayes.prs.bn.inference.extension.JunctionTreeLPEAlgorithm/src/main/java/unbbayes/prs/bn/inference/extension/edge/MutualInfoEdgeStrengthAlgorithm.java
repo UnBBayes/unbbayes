@@ -8,7 +8,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -341,7 +340,6 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	};
 
-	private INetworkMediator mediator;
 
 	/**
 	 * Default constructor initializing fields.
@@ -573,15 +571,6 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		onCopy.propagate();
 		JunctionTreeAlgorithm.checkEvidence(onCopy);
 	}
-
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	public INetworkMediator getMediator() {
-		return this.mediator;
-	}
-
 
 	/**
 	 * This method will return an empty map because mutual information is

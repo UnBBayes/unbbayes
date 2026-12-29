@@ -1,7 +1,6 @@
 
 package unbbayes.util.extension.bn.inference;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 
@@ -155,20 +154,4 @@ public interface IInferenceAlgorithm {
 	public default void returnToEditing() {
 	}
 
-	/**
-	 * @param mediator the window of the network
-	 * @deprecated goes in 5.0 (#54). The option panel of an algorithm has the window
-	 * ({@link InferenceAlgorithmOptionPanel#getMediator()}) and listens to the algorithm
-	 * ({@link #addInferencceAlgorithmListener}). To hear that the user goes back to editing, override
-	 * {@link #returnToEditing()}.
-	 */
-	@Deprecated
-	public void setMediator(INetworkMediator mediator);
-
-	/**
-	 * @return the window of the network, or null
-	 * @deprecated goes in 5.0 (#54), like {@link #setMediator(INetworkMediator)}.
-	 */
-	@Deprecated
-	public INetworkMediator getMediator();
 }

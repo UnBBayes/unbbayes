@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
 
-import unbbayes.gui.HierarchicTree;
 import unbbayes.io.NetworkCompilationLogManager;
 import unbbayes.io.log.TextLogManager;
 import unbbayes.prs.Edge;
@@ -44,14 +43,6 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
   	 */
   	private NodeHierarchy nodeHierarchy = new NodeHierarchy();
   	
-  	/**
-  	 * Swing view of {@link #nodeHierarchy} returned by the deprecated {@link #getHierarchicTree()},
-  	 * created only when that method is called.
-  	 * @deprecated the hierarchy is {@link #getNodeHierarchy()}; this is only a view kept for
-  	 * plug-ins (#66). Not serialized.
-  	 */
-  	@Deprecated
-  	protected transient HierarchicTree hierarchicTree;
   	
   	protected boolean firstInitialization;
   	
@@ -1196,8 +1187,6 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	 */
 	public void setNodeHierarchy(NodeHierarchy nodeHierarchy) {
 		this.nodeHierarchy = (nodeHierarchy == null) ? new NodeHierarchy() : nodeHierarchy;
-		// a view created by getHierarchicTree() showed the old hierarchy
-		this.hierarchicTree = null;
 	}
 
 	/**
@@ -1207,47 +1196,6 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	 */
 	public void updateNodeHierarchy() {
 		nodeHierarchy.attachNodes(getDescriptionNodes());
-	}
-
-	/**
-	 * Returns a Swing view ({@link javax.swing.JTree}) of {@link #getNodeHierarchy()}.
-	 * <br/><br/>
-	 * Before #66 this tree was the hierarchy itself, created with every network.
-	 * It is now created the first time this method is called, through
-	 * {@link HierarchicTree#createView(NodeHierarchy)} (the GUI side), and
-	 * is refreshed from the hierarchy when it changed since the previous call. Edits made to the
-	 * returned tree's model are written back to {@link #getNodeHierarchy()}.
-	 * <br/>
-	 * Calling this method loads Swing, and the returned tree belongs to the network: if a plug-in
-	 * puts it in a window, the network keeps that window in memory (#53). Build a separate view
-	 * with {@link HierarchicTree#createView(NodeHierarchy)} instead.
-	 * @deprecated use {@link #getNodeHierarchy()}. Kept for one release for plug-ins (#66).
-	 */
-	@Deprecated
-	public HierarchicTree getHierarchicTree() {
-		if (hierarchicTree == null) {
-			hierarchicTree = HierarchicTree.createView(nodeHierarchy);
-		} else {
-			hierarchicTree.refreshFromNodeHierarchy();
-		}
-		return hierarchicTree;
-	}
-
-	/**
-	 * Replaces the hierarchy with the content of the given Swing tree (see
-	 * {@link HierarchicTree#bindToCopyOfContent()}). Later edits made to the tree's model
-	 * are written to the new hierarchy, and {@link #getHierarchicTree()} returns this tree.
-	 * @param hierarchicTree : the tree. Null means an empty hierarchy.
-	 * @deprecated use {@link #setNodeHierarchy(NodeHierarchy)}. Kept for one release for plug-ins (#66).
-	 */
-	@Deprecated
-	public void setHierarchicTree(HierarchicTree hierarchicTree) {
-		if (hierarchicTree == null) {
-			setNodeHierarchy(null);
-			return;
-		}
-		setNodeHierarchy(hierarchicTree.bindToCopyOfContent());
-		this.hierarchicTree = hierarchicTree;
 	}
 
 	public void setRadius(double radius) {

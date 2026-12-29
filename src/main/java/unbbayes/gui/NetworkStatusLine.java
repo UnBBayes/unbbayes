@@ -7,6 +7,8 @@ import java.util.ResourceBundle;
 
 import javax.swing.Timer;
 
+import unbbayes.util.ResourceController;
+import unbbayes.controller.resources.ControllerResources;
 import unbbayes.controller.NetworkController;
 import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.UCanvas;
@@ -14,7 +16,6 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.JunctionTreeAlgorithm;
 
 /**
  * The line at the bottom of a network window with the window of Core 5.0 (#2983): how large the network is, or what the
@@ -60,7 +61,7 @@ final class NetworkStatusLine extends StatusLine {
 		}
 		offering = false;
 		ready = message == null || message.equals(words.getString("statusReadyLabel"))
-				|| message.equals(JunctionTreeAlgorithm.getResource().getString("statusReady"));
+				|| message.equals(ResourceController.newInstance().getBundle(ControllerResources.class.getName()).getString("statusReady"));
 		if (ready) {
 			refresh();
 		} else {

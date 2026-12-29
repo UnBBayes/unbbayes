@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -108,7 +107,6 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 	
 	private float defaultInitialAssetTableValue = DEFAULT_INITIAL_ASSET_TABLE_VALUE;
 	
-	private INetworkMediator mediator;
 	
 
 	private boolean isToPropagateForGlobalConsistency = false;
@@ -838,22 +836,6 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 //		this.getNetwork().addProperty(LAST_PROBABILITY_PROPERTY, property);
 	}
 
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return this.mediator;
-	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.bn.inference.extension.IAssetNetAlgorithm#getRelatedProbabilisticNetwork()
