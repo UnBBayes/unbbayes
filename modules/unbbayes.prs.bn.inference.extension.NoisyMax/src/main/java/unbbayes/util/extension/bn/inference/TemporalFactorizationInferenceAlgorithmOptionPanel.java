@@ -32,7 +32,6 @@ public class TemporalFactorizationInferenceAlgorithmOptionPanel extends Inferenc
 	 */
 	public TemporalFactorizationInferenceAlgorithmOptionPanel() {
 		inferenceAlgorithm = new ICIFactorizationJunctionTreeAlgorithm();
-		inferenceAlgorithm.setOptionPanel(this);
 		
 		this.initComponents();
 	}

@@ -18,7 +18,6 @@ public class JunctionTreeLPEOptionPanel extends JunctionTreeMAPOptionPanel {
 	 */
 	public JunctionTreeLPEOptionPanel() {
 		JunctionTreeLPEAlgorithm algToSet = new JunctionTreeLPEAlgorithm();
-		algToSet.setOptionPanel(this);
 		this.setInferenceAlgorithm(algToSet);
 		this.setName("JunctionTreeLPE");
 	}

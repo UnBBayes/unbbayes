@@ -422,6 +422,9 @@ final class PluginManagerPanel extends JPanel {
 		case SHOW_FOLDER:
 			host.openFolder(shelf.getFacts(entry).getFolder());
 			break;
+		case SHOW_KEPT:
+			host.openFolder(new File(shelf.getLastChange(entry).kept()));
+			break;
 		case OPEN_FOLDER:
 			host.openFolder(shelf.getFolder());
 			break;

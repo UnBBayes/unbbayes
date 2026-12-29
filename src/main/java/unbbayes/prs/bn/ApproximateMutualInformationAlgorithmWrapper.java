@@ -3,7 +3,6 @@ package unbbayes.prs.bn;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -447,23 +446,6 @@ public class ApproximateMutualInformationAlgorithmWrapper
 		if (wrappedAlgorithm != null) {
 			wrappedAlgorithm.removeInferencceAlgorithmListener(listener);
 		}
-	}
-
-	@Override
-	public void setMediator(INetworkMediator mediator) {
-		if (wrappedAlgorithm == null) {
-			throw new UnsupportedOperationException(
-					"Wrapped object must be initialized first.");
-		}
-		wrappedAlgorithm.setMediator(mediator);
-	}
-
-	@Override
-	public INetworkMediator getMediator() {
-		if (wrappedAlgorithm != null) {
-			return wrappedAlgorithm.getMediator();
-		}
-		return null;
 	}
 
 	/**

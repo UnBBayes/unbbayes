@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.mebn.IMEBNMediator;
@@ -150,12 +151,7 @@ public class StandaloneSSIDGenerator extends LaskeySSBNGenerator implements IMed
 			
 			// extract controller from BN module
 			NetworkController controller = bnModule.getController();
-			try {
-				algorithm.setMediator(controller);
-			} catch (Exception e) {
-				// algorithm should work without mediator, so let's ignore and try going on
-				e.printStackTrace();
-			}
+			JunctionTreeAlgorithmGUIListener.install(algorithm, () -> controller); // a junction tree updates the window
 			controller.setInferenceAlgorithm(algorithm);
 			
 			// Make sure the tree (JTree in the left side of compilation panel) is updated with the network changes, if there is any.
