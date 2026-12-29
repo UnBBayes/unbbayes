@@ -2488,68 +2488,6 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
-	 * This method displays a dialog if a plugin with dependency error is
-	 * detected.
-	 * 
-	 * @deprecated UnBBayes no longer calls it: {@link PluginProblemsNotice} names the same plug-ins, once per
-	 *             session, and says what to install (#2866).
-	 */
-	@Deprecated
-	public void showPluginDependencyError() {
-		try {
-
-			// retrieve erroneous ids and dependencies
-			Map<String, Set<String>> errorMap = this
-					.getUnbbayesPluginContextHolder()
-					.getErroneousPluginIDDependencyMap();
-			if (!errorMap.isEmpty()) {
-				// if there are errors, report using text logs
-				TextAreaDialog dialog = new TextAreaDialog(this,
-						resource.getString("pluginDependencyLogTitle"),
-						false);
-
-				// prepare dialog content's header
-				String dialogContent = "=============================================================\n";
-				dialogContent += resource
-						.getString("pluginDependencyLogKeyMessage");
-				dialogContent += "\n=============================================================\n";
-
-				// build content
-				for (String pluginID : errorMap.keySet()) {
-					dialogContent += "\n\n";
-					dialogContent += "-> "
-							+ resource.getString("pluginDependencyLogID");
-					dialogContent += " \"" + pluginID + "\"";
-					dialogContent += "\n     "
-							+ resource
-									.getString("pluginDependencyLogDependencies");
-					for (String dependency : errorMap.get(pluginID)) {
-						dialogContent += "\n\t - \"" + dependency + "\";";
-					}
-					dialogContent += "\n\n";
-				}
-
-				// footer
-				dialogContent += "\n=============================================================\n";
-				dialogContent += resource
-						.getString("pluginDependencyLogPleaseCheck");
-				dialogContent += "\n=============================================================\n";
-
-				// update dialog's content
-				dialog.setTextContent(dialogContent);
-
-				// display dialog
-				dialog.pack();
-				dialog.setLocationRelativeTo(this);
-				dialog.setVisible(true);
-			}
-		} catch (Throwable e) {
-			System.err.println("Could not retrieve plugin dependency errors.");
-			Debug.println(getClass(), "Could not retrieve plugin dependency errors.", e);
-		}
-	}
-
-	/**
 	 * Creates the plugin manager, loads UnBBayes' core plugins using JPF, fills
 	 * the menu items and tool bar's buttons and their listeners.
 	 */

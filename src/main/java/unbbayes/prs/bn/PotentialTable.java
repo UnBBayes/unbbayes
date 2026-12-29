@@ -198,7 +198,12 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		return SameName.indexOf(variableList, node);
 	}
 	
-	//by young2010
+	/**
+	 * @param nodeName the name of a node of this table
+	 * @return the position of the first variable with that name; -1 if there is none
+	 * @deprecated use {@link #indexOfVariable(Node)}, which finds the node itself and not the first one with its name
+	 */
+	@Deprecated
 	public  int indexOfVariable(String nodeName){
 		for(int i = 0; i < variableList.size(); i++){
 			if(variableList.get(i).getName().equals(nodeName) ){

@@ -180,11 +180,8 @@ public class GraphPane extends UCanvas {
 	/* Icon Controller */
 	public final IconController iconController = IconController.getInstance();
 
-	/**
-	 * @deprecated do not access attribute publicly. Use {@link #getGraph()} instead.
-	 */
-	@Deprecated
-	public ProbabilisticNetwork net;
+	/** The network shown. Other classes ask {@link #getGraph()}. */
+	private ProbabilisticNetwork net;
 
 	private JPopupMenu popup = new JPopupMenu();
 
@@ -1666,92 +1663,6 @@ public class GraphPane extends UCanvas {
 		repaint();
 	}
 
-	/**
-	 * @deprecated use {@link #setLabelUpdaterChain(List)} instead.
-	 * @see #UPDATE_LABEL_WITH_NAME
-	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
-	 */
-	@Deprecated
-	public void updateAllNodesName() {
-//		if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME)
-//			useNameAllShape();
-//		else if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC)
-//			useDescAllShape();
-
-		for (Node n : nodeList) {
-			// Following code substitutes n.updateLabel();
-			for (LabelUpdaterCommand command : getLabelUpdaterChain()) {
-				try {
-					if (command.isCompatible(n)) {
-						command.updateLabel(n);
-						// chain of responsibility stops at first successful
-						// run.
-						break;
-					}
-				} catch (Exception t) {
-					Debug.println(getClass(),
-							"Failed to update label of " + n + " with handler "
-									+ command + ". Trying next handler...",
-							t);
-				}
-			}
-		}
-	}
-
-	/**
-	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
-	 * @see #UPDATE_LABEL_WITH_NAME
-	 */
-	@Deprecated
-	public void useNameAllShape() {
-//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
-//		controller.getScreen().getEvidenceTree()
-//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
-//
-//		int n = this.getComponentCount();
-//		for (int i = 0; i < n; i++) {
-//			UShape shape = (UShape) this.getComponent(i);
-//
-//			Node node = shape.getNode();
-//			if (node != null)
-//				shape.setLabel(node.getName());
-//		}
-//
-//		repaint();
-
-		this.setLabelUpdaterChain(
-				Collections.singletonList(UPDATE_LABEL_WITH_NAME));
-
-		update();
-	}
-
-
-	/**
-	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
-	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
-	 */
-	@Deprecated
-	public void useDescAllShape() {
-//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
-//		controller.getScreen().getEvidenceTree()
-//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
-//
-//		int n = this.getComponentCount();
-//		for (int i = 0; i < n; i++) {
-//			UShape shape = (UShape) this.getComponent(i);
-//
-//			Node node = shape.getNode();
-//			if (node != null)
-//				shape.setLabel(node.getDescription());
-//		}
-//
-//		repaint();
-
-		this.setLabelUpdaterChain(
-				Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
-
-		update();
-	}
 
 	public void resetPopup() {
 		popup.removeAll();
@@ -1759,14 +1670,16 @@ public class GraphPane extends UCanvas {
 		JMenuItem item1 = new JMenuItem("View Name");
 		item1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				useNameAllShape();
+				setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_NAME));
+				update();
 			}
 		});
 
 		JMenuItem item2 = new JMenuItem("View Description");
 		item2.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				useDescAllShape();
+				setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
+				update();
 			}
 		});
 

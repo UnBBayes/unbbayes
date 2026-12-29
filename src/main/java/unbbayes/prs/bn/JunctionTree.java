@@ -295,7 +295,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	
 	/**
 	 * Basically, this method propagates evidences by calling
-	 * {@link #coleteEvidencia(Clique)} and {@link #distributeEvidences(Clique)},
+	 * {@link #coleteEvidencia(Clique)} and {@link #distributeEvidences(Clique, boolean)},
 	 * passing as their arguments the clique specified in the argument.
 	 * @param rootClique this clique will be considered as the root node
 	 * of the junction tree during this propagation, and evidences will
@@ -314,7 +314,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 * @throws Exception
 	 * @see unbbayes.prs.bn.IJunctionTree#consistency()
 	 * @see {@link #consistency()}
-	 * @see #distributeEvidences(Clique)
+	 * @see #distributeEvidences(Clique, boolean)
 	 * @see #collectEvidence(Clique, boolean, boolean)
 	 */
 	public void consistency(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
@@ -832,15 +832,6 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		return false;
 	}
 
-	/**
-	 * Simply delegates to {@link #distributeEvidences(Clique, boolean)}
-	 * @param clique
-	 * @deprecated use {@link #distributeEvidences(Clique, boolean)} instead
-	 */
-	@Deprecated
-	protected void distributeEvidences(Clique clique) {
-		this.distributeEvidences(clique, true);
-	}
 	/**
 	 * Processes the distribution of evidences.
 	 * It distributes potentials to child cliques
