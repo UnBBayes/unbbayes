@@ -266,6 +266,7 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
 - **`Not now`:** the networks stay as guest networks. The home page shows a strip until none is left:
   `{n} networks from before you signed in. [Keep…]`. When there is a guest network among them, it adds `Guest networks are deleted 7 days after their last edit.` In the editor, such a network shows
   `This network is from before you signed in. Keep it to open it with your account.` with `[Keep…]`. If that fails, the strip stays, with the reason and `[Try again]`.
+  Copies for homework have dates of their own, and other words in the dialog and the strip ([homework, section 3](web-homework.md#3-start-and-work-in-the-copy)).
 - **Signing in from `Share`:** after `Keep`, the Share dialog of the open network opens.
 - **Result:**
   - a toast, `Kept 2 networks. They're in My networks.`;
@@ -327,6 +328,8 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
 
 **The person's own networks from before accounts** are those whose key this browser holds. They stand under *My networks*, for guests too, marked `made before accounts`, with `[Claim it]`, or `[Sign in to claim it]` for a guest (§7). They don't count towards the 3. Only this
 browser knows the key, so neither `Clear list…` nor the limit of 30 may remove them: without the entry, `Keep` no longer offers them, and they are deleted after the end date.
+
+**Copies for homework** made without an account have a part of their own under *This browser's networks* ([homework, section 3](web-homework.md#find-the-copy-again-on-the-sites-start-page)). They don't count towards the 3.
 
 **Opened in this browser** (under *My networks*, for guests and for signed-in people). It keeps today's list: the last 30 networks opened by a link that are neither the person's own, from before accounts or not, nor in *Shared with me*, newest first.
 
@@ -691,6 +694,8 @@ taken for the program's licence, which stands beside it. They are linked from:
   | The account and tokens pages while signed out, and a share link that doesn't work: no guest banner | the footer |
   | The banner was closed in this tab | they have seen the line |
 
+- **The start page of a homework,** which has no guest banner: a line above *Start*, only for somebody who isn't signed in ([homework, section 3](web-homework.md#3-start-and-work-in-the-copy)).
+
 The link opens a new tab, in the editor's language. **It is there only if the server has terms with approved words.** Without them there is no link, no sentence and no empty space. On a server run by
 someone else, the operator can give the address of their own terms, as with the notice. There is no link in the account menu, at the top of `/account` or in the cookie bar: the
 footer is on those pages already.
@@ -705,13 +710,13 @@ footer is on those pages already.
 | The terms of use, a new part *Your age* · *A sua idade* after *The site* | You must be at least 17 to make an account. If you are under 18, read these terms with a parent or guardian first. | Você precisa ter pelo menos 17 anos para criar uma conta. Se você tem menos de 18 anos, leia estes termos primeiro com a sua mãe, o seu pai ou outro responsável. |
 | The privacy notice, *Age* · *Idade*, the whole part | You must be at least 17 to make an account. | Você precisa ter pelo menos 17 anos para criar uma conta. |
 
-**These words are a proposal.** Rommel approves them, and the day from which they apply, before they go live. They are proposed for Web 1.3.0.
+[Rommel approved these words](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169283148) on 2026-12-28. The day from which they apply goes to him before they go live.
 
 - **Everybody who isn't signed in sees it,** also somebody who has an account and is signed out, because the page can't tell the two apart. The sentence fits both: it says *To make an account*. When a signed-in person signs in again, links another way in or deletes the account, it isn't there.
 - **It is a rule of web.unbbayes.org.** The dialog shows the line only with the site's own terms (`/terms`). Whoever runs their own server decides about ages in their own terms.
 - **No box to tick, and no date of birth.** The server couldn't check either, and we would keep one more thing about everybody.
 - **The user guide says it too,** in *Guests and accounts* · *Visitantes e contas*, with the same version of the site: *On web.unbbayes.org, you must be at least 17 to make an account.* · *Em web.unbbayes.org, é preciso ter pelo menos 17 anos para criar uma conta.*
-- **Accounts that exist already stay** (proposed; Rommel decides it together with the words). We can't tell how old their owners are: an account has a name, an ID from Google or GitHub, and two times. The new words are about *making* an account, so they ask nothing of somebody who has one.
+- **Accounts that exist already stay** ([decided with the words](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169283148)). We can't tell how old their owners are: an account has a name, an ID from Google or GitHub, and two times. The new words are about *making* an account, so they ask nothing of somebody who has one.
 - **The notice's sentence about guests goes:** *Younger people can use the editor as guests.* · *Quem é mais novo pode usar o editor como visitante.* It reads like an invitation to people under the minimum age ([Rommel, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169148245)). Who can use the editor stays the same.
 - **Why 17, and what we think about Brazil's law on children online:** [our own assessment](../developer/web-young-people.md).
 - **With homework (Web 1.4.0)** the sentences in the terms and the notice become *to make an account, and to give or do homework* · *para criar uma conta e para dar ou fazer tarefas*.
