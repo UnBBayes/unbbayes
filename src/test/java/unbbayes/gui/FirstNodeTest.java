@@ -158,8 +158,8 @@ public class FirstNodeTest {
 			assertTrue(window.getNetWindowEdition().getBtnCompile().isEnabled());
 			assertEquals(1, network.getNodeCount());
 			ProbabilisticNode node = (ProbabilisticNode) network.getNodeAt(0);
-			assertEquals("where the card was clicked", at[0] + "," + at[1],
-					(int) node.getPosition().getX() + "," + (int) node.getPosition().getY());
+			assertEquals("its middle is where the card was clicked", at[0] + "," + at[1],
+					(int) node.getPosition().getX() + node.getWidth() / 2 + "," + ((int) node.getPosition().getY() + node.getHeight() / 2));
 			assertEquals(isPortuguese() ? "No_1 N\u00f3 1 sim n\u00e3o" : "Node_1 Node 1 yes no",
 					node.getName() + " " + node.getDescription() + " " + node.getStateAt(0) + " " + node.getStateAt(1));
 			PotentialTable table = (PotentialTable) node.getProbabilityFunction();

@@ -383,6 +383,8 @@ public class GuiResources extends ListResourceBundle {
         {"toolUtility","Utility"},
         {"toolMoreNodes","More nodes"},
         {"toolArc","Arc"},
+        {"toolNodeHint","Click the canvas to add a node. Double-click here to add several."},
+        {"toolArcHint","Drag from a cause to its effect. Double-click here to draw several arcs."},
         {"firstNodeHeading","Add your first node"},
         {"firstNodeText","A node is something you want to know, such as <b>Rain?</b> Choose <b>Chance</b> above, then click here. It starts with the states yes and no."},
         {"firstNodeThen","Then draw an arc from a cause to its effect."},

@@ -828,6 +828,10 @@ public class GraphPane extends UCanvas {
 			if (newNode != null) {
 				// the new node's shape is selected: tell the controller (#95)
 				onSelectionChanged();
+				if (isNamesPreferred()) { // its box is around the click: say so before the canvas can be drawn again from the network
+					newNode.setPosition((int) newNode.getPosition().x - newNode.getWidth() / 2,
+							(int) newNode.getPosition().y - newNode.getHeight() / 2);
+				}
 				recordAddedNode(newNode);
 				if (toolListener != null) {
 					toolListener.toolUsed();
@@ -1084,6 +1088,9 @@ public class GraphPane extends UCanvas {
 
 		/** The user has added a node or an arc with the tool. */
 		void toolUsed();
+
+		/** <i>Esc</i> on the canvas. @return false if there is no tool to put down */
+		boolean toolCancelled();
 	}
 
 	private ToolListener toolListener;
@@ -1302,18 +1309,36 @@ public class GraphPane extends UCanvas {
 		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
 	}
 
+	/** In the new window the arc tool stays on when a key is let go; otherwise the next drag would move the node (#2985). */
+	@Override
+	public void keyReleased(KeyEvent e) {
+		super.keyReleased(e);
+		if (toolListener != null && getAction() == GraphAction.CREATE_EDGE) {
+			setState(STATE_CONNECT_COMP);
+		}
+	}
+
+	/** @return whether the middle of a node is there, or almost */
 	private boolean hasNodeAt(int x, int y) {
 		for (Node node : controller.getNetwork().getNodes()) {
-			if ((int) node.getPosition().getX() == x && (int) node.getPosition().getY() == y) {
+			if (Math.abs(node.getPosition().getX() + node.getWidth() / 2 - x) < 10
+					&& Math.abs(node.getPosition().getY() + node.getHeight() / 2 - y) < 10) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	/** <i>Enter</i> adds a node with the chosen tool, or opens the small window of the selected number, as a double-click does. */
+	/**
+	 * <i>Enter</i> adds a node with the chosen tool, or opens the small window of the selected number, as a double-click does.
+	 * <i>Esc</i> puts the tool down, but not while an arc is being drawn: the mouse would then move the node.
+	 */
 	@Override
 	protected boolean processKeyBinding(javax.swing.KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
+		if (pressed && condition == WHEN_FOCUSED && e.getKeyCode() == KeyEvent.VK_ESCAPE && e.getModifiersEx() == 0
+				&& toolListener != null && dragPoint.x == 0 && dragPoint.y == 0 && toolListener.toolCancelled()) {
+			return true;
+		}
 		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
 				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
 				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode()))) {
