@@ -161,6 +161,17 @@ public final class PluginCopy {
 		}
 	}
 
+	/** @return the name of the ZIP that a note is about; null if it can't be read, or if that is no name for a file */
+	static String getNameIn(Path note) {
+		try {
+			String name = new JSONObject(new String(Files.readAllBytes(note), StandardCharsets.UTF_8)).getString("name");
+			return name.matches("[A-Za-z0-9._-]+") ? name : null;
+		} catch (IOException | JSONException e) {
+			Debug.println(PluginCopy.class, "Can't read " + note, e);
+			return null;
+		}
+	}
+
 	/** Puts together what the plug-ins of one copy hold and need. */
 	private static final class Reader {
 

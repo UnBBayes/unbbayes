@@ -715,12 +715,8 @@ public class PluginExchangeTest {
 		prepareAll();
 		Path file = folder.plugins.toPath().resolve(".arriving/changes.json");
 		Files.write(file, "{\"format\": 2}".getBytes());
-		try {
-			folder.restart();
-			fail("read");
-		} catch (IOException e) {
-			assertEquals(BEFORE, folder.installed());
-			assertTrue("it is left for the UnBBayes that wrote it", Files.exists(file));
-		}
+		assertFalse(folder.restart().getTrouble().isReadable());
+		assertEquals(BEFORE, folder.installed());
+		assertTrue("it is left for the UnBBayes that wrote it", Files.exists(file));
 	}
 }
