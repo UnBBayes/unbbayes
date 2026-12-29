@@ -18,6 +18,8 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
+- **Exclua a sua conta sem tirar dos outros uma rede compartilhada** (#3825): passe a rede para alguém que possa editá-la, ou exclua-a para todos.
+  **Baixar meus dados** salva tudo o que a conta guarda em um arquivo. [Exclua a sua conta](#exclua-a-sua-conta) tem os passos.
 - **Arquivos do Netica:** a evidência salva no arquivo conta nas respostas, e a página mostra os avisos da leitura do arquivo, por exemplo
   que um nó não tem tabela de probabilidades. Até a 1.2.0, ela abria esses arquivos sem dizer nada (#4185).
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
@@ -48,8 +50,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 - **Compartilhe uma rede** (#1349) com um link para ver ou para editar, com ou sem data de fim. Quem entra em uma conta pode participar. Você vê quem são,
   muda o que cada pessoa pode fazer ou a remove. Quem só pode ver abre uma cópia própria para testar evidências.
 - **Minhas redes, Compartilhadas comigo e Galeria** (#1349) são abas da página inicial. Uma rede excluída pode ser restaurada por 7 dias.
-- **Exclua a sua conta** (#3824) você mesmo, na [página da conta](#exclua-a-sua-conta). Uma rede que você compartilhou pode passar para alguém que possa
-  editá-la (#3825); as outras são excluídas com a conta.
+- **Exclua a sua conta** (#3824) você mesmo, com todas as redes dela, na [página da conta](#exclua-a-sua-conta).
 - **Tokens de API** (#1352) deixam um script ou o cliente Python trabalhar com as suas redes, só para ler ou também para escrever:
   [passo 7 do tutorial da API REST](tutorial-web-api-rest.md#7-num-servidor-com-login-use-um-token).
 - **As suas edições sobrevivem ao fim da sessão** (#3075, #3376): ficam no navegador por 30 dias e são feitas quando você entra de novo, mas
@@ -540,6 +541,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
   editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop. Também não dá
   para remover um pai de um nó contínuo nem mudar os estados dele, nem criar ou remover um arco de um nó contínuo: o
   editor diz por quê, e nada muda. (Até a 1.2.0, a mensagem vem em inglês e **Desfazer** pode perder as alterações anteriores.)
+- **Excluir a sua conta exclui também as redes que você compartilhou.** Ainda não dá para passá-las a outra pessoa nem para baixar tudo de uma vez (#3825).
 - **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
   login, todo chamador REST é o mesmo autor anônimo, `rest`.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e

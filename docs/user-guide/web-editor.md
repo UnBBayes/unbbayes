@@ -19,6 +19,8 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
+- **Delete your account without taking a shared network from the others** (#3825): give it to somebody who can edit it, or delete it for everybody.
+  **Download my data** saves everything the account holds in one file. [Delete your account](#delete-your-account) has the steps.
 - **Netica files:** evidence saved in the file counts in the answers, and the page shows what the reader says about a file, for example
   that a node has no probability table. Up to 1.2.0 it opened such files without a word (#4185).
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
@@ -49,8 +51,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 - **Share a network** (#1349) with a link to view or to edit, with or without an end date. People who sign in can join. You see who they are, change what
   they may do, or remove them. Whoever may only view can open a copy of their own to try evidence.
 - **My networks, Shared with me and Gallery** (#1349) are tabs of the start page. A deleted network can be restored for 7 days.
-- **Delete your account** (#3824) yourself, on the [account page](#delete-your-account). A network that you shared can go to somebody who can edit it (#3825);
-  the others are deleted with the account.
+- **Delete your account** (#3824) yourself, with all its networks, on the [account page](#delete-your-account).
 - **API tokens** (#1352) let a script or the Python client work with your networks, to read or also to write:
   [step 7 of the REST tutorial](../tutorials/web-rest.md#7-on-a-server-with-sign-in-use-a-token).
 - **Your edits survive a lost sign-in** (#3075, #3376): they stay in the browser for 30 days and are made when you sign in again, but
@@ -537,6 +538,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program. You also
   can't delete a parent of a continuous node or change its states, or add or delete an arc of a continuous node: the
   editor says why, and nothing changes. (Up to 1.2.0, the message is in English and **Undo** can lose the earlier changes.)
+- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
