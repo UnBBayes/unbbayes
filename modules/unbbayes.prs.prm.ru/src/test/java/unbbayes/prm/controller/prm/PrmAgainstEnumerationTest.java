@@ -210,6 +210,8 @@ public class PrmAgainstEnumerationTest {
 				statement.executeUpdate("UPDATE PERSON SET BLOODTYPE = NULL WHERE ID = " + unknown);
 			}
 		}
+		// the plug-in orders the types as it finds them in the rows, and the tables must follow
+		states = db.getPossibleValues(bloodType());
 	}
 
 	/** The person's type depends on those of their children. */
