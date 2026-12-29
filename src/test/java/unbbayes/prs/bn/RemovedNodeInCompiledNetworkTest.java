@@ -56,7 +56,7 @@ public class RemovedNodeInCompiledNetworkTest {
 		check(Before.NOTHING, 3);
 	}
 
-	/** Three nodes in a chain, with numbers worked out by hand: P(b=0) = 0.55, and P(a=0 | b=0) = 0.45 / 0.55. */
+	/** Three nodes in a chain, with numbers worked out by hand: P(b=0) = 0.55, and P(b=0 | a=0) = 0.9; with c=0 it would be 0.98. */
 	@Test
 	public void theChainByHand() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("chain");
@@ -66,9 +66,9 @@ public class RemovedNodeInCompiledNetworkTest {
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
 		algorithm.run();
 		net.removeNode(c);
-		b.addFinding(0);
+		a.addFinding(0);
 		algorithm.propagate();
-		assertEquals(0.45 / 0.55, a.getMarginalAt(0), 1e-6);
+		assertEquals(0.9, b.getMarginalAt(0), 1e-6);
 		algorithm.reset();
 		assertEquals(0.55, b.getMarginalAt(0), 1e-6);
 	}
