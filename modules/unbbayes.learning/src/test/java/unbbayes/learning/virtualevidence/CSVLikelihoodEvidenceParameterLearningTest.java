@@ -7,6 +7,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import unbbayes.util.ResourceController;
+import java.util.Locale;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -523,6 +525,101 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 			node.getProbabilityFunction().addVariable(node);
 			net.addNode(node);
 		}
+		for (Node node : net.getNodes()) {
+			new UniformTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+		}
+		return net;
+	}
+
+	/** A state is surely true only by its whole name, and only if no other state of the node has such a name (#4532). */
+	@Test
+	public final void theSureTrueState() {
+		for (String name : CSVLikelihoodEvidenceParameterLearning.TRUE_STATE_NAMES) {
+			assertEquals(name, 0, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue(name, "other")));
+			assertEquals(name, 1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("other", " " + name.toUpperCase() + " ")));
+		}
+		assertEquals(1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("untrue", "true")));
+		assertEquals(1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("low", "present", "high")));
+		assertEquals(-1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("yes", "true")));
+		assertEquals(-1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("low", "high")));
+		assertEquals(-1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("absent", "trueish")));
+	}
+
+	/** present/absent and sim/nao count for the first state, which the last-state rule got wrong (#4532). */
+	@Test
+	public final void theNumbersCountForTheStateWithTheName() throws Exception {
+		for (String[] states : new String[][] { { "present", "absent" }, { "sim", "nao" } }) {
+			ProbabilisticNetwork net = twoNodes(states);
+			CSVLikelihoodEvidenceParameterLearning learner = learn(net, "D,E\nyes,0.9\nno,0.2\n");
+			assertTrue(learner.getGuessedTrueStates().toString(), learner.getGuessedTrueStates().isEmpty());
+			// P(first state | no) = (1 + 0.2) / 3, P(first state | yes) = (1 + 0.9) / 3
+			assertTable(net, "E", 1.2f / 3, 1 - 1.2f / 3, 1.9f / 3, 1 - 1.9f / 3);
+		}
+	}
+
+	/** A program gets the guess named, and its tables stay as before; it can also name the state, without a warning. */
+	@Test
+	public final void aProgramSeesAndCanReplaceTheGuess() throws Exception {
+		ProbabilisticNetwork net = twoNodes("low", "high");
+		CSVLikelihoodEvidenceParameterLearning learner = learn(net, "D,E\nyes,0.9\n");
+		assertEquals(Collections.singletonMap("E", "high"), learner.getGuessedTrueStates());
+		assertTable(net, "E", 0.5f, 0.5f, 1 - 1.9f / 3, 1.9f / 3);
+
+		learner.setTrueState("e", "low");
+		learner.setData(new ByteArrayInputStream("D,E\nyes,0.9\n".getBytes("UTF-8")));
+		learner.run();
+		assertTrue(learner.getGuessedTrueStates().isEmpty());
+		assertTable(net, "E", 0.5f, 0.5f, 1.9f / 3, 1 - 1.9f / 3);
+
+		learner.setTrueState("E", "middle");
+		learner.setData(new ByteArrayInputStream("D,E\nyes,0.9\n".getBytes("UTF-8")));
+		try {
+			learner.run();
+			fail("there is no state with that name");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("middle"));
+		}
+	}
+
+	/** An empty cell says that it is empty, and the reasons follow the interface's language (#4532). */
+	@Test
+	public final void theReasonsForSkippedCellsAreTranslated() throws Exception {
+		ResourceController controller = ResourceController.newInstance();
+		Locale original = controller.getDefaultLocale();
+		try {
+			controller.setDefaultLocale(Locale.ENGLISH);
+			String data = "D,E\nyes,\nyes,abc\nyes,1.5\n";
+			assertEquals(Arrays.asList("row 1, column 2 (E): \"\": the cell is empty",
+					"row 2, column 2 (E): \"abc\": not a number",
+					"row 3, column 2 (E): \"1.5\": not a number from 0 to 1"), learn(twoNodes("no", "yes"), data).getSkippedCells());
+			controller.setDefaultLocale(new Locale("pt"));
+			assertEquals("linha 1, coluna 2 (E): \"\": a c\u00e9lula est\u00e1 vazia",
+					learn(twoNodes("no", "yes"), data).getSkippedCells().get(0));
+		} finally {
+			controller.setDefaultLocale(original);
+		}
+	}
+
+	private static ProbabilisticNode clue(String... states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName("E");
+		for (String state : states) {
+			node.appendState(state);
+		}
+		return node;
+	}
+
+	/** D (no, yes) with the clue E that has the given states, all tables uniform. */
+	private static ProbabilisticNetwork twoNodes(String... states) throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		ProbabilisticNode kind = clue("no", "yes");
+		kind.setName("D");
+		ProbabilisticNode evidence = clue(states);
+		for (ProbabilisticNode node : new ProbabilisticNode[] { kind, evidence }) {
+			node.getProbabilityFunction().addVariable(node);
+			net.addNode(node);
+		}
+		net.addEdge(new Edge(kind, evidence));
 		for (Node node : net.getNodes()) {
 			new UniformTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
 		}

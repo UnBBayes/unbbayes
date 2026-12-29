@@ -97,6 +97,14 @@ public class Resources_pt extends ListResourceBundle {
 		{"clueIsNoChildOfClass","A rede precisa de um arco da classe {1} para {0}; sem ele, não há tabela a aprender para {0}. Nada foi alterado."},
 		{"skippedCellsMessage","{0} célula(s) dos dados de treinamento foram ignoradas:\n"},
 		{"skippedCellsAndMore","... e mais {0}."},
+		{"guessedStatesTitle","Qual estado \u00e9 o verdadeiro?"},
+		{"guessedStatesMessage","Os n\u00fameros do arquivo s\u00e3o a chance de uma pista ser verdadeira. Nenhum estado destas pistas quer dizer claramente verdadeiro, ent\u00e3o os n\u00fameros v\u00e3o contar para o estado mostrado:\n{0}\n\nSe esse n\u00e3o for o estado certo, escolha Cancelar e mude o nome do estado certo para \"true\"."},
+		{"guessedStatesContinue","Continuar"},
+		{"guessedStatesCancel","Cancelar"},
+		{"skippedCell","linha {0}, coluna {1}{2}: \"{3}\": {4}"},
+		{"cellIsEmpty","a c\u00e9lula est\u00e1 vazia"},
+		{"cellIsNoNumber","n\u00e3o \u00e9 um n\u00famero"},
+		{"cellOutOfRange","n\u00e3o \u00e9 um n\u00famero de 0 a 1"},
 		{"skippedCellsTitle","Dados de treinamento"},
 	};
 

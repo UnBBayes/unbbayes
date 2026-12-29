@@ -390,6 +390,14 @@ Cada registro é um caso próprio. Para um estado da classe com *n* registros, a
 é (1 + a soma dos seus números) / (2 + *n*); aqui, P(Rapido é verdadeiro | Tipo = carro) = (1 + 0,9 + 0,7) / (2 + 2) = 0,65. As
 tabelas que a rede tinha antes não contam.
 
+**Qual estado conta como verdadeiro.** O estado cujo nome inteiro é *true*, *t*, *yes*, *1*, *verdadeiro*, *sim*, *present*
+ou *presente*, se a pista tiver exatamente um estado assim; maiúsculas não importam. Caso contrário, por exemplo com *baixo* e
+*alto*, a janela pergunta uma vez, antes de mudar qualquer tabela, e cita cada pista nessa situação com o estado para o qual os
+seus números vão contar: um estado com *true* no nome, senão o último. Se esse não for o estado certo, escolha *Cancelar* e
+mude o nome do certo para *true* ([#4532](https://github.com/UnBBayes/unbbayes/issues/4532)). Um programa em Java recebe um
+aviso no lugar da pergunta, e pode indicar o estado com `setTrueState`. Uma célula vazia, ou um valor que não é um número de 0 a
+1, é ignorada e listada em uma mensagem.
+
 **O item do menu funciona a partir da versão 1.18.1.** Em todas as versões anteriores, ele parava com um erro logo depois da
 escolha da rede ([#4521](https://github.com/UnBBayes/unbbayes/issues/4521)). **Se você treinou uma rede a partir de um programa
 em Java** com uma versão anterior à 1.18.1, treine-a de novo: os números de todos os registros de uma classe eram

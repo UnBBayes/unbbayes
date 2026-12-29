@@ -97,6 +97,14 @@ public class Resources extends ListResourceBundle {
 		{"clueIsNoChildOfClass","The network needs an arc from the class {1} to {0}, or there is no table to learn for {0}. Nothing was changed."},
 		{"skippedCellsMessage","{0} cell(s) of the training data were skipped:\n"},
 		{"skippedCellsAndMore","... and {0} more."},
+		{"guessedStatesTitle","Which state is true?"},
+		{"guessedStatesMessage","The numbers in the file are the chance that a clue is true. No state of these clues clearly means true, so the numbers will count for the state shown:\n{0}\n\nIf that is the wrong state, choose Cancel and rename the right state to \"true\"."},
+		{"guessedStatesContinue","Continue"},
+		{"guessedStatesCancel","Cancel"},
+		{"skippedCell","row {0}, column {1}{2}: \"{3}\": {4}"},
+		{"cellIsEmpty","the cell is empty"},
+		{"cellIsNoNumber","not a number"},
+		{"cellOutOfRange","not a number from 0 to 1"},
 		{"skippedCellsTitle","Training data"},
 	};
 
