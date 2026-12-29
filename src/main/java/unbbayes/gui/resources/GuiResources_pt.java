@@ -1305,6 +1305,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodeListFilter", "Filtrar nós"},
 		{"nodeListEmpty", "Nenhum nó ainda."},
 		{"nodeListNoMatch", "Nenhum nó corresponde a \"{0}\""},
+		{"beliefCardMore", "{0,choice,1#1 outro|1<{0} outros}"},
+		{"beliefCardUncertain", "incerta"},
 		{"nodeValuesAll", "Mostrar tudo ({0})"},
 		{"nodeObserved", "observado"},
 		{"nodeValuesTakeBack", "Retirar {0}"},

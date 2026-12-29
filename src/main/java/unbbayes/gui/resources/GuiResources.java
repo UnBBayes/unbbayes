@@ -1303,6 +1303,8 @@ public class GuiResources extends ListResourceBundle {
 		{"nodeListFilter", "Filter nodes"},
 		{"nodeListEmpty", "No nodes yet."},
 		{"nodeListNoMatch", "No nodes match \"{0}\""},
+		{"beliefCardMore", "{0} more"},
+		{"beliefCardUncertain", "uncertain"},
 		{"nodeValuesAll", "Show all {0}"},
 		{"nodeObserved", "observed"},
 		{"nodeValuesTakeBack", "Take back {0}"},

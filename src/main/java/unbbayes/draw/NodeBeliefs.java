@@ -25,6 +25,11 @@ public interface NodeBeliefs {
 	/** @return whether this state was observed */
 	boolean isObserved(Node node, int state);
 
+	/** @return whether something was learned about the node that doesn't settle its state: uncertain evidence */
+	default boolean isUncertain(Node node) {
+		return false;
+	}
+
 	/** @return whether a click on a state means anything; without, the numbers can only be read */
 	default boolean isObservable(Node node) {
 		return true;
