@@ -133,7 +133,7 @@ public class JunctionTreeAlgorithmGUIListenerTest {
 			assertTrue(controller.compileNetwork());
 			List<IInferenceAlgorithmListener> listeners = algorithm.getInferenceAlgorithmListeners();
 			assertEquals(1, countGUIListeners(algorithm));
-			assertSame(JunctionTreeAlgorithmGUIListener.getInstance(), listeners.get(0));
+			assertTrue("it is the first one", listeners.get(0) instanceof JunctionTreeAlgorithmGUIListener);
 		} finally {
 			window.dispose();
 		}

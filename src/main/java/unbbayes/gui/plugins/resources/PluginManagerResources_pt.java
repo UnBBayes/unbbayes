@@ -174,6 +174,7 @@ public class PluginManagerResources_pt extends ListResourceBundle {
 		{"startAgain", "Abra-o de novo para usar as mudanças."},
 		{"startNewer1", "1 plug-in precisa de uma vers\u00e3o mais nova"},
 		{"startNewer", "{0} plug-ins precisam de uma vers\u00e3o mais nova"},
+		{"notDoneTitle1", "1 mudan\u00e7a n\u00e3o p\u00f4de ser feita"},
 		{"startAttention1", "1 plug-in precisa de aten\u00e7\u00e3o"},
 		{"startAttention", "{0} plug-ins precisam de aten\u00e7\u00e3o"},
 		{"startMade1", "Ele foi feito para o UnBBayes {0}, por isso o UnBBayes {1} n\u00e3o o usa. Seus modelos n\u00e3o mudam."},

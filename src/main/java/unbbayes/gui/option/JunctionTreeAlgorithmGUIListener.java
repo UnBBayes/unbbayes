@@ -4,6 +4,7 @@ import java.lang.reflect.InvocationTargetException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Locale;
 
 import javax.swing.JPanel;
@@ -38,8 +39,9 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * When the algorithm has no mediator (e.g. it is used as a library or by a server), it does nothing,
  * exactly like the code it replaces.
  * <br/>
- * The listener is stateless (the mediator is obtained from the algorithm at each event), so a single
- * shared instance is used. Use {@link #install(IInferenceAlgorithm)} to register it: it is inserted as the
+ * An option panel registers a listener that asks the panel for the window
+ * ({@link #install(IInferenceAlgorithm, Supplier)}). {@link #install(IInferenceAlgorithm)} registers the shared
+ * instance, which asks the algorithm. Either way it is inserted as the
  * <b>first</b> listener so that, as before, the GUI is updated before any other listener's
  * "after" method is called.
  *
@@ -50,6 +52,9 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 
 	/** The shared instance. This class has no state, so one instance is enough. */
 	private static final JunctionTreeAlgorithmGUIListener INSTANCE = new JunctionTreeAlgorithmGUIListener();
+
+	/** The window, if the option panel installed this listener; null for {@link #getInstance()}. */
+	private Supplier<INetworkMediator> window;
 
 	/**
 	 * Use {@link #getInstance()} or {@link #install(IInferenceAlgorithm)} instead.
@@ -76,6 +81,24 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	 * @return true if the listener was added; false if it was already present or the algorithm is not supported.
 	 */
 	public static boolean install(IInferenceAlgorithm algorithm) {
+		return install(algorithm, getInstance());
+	}
+
+	/**
+	 * As {@link #install(IInferenceAlgorithm)}, for an option panel: the listener asks {@code window} for the window at each
+	 * event, so it does not need {@code IInferenceAlgorithm.getMediator()} (#54). A listener that is there already is
+	 * given this way to the window.
+	 * @param algorithm : algorithm which will notify the listener. May be null.
+	 * @param window : gives the mediator of the window, which may be null
+	 * @return true if a listener was added
+	 */
+	public static boolean install(IInferenceAlgorithm algorithm, Supplier<INetworkMediator> window) {
+		JunctionTreeAlgorithmGUIListener listener = new JunctionTreeAlgorithmGUIListener();
+		listener.window = window;
+		return install(algorithm, listener);
+	}
+
+	private static boolean install(IInferenceAlgorithm algorithm, JunctionTreeAlgorithmGUIListener added) {
 		if (!(algorithm instanceof JunctionTreeAlgorithm)) {
 			return false;
 		}
@@ -87,16 +110,19 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 		}
 		for (IInferenceAlgorithmListener listener : listeners) {
 			if (listener instanceof JunctionTreeAlgorithmGUIListener) {
+				if (added.window != null && listener != getInstance()) {
+					((JunctionTreeAlgorithmGUIListener) listener).window = added.window;
+				}
 				return false;	// already installed
 			}
 		}
 		// insert at the beginning: the former inline GUI code ran before any onAfter* listener
 		try {
-			listeners.add(0, getInstance());
+			listeners.add(0, added);
 		} catch (UnsupportedOperationException e) {
 			// list is not modifiable: replace it with a modifiable copy
 			List<IInferenceAlgorithmListener> copy = new ArrayList<IInferenceAlgorithmListener>(listeners);
-			copy.add(0, getInstance());
+			copy.add(0, added);
 			junctionTreeAlgorithm.setInferenceAlgorithmListeners(copy);
 		}
 		return true;
@@ -110,11 +136,12 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 		if (algorithm == null) {
 			return null;
 		}
-		INetworkMediator mediator = algorithm.getMediator();
-		if (mediator == null) {
-			return null;
-		}
-		return mediator.getScreen();
+		INetworkMediator mediator = getWindow(algorithm);
+		return mediator == null ? null : mediator.getScreen();
+	}
+
+	private INetworkMediator getWindow(IInferenceAlgorithm algorithm) {
+		return window != null ? window.get() : algorithm.getMediator();
 	}
 
 	/** Does nothing. */
@@ -132,7 +159,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	 * (same exception {@link JunctionTreeAlgorithm#run()} used to throw).
 	 */
 	public void onAfterRun(final IInferenceAlgorithm algorithm) {
-		if (algorithm == null || algorithm.getMediator() == null) {
+		if (algorithm == null || getWindow(algorithm) == null) {
 			return;	// not attached to a GUI: nothing to do
 		}
 		runOnEventDispatchThread(new Runnable() {
@@ -149,7 +176,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	 */
 	private void ensureCompilationPaneInContentPane(IInferenceAlgorithm algorithm) {
 		try {
-			NetworkWindow screen = algorithm.getMediator().getScreen();
+			NetworkWindow screen = getWindow(algorithm).getScreen();
 			JPanel component = screen.getNetWindowCompilation();
 			if (component == null) {
 				throw new NullPointerException("No compilation pane for "

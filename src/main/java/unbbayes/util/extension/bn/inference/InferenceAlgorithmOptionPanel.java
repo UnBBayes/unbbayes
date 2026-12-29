@@ -75,7 +75,7 @@ public abstract class InferenceAlgorithmOptionPanel extends JPanel {
 		if (mediator != null) {
 			// the algorithm is now attached to a GUI: let the GUI listener update the window.
 			// This does nothing if the algorithm is not supported or the listener is already registered.
-			JunctionTreeAlgorithmGUIListener.install(algorithm);
+			JunctionTreeAlgorithmGUIListener.install(algorithm, this::getMediator);
 		}
 	}
 	

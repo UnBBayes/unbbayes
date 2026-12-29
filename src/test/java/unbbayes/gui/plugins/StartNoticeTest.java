@@ -31,6 +31,7 @@ import unbbayes.gui.WindowStyle;
 import unbbayes.util.extension.install.PluginEntry;
 import unbbayes.util.extension.install.Shelf;
 import unbbayes.util.extension.install.StartMemory;
+import unbbayes.util.extension.install.WaitingChange.Failure;
 
 /** The message at the start of UnBBayes 5 (#4072): its words and buttons, and pictures of it with <code>-Dplugin.manager.shots=FOLDER</code>. */
 public class StartNoticeTest {
@@ -119,8 +120,107 @@ public class StartNoticeTest {
 		StartNotice.Plan plan = StartNotice.plan(shelf.shelf, StartMemory.read(root.getRoot()), Collections.emptyList(), Collections.singletonList(sentence));
 		assertEquals(Collections.singletonList(sentence), plan.problems);
 		SwingUtilities.invokeAndWait(() -> message = new StartNotice.Message(shelf.shelf, plan, Locale.ENGLISH, () -> { }));
-		assertEquals("5 plug-ins need your attention", text("title"));
-		assertEquals(sentence, ((javax.swing.JTextArea) find(message, "other")).getText());
+		assertEquals("6 plug-ins need your attention", text("title")); // five plug-ins and the loader's sentence
+		assertEquals("The" + sentence.substring(3), ((javax.swing.JTextArea) find(message, "other")).getText());
+	}
+
+	private static final String[] RELEASES = { "alone, 1.0.0", "alone, 2.0.0", "base, 1.0.0", "base, 2.0.0" };
+
+	/** The plan and the message of a start after a change that waited, built from what the start left on the disk. */
+	private StartNotice.Plan after(Shelf.Start start, Locale language, boolean canStartAgain) throws Exception {
+		if (shelf != null) {
+			shelf.close();
+		}
+		shelf = start.open(RELEASES);
+		shelf.check();
+		shelf.await(() -> StartNotice.isReady(shelf.shelf));
+		StartNotice.Plan[] plan = new StartNotice.Plan[1];
+		SwingUtilities.invokeAndWait(() -> {
+			plan[0] = StartNotice.plan(shelf.shelf, StartMemory.read(root.getRoot()), Collections.emptyList(), Collections.emptyList());
+			message = new StartNotice.Message(shelf.shelf, plan[0], language, canStartAgain, () -> { });
+		});
+		return plan[0];
+	}
+
+	private String box() {
+		assertNotNull("blocked is " + shelf.shelf.getBlocked(), find(message, "box"));
+		return ((javax.swing.JTextArea) find(message, "box")).getText();
+	}
+
+	/** A start that moved the old copy away and couldn't bring the new one. */
+	private Shelf.Start unfinished() throws Exception {
+		return new Shelf.Start(root.newFolder(), new String[] { "base 1.0.0" }, RELEASES).add("base 2.0.0").start(2);
+	}
+
+	private Shelf.Start waiting() throws Exception {
+		return new Shelf.Start(root.newFolder(), new String[] { "alone 1.0.0" }, RELEASES).add("alone 2.0.0");
+	}
+
+	@Test
+	public void aChangeThatFailedIsToldOnce() throws Exception {
+		StartNotice.Plan plan = after(waiting().fail(Failure.IN_USE, "alone"), Locale.ENGLISH, true);
+		assertTrue(plan.isNews);
+		assertEquals("1 change couldn't be made", text("title"));
+		assertEquals(1, plan.count());
+		assertNotNull(find(message, "rows"));
+		StartMemory memory = StartMemory.read(root.getRoot());
+		memory.tell(plan.named, plan.more);
+		assertFalse(StartNotice.plan(shelf.shelf, StartMemory.read(root.getRoot()), Collections.emptyList(), Collections.emptyList()).isNews);
+	}
+
+	@Test
+	public void aLastStartThatCouldNotFinishAsksForARestart() throws Exception {
+		StartNotice.Plan plan = after(unfinished(), Locale.ENGLISH, true);
+		assertTrue(plan.isNews);
+		assertEquals("Restart UnBBayes first", text("title"));
+		assertTrue(box(), box().startsWith("The last start couldn't finish its changes."));
+		assertEquals("the box", 1, plan.count());
+		assertNull("the box says it, and not a row too", find(message, "ready base"));
+		JButton fix = (JButton) find(message, "fix");
+		assertEquals("Restart UnBBayes", fix.getText());
+		SwingUtilities.invokeAndWait(fix::doClick);
+		assertEquals(StartNotice.Choice.RESTART, message.getChoice());
+		after(unfinished(), Locale.ENGLISH, false);
+		assertEquals("Quit UnBBayes", ((JButton) find(message, "fix")).getText());
+	}
+
+	@Test
+	public void changesThatCannotBeReadArePutAside() throws Exception {
+		StartNotice.Plan plan = after(waiting().damage("exchange.json"), Locale.ENGLISH, true);
+		assertTrue(plan.isNews);
+		assertEquals("The changes that waited can't be read", text("title"));
+		assertTrue(box(), box().startsWith("UnBBayes can put them aside"));
+		JButton fix = (JButton) find(message, "fix");
+		assertEquals("Put them aside and restart", fix.getText());
+		SwingUtilities.invokeAndWait(fix::doClick);
+		assertEquals(StartNotice.Choice.PUT_ASIDE, message.getChoice());
+	}
+
+	/** <i>They were made for UnBBayes 4</i> isn't right for one that was made for 3. */
+	@Test
+	public void plugInsForDifferentVersionsHaveNoSharedSentence() throws Exception {
+		java.io.File folder = root.newFolder();
+		Shelf.unzipShared(folder, "older", "1.0.0", "3.0.0");
+		shelf = Shelf.fiveOld(folder, Drawn.read(), false, false);
+		shelf.check();
+		shelf.await(() -> StartNotice.isReady(shelf.shelf));
+		SwingUtilities.invokeAndWait(() -> message = new StartNotice.Message(shelf.shelf,
+				StartNotice.plan(shelf.shelf, StartMemory.read(root.getRoot()), Collections.emptyList(), Collections.emptyList()), Locale.ENGLISH, () -> { }));
+		assertNull(find(message, "why"));
+		assertEquals("6 plug-ins need your attention", text("title"));
+	}
+
+	@Test
+	public void theRestartThatTheManagerAskedForIsRemembered() throws Exception {
+		assertFalse(StartMemory.read(root.getRoot()).isRestarted());
+		StartMemory memory = StartMemory.read(root.getRoot());
+		memory.setRestarted(true);
+		memory.write();
+		assertTrue(StartMemory.read(root.getRoot()).isRestarted());
+		memory = StartMemory.read(root.getRoot());
+		memory.setRestarted(false);
+		memory.tell(Collections.emptyList());
+		assertFalse(StartMemory.read(root.getRoot()).isRestarted());
 	}
 
 	@Test
@@ -137,6 +237,15 @@ public class StartNoticeTest {
 					open(language, false, false);
 					save(folder, "08-refused-" + (dark ? "dark-" : "light-") + language.getLanguage(), 620, 370);
 				}
+			}
+			for (Locale language : new Locale[] { Locale.ENGLISH, PT }) {
+				look(false, 13);
+				after(waiting().fail(Failure.IN_USE, "alone"), language, true);
+				save(folder, "start-not-changed-" + language.getLanguage(), 620, message.getPreferredSize().height);
+				after(unfinished(), language, true);
+				save(folder, "start-restart-first-" + language.getLanguage(), 620, message.getPreferredSize().height);
+				after(waiting().damage("exchange.json"), language, true);
+				save(folder, "start-unreadable-" + language.getLanguage(), 620, message.getPreferredSize().height);
 			}
 			look(false, 26);
 			open(Locale.ENGLISH, false, false);

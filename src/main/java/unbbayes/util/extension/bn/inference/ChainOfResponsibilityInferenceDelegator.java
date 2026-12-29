@@ -268,6 +268,17 @@ public class ChainOfResponsibilityInferenceDelegator
 	/**
 	 * Delegate to all entries in {@link #getChainOfResponsibility()}
 	 */
+	/** Every algorithm of the chain is told: each one does nothing if it did not compile. */
+	@Override
+	public void returnToEditing() {
+		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
+			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
+			if (alg != null) {
+				alg.returnToEditing();
+			}
+		}
+	}
+
 	public void setMediator(INetworkMediator mediator) {
 		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
 			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
