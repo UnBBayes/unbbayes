@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "experimental",
+  "name": {
+    "en": "Subjective networks",
+    "pt": "Redes subjetivas"
+  },
+  "sentence": {
+    "en": "Beliefs that also say how much data is behind them.",
+    "pt": "Crenças que também dizem quantos dados há por trás delas."
+  },
+  "goodFor": {
+    "en": [
+      "Thirty percent can come from three cases or from three thousand. A subjective network keeps the counts, and shows beside each belief how much is still uncertain.",
+      "Use it when you have little data and want to see whether it is enough for a decision."
+    ],
+    "pt": [
+      "Trinta por cento podem vir de três casos ou de três mil. Uma rede subjetiva guarda as contagens e mostra, ao lado de cada crença, quanto ainda é incerto.",
+      "Use-a quando você tem poucos dados e quer ver se eles bastam para uma decisão."
+    ]
+  },
+  "experimental": {
+    "en": "Small networks work. The settings of the calculation can't be changed in the window, and some names are in English in every language.",
+    "pt": "Redes pequenas funcionam. As configurações do cálculo não podem ser mudadas na janela, e alguns nomes ficam em inglês em qualquer idioma."
+  },
+  "goodToKnow": [
+    {
+      "en": "When the beliefs first show, every uncertainty is 0%, which is wrong. It is right after the next update.",
+      "pt": "Quando as crenças aparecem pela primeira vez, toda incerteza é 0%, o que está errado. Ela fica certa depois da próxima atualização."
+    },
+    {
+      "en": "The numbers come from random samples, so they change a little each time.",
+      "pt": "Os números vêm de amostras aleatórias e por isso mudam um pouco a cada vez."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Opinion Table",
+      "pt": "Opinion Table"
+    },
+    "place": {
+      "en": "above a node's table, in a network's window",
+      "pt": "acima da tabela de um nó, na janela de uma rede"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/sbn.md",
+    "pt": "docs/pt/sbn.md"
+  }
+}

@@ -10,6 +10,7 @@ import static org.junit.Assume.assumeFalse;
 import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -32,6 +33,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.controller.MainController;
 import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -190,6 +192,154 @@ public class FirstNodeTest {
 			network.getNodeAt(1).setDescription("Will it rain?");
 			window.getController().setNodeName(network.getNodeAt(1), "Forecast");
 			assertEquals("a name of the user's own stays", "Will it rain?", network.getNodeAt(1).getDescription());
+		});
+	}
+
+	/** Types into the name field, then Enter. */
+	private void type(String name) {
+		window.getTxtName().setText(name);
+		window.getTxtName().dispatchEvent(new KeyEvent(window.getTxtName(), KeyEvent.KEY_PRESSED, 1, 0, KeyEvent.VK_ENTER, '\n'));
+	}
+
+	private static String names(Node node) {
+		return node.getName() + " | " + node.getDescription();
+	}
+
+	/** Review of #4395: the name field takes only short names, and the card says <i>Rain?</i>. */
+	@Test
+	public void theCardsOwnExampleCanBeTyped() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		String card = java.util.ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources").getString("firstNodeText");
+		String example = card.substring(card.indexOf("<b>") + 3, card.indexOf("</b>"));
+		assertEquals(isPortuguese() ? "Chuva?" : "Rain?", example);
+		String made = example.replace("?", "");
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			Node node = network.getNodeAt(0);
+			String first = names(node);
+			type(example);
+			assertEquals(made + " | " + example, names(node));
+			assertEquals(node, network.getNode(made));
+			assertEquals("the fields show both names", made + " | " + example,
+					window.getTxtName().getText() + " | " + window.getTxtDescription().getText());
+			window.getGraphPane().getUndoManager().undo();
+			assertEquals("one step", first, names(network.getNodeAt(0)));
+			window.getGraphPane().getUndoManager().redo();
+			assertEquals(made + " | " + example, names(network.getNodeAt(0)));
+		});
+	}
+
+	@Test
+	public void theExampleCanBeTypedOnTheCanvasToo() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			unbbayes.draw.UShape shape = window.getGraphPane().getNodeUShape(network.getNodeAt(0));
+			shape.createTextBox();
+			for (Component each : shape.getComponents()) {
+				if (each instanceof javax.swing.JTextField) {
+					((javax.swing.JTextField) each).setText("Rain?");
+				}
+			}
+			shape.removeTextBox();
+			assertEquals("Rain | Rain?", names(network.getNodeAt(0)));
+		});
+	}
+
+	@Test
+	public void aShortNameIsMadeFromTheTypedOne() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		EdtTestSupport.runOnEdt(() -> {
+			unbbayes.controller.NetworkController controller = window.getController();
+			String[][] cases = {{"Rain?", "Rain"}, {"Rain!", "Rain_2"}, {" Will it rain today? ", "Will_it_rain_today"},
+					{"Est\u00e1 chovendo?", "Esta_chovendo"}};
+			for (String[] each : cases) {
+				Node node = controller.insertChanceNode(50, 50);
+				assertTrue(controller.nameNewNode(node, each[0]));
+				assertEquals(each[1] + " | " + each[0].trim(), names(node));
+				assertFalse("it has a name of its own now", controller.nameNewNode(node, "Snow?"));
+			}
+			Node node = controller.insertChanceNode(50, 50);
+			String first = names(node);
+			for (String typed : new String[] {"  ", "", "Snow"}) { // the last one is a short name already
+				assertFalse(typed, controller.nameNewNode(node, typed));
+				assertEquals(first, names(node));
+			}
+		});
+	}
+
+	/** Design review of #4395: nothing to make a short name from, so that stays, and the file keeps both. */
+	@Test
+	public void aNameWithoutLatinLettersIsAFullNameToo() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		String[] typed = {"\u0414\u043e\u0436\u0434\u044c?", "\u96e8", "???", "\u96e8 2"};
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			type(typed[0]);
+			assertEquals(typed[0], window.getTxtDescription().getText());
+			for (int i = 1; i < typed.length; i++) {
+				assertTrue(window.getController().nameNewNode(window.getController().insertChanceNode(50, 50 * i), typed[i]));
+			}
+		});
+		File file = File.createTempFile("names", ".net");
+		try {
+			new NetIO().save(file, network);
+			ProbabilisticNetwork opened = (ProbabilisticNetwork) new NetIO().load(file);
+			for (int i = 0; i < typed.length; i++) {
+				String both = (isPortuguese() ? "No_" : "Node_") + (i + 1) + " | " + typed[i];
+				assertEquals(both, names(network.getNodeAt(i)));
+				assertEquals("in the file", both, names(opened.getNode(network.getNodeAt(i).getName())));
+			}
+		} finally {
+			file.delete();
+		}
+	}
+
+	/** Review of #4395: the canvas kept the room of a node that was deleted. */
+	@Test
+	public void anEmptyCanvasHasNoScrollBarsAfterItsNodesAreDeleted() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(1200, 800);
+			frame.validate();
+		});
+		Thread.sleep(700); // a window that opens fits its canvas until its size has stayed the same for a moment
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			button(card(), "firstNodeAdd").doClick();
+			click(window.getGraphPane(), 200, window.getGraphPane().getHeight() - 10); // lower than the smaller window reaches
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().selectAllNodes();
+			window.getGraphPane().deleteSelection();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertNotNull(card());
+			frame.setSize(900, 600);
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(window.getJspGraph().getVerticalScrollBar().isVisible());
+			assertFalse(window.getJspGraph().getHorizontalScrollBar().isVisible());
+			window.getGraphPane().getUndoManager().undo();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(card());
+			java.awt.Rectangle nodes = window.getGraphPane().getContentBounds();
+			assertTrue("the node that came back can be reached",
+					new java.awt.Rectangle(window.getGraphPane().getSize()).contains(nodes));
 		});
 	}
 

@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Build the Java bridge jar of mebn-learning: one shaded jar with the export and query entry points (#2100).
 
-    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.50.0] [--out DIR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
+    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.53.0] [--out DIR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
 
 What goes in, and why nothing unreleased does (Uber TL ruling on #2100):
   * the module's own classes (modules/unbbayes.learning.mebn/src/main/java, compiled here with javac --release 8);
   * the MEBN plug-in jar and its lib/ from the ``unbbayes.prs.mebn-<v>-dist.zip`` asset of the plug-in's own release mebn-v<v>
     (MEBN_PLUGIN_VERSION below);
   * the core jar and its lib/ from the released ``unbbayes-<core>.zip`` asset of the core release v<core>.
+Two exceptions while main is on the way to a new major version, for a check and never on a tag (#1438):
+  * no released core takes the plug-in: with ``--core-release <version>-SNAPSHOT``, the core is the ZIP just built from the same commit
+    (--core-zip), and so is MEBN (--mebn-from-commit);
+  * the core is released, but the released MEBN is made for another major version, so that core refuses it: MEBN is the ZIP just built from
+    the same commit (--mebn-from-commit). This ends by itself as soon as MEBN_PLUGIN_VERSION and MEBN_MINIMUM_VERSION name a MEBN made for the core's major version.
 Each asset is checked against its own release's SHA256SUMS.txt before anything is read from them. The result is
 ``mebn-learning-bridge-<version>.jar`` and ``mebn-learning-bridge-<version>.jar.sha256`` in --out (default ``bridge/out``). Run it from a
 checkout of the tag; needs a JDK (javac) and Python 3.11+, no Maven. Without --core-zip/--mebn-zip the assets are downloaded from the
@@ -22,14 +27,16 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
 # The MEBN plug-in bundled in the bridge jar, from its own release mebn-v<version>. 1.23.0 refuses impossible findings and says which finding is
 # missing (#2712); 1.23.1 checks answers in logarithms (#2926), and `compare` gives no answer without that check (#3015);
-# 1.25.0 has the table language that the most common value is written in (#3684). The plug-in zip is compiled against the oldest MEBN it accepts instead: build_plugin_zip.py's MEBN_MINIMUM_VERSION.
-MEBN_PLUGIN_VERSION = "1.25.0"
+# 1.25.0 has the table language that the most common value is written in (#3684);
+# 1.26.0 answers right when nobody knows a link (#4173) and reads numbers in a model (#2595); it needs core 4.53.0. The plug-in zip is compiled against the oldest MEBN it accepts instead: build_plugin_zip.py's MEBN_MINIMUM_VERSION.
+MEBN_PLUGIN_VERSION = "1.26.0"
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible jar
 SIGNATURES = (".SF", ".DSA", ".RSA", ".EC")
@@ -70,6 +77,94 @@ def checked_asset(name: str, given: str | None, sums: dict[str, str], work: Path
     return path
 
 
+def is_snapshot(core_release: str) -> bool:
+    return core_release.endswith("-SNAPSHOT")
+
+
+def on_a_tag() -> bool:
+    return os.environ.get("GITHUB_REF_TYPE") == "tag" or os.environ.get("GITHUB_REF", "").startswith("refs/tags/")
+
+
+def core_that_mebn_is_made_for(mebn_zip: Path) -> str:
+    """The version of the core in the MEBN plug-in's own plugin.xml, such as 4.49.0. Its core takes that one or a later one of the same major version."""
+    with zipfile.ZipFile(mebn_zip) as zf:
+        names = [n for n in zf.namelist() if n.startswith("unbbayes.prs.mebn-") and n.count("/") == 1]
+        descriptor = next((n for n in names if n.endswith("/plugin.xml")), None)
+        root = ET.fromstring(zf.read(descriptor)) if descriptor else None
+    found = root.find("requires/import[@plugin-id='unbbayes.util.extension.core']") if root is not None else None
+    version = found.get("plugin-version") if found is not None else None
+    if not version:
+        raise SystemExit(f"{mebn_zip.name}: its plugin.xml doesn't say which core it is made for")
+    return version
+
+
+def major(version: str) -> str:
+    return version.split(".")[0]
+
+
+def released_mebn(version: str, args: argparse.Namespace, work: Path) -> Path:
+    """The ZIP of the release mebn-v<version>, checked against that release's SHA256SUMS.txt."""
+    tag = f"mebn-v{version}"
+    sums = release_sums(tag, args.mebn_sums, work / f"{tag}-SHA256SUMS.txt")
+    return checked_asset(f"unbbayes.prs.mebn-{version}-dist.zip", args.mebn_zip, sums, work, tag)
+
+
+def misfit(core_release: str, mebn_version: str, mebn_zip: Path) -> str | None:
+    """Why the core refuses this released MEBN, or None. Only the major versions count, as in the core itself (match="compatible")."""
+    made_for = core_that_mebn_is_made_for(mebn_zip)
+    if major(made_for) == major(core_release):
+        return None
+    return f"MEBN {mebn_version} is made for UnBBayes {major(made_for)} (core {made_for}), and the pinned core is {core_release}"
+
+
+def which_mebn(args: argparse.Namespace, versions: list[str], work: Path) -> tuple[str, str]:
+    """Whether the check takes the released MEBN ("release") or the one of this commit ("commit"), and why. On a tag only the first will do."""
+    if is_snapshot(args.core_release):
+        why = f"the pinned core {args.core_release} is not released"
+    else:
+        misfits = [misfit(args.core_release, v, released_mebn(v, args, work)) for v in versions]
+        why = next((m for m in misfits if m), None)
+    if why is None:
+        return "release", f"MEBN {', '.join(versions)}, released and made for UnBBayes {major(args.core_release)}"
+    if on_a_tag():
+        raise SystemExit(missing_mebn(why, args.core_release))
+    return "commit", why
+
+
+def missing_mebn(why: str, core_release: str) -> str:
+    return (
+        f"{why}. A release needs a released MEBN made for UnBBayes {major(core_release)}: "
+        "name it in MEBN_PLUGIN_VERSION (build_bridge.py) and MEBN_MINIMUM_VERSION (build_plugin_zip.py)"
+    )
+
+
+def core_and_mebn(args: argparse.Namespace, mebn_version: str, work: Path) -> tuple[Path, Path, str]:
+    """The ZIPs of the core and of MEBN, and what to call them in the output. Of a release, each is checked against its SHA256SUMS.txt. What
+    was built from this commit has none: a SNAPSHOT core, and the MEBN given with --mebn-from-commit. Neither is taken on a tag."""
+    from_commit = Path(args.mebn_from_commit) if args.mebn_from_commit else None
+    if on_a_tag() and (from_commit or is_snapshot(args.core_release)):
+        raise SystemExit(
+            "a release takes nothing that is built from its own commit: neither a SNAPSHOT core nor --mebn-from-commit"
+        )
+    if is_snapshot(args.core_release):
+        if not args.core_zip or not from_commit:
+            raise SystemExit(
+                f"core {args.core_release} is not released: give --core-zip and --mebn-from-commit, built from this commit"
+            )
+        core_zip, core = Path(args.core_zip), f"core {Path(args.core_zip).name} of this commit"
+    else:
+        tag, core = f"v{args.core_release}", f"core {args.core_release}"
+        sums = release_sums(tag, args.sums, work / "core-SHA256SUMS.txt")
+        core_zip = checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
+    if from_commit:
+        return core_zip, from_commit, f"NOT FOR A RELEASE: {core}, mebn {from_commit.name} of this commit"
+    mebn_zip = released_mebn(mebn_version, args, work)
+    why = misfit(args.core_release, mebn_version, mebn_zip)
+    if why:
+        raise SystemExit(missing_mebn(why, args.core_release) + ". For a check, give --mebn-from-commit")
+    return core_zip, mebn_zip, f"{core}, mebn {mebn_version}"
+
+
 def release_sums(tag: str, given: str | None, dest: Path) -> dict[str, str]:
     """The SHA256SUMS.txt of release ``tag`` (or the local copy ``given``): file name to sha256."""
     if given:
@@ -90,18 +185,11 @@ def build(args: argparse.Namespace) -> Path:
     here = Path(__file__).resolve().parent
     repo_root = here.parents[2]
     sources = repo_root / "modules" / "unbbayes.learning.mebn" / "src" / "main" / "java"
-    tag = f"v{args.core_release}"
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mebn-bridge-") as tmp:
         work = Path(tmp)
-        mebn_tag = f"mebn-v{MEBN_PLUGIN_VERSION}"
-        sums = release_sums(tag, args.sums, work / "core-SHA256SUMS.txt")
-        mebn_sums = release_sums(mebn_tag, args.mebn_sums, work / "mebn-SHA256SUMS.txt")
-        core_zip = checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
-        mebn_zip = checked_asset(
-            f"unbbayes.prs.mebn-{MEBN_PLUGIN_VERSION}-dist.zip", args.mebn_zip, mebn_sums, work, mebn_tag
-        )
+        core_zip, mebn_zip, used = core_and_mebn(args, MEBN_PLUGIN_VERSION, work)
         core_dir, mebn_dir = work / "core", work / "mebn"
         for z, d in ((core_zip, core_dir), (mebn_zip, mebn_dir)):
             with zipfile.ZipFile(z) as zf:
@@ -152,7 +240,7 @@ def build(args: argparse.Namespace) -> Path:
             raise SystemExit("the bridge jar lacks licence or notice files: " + ", ".join(missing))
         digest = sha256(jar)
         (out / (jar.name + ".sha256")).write_text(f"{digest}  {jar.name}\n")
-        print(f"{jar} {digest} ({jar.stat().st_size} bytes; core {args.core_release}, mebn {MEBN_PLUGIN_VERSION})")
+        print(f"{jar} {digest} ({jar.stat().st_size} bytes; {used})")
         return jar
 
 
@@ -239,12 +327,17 @@ def main() -> int:
         required=True,
         help="the mebn-learning version the jar is for (file name, and what setup-java looks for)",
     )
-    ap.add_argument("--core-release", default="4.50.0", help="the released core that provides the core jar")
+    ap.add_argument(
+        "--core-release",
+        default="4.53.0",
+        help="the released core that provides the core jar; a SNAPSHOT needs --core-zip and --mebn-from-commit",
+    )
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "out"))
     ap.add_argument(
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
     )
     ap.add_argument("--mebn-zip", help="a local copy of the MEBN plug-in dist asset")
+    ap.add_argument("--mebn-from-commit", help="for a check: the MEBN dist ZIP just built from this commit")
     ap.add_argument("--sums", help="a local copy of the core release's SHA256SUMS.txt (else downloaded)")
     ap.add_argument("--mebn-sums", help="a local copy of the MEBN release's SHA256SUMS.txt (else downloaded)")
     args = ap.parse_args()

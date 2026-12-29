@@ -159,7 +159,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		
 		/* Junction Tree Inference */
 		{"junctionTreeNotApplicableError", 
-			"O algoritmo de Árvore de Junção só pode ser usado com uma \n" +
+			"O algoritmo de Árvore de junção só pode ser usado com uma \n" +
 			"rede bayesiana ou diagrama de influência. Favor escolher \n" +
 			"outro algoritmo."},
 

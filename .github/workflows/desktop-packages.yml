@@ -1,5 +1,5 @@
 # Builds the zero-install desktop app (issue #1783, release desktop-zero-install): UnBBayes with its own Java,
-# one zip per platform, as mcp-packages.yml does for the MCP server. jpackage builds only for the platform it runs
+# one zip per platform, as mcp-packages.yml does for the MCP server, and for the Mac a disk image too (#3903). jpackage builds only for the platform it runs
 # on, so tools/release/desktop/package.sh app-image runs on four runners: macOS arm64, macOS x64, Windows x64 and
 # Linux x64. What goes inside (the core's dist zip and the supported plug-ins) does not depend on the platform, so it
 # is built once, on Linux, and handed to the four runners.
@@ -8,8 +8,9 @@
 # A pull request that changes that list takes them too, and a run by hand does unless told otherwise: a tag cannot be
 # moved, so try them on the release branch first. Every other run builds the plug-ins from the checkout, to test today's code.
 #
-# Output: the artifact `desktop-packages`, with unbbayes-<version>-<platform>.zip for the four platforms and
-# SHA256SUMS.txt. On a v4.* tag the desktop release workflow (#1118) attaches those files to the release: it calls
+# Output: the artifact `desktop-packages`, with unbbayes-<version>-<platform>.zip for the four platforms,
+# unbbayes-<version>-<platform>.dmg for the two Macs, and SHA256SUMS.txt. The Mac's zips go once the disk images were tried
+# from a real download on both kinds of Mac (#3903). On a v4.* tag the desktop release workflow (#1118) attaches those files to the release: it calls
 # this workflow (workflow_call) and downloads the artifact `desktop-packages` from the same run; #1118 then drops
 # this workflow's own v4.* tag trigger. This workflow never writes to a release itself, so its token is read-only.
 name: Desktop packages
@@ -125,6 +126,11 @@ jobs:
       - name: Tests of the app icons
         run: python3 tools/release/desktop/test_icons.py
 
+      - name: Tests of the size check and of the Mac's disk image
+        run: |
+          python3 tools/release/desktop/test_check_size.py
+          python3 tools/release/desktop/test_disk_image.py
+
       - name: Smoke-test classes
         run: |
           mvn -B -q dependency:copy-dependencies -DincludeArtifactIds=junit,hamcrest-core -DoutputDirectory=target/smoke-junit
@@ -165,9 +171,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple silicon only from macos-latest, a pool that cancelled jobs with 0 steps on 2026-12-15 (#2070), so it runs
-        # on main, tags and dispatch, not on a pull request (as in mcp-packages.yml)
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"}]' || '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"},{"os":"macos-latest","platform":"macos-aarch64"}]') }}
+        # A pull request builds one Mac, on Apple silicon: with the disk image (#3903) its job takes 2 minutes, and 6 on the
+        # old Intel runner, which runs on main, tags and dispatch. Until 2026-12-28 it was the other way round, because the pool
+        # of macos-latest cancelled jobs with 0 steps on 2026-12-15 (#2070); the 20 jobs on main looked at since then all ran.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-latest","platform":"macos-aarch64"}]' || '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"},{"os":"macos-latest","platform":"macos-aarch64"}]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often unavailable in Dec 2026; a macOS miss does not turn main red. A tag needs
     # all four archives, so there every platform must pass.
@@ -254,14 +261,47 @@ jobs:
           fi
           rm -rf broken
 
+      # #3903: jpackage goes on without a word when its Finder step fails, so disk_image.py looks at the finished file
+      - name: Disk image for the Mac
+        if: startsWith(matrix.platform, 'macos-')
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: |
+          set -euo pipefail
+          tools/release/desktop/package.sh disk-image ${{ matrix.platform }} "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}"
+          dmg=target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.dmg
+          tools/release/desktop/check-size.sh "$dmg"
+          python3 tools/release/desktop/disk_image.py check "$dmg"
+
+      # the whole test in the open disk image, which can't be written to; then the launcher of a copy outside it, as in
+      # Applications: the step above has run the whole test on the same app outside a disk image
+      - name: Smoke test of the app in the disk image and of a copy
+        if: startsWith(matrix.platform, 'macos-')
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir open copied
+          hdiutil attach "target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.dmg" \
+            -readonly -nobrowse -noautoopen -mountpoint "$PWD/open"
+          cp -R open/UnBBayes.app copied/
+          tools/release/desktop/smoke-test.sh open smoke/test-classes smoke/smoke-junit .
+          python3 tools/release/desktop/icons.py check open
+          hdiutil detach open -force
+          tools/release/desktop/check-launcher.sh copied examples/bn/net/asia.net
+          # running it changed nothing in the app
+          codesign --verify --deep --strict copied/UnBBayes.app
+
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.platform }}
-          path: target/desktop-release/unbbayes-${{ needs.inputs.outputs.version }}-${{ matrix.platform }}.zip
+          path: |
+            target/desktop-release/unbbayes-${{ needs.inputs.outputs.version }}-${{ matrix.platform }}.zip
+            target/desktop-release/unbbayes-${{ needs.inputs.outputs.version }}-${{ matrix.platform }}.dmg
           if-no-files-found: error
           retention-days: 1
 
-  # The four archives (or those that were built, off a tag) and their checksums, as one artifact.
+  # The four archives and the two disk images (or those that were built, off a tag) and their checksums, as one artifact.
   sums:
     needs: [inputs, package]
     if: ${{ !cancelled() && needs.inputs.result == 'success' }}
@@ -283,13 +323,14 @@ jobs:
           cd packages
           ls -l
           # a tag must have every platform; elsewhere a missing macOS archive is a runner shortage, reported
-          for p in macos-aarch64 macos-x64 windows-x64 linux-x64; do
-            if [ ! -f "unbbayes-$VERSION-$p.zip" ]; then
-              if [ "$IS_TAG" = true ]; then echo "missing unbbayes-$VERSION-$p.zip" >&2; exit 1; fi
-              echo "::warning::no $p archive in this run"
+          for f in macos-aarch64.dmg macos-x64.dmg macos-aarch64.zip macos-x64.zip windows-x64.zip linux-x64.zip; do
+            if [ ! -f "unbbayes-$VERSION-$f" ]; then
+              if [ "$IS_TAG" = true ]; then echo "missing unbbayes-$VERSION-$f" >&2; exit 1; fi
+              echo "::warning::no $f in this run"
             fi
           done
-          sha256sum *.zip > SHA256SUMS.txt
+          shopt -s nullglob # a run off a tag can have no disk image
+          sha256sum *.zip *.dmg > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v7
@@ -297,6 +338,7 @@ jobs:
           name: desktop-packages
           path: |
             packages/*.zip
+            packages/*.dmg
             packages/SHA256SUMS.txt
           if-no-files-found: error
           # the archives are about 150 MB each (#1785): two weeks on main, tags and dispatch; a day elsewhere

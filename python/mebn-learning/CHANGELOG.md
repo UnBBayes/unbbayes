@@ -4,6 +4,11 @@ The `mebn-learning` package: the reference learner and generator of relational d
 MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository. Release pages:
 [docs/release-0.4.0.md](docs/release-0.4.0.md), [docs/release-0.3.1.md](docs/release-0.3.1.md), [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
 
+## 0.5.0 (unreleased)
+
+- **MEBN Learning needs UnBBayes 4.53.0 or later (but not 5.0) and the MEBN plug-in 1.26.0 or later** (#3398); it was 4.50.0 and 1.25.0. The Java part brings both, so the command line needs nothing new. **An answer can differ from 0.4.0's when nobody knows a link** (#4173): MEBN now averages over all rows that the link could lead to. When MEBN had to leave some of them out, `query` says so.
+- **For programs: `ForwardSampler` refuses evidence that isn't one observed state** (#4288). It took "not this state" for that very state, and a number for each state for the first state, with no message. Now it names the node and stops. No command of this package could meet this, because the worlds that `e2e` samples have no evidence, so no result changes. See [docs/sampling.md](docs/sampling.md#what-is-grounded-and-drawn).
+
 ## 0.4.0 (2026-12-26)
 
 - **`learn-data` also tries the most common value of the related rows** (#3684). A town's style can then follow the paint that most of its houses have, not only whether *any* house is red. It is tried only on links with few enough related rows for UnBBayes to hold its table: up to 18 for a column of 2 values, 11 for 3, 7 for 5. The report names the links where it wasn't tried, and why. **A new model can therefore differ from one that 0.3.0 or 0.3.1 learned from the same tables.** With `--no-most-common`, the same tables give the same model as before; in the window, untick *Also try the most common value of linked rows* under **Learning settings…**. A model that you saved before stays as it is. See [docs/learn-data.md](docs/learn-data.md#the-most-common-value).

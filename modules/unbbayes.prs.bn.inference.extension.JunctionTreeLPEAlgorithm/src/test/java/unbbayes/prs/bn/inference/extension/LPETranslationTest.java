@@ -65,6 +65,8 @@ public class LPETranslationTest {
 		// #2330: the two algorithm names Global Options showed in English
 		assertEquals("\u00c1rvore de Jun\u00e7\u00e3o com absor\u00e7\u00e3o",
 				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getName());
+		assertEquals("Ao propagar, a evid\u00eancia passa a fazer parte da rede: uma evid\u00eancia posterior pode afastar um n\u00f3 das novas probabilidades informadas antes.",
+				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getDescription());
 		assertEquals("Rede de Markov (alfa)", new UniformMarkovNetJunctionTreeAlgorithm().getName());
 	}
 
@@ -88,6 +90,8 @@ public class LPETranslationTest {
 		// #2330: English unchanged, spelling included (core's GlobalOptionsDialogTest quotes it)
 		assertEquals("Junction tree with absortion",
 				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getName());
+		assertEquals("Evidence becomes part of the network when you propagate: a later finding can move a node away from new probabilities entered before.",
+				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getDescription());
 		assertEquals("Markov Net (alpha)", new UniformMarkovNetJunctionTreeAlgorithm().getName());
 	}
 }

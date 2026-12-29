@@ -1,0 +1,166 @@
+net
+{
+     UnBBayes_gallery_title = "Koalas";
+     UnBBayes_gallery_model_by = "Dhananjay Thiruvady";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/126";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. The numbers of cases behind the tables are left out. The findings saved in the file are left out. The decisions that Netica had worked out are left out; UnBBayes works them out itself.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "Koalas";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+decision Cull
+{
+     label = "";
+     position = (330 40);
+     UNBBAYES_NODE_COLOR = "-14336";
+     states = ("Yes" "No" "Maybe");
+}
+
+decision Relocate
+{
+     label = "";
+     position = (185 214);
+     UNBBAYES_NODE_COLOR = "-14336";
+     states = ("Yes" "No" "Maybe");
+}
+
+node KoalaPopulation
+{
+     label = "";
+     position = (330 388);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Low" "Medium" "High");
+}
+
+utility U
+{
+     label = "";
+     position = (475 214);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+node NveSocialImplications
+{
+     label = "";
+     position = (620 388);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("None" "Minor" "Severe");
+}
+
+utility V
+{
+     label = "";
+     position = (40 388);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+node TreeSpecies
+{
+     label = "";
+     position = (475 562);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Low" "High");
+}
+
+node Tourists
+{
+     label = "";
+     position = (185 562);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Low" "High");
+}
+
+utility W
+{
+     label = "";
+     position = (475 716);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+utility X
+{
+     label = "";
+     position = (185 716);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+potential (Cull)
+{
+}
+
+potential (Relocate | Cull)
+{
+}
+
+potential (KoalaPopulation | Cull Relocate)
+{
+ data = ((( 0.9 0.08 0.02 )
+( 0.5 0.45 0.05 )
+( 0.85 0.1 0.05 ))
+(( 0.5 0.45 0.05 )
+( 0.1 0.5 0.4 )
+( 0.1 0.6 0.3 ))
+(( 0.7 0.25 0.05 )
+( 0.5 0.45 0.05 )
+( 0.6 0.35 0.05 )));
+}
+
+potential (U | Cull)
+{
+ data = ( -100.0 
+ 0.0 
+ -50.0 );
+}
+
+potential (NveSocialImplications | Cull Relocate)
+{
+ data = ((( 0.0 0.1 0.9 )
+( 0.0 0.01 0.99 )
+( 0.0 0.05 0.95 ))
+(( 0.9 0.1 0.0 )
+( 0.95 0.05 0.0 )
+( 0.99 0.01 0.0 ))
+(( 0.1 0.5 0.4 )
+( 0.1 0.4 0.5 )
+( 0.25 0.3 0.45 )));
+}
+
+potential (V | Relocate)
+{
+ data = ( -10.0 
+ 0.0 
+ -5.0 );
+}
+
+potential (TreeSpecies | KoalaPopulation)
+{
+ data = (( 0.05 0.95 )
+( 0.6 0.4 )
+( 0.9 0.1 ));
+}
+
+potential (Tourists | KoalaPopulation)
+{
+ data = (( 0.9 0.1 )
+( 0.3 0.7 )
+( 0.1 0.9 ));
+}
+
+potential (W | TreeSpecies)
+{
+ data = ( -100.0 
+ 100.0 );
+}
+
+potential (X | Tourists)
+{
+ data = ( -10.0 
+ 10.0 );
+}
+

@@ -34,6 +34,10 @@ export interface NetworkSnapshot {
   full: Full | null;
   /** Whether edits wait in this page for the connection. */
   waiting: boolean;
+  /** An edit has waited for so long that the status line says so (#3809). */
+  late: boolean;
+  /** Goes up when edits from an earlier visit were made (#3809). */
+  keptMade: number;
   /** The network is open again, without the account whose sign-in ended (#3075). */
   signInEnded: boolean;
   /** Edits that could not be made (#3075). */
@@ -63,6 +67,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       ended: store.ended,
       full: store.full,
       waiting: store.status !== 'ready' && store.pending.length > 0,
+      late: store.late,
+      keptMade: store.keptMade,
       signInEnded: store.signInEnded,
       dropped: store.dropped,
       notMade: store.notMade,
@@ -86,6 +92,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.ended === next.ended &&
       old.full === next.full &&
       old.waiting === next.waiting &&
+      old.late === next.late &&
+      old.keptMade === next.keptMade &&
       old.signInEnded === next.signInEnded &&
       old.dropped === next.dropped &&
       old.notMade === next.notMade

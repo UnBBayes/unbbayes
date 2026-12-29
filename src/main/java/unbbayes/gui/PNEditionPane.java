@@ -474,7 +474,13 @@ public class PNEditionPane extends JPanel {
 							final String name = txtName.getText(0, txtName.getText()
 									.length());
 							matcher = wordPattern.matcher(name);
-							if (matcher.matches()) {
+							if (netWindow.getGraphPane().nameNewNode(nodeAux, name)) {
+								txtName.setText(nodeAux.getName());
+								txtDescription.setText(nodeAux.getDescription());
+								netWindow.getGraphPane().updateSelectedNode();
+								netWindow.getGraphPane().update();
+								numbers.nameChanged();
+							} else if (matcher.matches()) {
 								// one "Rename" undo step (issue #12)
 								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
 									public void run() {
