@@ -174,7 +174,9 @@ python3 tools/web/load_trial.py --jar web/server/target/unbbayes-web-server-*.ja
     --models asia,child,insurance,hailfinder,large
 ```
 
-`large` is a made-up network near the most a guest may import: 40 nodes of 8 states, each with the two before it.
+`large` is a made-up network near the most a guest may import: 40 nodes of 8 states, each with the two before it. The tables below leave out what
+wasn't measured or adds nothing: Child was only measured for the size of a copy, and Hailfinder only as a model that a class
+opens.
 
 **A class that opens one model.** 40 people behind one address, all at the same moment, each getting a copy made from the
 model's file and opening it. Nobody was refused.

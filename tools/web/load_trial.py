@@ -69,6 +69,14 @@ class Server:
         self.sampling = False
 
     def __enter__(self):
+        try:
+            self.start()
+        except BaseException as error:  # Ctrl-C and a failed command too: __exit__ isn't called when __enter__ fails
+            self.__exit__(type(error), error, None)
+            raise
+        return self
+
+    def start(self):
         sh("docker", "network", "create", NAME)
         sh("docker", "run", "-d", "--name", self.db, "--network", NAME, "-e", "POSTGRES_USER=unbbayes",
            "-e", f"POSTGRES_PASSWORD={PASSWORD}", "-e", "POSTGRES_DB=unbbayes", "postgres:17-alpine")
@@ -86,12 +94,11 @@ class Server:
         self.wait(self.healthy, "the server")
         self.sampling = True
         threading.Thread(target=self.sample, daemon=True).start()
-        return self
 
     def __exit__(self, *error):
         self.sampling = False
-        if error[0]:
-            print(sh("docker", "logs", "--tail", "40", self.app))
+        if error[0]:  # the server's last lines, when it got as far as having any; never an error of its own
+            subprocess.run(["docker", "logs", "--tail", "40", self.app])
         for container in (self.app, self.db):
             subprocess.run(["docker", "rm", "-f", "-v", container], capture_output=True)
         subprocess.run(["docker", "network", "rm", NAME], capture_output=True)
