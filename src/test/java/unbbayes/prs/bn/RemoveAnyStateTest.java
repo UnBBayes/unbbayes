@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.undo.NodeEdit;
 
 /** Removing a state that isn't the last one (#2986): the other states keep their numbers. */
 public class RemoveAnyStateTest {
@@ -63,5 +64,41 @@ public class RemoveAnyStateTest {
 		ProbabilisticNode node = node(new ProbabilisticNetwork("net"), "One", "only");
 		node.removeState(0);
 		assertEquals(1, node.getStatesSize());
+	}
+
+	@Test
+	public void aFindingStaysWithItsStateAndGoesWithIt() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		ProbabilisticNode node = node(net, "S", "yes", "no", "maybe");
+		node.initMarginalList();
+
+		node.addFinding(1);
+		node.removeState(0);
+		assertEquals("no", node.getStateAt(node.getEvidence()));
+		assertEquals(1f, node.getMarginalAt(0), 0f);
+
+		node.removeState(0); // the observed one
+		assertEquals(-1, node.getEvidence());
+
+		node.appendState("other");
+		node.addFinding(1, true);
+		node.removeLastState(); // the toolbar's −
+		assertEquals(-1, node.getEvidence());
+	}
+
+	@Test
+	public void undoOfARemovalKeepsTheFindingOnItsState() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		ProbabilisticNode node = node(net, "S", "yes", "no", "maybe");
+		node.initMarginalList();
+		node.addFinding(2);
+		NodeEdit.State before = NodeEdit.capture(net, node);
+		node.removeState(0);
+		NodeEdit edit = NodeEdit.between(before, "Remove state", null, () -> { });
+		assertEquals("maybe", node.getStateAt(node.getEvidence()));
+		edit.undo();
+		assertEquals("maybe", node.getStateAt(node.getEvidence()));
+		edit.redo();
+		assertEquals("maybe", node.getStateAt(node.getEvidence()));
 	}
 }

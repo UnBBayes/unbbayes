@@ -133,6 +133,37 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		}
     		writeBack(tables.get(i), numbers.get(i), oldSize, dropped);
     	}
+    	keepFinding(oldSize, dropped);
+    }
+
+    /**
+     * Evidence is held by the number of a state, so a change of the states has to move it (#2986). A finding stays with its
+     * state and goes with it when that state goes. Uncertain evidence has a number for each state, which no longer fit, so
+     * it goes.
+     */
+    private void keepFinding(int oldSize, int dropped) {
+    	int size = getStatesSize();
+    	if (size == oldSize) {
+    		return;
+    	}
+    	boolean observed = hasEvidence() || hasLikelihood();
+    	int state = evidence;
+    	boolean negative = negativeFinding;
+    	boolean gone = hasLikelihood() || vectorFinding != null || (dropped >= 0 ? state == dropped : state >= size);
+    	if (marginalList != null) {
+    		initMarginalList(); // one number for each state there is now
+    	}
+    	if (!observed) {
+    		return;
+    	}
+    	if (gone) {
+    		resetEvidence();
+    		return;
+    	}
+    	evidence = dropped >= 0 && state > dropped ? state - 1 : state;
+    	if (marginalList != null) {
+    		addFinding(evidence, negative); // shows it on the states as they are now
+    	}
     }
 
     /** Writes the numbers that the table had when this node had that many states. See {@link #changeStates(int, Runnable)}. */

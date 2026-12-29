@@ -198,6 +198,50 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> assertFalse("the last state stays", find(columns().getNodePanel(), "removeState0").isEnabled()));
 	}
 
+	/** A click that makes a field refuse its text only shows why. The next click does its work. */
+	@Test
+	public void theClickThatRefusesANameDoesNothingElse() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		press("editStates");
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.JTextField field = (javax.swing.JTextField) find(columns().getNodePanel(), "state0");
+			javax.swing.JButton add = (javax.swing.JButton) find(columns().getNodePanel(), "addState");
+			field.setText("no");
+			add.getModel().setPressed(true); // as the mouse does, which takes the focus from the field
+			for (java.awt.event.FocusListener listener : field.getFocusListeners()) {
+				listener.focusLost(new java.awt.event.FocusEvent(field, java.awt.event.FocusEvent.FOCUS_LOST, false, add));
+			}
+			add.getModel().setArmed(true);
+			add.getModel().setPressed(false);
+		});
+		settle();
+		assertEquals(2, node.getStatesSize());
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(columns().getNodePanel(), "state0Error").isVisible()));
+		press("addState");
+		assertEquals(3, node.getStatesSize());
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.JTextField added = (javax.swing.JTextField) find(columns().getNodePanel(), "state2");
+			assertEquals("the new name is ready to type over", added.getText(), added.getSelectedText());
+			assertEquals("State 3", added.getAccessibleContext().getAccessibleName());
+		});
+		type("state0", "often");
+		EdtTestSupport.runOnEdt(() -> assertEquals("Remove often",
+				((javax.swing.JButton) find(columns().getNodePanel(), "removeState0")).getToolTipText()));
+	}
+
+	/** More than ten states are counted on the closed section's line, not named. */
+	@Test
+	public void manyStatesAreCounted() throws Throwable {
+		Node node = net.getNodes().get(0);
+		for (int i = 0; i < 9; i++) {
+			node.appendState("s" + i);
+		}
+		select(node);
+		EdtTestSupport.runOnEdt(() -> assertEquals("11 states",
+				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "stateNames")).getText()));
+	}
+
 	private void press(String button) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> ((javax.swing.JButton) find(columns().getNodePanel(), button)).doClick(0));
 		settle();

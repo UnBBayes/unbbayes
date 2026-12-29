@@ -10,6 +10,7 @@ import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -63,10 +64,15 @@ final class NodePanel extends JPanel {
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
 	private final JPanel states = column();
 	private final JLabel statesTitle = new JLabel();
-	private final JButton statesEdit = new JButton();
+	private final JButton statesEdit = NodeValueList.link("");
 	private final JPanel statesList = column();
 	private final List<Field> stateFields = new ArrayList<Field>();
 	private boolean editingStates;
+	private final List<JButton> removeButtons = new ArrayList<JButton>();
+	/** The button whose press made a field refuse its text: that click only shows why. */
+	private transient Component held;
+	/** Above this many states, the line shows their number, as the node does in <i>Model</i>. */
+	private static final int NAMED_STATES = 10;
 	private transient Node node;
 
 	NodePanel(GraphPane canvas, ResourceBundle words) {
@@ -85,9 +91,10 @@ final class NodePanel extends JPanel {
 		heading.add(statesTitle, BorderLayout.LINE_START);
 		heading.add(statesEdit, BorderLayout.LINE_END);
 		statesEdit.setName("editStates");
-		statesEdit.putClientProperty("JButton.buttonType", "borderless");
 		statesEdit.addActionListener(e -> {
-			applyTypedText();
+			if (onlyShowsWhy(statesEdit)) {
+				return;
+			}
 			editingStates = !editingStates;
 			show(node);
 		});
@@ -204,21 +211,21 @@ final class NodePanel extends JPanel {
 		statesTitle.setFont(PartButton.font(Font.BOLD, 13f));
 		statesEdit.setText(words.getString(open ? "nodePanelDone" : "nodePanelEdit"));
 		statesEdit.setVisible(editable);
-		statesEdit.setForeground(javax.swing.UIManager.getColor("Component.linkColor")); // the theme's, at each showing
 		if (open && stateFields.size() == node.getStatesSize()) { // the fields stay, so that the focus does
 			for (int i = 0; i < stateFields.size(); i++) {
 				stateFields.get(i).load(node.getStateAt(i));
+				describeRemove(i);
 			}
 			return;
 		}
 		stateFields.clear();
+		removeButtons.clear();
 		statesList.removeAll();
 		if (!open) {
-			List<String> names = new ArrayList<String>();
-			for (int i = 0; i < node.getStatesSize(); i++) {
-				names.add(node.getStateAt(i));
+			List<String> lines = ModelNodeLines.of(node); // the names and their number, or a number's scale
+			if (!lines.isEmpty()) {
+				statesList.add(note("stateNames", lines.get(node.getStatesSize() > NAMED_STATES && lines.size() > 1 ? 1 : 0)));
 			}
-			statesList.add(note("stateNames", String.join(" \u00b7 ", names)));
 			if (calculated != null) {
 				statesList.add(note("statesCalculated", calculated));
 			}
@@ -230,22 +237,34 @@ final class NodePanel extends JPanel {
 		}
 		JButton add = new JButton(words.getString(decision ? "nodePanelAddOption" : "nodePanelAddState"));
 		add.setName("addState");
-		add.addActionListener(e -> changeStates("addStateEdit", () -> canvas.getController().insertState(node)));
+		add.addActionListener(e -> {
+			if (changeStates(add, "addStateEdit", () -> canvas.getController().insertState(node))) {
+				Field added = stateFields.get(stateFields.size() - 1);
+				added.text.requestFocusInWindow();
+				added.text.selectAll(); // ready to type, as a new node's name
+			}
+		});
 		statesList.add(left(add));
 	}
 
 	private JPanel stateRow(int index) {
-		Field field = new Field("state" + index, null, node.getStateAt(index), typed -> renameState(index, typed));
+		String spoken = MessageFormat.format(
+				words.getString(node instanceof DecisionNode ? "nodePanelOptionNumber" : "nodePanelStateNumber"), index + 1);
+		Field field = new Field("state" + index, null, spoken, typed -> renameState(index, typed));
 		field.load(node.getStateAt(index));
 		stateFields.add(field);
 		JButton remove = new JButton("\u00d7");
 		remove.setName("removeState" + index);
-		String spoken = MessageFormat.format(words.getString("nodePanelRemoveState"), node.getStateAt(index));
-		remove.setToolTipText(spoken);
-		remove.getAccessibleContext().setAccessibleName(spoken);
 		remove.putClientProperty("JButton.buttonType", "borderless");
-		remove.setEnabled(node.getStatesSize() > 1); // the last state can't be removed
-		remove.addActionListener(e -> changeStates("removeStateEdit", () -> canvas.getController().removeState(node, index)));
+		removeButtons.add(remove);
+		describeRemove(index);
+		remove.addActionListener(e -> {
+			if (changeStates(remove, "removeStateEdit", () -> canvas.getController().removeState(node, index))) {
+				int next = Math.min(index, stateFields.size() - 1);
+				JButton after = removeButtons.get(next);
+				(after.isEnabled() ? after : stateFields.get(next).text).requestFocusInWindow();
+			}
+		});
 		JPanel row = new JPanel(new BorderLayout(UIScale.scale(4), 0)) {
 			private static final long serialVersionUID = 1L;
 
@@ -262,16 +281,48 @@ final class NodePanel extends JPanel {
 		return left(row);
 	}
 
-	/** Adds or removes a state, after what is typed is taken, as one step of <i>Undo</i>. */
-	private void changeStates(String edit, Runnable change) {
+	/** Gives the <i>×</i> of a state its words. It is off for the only state, and then its tooltip says why. */
+	private void describeRemove(int index) {
+		JButton remove = removeButtons.get(index);
+		String spoken = MessageFormat.format(words.getString("nodePanelRemoveState"), node.getStateAt(index));
+		boolean only = node.getStatesSize() <= 1;
+		String why = only ? words.getString(node instanceof DecisionNode ? "nodePanelLastOption" : "nodePanelLastState") : null;
+		remove.setEnabled(!only);
+		remove.setToolTipText(only ? why : spoken);
+		remove.getAccessibleContext().setAccessibleName(spoken);
+		remove.getAccessibleContext().setAccessibleDescription(why);
+	}
+
+	/**
+	 * Takes what is typed before a button of the states does its work.
+	 *
+	 * @return whether this click must do nothing else, because a text was just refused and its reason has to be read
+	 */
+	private boolean onlyShowsWhy(JButton button) {
+		boolean refusedByThisPress = button == held;
+		held = null;
+		if (refusedByThisPress) {
+			return true;
+		}
+		boolean reasonBefore = getRefused() != null;
 		applyTypedText();
-		if (getRefused() != null || !isThere()) {
-			return;
+		return !reasonBefore && getRefused() != null;
+	}
+
+	/**
+	 * Adds or removes a state, as one step of <i>Undo</i>.
+	 *
+	 * @return whether it was done
+	 */
+	private boolean changeStates(JButton button, String edit, Runnable change) {
+		if (onlyShowsWhy(button) || !isThere()) {
+			return false;
 		}
 		canvas.recordingNodeEdit(node, edit, change);
 		canvas.update();
 		refreshFields();
 		show(node);
+		return true;
 	}
 
 	/** @return why the state can't have this name, or null when it was taken */
@@ -494,7 +545,14 @@ final class NodePanel extends JPanel {
 				@Override
 				public void focusLost(FocusEvent e) {
 					if (!e.isTemporary()) {
+						held = null;
+						boolean reasonBefore = error.isVisible();
 						takeIfTyped();
+						Component to = e.getOppositeComponent();
+						if (!reasonBefore && error.isVisible() && to instanceof AbstractButton
+								&& ((AbstractButton) to).getModel().isPressed()) {
+							held = to;
+						}
 						if (error.isVisible()) {
 							put(loaded); // show what the node has; why the other text was not taken stays
 						}
@@ -525,7 +583,7 @@ final class NodePanel extends JPanel {
 		/** Shows what the node has, unless the user has typed something else. */
 		void load(String value) {
 			String shown = value.replace('\n', ' '); // as a field shows it: a line break is no change to take
-			if (text.getText().equals(loaded)) {
+			if (text.getText().equals(loaded) && !text.getText().equals(shown)) { // setting the same text drops the selection
 				put(shown);
 			}
 			loaded = shown;
