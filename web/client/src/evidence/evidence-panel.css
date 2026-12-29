@@ -42,6 +42,7 @@
 
 .evidence-files {
   display: flex;
+  flex-wrap: wrap; /* the Portuguese words don't fit beside each other (#3777) */
   gap: 6px;
   padding: 0 10px 4px;
 }
