@@ -105,6 +105,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** What the last save could not write of the user's changes; see {@link NetworkContent#lost}. */
 	private Set<String> notKept = Collections.emptySet();
 
+	/** Whether this is a copy that was never saved (#2991): it counts as unsaved, also without a change. */
+	private boolean unsavedCopy;
+
 	/** The network when its compilation started, or null while it does not compile or if it could not be taken. */
 	private NetworkContent contentBeforeCompiling = null;
 
@@ -873,6 +876,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** For how long after its last change of size a window that opens still fits its network. In milliseconds. */
 	private static final int FITS_FOR = 300;
 
+	/** Makes this window count as unsaved until it is saved: it is a copy of another one (#2991). */
+	void markUnsavedCopy() {
+		unsavedCopy = true;
+	}
+
 	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
 	void markUnchanged() {
 		savedContent = content();
@@ -886,6 +894,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 * @param written the file
 	 */
 	void markSaved(BaseIO io, File written) {
+		unsavedCopy = false;
 		NetworkContent now = content();
 		if (now == null || savedContent == null || now.equals(savedContent)) {
 			savedContent = now;
@@ -925,7 +934,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			return false;
 		}
 		NetworkContent now = content();
-		return now == null || !now.equals(savedContent); // not known: ask, never lose something silently
+		return unsavedCopy || now == null || !now.equals(savedContent); // not known: ask, never lose something silently
 	}
 
 	/** @return what the network holds now, or null if that cannot be told */
@@ -1371,6 +1380,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** @return how this window writes percentages, with the decimals of <i>Options &rsaquo; Nodes and names</i> (#3000) */
 	PercentText getPercentText() {
 		return options == null ? new PercentText() : options.getPercentText();
+	}
+
+	int getDecimals() {
+		return getOptions().getDecimals();
 	}
 
 	/** Chooses the decimals, from 0 to 4, and tells the listeners of {@link #PERCENT_TEXT}. */
