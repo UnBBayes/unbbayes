@@ -910,6 +910,11 @@ public class SENController {
 	 * If its findings are impossible together, none is entered. A message says what wasn't entered.
 	 */
 	public void enterFileEvidence() {
+		enterEvidence();
+		sayCopySettings();
+	}
+
+	private void enterEvidence() {
 		if (copiedEvidence != null) {
 			enterCopiedEvidence();
 			return;
@@ -958,6 +963,36 @@ public class SENController {
 			SwingUtilities.invokeLater(() -> getErrorReporter().showError(resource.getString("fileEvidenceTitle"),
 					String.join("\n\n", problems))); // later, so that the compiled network shows behind it
 		}
+	}
+
+	/** What the status line of a copy says about its algorithm after the first compilation (#4415); null for nothing. */
+	private String copyNotice;
+
+	/** Puts {@link #copyNotice} before the status text, once. The next change of the evidence takes it away. */
+	private void sayCopySettings() {
+		if (copyNotice == null) {
+			return;
+		}
+		compiledStatus = screen.getStatus().getText();
+		enteredStatus = copyNotice + " " + compiledStatus;
+		copyNotice = null;
+		screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
+	}
+
+	/**
+	 * The settings of an algorithm don't go over to a copy, and a plug-in's may have any. Only the junction tree of Core has none
+	 * but the meaning of uncertain evidence, which does go over.
+	 * @param used the algorithm of the copy
+	 * @return what the copy says about that; null if there is nothing to say
+	 */
+	private String noticeForCopy(IInferenceAlgorithm used) {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		if (algorithm == null || algorithm.getClass() == JunctionTreeAlgorithm.class) {
+			return null;
+		}
+		return used.getClass() == algorithm.getClass()
+				? MessageFormat.format(resource.getString("copyUsualSettings"), algorithm.getName())
+				: MessageFormat.format(resource.getString("copyOtherAlgorithm"), used.getName(), algorithm.getName());
 	}
 
 	/** The evidence of the window that this one is a copy of, until this network is compiled for the first time (#2991). */
@@ -1012,7 +1047,8 @@ public class SENController {
 	 * Gives the window of a copy of this network the same evidence (#2991): what is entered here, or what the file has as long as
 	 * this network wasn't compiled. The copy enters it when it shows its compiled network. It also gets an algorithm of the same
 	 * kind, so that the two answers can be compared. If that can't be made, the copy keeps its own, and uncertain evidence stays
-	 * out where its numbers would mean something else.
+	 * out where its numbers would mean something else. The status line of the copy says if it has another algorithm, or the usual
+	 * settings of the same one (#4415): after the compilation, or right away if there is none yet.
 	 * @param copy the controller of the copy, whose nodes have the same names and states
 	 */
 	public void copyEvidenceTo(SENController copy) {
@@ -1020,6 +1056,12 @@ public class SENController {
 		IInferenceAlgorithm same = copy.newAlgorithmLike(getInferenceAlgorithm());
 		if (same != null) {
 			copy.inferenceAlgorithm = same;
+		}
+		String notice = noticeForCopy(copy.getInferenceAlgorithm());
+		if (screen.isCompiled()) {
+			copy.copyNotice = notice;
+		} else if (notice != null) {
+			copy.screen.setStatus(notice); // the user can still change the settings before compiling
 		}
 		if (screen.isCompiled()) {
 			EnteredEvidence here = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
@@ -1710,6 +1752,7 @@ public class SENController {
 			Debug.println(getClass(), "The network was not put back", fault); // the error of the compile is reported below
 		}
 		forgetCopiedEvidence(); // the network can change before it is compiled again
+		copyNotice = null; // the user can pick another algorithm, or other settings, before that
 		if (e instanceof TablesRefusedException) {
 			TablesRefusedException refused = (TablesRefusedException) e;
 			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {

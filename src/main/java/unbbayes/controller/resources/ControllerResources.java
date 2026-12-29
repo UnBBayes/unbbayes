@@ -109,6 +109,8 @@ public class ControllerResources extends ListResourceBundle {
 		{"uncertainBesideStateTakenBack","The uncertain evidence for {0} was taken back, because the algorithm chosen now cannot use it together with a state of the same node. The states and the other evidence stay."},
 		{"fileEvidenceTitle","Evidence of the file"},
 		{"fileEvidenceWaits","These beliefs don't count your evidence yet."},
+		{"copyUsualSettings","This copy uses {0} with its usual settings."},
+		{"copyOtherAlgorithm","This copy uses {0}, not {1}."},
 		{"fileEvidenceEntered","{0,choice,1#1 finding|1<{0} findings} of the file entered."},
 		{"fileEvidenceGone","The evidence of the file for {1} was not entered, because {0,choice,1#this node was|1<these nodes were} deleted or got other states after the file was opened."},
 		{"fileEvidenceUnclear","The likelihoods of the file for {0} were not entered. The algorithm in the options does not take numbers as likelihoods. To count them, choose {1} with likelihood evidence there, and open the file again."},
