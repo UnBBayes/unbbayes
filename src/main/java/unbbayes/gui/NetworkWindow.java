@@ -850,7 +850,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** Shows a card on the canvas while the network has no nodes; until then there are no beliefs to see either (#2985). */
 	private void sayHowToStart(CanvasScrollPane pane) {
 		EmptyNetworkCard start = new EmptyNetworkCard(graphPane, resource,
-				() -> pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick(), () -> {
+				() -> {
+					pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick();
+					graphPane.requestFocusInWindow(); // so that Enter adds the node, for who has no mouse
+				}, () -> {
 					java.awt.Window frame = javax.swing.SwingUtilities.getWindowAncestor(this);
 					if (frame instanceof UnBBayesFrame) {
 						((UnBBayesFrame) frame).showExamples();

@@ -741,14 +741,6 @@ public class GraphPane extends UCanvas {
 				addShape(shape);
 				showCPT(newNode);
 				shape.setState(UShape.STATE_SELECTED, null);
-				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
-					javax.swing.JTextField name = controller.getScreen().getTxtName();
-					SwingUtilities.invokeLater(() -> {
-						name.requestFocusInWindow();
-						name.selectAll();
-					});
-				}
-
 			}
 				break;
 			case CREATE_DECISION_NODE: {
@@ -840,9 +832,40 @@ public class GraphPane extends UCanvas {
 				if (toolListener != null) {
 					toolListener.toolUsed();
 				}
+				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
+					javax.swing.JTextField name = controller.getScreen().getTxtName();
+					SwingUtilities.invokeLater(() -> {
+						name.requestFocusInWindow();
+						name.selectAll();
+					});
+				}
 			}
 		}
 
+	}
+
+	/**
+	 * In the new window, does with the chosen node tool what a click in the middle of the visible canvas does (#2985), so that a
+	 * node can be added with the keyboard.
+	 *
+	 * @return false if no node tool is chosen
+	 */
+	private boolean addNodeInTheMiddle() {
+		GraphAction tool = getAction();
+		if (!isNamesPreferred() || tool != GraphAction.CREATE_PROBABILISTIC_NODE && tool != GraphAction.CREATE_DECISION_NODE
+				&& tool != GraphAction.CREATE_UTILITY_NODE && tool != GraphAction.ADD_PLUGIN_NODE) {
+			return false;
+		}
+		java.awt.Rectangle visible = getVisibleRect();
+		Point2D middle = toModel(new Point2D.Double(visible.getCenterX(), visible.getCenterY()));
+		int x = (int) middle.getX();
+		int y = (int) middle.getY();
+		while (hasNodeAt(x, y)) { // the next one doesn't cover it
+			x += 20;
+			y += 20;
+		}
+		mouseClicked(new MouseEvent(this, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, x, y, 1, false, MouseEvent.BUTTON1));
+		return true;
 	}
 
 	public void mouseReleased(MouseEvent e) {
@@ -1279,12 +1302,21 @@ public class GraphPane extends UCanvas {
 		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
 	}
 
-	/** <i>Enter</i> opens the small window of the selected number, as a double-click does. */
+	private boolean hasNodeAt(int x, int y) {
+		for (Node node : controller.getNetwork().getNodes()) {
+			if ((int) node.getPosition().getX() == x && (int) node.getPosition().getY() == y) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** <i>Enter</i> adds a node with the chosen tool, or opens the small window of the selected number, as a double-click does. */
 	@Override
 	protected boolean processKeyBinding(javax.swing.KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
 		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
 				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
-				&& controller.getScreen().openNumber(controller.getSelectedNode())) {
+				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode()))) {
 			return true;
 		}
 		return super.processKeyBinding(stroke, e, condition, pressed);

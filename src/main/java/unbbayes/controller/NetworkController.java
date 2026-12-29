@@ -1018,7 +1018,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	}
 
 	/**
-	 * Names a node that still has the names of {@link #insertChanceNode(double, double)} with a full name, such as <i>Rain?</i>
+	 * Names a node that still has the names it was added with (<i>Node 1</i>, or <i>D1</i> for both) with a full name, such as <i>Rain?</i>
 	 * (#2985). The short name is made from it: <i>Rain</i>, or <i>Rain_2</i> if another node has that. A text without a letter
 	 * from A to Z, such as <i>???</i> or a name in Cyrillic, leaves the short name as it is.
 	 *
@@ -1027,8 +1027,9 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public boolean nameNewNode(Node node, String typed) {
 		String full = typed.trim();
-		if (!SENController.isNameOfNewNode(node.getName(), node.getDescription())
-				|| Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
+		boolean isNew = SENController.isNameOfNewNode(node.getName(), node.getDescription())
+				|| node.getName().equals(node.getDescription()) && node.getName().matches("[CDU][0-9]+");
+		if (!isNew || Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
 			return false;
 		}
 		String base = Normalizer.normalize(full, Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-zA-Z0-9]+", "_")
