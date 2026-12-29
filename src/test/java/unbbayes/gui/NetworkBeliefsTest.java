@@ -754,9 +754,9 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertNull(node("X")));
 	}
 
-	/** Two states ruled out are entered as numbers, and for this algorithm those would be probabilities. */
+	/** Likelihoods from before the switch don't come back as new probabilities, also not with <i>Undo</i>. */
 	@Test
-	public void withNewProbabilitiesOneStateIsRuledOut() throws Throwable {
+	public void likelihoodsAreForgottenByAnAlgorithmThatTakesNewProbabilities() throws Throwable {
 		open(load(ASIA));
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("S"), Observation.uncertain(1, 0.5f)));
@@ -775,6 +775,45 @@ public class NetworkBeliefsTest {
 			beliefs().observe(node("S"), Observation.uncertain(0.2f, 0.8f));
 			assertEquals(word("beliefsNotCounted") + " " + word("updateWrites"), updateLine());
 		});
+	}
+
+	/** Two states ruled out are entered as numbers, which for such an algorithm would be probabilities. So the second one takes the place of the first. */
+	@Test
+	public void withNewProbabilitiesOneStateIsRuledOut() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("three");
+		ProbabilisticNode level = new ProbabilisticNode();
+		level.setName("Level");
+		for (String state : new String[] {"low", "middle", "high"}) {
+			level.appendState(state);
+		}
+		PotentialTable table = level.getProbabilityFunction();
+		table.addVariable(level);
+		for (int i = 0; i < 3; i++) {
+			table.setValue(i, new float[] {0.2f, 0.3f, 0.5f}[i]);
+		}
+		network.addNode(level);
+		open(network);
+		seeBeliefs();
+		excludeWithMenu("Level", 0);
+		excludeWithMenu("Level", 1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Observation.isNoneOf(Arrays.asList(0, 1)), observed().get(node("Level")));
+			beliefs().clear();
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		Changing algorithm = new Changing();
+		algorithm.newProbabilities = true;
+		switchToChanging(algorithm);
+		excludeWithMenu("Level", 0);
+		excludeWithMenu("Level", 1);
+		EdtTestSupport.runOnEdt(() -> assertEquals(Observation.isNot(1), observed().get(node("Level"))));
+		updateHere();
+		EdtTestSupport.runOnEdt(() -> assertEquals(0.2 / 0.7, belief("Level", 0), 1e-5));
+	}
+
+	private void excludeWithMenu(String node, int state) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> named(beliefs().menu(node(node), state), "stateNot").doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
 	}
 
 	/** Opening a file never changes its network: the evidence that it has waits like any other. */
