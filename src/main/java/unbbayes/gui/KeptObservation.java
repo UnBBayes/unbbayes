@@ -1,7 +1,11 @@
 package unbbayes.gui;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -15,8 +19,8 @@ import unbbayes.prs.Node;
  */
 final class KeptObservation {
 
-	/** The state, or null for uncertain evidence. */
-	private final String state;
+	/** The state, or the states that the node is not in; null for uncertain evidence. */
+	private final Set<String> states;
 	private final boolean not;
 	/** The number of each state, or null if the evidence isn't uncertain. */
 	private final Map<String, Float> numbers;
@@ -25,10 +29,13 @@ final class KeptObservation {
 		float[] likelihood = observation.getLikelihood();
 		not = observation.isNot();
 		if (likelihood == null) {
-			state = node.getStateAt(observation.getState());
+			states = new LinkedHashSet<String>();
+			for (int state : not ? observation.getExcluded() : Collections.singletonList(observation.getState())) {
+				states.add(node.getStateAt(state));
+			}
 			numbers = null;
 		} else {
-			state = null;
+			states = null;
 			numbers = new LinkedHashMap<String, Float>();
 			for (int i = 0; i < likelihood.length; i++) {
 				numbers.put(node.getStateAt(i), likelihood[i]);
@@ -36,8 +43,8 @@ final class KeptObservation {
 		}
 	}
 
-	private KeptObservation(String state, boolean not, Map<String, Float> numbers) {
-		this.state = state;
+	private KeptObservation(Set<String> states, boolean not, Map<String, Float> numbers) {
+		this.states = states;
 		this.not = not;
 		this.numbers = numbers;
 	}
@@ -45,26 +52,33 @@ final class KeptObservation {
 	/** @return the same observation after the node's states got other names, from the old name to the new one (#3814) */
 	KeptObservation renamed(Map<String, String> names) {
 		if (numbers == null) {
-			return new KeptObservation(names.getOrDefault(state, state), not, null);
+			Set<String> renamed = new LinkedHashSet<String>();
+			states.forEach(state -> renamed.add(names.getOrDefault(state, state)));
+			return new KeptObservation(renamed, not, null);
 		}
 		Map<String, Float> renamed = new LinkedHashMap<String, Float>();
 		numbers.forEach((name, number) -> renamed.put(names.getOrDefault(name, name), number));
 		return new KeptObservation(null, not, renamed);
 	}
 
-	/** @return the observation for the node as it is now, or null if it has lost its meaning there */
+	/**
+	 * @return the observation for the node as it is now, or null if it has lost its meaning there. A state that the node wasn't in can be gone:
+	 *         the others still say the same
+	 */
 	Observation on(Node node) {
 		if (numbers == null) {
-			int found = -1;
+			List<Integer> found = new ArrayList<Integer>();
+			Set<String> names = new HashSet<String>();
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				if (state.equals(node.getStateAt(i))) {
-					if (found >= 0) {
+				if (states.contains(node.getStateAt(i))) {
+					if (!names.add(node.getStateAt(i))) {
 						return null; // two states have the name, and nobody can tell which one is meant
 					}
-					found = i;
+					found.add(i);
 				}
 			}
-			return found < 0 ? null : not ? Observation.isNot(found) : Observation.is(found);
+			return found.isEmpty() || not && found.size() == node.getStatesSize() ? null
+					: not ? Observation.isNoneOf(found) : Observation.is(found.get(0));
 		}
 		float[] likelihood = new float[node.getStatesSize()];
 		Set<String> names = new HashSet<String>();
@@ -78,27 +92,19 @@ final class KeptObservation {
 		return likelihood.length == numbers.size() ? Observation.uncertain(likelihood) : null;
 	}
 
-	String getState() {
-		return state;
-	}
-
-	boolean isNot() {
-		return not;
-	}
-
 	@Override
 	public boolean equals(Object other) {
-		return other instanceof KeptObservation && Objects.equals(state, ((KeptObservation) other).state)
+		return other instanceof KeptObservation && Objects.equals(states, ((KeptObservation) other).states)
 				&& not == ((KeptObservation) other).not && Objects.equals(numbers, ((KeptObservation) other).numbers);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(state, not, numbers);
+		return Objects.hash(states, not, numbers);
 	}
 
 	@Override
 	public String toString() {
-		return numbers != null ? numbers.toString() : (not ? "not " : "") + state;
+		return numbers != null ? numbers.toString() : (not ? "not " : "") + String.join(", ", states);
 	}
 }

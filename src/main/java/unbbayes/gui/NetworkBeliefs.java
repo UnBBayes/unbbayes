@@ -14,6 +14,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -124,7 +127,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 			@Override
 			public void stateExcluded(Node node, int state) {
-				toggle(node, Observation.isNot(state));
+				toggleNot(node, state);
 			}
 		};
 		canvas.setObserver(observer);
@@ -275,7 +278,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return null;
 			}
 			all.put((TreeVariable) node, state != null ? state
-					: given != null && given.hasProportionsOf(uncertain) ? given : Observation.uncertain(uncertain));
+					: given != null && given.hasProportionsOf(uncertain) ? given : Observation.ofWeights(uncertain));
 		}
 		return all;
 	}
@@ -360,7 +363,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 		}
 		there.forEach((node, observation) -> {
-			if (!observation.equals(held.get(node)) || node.hasLikelihood()) { // uncertain evidence that is counted is no longer in its node
+			if (!observation.equals(held.get(node)) || node.hasLikelihood() // uncertain evidence that is counted is no longer in its node
+					|| updates.isPropagatedAgain(node)) {
 				all.remove(node); // a new one comes last
 				all.put(node, observation);
 			}
@@ -389,6 +393,22 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** A click on what is observed takes it back; any other one takes its place. */
 	private void toggle(Node node, Observation observation) {
 		steps.observe((TreeVariable) node, observation.equals(updates.getObservations().get(node)) ? null : observation);
+	}
+
+	/**
+	 * <i>Not this state</i>: a node with more than two states can have several. It takes the place of any other observation, and a second time
+	 * takes the state back.
+	 */
+	private void toggleNot(Node node, int state) {
+		Observation now = updates.getObservations().get(node);
+		Set<Integer> excluded = now == null ? new TreeSet<Integer>() : new TreeSet<Integer>(now.getExcluded());
+		if (!excluded.remove(state)) {
+			if (node.getStatesSize() <= 2) {
+				excluded.clear();
+			}
+			excluded.add(state);
+		}
+		steps.observe((TreeVariable) node, excluded.isEmpty() ? null : Observation.isNoneOf(excluded));
 	}
 
 	/** <i>Clear evidence</i>. */
@@ -469,15 +489,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		JPopupMenu menu = new JPopupMenu();
 		TreeVariable variable = (TreeVariable) node;
 		if (state >= 0) {
-			Observation is = Observation.is(state), isNot = Observation.isNot(state), now = updates.getObservations().get(variable);
+			Observation is = Observation.is(state), now = updates.getObservations().get(variable);
 			String key = is.equals(now) ? "stateTakeBack" : "stateObserve";
 			JMenuItem observe = new JMenuItem(MessageFormat.format(words.getString(key), node.getStateAt(state)));
 			observe.setName(key);
 			observe.addActionListener(e -> toggle(node, is));
 			menu.add(observe);
-			JMenuItem not = new JCheckBoxMenuItem(words.getString("stateNot"), isNot.equals(now));
+			JMenuItem not = new JCheckBoxMenuItem(words.getString("stateNot"), now != null && now.getExcluded().contains(state));
 			not.setName("stateNot");
-			not.addActionListener(e -> toggle(node, isNot));
+			not.addActionListener(e -> toggleNot(node, state));
 			menu.add(not);
 		}
 		ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
@@ -526,13 +546,26 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return state < 0 ? "" : node.getStateAt(state) + "  " + getPercentText().format(shown.getBelief(node, state));
 	}
 
-	/** @return <i>yes</i>, <i>not yes</i> or <i>uncertain</i> */
+	/** @return <i>yes</i>, <i>not yes</i>, <i>not low, not high</i>, <i>3 states ruled out</i> or <i>uncertain</i> */
 	String getObservationText(Node node, Observation observation) {
 		if (observation.getLikelihood() != null) {
 			return words.getString("beliefCardUncertain");
 		}
-		String state = node.getStateAt(observation.getState());
-		return observation.isNot() ? MessageFormat.format(words.getString("evidenceNot"), state) : state;
+		if (!observation.isNot()) {
+			return node.getStateAt(observation.getState());
+		}
+		int count = observation.getExcluded().size();
+		return count > 2 ? MessageFormat.format(words.getString("evidenceRuledOut"), count) : getExcludedText(node, observation);
+	}
+
+	/** @return the names of the states that {@link #getObservationText} only counts, as <i>not a, not b, not c</i>; null if it has them */
+	String getObservationHint(Node node, Observation observation) {
+		return observation.getExcluded().size() > 2 ? getExcludedText(node, observation) : null;
+	}
+
+	private String getExcludedText(Node node, Observation observation) {
+		return observation.getExcluded().stream().map(state -> MessageFormat.format(words.getString("evidenceNot"), node.getStateAt(state)))
+				.collect(Collectors.joining(", "));
 	}
 
 	/** @return the number of nodes and arcs, without those that the algorithm added */
@@ -617,6 +650,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		String name = shown.getName(node), what;
 		if (observation.getLikelihood() != null) {
 			what = MessageFormat.format(words.getString("refusedUncertain"), name);
+		} else if (observation.getExcluded().size() > 1) {
+			what = name + ": " + getExcludedText(node, observation);
 		} else {
 			what = MessageFormat.format(words.getString(observation.isNot() ? "refusedStateNot" : "refusedState"), name,
 					node.getStateAt(observation.getState()));

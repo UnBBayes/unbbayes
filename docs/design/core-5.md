@@ -424,6 +424,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 - **When two states are equally likely,** both bars are blue. A list that has room for one shows the first in the order of the file.
 - **A right-click on a state** has *Observe “yes”*, or *Take back “yes”* on the observed one, then *Not this state* and *Uncertain evidence…*. The menu key and ⇧F10 open it for the state with the focus. After a line come [the node's own entries](#one-node-as-a-shape).
 - ***Not this state*, more than once.** A node with more than two states can have several. The list then says *not low, not high*, and from three on *3 states ruled out*, with their names in the tooltip. *Observe* on another state takes their place. On an observed state, *Not this state* takes the place of the observation. When only one state is left, it isn't marked as observed: the list still says what the user entered.
+    - **Evidence with only 0 and one other number,** from a file or another part of UnBBayes, says the same thing: the states with 0 are ruled out. It shows as *not low, not high*, not as uncertain.
 
 **The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)).
 
@@ -940,6 +941,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Uncertain evidence | Evidência incerta |
 | How probable each state should be in the answer | A probabilidade que cada estado deve ter na resposta |
 | Not this state | Não é este estado |
+| 3 states ruled out · It is not low or high | 3 estados excluídos · Não é “low” nem “high” |
 | Show as a shape · Show with bars | Mostrar como forma · Mostrar com barras |
 | Size to the name · Colour… · Align · Distribute | Ajustar ao nome · Cor… · Alinhar · Distribuir |
 | best choice · only choice left · expected value | melhor escolha · única opção possível · valor esperado |
@@ -1059,9 +1061,9 @@ keyboard. *View › Keys* hides it.
 |---|---|
 | F6, ⇧F6 | Next part, previous part: tool bar, tabs, list, canvas, table, panel |
 | Tab | Next control inside a part. On the canvas and in the lists, Tab leaves them |
-| ↑ ↓ on a card | Next state |
-| ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction |
-| Space | Observes the state, or takes it back, when the key is let go. Held while dragging, it moves the canvas, as today, and changes no evidence |
+| ↑ ↓ on a card | Next state, previous state. A screen reader says its name and its probability |
+| ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction. On a card, ← and → do it without ⌥ too |
+| Space | Observes the state, or takes it back, when the key is let go. A press of the mouse on the canvas takes the focus off the state, and Space does nothing then. Held while dragging, it moves the canvas, as today, and changes no evidence |
 | Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
 | Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
 

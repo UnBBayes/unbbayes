@@ -93,6 +93,8 @@ public class BeliefUpdates {
 	private Map<TreeVariable, Observation> counted = new LinkedHashMap<TreeVariable, Observation>();
 	/** What of {@link #counted} is still in the network. */
 	private Map<TreeVariable, Observation> held = new LinkedHashMap<TreeVariable, Observation>();
+	/** The nodes that the algorithm had added for uncertain evidence when {@link #held} was written. */
+	private Collection<INode> addedThen = Collections.<INode>emptySet();
 	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
 	/** The beliefs right after compiling. */
 	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
@@ -137,6 +139,7 @@ public class BeliefUpdates {
 		wanted = new LinkedHashMap<TreeVariable, Observation>(observations);
 		counted = new LinkedHashMap<TreeVariable, Observation>();
 		held = new LinkedHashMap<TreeVariable, Observation>();
+		addedThen = Collections.<INode>emptySet();
 		beliefs = readBeliefs();
 		beforeEvidence = beliefs; // an update makes new arrays, so nobody writes to these
 		slow = milliseconds > AT_ONCE_UP_TO;
@@ -190,6 +193,19 @@ public class BeliefUpdates {
 	}
 
 	/**
+	 * @return whether somebody else propagated uncertain evidence about this node since. It may have the same numbers as the one that is still
+	 *         counted and that the user has taken back, but the algorithm has added another node for it
+	 */
+	public boolean isPropagatedAgain(TreeVariable node) {
+		for (INode each : EnteredEvidence.addedNodes(network)) {
+			if (each.getParentNodes().get(0) == node && addedThen.stream().noneMatch(then -> then == each)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Puts into the nodes again what {@link #getHeld()} says. Somebody else, such as the evidence tree, enters a finding right into its node.
 	 * Once that is an observation here, which may wait for the next update, the node must not hold it too: it would come back after the
 	 * user takes it back, and a saved network would have it. The same goes for uncertain evidence that somebody else propagated, for
@@ -203,7 +219,7 @@ public class BeliefUpdates {
 		boolean found = false;
 		Set<TreeVariable> uncertain = new HashSet<TreeVariable>();
 		held.forEach((node, observation) -> {
-			if (observation.getLikelihood() != null) {
+			if (!observation.isFinding()) {
 				uncertain.add(node);
 			}
 		});
@@ -219,9 +235,10 @@ public class BeliefUpdates {
 		Collection<INode> added = EnteredEvidence.addedNodes(network); // the uncertain evidence that is counted
 		Set<INode> still = new HashSet<INode>();
 		added.forEach(each -> still.add(each.getParentNodes().get(0)));
+		addedThen = new ArrayList<INode>(added);
 		found |= !still.containsAll(uncertain); // somebody took it out
 		held = new LinkedHashMap<TreeVariable, Observation>(counted);
-		held.entrySet().removeIf(each -> each.getValue().getLikelihood() == null ? !each.getValue().equals(wanted.get(each.getKey()))
+		held.entrySet().removeIf(each -> each.getValue().isFinding() ? !each.getValue().equals(wanted.get(each.getKey()))
 				: !still.contains(each.getKey()));
 		for (Node each : network.getNodesCopy()) {
 			if (!(each instanceof TreeVariable) || added.contains(each)) {
@@ -229,7 +246,7 @@ public class BeliefUpdates {
 			}
 			TreeVariable node = (TreeVariable) each;
 			Observation observation = held.get(node);
-			boolean isState = observation != null && observation.getLikelihood() == null;
+			boolean isState = observation != null && observation.isFinding();
 			boolean same = !node.hasLikelihood() && (isState ? node.hasEvidence() && node.getEvidence() == observation.getState()
 					&& node.isNegativeFinding() == observation.isNot() : !node.hasEvidence());
 			if (!same) {
@@ -386,6 +403,7 @@ public class BeliefUpdates {
 			held = new LinkedHashMap<TreeVariable, Observation>(counted);
 			wanted = new LinkedHashMap<TreeVariable, Observation>(counted);
 			beliefs = result.beliefs;
+			addedThen = new ArrayList<INode>(EnteredEvidence.addedNodes(network));
 		} else {
 			enterCountedAgain(); // the network may hold a part of what was tried
 		}

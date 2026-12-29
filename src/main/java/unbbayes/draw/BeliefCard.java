@@ -118,7 +118,7 @@ public final class BeliefCard {
 		for (int each = 0; each < node.getStatesSize(); each++) { // also one that is hidden now
 			names = Math.max(names, state.stringWidth(node.getStateAt(each)));
 		}
-		if (countRows(node.getStatesSize()) < node.getStatesSize()) {
+		if (more != null && node.getStatesSize() > MOST_STATES) { // with one state more than that, there are as many rows as states
 			names = Math.max(names, state.stringWidth(getMoreText(node.getStatesSize())));
 		}
 		int rows = Math.min(names, LONGEST) + GAP + numberWidth(state) + GAP + BAR_WIDTH;

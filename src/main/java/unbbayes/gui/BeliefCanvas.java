@@ -55,6 +55,7 @@ import unbbayes.util.PercentText;
  * told. They are told only of what the <i>user</i> selects.
  * <p>
  * <b>Keyboard.</b> The arrows go from node to node. The states of the selected node are in {@link NodeBars}, for the panel beside the canvas.
+ * On the cards of Core 5.0, &uarr; and &darr; go to the states of the card itself, Space observes one, and &#8997; with an arrow goes to a node.
  * <p>
  * It zooms and pans like every {@link UCanvas}. Use it on the interface thread, like every Swing component.
  * <p>
@@ -111,6 +112,7 @@ public class BeliefCanvas extends UCanvas {
 	private final transient NodeBeliefs beliefs;
 	private final transient ResourceBundle words;
 	private transient BeliefCard card;
+	private transient PercentText percent;
 	private transient List<Node> nodes = Collections.emptyList();
 	private transient Function<Node, ? extends Collection<? extends INode>> parents = node -> Collections.<Node>emptyList();
 	/** Where the middle of each node is in the drawing; null if the cards always stand in rows. */
@@ -134,6 +136,8 @@ public class BeliefCanvas extends UCanvas {
 	private int pressedState = -1;
 	private transient Node hovered;
 	private int hoveredState = -1;
+	/** The state of the selected node that the keyboard has gone to; -1 for the card itself. */
+	private int focusedState = -1;
 	/** Whether the focus is here and came from the keyboard, or was used by it since. Only then does the selected card show it. */
 	private boolean focusShown;
 	private boolean clicking;
@@ -149,10 +153,22 @@ public class BeliefCanvas extends UCanvas {
 	BeliefCanvas(NodeBeliefs beliefs, PercentText percent, ResourceBundle words) {
 		this.beliefs = beliefs;
 		this.words = words;
+		this.percent = percent;
 		card = new BeliefCard(beliefs, percent, words);
 		layout = new BeliefLayout(nodes, parents, node -> card.getLargestSize(node));
 		reach = new Rectangle(layout.size);
 		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
+		if (words != null) { // while the pointer is beside the canvas; else see spaceTapped()
+			getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0, true), "observe");
+			getActionMap().put("observe", new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					spaceTapped();
+				}
+			});
+		}
 		addFocusListener(new FocusListener() {
 			@Override
 			public void focusGained(FocusEvent e) {
@@ -183,6 +199,24 @@ public class BeliefCanvas extends UCanvas {
 		for (int i = 0; i < keys.length; i++) {
 			int[] way = ways[i];
 			getInputMap().put(KeyStroke.getKeyStroke(keys[i], 0), "node" + i);
+			if (words != null) {
+				getInputMap().put(KeyStroke.getKeyStroke(keys[i], InputEvent.ALT_DOWN_MASK), "node" + i);
+				if (way[1] != 0) {
+					getInputMap().put(KeyStroke.getKeyStroke(keys[i], 0), "state" + way[1]);
+					getActionMap().put("state" + way[1], new AbstractAction() {
+						private static final long serialVersionUID = 1L;
+
+						@Override
+						public void actionPerformed(ActionEvent e) {
+							if (selected == null) {
+								getActionMap().get("node3").actionPerformed(e); // the first node
+							} else {
+								focusState(way[1]);
+							}
+						}
+					});
+				}
+			}
 			getActionMap().put("node" + i, new AbstractAction() {
 				private static final long serialVersionUID = 1L;
 
@@ -198,6 +232,34 @@ public class BeliefCanvas extends UCanvas {
 				}
 			});
 		}
+	}
+
+	/** Goes to the next or the previous state of the selected card. */
+	private void focusState(int step) {
+		List<Integer> states = card.getStatesShown(selected);
+		int next = Math.max(0, Math.min(states.indexOf(focusedState) + step, states.size() - 1)); // from the card itself to the first one
+		focusShown = true;
+		if (!states.isEmpty()) {
+			focusedState = states.get(next);
+		}
+		describe();
+		repaint();
+	}
+
+	/** Space observes the state that has the focus, or takes it back. The focus stays there. What doesn't show isn't observed. */
+	@Override
+	protected void spaceTapped() {
+		if (words != null && observer != null && selected != null && focusShown && focusedState >= 0 && beliefs.isObservable(selected)) {
+			observer.stateClicked(selected, focusedState);
+			describe();
+		}
+	}
+
+	/** A screen reader hears the selected node, and the state that has the focus. */
+	private void describe() {
+		getAccessibleContext().setAccessibleDescription(selected == null ? null : focusedState < 0 ? beliefs.getName(selected)
+				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " "
+						+ percent.format(beliefs.getBelief(selected, focusedState)));
 	}
 
 	/**
@@ -227,6 +289,7 @@ public class BeliefCanvas extends UCanvas {
 		if (!shows(selected)) {
 			selected = null;
 		}
+		focusedState = -1; // its states may be others now
 	}
 
 	/**
@@ -240,6 +303,7 @@ public class BeliefCanvas extends UCanvas {
 
 	/** Writes the numbers in another way, and gives the cards the room for them. */
 	void setPercentText(PercentText percent) {
+		this.percent = percent;
 		card = new BeliefCard(beliefs, percent, words);
 		arrange();
 	}
@@ -396,9 +460,13 @@ public class BeliefCanvas extends UCanvas {
 
 	/** Selects a node without telling the change listeners. @param node one that isn't on the canvas selects none */
 	public void setSelectedNode(Node node) {
+		Node before = selected;
 		selected = shows(node) ? node : null;
+		if (selected != before) {
+			focusedState = -1;
+		}
 		raise(selected);
-		getAccessibleContext().setAccessibleDescription(selected == null ? null : beliefs.getName(selected));
+		describe();
 		repaint();
 	}
 
@@ -430,8 +498,10 @@ public class BeliefCanvas extends UCanvas {
 		StateMenu.onKeys(this, () -> {
 			if (selected != null) {
 				Rectangle box = boxOf(selected);
-				Point2D at = toView(new Point2D.Double(box.x + 12, box.y + 26));
-				menu.open(this, new Point((int) at.getX(), (int) at.getY()), selected, -1);
+				int row = card.getStatesShown(selected).indexOf(focusedState);
+				Point2D at = toView(new Point2D.Double(box.x + 12, row < 0 ? box.y + 26
+						: box.y + NodeStyle.HEADER_HEIGHT + (row + 1) * NodeStyle.STATE_ROW_HEIGHT));
+				menu.open(this, new Point((int) at.getX(), (int) at.getY()), selected, row < 0 ? -1 : focusedState);
 			}
 		});
 	}
@@ -527,10 +597,16 @@ public class BeliefCanvas extends UCanvas {
 	public void mousePressed(MouseEvent e) { // in the canvas's own coordinates, whatever the zoom
 		clicking = true; // until the button is let go, because the focus comes later
 		focusShown = false;
+		focusedState = -1; // whoever goes on with the mouse has left it
+		describe();
 		repaint();
 		requestFocusInWindow(FocusEvent.Cause.MOUSE_EVENT);
+		boolean moved = dragging;
 		stopDragging();
 		pressed = null;
+		if (moved) { // another button ends the drag, and the card stays where it is
+			moveListener.run();
+		}
 		if (opensMenu(e)) {
 			return;
 		}
@@ -725,7 +801,7 @@ public class BeliefCanvas extends UCanvas {
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
 					card.paint(g, node, box, node == selected, node == hovered ? hoveredState : -1);
 					if (focusShown && node == selected) {
-						card.paintFocus(g, node, box, -1); // its states have the focus in NodeBars
+						card.paintFocus(g, node, box, focusedState); // without words, its states have the focus in NodeBars
 					}
 				}
 			}

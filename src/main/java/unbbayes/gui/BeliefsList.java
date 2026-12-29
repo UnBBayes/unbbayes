@@ -137,8 +137,9 @@ final class BeliefsList extends JPanel {
 		List<NodeValueList.Row> rows = new ArrayList<NodeValueList.Row>();
 		observations.forEach((node, observation) -> {
 			boolean counted = beliefs.getUpdates().isCounted(node);
+			String names = beliefs.getObservationHint(node, observation), waits = counted ? null : words.getString("evidenceWaits");
 			rows.add(new NodeValueList.Row(node, shown.getName(node), beliefs.getObservationText(node, observation),
-					counted ? null : words.getString("evidenceWaits"), counted ? NodeValueList.Mark.CHECK : NodeValueList.Mark.WAITS, true, null,
+					names == null || waits == null ? names == null ? waits : names : names + ". " + waits, counted ? NodeValueList.Mark.CHECK : NodeValueList.Mark.WAITS, true, null,
 					counted || allWait ? null : words.getString("evidenceNotCounted")));
 		});
 		evidence.setGroups(rows.isEmpty() ? Collections.<NodeValueList.Group>emptyList()

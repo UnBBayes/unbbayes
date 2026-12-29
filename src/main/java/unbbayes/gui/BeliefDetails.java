@@ -296,7 +296,12 @@ final class BeliefDetails extends JPanel {
 						() -> beliefs.observe(variable, is)));
 			}
 			if (not != null) {
-				all.add(new Choice("knowNot", MessageFormat.format(words.getString("knowIsNot"), node.getStateAt(not.getState())), not, () -> { }));
+				List<Integer> states = not.getExcluded();
+				Choice chosen = new Choice("knowNot", states.size() == 1 ? MessageFormat.format(words.getString("knowIsNot"), node.getStateAt(states.get(0)))
+						: states.size() == 2 ? MessageFormat.format(words.getString("knowIsNotTwo"), node.getStateAt(states.get(0)), node.getStateAt(states.get(1)))
+						: beliefs.getObservationText(node, not), not, () -> { });
+				chosen.setToolTipText(beliefs.getObservationHint(node, not));
+				all.add(chosen);
 			}
 			all.add(new Choice("knowUncertain", words.getString("stateUncertain"), null, () -> beliefs.askUncertain(variable)));
 			choices.removeAll();
