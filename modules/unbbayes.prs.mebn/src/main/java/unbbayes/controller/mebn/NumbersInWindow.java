@@ -212,12 +212,14 @@ final class NumbersInWindow {
 		Map<ProbabilisticNode, Integer> types = new IdentityHashMap<ProbabilisticNode, Integer>();
 		try {
 			Map<ProbabilisticNode, float[]> tables = ssbn.getNumbers().getOwnTables();
+			Set<Node> inTables = ssbn.getNumbers().getUsedInTables();
 			for (ProbabilisticNode node : ssbn.getNumbers().getObservedNumbers().keySet()) {
 				float[] own = tables.get(node);
-				if (own == null) {
+				if (own == null || inTables.contains(node)) {
 					needed.add(node);
 					names.add(node.getDescription() + " = " + node.getStateAt(0));
-				} else {
+				}
+				if (own != null) {
 					PotentialTable table = node.getProbabilityFunction();
 					used.put(node, new float[table.tableSize()]);
 					for (int i = 0; i < own.length; i++) {

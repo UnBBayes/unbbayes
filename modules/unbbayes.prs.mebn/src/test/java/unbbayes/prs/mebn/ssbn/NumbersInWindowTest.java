@@ -104,7 +104,8 @@ public class NumbersInWindowTest extends NumberTestModel {
 		controller.setSSBNGenerator(generator);
 		java.util.List<Query> questions = new java.util.ArrayList<Query>();
 		for (String node : nodes) {
-			questions.add(new MEBNQueryService().createQuery(mebn, node, "R1"));
+			String[] named = node.split("\\("); // "Warm(S1)"; a node alone is asked about R1
+			questions.add(new MEBNQueryService().createQuery(mebn, named[0], named.length > 1 ? named[1].replace(")", "") : "R1"));
 		}
 		controller.executeQuery(questions);
 		if (controller.getSSBN().getNumbers() != null) {
@@ -299,6 +300,34 @@ public class NumbersInWindowTest extends NumberTestModel {
 				assertEquals(100 * before, broken(file, "Reading__S1", "Reading__S2"), 0.01);
 				assertArrayEquals("the window keeps its tables", used, tableOf("Reading__S1"), 0);
 				assertArrayEquals("the window keeps its tables", other, tableOf("Reading__S2"), 0);
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	/**
+	 * Warm is calculated at what S1 reads, and no arc shows that. So the file is right only with that number entered, and says so. The reading of S2
+	 * is below the same parent, and still gets a table of its own.
+	 */
+	@Test
+	public void aNodeThatUsesAReadingKeepsItInTheMessage() throws Exception {
+		serverRoom(2);
+		MFragOf warm = mfrag("Warm_MFrag", "s:Sensor");
+		warm.bool("Warm", "s").setTableFunction("lpd2 case { Reading(s) > 25 -> true; else -> false }");
+		warm.input("Reading", "s");
+		File file = File.createTempFile("ssbn", ".net");
+		try {
+			onEventThread(() -> {
+				askInWindow("Cooling", "Warm(S1)");
+				float[] used = tableOf("Reading__S1");
+				String said = controller.saveNetworkOfQuestion(new NetIO(), file, controller.getSpecificSituationBayesianNetwork());
+				assertEquals("This file is right only with these observed numbers entered:\nReading(S1) = 28.4 \u00b0C.\n"
+						+ "Without any one of them, its answers are wrong.", said);
+				assertEquals("the file says it too", said.replace('\n', ' '),
+						((ProbabilisticNetwork) new NetIO().load(file)).getNode("Reading__S1").getExplanationDescription());
+				assertEquals("S1 entered, S2 not: as with S1 alone", 49.55, broken(file, "Reading__S1"), 0.05);
+				assertArrayEquals("the window keeps its tables", used, tableOf("Reading__S1"), 0);
 			});
 		} finally {
 			file.delete();

@@ -85,6 +85,8 @@ public final class NumberNetwork {
 	private ProbabilisticNetwork calculated;
 	private Map<ProbabilisticNode, NumericFinding> observedValues;
 	private final Set<Node> observed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** the observed numbers whose value is in another node's table; no arc shows that */
+	private final Set<Node> usedValues = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** the node that the tables were made for, by the node of the question's network */
 	private final Map<Node, ProbabilisticNode> originals = new IdentityHashMap<Node, ProbabilisticNode>();
 
@@ -198,6 +200,9 @@ public final class NumberNetwork {
 			setPart(node, script.write());
 		} else {
 			script.fill(node.getProbNode().getProbabilityFunction(), cancelled);
+		}
+		for (SSBNNode number : script.getObserved()) {
+			usedValues.add(number.getProbNode());
 		}
 		node.setTableWarnings(script.getWarnings());
 	}
@@ -529,24 +534,35 @@ public final class NumberNetwork {
 	}
 
 	/**
+	 * @return the nodes of {@link SSBN#getNetwork()} that stand for an observed number whose value another node was calculated at, so that the network
+	 *         is right only with it entered
+	 */
+	public Set<Node> getUsedInTables() {
+		Set<Node> out = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		for (ProbabilisticNode node : observedValues.keySet()) {
+			if (usedValues.contains(node) || !node.getChildNodes().isEmpty()) {
+				out.add(evidence.copyOf(node));
+			}
+		}
+		return out;
+	}
+
+	/**
 	 * The core adds up what the numbers observed below the same parents say, and puts it in the table of one of them. So the network of the question is
 	 * right only with all of them entered. For saving it, this has the core calculate the tables again with one number of each such group at a time,
 	 * which gives each node the table that says only what its own number says (#4212).
 	 *
-	 * @return for the nodes of {@link SSBN#getNetwork()} that stand for an observed number, their tables for the file. A node isn't there if the file is
-	 *         right only with its number entered: nodes below it were calculated at its value, or the numbers of its group disagree so much that a float
-	 *         can't hold what they say together
+	 * @return for the nodes of {@link SSBN#getNetwork()} that stand for an observed number, their tables for the file. A node isn't there if the numbers
+	 *         of its group disagree so much that a float can't hold what they say together
 	 */
 	public Map<ProbabilisticNode, float[]> getOwnTables() {
 		Map<Set<String>, List<ProbabilisticNode>> groups = new LinkedHashMap<Set<String>, List<ProbabilisticNode>>();
 		for (ProbabilisticNode node : observedValues.keySet()) {
-			if (node.getChildNodes().isEmpty()) {
-				Set<String> parents = new TreeSet<String>();
-				for (INode parent : node.getParentNodes()) {
-					parents.add(parent.getName());
-				}
-				groups.computeIfAbsent(parents, each -> new ArrayList<ProbabilisticNode>()).add(node);
+			Set<String> parents = new TreeSet<String>();
+			for (INode parent : node.getParentNodes()) {
+				parents.add(parent.getName());
 			}
+			groups.computeIfAbsent(parents, each -> new ArrayList<ProbabilisticNode>()).add(node);
 		}
 		int largest = groups.values().stream().mapToInt(List::size).max().orElse(0);
 		Map<ProbabilisticNode, float[]> tables = new IdentityHashMap<ProbabilisticNode, float[]>();
