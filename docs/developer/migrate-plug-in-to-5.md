@@ -149,7 +149,7 @@ The model and the algorithms know no window any more ([#54](https://github.com/U
 | `IInferenceAlgorithm.setMediator`, `getMediator` | the option panel has the window: `InferenceAlgorithmOptionPanel.getMediator()`. To hear that the user goes back to editing, override `returnToEditing()` |
 | `JunctionTreeAlgorithm.getOptionPanel`, `setOptionPanel` | the panel keeps its algorithm, not the other way round |
 | `JunctionTreeAlgorithm.getResource`, `setResource` | a text bundle of your own |
-| `SingleEntityNetwork.getHierarchicTree`, `setHierarchicTree` | `getNodeHierarchy()` and `setNodeHierarchy`; in a window, `HierarchicTree.createView(hierarchy)` |
+| `SingleEntityNetwork.getHierarchicTree`, `setHierarchicTree`, and the field `hierarchicTree` | `getNodeHierarchy()` and `setNodeHierarchy`; in a window, `HierarchicTree.createView(hierarchy)` |
 | `NetIO.loadHierarchicTree`, `saveHierarchicTree`, `processTreeNode` (protected) | `loadNodeHierarchy` and `saveNodeHierarchy` |
 | `JunctionTreeAlgorithmGUIListener.getInstance`, `install(algorithm)` | `install(algorithm, this::getMediator)`; an option panel does it already in `setMediator` |
 | `AbstractEdgeStrengthAlgorithm.getMediator`, `setMediator` | `setNetworkRestoredAction`, called by your option panel: draw the network again there |

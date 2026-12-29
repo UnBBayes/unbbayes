@@ -152,7 +152,7 @@ O modelo e os algoritmos não conhecem mais nenhuma janela ([#54](https://github
 | `IInferenceAlgorithm.setMediator`, `getMediator` | o painel de opções tem a janela: `InferenceAlgorithmOptionPanel.getMediator()`. Para saber que o usuário voltou à edição, sobrescreva `returnToEditing()` |
 | `JunctionTreeAlgorithm.getOptionPanel`, `setOptionPanel` | o painel guarda o seu algoritmo, e não o contrário |
 | `JunctionTreeAlgorithm.getResource`, `setResource` | um arquivo de textos seu |
-| `SingleEntityNetwork.getHierarchicTree`, `setHierarchicTree` | `getNodeHierarchy()` e `setNodeHierarchy`; numa janela, `HierarchicTree.createView(hierarchy)` |
+| `SingleEntityNetwork.getHierarchicTree`, `setHierarchicTree`, e o campo `hierarchicTree` | `getNodeHierarchy()` e `setNodeHierarchy`; numa janela, `HierarchicTree.createView(hierarchy)` |
 | `NetIO.loadHierarchicTree`, `saveHierarchicTree`, `processTreeNode` (protected) | `loadNodeHierarchy` e `saveNodeHierarchy` |
 | `JunctionTreeAlgorithmGUIListener.getInstance`, `install(algorithm)` | `install(algorithm, this::getMediator)`; um painel de opções já faz isso em `setMediator` |
 | `AbstractEdgeStrengthAlgorithm.getMediator`, `setMediator` | `setNetworkRestoredAction`, chamado pelo seu painel de opções: desenhe a rede de novo ali |

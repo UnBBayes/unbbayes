@@ -14,6 +14,20 @@ next = "5.0.0"
 # Example:
 #   { break = "unbbayes.prs.Node.oldName(java.lang.String)", why = "the method is gone", issue = 1049, instead = "newName(String)" },
 accepted = [
+  { break = "unbbayes.gui.option.JunctionTreeAlgorithmGUIListener.getInstance()", why = "the method is gone", issue = 54, instead = "install(algorithm, window)" },
+  { break = "unbbayes.gui.option.JunctionTreeAlgorithmGUIListener.install(unbbayes.util.extension.bn.inference.IInferenceAlgorithm)", why = "the method is gone", issue = 54, instead = "install(algorithm, window)" },
+  { break = "unbbayes.io.NetIO.loadHierarchicTree(java.lang.StringBuffer, javax.swing.tree.DefaultMutableTreeNode)", why = "the method is gone", issue = 54, instead = "loadNodeHierarchy and saveNodeHierarchy" },
+  { break = "unbbayes.io.NetIO.processTreeNode(javax.swing.tree.TreeNode, java.lang.StringBuffer, javax.swing.tree.TreeModel)", why = "the method is gone", issue = 54, instead = "loadNodeHierarchy and saveNodeHierarchy" },
+  { break = "unbbayes.io.NetIO.saveHierarchicTree(unbbayes.gui.HierarchicTree)", why = "the method is gone", issue = 54, instead = "loadNodeHierarchy and saveNodeHierarchy" },
+  { break = "unbbayes.prs.bn.JunctionTreeAlgorithm.getOptionPanel()", why = "the method is gone", issue = 54, instead = "the option panel keeps its algorithm" },
+  { break = "unbbayes.prs.bn.JunctionTreeAlgorithm.getResource()", why = "the method is gone", issue = 54, instead = "a text bundle of your own" },
+  { break = "unbbayes.prs.bn.JunctionTreeAlgorithm.setOptionPanel(unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel)", why = "the method is gone", issue = 54, instead = "the option panel keeps its algorithm" },
+  { break = "unbbayes.prs.bn.JunctionTreeAlgorithm.setResource(java.util.ResourceBundle)", why = "the method is gone", issue = 54, instead = "a text bundle of your own" },
+  { break = "unbbayes.prs.bn.SingleEntityNetwork.getHierarchicTree()", why = "the method is gone", issue = 54, instead = "getNodeHierarchy and setNodeHierarchy" },
+  { break = "unbbayes.prs.bn.SingleEntityNetwork.hierarchicTree", why = "the field is gone", issue = 54, instead = "getNodeHierarchy and setNodeHierarchy" },
+  { break = "unbbayes.prs.bn.SingleEntityNetwork.setHierarchicTree(unbbayes.gui.HierarchicTree)", why = "the method is gone", issue = 54, instead = "getNodeHierarchy and setNodeHierarchy" },
+  { break = "unbbayes.util.extension.bn.inference.IInferenceAlgorithm.getMediator()", why = "the method is gone", issue = 54, instead = "InferenceAlgorithmOptionPanel.getMediator()" },
+  { break = "unbbayes.util.extension.bn.inference.IInferenceAlgorithm.setMediator(unbbayes.controller.INetworkMediator)", why = "the method is gone", issue = 54, instead = "InferenceAlgorithmOptionPanel.getMediator()" },
 ]
 
 # The core's packages that plug-ins use. The check fails when a plug-in in modules/ or plugins/ uses one that isn't here.
