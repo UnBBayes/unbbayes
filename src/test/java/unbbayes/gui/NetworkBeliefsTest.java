@@ -3164,6 +3164,10 @@ public class NetworkBeliefsTest {
 			assertEquals("no state has the focus", heard, canvas.getAccessibleContext().getAccessibleDescription());
 		});
 		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> assertFalse("no states to click", find(beliefs().getDetails(), "knowHint").isVisible()));
+		choose("X", "cardBars");
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(beliefs().getDetails(), "knowHint").isVisible()));
+		choose("X", "cardShape");
 		click("S", 0); // an update keeps the choice
 		assertEquals(shape.height, cards().get("X").height);
 		choose("S", "cardShape"); // an observed node says what it was observed as
@@ -3230,6 +3234,11 @@ public class NetworkBeliefsTest {
 			assertTrue(name, cards().get(name).height < before.get(name).height);
 		}
 		Map<String, Rectangle> shapes = cards();
+		EdtTestSupport.runOnEdt(() -> {
+			JPopupMenu menu = beliefs().menu(node("X"), -1);
+			Component before2 = menu.getComponent(menu.getComponentZOrder(named(menu, "cardsAlign")) - 1);
+			assertEquals("one group", "cardBars", before2.getName());
+		});
 		arrange("cardsAlign", "cardsLeft");
 		int left = shapes.values().stream().mapToInt(box -> box.x).min().getAsInt();
 		for (String name : shapes.keySet()) {

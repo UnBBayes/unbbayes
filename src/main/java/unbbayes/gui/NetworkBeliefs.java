@@ -749,10 +749,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				menu.addSeparator();
 			}
 			boolean shape = canvas.isShape(node);
-			ModelHeader.item(menu, shape ? "cardBars" : "cardShape", words, null, () -> canvas.setShapes(chance, !shape));
+			ModelHeader.item(menu, shape ? "cardBars" : "cardShape", words, null, () -> {
+				canvas.setShapes(chance, !shape);
+				showSelected(); // the panel says other things about a shape
+			});
 		}
 		if (selected.size() > 1 && selected.contains(node)) {
-			if (menu.getComponentCount() > 0) {
+			// with the entry for shapes they are one group
+			if (menu.getComponentCount() > 0 && node.getType() != Node.PROBABILISTIC_NODE_TYPE) {
 				menu.addSeparator();
 			}
 			JMenu align = new JMenu(words.getString("cardsAlign")), distribute = new JMenu(words.getString("cardsDistribute"));

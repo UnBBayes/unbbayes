@@ -112,6 +112,7 @@ final class BeliefDetails extends JPanel {
 		choices.setOpaque(false);
 		choices.setName("beliefChoices");
 		choices.getAccessibleContext().setAccessibleName(knowTitle.getText());
+		knowHint.setName("knowHint");
 		knowHint.setWords(words.getString("knowHint"));
 		dependsTitle.setText(words.getString("dependsOn"));
 		edit = NodeValueList.link(words.getString("editInModel"));
@@ -233,8 +234,8 @@ final class BeliefDetails extends JPanel {
 		knowTitle.setText(words.getString(decision ? "knowTitleDecision" : "knowTitle"));
 		choices.getAccessibleContext().setAccessibleName(knowTitle.getText());
 		knowHint.setWords(words.getString(decision ? "knowHintDecision" : "knowHint"));
-		if (decision && !shown.isObservable(node)) {
-			show(knowHint, false); // its card has a row for each result, and a click on one decides nothing
+		if (decision && !shown.isObservable(node) || node != null && beliefs.getCanvas().isShape(node)) {
+			show(knowHint, false); // a decision's card can have a row for each result, and a shape has no states to click
 		}
 		dependsTitle.setText(words.getString(decision ? "knownWhenDeciding" : "dependsOn"));
 		show(edit, !decision);
