@@ -33,7 +33,7 @@ public class UtilResources_pt extends ListResourceBundle {
 		{"InstantiationException","Erro na rotina clone. Instanciação"},
 		
 		// algoritmos de inferencia
-		{"junctionTreeAlgorithmName" , "Árvore de Junção"},
+		{"junctionTreeAlgorithmName" , "Árvore de junção"},
 		// MessageFormat: {0} o algoritmo, {1} um nó, {2} o nome da árvore de junção
 		{"distributionRefused" , "\"{0}\" não consegue calcular esta rede, porque a tabela de {1} vem de uma distribuição. Só \"{2}\" consegue fazer isso."},
 		{"distributionRefusedNoName" , "O algoritmo escolhido não consegue calcular esta rede, porque a tabela de {1} vem de uma distribuição. Só \"{2}\" consegue fazer isso."},

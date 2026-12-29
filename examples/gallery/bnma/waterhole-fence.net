@@ -1,0 +1,196 @@
+net
+{
+     UnBBayes_gallery_title = "Waterhole Fence";
+     UnBBayes_gallery_model_by = "Bayesian Intelligence";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/114";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. The numbers of cases behind the tables are left out. The decisions that Netica had worked out are left out; UnBBayes works them out itself.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "Waterhole_Fence";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Rainfall
+{
+     label = "";
+     position = (475 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Intense" "Low" "Dry");
+}
+
+node StreamFlow
+{
+     label = "";
+     position = (620 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("DestructiveFlood" "Flood" "Dry");
+}
+
+node LandscapeProductivity
+{
+     label = "";
+     position = (330 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("High" "Medium" "Low");
+}
+
+decision PutInFence
+{
+     label = "";
+     position = (185 40);
+     UNBBAYES_NODE_COLOR = "-14336";
+     states = ("Yes" "No");
+}
+
+node HerbivorePressure
+{
+     label = "";
+     position = (330 388);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("High" "Medium" "Low");
+}
+
+node Fence
+{
+     label = "";
+     position = (330 562);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Intact" "Damaged" "NonExistent");
+}
+
+node PlantSurvival
+{
+     label = "";
+     position = (475 736);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Intact" "Threatened" "LocExtinct");
+}
+
+utility V
+{
+     label = "";
+     position = (185 736);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+utility W
+{
+     label = "";
+     position = (330 910);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+utility U
+{
+     label = "";
+     position = (40 214);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+potential (Rainfall)
+{
+ data = ( 0.01369863 0.05479452 0.9315069 );
+}
+
+potential (StreamFlow | Rainfall)
+{
+ data = (( 0.8 0.2 0.0 )
+( 0.0 0.4 0.6 )
+( 0.0 0.0 1.0 ));
+}
+
+potential (LandscapeProductivity | Rainfall)
+{
+ data = (( 0.7 0.2 0.1 )
+( 0.1 0.5 0.4 )
+( 0.0 0.1 0.9 ));
+}
+
+potential (PutInFence)
+{
+}
+
+potential (HerbivorePressure | LandscapeProductivity)
+{
+ data = (( 0.1 0.4 0.5 )
+( 0.3 0.3 0.4 )
+( 0.7 0.25 0.05 ));
+}
+
+potential (Fence | PutInFence StreamFlow HerbivorePressure)
+{
+ data = (((( 0.01 0.99 0.0 )
+( 0.01 0.99 0.0 )
+( 0.01 0.99 0.0 ))
+(( 0.4 0.6 0.0 )
+( 0.5 0.5 0.0 )
+( 0.9 0.1 0.0 ))
+(( 0.9 0.1 0.0 )
+( 0.95 0.05 0.0 )
+( 0.99 0.01 0.0 )))
+((( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 ))
+(( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 ))
+(( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 ))));
+}
+
+potential (PlantSurvival | StreamFlow Fence HerbivorePressure)
+{
+ data = (((( 0.9 0.09 0.01 )
+( 0.9 0.09 0.01 )
+( 0.9 0.09 0.01 ))
+(( 0.1 0.5 0.4 )
+( 0.1 0.7 0.2 )
+( 0.4 0.5 0.1 ))
+(( 0.1 0.5 0.4 )
+( 0.1 0.7 0.2 )
+( 0.4 0.5 0.1 )))
+((( 0.9 0.09 0.01 )
+( 0.9 0.09 0.01 )
+( 0.9 0.09 0.01 ))
+(( 0.1 0.5 0.4 )
+( 0.1 0.7 0.2 )
+( 0.4 0.5 0.1 ))
+(( 0.1 0.5 0.4 )
+( 0.1 0.7 0.2 )
+( 0.4 0.5 0.1 )))
+((( 0.9 0.09 0.01 )
+( 0.9 0.09 0.01 )
+( 0.9 0.09 0.01 ))
+(( 0.01 0.4 0.59 )
+( 0.01 0.6 0.39 )
+( 0.3 0.6 0.1 ))
+(( 0.01 0.4 0.59 )
+( 0.01 0.6 0.39 )
+( 0.3 0.6 0.1 ))));
+}
+
+potential (V | Fence)
+{
+ data = ( 0.0 
+ -50.0 
+ 0.0 );
+}
+
+potential (W | PlantSurvival)
+{
+ data = ( 100.0 
+ -10.0 
+ -100.0 );
+}
+
+potential (U | PutInFence)
+{
+ data = ( -100.0 
+ 0.0 );
+}
+

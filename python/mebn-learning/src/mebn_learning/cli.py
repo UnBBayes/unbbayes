@@ -288,6 +288,13 @@ def _build_parser() -> argparse.ArgumentParser:
         default=True,
         help="also try the most common value of the related rows, where UnBBayes can hold it (default: yes)",
     )
+    ld.add_argument(
+        "--prior",
+        choices=list(PRIORS),
+        default=PRIOR_BDEU1,
+        help="how small counts are treated: BDeu1 (default) is more cautious; CELL1 often accepts a link with fewer rows. "
+        "With several rows for each person, BDeu1 is safer (docs/learn-data.md)",
+    )
     ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
     ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
     ld.add_argument(
@@ -1079,6 +1086,7 @@ def _run_command(args) -> int:
                 go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,
                 most_common=args.most_common,
+                prior=args.prior,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

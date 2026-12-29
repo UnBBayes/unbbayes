@@ -24,12 +24,16 @@ final class RandomCase {
 		this.tables = tables;
 	}
 
-	/** 3 to 7 nodes with 2 to 4 states and up to 3 parents. One table in four has zeros, and one in four has very small numbers. */
-	static RandomCase random(Random random) {
-		int nodes = 3 + random.nextInt(5);
+	/**
+	 * Up to 3 parents for each node. One table in four has zeros, and one in four has very small numbers.
+	 * @param most 0 for 3 to 7 nodes with 2 to 4 states; otherwise the largest number of nodes, two less than it at least, with 2 or 3
+	 *            states. All combinations are added up, so 12 nodes are up to 530,000 of them
+	 */
+	static RandomCase random(Random random, int most) {
+		int nodes = most == 0 ? 3 + random.nextInt(5) : most - random.nextInt(3);
 		RandomCase ret = new RandomCase(new int[nodes], new int[nodes][], new float[nodes][]);
 		for (int i = 0; i < nodes; i++) {
-			ret.states[i] = 2 + random.nextInt(3);
+			ret.states[i] = 2 + random.nextInt(most == 0 ? 3 : 2);
 			List<Integer> before = new ArrayList<>();
 			for (int j = 0; j < i; j++) {
 				before.add(j);
@@ -139,6 +143,8 @@ final class RandomCase {
 	static final class Answer {
 		/** The probability of each state of each node; null if the findings can't all be true. */
 		double[][] probabilities;
+		/** The probability of each combination, without dividing by their sum; {@link #stateOf} gives its states. */
+		double[] joint;
 		/** The probability of the findings. */
 		double total;
 		/** For likelihood weighting: how far a number from one sample is from the right one, squared and on average, for each state. */
@@ -197,6 +203,7 @@ final class RandomCase {
 			ret.total = 0;
 			return ret;
 		}
+		ret.joint = joint;
 		ret.probabilities = sums(joint);
 		ret.largestWeight = largest / total;
 		ret.samplesForOne = squares / (total * total);
@@ -284,5 +291,12 @@ final class RandomCase {
 			ret.append("  N").append(i).append(" | ").append(Arrays.toString(parents[i])).append(" = ").append(Arrays.toString(tables[i])).append('\n');
 		}
 		return ret.toString();
+	}
+
+	/** @return the state of each node in this combination */
+	int[] stateOf(int combination) {
+		int[] ret = new int[states.length];
+		decode(combination, ret);
+		return ret;
 	}
 }

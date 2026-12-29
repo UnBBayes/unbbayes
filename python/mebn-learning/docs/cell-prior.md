@@ -1,4 +1,4 @@
-# The prior over table cells: `learn --prior CELL1`
+# The prior over table cells: `--prior CELL1`
 
 The learner scores every candidate family by its marginal likelihood under a Dirichlet prior over the cells of the
 family's table, and fits the chosen family's table as the posterior mean under the same prior. `--prior` picks that
@@ -8,6 +8,8 @@ prior.
 uv run mebn-learning learn DATA                 # BDeu1, the default
 uv run mebn-learning learn DATA --prior CELL1   # one imaginary case in every cell
 ```
+
+`e2e` has the same option, and since 0.5.0 so has `learn-data`. Which one to choose for your own tables: [learn-data.md](learn-data.md#how-the-learner-treats-small-counts).
 
 | `--prior` | imaginary cases per cell of a table with q rows and r states | what it is |
 |---|---|---|
@@ -38,8 +40,9 @@ seeds only. Against the default, `CELL1`:
 The evaluation plan (version 1.7, section 3.1) adds `CELL1` as a secondary form of the arms that use A0's prior. H3,
 H4, H5, H10 and H11 report it beside their registered results. The registered arms keep the default prior.
 
-**The default.** `BDeu1` stays the default until release 0.5.0, the first product release. Making `CELL1` the default
-is a separate item, and its release notes will say that the choice rests on development data.
+**The default.** `BDeu1` stays the default. `CELL1` is a choice and doesn't replace it: on tables with several rows for each
+person, `CELL1` took columns of the person for real influences much more often. That was the check of
+[#3399](https://github.com/UnBBayes/unbbayes/issues/3399#issuecomment-8165611164), whose rule was fixed before the run. `BDeu1` makes the same mistake, less often.
 
 In Python: `learn_theory(..., prior="CELL1")`, `map_family(..., prior="CELL1")`, and in `mebn_learning.core`, `log_ml`,
 `fitted_table` and `score_family` with `prior=`. The names are `core.PRIOR_BDEU1` and `core.PRIOR_CELL1`.
