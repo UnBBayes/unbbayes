@@ -293,6 +293,7 @@ outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que esco
 
 Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 Depois de observar uma das opções, as outras mostram **–**: nada é calculado para uma opção que não foi escolhida.
+A opção que você escolheu fica então marcada como observada, como um estado de qualquer outro nó. Ela não é mais marcada como a melhor, porque nada mais é comparado.
 Opções que mostram **?** ainda não têm número, porque parte das evidências depende de outra decisão ainda em aberto. A barra
 de status diz o que fazer.
 

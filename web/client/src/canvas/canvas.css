@@ -587,7 +587,7 @@ button.belief-soft:hover {
   font-weight: 600;
 }
 
-/* influence diagrams (#908): a decision's best option, and a utility card without bars */
+/* influence diagrams (#908): an open decision's best option, and a utility card without bars */
 .belief-bar.best .belief-state,
 .belief-bar.best .belief-value {
   font-weight: 700;

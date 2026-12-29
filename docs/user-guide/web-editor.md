@@ -291,6 +291,7 @@ in their order, and each one shows what to choose then.
 
 An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 Once you have observed one of its options, the others show **–**: nothing is computed for an option that wasn't chosen.
+The option you chose is then marked as observed, like a state of any other node. It is no longer marked as the best one, because nothing is compared any more.
 Options that show **?** have no number yet, because some of the evidence depends on another decision that is still open. The
 status bar says what to do.
 
