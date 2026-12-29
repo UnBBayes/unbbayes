@@ -58,9 +58,8 @@ contract (§1):
 6. **Configuration.** It removes or renames a setting that self-hosted installs or plug-ins use, or
    changes a default in a way that changes behaviour (for example `auth.mode`).
 
-`core-5.0`'s triggers are 1 and 2: the plug-in API (#1048, #1049) and Java 21 (§5). Trigger 3 is not used. #54 and #37 wait for a
-later major: a program without a window already loads one Swing class instead of 228 (#66), and nobody has asked for the rest
-([ruling, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/1508#issuecomment-8168278296)).
+`core-5.0`'s "triggers 1, 3" now resolve: the plug-in API (#1048, #1049) and the Swing-free model
+(#54, #37). With decision 2, trigger 2 joins them (§5).
 
 **Why the minimum runtime counts as major** (trigger 2):
 - **Who it breaks:** anyone who embeds the core library, or runs the jar on Java 8 to 20. Class files
@@ -220,7 +219,7 @@ later major: a program without a window already loads one Swing class instead of
     `core-robust-edges` (#1327);
   - `--release 21`, the SecurityManager removals and the JDK 25 CI follow in 5.0.
 
-  The plug-in API work (#1048, then #1049's removals) lands in the same 5.0. Plug-in
+  The plug-in API work (#1048, then #1049's removals, #54 and #37) lands in the same 5.0. Plug-in
   authors then migrate once, for both.
 - **Requirement: migrate every dependency Java 21 or 25 breaks** (Shou's condition, §7). Before 5.0
   ships:
@@ -250,7 +249,7 @@ later major: a program without a window already loads one Swing class instead of
 **Effect on Core's order** (`sequence.md`, "Order per team", #1345):
 - before: … `core-io-uai` → `plugins-p12` (soft) → `core-java-21` → `core-causal-1` → … → `core-5.0`;
 - after: … `core-io-uai` → `plugins-p12` (soft) → **`core-5.0`** (M0 Java 21, M1 guard rails #1048,
-  M2 removals #1049, M3 the guide #1050; #54 and #37 wait for a later major) → `core-causal-1`, `core-dbn-1` and `core-desktop-polish` as 5.x
+  M2 refactor #54/#37, M3 removals) → `core-causal-1`, `core-dbn-1` and `core-desktop-polish` as 5.x
   minors.
 
 #1049 is part of 5.0, delivered with the migration guide (#1050). No 4.x release has to carry its
@@ -259,9 +258,9 @@ deprecations first (§3, 2026-12-23).
 **Edits the PM makes to #1345 once Rommel decides:**
 1. `core.md`:
    - remove the `core-java-21` section, and move its milestones into `core-5.0` as M0;
-   - change `core-5.0`'s title from "5.0 (if contracts break)" to "5.0: Java 21, checked
-     plug-in API";
-   - replace "TL design (triggers 1, 3)" with "triggers 1, 2 (`versioning.md` §2)".
+   - change `core-5.0`'s title from "5.0 (if contracts break)" to "5.0: Java 21, Swing-free core,
+     stable plug-in API";
+   - replace "TL design (triggers 1, 3)" with "triggers 1, 2, 3 (`versioning.md` §2)".
 2. `core.md`: `core-causal-1`'s "comes after `core-java-21`" becomes "after `core-5.0`", and its slot
    text becomes "a 5.x".
 3. `core.md`: put #1049 in `core-5.0`, with the migration guide (#1050) (§3, 2026-12-23).
