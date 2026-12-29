@@ -30,6 +30,9 @@ guarda**, para a seção Privacidade do guia; um servidor que você mesmo roda n
 
 ![A página inicial: nova rede, abrir um arquivo, exemplos e as redes deste servidor](../assets/tutorials/web-pt/1-start.png)
 
+Desde a 1.3.0, **Ver a galeria** está sempre nesta página, mesmo quando você tem redes suas, e **De uma URL…**,
+abaixo dos cartões, abre um arquivo de qualquer endereço.
+
 ## 2. Abra a clínica de tórax
 
 1. Clique em **Clínica de tórax (Asia)** em **Exemplos**. O editor abre uma cópia dela.
@@ -47,6 +50,8 @@ Abrir o mesmo exemplo de novo mais tarde, neste navegador, reabre esta cópia, e
    (T) de 1,0% para 9,2%. A barra de status mostra a probabilidade da evidência, P(evidência) = 0,1103.
 3. Clique em **yes** de novo para limpá-la, ou em **Limpar evidências** na barra superior para limpar
    todas. Alt-clique em um estado para descartá-lo.
+4. Repare nas cores: desde a 1.3.0 todas as barras de crença têm uma só cor, o estado mais provável fica em
+   azul, e o verde quer dizer apenas que você observou algo.
 
 ![X observado como yes: as crenças de todos os nós são atualizadas](../assets/tutorials/web-pt/3-evidence.png)
 
@@ -163,12 +168,13 @@ você [ligar o login](web-hosting.md#login-no-seu-próprio-servidor), então, ne
     ![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join.png#only-light)
     ![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join-dark.png#only-dark)
 
-Com esse link, as pessoas veem a rede, mas não a mudam. Para testar evidências, elas abrem uma cópia própria. Se você mudar de
+Desde a 1.3.0, **Link copiado** aparece dentro da própria janela **Compartilhar**, e nenhuma mensagem cobre uma janela
+aberta. Com esse link, as pessoas veem a rede, mas não a mudam. Para testar evidências, elas abrem uma cópia própria. Se você mudar de
 ideia, abra **Compartilhar** de novo e clique em **Revogar** ao lado do link. O resto está no guia:
 [Visitantes e contas](editor-web.md#visitantes-e-contas).
 
 **Era só um teste?** Clique no seu nome, no alto, e em **Conta e formas de entrar**. **Excluir conta…**, no fim da página, exclui a conta e todas
-as suas redes, e isso [não pode ser desfeito](editor-web.md#exclua-a-sua-conta).
+as suas redes (desde a 1.3.0, a página inicial confirma isso no alto até você fechar a mensagem), e isso [não pode ser desfeito](editor-web.md#exclua-a-sua-conta).
 
 ## E depois
 
