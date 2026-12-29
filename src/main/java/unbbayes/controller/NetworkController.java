@@ -1,5 +1,6 @@
 package unbbayes.controller;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Graphics2D;
@@ -13,9 +14,11 @@ import java.io.File;
 import java.text.Normalizer;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
 
@@ -602,45 +605,47 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		
 		//Save as .png as default
 		if(!fileName.contains(".")){
-			fileName= file.getAbsolutePath() + fileName + ".png"; 
-			file = new File(fileName); 
+			file = new File(file.getAbsolutePath() + ".png");
+			fileName = file.getName();
 		}
 		
 		if (fileName.length() > 4) {
 			String fileExt = fileName.substring(fileName.length() - 3);
 			try {
-				if (fileExt.equalsIgnoreCase("png")) {
-					ImageIO.write(bufferedImage, "png", file);
-				} else if (fileExt.equalsIgnoreCase("jpg")) {
-					ImageIO.write(bufferedImage, "jpg", file);
-				} else if (fileExt.equalsIgnoreCase("gif")) {
-					ImageIO.write(bufferedImage, "gif", file);
-				} else if (fileExt.equalsIgnoreCase("bmp")) {
-					ImageIO.write(bufferedImage, "bmp", file);
-				} else {
-					JOptionPane.showMessageDialog(screen, resource.getString("wrongImageFormat"),
-							resource.getString("error"),
-							JOptionPane.ERROR_MESSAGE);
+				String format = fileExt.toLowerCase(Locale.ROOT);
+				if (!Arrays.asList("png", "jpg", "gif", "bmp").contains(format)) {
+					showPictureError("wrongImageFormat");
 					return false; 
 				}
-				
-				//saved
-				return true; 
+				if (format.equals("jpg") || format.equals("bmp")) {
+					// Java writes no picture with transparency in these formats (#4577)
+					BufferedImage opaque = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+					Graphics2D g = opaque.createGraphics();
+					g.drawImage(bufferedImage, 0, 0, Color.WHITE, null);
+					g.dispose();
+					bufferedImage = opaque;
+				}
+				if (!ImageIO.write(bufferedImage, format, file)) { // it says so, and throws nothing, if it can't write the format
+					showPictureError("saveImageError");
+					return false;
+				}
+				return true;
 				
 			} catch (IOException e1) {
-				JOptionPane.showMessageDialog(screen, resource.getString("saveImageError"),
-				resource.getString("error"),
-				JOptionPane.ERROR_MESSAGE);
+				showPictureError("saveImageError");
 				Debug.println(getClass(), "Error saving image", e1);
 				return false; 
 			}
 		} else {
-			JOptionPane.showMessageDialog(screen, resource.getString("invalidImageName"),
-					resource.getString("error"),
-					JOptionPane.ERROR_MESSAGE);
+			showPictureError("invalidImageName");
 			return false; 
 		}
 		
+	}
+
+	/** Tells the user why no picture was saved. @param key the key of the message */
+	void showPictureError(String key) {
+		JOptionPane.showMessageDialog(screen, resource.getString(key), resource.getString("error"), JOptionPane.ERROR_MESSAGE);
 	}
 
 	/*
