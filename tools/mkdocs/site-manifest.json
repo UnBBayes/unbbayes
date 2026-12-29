@@ -79,7 +79,7 @@
     },
     {
       "name": "web",
-      "tag": "docs-v4.52.2.2",
+      "tag": "web-v1.3.0",
       "tag_prefix": "web-v",
       "pages": [
         "docs/tutorials/web*.md",
