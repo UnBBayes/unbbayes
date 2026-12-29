@@ -23,8 +23,8 @@ em português; entre parênteses, os da interface em inglês.
 
 ## 1. Baixe o UnBBayes
 
-Na versão do núcleo no GitHub, por exemplo [v4.54.1](https://github.com/UnBBayes/unbbayes/releases/tag/v4.54.1),
-baixe `unbbayes-<versão>.zip` (`unbbayes-4.54.1.zip`, 20 MB).
+Na versão do núcleo no GitHub, por exemplo [v4.54.2](https://github.com/UnBBayes/unbbayes/releases/tag/v4.54.2),
+baixe `unbbayes-<versão>.zip` (`unbbayes-4.54.2.zip`, 20 MB).
 
 ## 2. Baixe o plug-in MEBN
 
@@ -45,8 +45,8 @@ Descompacte `unbbayes-<versão>.zip` onde quiser. Depois descompacte o ZIP do ME
 criada. Num terminal:
 
 ```sh
-unzip unbbayes-4.54.1.zip
-unzip unbbayes.prs.mebn-1.26.0-dist.zip -d unbbayes-4.54.1/plugins
+unzip unbbayes-4.54.2.zip
+unzip unbbayes.prs.mebn-1.26.0-dist.zip -d unbbayes-4.54.2/plugins
 ```
 
 ## 4. Abra o UnBBayes

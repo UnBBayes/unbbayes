@@ -139,7 +139,7 @@ marked in orange.
 
 To change a value, double-click its cell, type the number and press **Enter**.
 
-**How numbers are read.** A comma and a point both work as the decimal sign. From UnBBayes 5.0:
+**How numbers are read.** A comma and a point both work as the decimal sign. From UnBBayes 4.54.2:
 
 - A large number is shown without groups, for example 250000 in a utility. You can copy it and paste it back.
 - Groups from a spreadsheet work when they can be read in one way only: *1,234.50* is 1234.5, and *1,250,000* is 1250000.
