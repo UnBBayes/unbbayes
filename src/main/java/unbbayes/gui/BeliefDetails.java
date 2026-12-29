@@ -88,6 +88,7 @@ final class BeliefDetails extends JPanel {
 		bars.setMenu(menu);
 		legend = new JLabel(words.getString("detailsBefore"), new BeforeMark(), JLabel.LEADING);
 		clickName.setWords(words.getString("detailsClickName"));
+		sentence.setName("whatChanged");
 		knowTitle.setText(words.getString("knowTitle"));
 		choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
 		choices.setOpaque(false);
@@ -218,6 +219,9 @@ final class BeliefDetails extends JPanel {
 		int most = -1;
 		double change = 0;
 		for (int state : shown.getStates(node)) {
+			if (shown.isRuledOut(node, state)) {
+				continue; // the user has just said that it can't be
+			}
 			double now = Math.abs(shown.getBelief(node, state) - shown.getBeliefBefore(node, state));
 			if (now > change + NOTHING) { // the first one of several
 				change = now;

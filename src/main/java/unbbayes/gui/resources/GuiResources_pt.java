@@ -1394,6 +1394,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"beliefCardUncertain", "incerta"},
 		{"nodeValuesAll", "Mostrar tudo ({0})"},
 		{"nodeObserved", "observado"},
+		{"nodeRuledOut", "exclu\u00eddo"},
 		{"nodeValuesTakeBack", "Retirar {0}"},
 		{"zoomBoxIn", "Ampliar"},
 		{"zoomBoxOut", "Reduzir"},

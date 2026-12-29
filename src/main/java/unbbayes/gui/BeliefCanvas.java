@@ -282,7 +282,8 @@ public class BeliefCanvas extends UCanvas {
 	private void describe() {
 		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText() : focusedState < 0 ? beliefs.getName(selected)
 				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " "
-						+ percent.format(beliefs.getBelief(selected, focusedState)));
+						+ percent.format(beliefs.getBelief(selected, focusedState))
+						+ (words != null && beliefs.isRuledOut(selected, focusedState) ? ", " + words.getString("nodeRuledOut") : ""));
 	}
 
 	/** @return for example <i>3 nodes selected</i> */
@@ -326,6 +327,10 @@ public class BeliefCanvas extends UCanvas {
 	 * click finds the state of the first.
 	 */
 	public void beliefsChanged() {
+		if (selected != null && !card.getStatesShown(selected).contains(focusedState)) {
+			focusedState = -1; // an observation elsewhere can take its row away
+		}
+		describe(); // with the new number
 		measure();
 		repaint();
 	}
