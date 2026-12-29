@@ -125,6 +125,13 @@ public class BeliefCardTextTest {
 				card.getStatesShown(node(0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125)));
 	}
 
+	/** An update leaves noise in the last digits, which must not change which state comes first. */
+	@Test
+	public void statesThatDifferOnlyByRoundingKeepTheOrderOfTheFile() {
+		assertEquals(Arrays.asList(6, 0, 1, 2, 3), card(LANGUAGES[0]).getStatesShown(
+				node(0.1, 0.1 + 1e-9, 0.1 + 3e-9, 0.1 + 2e-9, 0.1 + 5e-9, 0.1 + 4e-9, 0.4)));
+	}
+
 	@Test
 	public void theLineForTheOthersCountsThem() {
 		String[][] texts = {{"1 more", "72 more"}, {"1 outro", "72 outros"}};

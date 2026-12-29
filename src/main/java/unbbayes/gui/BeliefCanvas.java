@@ -36,6 +36,7 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.UCanvas;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.util.PercentText;
@@ -64,8 +65,17 @@ public class BeliefCanvas extends UCanvas {
 		void stateClicked(Node node, int state);
 	}
 
+	/**
+	 * Is also told that the user says that a node is <b>not</b> in a state: with a double-click while the menu key is down, as in today's tree.
+	 * One click with that key then means nothing.
+	 */
+	interface ExcludingObserver extends Observer {
+		void stateExcluded(Node node, int state);
+	}
+
 	private final transient NodeBeliefs beliefs;
-	private final transient BeliefCard card;
+	private final transient ResourceBundle words;
+	private transient BeliefCard card;
 	private transient List<Node> nodes = Collections.emptyList();
 	private transient Function<Node, ? extends Collection<? extends INode>> parents = node -> Collections.<Node>emptyList();
 	/** Where the middle of each node is in the drawing; null if the cards always stand in rows. */
@@ -93,8 +103,9 @@ public class BeliefCanvas extends UCanvas {
 	/** @param words the texts of <code>GuiResources</code>, for the cards of <i>Beliefs</i> in Core 5.0; null for cards that show every state */
 	BeliefCanvas(NodeBeliefs beliefs, PercentText percent, ResourceBundle words) {
 		this.beliefs = beliefs;
+		this.words = words;
 		card = new BeliefCard(beliefs, percent, words);
-		layout = new BeliefLayout(nodes, parents, card::getLargestSize);
+		layout = new BeliefLayout(nodes, parents, node -> card.getLargestSize(node));
 		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
 		addFocusListener(new FocusListener() {
 			@Override
@@ -103,7 +114,7 @@ public class BeliefCanvas extends UCanvas {
 					away = false;
 					focusShown = shownBefore;
 				} else {
-					focusShown = !clicking;
+					focusShown = !clicking && e.getCause() != FocusEvent.Cause.MOUSE_EVENT; // a quick click ends before the focus comes
 					if (focusShown && selected == null && !nodes.isEmpty()) { // something has to show where the focus is
 						Node first = nodeTowards(0, 1);
 						select(first);
@@ -178,6 +189,12 @@ public class BeliefCanvas extends UCanvas {
 	public void beliefsChanged() {
 		measure();
 		repaint();
+	}
+
+	/** Writes the numbers in another way, and gives the cards the room for them. */
+	void setPercentText(PercentText percent) {
+		card = new BeliefCard(beliefs, percent, words);
+		arrange();
 	}
 
 	private void measure() {
@@ -315,8 +332,18 @@ public class BeliefCanvas extends UCanvas {
 		clicking = true; // until the button is let go, because the focus comes later
 		focusShown = false;
 		repaint();
-		requestFocusInWindow();
+		requestFocusInWindow(FocusEvent.Cause.MOUSE_EVENT);
 		pressed = null;
+		if (excludes(e)) {
+			if (e.getClickCount() == 2) {
+				Node node = nodeAt(e.getPoint());
+				int state = stateAt(node, e.getPoint());
+				if (state >= 0) {
+					((ExcludingObserver) observer).stateExcluded(node, state);
+				}
+			}
+			return;
+		}
 		if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount() > 1) {
 			return;
 		}
@@ -326,6 +353,10 @@ public class BeliefCanvas extends UCanvas {
 		if (node != null && pressedState < 0) {
 			select(node);
 		}
+	}
+
+	private boolean excludes(MouseEvent e) {
+		return observer instanceof ExcludingObserver && SwingUtilities.isLeftMouseButton(e) && Shortcuts.isMenuShortcutDown(e);
 	}
 
 	/** Not at the click event, which Swing leaves out when the pointer moved a little. */

@@ -173,27 +173,49 @@ final class ViewSteps extends UndoManager {
 	 * @return false if nothing happened
 	 */
 	boolean observe(TreeVariable node, Observation observation) {
-		String title = node.getDescription() == null || node.getDescription().trim().isEmpty() ? node.getName()
-				: node.getDescription();
-		String name;
-		if (observation == null) {
-			name = text("stepTakeBack", title);
-		} else if (observation.getLikelihood() != null) {
-			name = text("stepObserveUncertain", title);
-		} else {
-			name = text(observation.isNot() ? "stepObserveNot" : "stepObserve", title, node.getStateAt(observation.getState()));
-		}
 		Map<String, KeptObservation> after = new LinkedHashMap<String, KeptObservation>(kept);
 		after.remove(node.getName()); // a new one comes last
 		if (observation != null) {
 			after.put(node.getName(), new KeptObservation(node, observation));
 		}
-		return act(name, after, () -> updates.observe(node, observation));
+		return act(nameOf(node, observation), after, () -> updates.observe(node, observation));
+	}
+
+	private static String nameOf(TreeVariable node, Observation observation) {
+		String title = node.getDescription() == null || node.getDescription().trim().isEmpty() ? node.getName()
+				: node.getDescription();
+		if (observation == null) {
+			return text("stepTakeBack", title);
+		}
+		if (observation.getLikelihood() != null) {
+			return text("stepObserveUncertain", title);
+		}
+		return text(observation.isNot() ? "stepObserveNot" : "stepObserve", title, node.getStateAt(observation.getState()));
 	}
 
 	/** <i>Clear evidence</i>, which is one step. @return false if nothing happened */
 	boolean clear() {
 		return act(text("stepClearEvidence"), new LinkedHashMap<String, KeptObservation>(), updates::clear);
+	}
+
+	/**
+	 * Something other than a click on a state changed the evidence: the file, the Assistant, a plug-in. That is one step too.
+	 * @param observations everything that is observed now
+	 * @return false if nothing happened
+	 */
+	boolean observeOnly(Map<TreeVariable, Observation> observations) {
+		Map<String, KeptObservation> after = new LinkedHashMap<String, KeptObservation>();
+		observations.forEach((node, observation) -> after.put(node.getName(), new KeptObservation(node, observation)));
+		List<TreeVariable> changed = new ArrayList<TreeVariable>();
+		observations.forEach((node, observation) -> {
+			if (!after.get(node.getName()).equals(kept.get(node.getName()))) {
+				changed.add(node);
+			}
+		});
+		long gone = kept.keySet().stream().filter(name -> !after.containsKey(name)).count();
+		String name = after.isEmpty() ? text("stepClearEvidence")
+				: changed.size() == 1 && gone == 0 ? nameOf(changed.get(0), observations.get(changed.get(0))) : text("stepChangeEvidence");
+		return act(name, after, () -> updates.observeOnly(observations));
 	}
 
 	private boolean act(String name, Map<String, KeptObservation> after, Supplier<Boolean> action) {
@@ -475,6 +497,21 @@ final class ViewSteps extends UndoManager {
 				updates.observeOnly(getObservations());
 			}
 		}
+	}
+
+	/** @return whether it knows the two views, so that {@link #undoWhereMade()} and {@link #redoWhereMade()} work */
+	boolean isConnected() {
+		return window != null;
+	}
+
+	/** @return whether the last step was made in the other view */
+	boolean isUndoElsewhere() {
+		return super.canUndo() && window != null && viewOf(editToBeUndone()) != window.getView();
+	}
+
+	/** @return whether the next step was made in the other view */
+	boolean isRedoElsewhere() {
+		return super.canRedo() && window != null && viewOf(editToBeRedone()) != window.getView();
 	}
 
 	/** Goes to where the last step was made, and takes it back there. Does nothing while an update runs. */

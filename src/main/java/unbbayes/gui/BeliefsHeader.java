@@ -1,0 +1,87 @@
+package unbbayes.gui;
+
+import java.awt.Dimension;
+import java.awt.event.KeyEvent;
+import java.util.ResourceBundle;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.SwingConstants;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.gui.util.Shortcuts;
+
+/**
+ * The row above <i>Beliefs</i> in the window of Core 5.0 (#2989): <i>Model · Beliefs</i>, <i>More</i> and <i>Clear evidence</i>. It
+ * takes the place of today's row of icons and presses its buttons, which are out of sight, as {@link ModelHeader} does.
+ */
+final class BeliefsHeader extends JPanel {
+
+	private static final long serialVersionUID = 1L;
+
+	private static final int MODEL = 0;
+	private static final int BELIEFS = 1;
+
+	BeliefsHeader(PNCompilationPane pane, NetworkBeliefs beliefs, ResourceBundle words) {
+		setName("beliefsHeader");
+		setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
+		int side = UIScale.scale(12);
+		int above = UIScale.scale(6);
+		setBorder(BorderFactory.createEmptyBorder(above, side, above, side));
+
+		ViewSwitch views = new ViewSwitch(words.getString("modelView"), words.getString("viewModel"), words.getString("viewBeliefs"));
+		views.setNameAt(MODEL, "beliefsToModel");
+		views.setNameAt(BELIEFS, "beliefsView");
+		views.setSelectedIndex(BELIEFS);
+		views.addChangeListener(e -> {
+			if (views.getSelectedIndex() == MODEL) {
+				views.setSelectedIndex(BELIEFS); // this row is only in Beliefs
+				pane.getEditMode().doClick(0);
+			}
+		});
+
+		JButton more = new JButton(words.getString("modelMore"), new ModelHeader.MenuArrow());
+		more.setName("beliefsMore");
+		more.setHorizontalTextPosition(SwingConstants.LEADING);
+		more.setIconTextGap(UIScale.scale(8));
+		MenuClicks.open(more, () -> {
+			JPopupMenu menu = menu(pane, beliefs, words);
+			menu.addPopupMenuListener(new ModelHeader.Outline(more));
+			Dimension size = menu.getPreferredSize();
+			menu.show(more, more.getWidth() - size.width, more.getHeight()); // its right side under the button's
+			return menu;
+		});
+
+		JButton clear = new JButton(words.getString("clearEvidence"));
+		clear.setName("clearEvidence");
+		clear.setEnabled(false);
+		clear.addActionListener(e -> pane.getReset().doClick(0));
+		beliefs.addListener(() -> clear.setEnabled(!beliefs.getUpdates().getObservations().isEmpty()));
+
+		add(views);
+		add(Box.createHorizontalGlue());
+		add(more);
+		add(Box.createHorizontalStrut(UIScale.scale(10)));
+		add(clear);
+	}
+
+	/** @return a new menu <i>More</i>, whose entries are on or off as fits now */
+	JPopupMenu menu(PNCompilationPane pane, NetworkBeliefs beliefs, ResourceBundle words) {
+		JPopupMenu menu = new JPopupMenu();
+		JCheckBoxMenuItem atOnce = new JCheckBoxMenuItem(words.getString("moreAtOnce"), beliefs.getUpdates().isAtOnce());
+		atOnce.setName("moreAtOnce");
+		atOnce.addActionListener(e -> beliefs.getUpdates().setAtOnce(atOnce.isSelected()));
+		menu.add(atOnce);
+		ModelHeader.item(menu, "moreUpdateNow", words, Shortcuts.menuKey(KeyEvent.VK_ENTER), () -> pane.getPropagate().doClick(0))
+				.setEnabled(beliefs.getUpdates().isOutOfDate());
+		menu.addSeparator();
+		ModelHeader.item(menu, "moreHowCalculated", words, null, () -> pane.getLog().doClick(0));
+		return menu;
+	}
+}

@@ -1335,6 +1335,19 @@ public class SENController {
 		remember();
 	}
 
+	private volatile int compilations;
+	private volatile long compilationMillis;
+
+	/** @return how often this window compiled the network, to tell whether it was compiled again */
+	public int getCompilations() {
+		return compilations;
+	}
+
+	/** @return how long the last compilation took */
+	public long getCompilationMillis() {
+		return compilationMillis;
+	}
+
 	private void compile() throws Exception {
 		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
 		TableCheck.check(singleEntityNetwork); // before anything changes, and whatever the algorithm is (#4250)
@@ -1344,7 +1357,10 @@ public class SENController {
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
 		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
+		long start = System.nanoTime();
 		this.getInferenceAlgorithm().run();
+		compilationMillis = (System.nanoTime() - start) / 1000000;
+		compilations++;
 		tookNewProbabilities = getInferenceAlgorithm().takesNewProbabilities();
 		answer.compiled(singleEntityNetwork);
 	}

@@ -168,6 +168,11 @@ public class BeliefUpdates {
 		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(wanted));
 	}
 
+	/** @return the observations that the beliefs count, as of the last update; the nodes hold these */
+	public Map<TreeVariable, Observation> getCounted() {
+		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(counted));
+	}
+
 	/** @return whether the beliefs count what the user observed about this node, or that nothing is observed any more */
 	public boolean isCounted(TreeVariable node) {
 		Observation observation = wanted.get(node);

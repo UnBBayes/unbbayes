@@ -920,6 +920,7 @@ public class EvidenceTree extends JTree {
 				
 				//by young
 				netWindow.getGraphPane().selectNode(node);
+				netWindow.evidenceEntered();
 				// the update listeners wait for the propagation, like the beliefs (#2867)
 			}
 		}
@@ -994,6 +995,7 @@ public class EvidenceTree extends JTree {
 				});
 				
 				likelihoodDialog.setVisible(true);
+				netWindow.evidenceEntered();
 				
 
 				

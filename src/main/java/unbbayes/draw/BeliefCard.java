@@ -72,9 +72,7 @@ public final class BeliefCard {
 		if (more == null || states.size() <= MOST_STATES) {
 			return states;
 		}
-		List<Integer> byBelief = new ArrayList<Integer>(states);
-		byBelief.sort((one, other) -> Double.compare(beliefs.getBelief(node, other), beliefs.getBelief(node, one))); // equal ones stay in order
-		return new ArrayList<Integer>(byBelief.subList(0, MOST_STATES));
+		return new ArrayList<Integer>(beliefs.getRanking(node, MOST_STATES).subList(0, MOST_STATES));
 	}
 
 	private int countRows(int states) {

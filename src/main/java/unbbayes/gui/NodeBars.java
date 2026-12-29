@@ -57,7 +57,7 @@ public class NodeBars extends JComponent {
 	private static final int SIDE = 5;
 
 	private final transient NodeBeliefs beliefs;
-	private final transient PercentText percent;
+	private transient PercentText percent;
 	private transient BeliefCanvas.Observer observer;
 	private transient Node node;
 	private int current;
@@ -157,6 +157,12 @@ public class NodeBars extends JComponent {
 	public void setObserver(BeliefCanvas.Observer observer) {
 		this.observer = observer;
 		look();
+	}
+
+	void setPercentText(PercentText percent) {
+		this.percent = percent;
+		describe();
+		repaint();
 	}
 
 	private void look() {
