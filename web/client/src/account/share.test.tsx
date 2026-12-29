@@ -147,6 +147,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('tok-1_');
     copied.mockRejectedValue(new Error('denied'));
     fireEvent.click(copy);
+    expect(inside.queryByText(/^Link copied/)).toBeNull(); // gone at once, so that the same answer is read again
     expect((await inside.findByText("The browser didn't allow copying. Select the link and copy it yourself.")).closest('.share-once [role=alert]')).toBeTruthy();
     expect(inside.queryByText(/^Link copied/)).toBeNull();
     expect(field.selectionEnd).toBe(field.value.length);

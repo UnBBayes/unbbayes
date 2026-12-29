@@ -286,4 +286,20 @@ describe('Signed in as …', () => {
     await pass(NOTICE_MS);
     expect(toasts()).toBe('');
   });
+
+  it.each([
+    ['a problem', { text: 'It failed.', problem: true }],
+    ['any other message', { text: 'It is saved now.' }],
+  ])('never takes the place of %s that came while it waited', async (_, notice) => {
+    render(
+      <AccountProvider messages={messagesFor('en')} fetcher={server(ANA, later(1500, () => Response.json({ guest: [], owned: [] })))} outcome={DONE}>
+        <Page />
+      </AccountProvider>,
+    );
+    await pass(500);
+    say(notice);
+    await pass(GREETING_MS);
+    expect(toasts()).toContain(notice.text);
+    expect(toasts()).not.toContain(hello);
+  });
 });

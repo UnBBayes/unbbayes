@@ -286,7 +286,7 @@ export function AccountProvider({
           clearTimeout(waiting);
           if (greeting && !greeted && current) {
             greeted = true;
-            setShown(greeting);
+            setShown((shown) => shown ?? greeting); // a message that came meanwhile is newer
           }
         };
         if (greeting) {
