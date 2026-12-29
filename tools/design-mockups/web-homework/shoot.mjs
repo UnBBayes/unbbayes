@@ -102,7 +102,7 @@ async function page(theme, o) {
 const task = (l) => `<p class="hw-task">${TASK[l]}</p>`;
 const start = (t, l) => `<main class="hw-page"><p class="hw-hint">${t('start.from', V)}</p><h1>${V[l === 'pt' ? 'título' : 'title']}</h1><p class="hw-due">${t('start.due', V)}</p>${task(l)}
   <section class="hw-before"><h2>${t('start.before')}</h2>${[[person, 'start.age'], [eye, 'start.sees'], [group, 'start.mates'], [screen, 'start.browser']].map(([i, k]) => `<p>${i}<span>${t(k, V)}</span></p>`).join('')}</section>
-  ${field(t('start.name', V), '<input type="text" value="Carla">')}<p class="hw-accept">${t('start.accept', { terms: link(t('start.terms')), termos: link(t('start.terms')), notice: link(t('start.notice')), aviso: link(t('start.notice')) })}</p>${btn(t('start.start'), 1)}</main>`;
+  ${field(t('start.name', V), '<input type="text">')}<p class="hw-accept">${t('start.accept', { terms: link(t('start.terms')), termos: link(t('start.terms')), notice: link(t('start.notice')), aviso: link(t('start.notice')) })}</p>${btn(t('start.start'), 1)}</main>`;
 const link = (q) => `<a href="#">${q}</a>`;
 /** The site's start page for somebody without an account: a network of their own, and below it the copies for homework. */
 async function home(theme, o) {
@@ -110,9 +110,9 @@ async function home(theme, o) {
   const s = await open(theme, { ...o, account: { ...guest, guest: { ...guest.guest, networksUsed: 1 } }, footer: true, banner: true, path: '/#home-networks', mine: [{ id: ids[o.lang ?? 'en'].teacher, name: pt ? 'Minha primeira rede' : 'My first network', version: 12, created: ago(3000), lastChange: ago(1500) }] }), { p, t } = s;
   await p.waitForSelector('.home-rows li');
   const D = { ...V, date2: '25 Feb 2027', data2: '25 de fev. de 2027' }, del = pt ? 'Excluir' : 'Delete';
-  const row = (who, key, more, button) => `<li><span class="home-row-name">${[t('home.name', { ...D, student: who, aluno: who })].map((n) => (key ? link(n) : n))}</span><span class="home-row-detail">${key ? `${t(key, D)} · ` : ''}${more}</span><span class="home-row-actions">${btn(button)}</span></li>`;
-  await p.evaluate((h) => { const x = document.createElement('template'); x.innerHTML = h; document.querySelector('.home-rows').after(x.content); const tab = document.querySelector('#home-tab-networks'); tab.textContent = tab.textContent.replace('(1)', '(3)'); }, `<section class="home-opened"><div><h3>${t('home.group')}</h3></div><p class="home-note">${t('home.note')}</p><ul class="home-rows">
-    ${row('Carla', 'home.row', pt ? 'editada há 5 minutos' : 'edited 5 minutes ago', del)}${row('Davi', 'home.untied', pt ? 'editada há 2 dias' : 'edited 2 days ago', del)}${row('Gabi', '', pt ? 'Excluída em 27 de jan. de 2027' : 'Deleted on 27 Jan 2027', pt ? 'Restaurar' : 'Restore')}</ul></section>`);
+  const row = (who, key, more, button) => `<li><span class="home-row-name">${[t(who ? 'home.name' : 'home.noname', { ...D, student: who, aluno: who })].map((n) => (key ? link(n) : n))}</span><span class="home-row-detail">${key ? `${t(key, D)} · ` : ''}${more}</span><span class="home-row-actions">${btn(button)}</span></li>`;
+  await p.evaluate((h) => { const x = document.createElement('template'); x.innerHTML = h; document.querySelector('.home-rows').after(x.content); }, `<section class="home-opened"><div><h3>${t('home.group', { n: 2 })}</h3></div><p class="home-note">${t('home.note')}</p><ul class="home-rows">
+    ${row('Carla', 'home.row', pt ? 'editada há 5 minutos' : 'edited 5 minutes ago', del)}${row('', 'home.untied', pt ? 'editada há 2 dias' : 'edited 2 days ago', del)}${row('Gabi', '', pt ? 'Excluída em 27 de jan. de 2027' : 'Deleted on 27 Jan 2027', pt ? 'Restaurar' : 'Restore')}</ul></section>`);
   if (o.width) await p.locator('.home-lists').evaluate((e) => e.scrollIntoView()); return s;
 }
 const work = (t, l) => `<aside class="node-panel hw-panel"><div class="panel-head"><span class="panel-title">${t('work.what')}</span><span class="ub-spacer"></span>${x}</div><p><b>${V[l === 'pt' ? 'título' : 'title']}</b></p><p>${TASK[l]}</p><p class="hw-hint">${t('work.saved', V)}</p></aside>`;

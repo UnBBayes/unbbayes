@@ -266,6 +266,7 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
 - **`Not now`:** the networks stay as guest networks. The home page shows a strip until none is left:
   `{n} networks from before you signed in. [Keep…]`. When there is a guest network among them, it adds `Guest networks are deleted 7 days after their last edit.` In the editor, such a network shows
   `This network is from before you signed in. Keep it to open it with your account.` with `[Keep…]`. If that fails, the strip stays, with the reason and `[Try again]`.
+  Copies for homework have dates of their own, and other words in the dialog and the strip ([homework, section 3](web-homework.md#3-start-and-work-in-the-copy)).
 - **Signing in from `Share`:** after `Keep`, the Share dialog of the open network opens.
 - **Result:**
   - a toast, `Kept 2 networks. They're in My networks.`;
