@@ -44,8 +44,11 @@ final class RunWords {
 					: format("fromCheckSizes", number(sizes.optInt(largest)), largest, String.valueOf(run.getRecord().optLong("seed")));
 		}
 		JSONObject read = model == null ? new JSONObject() : model.programStep("check").getDetail();
-		return read.has("tables") && read.has("rows") ? format("fromOwnSizes", number(read.optInt("tables")), number(read.optInt("rows")))
-				: words.getString("fromOwn");
+		// the usual prior isn't said (#3399)
+		RunRequest asked = run.getRequest();
+		String prior = asked instanceof OwnDataRequest && LearnSettings.CELL1.equals(((OwnDataRequest) asked).getSettings().getPrior()) ? " \u00b7 " + LearnSettings.CELL1 : "";
+		return (read.has("tables") && read.has("rows") ? format("fromOwnSizes", number(read.optInt("tables")), number(read.optInt("rows")))
+				: words.getString("fromOwn")) + prior;
 	}
 
 	/** @return whether a name in run.json's sizes is two other names joined, as {@code Object_TimeStep} */

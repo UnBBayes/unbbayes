@@ -468,6 +468,14 @@ The paragraph shows on every server with sharing, also without terms of use (§1
 
 **When the role changes** while the network is open: a toast, `You can now edit this network.` or `You can now only view this network.` Edits that were not yet accepted are listed as in §12.
 
+**Class mode** ([#3888](https://github.com/UnBBayes/unbbayes/issues/3888), web 1.3.0; the words are in the issue). A switch at the top of this dialog, `Everybody else only watches`, lets nobody but the owner edit. It only
+takes away, and stays on until the owner switches it off.
+
+- **The owner** has a chip `Others only watch` beside the network's name while it is on, with `[Switch off]`. *Find* has both commands. In the dialog, a screen reader says what the switch did; it is shown only where the text above it doesn't say the same. Up to 1760 px wide, the bar leaves out *UnBBayes*, the account's name and Find's shortcut while the chip is there, so that the network's name keeps its room. Below 1400 px the chip is only an eye, with its words as a tooltip.
+- **Whoever could edit** gets the chip `View only` with a text of its own, a strip that says `You can only watch for now.`, and a toast each time it changes. Whoever may only view notices nothing.
+- **Edits:** one that the server refused is listed (`1 change wasn't saved.`). Kept ones (§12) wait until editing is back.
+- **With a window open,** the message that editing is off shows at once in the window, above its buttons, and `You can edit this network again.` waits until the window is closed. A window for soft evidence stays open with what was typed. *Apply* is off meanwhile.
+
 ## 9. Account and sign-in page (`/account`)
 
 **Signed out, or when the sign-in ends here:** `Sign in to see your account.` or `You've been signed out. Sign in again to go on.`, with `[Sign in]`. The same on `/account/tokens`.
@@ -787,6 +795,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | Too many people have this link open. Try again later, or ask for a new link. | Há pessoas demais com este link aberto. Tente de novo mais tarde ou peça um link novo. |
 | View only · You can view this network, not change it. To try evidence, open a copy. · Open a copy | Só leitura · Você pode ver esta rede, mas não mudá-la. Para testar evidências, abra uma cópia. · Abrir uma cópia |
 | You can now edit this network. · You can now only view this network. | Agora você pode editar esta rede. · Agora você só pode ver esta rede. |
+| Everybody else only watches · Others only watch · You can only watch for now. (#3888) | Os outros só assistem · Os outros só assistem · Por enquanto você só pode assistir. |
 | **Account and tokens (§9, §10)** |  |
 | Your data · Download my data · Delete account | Seus dados · Baixar meus dados · Excluir conta |
 | Download my data first | Baixar meus dados antes |

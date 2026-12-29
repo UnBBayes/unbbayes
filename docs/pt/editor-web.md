@@ -26,6 +26,8 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
   Se você usou esses números da 1.2.0 ou de uma versão anterior, abra a rede de novo e confira.
 - **Você pode descartar uma opção de uma decisão** (#3675), e as outras continuam em aberto.
 - **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
+- **Mostre uma rede a uma turma** (#3888): o dono pode deixar os outros só assistirem e, depois, trabalharem na mesma rede.
+  [Com uma turma](#com-uma-turma) tem os passos.
 - **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
@@ -203,6 +205,8 @@ Vários toques seguidos são um só passo para **Desfazer**.
 
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
+
+Uma rede grande pode levar alguns minutos para abrir em uma conexão lenta. O que outras pessoas mudam enquanto isso já aparece quando ela abre.
 
 Em uma rede muito grande, uma edição pode ser grande demais para desfazer de uma vez. Antes de remover ou recortar
 tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
@@ -409,6 +413,26 @@ linha da rede na página inicial.
   versões anteriores, [exporte a rede](#copiar-colar-exportar-e-imprimir), abra o arquivo como uma rede nova e compartilhe essa.
 
 Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evidências.
+
+#### Com uma turma
+
+Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). Um link basta:
+
+1. Clique em **Compartilhar** e ligue **Os outros só assistem**. Agora só você pode mudar a rede.
+2. Crie um link com **Pode editar** que termine depois da aula e mande-o para todos. Eles veem na hora o que você faz, inclusive as evidências, e não precisam de conta.
+3. Quando for a vez deles, clique em **Os outros só assistem**, ao lado do nome da rede, e depois em **Desligar**. Todos trabalham na mesma rede.
+   Para voltar a mostrar, ligue de novo.
+4. Depois da aula, use **Revogar** no link, se ele ainda não tiver terminado.
+
+Bom saber:
+
+- **A chave só tira.** Os links e os papéis ficam como estão. Quando você desliga, cada pessoa pode fazer o que podia antes, e nada mais.
+- **A chave fica ligada até você desligar,** mesmo que você feche o navegador. **Buscar** (⌘K / Ctrl+K) também tem os comandos: **Deixar os outros só assistirem** e **Liberar a edição**.
+- **O que alguém estava fazendo** não é salvo por cima do seu trabalho. Uma alteração que o servidor ainda não tinha aparece em uma lista na página da pessoa. O que ela digitou
+  no painel do nó continua lá, e ela pode aplicar quando puder editar de novo.
+- **Para testar algo por conta própria,** o aluno clica em **Só leitura** e em **Abrir uma cópia**. A cópia é dele.
+- **Uma turma grande atrás de uma só conexão de internet:** no máximo 60 editores podem ficar abertos ali ao mesmo tempo, e as pessoas sem conta podem fazer, juntas, 100 edições
+  por segundo. Quem mantém o servidor pode [mudar esses limites](#limites-de-segurança).
 
 ### Sua conta
 

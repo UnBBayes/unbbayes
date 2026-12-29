@@ -101,6 +101,13 @@ test('a move with the keys is saved when the page is reloaded at once', async ({
   await expect.poll(async () => (await places(page)).A.y).toBeLessThan(before.A.y);
 });
 
+/** Sends touches as fingers do: Playwright itself only taps. */
+async function fingers(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  return (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+}
+
 test('a drag that a second finger ends is saved, as one step', async ({ browser, browserName }) => {
   test.skip(browserName !== 'chromium', 'the touches are sent through the browser\'s own protocol, which only Chromium has');
   const page = await (await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } })).newPage();
@@ -112,9 +119,7 @@ test('a drag that a second finger ends is saved, as one step', async ({ browser,
 
   const box = (await card(page, 'A').locator('.belief-title').boundingBox())!;
   const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 0 };
-  const cdp = await page.context().newCDPSession(page);
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const touch = await fingers(page);
   await touch('touchStart', [finger]);
   for (let i = 1; i <= 5; i++) {
     await touch('touchMove', [{ ...finger, y: finger.y + 10 * i }]);
@@ -131,4 +136,86 @@ test('a drag that a second finger ends is saved, as one step', async ({ browser,
   await movedBy([other], 'A', a, now.x - a.x, now.y - a.y);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.poll(() => places(page)).toEqual(before);
+});
+
+/** Where the canvas is scrolled to. */
+const scrolled = (page: Page) => page.locator('.react-flow__viewport').evaluate((e) => (e as HTMLElement).style.transform);
+
+/** Waits until the view that fits the network on the screen no longer changes, or a finger would miss its node. */
+async function settled(page: Page) {
+  let last = '';
+  await expect.poll(async () => {
+    const before = last;
+    last = await scrolled(page);
+    return last === before;
+  }, { intervals: [150] }).toBe(true);
+}
+
+/** That the node is held, and not the canvas behind it. */
+const holds = (page: Page, name: string) => expect(page.locator(`.react-flow__node[data-id="${name}"]`)).toHaveClass(/dragging/);
+
+/** The canvas scrolls by itself while a node is held at its edge, and stays where it is afterwards. */
+async function staysStill(page: Page) {
+  const at = await scrolled(page);
+  await page.waitForTimeout(300);
+  expect(await scrolled(page), 'the canvas is still').toBe(at);
+}
+
+test('the canvas stops scrolling when a second finger ends a drag at its edge', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'the touches are sent through the browser\'s own protocol, which only Chromium has');
+  const page = await (await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } })).newPage();
+  await openFile(page, 'asia.net');
+  const canvas = (await page.locator('.react-flow').boundingBox())!;
+  const touch = await fingers(page);
+  /** Drags the node to the canvas's lower edge and holds it there; answers where the finger is. */
+  const hold = async (name: string) => {
+    await settled(page);
+    const start = await scrolled(page);
+    const box = (await card(page, name).locator('.belief-title').boundingBox())!;
+    const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 0 };
+    const edge = { ...finger, y: canvas.y + canvas.height - 10 };
+    await touch('touchStart', [finger]);
+    await touch('touchMove', [{ ...finger, y: finger.y + 30 }]);
+    await touch('touchMove', [edge]);
+    await touch('touchMove', [{ ...edge, y: edge.y + 1 }]);
+    await holds(page, name);
+    await expect.poll(() => scrolled(page), 'it scrolls at the edge').not.toBe(start);
+    return edge;
+  };
+
+  const edge = await hold('A');
+  const another = { x: edge.x + 150, y: edge.y - 200, id: 1 };
+  await touch('touchStart', [edge, another]);
+  // both move: React Flow ends the drag when the first finger moves while there is a second one
+  await touch('touchMove', [{ ...edge, y: edge.y + 2 }, { ...another, y: another.y + 5 }]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(50);
+  await staysStill(page);
+
+  // the next drag scrolls again; T is still in view beside the panel that opened
+  await hold('T');
+  await touch('touchEnd', []);
+  await page.waitForTimeout(50);
+  await staysStill(page);
+});
+
+test('the canvas stops scrolling when somebody deletes the node that is held at its edge', async ({ browser, page }) => {
+  await openFile(page, 'asia.net');
+  const other = await second(browser, page);
+  await settled(page);
+  const box = (await card(page, 'A').locator('.belief-title').boundingBox())!;
+  const canvas = (await page.locator('.react-flow').boundingBox())!;
+  const start = await scrolled(page);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, canvas.y + canvas.height - 10, { steps: 5 });
+  await holds(page, 'A');
+  await expect.poll(() => scrolled(page), 'it scrolls at the edge').not.toBe(start);
+  await card(other, 'A').locator('.belief-title').click();
+  await other.keyboard.press('Delete');
+  await expect(card(page, 'A')).toHaveCount(0);
+  await page.mouse.move(box.x + box.width / 2 + 3, canvas.y + canvas.height - 12);
+  await page.mouse.up();
+  await page.waitForTimeout(50);
+  await staysStill(page);
 });

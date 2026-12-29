@@ -2,6 +2,7 @@ package unbbayes.web.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static unbbayes.web.auth.ShareLinkTest.code;
 import static unbbayes.web.auth.ShareLinkTest.create;
@@ -158,9 +159,13 @@ class ClassModeTest {
 				assertEquals(200, editors.get(who.getKey()).send("GET", at + "?version=1", null).statusCode(), "earlier versions are back");
 			}
 			assertEquals("accepted", edit(membersScript, id));
-			assertEquals("forbidden_role", edit(watching), "a viewer's link gives no more than before");
+			// a socket's messages come in order, so everything before the refusal is what the viewer was told in this round
+			watching.op("add_node", NODE.formatted("V"));
+			assertEquals("forbidden_role", watching.next(m -> {
+				assertNotEquals("editing", m.getString("type"), "a viewer isn't told");
+				return "rejected".equals(m.getString("type"));
+			}).getJSONObject("error").getString("code"), "a viewer's link gives no more than before");
 		}
-		assertTrue(watching.messages.stream().noneMatch(m -> "editing".equals(m.getString("type"))), "a viewer isn't told");
 		sockets.forEach(socket -> assertFalse(socket.closed.isDone(), "nobody was disconnected"));
 	}
 
@@ -191,7 +196,7 @@ class ClassModeTest {
 
 	/** The switch lasts: over unloading the network, the owner's absence, and a delete that is undone. */
 	@Test
-	void itStaysOnUntilTheOwnerSwitchesItOffAndACopyStartsWithoutIt() throws Exception {
+	void itStaysOnUntilTheOwnerSwitchesItOffAndAnotherNetworkStartsWithoutIt() throws Exception {
 		TestBrowser owner = signedIn("Ana");
 		String id = create(owner);
 		TestBrowser pupil = linked(visitor(), share(owner, id, "editor", null));
@@ -223,6 +228,7 @@ class ClassModeTest {
 		assertEquals("403 forbidden_role", code(onlyOwner(linked(signedIn("Bia"), link), id, true)));
 		assertEquals("401 login_required", code(onlyOwner(linked(visitor(), link), id, true)));
 		assertEquals("403 forbidden_role", code(onlyOwner(script(owner), id, true)), "no access token, as for sharing");
+		assertTrue(onlyOwner(script(owner), id, true).body().contains("no access token can switch who may edit"));
 		assertEquals("400 invalid_arguments", code(onlyOwner(owner, id, null)));
 		assertFalse(networks.isOnlyOwnerEdits(id));
 		TestBrowser guest = visitor();
