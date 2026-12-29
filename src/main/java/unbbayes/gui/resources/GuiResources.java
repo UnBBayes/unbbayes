@@ -630,6 +630,8 @@ public class GuiResources extends ListResourceBundle {
         {"morePutCardsBack","Put the cards back"},
         {"cardsMoved","This move is only for Beliefs. To move nodes in the network, use Model."},
         {"moreHowCalculated","How it was calculated\u2026"},
+        {"moreJunctionTree","Junction tree"},
+        {"optionsSection","This network is a section of a larger one. All sections are calculated together."},
         {"refusedState","{0} = \u201c{1}\u201d"},
         {"refusedStateNot","{0} is not \u201c{1}\u201d"},
         {"refusedUncertain","Uncertain evidence for {0}"},

@@ -128,21 +128,7 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 				if (getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
 					JunctionTreeAlgorithm junctionTreeAlgorithm = (JunctionTreeAlgorithm) getInferenceAlgorithm();
 					try {
-						Network net = (Network) junctionTreeAlgorithm
-								.getTranslatedFormat();
-						NetworkWindow window = new NetworkWindow(net);
-//						getMediator().getScreen().getUnbbayesFrame()
-//								.addWindow(window);
-//						window.changeToPNCompilationPane();
-//						window.repaint();
-						
-						
-						JInternalFrame frame = new JInternalFrame(net.getName(), true, true, true, true);
-						frame.getContentPane().add(new JScrollPane(window.getGraphPane()));
-						getMediator().getScreen().getUnbbayesFrame().addWindow(frame);
-						frame.updateUI();
-						frame.repaint();
-						frame.show();
+						showJunctionTree(junctionTreeAlgorithm, getMediator().getScreen());
 						
 						getMediator().getScreen().updateUI();
 						getMediator().getScreen().repaint();
@@ -164,6 +150,24 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 			}
 		};
 
+	}
+
+	/**
+	 * Draws the junction tree of a compiled network in a window of its own.
+	 * @param algorithm the one that compiled the network
+	 * @param screen the network's window
+	 * @return the new window
+	 */
+	public static JInternalFrame showJunctionTree(JunctionTreeAlgorithm algorithm, NetworkWindow screen) {
+		Network net = (Network) algorithm.getTranslatedFormat();
+		NetworkWindow window = new NetworkWindow(net);
+		JInternalFrame frame = new JInternalFrame(net.getName(), true, true, true, true);
+		frame.getContentPane().add(new JScrollPane(window.getGraphPane()));
+		screen.getUnbbayesFrame().addWindow(frame);
+		frame.updateUI();
+		frame.repaint();
+		frame.show();
+		return frame;
 	}
 
 	/*

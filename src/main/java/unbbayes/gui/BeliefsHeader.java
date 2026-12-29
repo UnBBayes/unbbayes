@@ -113,6 +113,13 @@ final class BeliefsHeader extends JPanel {
 		ModelHeader.item(menu, "morePutCardsBack", words, null, beliefs::putCardsBack).setEnabled(beliefs.getCanvas().hasMovedCards());
 		menu.addSeparator();
 		ModelHeader.item(menu, "moreHowCalculated", words, null, () -> pane.getLog().doClick(0));
+		if (beliefs.canShowJunctionTree()) {
+			ModelHeader.item(menu, "moreJunctionTree", words, null, beliefs::showJunctionTree);
+		}
+		if (beliefs.hasOptions()) {
+			menu.addSeparator();
+			ModelHeader.item(menu, "moreOptions", words, null, beliefs::showOptions);
+		}
 		return menu;
 	}
 }

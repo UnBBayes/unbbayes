@@ -108,7 +108,7 @@ public final class Observation {
 	}
 
 	/** @return the weight of each state. @param size how many states the node has */
-	private float[] getWeights(int size) {
+	float[] getWeights(int size) {
 		if (likelihood != null) {
 			return likelihood;
 		}

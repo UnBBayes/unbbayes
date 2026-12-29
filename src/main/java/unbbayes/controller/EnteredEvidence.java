@@ -201,6 +201,21 @@ public final class EnteredEvidence {
 		return all;
 	}
 
+	/** @return this evidence with observations that aren't propagated yet, each in the place of all that was entered about its node */
+	EnteredEvidence withWaiting(Map<TreeVariable, Observation> observations) {
+		EnteredEvidence all = this;
+		for (Map.Entry<TreeVariable, Observation> each : observations.entrySet()) {
+			TreeVariable node = each.getKey();
+			if (each.getValue().isFinding()) {
+				all = all.with(node, each.getValue());
+			} else {
+				all = all.without(node);
+				all.uncertain.put(node, new Uncertain(each.getValue().getWeights(node.getStatesSize()), Collections.<INode>emptyList()));
+			}
+		}
+		return all;
+	}
+
 	/** @return this evidence with what the other says about the node, in the place of all that was entered about it here */
 	public EnteredEvidence with(Node node, EnteredEvidence other) {
 		EnteredEvidence all = without(node);

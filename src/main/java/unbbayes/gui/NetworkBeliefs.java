@@ -39,6 +39,7 @@ import unbbayes.controller.SENController;
 import unbbayes.draw.NamesPreference;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.gui.util.Shortcuts;
+import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -477,6 +478,33 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		hideNotice();
 	}
 
+	/** @return whether there is a place for the junction tree: a tab of the main window. The cards are only for networks that have one, see {@link #fits()} */
+	boolean canShowJunctionTree() {
+		return window.getUnbbayesFrame() != null;
+	}
+
+	/** <i>Junction tree</i>, in a tab of its own. */
+	void showJunctionTree() {
+		JunctionTreeOptionPanel.showJunctionTree((JunctionTreeAlgorithm) window.getController().getInferenceAlgorithm(), window);
+	}
+
+	/** @return whether the network has options here; a plug-in can hide them */
+	boolean hasOptions() {
+		return window.getNetWindowEdition().getBtnGlobalOption().isVisible() && OptionsDialog.canOpen(window);
+	}
+
+	/** <i>Options&hellip;</i> */
+	void showOptions() {
+		window.showOptions();
+	}
+
+	/** Calculates with another algorithm, or with other settings of this one. The window takes no input until that is done. */
+	void setInferenceAlgorithm(IInferenceAlgorithm wanted) {
+		Map<TreeVariable, Observation> waiting = new LinkedHashMap<TreeVariable, Observation>(updates.getObservations());
+		waiting.entrySet().removeIf(each -> updates.isCounted(each.getKey()));
+		window.getController().getSENController().changeInferenceAlgorithm(wanted, waiting);
+	}
+
 	/** Selects a node that was chosen beside the canvas, and brings its card into view. */
 	void choose(Node node) {
 		canvas.setSelectedNode(node);
@@ -710,7 +738,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void failed(Throwable why) {
-		window.getController().getSENController().getErrorReporter().showError(words.getString("statusError"),
+		window.getController().getSENController().getErrorReporter().showError(words.getString("error"),
 				why.getMessage() == null ? why.toString() : why.getMessage());
 	}
 
