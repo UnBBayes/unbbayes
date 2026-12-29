@@ -41,6 +41,7 @@ import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.gui.table.ReplaceTextCellEditor;
+import unbbayes.gui.util.SwingThreads;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
@@ -128,65 +129,157 @@ public class SENController {
 	private Boolean tookNewProbabilities;
 
 	private void compileWith(IInferenceAlgorithm wanted) {
-		long start = System.currentTimeMillis();
-		EnteredEvidence evidence = getEvidence();
-		List<Node> takenBack = tookNewProbabilities == wanted.takesNewProbabilities() ? Collections.<Node>emptyList() : evidence.getUncertain();
-		EnteredEvidence kept = takenBack.isEmpty() ? evidence : evidence.withoutUncertain();
-		String reason = wanted.takesNewProbabilities() ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack";
-		if (wanted.propagationChangesNetwork() && !kept.getUncertainBesideStates().isEmpty()) {
-			takenBack = kept.getUncertainBesideStates(); // entering both would propagate, and that would change the tables
-			kept = kept.withoutUncertainBesideStates();
-			reason = "uncertainBesideStateTakenBack";
-		}
-		EnteredEvidence entered = kept;
-		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
-		clearEvidenceNodes(); // by the algorithm that added them
-		ComponentListener[] listeners = hideCompiled();
-		if (wanted != getInferenceAlgorithm()) {
-			forgetSteps(); // it may have no answer for them
-		}
-		this.inferenceAlgorithm = wanted;
+		AlgorithmChange change = new AlgorithmChange(wanted, getEvidence(), Collections.<TreeVariable, Observation>emptyMap());
+		change.begin();
 		try {
+			change.compile();
+		} catch (Exception e) {
+			change.failed(e);
+			return;
+		}
+		change.compiled();
+	}
+
+	/**
+	 * Like {@link #setInferenceAlgorithm(IInferenceAlgorithm)} for a compiled network, but compiles it on a thread of its own, as
+	 * {@link CompilationThread} does: the window takes no input until it is done (#2989). If the new algorithm can't compile it, a
+	 * message says why, and the one from before calculates the network and its evidence again. Call on the event dispatch thread.
+	 * @param waiting what the user observed and the beliefs don't count yet. It waits after the change too
+	 */
+	public void changeInferenceAlgorithm(IInferenceAlgorithm wanted, Map<TreeVariable, Observation> waiting) {
+		IInferenceAlgorithm before = getInferenceAlgorithm();
+		EnteredEvidence evidence = getEvidence();
+		AlgorithmChange change = new AlgorithmChange(wanted, evidence, waiting);
+		screen.setCompiling(true);
+		Thread thread = new Thread(() -> {
+			try {
+				// the options have changed the object itself if it is the same: then there is nothing to go back to
+				if (!compileInBackground(change, wanted == before) && wanted != before) {
+					compileInBackground(new AlgorithmChange(before, evidence, waiting), true);
+				}
+			} finally {
+				SwingThreads.runAndWait(() -> screen.setCompiling(false));
+			}
+		}, "progress");
+		CompilationThread.t = thread;
+		thread.start();
+	}
+
+	/** @param last whether the window goes back to edit mode if it fails. @return whether the network is compiled */
+	private boolean compileInBackground(AlgorithmChange change, boolean last) {
+		try {
+			SwingThreads.runAndWait(change::begin);
+			change.compile();
+		} catch (Exception e) {
+			SwingThreads.runAndWait(() -> {
+				if (last) {
+					change.failed(e);
+				} else {
+					compilationFailed(e);
+				}
+			});
+			return false;
+		}
+		SwingThreads.runAndWait(() -> {
+			change.compiled();
+		});
+		return true;
+	}
+
+	/** Another algorithm for the compiled network. All but {@link #compile()} runs on the event dispatch thread. */
+	private final class AlgorithmChange {
+		private final IInferenceAlgorithm wanted;
+		/** what is counted after it, and with what waits */
+		private final EnteredEvidence entered, all;
+		private final List<Node> takenBack;
+		private final String reason;
+		private ComponentListener[] listeners;
+		private long start;
+
+		AlgorithmChange(IInferenceAlgorithm wanted, EnteredEvidence evidence, Map<TreeVariable, Observation> waiting) {
+			this.wanted = wanted;
+			EnteredEvidence kept = evidence, withWaiting = evidence.withWaiting(waiting);
+			List<Node> gone = Collections.<Node>emptyList();
+			String why = wanted.takesNewProbabilities() ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack";
+			if (tookNewProbabilities != wanted.takesNewProbabilities()) {
+				gone = withWaiting.getUncertain();
+				kept = kept.withoutUncertain();
+				withWaiting = withWaiting.withoutUncertain();
+			}
+			if (wanted.propagationChangesNetwork() && !withWaiting.getUncertainBesideStates().isEmpty()) {
+				gone = withWaiting.getUncertainBesideStates(); // entering both would propagate, and that would change the tables
+				kept = kept.withoutUncertainBesideStates();
+				withWaiting = withWaiting.withoutUncertainBesideStates();
+				why = "uncertainBesideStateTakenBack";
+			}
+			entered = kept;
+			all = withWaiting;
+			takenBack = gone;
+			reason = why;
+		}
+
+		void begin() {
+			start = System.currentTimeMillis();
+			screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+			clearEvidenceNodes(); // by the algorithm that added them
+			listeners = hideCompiled();
+			if (wanted != getInferenceAlgorithm()) {
+				forgetSteps(); // it may have no answer for them
+			}
+			inferenceAlgorithm = wanted;
+		}
+
+		void compile() throws Exception {
 			singleEntityNetwork.resetNodesCopy();
 			for (Node node : singleEntityNetwork.getNodes()) {
 				if (node instanceof TreeVariable) {
 					((TreeVariable) node).initMarginalList(); // an algorithm that doesn't write one leaves no old number
 				}
 			}
-			compile();
-		} catch (Exception e) {
+			SENController.this.compile();
+		}
+
+		void failed(Exception e) {
 			screen.changeToPNEditionPane(); // the numbers of the algorithm before don't stay
 			compilationFailed(e);
-			return;
 		}
-		if (steps.isEmpty()) {
-			remember(); // Undo goes back to no evidence, as after Compile
-		}
-		compilationSucceeded(start);
-		for (ComponentListener listener : listeners) {
-			listener.componentShown(new ComponentEvent(screen.getNetWindowCompilation(), ComponentEvent.COMPONENT_SHOWN));
-		}
-		screen.getEvidenceTree().updateTree(true); // so that the old numbers aren't behind a message
-		if (entered.isEmpty()) {
-			showFindings(false);
-			remember();
-			screen.getEvidenceTree().updateTree(false);
-		} else if (wanted.propagationChangesNetwork()) {
-			remember(); // it waits for Propagate, like evidence that was just entered: Undo couldn't bring a deleted node back
-			entered.enterIntoNodes(wanted);
-			answer.observe(entered.getNumbers());
-			showFindings(false);
-			screen.getEvidenceTree().updateTree(false);
-			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-		} else {
-			propagate(() -> {
-				entered.enterIntoNodes(wanted);
-				answer.observe(entered.getNumbers());
-			});
-		}
-		if (!takenBack.isEmpty()) {
-			String message = MessageFormat.format(resource.getString(reason), names(takenBack));
-			SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+
+		void compiled() {
+			if (steps.isEmpty()) {
+				remember(); // Undo goes back to no evidence, as after Compile
+			}
+			compilationSucceeded(start);
+			for (ComponentListener listener : listeners) {
+				listener.componentShown(new ComponentEvent(screen.getNetWindowCompilation(), ComponentEvent.COMPONENT_SHOWN));
+			}
+			screen.getEvidenceTree().updateTree(true); // so that the old numbers aren't behind a message
+			if (all.isEmpty()) {
+				showFindings(false);
+				remember();
+				screen.getEvidenceTree().updateTree(false);
+			} else if (wanted.propagationChangesNetwork()) {
+				remember(); // it waits for Propagate, like evidence that was just entered: Undo couldn't bring a deleted node back
+				all.enterIntoNodes(wanted);
+				answer.observe(all.getNumbers());
+				showFindings(false);
+				screen.getEvidenceTree().updateTree(false);
+				screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			} else {
+				if (!entered.isEmpty()) {
+					propagate(() -> {
+						entered.enterIntoNodes(wanted);
+						answer.observe(entered.getNumbers());
+					});
+				}
+				if (!all.equals(entered)) {
+					all.enterChangesIntoNodes(entered);
+					screen.getEvidenceTree().updateTree(false);
+				}
+			}
+			if (!takenBack.isEmpty()) {
+				String message = MessageFormat.format(resource.getString(reason), names(takenBack));
+				SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+			}
 		}
 	}
 

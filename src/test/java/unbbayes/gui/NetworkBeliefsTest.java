@@ -59,6 +59,8 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.gui.resources.GuiResources;
+import unbbayes.util.ResourceController;
 import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.MainController;
 import unbbayes.controller.Observation;
@@ -295,6 +297,131 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	private JPopupMenu more() {
+		return ((BeliefsHeader) find(window, "beliefsHeader")).menu(window.getNetWindowCompilation(), beliefs(),
+				ResourceController.newInstance().getBundle(GuiResources.class.getName()));
+	}
+
+	/** <i>More</i> has the junction tree, in a tab of its own, and the options. */
+	@Test
+	public void moreHasTheJunctionTreeAndTheOptions() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			JPopupMenu menu = more();
+			assertEquals(isPortuguese() ? "\u00c1rvore de jun\u00e7\u00e3o" : "Junction tree", named(menu, "moreJunctionTree").getText());
+			assertEquals(isPortuguese() ? "Op\u00e7\u00f5es\u2026" : "Options\u2026", named(menu, "moreOptions").getText());
+			int windows = frame.getDesktop().getAllFrames().length;
+			named(menu, "moreJunctionTree").doClick(0);
+			assertEquals(windows + 1, frame.getDesktop().getAllFrames().length);
+			assertTrue("the network stays as it is", beliefs().isOpen());
+		});
+	}
+
+	/** Another algorithm compiles on a thread of its own. What was counted counts again, and what waited waits. */
+	@Test
+	public void anotherAlgorithmFromBeliefs() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		float[] cancer = {belief("L", 0)};
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		click("S", 1);
+		boolean[] onEventThread = {true};
+		JunctionTreeAlgorithm wanted = new JunctionTreeAlgorithm() {
+			@Override
+			public void run() {
+				onEventThread[0] = SwingUtilities.isEventDispatchThread();
+				super.run();
+			}
+		};
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().setInferenceAlgorithm(wanted);
+			assertTrue("the window takes no input", window.isCompiling());
+		});
+		await(() -> !window.isCompiling());
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(onEventThread[0]);
+			assertSame(wanted, window.getController().getInferenceAlgorithm());
+			assertFalse("a plug-in's algorithm shows as today", beliefs().isOpen());
+			assertTrue(window.getJspGraph().isShowing());
+			assertEquals(0, node("X").getEvidence());
+			assertEquals("it waits in its node", 1, node("S").getEvidence());
+			assertEquals("and isn't counted", cancer[0], node("L").getMarginalAt(0), 1e-5);
+		});
+	}
+
+	/** The algorithm from before stays, with its beliefs, and a message says why. */
+	@Test
+	public void anAlgorithmThatCannotCompileLeavesBeliefsAsTheyWere() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		float cancer = belief("L", 0);
+		Map<TreeVariable, Observation> observed = observed();
+		List<String> messages = new ArrayList<String>();
+		Object before = window.getController().getInferenceAlgorithm();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message));
+			beliefs().setInferenceAlgorithm(new JunctionTreeAlgorithm() {
+				@Override
+				public void run() {
+					throw new IllegalStateException("not this network");
+				}
+			});
+		});
+		await(() -> !window.isCompiling() && !beliefs().getUpdates().isRunning());
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.singletonList("not this network"), messages);
+			assertSame(before, window.getController().getInferenceAlgorithm());
+			assertTrue(beliefs().isOpen());
+			assertTrue(beliefs().isShowing());
+			assertEquals(observed, observed());
+			assertEquals(cancer, belief("L", 0), 1e-5);
+		});
+	}
+
+	/** New probabilities instead of likelihoods are a setting of the same object. The cards don't show them yet. */
+	@Test
+	public void otherSettingsFromTheOptions() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			SwingUtilities.invokeLater(() -> {
+				for (java.awt.Window each : java.awt.Window.getWindows()) {
+					if (each instanceof OptionsDialog && each.isShowing()) {
+						Container content = ((OptionsDialog) each).getContentPane();
+						String soft = ResourceController.newInstance().getBundle(GuiResources.class.getName()).getString("optionsSoftEvidence");
+						press(content, soft);
+						named(content, "ok").doClick(0);
+						each.dispose();
+					}
+				}
+			});
+			named(more(), "moreOptions").doClick(0);
+			assertTrue(window.isCompiling());
+		});
+		await(() -> !window.isCompiling());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getController().getInferenceAlgorithm().takesNewProbabilities());
+			assertTrue(window.isCompiled());
+			assertFalse(beliefs().isOpen());
+			assertEquals(0, node("X").getEvidence());
+		});
+	}
+
+	private static void press(Container in, String text) {
+		for (Component each : in.getComponents()) {
+			if (each instanceof AbstractButton && text.equals(((AbstractButton) each).getText())) {
+				((AbstractButton) each).doClick(0);
+			} else if (each instanceof Container) {
+				press((Container) each, text);
+			}
+		}
+	}
+
 	/** D14: showing the cards changes neither the drawing nor the network. */
 	@Test
 	public void theNetworkStaysAsItWas() throws Throwable {
@@ -453,7 +580,7 @@ public class NetworkBeliefsTest {
 		assertFalse(status, status.contains("X"));
 		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
-		EdtTestSupport.settle();
+		await(() -> window.isCompiled() && !window.isCompiling() && !beliefs().getUpdates().isRunning()); // it compiles on its own thread
 		assertTrue(beliefs().isOpen());
 		status = window.getStatus().getText();
 		assertTrue(status, status.startsWith(isPortuguese() ? "Desfeito: " : "Undone: "));

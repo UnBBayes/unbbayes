@@ -629,6 +629,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"morePutCardsBack","Pôr os cartões de volta no lugar"},
         {"cardsMoved","Esta mudança de lugar vale só em Crenças. Para mover nós na rede, use Modelo."},
         {"moreHowCalculated","Como foi calculado\u2026"},
+        {"moreJunctionTree","\u00c1rvore de jun\u00e7\u00e3o"},
+        {"optionsSection","Esta rede \u00e9 uma se\u00e7\u00e3o de uma rede maior. Todas as se\u00e7\u00f5es s\u00e3o calculadas juntas."},
         {"refusedState","{0} = \u201c{1}\u201d"},
         {"refusedStateNot","{0} não é \u201c{1}\u201d"},
         {"refusedUncertain","Evidência incerta de {0}"},

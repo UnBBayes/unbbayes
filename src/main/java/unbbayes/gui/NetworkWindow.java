@@ -863,6 +863,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		if (!compiling && afterCompiling != null) {
 			SwingUtilities.invokeLater(afterCompiling);
 			afterCompiling = null;
+		} else if (!compiling && isCompiled()) {
+			evidenceEntered(); // another algorithm has compiled it: Beliefs couldn't open meanwhile
 		}
 	}
 
