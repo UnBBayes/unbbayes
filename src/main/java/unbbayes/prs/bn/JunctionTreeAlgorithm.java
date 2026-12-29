@@ -1672,6 +1672,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
 			putBackVirtualNodes(kept);
+			keepProbabilitiesWithoutFindings();
 
 			// No GUI code here (issue #40): the GUI makes sure the compilation
 			// pane is present by registering a listener whose onAfterRun is
@@ -1690,6 +1691,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 	
+
+	/** The end of a compilation that worked (#3365). An algorithm that compiles random tables for a while keeps nothing of them. */
+	void keepProbabilitiesWithoutFindings() {
+		getNet().keepProbabilitiesWithoutFindings();
+	}
 
 	/** A virtual node while it is out of the network: what {@link #addToNetwork} needs to put it back. */
 	private static final class VirtualNode {
