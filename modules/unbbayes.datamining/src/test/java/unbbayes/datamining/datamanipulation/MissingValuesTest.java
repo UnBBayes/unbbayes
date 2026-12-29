@@ -252,6 +252,21 @@ public class MissingValuesTest {
 	}
 
 	@Test
+	public void aGapWhereNoBranchHasARowAnswersFromTheNodesAbove() throws Exception {
+		InstanceSet set = load("@relation t\n@attribute a {p, q}\n@attribute b {u, w, v}\n@attribute play {yes, no}\n"
+				+ "@data\n" + times(6, "p,u,yes") + times(2, "p,w,no") + times(3, "q,u,no") + times(5, "q,w,yes"));
+		C45 c45 = new C45();
+		c45.buildClassifier(set);
+		Id3 id3 = new Id3();
+		id3.buildClassifier(set);
+		for (DecisionTreeLearning tree : new DecisionTreeLearning[] { c45, id3 }) {
+			// neither a = p nor a = q has a row with b = v: both answer with their own rows, 11 yes of 16
+			float[] found = ask(tree, set, Instance.MISSING_VALUE, 2);
+			assertEquals(tree.getClass().getSimpleName(), 12 / 18.0, found[0], 1e-5);
+		}
+	}
+
+	@Test
 	public void c45DoesNotSplitOnAColumnWithNoValues() throws Exception {
 		InstanceSet set = load("@relation t\n@attribute a {p, q}\n@attribute b {u, v}\n@attribute play {yes, no}\n"
 				+ "@data\n" + times(3, "?,u,yes") + times(2, "?,v,no"));

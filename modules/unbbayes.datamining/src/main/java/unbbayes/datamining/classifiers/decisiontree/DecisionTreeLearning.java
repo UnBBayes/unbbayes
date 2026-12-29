@@ -98,12 +98,19 @@ public abstract class DecisionTreeLearning extends Classifier {
 			int attribute = first.getAttribute().getIndex();
 			if (instance.isMissing(attribute)) {
 				Leaf sum = null;
+				Leaf empty = null; // used only when the instance's other values lead to no row under any branch
 				for (Object branch : treeNode.children) {
 					Leaf leaf = descend((Node) branch, instance);
 					// a branch no row reached only repeats its parent's counts, so it is not added
 					if (!leaf.noRows) {
 						sum = sum == null ? leaf : sum.plus(leaf);
+					} else {
+						empty = empty == null ? leaf : empty.plus(leaf);
 					}
+				}
+				if (sum == null) {
+					sum = empty; // the parents' counts, which are what those branches learned from
+					sum.noRows = true; // so a gap above still prefers the branches that did reach rows
 				}
 				return sum;
 			}
