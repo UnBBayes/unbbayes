@@ -84,6 +84,19 @@ public class PluginPicturesTest {
 		return out.toByteArray();
 	}
 
+	/** @return the picture with one byte more behind its end, which no reader looks at */
+	private static byte[] withEnd(byte[] png) {
+		return Arrays.copyOf(png, png.length + 1);
+	}
+
+	/** @return a picture that can be shown and is as long, wide and high. Only its SHA-256 is another one */
+	private static byte[] another(byte[] withEnd) throws Exception {
+		byte[] other = withEnd.clone();
+		other[other.length - 1] ^= 1;
+		assertNotNull("it can be shown", ImageIO.read(new java.io.ByteArrayInputStream(other)));
+		return other;
+	}
+
 	private static String sha256(byte[] bytes) {
 		java.security.MessageDigest digest = PluginDownload.sha256();
 		digest.update(bytes);
@@ -196,11 +209,10 @@ public class PluginPicturesTest {
 	/** Anybody can change a file in the home folder. */
 	@Test
 	public void aKeptOneIsComparedAgain() throws Exception {
-		byte[] png = png(8, 5);
+		byte[] png = withEnd(png(8, 5));
 		PluginScreenshot one = serve(png, about(png, 8, 5));
 		pictures.get(one);
-		byte[] changed = png.clone();
-		changed[changed.length - 20] ^= 1;
+		byte[] changed = another(png);
 		Files.write(new File(kept, sha256(png) + ".png").toPath(), changed);
 		assertNull(pictures.find(one));
 		assertNotNull(pictures.get(one));
@@ -211,16 +223,32 @@ public class PluginPicturesTest {
 	/** Each thing that the list says has to fit, and nothing wrong is kept. */
 	@Test
 	public void whatTheListSaysHasToFit() throws Exception {
-		byte[] png = png(8, 5);
+		byte[] png = withEnd(png(8, 5));
 		JSONObject right = about(png, 8, 5);
 		assertEquals("width", Kind.WRONG_FILE, refused(serve(png, new JSONObject(right.toString()).put("width", 9))));
 		assertEquals("height", Kind.WRONG_FILE, refused(serve(png, new JSONObject(right.toString()).put("height", 6))));
 		assertEquals("shorter", Kind.WRONG_FILE, refused(serve(png, new JSONObject(right.toString()).put("size", png.length + 1))));
 		assertEquals("longer", Kind.WRONG_FILE, refused(serve(png, new JSONObject(right.toString()).put("size", png.length - 1))));
-		byte[] other = png.clone();
-		other[other.length - 20] ^= 1;
-		assertEquals("SHA-256", Kind.WRONG_FILE, refused(serve(other, right)));
+		assertEquals("SHA-256", Kind.WRONG_FILE, refused(serve(another(png), right)));
 		assertFalse("nothing is kept", kept.exists() && kept.list().length > 0);
+	}
+
+	/** A file that never ends is stopped at the size that the list says. */
+	@Test(timeout = 20000)
+	public void anEndlessFileIsStopped() throws Exception {
+		byte[] png = png(8, 5);
+		JSONObject about = about(png, 8, 5);
+		server.createContext("/pictures/" + about.getString("sha256") + ".png", exchange -> {
+			exchange.sendResponseHeaders(200, 0); // it doesn't say how long it is
+			try {
+				while (true) {
+					exchange.getResponseBody().write(png);
+				}
+			} catch (java.io.IOException e) {
+				exchange.close(); // nobody listens any more
+			}
+		});
+		assertEquals(Kind.WRONG_FILE, refused(read(EN, entry("One", about)).get(0)));
 	}
 
 	/** A file with the right SHA-256 can still be no picture, or damaged. */
