@@ -102,6 +102,16 @@ public final class PluginManagerWindow extends JDialog {
 		window.setVisible(true);
 	}
 
+	/** @return <i>6 plug-ins were changed.</i>, in the program's language */
+	public static String saysChanged(int number) {
+		return new PluginWords(getLanguage()).count("wereChanged", number) + ".";
+	}
+
+	/** @return the word for the link that opens the manager on what was changed */
+	public static String saysShow() {
+		return new PluginWords(getLanguage()).get("showChanged");
+	}
+
 	/** @return whether the plug-in manager asked for the restart that led to this start, so {@link #atStart} opens the window again */
 	public static boolean isRestarted(UnBBayesPluginContextHolder holder) {
 		try {
@@ -119,11 +129,12 @@ public final class PluginManagerWindow extends JDialog {
 	 * comes (#4553, D9).
 	 * @param quit as for {@link #open}
 	 * @param count hears the number for the menu: what the message names, and the box
+	 * @param made hears how many changes this start made, if the manager doesn't open by itself, and 0 when the message opens the manager (#4558)
 	 * @param refused the loader's refusals that no window has shown yet
 	 * @param problems the loader's problems that no window has shown yet
 	 * @param loader shows those of the two that the message doesn't cover, when the message itself isn't shown; both can be empty
 	 */
-	public static void atStart(JFrame owner, UnBBayesPluginContextHolder holder, Consumer<Runnable> quit, IntConsumer count, List<RefusedPlugin> refused,
+	public static void atStart(JFrame owner, UnBBayesPluginContextHolder holder, Consumer<Runnable> quit, IntConsumer count, IntConsumer made, List<RefusedPlugin> refused,
 			List<String> problems, BiConsumer<List<RefusedPlugin>, List<String>> loader) {
 		PluginShelf shelf;
 		try {
@@ -146,6 +157,7 @@ public final class PluginManagerWindow extends JDialog {
 			window.setVisible(true); // closes the shelf
 			return;
 		}
+		made.accept(shelf.getMade()); // the rows and the box say it when the manager is opened; until then the start page does
 		if (!plan.isNews) {
 			memory.tell(plan.named, plan.more); // what is resolved is forgotten, so that it is news if it comes back
 			shelf.close();
@@ -173,6 +185,7 @@ public final class PluginManagerWindow extends JDialog {
 						choice == StartNotice.Choice.PUT_ASIDE ? shelf::putAside : null);
 				return;
 			}
+			made.accept(0); // the window says it
 			PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), View.INSTALLED, quit);
 			if (choice == StartNotice.Choice.UPDATE_ALL) {
 				shelf.getAll();

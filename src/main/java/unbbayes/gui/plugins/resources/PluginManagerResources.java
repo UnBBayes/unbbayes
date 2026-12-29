@@ -76,6 +76,7 @@ public class PluginManagerResources extends ListResourceBundle {
 		{"whyNeeds", "It needs {0}."},
 		{"whyTogether", "It can only change together with {0}."},
 		{"whyAnother", "It needs another plug-in that wasn't changed."},
+		{"showChanged", "Show"},
 		{"wereChanged1", "1 plug-in was changed"},
 		{"wereChanged", "{0} plug-ins were changed"},
 		{"wasUpdated", "Updated from {0}."},

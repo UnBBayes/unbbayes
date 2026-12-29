@@ -435,8 +435,9 @@ public class UnBBayesFrame extends JFrame {
 
 		applyBrandIcon(this, iconController);
 		if (windowTabs != null) {
-			windowTabs.setStart(new StartPage(coreExamples(), new StartActions(), resource,
-					unbbayes.util.ResourceController.newInstance().getDefaultLocale()), resource.getString("startTab"));
+			startPage = new StartPage(coreExamples(), new StartActions(), resource,
+					unbbayes.util.ResourceController.newInstance().getDefaultLocale());
+			windowTabs.setStart(startPage, resource.getString("startTab"));
 			FileDrop.install(this, this::openFile);
 		} else {
 			desktop.setStartArea(new StartArea(coreExamples(),
@@ -1770,6 +1771,9 @@ public class UnBBayesFrame extends JFrame {
 	/** Shows the plug-in manager: with true at <i>More plug-ins</i>, with false at <i>Installed</i>. Tests put another in its place. */
 	java.util.function.Consumer<Boolean> pluginManager = this::managePlugins;
 
+	/** The start page of the new window style, or null. */
+	private StartPage startPage;
+
 	/** Whether the message at the start was looked for. A reload of the plug-ins isn't a start. */
 	private boolean askedAtStart;
 
@@ -1788,7 +1792,16 @@ public class UnBBayesFrame extends JFrame {
 		List<String> problems = getUnbbayesPluginContextHolder().takeUnshownPluginProblems();
 		List<RefusedPlugin> refused = getUnbbayesPluginContextHolder().takeUnshownRefusals();
 		javax.swing.SwingUtilities.invokeLater(() -> PluginManagerWindow.atStart(this, getUnbbayesPluginContextHolder(), this::restartWith,
-				this::countPluginProblems, refused, problems, (leftRefused, leftProblems) -> PluginProblemsNotice.show(this, leftRefused, leftProblems)));
+				this::countPluginProblems, this::showPluginChanges, refused, problems,
+				(leftRefused, leftProblems) -> PluginProblemsNotice.show(this, leftRefused, leftProblems)));
+	}
+
+	/** <i>6 plug-ins were changed. Show</i>, at the bottom of the start page (#4558). The old window style has no such page. */
+	private void showPluginChanges(int made) {
+		if (startPage != null) {
+			startPage.setNews(made > 0 ? PluginManagerWindow.saysChanged(made) : null, PluginManagerWindow.saysShow(),
+					() -> pluginManager.accept(false));
+		}
 	}
 
 	/** <i>Manage plug-ins… (5)</i>: how many need attention. */
@@ -1809,6 +1822,7 @@ public class UnBBayesFrame extends JFrame {
 
 	/** Shows the plug-in manager (#4069). */
 	private void managePlugins(boolean isMore) {
+		showPluginChanges(0); // opened another way: the window says it
 		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), isMore, this::restartWith);
 	}
 
