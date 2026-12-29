@@ -72,16 +72,17 @@ public final class PutAside {
 	}
 
 	private File run() throws IOException {
-		takeBackWhatIsKnown();
-		bringBackWhatIsGone();
 		Path aside = Files.createDirectories(arriving.resolve(NAME));
+		if (!takeBackWhatIsKnown(aside)) {
+			bringBackWhatIsGone();
+		}
 		for (Path each : list(arriving)) {
 			String name = each.getFileName().toString();
 			if (!name.equals(NAME) && !name.equals(PluginFolderLock.FILE) && !name.equals(WaitingChanges.CHANGES) && !name.equals(PluginExchange.JOURNAL)) {
 				disk.move(each, aside.resolve(name));
 			}
 		}
-		// these two say that something is wrong, so they stay until everything else is done
+		// what can't be read says that something is wrong, so it stays until everything else is done. A journal that could be read is gone by now
 		Path[] unreadable = { arriving.resolve(WaitingChanges.CHANGES), arriving.resolve(PluginExchange.JOURNAL) };
 		for (Path each : unreadable) {
 			if (Files.exists(each)) {
@@ -96,20 +97,32 @@ public final class PutAside {
 		return to.toFile();
 	}
 
-	/** Only one of the two files may be damaged. If the journal can be read, nobody has to look for what is missing. */
-	private void takeBackWhatIsKnown() throws IOException {
-		if (!Files.exists(arriving.resolve(PluginExchange.JOURNAL))) {
-			return;
+	/**
+	 * Only one of the two files may be damaged. If the journal can be read, or if there is none because nothing had begun, nobody has to look
+	 * for what is missing.
+	 * @param aside gets a copy of the journal
+	 * @return false if there is a journal that can't be read
+	 */
+	private boolean takeBackWhatIsKnown(Path aside) throws IOException {
+		Path file = arriving.resolve(PluginExchange.JOURNAL);
+		if (!Files.exists(file)) {
+			return true;
 		}
 		PluginExchange.Journal journal;
 		try {
 			journal = new PluginExchange.Journal(plugins);
 		} catch (IOException e) {
-			return; // this is the one that can't be read
+			return false;
 		}
+		Path copy = aside.resolve(PluginExchange.JOURNAL);
+		disk.delete(copy); // from one that was stopped
+		disk.copy(file, copy);
 		if (!journal.done) {
 			PluginExchange.takeBack(journal.moves, disk);
 		}
+		// it must not be used again after "ready" is moved. The other file can't be read, so this can still be done again
+		disk.delete(file);
+		return true;
 	}
 
 	/** One plug-in in a folder that was moved away. */
