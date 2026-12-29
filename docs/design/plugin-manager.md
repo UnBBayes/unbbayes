@@ -153,10 +153,13 @@ strip says *Start it again to use the changes.*
 ![The page of Learning after the click: Undo, and 2.1.0 after the restart](../assets/design/plugin-manager/dark/07-page-waits.png#only-dark)
 
 **After the restart,** the window opens again at *Installed*. The box says what couldn't be done, or else *6 plug-ins were changed*. Each changed plug-in says it in its row, in its theme: *Updated from 2.0.0.*, *Installed. Find it in the Tools menu.* or *Removed.*
-A removed one is still there for this once, with **Show the files** if files of the user were kept. After **Later**, the next start doesn't open the window. The status bar then says *6 plug-ins were changed.* with a link **Show**. When the window is closed, the rows go back to normal.
+A removed one is still there for this once, with **Show the files** if files of the user were kept. After **Later**, the next start doesn't open the window. A line at the bottom of the start page then says *6 plug-ins were changed.* with a link **Show**. It goes away when this window is opened, and at the next start. The line is there only for this: the start page has no status line otherwise.
 
 ![After the restart: MEBN was not updated because a file was in use, Learning was updated, Data mining installed](../assets/design/plugin-manager/light/10-after-restart.png#only-light)
 ![After the restart: MEBN was not updated because a file was in use, Learning was updated, Data mining installed](../assets/design/plugin-manager/dark/10-after-restart.png#only-dark)
+
+![The start page with the line at the bottom: 6 plug-ins were changed, with a link Show](../assets/design/plugin-manager/light/11-start-line.png#only-light)
+![The start page with the line at the bottom: 6 plug-ins were changed, with a link Show](../assets/design/plugin-manager/dark/11-start-line.png#only-dark)
 
 The page of an updated plug-in has the way back:
 
@@ -563,7 +566,7 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Restart | Start it again to use the changes. | Abra-o de novo para usar as mudanças. |
 | Restart | Close the other UnBBayes first. | Feche antes o outro UnBBayes. |
 | After the restart | Don't update · Don't install · Don't remove | Não atualizar · Não instalar · Não remover |
-| Status bar | {0} plug-ins were changed. Show | {0} plug-ins foram alterados. Mostrar |
+| Start page | {0} plug-ins were changed. Show | {0} plug-ins foram alterados. Mostrar |
 | Start page | More plug-ins… | Mais plug-ins… |
 | No internet | UnBBayes can't reach the internet. The plug-ins you have keep working. | O UnBBayes não consegue acessar a internet. Os plug-ins que você tem continuam funcionando. |
 | List | The list of plug-ins can't be read right now. Try again later. | Não é possível ler a lista de plug-ins agora. Tente mais tarde. |
