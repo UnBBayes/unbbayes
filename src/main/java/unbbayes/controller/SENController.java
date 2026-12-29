@@ -954,9 +954,7 @@ public class SENController {
 		}
 		if (entered > 0 && getInferenceAlgorithm().propagationChangesNetwork()) {
 			showFindings(false); // it waits, as in enterCopiedEvidence: opening a file never changes the network (#2989)
-			compiledStatus = screen.getStatus().getText();
-			enteredStatus = resource.getString("fileEvidenceWaits"); // until the next change of the evidence, as below
-			screen.setStatus(enteredStatus);
+			sayThatEvidenceWaits("fileEvidenceWaits");
 			screen.getEvidenceTree().updateTree(false);
 		} else if (entered > 0) {
 			String problem = calculateFileEvidence(entered);
@@ -979,8 +977,11 @@ public class SENController {
 		if (copyNotice == null) {
 			return;
 		}
-		compiledStatus = screen.getStatus().getText();
-		enteredStatus = copyNotice + " " + compiledStatus;
+		String status = screen.getStatus().getText();
+		if (!status.equals(enteredStatus)) {
+			compiledStatus = status;
+		} // else it says that the evidence waits, and goes with this notice at the next change of the evidence
+		enteredStatus = copyNotice + " " + status;
 		copyNotice = null;
 		screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
 	}
@@ -1028,7 +1029,17 @@ public class SENController {
 		}
 		answer.observe(all.getNumbers());
 		showFindings(false);
+		if (!all.isEmpty() && getInferenceAlgorithm().propagationChangesNetwork()) {
+			sayThatEvidenceWaits("fileEvidenceWaits");
+		}
 		screen.getEvidenceTree().updateTree(false);
+	}
+
+	/** Writes it in the status line, where it stays until the next change of the evidence, see {@link #showFindings}. */
+	private void sayThatEvidenceWaits(String key) {
+		compiledStatus = screen.getStatus().getText();
+		enteredStatus = resource.getString(key);
+		screen.setStatus(enteredStatus);
 	}
 
 	private void forgetCopiedEvidence() {

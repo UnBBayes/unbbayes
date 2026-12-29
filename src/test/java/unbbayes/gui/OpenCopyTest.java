@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -25,6 +26,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.resources.ControllerResources;
 import unbbayes.controller.CompilationThread;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.MainController;
@@ -41,6 +43,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.ResourceController;
 import unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.numeric.DistributionRefusedTest;
 import unbbayes.prs.bn.numeric.NumericFinding;
@@ -471,6 +474,35 @@ public class OpenCopyTest {
 			action.refresh();
 			assertTrue(action.isEnabled());
 			assertNull(action.getValue(Action.SHORT_DESCRIPTION));
+		});
+	}
+
+	/** A junction tree that says its update changes the network, so that all evidence waits (#2989). */
+	public static final class Changing extends JunctionTreeAlgorithm {
+		@Override
+		public boolean propagationChangesNetwork() {
+			return true;
+		}
+	}
+
+	@Test
+	public void aCopySaysThatEvidenceWaits() throws Throwable {
+		String waits = ResourceController.newInstance().getBundle(ControllerResources.class.getName()).getString("fileEvidenceWaits");
+		NetworkWindow window = open(four());
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().setInferenceAlgorithm(new Changing());
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+			in(window, "Last").addFinding(0);
+		});
+		NetworkWindow copy = copy(window);
+		String settings = MessageFormat.format(ResourceController.newInstance().getBundle(ControllerResources.class.getName())
+				.getString("copyUsualSettings"), new Changing().getName());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(settings + " " + waits, copy.getStatus().getText());
+			copy.getController().getSENController().showFindings(false); // as at any change of the evidence
+			assertFalse(copy.getStatus().getText(), copy.getStatus().getText().contains(waits));
+			assertFalse(copy.getStatus().getText(), copy.getStatus().getText().contains(settings));
 		});
 	}
 
