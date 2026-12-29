@@ -17,7 +17,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ## What's new in 1.3.0
 
-Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
+It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
 - **Netica files:** evidence saved in the file counts in the answers, and the page shows what the reader says about a file, for example
   that a node has no probability table. Up to 1.2.0 it opened such files without a word (#4185).
@@ -38,6 +38,17 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
   [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
+
+- **One colour for the belief bars** (#3034): the most likely state is blue, so green means only that you observed something.
+- **For operators:** the update changes the database (migration V10), so make a backup first. Back on 1.2.0, class mode doesn't count.
+
+### Known limits of 1.3.0
+
+- **On a phone, a tap on a node's name sets evidence** instead of choosing the node (#4492). Tap the card away from the name, or take the evidence back.
+- **On a phone, the message after signing in covers buttons** for a few seconds, and the evidence panel covers most of the network when you open it (#3980).
+- **The first node of an empty network** makes the view zoom in on it (#3783). **Fit the network on screen** brings the view back.
+- **Undo after a deleted node is back** can stop with a message that somebody else changed it, although nobody did (#4527). Draw the arc again.
+- **Influence diagrams:** when you rule out every option of a decision but one, the others say you decided it (#4538). The numbers are right.
 
 ## What's new in 1.2.0
 

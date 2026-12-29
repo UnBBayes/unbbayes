@@ -6,10 +6,17 @@ adds its row under "Unreleased". A release puts its version and date on that hea
 [docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
 CI or docs are not listed.
 
-## Unreleased
+## 1.3.0 (2026-12-29)
 
-The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core repairs the
-[known limits of 1.2.0](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
+Web 1.3.0 adds class mode: the owner of a shared network can let everybody else only watch. It also keeps your last changes
+through a reload or a lost connection, puts the network first on a phone, and corrects numbers in influence diagrams and soft
+evidence. It repairs the [known limits of 1.2.0](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
+
+Built on the released core 4.54.2 and MCP module 1.3.0, pinned to their release commits (`web/pins.env`).
+
+**Operators:** the update runs the database migration V10, so make a backup first. Back on 1.2.0, class mode doesn't count:
+a network that had it switched on lets its editors change it again. Edits that a browser still holds wait there, for 30 days
+at most, and are made when 1.3.0 is back.
 
 ### Bugs
 

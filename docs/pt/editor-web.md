@@ -16,7 +16,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Novidades da 1.3.0
 
-Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
+Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
 - **Arquivos do Netica:** a evidência salva no arquivo conta nas respostas, e a página mostra os avisos da leitura do arquivo, por exemplo
   que um nó não tem tabela de probabilidades. Até a 1.2.0, ela abria esses arquivos sem dizer nada (#4185).
@@ -37,6 +37,17 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
   [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
+
+- **Uma só cor nas barras de crença** (#3034): o estado mais provável fica em azul, e assim o verde quer dizer só que você observou algo.
+- **Para quem opera servidores:** a atualização muda o banco de dados (migração V10), então faça uma cópia de segurança antes. Na 1.2.0, o modo de aula não vale.
+
+### Limites conhecidos da 1.3.0
+
+- **No celular, tocar no nome de um nó marca uma evidência** em vez de escolher o nó (#4492). Toque no cartão fora do nome, ou retire a evidência.
+- **No celular, a mensagem depois de entrar na conta cobre botões** por alguns segundos, e o painel de evidências cobre quase toda a rede quando é aberto (#3980).
+- **O primeiro nó de uma rede vazia** faz a visão dar um zoom nele (#3783). **Ajustar a rede à tela** traz a visão de volta.
+- **Desfazer depois que um nó excluído volta** pode parar com o aviso de que outra pessoa o mudou, sem que ninguém tenha mudado (#4527). Desenhe o arco de novo.
+- **Diagramas de influência:** quando você descarta todas as opções de uma decisão menos uma, as outras dizem que você a tomou (#4538). Os números estão certos.
 
 ## Novidades da 1.2.0
 
