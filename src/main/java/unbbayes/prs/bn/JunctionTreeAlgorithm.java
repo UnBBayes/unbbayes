@@ -4337,6 +4337,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 
+	/** Uncertain evidence lives in a virtual node once it is propagated (#142), so this removes it. */
+	@Override
+	public void evidenceRemoved(INode node) {
+		removeVirtualNodes(node);
+	}
+
 	/**
 	 * Removes the virtual nodes that carry the likelihood (soft) evidence of the given node, i.e.
 	 * the virtual nodes created by {@link #addVirtualNode(Graph, List)} with the given node as

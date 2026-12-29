@@ -1304,4 +1304,9 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		this.globalQualitativeInfluenceDirectionCache = cache;
 	}
 
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		wrappedObject.evidenceRemoved(node);
+	}
 }

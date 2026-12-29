@@ -386,9 +386,9 @@ public class SENController {
 	        		if (answer.getObserved(node) != null) {
 	        			answer.observe(numbersWith((ProbabilisticNode) node, null));
 	        		}
-	        		// likelihood evidence lives in a virtual node once propagated: remove it too (issue #142)
-	        		if (this.getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
-	        			((JunctionTreeAlgorithm) this.getInferenceAlgorithm()).removeVirtualNodes(node);
+	        		// uncertain evidence lives in a node of its own once propagated: the algorithm removes it too (#142, #4294)
+	        		if (this.getInferenceAlgorithm() != null) {
+	        			this.getInferenceAlgorithm().evidenceRemoved(node);
 	        		}
 	        		propagate();
 	        	}

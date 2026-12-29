@@ -505,4 +505,10 @@ public class ApproximateMutualInformationAlgorithmWrapper
 	public boolean propagationChangesNetwork() {
 		return getWrappedAlgorithm().propagationChangesNetwork();
 	}
+
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		getWrappedAlgorithm().evidenceRemoved(node);
+	}
 }
