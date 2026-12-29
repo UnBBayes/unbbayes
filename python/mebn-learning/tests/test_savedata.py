@@ -7,7 +7,7 @@ import json
 import pytest
 
 from mebn_learning import cli, savedata
-from mebn_learning.savedata import number, row_names, symbol
+from mebn_learning.savedata import Names, number, symbol
 
 
 @pytest.mark.parametrize(
@@ -51,22 +51,43 @@ def test_no_number_stands_for_infinity():
         number(float("inf"))
 
 
-def test_a_row_keeps_its_name_unless_the_editor_would_lose_it():
-    names, changed = row_names(
-        {"House": ["7", "8", "type", "?x", "a#7", "Oak"], "Town": ["7", "OAK", "Oslo", "House 7", "$5", "="]}
-    )
-    assert names == {
-        "House": ["House 7 (2)", "8", "House type", "House ?x", "House a_7", "House Oak"],
-        "Town": ["Town 7", "Town OAK", "Oslo", "House 7", "Town $5", "Town ="],
-    }
-    assert ("House", "7", "House 7 (2)") in changed and len(changed) == 9
+def test_a_row_keeps_its_name_when_no_other_table_has_it():
+    names = Names({"House": ["7", "8", "ST 5"], "Town": ["Oslo", "9"]})
+    assert names.of == {"House": ["7", "8", "ST 5"], "Town": ["Oslo", "9"]}
+    assert not names.tables and not names.odd
 
 
-def test_no_two_rows_ever_get_the_same_name():
-    keys = {"A": ["1", "A 1", "a 1", "A 1 (2)", "x#", "x_"], "B": ["1", "A 1", "B 1", "A x_"]}
-    names, _ = row_names(keys)
-    every = [n.upper() for own in names.values() for n in own]
-    assert len(set(every)) == len(every) == 10
+def test_all_rows_of_a_table_get_it_in_front_when_one_name_is_elsewhere_too():
+    names = Names({"House": ["7", "8"], "Town": ["7", "9"], "Region": ["70"]})
+    assert names.of == {"House": ["House 7", "House 8"], "Town": ["Town 7", "Town 9"], "Region": ["70"]}
+    assert names.tables == ["House", "Town"] and not names.odd
+
+
+@pytest.mark.parametrize("name", ["type", "Unknown", "TRUE", "/", "=", "$5"])
+def test_a_name_that_mebn_cannot_use_puts_the_table_in_front(name):
+    names = Names({"House": [name, "8"], "Town": ["9"]})
+    assert names.of == {"House": [f"House {name}", "House 8"], "Town": ["9"]} and not names.odd
+
+
+def test_a_name_is_not_cut_at_a_sign():
+    names = Names({"House": ["a#7", "a_7", "Who?"]})
+    assert names.of == {"House": ["House a_7", "House a_7 (2)", "House Who_"]}
+    assert names.odd == [
+        ("House", "a#7", "House a_7"),
+        ("House", "a_7", "House a_7 (2)"),
+        ("House", "Who?", "House Who_"),
+    ]
+
+
+def test_names_that_differ_only_in_capitals_get_a_number():
+    names = Names({"House": ["a7", "A7", "A7 (2)"]})
+    assert names.of == {"House": ["a7", "A7 (3)", "A7 (2)"]} and names.odd == [("House", "A7", "A7 (3)")]
+
+
+def test_a_new_name_is_never_one_that_exists():
+    names = Names({"House": ["7", "8"], "Town": ["7"], "Region": ["House 7", "house 8"]})
+    assert names.of["Region"] == ["House 7", "house 8"]
+    assert names.of["House"] == ["House 7 (2)", "House 8 (2)"] and names.of["Town"] == ["Town 7"]
 
 
 @pytest.fixture
@@ -121,22 +142,22 @@ def test_the_file_has_every_row_link_and_value(run, tmp_path):
     savedata.save_data(run, tmp_path / "rows.plm")
     assert _statements(tmp_path / "rows.plm") == [
         "(ASSERT (Town_label |Town 1|))",
-        "(ASSERT (Town_label ~U0141~ód~U017A~))",
+        "(ASSERT (Town_label |Town ~U0141~ód~U017A~|))",
         "(ASSERT (House_label |House 1|))",
-        "(ASSERT (House_label |2|))",
-        "(ASSERT (House_label |3|))",
+        "(ASSERT (House_label |House 2|))",
+        "(ASSERT (House_label |House 3|))",
         "(ASSERT (House_label |House row 4|))",
         "(ASSERT (= (House__town |House 1|) |Town 1|))",
-        "(ASSERT (= (House__town |2|) |Town 1|))",
-        "(ASSERT (= (House__town |3|) ~U0141~ód~U017A~))",
-        "(ASSERT (= (House__town |House row 4|) ~U0141~ód~U017A~))",
+        "(ASSERT (= (House__town |House 2|) |Town 1|))",
+        "(ASSERT (= (House__town |House 3|) |Town ~U0141~ód~U017A~|))",
+        "(ASSERT (= (House__town |House row 4|) |Town ~U0141~ód~U017A~|))",
         "(ASSERT (= (House__Age |House 1|) 12))",
-        "(ASSERT (= (House__Age |2|) 28.4))",
-        "(ASSERT (= (House__Age |3|) 30))",
+        "(ASSERT (= (House__Age |House 2|) 28.4))",
+        "(ASSERT (= (House__Age |House 3|) 30))",
         "(ASSERT (= (House__Age |House row 4|) 0))",
         "(ASSERT (= (House__Rent |House 1|) low))",
-        "(ASSERT (= (House__Rent |2|) missing))",
-        "(ASSERT (= (House__Rent |3|) other))",
+        "(ASSERT (= (House__Rent |House 2|) missing))",
+        "(ASSERT (= (House__Rent |House 3|) other))",
         "(ASSERT (= (House__Rent |House row 4|) low))",
     ]
 
@@ -148,7 +169,7 @@ def test_a_model_without_numbers_gets_the_groups(run, tmp_path):
     del mapping["attributes"]["House.Age"]["number"]
     file.write_text(json.dumps(mapping))
     savedata.save_data(run, tmp_path / "rows.plm")
-    assert "(ASSERT (= (House__Age |2|) above_12))" in _statements(tmp_path / "rows.plm")
+    assert "(ASSERT (= (House__Age |House 2|) above_12))" in _statements(tmp_path / "rows.plm")
 
 
 def test_the_first_lines_say_what_the_file_is(run, tmp_path, capsys):
@@ -156,14 +177,17 @@ def test_the_first_lines_say_what_the_file_is(run, tmp_path, capsys):
     said = capsys.readouterr().out
     assert "rows.plm gets 6 rows: 4 of House, 2 of Town, with their keys and the 2 columns you learned." in said
     assert "These are your rows. Look through the file before you share it." in said
-    assert "2 rows have their table before their name, such as Town 1:" in said
+    assert (
+        "All rows of Town and House have the table before their name, such as Town 1: a name is in more than one table"
+        in said
+    )
     assert "need the MEBN plug-in 1.26.0 or later" in said
     head = (tmp_path / "rows.plm").read_text(encoding="utf-8").split("\n\n")[0].split("\n")
     assert all(x.startswith("; ") for x in head)
     text = "\n".join(head)
     assert "These are your rows." in text and "Empty cells: 1 in House.Rent." in text
     assert '"other" in House.Rent is one of 120 values: odd rent, ' in text and "and 20 more." in text
-    assert "1 is Town 1, 1 is House 1." in text
+    assert "All rows of Town and House have the table before their name" in text
 
 
 def test_too_many_rows_are_said_and_can_be_written_all_the_same(run, tmp_path, monkeypatch, capsys):

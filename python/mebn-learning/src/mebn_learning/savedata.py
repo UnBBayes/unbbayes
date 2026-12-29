@@ -39,6 +39,7 @@ HEAD = """;;; -*- Mode: Lisp; Package: STELLA; Syntax: COMMON-LISP; Base: 10 -*-
 """
 SIGNS = "_-.*+!=$%~^"  # the signs that a bare name can have; it can have a ? too, but not in front
 NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
+CUT = re.compile("[#?]")  # these can't be anywhere in a row's name
 CODE = re.compile(r"~[uU]([0-9a-fA-F]{4})~")
 
 
@@ -83,35 +84,42 @@ def _owned() -> frozenset[str]:
 
 def unusable(name: str, owned: frozenset[str]) -> bool:
     """Whether MEBN 1.26.0 drops a row of this name, or can't answer about it: PowerLoom has some words for itself (``type``, ``true``),
-    ``?`` and ``$`` in front mean something to it, and MEBN cuts a name at a ``#``."""
-    return name.upper() in owned or name[0] in "?$" or "#" in name
+    and ``$`` in front means something to it. MEBN cuts a name at a ``#``, and takes a ``?`` for any row."""
+    return name.upper() in owned or name[0] == "$" or bool(CUT.search(name))
 
 
-def row_names(keys: Mapping[str, Sequence[str]]) -> tuple[dict[str, list[str]], list[tuple[str, str, str]]]:
-    """The name of each row in the file, and those that aren't the row's key: (table, key, name).
+class Names:
+    """What each row is called in the file: ``of`` table, one for each row.
 
-    A row is called what its key says. The table goes before it (``House 7``) when the editor would lose or mix up the name: it is in
-    another table too (#4413), or differs from another one only in capitals, or MEBN can't ask about it (``unusable``).
+    A row is called what its key says. When a name of a table is in another table too (#4413), or MEBN can't use it (``unusable``), all
+    rows of that table get the table before their name (``House 7``), so that nobody has to guess which form a row has. MEBN doesn't tell
+    upper from lower case, so names that differ only there get a number. ``tables`` are those with the table in front, and ``odd`` the
+    rows whose name isn't the key, with or without the table: (table, key, name).
     """
-    owned = _owned()
-    count = Counter(k.upper() for names in keys.values() for k in names)
-    taken = {k for k, n in count.items() if n == 1}
-    names: dict[str, list[str]] = {}
-    changed = []
-    for table, own in keys.items():
-        names[table] = []
-        for key in own:
-            up = key.upper()
-            name = key
-            if count[up] > 1 or unusable(key, owned):
-                given = f"{table} {key}".replace("#", "_")
+
+    def __init__(self, keys: Mapping[str, Sequence[str]]):
+        owned = _owned()
+        tables_with = Counter(up for own in keys.values() for up in {k.upper() for k in own})
+        self.tables = [
+            t for t, own in keys.items() if any(tables_with[k.upper()] > 1 or unusable(k, owned) for k in own)
+        ]
+        self.odd: list[tuple[str, str, str]] = []
+        self.of: dict[str, list[str]] = {t: [] for t in keys}
+        plain = {
+            t: [CUT.sub("_", f"{t} {k}") for k in own] if t in self.tables else list(own) for t, own in keys.items()
+        }
+        # a name that a row has anyway is never given to another one
+        wanted = Counter(n.upper() for own in plain.values() for n in own)
+        used: set[str] = set()
+        for table in sorted(keys, key=self.tables.__contains__):
+            for key, given in zip(keys[table], plain[table], strict=True):
                 name, n = given, 2
-                while name.upper() in taken:
+                while name.upper() in used or (n > 2 and name.upper() in wanted):
                     name, n = f"{given} ({n})", n + 1
-                taken.add(name.upper())
-                changed.append((table, key, name))
-            names[table].append(name)
-    return names, changed
+                used.add(name.upper())
+                self.of[table].append(name)
+                if name != (f"{table} {key}" if table in self.tables else key):
+                    self.odd.append((table, key, name))
 
 
 def _said(names: Sequence[str], of: int | None = None) -> str:
@@ -144,7 +152,8 @@ class Saved:
             raise ValueError(f"{self.run} has subclasses, which can't be saved")
         self.n = {t: self.tables.near.skel.n[t] for t in schema.types}
         self.rows = sum(self.n.values())
-        self.names, self.changed = row_names({t: [self._key(t, i) for i in range(self.n[t])] for t in schema.types})
+        self.called = Names({t: [self._key(t, i) for i in range(self.n[t])] for t in schema.types})
+        self.names = self.called.of
         in_file = [n for names in self.names.values() for n in names]
         self.need_newer = [n for n in in_file if not n.isascii() or not is_plain(n) or n[0].isdigit()]
         self.missing = {}  # column -> how many empty cells
@@ -156,7 +165,7 @@ class Saved:
 
     def _key(self, table: str, i: int) -> str:
         key = self.tables.keys.key(table, i)
-        return ", ".join(key.values()) if key and all(key.values()) else f"{table} row {i + 1}"
+        return ", ".join(key.values()) if key and all(key.values()) else f"row {i + 1}"
 
     def warnings(self) -> list[str]:
         said = ["These are your rows. Look through the file before you share it."]
@@ -168,12 +177,19 @@ class Saved:
             said.append(
                 "With so many rows, one question in the MEBN editor can take a minute, or several with many columns."
             )
-        if self.changed:
-            rows = _count(
-                len(self.changed), "row has its table before its name", "rows have their table before their name"
+        if tables := self.called.tables:
+            of = tables[0] if len(tables) == 1 else f"{', '.join(tables[:-1])} and {tables[-1]}"
+            like = " ".join(self.names[tables[0]][0].split())
+            said.append(
+                f"All rows of {of} have the table before their name, such as {like}: a name is in more than one table, or the MEBN "
+                "editor can't use it."
             )
-            like = " ".join(self.changed[0][2].split())
-            said.append(f"{rows}, such as {like}: another row has the same name, or the MEBN editor can't use it.")
+        if self.called.odd:
+            _, key, name = self.called.odd[0]
+            rows = _count(len(self.called.odd), "row has", "rows have")
+            said.append(
+                f"{rows} another name than the key, such as {' '.join(name.split())} for {' '.join(key.split())}."
+            )
         if self.need_newer:
             examples = " and ".join(" ".join(n.split()) for n in self.need_newer[:2])
             said.append(
@@ -200,9 +216,9 @@ class Saved:
             )
         for a, m in self.tables.merged.items():
             lines.append(f'"other" in {a} is one of {m["different"]:,} values: {_said(m["values"], m["different"])}.')
-        if self.changed:
-            pairs = [f"{key} is {name}" for _, key, name in self.changed]
-            lines.append(f"Rows with the table before their name: {_said(pairs)}.")
+        if self.called.odd:
+            pairs = [f"{key} of {table} is {name}" for table, key, name in self.called.odd]
+            lines.append(f"Rows with another name than their key: {_said(pairs)}.")
         return ["; " + " ".join(line.split()) for line in lines]
 
     def statements(self):

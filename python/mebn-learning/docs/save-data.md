@@ -33,13 +33,13 @@ said, take that one finding out first. The same goes for an empty cell, which is
 ## The names of the rows
 
 A row is called what its key says, such as `N10156`, `ST 5` or `São Paulo`. A key of several columns has a comma between its parts: `EWR, 2013-01-01 05:00:00`.
-Three kinds of rows get their table before their name, and the first lines of the file list them:
+In two cases, **all rows of a table get the table before their name**, and the command and the first lines of the file say so:
 
-| Key | In the file | Why |
-|---|---|---|
-| `7` in House and in Town | `House 7`, `Town 7` | The editor mixes up two rows with the same name. This includes names that differ only in capitals |
-| `type`, `true`, `Unknown`, `$5`, `?x` | `House type`, `House $5` | UnBBayes uses the word or the sign itself |
-| `a#7` | `House a_7` | UnBBayes cuts a name at a `#` |
+- A name of the table is in another table too, such as house `7` and town `7`. The rows are then `House 7`, `House 8` and `Town 7`.
+- A name of the table is one that UnBBayes can't use: a word it has for itself, such as `type`, `true` or `Unknown`, a name with `$` in front, or one with a `#`
+  or a `?` in it. These two signs become `_`: `a#7` is `House a_7`.
+
+UnBBayes doesn't tell capitals from small letters in a name. So of two rows `a7` and `A7`, the second one is `A7 (2)`. The first lines of the file list such rows.
 
 A name with a space, an accent or a sign, or one that starts with a digit, needs **the MEBN plug-in 1.26.0 or later**. So does a model with numbers. The command says so.
 

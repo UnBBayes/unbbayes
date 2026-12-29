@@ -52,6 +52,7 @@ ODD = [
         "true",
         "a#7",
         "$5",
+        "Who?",
     ],
 ]
 
@@ -85,6 +86,34 @@ def run(tmp_path_factory):
     return out
 
 
+SAVE_AGAIN = """
+import java.io.File;
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.io.mebn.UbfIO;
+
+public class SaveAgain {
+    public static void main(String[] args) throws Exception {
+        ModelController editor = new ModelController(UbfIO.getInstance().loadMebn(new File(args[0])));
+        if (!editor.loadFindings(new File(args[1])) || !editor.getLeftOut().isEmpty()) {
+            throw new IllegalStateException(editor.describeLeftOut());
+        }
+        editor.saveFindings(new File(args[2]));
+        System.exit(0);
+    }
+}
+"""
+
+
+def _saved_again(run, plm, out):
+    """The file after the editor has opened it and saved its findings."""
+    source = out.parent / "SaveAgain.java"
+    source.write_text(SAVE_AGAIN)
+    java = [mtheory.find_java(), "-Djava.awt.headless=true", "-cp", os.environ["MEBN_LEARNING_CLASSPATH"], str(source)]
+    argv = [*java, str(run / "learned/learned.ubf"), str(plm), str(out)]
+    done = subprocess.run(argv, check=False, capture_output=True, encoding="utf-8", timeout=300)
+    assert done.returncode == 0, done.stderr[-2000:]
+
+
 def _editor(run, plm, queries):
     """What MEBN says about the model and the file."""
     call = plm.with_suffix(".json")
@@ -99,7 +128,14 @@ def _editor(run, plm, queries):
     return [dict(zip(a["states"], a["marginals"], strict=True)) for a in said["answers"]]
 
 
-def test_every_row_and_value_arrives(run):
+@pytest.mark.parametrize("again", [False, True])
+def test_every_row_and_value_arrives(run, tmp_path, again):
+    """Also after the editor has saved its findings and opened them again. Each flat's town is a parent of its year, so a link that
+    leads to the wrong row shows in the other test."""
+    plm = run.parent / "rows.plm"
+    if again:
+        _saved_again(run, plm, tmp_path / "again.plm")
+        plm = tmp_path / "again.plm"
     saved = Saved(run)
     asked, states = [], []
     for a in saved.tables.schema.attrs:
@@ -108,7 +144,7 @@ def test_every_row_and_value_arrives(run):
             asked.append((of["number"]["group"] if "number" in of else of["written"], name))
             states.append(of["states"][int(k)]["written"])
     assert len(asked) == len(ODD) + 3 * 240 and "missing" in states
-    said = _editor(run, run.parent / "rows.plm", asked)
+    said = _editor(run, plm, asked)
     wrong = []
     for (node, name), state, answer in zip(asked, states, said, strict=True):
         if answer.get(state) != pytest.approx(1):
@@ -116,7 +152,8 @@ def test_every_row_and_value_arrives(run):
     assert not wrong, wrong[:3]
 
 
-def test_a_finding_taken_out_gives_the_answer_of_ask(run, tmp_path):
+@pytest.mark.parametrize("again", [False, True])
+def test_a_finding_taken_out_gives_the_answer_of_ask(run, tmp_path, again):
     """A known value, a cell that was empty, a number, and a town with an odd name, all left out at once."""
     saved = Saved(run)
     out = [("Flat.Rent", 17), ("Flat.Year", 20), ("Flat.Size", 5), ("Town.Climate", ODD.index("東京"))]
@@ -129,7 +166,11 @@ def test_a_finding_taken_out_gives_the_answer_of_ask(run, tmp_path):
         lines = [x for x in lines if not x.startswith(start)]
         asked.append((of["number"]["group"] if "number" in of else of["written"], name))
     (tmp_path / "rows.plm").write_text("\n".join(lines), encoding="utf-8")
-    said = _editor(run, tmp_path / "rows.plm", asked)
+    plm = tmp_path / "rows.plm"
+    if again:
+        _saved_again(run, plm, tmp_path / "again.plm")
+        plm = tmp_path / "again.plm"
+    said = _editor(run, plm, asked)
 
     for (column, i), answer in zip(out, said, strict=True):
         others = [{"node": c, "row": j, "state_number": None} for c, j in out if (c, j) != (column, i)]
