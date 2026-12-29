@@ -89,15 +89,20 @@ class WiringTest(unittest.TestCase):
 
     def setUp(self):
         self.yml = BUILD.read_text(encoding="utf-8")
-        self.job = self.job_text("modules-released-core")
+        self.job = (BUILD.parent / "modules-released-core.yml").read_text(encoding="utf-8")
 
     def job_text(self, name):
         return re.split(r"\n  (?=\S)", self.yml.split("\n  %s:\n" % name, 1)[1], maxsplit=1)[0]
 
     def test_the_job_runs_at_night_and_on_a_release_branch_of_mebn(self):
         """No other job of the branch tests on the core that MEBN ships with."""
-        self.assertTrue(self.job.startswith("    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')\n"))
+        self.assertTrue(self.job_text("modules-released-core").startswith("    if: github.event_name == 'schedule' || startsWith(github.ref, "
+                        "'refs/heads/release/mebn-1.')\n    uses: ./.github/workflows/modules-released-core.yml\n"))
         self.assertIn("      - 'release/**'\n", self.yml.split("\njobs:\n", 1)[0], "a push to the branch starts the Build")
+
+    def test_it_can_be_started_by_hand(self):
+        """On the release branch, for the technical go at the tagged commit."""
+        self.assertIn("\non:\n  workflow_call:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n", self.job)
 
     def test_the_job_builds_and_tests_the_modules_on_the_released_core(self):
         runs = [line for line in self.job.splitlines() if "mvn " in line and "modules/pom.xml" in line]
@@ -105,7 +110,7 @@ class WiringTest(unittest.TestCase):
         for run in runs:
             self.assertIn("-pl '${{ steps.pick.outputs.modules }}'", run)
             self.assertIn(" '${{ steps.pick.outputs.args }}' ", run)
-        self.assertNotIn("-Dunbbayes.core", self.yml, "every other job builds on main's core, and the version is read from the POMs")
+        self.assertNotIn("-Dunbbayes.core", self.yml + self.job, "every other job builds on main's core, and the version is read from the POMs")
 
     def test_the_core_really_used_is_checked(self):
         step = self.job.split("- name: Check which core the tests ran on\n", 1)[1].split("\n      - ", 1)[0]

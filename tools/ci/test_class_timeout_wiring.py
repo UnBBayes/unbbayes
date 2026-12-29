@@ -11,7 +11,9 @@ AGENT = ("-javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target
 class ClassTimeoutWiringTest(unittest.TestCase):
 
     def steps(self):
-        return re.split(r"\n      - name: ", BUILD.read_text(encoding="utf-8"))
+        """The steps of build.yml, then those of the workflow for the released core, which it calls (#1438)."""
+        return [step for name in ("build.yml", "modules-released-core.yml")
+                for step in re.split(r"\n      - name: ", (BUILD.parent / name).read_text(encoding="utf-8"))]
 
     def test_the_four_test_steps_load_the_agent_with_the_budget_file(self):
         """Without the agent a hanging class holds its job until the job's own timeout."""

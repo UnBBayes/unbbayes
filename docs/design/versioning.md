@@ -200,9 +200,12 @@ contract (§1):
     - **Every module is built and tested on `main`'s core; only its release is built on a released one** (#1438). The first is
       `unbbayes.core.version` in its `pom.xml`, the second `unbbayes.core.release`. So a module on `main` may use what is new in
       the core, and from then on a 4.x release of it starts at its newest 4.x tag. **MEBN and the Protégé module wait with that**
-      until MEBN 1.27.0 has its release branch. The job `modules-released-core` builds and tests both on the released core:
-      every night, and on each push to `release/mebn-1.*`, because the other jobs of that branch test on `main`'s core. With the cut
-      the job goes from `main`, and the branch keeps its copy.
+      until MEBN 1.27.0 is published. The job `modules-released-core` builds and tests both on the released core, MEBN's golden
+      tests included: every night on `main`, on each push to `release/mebn-1.*`, and by hand (Actions, *modules on the released
+      core*). The link check isn't enough there, because a method can exist in the released core and give another answer, and
+      the other jobs of the branch test on `main`'s core. **The technical go for MEBN 1.27.0 needs this job green at the tagged
+      commit.** If it fails because something exists only in `main`'s core, that change or test doesn't belong in 1.27.0.
+      When 1.27.0 is published, the job goes.
     - **If a change on main turns a release branch red by mistake**, fix main and run the failed job again: it fetches main
       again. If that can't wait, the captain pins the branch: `tools/release/checks-commit.txt`, with a commit of main on
       the first line and the reason on the second. The job's summary shows the pin, and the captain names it when asking

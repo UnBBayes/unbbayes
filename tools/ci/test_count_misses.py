@@ -149,7 +149,7 @@ class MissesTest(unittest.TestCase):
 
     def test_the_artifacts_belong_to_the_jobs_of_the_build(self):
         for artifact, name in (('surefire-reports', 'build'), ('surefire-reports-headless', 'headless'), ('surefire-reports-java-25', cm.NEWER_JAVA),
-                               ('surefire-reports-modules-rest', 'modules shard (rest)'), ('surefire-reports-modules-released-core', 'modules-released-core'),
+                               ('surefire-reports-modules-rest', 'modules shard (rest)'), ('surefire-reports-modules-released-core', 'modules-released-core / test'),
                                ('surefire-reports-learning-macos', 'learning-macos'), ('plugin-check', 'plugins'), ('coverage-map', None)):
             self.assertEqual(name, cm.job_of(artifact))
 

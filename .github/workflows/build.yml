@@ -1473,82 +1473,12 @@ jobs:
           overwrite: true
           retention-days: 30
 
-  # The test of MEBN and the Protégé module on the released core (#1438): every night, and on each push to a release branch of MEBN. Every other build
-  # uses main's own core, but MEBN 1.27.0 still comes from main and is built on a released one, so both may use nothing new from the core until its
-  # release branch is cut. Then this job goes from main, with tools/ci/released_core.py, which knows the modules, the version and the check of the core
-  # really used. The branch keeps its copy: no other job there tests on the core that MEBN ships with. A failure at night opens the nightly issue.
+  # The test of MEBN and the Protégé module on the released core (#1438), in modules-released-core.yml, which says why: every night, and on each push to a
+  # release branch of MEBN, where no other job tests on the core that MEBN ships with. A failure at night opens the nightly issue. When MEBN 1.27.0 is
+  # published, this job, that workflow and tools/ci/released_core.py go.
   modules-released-core:
     if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      UNBBAYES_DEBUG_OFF: 'true'
-    steps:
-      - uses: actions/checkout@v7
-        id: code
-        timeout-minutes: 2
-        continue-on-error: true
-        with: &code-14
-          persist-credentials: false
-      - *clear-the-folder
-      - name: Second try of the checkout
-        if: steps.code.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 3
-        with: *code-14
-
-      # a cache scope of its own: this job's smaller repository must not take the shards' key
-      - uses: ./.github/actions/maven-setup
-        with:
-          java-version: '21'
-          scope: modules-released-core
-          central-mirror: 'true'
-
-      - name: Install the core
-        run: mvn -B -DskipTests install
-
-      - name: Pick the modules and their released core
-        id: pick
-        run: |
-          modules=$(python3 tools/ci/released_core.py modules)
-          args=$(python3 tools/ci/released_core.py args)
-          echo "modules=$modules" >> "$GITHUB_OUTPUT"
-          echo "args=$args" >> "$GITHUB_OUTPUT"
-
-      # built on the released core too: a class or method that it doesn't have already stops here
-      - name: Install the modules and what they need
-        id: install
-        run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am '${{ steps.pick.outputs.args }}' install
-
-      - name: Build the class-timeout agent
-        run: tools/ci/class-timeout-agent/build.sh
-
-      - name: Test the modules on the released core
-        env:
-          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
-        run: xvfb-run -a mvn -B -fae -T 2 -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' '${{ steps.pick.outputs.args }}' test
-
-      - name: Check which core the tests ran on
-        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
-        shell: bash  # with pipefail, or tee would hide a failed check
-        run: python3 tools/ci/released_core.py check | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: surefire-reports-modules-released-core
-          path: modules/**/target/surefire-reports
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Save the Maven cache (main only)
-        if: always()
-        uses: ./.github/actions/maven-cache-save
-        with:
-          scope: modules-released-core
-          # a failed test does not matter here: what matters is that the downloads (install) finished
-          complete: ${{ steps.install.outcome == 'success' }}
+    uses: ./.github/workflows/modules-released-core.yml
 
   # Saves main's core for the module shards of changes that don't touch it (#3627, .github/actions/core). A job of its own, because most pushes to main
   # skip the other jobs since the merge queue. Only main writes. On a push it does nothing when a core with this key is there already. The nightly run
