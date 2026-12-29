@@ -134,7 +134,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
     setWork({ kind: 'busy' });
     try {
       const network = await importNetwork(file, fetcher, example);
-      const warnings = importWarnings(network);
+      const warnings = importWarnings(network, messages);
       if (warnings.length === 0) {
         open(network.id);
       } else {

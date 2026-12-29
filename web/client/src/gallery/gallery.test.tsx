@@ -301,7 +301,7 @@ describe('the dialog', () => {
   });
 
   it('shows the reader’s warnings before going on', async () => {
-    const w = web(() => new Response('net {}'), () => Response.json({ id: 'n1', version: 1, data: { warnings: ['table of B is empty'] } }));
+    const w = web(() => new Response('net {}'), () => Response.json({ id: 'n1', version: 1, data: { warnings: [{ message: 'table of B is empty' }] } }));
     const { onOpened } = show(w);
     fireEvent.change(screen.getByRole('textbox', { name: 'URL' }), { target: { value: 'https://x.org/a.net' } });
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
