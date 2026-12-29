@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.Function;
@@ -111,6 +112,9 @@ public class BeliefCanvas extends UCanvas {
 	private static final int EDGE = 8;
 	/** From so many pixels on the screen, the pointer drags. */
 	private static final int DRAG_FROM = 5;
+	/** The line between two cards that are connected through hidden ones. */
+	private static final BasicStroke LINK_STROKE = new BasicStroke(NodeStyle.ARC_STROKE.getLineWidth(), BasicStroke.CAP_BUTT,
+			BasicStroke.JOIN_ROUND, 1, new float[] {6, 4}, 0);
 
 	private transient StateMenu menu;
 	private final transient NodeBeliefs beliefs;
@@ -128,6 +132,12 @@ public class BeliefCanvas extends UCanvas {
 	private final transient Map<Node, Point> moves = new IdentityHashMap<Node, Point>();
 	/** What the canvas has to have room for, in the layout's coordinates: the layout, and the cards that were moved out of it. */
 	private transient Rectangle reach;
+	/** The nodes that the filter hides. Their cards keep their places. */
+	private final transient Set<Node> hidden = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** The pairs of nodes that are connected through hidden nodes only. */
+	private transient List<Node[]> links = Collections.emptyList();
+	/** Whether a picture or a page is painted, and not the screen. */
+	private boolean onPaper;
 	/** The nodes from the lowest card to the top one: a card that was moved can cover others. */
 	private transient List<Node> stack = new ArrayList<Node>();
 	private transient Runnable moveListener, clickListener;
@@ -549,9 +559,90 @@ public class BeliefCanvas extends UCanvas {
 		}
 	}
 
-	/** @return whether this very node is on the canvas */
+	/** @return whether this very node is on the canvas, and the filter doesn't hide it */
 	public boolean shows(Node node) {
-		return node != null && layout.boxes.containsKey(node);
+		return node != null && layout.boxes.containsKey(node) && !hidden.contains(node);
+	}
+
+	/**
+	 * Hides the other cards. Those that stay keep their places. What is hidden isn't selected any more.
+	 *
+	 * @param shown the nodes to show; null for all of them
+	 * @param links pairs of these nodes that are connected through hidden nodes only: each gets a dashed line
+	 */
+	void setShownOnly(Collection<Node> shown, Collection<Node[]> links) {
+		stopDragging();
+		hovered = pressed = null;
+		hidden.clear();
+		this.links = new ArrayList<Node[]>();
+		if (shown != null) {
+			hidden.addAll(nodes);
+			for (Node node : shown) {
+				hidden.remove(node);
+			}
+			for (Node[] link : links) { // one line for both ways, or the gaps of one would fill those of the other
+				if (this.links.stream().noneMatch(other -> other[0] == link[1] && other[1] == link[0] || other[0] == link[0] && other[1] == link[1])) {
+					this.links.add(link);
+				}
+			}
+		}
+		setSelectedNodes(getSelectedNodes());
+	}
+
+	/** @return what paints the cards for a page or a file: at 100%, whatever the zoom, without what only the screen shows */
+	JComponent getPicture() {
+		Rectangle all = getPictureBounds();
+		JComponent picture = new JComponent() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void paint(Graphics g0) {
+				Graphics2D g = (Graphics2D) g0.create();
+				g.clipRect(0, 0, getWidth(), getHeight());
+				g.setColor(BeliefCanvas.this.getBackground());
+				g.fillRect(0, 0, getWidth(), getHeight());
+				Rectangle now = getPictureBounds(); // the cards stand in the middle of the canvas, which can have another size by now
+				g.translate(-now.x, -now.y);
+				onPaper = true;
+				setGridSuppressed(true); // the dots are for the screen
+				try {
+					paintAtActualSize(g);
+				} finally {
+					setGridSuppressed(false);
+					onPaper = false;
+					g.dispose();
+				}
+			}
+		};
+		picture.setSize(all.width, all.height);
+		return picture;
+	}
+
+	/** @return where the cards and the arcs that show are, with a margin */
+	private Rectangle getPictureBounds() {
+		Rectangle all = null;
+		for (Node node : nodes) {
+			if (shows(node)) {
+				all = all == null ? getCard(node) : all.union(getCard(node));
+			}
+		}
+		if (all == null) {
+			return new Rectangle(1, 1);
+		}
+		for (BeliefLayout.Arc arc : layout.arcs) {
+			if (shows(arc.parent) && shows(arc.child) && !isStraight(arc)) {
+				all = all.union(arc.path.getBounds()); // it can go round other cards
+			}
+		}
+		all.grow(BeliefLayout.MARGIN, BeliefLayout.MARGIN);
+		Point shift = shift();
+		all.translate(shift.x, shift.y);
+		return all;
+	}
+
+	/** @return whether the arc goes straight from card to card, because one of them was moved or because there is nothing between them */
+	private boolean isStraight(BeliefLayout.Arc arc) {
+		return arc.straight || moves.containsKey(arc.parent) || moves.containsKey(arc.child);
 	}
 
 	/** @return the selected node; null if there is none, or more than one */
@@ -713,7 +804,7 @@ public class BeliefCanvas extends UCanvas {
 
 	private Node nodeAt(Point point) {
 		for (int i = stack.size() - 1; i >= 0; i--) {
-			if (boxOf(stack.get(i)).contains(point)) {
+			if (shows(stack.get(i)) && boxOf(stack.get(i)).contains(point)) {
 				return stack.get(i);
 			}
 		}
@@ -801,7 +892,7 @@ public class BeliefCanvas extends UCanvas {
 			Rectangle frame = band;
 			stopDragging();
 			List<Node> inside = new ArrayList<Node>(nodes);
-			inside.removeIf(node -> !frame.contains(boxOf(node)));
+			inside.removeIf(node -> !shows(node) || !frame.contains(boxOf(node)));
 			if (!inside.isEmpty()) {
 				select(inside);
 			}
@@ -912,7 +1003,7 @@ public class BeliefCanvas extends UCanvas {
 		Node nearest = null;
 		double least = Double.MAX_VALUE;
 		for (Node node : nodes) {
-			if (node == selected) {
+			if (node == selected || !shows(node)) {
 				continue;
 			}
 			Rectangle box = boxOf(node);
@@ -958,10 +1049,13 @@ public class BeliefCanvas extends UCanvas {
 			g.translate(shift.x, shift.y);
 			for (int pass = 0; pass < 2; pass++) { // those of the selected node last, so that no other arc covers them
 				for (BeliefLayout.Arc each : layout.arcs) {
-					BeliefLayout.Arc arc = each.straight || moves.containsKey(each.parent) || moves.containsKey(each.child)
+					if (!shows(each.parent) || !shows(each.child)) {
+						continue;
+					}
+					BeliefLayout.Arc arc = isStraight(each)
 							// to the cards as they are now, which can be lower than their room
 							? BeliefLayout.Arc.straight(each.parent, each.child, getCard(each.parent), getCard(each.child)) : each;
-					boolean marked = isSelected(arc.child) || isSelected(arc.parent);
+					boolean marked = !onPaper && (isSelected(arc.child) || isSelected(arc.parent));
 					if (marked == (pass == 1)) {
 						g.setColor(marked ? palette.accent() : palette.arc());
 						g.setStroke(NodeStyle.ARC_STROKE);
@@ -974,16 +1068,26 @@ public class BeliefCanvas extends UCanvas {
 					}
 				}
 			}
+			g.setColor(palette.arc());
+			g.setStroke(LINK_STROKE);
+			for (Node[] link : links) {
+				BeliefLayout.Arc line = BeliefLayout.Arc.straight(link[0], link[1], getCard(link[0]), getCard(link[1]));
+				BeliefLayout.Arc back = BeliefLayout.Arc.straight(link[1], link[0], getCard(link[1]), getCard(link[0]));
+				g.draw(new Line2D.Double(back.tipX, back.tipY, line.tipX, line.tipY)); // no arrowhead: it stands for a path, not for an arc
+			}
 			for (Node node : stack) {
+				if (!shows(node)) {
+					continue;
+				}
 				Rectangle box = getCard(node);
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
-					card.paint(g, node, box, isSelected(node), node == hovered ? hoveredState : -1);
-					if (focusShown && node == selected) {
+					card.paint(g, node, box, !onPaper && isSelected(node), !onPaper && node == hovered ? hoveredState : -1);
+					if (focusShown && !onPaper && node == selected) {
 						card.paintFocus(g, node, box, focusedState); // without words, its states have the focus in NodeBars
 					}
 				}
 			}
-			if (band != null) {
+			if (band != null && !onPaper) {
 				g.translate(-shift.x, -shift.y);
 				g.setColor(palette.selectionFill());
 				g.fill(band);

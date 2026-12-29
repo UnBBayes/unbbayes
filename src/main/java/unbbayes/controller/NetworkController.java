@@ -475,6 +475,36 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * @see unbbayes.controller.INetworkMediator#saveNetImage()
 	 */
 	public void saveNetImage() {
+		saveImage(file -> {
+			Rectangle r = calculateNetRectangle();
+			Component comp = screen.getGraphPane().getGraphViewport();
+			
+			// the canvas dot grid is for editing only: leave it out of the image, without
+			// touching the canvas's own grid setting (it may follow the View menu)
+			screen.getGraphPane().setGridSuppressed(true);
+			final boolean[] imageSaved = new boolean[1];
+			try {
+				// the image shows the network at its real size, whatever the zoom (#59)
+				screen.getGraphPane().runAtActualSize(
+						() -> imageSaved[0] = saveComponentAsImage(comp, r.width, r.height, file));
+			} finally {
+				screen.getGraphPane().setGridSuppressed(false);
+			}
+			return imageSaved[0];
+		});
+	}
+
+	/**
+	 * Asks for a file and saves a picture of the network in it, for a view that paints the network in its own way (#2989).
+	 *
+	 * @param picture paints it, and has the size of the picture. It doesn't have to be on the screen
+	 */
+	public void saveNetImage(JComponent picture) {
+		saveImage(file -> saveComponentAsImage(picture, picture.getWidth(), picture.getHeight(), file));
+	}
+
+	/** Asks for a file, and says so when the picture is saved. @param save saves the picture, and says whether it did */
+	private void saveImage(java.util.function.Predicate<File> save) {
 		String images[] = { "PNG", "JPG", "GIF", "BMP" };
 		JFileChooser chooser = new JFileChooser(FileHistoryController
 				.getInstance().getCurrentDirectory());
@@ -488,23 +518,9 @@ public class NetworkController implements KeyListener, INetworkMediator {
 
 		int opcao = chooser.showSaveDialog(screen);
 		if (opcao == JFileChooser.APPROVE_OPTION) {
-			Rectangle r = calculateNetRectangle();
-			Component comp = screen.getGraphPane().getGraphViewport();
 			File file = new File(chooser.getSelectedFile().getPath());
 			
-			// the canvas dot grid is for editing only: leave it out of the image, without
-			// touching the canvas's own grid setting (it may follow the View menu)
-			screen.getGraphPane().setGridSuppressed(true);
-			final boolean[] imageSaved = new boolean[1];
-			try {
-				// the image shows the network at its real size, whatever the zoom (#59)
-				screen.getGraphPane().runAtActualSize(
-						() -> imageSaved[0] = saveComponentAsImage(comp, r.width, r.height, file));
-			} finally {
-				screen.getGraphPane().setGridSuppressed(false);
-			}
-			
-			if(imageSaved[0]){
+			if(save.test(file)){
 				FileHistoryController.getInstance().setCurrentDirectory(
 						chooser.getCurrentDirectory());
 
@@ -649,33 +665,23 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * @see unbbayes.controller.INetworkMediator#saveTableImage()
 	 */
 	public void saveTableImage() {
-		String images[] = { "PNG", "JPG", "GIF", "BMP" };
-		JFileChooser chooser = new JFileChooser(FileHistoryController
-				.getInstance().getCurrentDirectory());
-		chooser.setMultiSelectionEnabled(false);
-
-		chooser.setFileView(new FileIcon(screen));
-		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
-		chooser.addChoosableFileFilter(fileFilter);
-		// make sure this is selected by default
-		chooser.setFileFilter(fileFilter);	
-
-		int opcao = chooser.showSaveDialog(screen);
-		if (opcao == JFileChooser.APPROVE_OPTION) {
+		saveImage(file -> {
 			// TODO MAKE IT SHOW THE HEADER ALSO
 			Component comp = screen.getTable().getTable();
-			File file = new File(chooser.getSelectedFile().getPath());
-			
-			boolean imageSaved = saveComponentAsImage(comp, comp.getWidth(), comp.getHeight(), file);
-			
-			if(imageSaved){
-				FileHistoryController.getInstance().setCurrentDirectory(
-						chooser.getCurrentDirectory());
+			return saveComponentAsImage(comp, comp.getWidth(), comp.getHeight(), file);
+		});
+	}
 
-				JOptionPane.showMessageDialog(screen,
-						resource.getString("saveSucess"));
-			}
-		}
+	/**
+	 * Asks for a file and saves a picture of a node's table in it, also when the window doesn't show the table (#2989).
+	 *
+	 * @param node a node with a table
+	 */
+	public void saveTableImage(Node node) {
+		JTable table = makeTable(node).getTable();
+		table.setSize(table.getPreferredSize());
+		table.doLayout();
+		saveImage(file -> saveComponentAsImage(table, table.getWidth(), table.getHeight(), file));
 	}
 
 	/**
