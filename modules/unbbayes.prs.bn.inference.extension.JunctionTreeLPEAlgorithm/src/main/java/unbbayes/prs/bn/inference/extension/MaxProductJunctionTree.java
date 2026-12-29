@@ -3,6 +3,7 @@ package unbbayes.prs.bn.inference.extension;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -216,6 +217,10 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 			IInferenceAlgorithm algorithm) {
 		// TODO return more than 1 MPE
 		Debug.println("Current version returns only 1 MPE");
+		if (hasNodesToSumOut()) {
+			// the explanation of the other nodes only: the cliques take maxima and sums in an order that is wrong (#3105)
+			return Collections.singletonList(exactMap(null).explanation());
+		}
 		Map<INode, Integer> stateMap = new HashMap<INode, Integer>();
 		for (Clique clique : getCliquesFromRoot()) {
 			PotentialTable table = clique.getProbabilityFunction();
@@ -466,6 +471,9 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	 */
 	public double calculateMPEJointProb() {
 		Map<INode, Integer> explanation = calculateExplanation(null, null).get(0);
+		if (hasNodesToSumOut()) {
+			return probabilityOfSome(explanation);
+		}
 		double product = 1;
 		// multiply 1 clique and divide with 1 separator iteratively
 		// to avoid underflow/overflow of long products.
@@ -483,6 +491,44 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 			}
 		}
 		return product;
+	}
+
+	/** @return true if the explanation is of some of the nodes only, so the others are summed out */
+	boolean hasNodesToSumOut() {
+		if (getClass() != MaxProductJunctionTree.class) {
+			return false; // the other trees have no nodes to ignore
+		}
+		for (Clique clique : getCliques()) {
+			PotentialTable table = clique.getProbabilityFunction();
+			for (int i = 0; i < table.getVariablesSize(); i++) {
+				if (getNodesToIgnore().contains(table.getVariableAt(i))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @param findings : see {@link ExactMap}; null for the tables with the findings in them */
+	ExactMap exactMap(Map<INode, Integer> findings) {
+		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), findings);
+	}
+
+	/**
+	 * @return the probability of the states of the explanation and of the findings on the other nodes; as for all nodes,
+	 *         likelihood is left out
+	 */
+	private double probabilityOfSome(Map<INode, Integer> explanation) {
+		Map<INode, Integer> known = new HashMap<INode, Integer>(explanation);
+		for (Clique clique : getCliques()) {
+			for (Node node : clique.getNodesList()) {
+				TreeVariable variable = node instanceof TreeVariable ? (TreeVariable) node : null;
+				if (!known.containsKey(node) && variable != null && variable.hasEvidence() && !variable.hasLikelihood()) {
+					known.put(node, variable.getEvidence()); // a finding on a node that is summed out
+				}
+			}
+		}
+		return exactMap(known).probability(known);
 	}
 
 	/** @return the value, before the findings, of the cell with these states */

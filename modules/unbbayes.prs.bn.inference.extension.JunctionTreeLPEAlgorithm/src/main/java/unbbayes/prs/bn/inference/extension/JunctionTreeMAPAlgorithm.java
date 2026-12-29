@@ -195,6 +195,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 * @param graph
 	 */
 	protected void updateMarginals(Graph graph) {
+		if (getJunctionTree() instanceof MaxProductJunctionTree && ((MaxProductJunctionTree) getJunctionTree()).hasNodesToSumOut()) {
+			updateMarginalsOfSome(graph);
+			return;
+		}
 		for (Node node : graph.getNodes()) {
 			/* Check if the node represents a numeric attribute */
 			if (node.getStatesSize() == 0) {
@@ -208,6 +212,29 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		}
 	}
 	
+	/**
+	 * Maximum a posteriori over some nodes (#3105). A selected node gets, for each state, how probable the best combination
+	 * of the selected nodes with that state is; a node that is summed out gets its ordinary probabilities.
+	 */
+	private void updateMarginalsOfSome(Graph graph) {
+		ExactMap map = ((MaxProductJunctionTree) getJunctionTree()).exactMap(null);
+		for (Node node : graph.getNodes()) {
+			if (node.getStatesSize() == 0 || !(node instanceof TreeVariable)) {
+				continue;
+			}
+			double[] values = map.of(node);
+			double sum = 0;
+			for (double value : values) {
+				sum += value;
+			}
+			TreeVariable variable = (TreeVariable) node;
+			variable.initMarginalList();
+			for (int s = 0; s < values.length; s++) {
+				variable.setMarginalAt(s, sum > 0 ? (float) (values[s] / sum) : 0);
+			}
+		}
+	}
+
 	/**
 	 * Updates the marginal of a node.
 	 * This method customizes {@link TreeVariable#marginal()}, which is not visible.
@@ -320,6 +347,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 					} else {
 						evidenceMap.put(nodeWithMarginal.getName(), nodeWithMarginal.getEvidence());
 					}
+				}
+				
+				if (getNodesToIgnore().contains(node)) {
+					continue; // it isn't part of the explanation: no state is marked, and none is entered (#3105)
 				}
 				
 				// these vars store the probability of the most probable state of this node 
