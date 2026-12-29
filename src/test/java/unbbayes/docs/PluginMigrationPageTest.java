@@ -168,7 +168,7 @@ public class PluginMigrationPageTest {
 		} catch (IllegalArgumentException expected) {
 			// as the page says
 		}
-		table.removeVariable(stranger, false);
+		assertEquals("the page says to ask this first", -1, table.getVariableIndex((Node) stranger));
 
 		ProbabilisticNode child = new ProbabilisticNode();
 		child.setName("y");
