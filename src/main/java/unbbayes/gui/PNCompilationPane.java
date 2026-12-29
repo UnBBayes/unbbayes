@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentAdapter;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import javax.swing.Box;
@@ -402,6 +404,18 @@ public class PNCompilationPane extends JPanel {
     		if (views.getSelectedIndex() == 0) {
     			views.setSelectedIndex(1); // this row is only with the compiled network
     			editMode.doClick(0);
+    		}
+    	});
+    	// an MSBN window hides the button for edit mode, because a section leaves with the MSBN's own: so does this choice
+    	editMode.addComponentListener(new ComponentAdapter() {
+    		@Override
+    		public void componentHidden(ComponentEvent e) {
+    			views.setVisible(false);
+    		}
+
+    		@Override
+    		public void componentShown(ComponentEvent e) {
+    			views.setVisible(true);
     		}
     	});
     	jtbCompilation.remove(editMode);

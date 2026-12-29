@@ -626,6 +626,24 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "explanationLine").isShowing()));
 	}
 
+	/** What <i>MSBNController</i> does with a section, which leaves the compiled network only with the MSBN's own button. */
+	@Test
+	public void noModelChoiceWhereTheButtonForEditModeIsHidden() throws Throwable {
+		open(load(ASIA));
+		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new Explaining(false)));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(window, "todayBeliefs").isShowing()));
+		EdtTestSupport.runOnEdt(() -> window.getNetWindowCompilation().getEditMode().setVisible(false));
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(find(window, "todayBeliefs").isShowing());
+			assertFalse(find(window, "todayToModel").isShowing());
+			window.getNetWindowCompilation().getEditMode().setVisible(true);
+		});
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(window, "todayToModel").isShowing()));
+	}
+
 	/** After a switch of algorithm the evidence is entered again: a sampler draws all its samples for that, so not on the event thread. */
 	@Test
 	public void aSwitchEntersTheEvidenceInTheBackground() throws Throwable {
