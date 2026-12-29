@@ -117,6 +117,11 @@ public class CPTMutualInformationAlgorithm
 		return getWrappedObject().getMediator();
 	}
 
+	@Override
+	public void returnToEditing() {
+		getWrappedObject().returnToEditing();
+	}
+
 	/**
 	 * This method will use
 	 * {@link #getApproximateLocalJointProbability(INode, INode)} to obtain the
@@ -126,11 +131,6 @@ public class CPTMutualInformationAlgorithm
 	 * @see #getApproximateLocalJointProbability(INode, INode)
 	 * @see PotentialTable#getMutualInformation(int, int)
 	 */
-	@Override
-	public void returnToEditing() {
-		getWrappedObject().returnToEditing();
-	}
-
 	@Override
 	public double getMutualInformation(INode x, INode y) {
 
