@@ -96,6 +96,9 @@ class AccountDeletion {
 		/** The person chosen is no editor of the network any more, or it is not the account's network. */
 		static final String NOT_AN_EDITOR = "not_an_editor";
 
+		/** A network that somebody can edit has no choice: it is never deleted without one. */
+		static final String NO_CHOICE = "choice_missing";
+
 		/** The person chosen has as many networks as an account may keep. */
 		static final String FULL = "recipient_full";
 
@@ -176,16 +179,18 @@ class AccountDeletion {
 	 * stay.
 	 *
 	 * @param handOver who takes a network over, by the network's id (#3825)
+	 * @param delete   the ids of the networks that somebody can edit and that are to be deleted all the same
 	 * @return false if there is no such account, or it is deleted already
-	 * @throws Refused if one of them can't be handed over
+	 * @throws Refused if one of them can't be handed over, or one that somebody can edit is in neither
 	 */
-	boolean delete(UUID user, Instant now, Map<String, UUID> handOver) {
+	boolean delete(UUID user, Instant now, Map<String, UUID> handOver, Set<String> delete) {
 		List<String> gone = transaction.execute(status -> {
 			// this row first, as linking a provider does: a link that waits for it then finds the account deleted
 			if (jdbc.update("UPDATE users SET deleted_at = ?, display_name = '', gallery_maintainer = FALSE"
 					+ " WHERE id = ? AND deleted_at IS NULL", Timestamp.from(now), user) == 0) {
 				return null;
 			}
+			requireChoices(user, handOver.keySet(), delete);
 			// before clear(), which takes the account's links and deletes the networks it still owns
 			handOver.forEach((network, to) -> give(user, network, to));
 			return clear(now, " AND id = ?", user);
@@ -195,6 +200,19 @@ class AccountDeletion {
 		}
 		closeEditors(gone);
 		return true;
+	}
+
+	/**
+	 * A network that somebody can edit needs a choice, so that none of them is deleted because a page didn't ask: one from
+	 * before 1.4.0, or one that was open when somebody got the role. The role counts, also while only the owner edits.
+	 */
+	private void requireChoices(UUID owner, Set<String> handedOver, Set<String> delete) {
+		jdbc.queryForList("SELECT n.id FROM network n WHERE n.owner_user_id = ? AND n.deleted_at IS NULL AND EXISTS "
+				+ "(SELECT 1 FROM network_members m JOIN users u ON u.id = m.user_id WHERE m.network_id = n.id"
+				+ " AND m.role = 'editor' AND u.deleted_at IS NULL)", String.class, owner).stream()
+				.filter(id -> !handedOver.contains(id) && !delete.contains(id)).findFirst().ifPresent(id -> {
+					throw new Refused(Refused.NO_CHOICE, id);
+				});
 	}
 
 	/**

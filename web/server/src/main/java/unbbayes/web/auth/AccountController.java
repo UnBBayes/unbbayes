@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -217,15 +218,17 @@ class AccountController {
 	/**
 	 * The body of {@code DELETE /api/account}, which may be left out.
 	 *
-	 * @param handOver who takes a shared network over, by the network's id (#3825); the others are deleted
+	 * @param handOver who takes a shared network over, by the network's id (#3825)
+	 * @param delete   the ids of the shared networks to delete for everybody: each network that somebody can edit is in one
+	 *                 of the two, and the others are deleted without being named
 	 */
-	record Deletion(Map<String, UUID> handOver) {
+	record Deletion(Map<String, UUID> handOver, Set<String> delete) {
 	}
 
 	/**
 	 * Deletes the account. It does not ask whether this server lets networks be deleted ({@code unbbayes.web.allow-delete}):
 	 * that protects networks from people they don't belong to, and this account is the caller's own. If a network can't be
-	 * handed over as asked, the answer is 409 and nothing is deleted.
+	 * handed over as asked, or one that somebody can edit has no choice, the answer is 409 and nothing is deleted.
 	 */
 	@DeleteMapping("/api/account")
 	ResponseEntity<Object> delete(HttpServletRequest request, @RequestBody(required = false) Deletion body) {
@@ -238,12 +241,14 @@ class AccountController {
 		}
 		UUID user = session.get().userId();
 		Map<String, UUID> handOver = body == null || body.handOver() == null ? Map.of() : body.handOver();
+		Set<String> delete = body == null || body.delete() == null ? Set.of() : body.delete();
 		try {
-			if (!deletion.delete(user, Instant.now(), handOver)) {
+			if (!deletion.delete(user, Instant.now(), handOver, delete)) {
 				return signedOut(); // another tab was faster
 			}
 		} catch (AccountDeletion.Refused refused) {
-			return answer(HttpStatus.CONFLICT, new ApiError(refused.code(), "network " + refused.network() + " can't be handed over",
+			return answer(HttpStatus.CONFLICT, new ApiError(refused.code(),
+					"network " + refused.network() + " can't be handed over or deleted as asked",
 					"Load the page again and choose again."));
 		}
 		sessions.accountDeleted(request, user);

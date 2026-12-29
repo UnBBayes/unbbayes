@@ -231,7 +231,8 @@ class AccountDeletionTest {
 		TestBrowser script = new TestBrowser();
 		script.headers.put("Authorization", "Bearer " + pat);
 		assertEquals(200, status(script, "GET", "/api/v1/networks/" + live));
-		deleteAccount(ana);
+		assertEquals(204, ana.script("DELETE", "/api/account", new JSONObject().put("delete", List.of(live)).toString())
+				.statusCode());
 
 		assertEquals(401, status(script, "GET", "/api/v1/networks/" + live));
 		List<String> ids = List.of(live, deletedBefore);
@@ -468,6 +469,26 @@ class AccountDeletionTest {
 		assertEquals(user, ownerOf(first));
 		assertEquals(1, rows("identities", "user_id", user));
 		assertTrue(owner.account().getBoolean("signedIn"));
+	}
+
+	@Test
+	void aNetworkThatSomebodyCanEditIsNeverDeletedWithoutAChoice() throws Exception {
+		Person ana = person("Ana");
+		TestBrowser owner = signIn(ana);
+		String id = create(owner);
+		join(owner, person("Ben"), id, "editor");
+		UUID user = userOf(ana);
+		assertEquals(200, owner.script("PUT", "/api/networks/" + id + "/editing", "{\"onlyOwner\":true}").statusCode());
+
+		// no body at all, as from a page before 1.4.0, and one that says nothing about it
+		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", null)));
+		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", "{\"handOver\":{}}")));
+		assertEquals(user, ownerOf(id));
+		assertTrue(owner.account().getBoolean("signedIn"));
+
+		assertEquals(204, owner.script("DELETE", "/api/account", new JSONObject().put("delete", List.of(id)).toString())
+				.statusCode());
+		assertCleared(user);
 	}
 
 	@Test
