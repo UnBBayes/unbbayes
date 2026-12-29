@@ -24,8 +24,9 @@ final class NodeStep extends AbstractUndoableEdit {
 		 * @param undone       whether the step was taken back; else it was done again
 		 * @param tableChanged whether the open table shows another text now; else what is typed there stays
 		 * @param typed        the text to show in the table that isn't in the model, or null; only if the table changed
+		 * @return false if that text couldn't be shown, because the user stayed with the text of another table
 		 */
-		void restored(NodeStep step, boolean undone, boolean tableChanged, String typed);
+		boolean restored(NodeStep step, boolean undone, boolean tableChanged, String typed);
 	}
 
 	private final transient ResidentNode node;
@@ -34,6 +35,8 @@ final class NodeStep extends AbstractUndoableEdit {
 	private final boolean replacesTable;
 	private final transient Host host;
 	private String typedBefore, typedAfter;
+	/** Whether the text of the last Undo or Redo wasn't shown, so that the step is the only one that has it. */
+	private boolean waits;
 
 	/**
 	 * @param name        what the change is called in the menu
@@ -68,16 +71,21 @@ final class NodeStep extends AbstractUndoableEdit {
 	@Override
 	public void undo() {
 		super.undo();
-		typedAfter = host.typedIn(node); // typed since then: Redo shows it again
+		typedAfter = typedNow(typedAfter); // typed since then: Redo shows it again
 		before.restore();
-		host.restored(this, true, replacesTable, typedBefore);
+		waits = !host.restored(this, true, replacesTable, typedBefore);
+	}
+
+	private String typedNow(String shownLast) {
+		String typed = host.typedIn(node);
+		return typed == null && waits ? shownLast : typed;
 	}
 
 	@Override
 	public void redo() {
 		super.redo();
-		typedBefore = host.typedIn(node);
+		typedBefore = typedNow(typedBefore);
 		after.restore();
-		host.restored(this, false, replacesTable, typedAfter);
+		waits = !host.restored(this, false, replacesTable, typedAfter);
 	}
 }

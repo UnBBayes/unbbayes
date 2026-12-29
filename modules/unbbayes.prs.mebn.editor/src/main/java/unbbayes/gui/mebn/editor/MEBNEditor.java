@@ -1609,12 +1609,13 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
-		public void restored(NodeStep step, boolean undone, boolean tableChanged, String typed) {
+		public boolean restored(NodeStep step, boolean undone, boolean tableChanged, String typed) {
 			ResidentNode node = step.getNode();
 			if (node.getMFrag() != controller.getCurrentMFrag()) {
 				canvas.quietly(() -> open(node)); // else nobody would see what changed
 			}
-			if (tableChanged && (typed == null ? dock.getTable() != null && dock.getTable().getNode() == node : dock.open(node))) {
+			boolean open = tableChanged && (typed == null ? dock.getTable() != null && dock.getTable().getNode() == node : dock.open(node));
+			if (open) {
 				dock.getTable().showAnother(typed);
 			}
 			controller.editedByStep();
@@ -1623,6 +1624,7 @@ public class MEBNEditor extends JPanel {
 			} else if (step.getSaid() != null) {
 				canvas.offerUndo(step.getSaid());
 			}
+			return open || !tableChanged || typed == null;
 		}
 	};
 	/** What the inspector shows about the selected node, MFrag or model; null when it shows something else. */
@@ -1633,7 +1635,7 @@ public class MEBNEditor extends JPanel {
 	/** The title above the pages: the page's own, or the element's kind. */
 	private void nameParts(String title) {
 		Part part = Part.of(parts.getElement());
-		inspector.setTitle(part == Part.MODEL ? null : new PartIcon(part), title == null ? words.get(part.key) : title);
+		inspector.setTitle(part == Part.MODEL ? null : PartIcon.of(parts.getElement()), title == null ? words.get(part.key) : title);
 	}
 
 	/** Opens the colours of the selected nodes in the inspector, also in a narrow window. */
@@ -1666,6 +1668,7 @@ public class MEBNEditor extends JPanel {
 		}
 		if (parts != null && parts.getElement() == selection && shownContent == parts) {
 			parts.refresh(); // what the user is typing stays
+			nameParts(parts.getTitle()); // a number has another sign
 			pauseContent();
 			return;
 		}
