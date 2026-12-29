@@ -7,6 +7,11 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 ## 0.5.0 (unreleased)
 
 - **MEBN Learning needs UnBBayes 4.53.0 or later (but not 5.0) and the MEBN plug-in 1.26.0 or later** (#3398); it was 4.50.0 and 1.25.0. The Java part brings both, so the command line needs nothing new. **An answer can differ from 0.4.0's when nobody knows a link** (#4173): MEBN now averages over all rows that the link could lead to. When MEBN had to leave some of them out, `query` says so.
+- **In the model that `learn-data` saves, a column of numbers is a number** (#3398). Enter 149 seats in UnBBayes, and it finds the group. A second node has the groups, for when you know only that. All
+  answers are those of the model with groups. A column with empty cells keeps its groups as states, and the export report says so. See [columns of numbers](docs/export-mtheory.md#columns-of-numbers).
+  - **`check-data`** writes where each group begins (`edges`), whether the numbers are `whole`, and the `smallest` and the `largest`. They stay in the data folder. The model has the limits rounded, so no exact number of your tables is in `learned/`.
+  - **`query`** takes numbers in the findings file (`numbers`), and answers with the groups.
+  - **`export --data`** does the same with a data folder of `check-data`. To export a model that was learned with 0.4.0, check the data again first.
 - **A missing link means that nobody knows it, everywhere** (#4178). In a findings file or a population, leave a link out only if you don't know it. Every entity that it could be then counts, each as much as it explains the other findings.
   - **`e2e` and `ask-both`** gave a wrong answer of the original model, with no message, when the population left out a link. Ask again if you saved any. In the example of Vehicle Identification without the objects' places, one probability was 0.1000 and is now 0.0420, the right one.
   - **An exported model** has the condition of an *any* once again (#4050). A file from 0.4.0 gives the same answers. The message of `query` now says what happens.

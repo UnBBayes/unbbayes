@@ -11268,6 +11268,13 @@
         15.166666666666666,
         30.083333333333332
        ],
+       "whole": false,
+       "edges": [
+        15.1667,
+        30.0834
+       ],
+       "smallest": 0.25,
+       "largest": 45.0,
        "can_depend_on": [
         "Plane.Maker",
         "Plane.Size",
@@ -11790,6 +11797,13 @@
         15.166666666666666,
         30.083333333333332
        ],
+       "whole": false,
+       "edges": [
+        15.1667,
+        30.0834
+       ],
+       "smallest": 0.25,
+       "largest": 45.0,
        "can_depend_on": [
         "Plane.Size",
         "Flight.From",
@@ -13012,6 +13026,13 @@
         15.166666666666666,
         30.083333333333332
        ],
+       "whole": false,
+       "edges": [
+        15.1667,
+        30.0834
+       ],
+       "smallest": 0.25,
+       "largest": 45.0,
        "can_depend_on": [
         "Plane.Maker",
         "Plane.Size",
@@ -13701,6 +13722,13 @@
         15.166666666666666,
         30.083333333333332
        ],
+       "whole": false,
+       "edges": [
+        15.1667,
+        30.0834
+       ],
+       "smallest": 0.25,
+       "largest": 45.0,
        "can_depend_on": [
         "Plane.Maker",
         "Plane.Size",
@@ -14206,6 +14234,13 @@
         3.0,
         4.0
        ],
+       "whole": true,
+       "edges": [
+        4.0,
+        5.0
+       ],
+       "smallest": 2.0,
+       "largest": 5.0,
        "can_depend_on": [
         "Plane.Maker",
         "Plane.Size",
@@ -14249,6 +14284,13 @@
         15.166666666666666,
         30.083333333333332
        ],
+       "whole": false,
+       "edges": [
+        15.1667,
+        30.0834
+       ],
+       "smallest": 0.25,
+       "largest": 45.0,
        "can_depend_on": [
         "Plane.Maker",
         "Plane.Size",
@@ -14796,6 +14838,13 @@
         15.166666666666666,
         30.083333333333332
        ],
+       "whole": false,
+       "edges": [
+        15.1667,
+        30.0834
+       ],
+       "smallest": 0.25,
+       "largest": 45.0,
        "can_depend_on": [
         "Plane.Maker",
         "Plane.Size",
@@ -15450,6 +15499,13 @@
         15.166666666666666,
         30.083333333333332
        ],
+       "whole": false,
+       "edges": [
+        15.1667,
+        30.0834
+       ],
+       "smallest": 0.25,
+       "largest": 45.0,
        "can_depend_on": [
         "Plane.Maker",
         "Plane.Size",
@@ -17917,6 +17973,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind",
         "Staff.People",
@@ -18625,6 +18688,13 @@
         9.666666666666666,
         13.333333333333332
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind",
         "Staff.People",
@@ -19849,6 +19919,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Airport",
         "Weather.Wind",
@@ -21743,6 +21820,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind",
         "Staff.People",
@@ -22879,6 +22963,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind",
         "Flight.Late"
@@ -24483,6 +24574,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind"
        ],
@@ -25452,6 +25550,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind"
        ],
@@ -25955,6 +26060,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind"
        ],
@@ -26044,6 +26156,13 @@
         9.666666666666666,
         13.333333333333332
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Staff.People"
        ],
@@ -27180,6 +27299,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Weather.Wind",
         "Staff.People",
@@ -28526,6 +28652,13 @@
         9.666666666666664,
         13.333333333333329
        ],
+       "whole": true,
+       "edges": [
+        10.0,
+        14.0
+       ],
+       "smallest": 6.0,
+       "largest": 17.0,
        "can_depend_on": [
         "Flight.Late",
         "Staff.People",

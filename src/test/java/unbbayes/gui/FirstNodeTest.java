@@ -96,7 +96,7 @@ public class FirstNodeTest {
 	}
 
 	private static ProbabilisticNetwork empty() {
-		return new ProbabilisticNetwork("New");
+		return new ProbabilisticNetwork(Locale.getDefault().getLanguage().equals("pt") ? "Nova rede" : "New network");
 	}
 
 	private JComponent card() {
@@ -158,8 +158,8 @@ public class FirstNodeTest {
 			assertTrue(window.getNetWindowEdition().getBtnCompile().isEnabled());
 			assertEquals(1, network.getNodeCount());
 			ProbabilisticNode node = (ProbabilisticNode) network.getNodeAt(0);
-			assertEquals("where the card was clicked", at[0] + "," + at[1],
-					(int) node.getPosition().getX() + "," + (int) node.getPosition().getY());
+			assertEquals("its middle is where the card was clicked", at[0] + "," + at[1],
+					(int) node.getPosition().getX() + node.getWidth() / 2 + "," + ((int) node.getPosition().getY() + node.getHeight() / 2));
 			assertEquals(isPortuguese() ? "No_1 N\u00f3 1 sim n\u00e3o" : "Node_1 Node 1 yes no",
 					node.getName() + " " + node.getDescription() + " " + node.getStateAt(0) + " " + node.getStateAt(1));
 			PotentialTable table = (PotentialTable) node.getProbabilityFunction();
@@ -255,7 +255,8 @@ public class FirstNodeTest {
 		EdtTestSupport.runOnEdt(() -> {
 			unbbayes.controller.NetworkController controller = window.getController();
 			String[][] cases = {{"Rain?", "Rain"}, {"Rain!", "Rain_2"}, {" Will it rain today? ", "Will_it_rain_today"},
-					{"Est\u00e1 chovendo?", "Esta_chovendo"}};
+					{"Est\u00e1 chovendo?", "Esta_chovendo"},
+					{"Stra\u00dfe?", "Strasse"}, {"\u0141\u00f3d\u017a, \u00d8l", "Lodz_Ol"}};
 			for (String[] each : cases) {
 				Node node = controller.insertChanceNode(50, 50);
 				assertTrue(controller.nameNewNode(node, each[0]));

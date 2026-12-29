@@ -310,6 +310,8 @@ public final class RoundTrip {
 	private static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
 			boolean alwaysCheck, String resident, String... arguments) throws Exception {
 		resident = Identifiers.of(resident); // the learner's name or the MTheory's (#2700)
+		ResidentNode learned = NumberNodes.learned(mebn, resident);
+		resident = learned == null ? resident : learned.getName(); // a column of numbers is asked for its group (#3398)
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
@@ -319,12 +321,22 @@ public final class RoundTrip {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = pruneProbe != null ? new LaskeySSBNGenerator(parameters) {
 			@Override
+			public boolean isAnsweringNumbers() {
+				return true; // its tables are the engine's own
+			}
+
+			@Override
 			protected void pruneStruture(SSBN ssbn) {
 				unbbayes.prs.mebn.ssbn.pruner.impl.BarrenNodePruner.newInstance().prune(ssbn);
 				pruneProbe.accept(ssbn);
 				throw new ProbeDone();
 			}
 		} : sizesOnly ? new LaskeySSBNGenerator(parameters) {
+			@Override
+			public boolean isAnsweringNumbers() {
+				return true; // its tables are the engine's own
+			}
+
 			@Override
 			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
 				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
