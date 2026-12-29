@@ -190,6 +190,7 @@ From left to right:
 - Below 600 px the minimap is hidden while a panel is open, and the buttons that close a panel are 40 px in size.
 - The focus goes to the button that closes the panel after a choice in the list or with ⌘K, and stays on the canvas after a choice there. `Close` leads back to the node in the list
   or to its card, and closing one of the other two panels leads to its button in the tool rail.
+- A panel that starts to wait doesn't keep the focus: if it was in there, it goes to the button that closes the panel in sight, also when the window gets narrower.
 
 The home page lists the networks on the server, the examples, and recent files:
 

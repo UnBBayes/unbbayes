@@ -217,6 +217,49 @@ test('after a choice on the canvas or with Search, closing the panel leads to th
   await expect(card).toBeFocused();
 });
 
+test('the focus goes along when Search brings the evidence panel to the place of the one it was in', async ({ page }) => {
+  await open(page, TABLET);
+  await choose(page, 'S');
+  const hide = evidence(page).getByRole('button', { name: 'Hide the evidence panel' });
+  await inspector(page).getByLabel('Description').focus();
+  await command(page, 'evidence panel', /^Show the evidence panel/);
+  await alone(page, evidence(page));
+  await expect(hide).toBeFocused();
+
+  await rail(page, 'Show the analysis panel').click();
+  await analysis(page).getByRole('tab').first().focus();
+  await command(page, 'evidence panel', /^Show the evidence panel/);
+  await alone(page, evidence(page));
+  await expect(hide).toBeFocused();
+});
+
+test('the focus goes along when the window gets narrower and the panel it is in has to wait', async ({ page }) => {
+  await open(page, { width: 1280, height: 812 });
+  await choose(page, 'S');
+  await evidence(page).getByLabel('Filter nodes').focus();
+  await page.setViewportSize(TABLET);
+  await expect(evidence(page)).toBeHidden();
+  await expect(close(page)).toBeFocused();
+
+  await page.keyboard.press('ControlOrMeta+l');
+  await expect(evidence(page).getByLabel('Filter nodes'), 'Ctrl+L leads to the filter, as ever').toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 812 });
+  await expect(inspector(page)).toBeVisible(); // what is still hidden takes no focus
+  await inspector(page).getByLabel('Description').focus();
+  await expect(inspector(page).getByLabel('Description')).toBeFocused();
+  await page.setViewportSize(PHONE);
+  await expect(inspector(page)).toBeHidden();
+  await expect(evidence(page).getByRole('button', { name: 'Hide the evidence panel' })).toBeFocused();
+
+  // a focus that no panel had stays where it is
+  await page.setViewportSize({ width: 1280, height: 812 });
+  await expect(inspector(page)).toBeVisible();
+  await rail(page, 'Show the analysis panel').focus();
+  await page.setViewportSize(TABLET);
+  await expect(inspector(page)).toBeHidden();
+  await expect(rail(page, 'Show the analysis panel')).toBeFocused();
+});
+
 test('a node chosen in the list is in the middle of the room that its panel leaves', async ({ page }) => {
   await open(page, PHONE);
   await rail(page, 'Show the evidence panel').click();

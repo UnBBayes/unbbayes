@@ -385,6 +385,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       setFocusNext({ to, ifLost });
     }
   }, [narrow]);
+  // A panel that starts to wait can't keep the focus, for example when the window gets narrower: it goes to the panel that took its
+  // place. A layout effect, as the browser drops the focus of a hidden element a moment later. A command of the search has it still
+  // to give back, so those that change the panels say it themselves.
+  useLayoutEffect(() => {
+    if (document.activeElement?.closest('[data-waiting]')) {
+      focusOn([PANEL_CLOSE]);
+    }
+  }, [narrow, leftShown, rightShown, focusOn]);
 
   /** Opens the evidence panel, or closes it if it is in sight. Bringing one back that waits isn't a choice to remember. */
   const toggleLeftPanel = useCallback(() => {
@@ -1305,7 +1313,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     add('separation', messages.separationTab, () => openAnalysis('separation'));
     add('check', messages.checkRun, () => openAnalysis('check'));
     add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, doc.nodes.some((n) => n.type === 'chance'));
-    add('left-panel', leftShown ? messages.hideLeftPanel : messages.showLeftPanel, toggleLeftPanel);
+    add('left-panel', leftShown ? messages.hideLeftPanel : messages.showLeftPanel, () => {
+      toggleLeftPanel();
+      if (!leftShown) {
+        focusOn([PANEL_CLOSE], true); // as in openAnalysis
+      }
+    });
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
     add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
@@ -1335,7 +1348,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status]);
+  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status]);
 
   const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
     : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
