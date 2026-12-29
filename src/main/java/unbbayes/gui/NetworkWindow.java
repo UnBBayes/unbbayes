@@ -627,6 +627,16 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		return pnEditionPane.openTable();
 	}
 
+	/**
+	 * Ends the editing of a cell of the table under the canvas, so that what was typed goes into the table that shows. In today's
+	 * window it does nothing.
+	 */
+	public void endTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().endEditing();
+		}
+	}
+
 	/** If the small window is open and this is a number, the window shows this one. */
 	void followNumber(Node node) {
 		numberWindow.follow(node);

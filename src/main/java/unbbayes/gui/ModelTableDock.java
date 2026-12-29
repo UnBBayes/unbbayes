@@ -108,7 +108,12 @@ class ModelTableDock extends JPanel {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				close();
+				// only Esc takes a typed number back, also in a table whose cell field doesn't have the focus while typing
+				if (e != null && e.getSource() instanceof JTable && ((JTable) e.getSource()).isEditing()) {
+					((JTable) e.getSource()).getCellEditor().cancelCellEditing();
+				} else {
+					close();
+				}
 			}
 		});
 		add(canvas, BorderLayout.CENTER);
@@ -223,6 +228,13 @@ class ModelTableDock extends JPanel {
 		repaint();
 		if (back == null || !back.isShowing() || !back.requestFocusInWindow()) {
 			whenClosed.run();
+		}
+	}
+
+	/** Ends the editing of a cell of the table that is here, as Enter would; what can't be taken is dropped. */
+	void endEditing() {
+		if (content != null) {
+			endEditing(content);
 		}
 	}
 

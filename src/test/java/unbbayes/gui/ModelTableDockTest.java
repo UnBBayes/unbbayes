@@ -33,6 +33,7 @@ import unbbayes.draw.NamesPreference;
 import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -282,6 +283,54 @@ public class ModelTableDockTest {
 			assertFalse(table.isEditing());
 			assertEquals(0.25f, ((ProbabilisticNode) node("D")).getProbabilityFunction().getValue(0), 1e-6f);
 		});
+	}
+
+	@Test
+	public void aNumberThatIsBeingTypedStaysWithItsNode() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		float[] other = new float[1];
+		EdtTestSupport.runOnEdt(() -> {
+			other[0] = tableOf("S").getValue(0);
+			type("0.35");
+			window.getGraphPane().showPanelOf(node("S"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(node("S"), window.getTableOwner());
+			assertEquals("the next node keeps its number", other[0], tableOf("S").getValue(0), 1e-6f);
+			assertEquals(0.35f, tableOf("D").getValue(0), 1e-6f);
+		});
+	}
+
+	@Test
+	public void escTakesATypedNumberBackAndLeavesTheTableOpen() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			float before = tableOf("D").getValue(0);
+			type("0.35");
+			pressEscape(window.getTable().getTable()); // as when the cell's field doesn't have the focus
+			assertFalse(window.getTable().getTable().isEditing());
+			assertTrue(dock().isOpen());
+			assertEquals(before, tableOf("D").getValue(0), 1e-6f);
+		});
+	}
+
+	/** Leaves the first number of the table being typed. */
+	private void type(String text) {
+		JTable table = window.getTable().getTable();
+		table.changeSelection(0, 1, false, false);
+		assertTrue(table.editCellAt(0, 1));
+		((JTextField) table.getEditorComponent()).setText(text);
+	}
+
+	private PotentialTable tableOf(String name) {
+		return ((ProbabilisticNode) node(name)).getProbabilityFunction();
 	}
 
 	@Test

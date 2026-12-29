@@ -200,6 +200,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		if (node == null) {
 			return;
 		}
+		// a number that is still being typed belongs to the table that shows now, so it counts before the next one is made (#2987)
+		screen.endTableEditing();
 		if (node.getType() == Node.CONTINUOUS_NODE_TYPE) {
 			createContinuousDistribution((ContinuousNode) node);
 		} else {
