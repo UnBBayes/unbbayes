@@ -717,6 +717,12 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		this.dirichletDefaultPrior = dirichletDefaultPrior;
 	}
 
+	/**
+	 * Loads the network to train with {@link #getIoDelegator()} and keeps it as {@link #getNet()}.
+	 * <p>
+	 * It trains only if the data was given before, with {@link #setData(InputStream)}. Without data it only loads the
+	 * network, as the Tools menu asks for the network first and for the data file afterwards (issue #4521).
+	 */
 	@Override
 	public Graph load(File input) throws LoadException, IOException {
 
@@ -724,7 +730,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 		this.setNet(graph);
 
-		this.run();
+		if (getData() != null) {
+			this.run();
+		}
 
 		return getNet();
 	}

@@ -18,8 +18,12 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.controller.FileHistoryController;
 import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
@@ -58,6 +62,56 @@ public class LikelihoodParameterLearningModuleTest {
 			module.dispose();
 		}
 	}
+
+	/**
+	 * The way of the Tools menu (#4521): the wizard loads the network through {@code getNetworkIO()}, then the CSV
+	 * file, and trains. Only the two file choosers are left out. The data is the example of the tutorial.
+	 */
+	@Test
+	public void theMenuTrainsTheTutorialsExample() throws Exception {
+		File net = folder.newFile("vehicle.net");
+		Files.write(net.toPath(), TUTORIAL_NET.getBytes(StandardCharsets.UTF_8));
+		final File csv = folder.newFile("vehicle.csv");
+		Files.write(csv.toPath(), "Kind,Fast,Large\ncar,0.9,0.2\ncar,0.7,0.1\ntruck,0.2,0.95\n".getBytes(StandardCharsets.UTF_8));
+		LikelihoodParameterLearningModule module = new LikelihoodParameterLearningModule() {
+			@Override
+			protected File chooseTrainingData(FileHistoryController history) {
+				return csv;
+			}
+		};
+		try {
+			ProbabilisticNetwork trained = (ProbabilisticNetwork) module.runWizard(net);
+			PotentialTable fast = (PotentialTable) ((ProbabilisticNode) trained.getNode("Fast")).getProbabilityFunction();
+			// car, true: (1 + 0.9 + 0.7) / (2 + 2)
+			assertEquals(0.65f, fast.getValue(1), 1e-5f);
+		} finally {
+			module.dispose();
+		}
+	}
+
+	/** A program that gives the data first still gets a trained network from load (#4521). */
+	@Test
+	public void loadTrainsWhenTheDataWasGivenFirst() throws Exception {
+		File net = folder.newFile("vehicle.net");
+		Files.write(net.toPath(), TUTORIAL_NET.getBytes(StandardCharsets.UTF_8));
+		CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) CSVLikelihoodEvidenceParameterLearning
+				.getInstance(null, new ByteArrayInputStream("Kind,Fast,Large\ncar,0.9,0.2\ncar,0.7,0.1\ntruck,0.2,0.95\n"
+						.getBytes(StandardCharsets.UTF_8)));
+		ProbabilisticNetwork trained = (ProbabilisticNetwork) learner.load(net);
+		PotentialTable fast = (PotentialTable) ((ProbabilisticNode) trained.getNode("Fast")).getProbabilityFunction();
+		assertEquals(0.65f, fast.getValue(1), 1e-5f);
+	}
+
+	private static final String TUTORIAL_NET = "net\n{\n}\n"
+			+ "node Kind\n{\n  states = (\"car\" \"truck\");\n}\n"
+			+ "node Fast\n{\n  states = (\"false\" \"true\");\n}\n"
+			+ "node Large\n{\n  states = (\"false\" \"true\");\n}\n"
+			+ "potential (Kind)\n{\n  data = (0.5 0.5);\n}\n"
+			+ "potential (Fast | Kind)\n{\n  data = ((0.5 0.5)(0.5 0.5));\n}\n"
+			+ "potential (Large | Kind)\n{\n  data = ((0.5 0.5)(0.5 0.5));\n}\n";
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	/** After training, the window names the class states without a record and the skipped cells (#4238, #374). */
 	@Test

@@ -390,7 +390,9 @@ Cada registro é um caso próprio. Para um estado da classe com *n* registros, a
 é (1 + a soma dos seus números) / (2 + *n*); aqui, P(Rapido é verdadeiro | Tipo = carro) = (1 + 0,9 + 0,7) / (2 + 2) = 0,65. As
 tabelas que a rede tinha antes não contam.
 
-**Treine de novo as redes treinadas antes da versão 1.18.1.** Até então, os números de todos os registros de uma classe eram
+**O item do menu funciona a partir da versão 1.18.1.** Em todas as versões anteriores, ele parava com um erro logo depois da
+escolha da rede ([#4521](https://github.com/UnBBayes/unbbayes/issues/4521)). **Se você treinou uma rede a partir de um programa
+em Java** com uma versão anterior à 1.18.1, treine-a de novo: os números de todos os registros de uma classe eram
 multiplicados, o que dava tabelas erradas sem nenhum aviso ([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
 
 ## Aprender a partir de um programa ou de um assistente
