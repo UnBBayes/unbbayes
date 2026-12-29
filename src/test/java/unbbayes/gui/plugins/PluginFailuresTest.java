@@ -569,12 +569,12 @@ public class PluginFailuresTest {
 	/** The end of a path says which folder it is. */
 	@Test
 	public void aLongPathLosesItsMiddle() {
-		String path = "/Users/ana/Library/Application Support/UnBBayes/5/plugins";
+		String path = "/Users/you/Library/Application Support/UnBBayes/5/plugins";
 		assertEquals(path, PluginNotice.shorten(path, String::length, path.length()));
-		assertEquals("/Users/ana/\u2026/5/plugins", PluginNotice.shorten(path, String::length, 24));
+		assertEquals("/Users/you/\u2026/5/plugins", PluginNotice.shorten(path, String::length, 24));
 		assertEquals("/\u2026/plugins", PluginNotice.shorten(path, String::length, 10));
 		assertEquals("\u2026/plugins", PluginNotice.shorten(path, String::length, 9));
-		assertEquals("C:\\Users\\\u2026\\5\\plugins", PluginNotice.shorten("C:\\Users\\ana\\AppData\\UnBBayes\\5\\plugins", String::length, 22));
+		assertEquals("C:\\Users\\\u2026\\5\\plugins", PluginNotice.shorten("C:\\Users\\you\\AppData\\UnBBayes\\5\\plugins", String::length, 22));
 	}
 
 	/** Names can be long. The text wraps, so that the question isn't as wide as the screen. */
@@ -614,8 +614,6 @@ public class PluginFailuresTest {
 	@Test
 	public void thePlainPictureFitsItsFrameAfterTheTextGrew() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
-			Object before = javax.swing.UIManager.get("Label.font");
-			Object standard = javax.swing.UIManager.get("defaultFont");
 			try {
 				java.awt.Font large = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 26);
 				javax.swing.UIManager.put("Label.font", large);
@@ -627,8 +625,7 @@ public class PluginFailuresTest {
 				assertTrue("the piece begins " + top + " pixels below the frame", top >= PluginSizes.px(4));
 			} finally {
 				UIScale.setZoomFactor(1);
-				javax.swing.UIManager.put("Label.font", before);
-				javax.swing.UIManager.put("defaultFont", standard);
+				javax.swing.UIManager.put("Label.font", null); // the theme's own font counts again
 			}
 		});
 	}
