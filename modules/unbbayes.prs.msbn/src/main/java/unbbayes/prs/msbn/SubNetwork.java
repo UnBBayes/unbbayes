@@ -245,10 +245,15 @@ public class SubNetwork extends ProbabilisticNetwork {
 		}
 	}
 	
+	/** Gives the other section each arc between two shared nodes that it doesn't have. */
 	private void updateArcsAux(SubNetwork net) {
 		ArrayList<Node> dsepset = SetToolkit.intersection(nodeList, net.nodeList);
-		for (int i = arcosMarkov.size()-1; i>=0; i--) {
-			Edge e = (Edge) arcosMarkov.get(i);
+		// Also the arcs that the user drew: the other section may not have them. Without them the two sections would split what
+		// belongs together, and show different probabilities for the same node (#4406).
+		ArrayList<Edge> arcs = new ArrayList<Edge>(arcosMarkov);
+		arcs.addAll(getEdges());
+		for (int i = arcs.size()-1; i>=0; i--) {
+			Edge e = arcs.get(i);
 			if (dsepset.contains(e.getOriginNode()) 
 				&& dsepset.contains(e.getDestinationNode())) {
 				

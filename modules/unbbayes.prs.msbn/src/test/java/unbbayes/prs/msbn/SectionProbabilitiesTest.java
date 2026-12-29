@@ -1,6 +1,7 @@
 package unbbayes.prs.msbn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.Arrays;
@@ -9,6 +10,7 @@ import java.util.Random;
 
 import org.junit.Test;
 
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.id.DecisionNode;
 
 /**
@@ -79,6 +81,106 @@ public class SectionProbabilitiesTest {
 		for (int seed = 0; seed < 600; seed++) {
 			Random random = new Random(seed);
 			Cut.random(random, 1 + seed % 4, seed % 3).assertRight(random);
+		}
+	}
+
+	/** The same if the user drew an arc between shared nodes in one section only (#4406). */
+	@Test(timeout = 60000)
+	public void randomNetworksWithAnArcInOneSection() throws Exception {
+		for (int seed = 0; seed < 600; seed++) {
+			Random random = new Random(seed);
+			Cut cut = Cut.random(random, 2 + seed % 3, seed % 3);
+			cut.isArcInOneSection = true;
+			cut.assertRight(random);
+		}
+	}
+
+	/** The example of #4406: the first section showed 45 % for N1, and the second one 73 %. */
+	@Test
+	public void anArcInOneSection() throws Exception {
+		Cut cut = cut(new int[][] {{0, 1}, {0, 1, 2}}, new int[][] {NONE, {0}, {0, 1}}, 0, 1, 1);
+		cut.isArcInOneSection = true;
+		cut.tables[0] = new float[] {0.9f, 0.1f};
+		cut.tables[1] = new float[] {0.8f, 0.2f, 0.1f, 0.9f};
+		SingleAgentMSBN msbn = cut.build();
+		msbn.compile();
+		for (int s = 0; s < 2; s++) {
+			assertEquals(0.73, ((TreeVariable) msbn.getNetAt(s).getNode("N1")).getMarginalAt(0), 1e-6);
+		}
+		cut.assertRight(new Random(1));
+	}
+
+	/** Three sections in a circle can't be calculated: N2 was lost between the second and the third, without a message (#4407). */
+	@Test
+	public void sectionsInACircleAreRefused() throws Exception {
+		int[][] parents = {NONE, {0}, {1}, {0, 2}};
+		int[] owner = {0, 0, 1, 2};
+		assertRefused(cut(new int[][] {{0, 1}, {1, 2}, {2, 0, 3}}, parents, owner),
+				"Not compiled: the sections share their nodes in a circle. The node N2 is in the sections section 1 and section 2, but it is missing in between, in: section 0. Add N2 there, or put sections together.",
+				"N\u00e3o compilada: as se\u00e7\u00f5es compartilham os n\u00f3s em c\u00edrculo. O n\u00f3 N2 est\u00e1 nas se\u00e7\u00f5es section 1 e section 2, mas falta no caminho entre elas, em: section 0. Adicione N2 ali ou junte se\u00e7\u00f5es.");
+		// what the message says helps
+		cut(new int[][] {{0, 1, 2}, {1, 2}, {2, 0, 3}}, parents, owner).assertRight(new Random(1));
+	}
+
+	/** The message names every section where the node is missing. */
+	@Test
+	public void aLongerCircle() throws Exception {
+		int[][] parents = {NONE, {0}, {1}, {2}, {0, 3}};
+		int[] owner = {0, 0, 1, 2, 3};
+		assertRefused(cut(new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 0, 4}}, parents, owner),
+				"Not compiled: the sections share their nodes in a circle. The node N3 is in the sections section 2 and section 3, but it is missing in between, in: section 1, section 0. Add N3 there, or put sections together.",
+				null);
+		cut(new int[][] {{0, 1, 3}, {1, 2, 3}, {2, 3}, {3, 0, 4}}, parents, owner).assertRight(new Random(1));
+	}
+
+	/** Any sections: with nodes shared at random, there is a message or every number is right. */
+	@Test(timeout = 60000)
+	public void anySectionsAreRightOrRefused() throws Exception {
+		int right = 0;
+		int refused = 0;
+		for (int seed = 0; seed < 600; seed++) {
+			Random random = new Random(seed);
+			Cut cut = Cut.random(random, 3 + seed % 2, seed % 3);
+			cut.isArcInOneSection = random.nextBoolean();
+			// two sections get a node that they didn't have
+			for (int i = 0; i < 2; i++) {
+				int s = random.nextInt(cut.sections.length);
+				int node = random.nextInt(cut.states.length);
+				if (Arrays.stream(cut.sections[s]).noneMatch(n -> n == node)) {
+					cut.sections[s] = Arrays.copyOf(cut.sections[s], cut.sections[s].length + 1);
+					cut.sections[s][cut.sections[s].length - 1] = node;
+				}
+			}
+			try {
+				cut.build().compile();
+			} catch (Exception e) {
+				assertTrue(seed + ": " + e, e.getMessage() != null && e.getMessage().startsWith("Not compiled: the sections share"));
+				refused++;
+				continue;
+			}
+			cut.assertRight(random);
+			right++;
+		}
+		assertTrue(right + " right, " + refused + " refused", right > 100 && refused > 50);
+	}
+
+	private static void assertRefused(Cut cut, String english, String portuguese) throws Exception {
+		Locale before = Locale.getDefault();
+		try {
+			for (String language : new String[] {"en", "pt"}) {
+				String expected = "en".equals(language) ? english : portuguese;
+				Locale.setDefault(new Locale(language));
+				try {
+					cut.build().compile();
+					fail("it was compiled");
+				} catch (Exception e) {
+					if (expected != null) {
+						assertEquals(expected, e.getMessage());
+					}
+				}
+			}
+		} finally {
+			Locale.setDefault(before);
 		}
 	}
 
