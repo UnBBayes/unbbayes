@@ -323,6 +323,9 @@ class Tables:
     overtaken: dict[int, dict] = field(default_factory=dict, init=False)
     # Whether the most common value of the related rows is offered too, where UnBBayes can hold it (``mode.py``)
     most_common: bool = False
+    # How every column is learned with few cases (``core.PRIORS``): in the rounds, the halves and the saved model alike. The methods that a
+    # gain is measured against don't change with it, so the gains of two runs can be compared
+    prior: str = PRIOR_BDEU1
     _first: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = field(default_factory=dict)
 
     @cached_property
@@ -507,16 +510,17 @@ def learn_column(
     max_parents: int = 2,
     among: Callable[[Slot], bool] | None = None,
     mode_slots: frozenset[Slot] = frozenset(),
+    prior: str = PRIOR_BDEU1,
 ):
-    """One column learned on ``rows``: its features, its condition and its table. ``among`` says which parents it may have, and
-    ``mode_slots`` where it may read the most common value."""
+    """One column learned on ``rows``: its features, its condition and its table. ``among`` says which parents it may have,
+    ``mode_slots`` where it may read the most common value, and ``prior`` how small counts are treated."""
     a = data.schema.attr(column)
     y = data.values[column][rows]
     slots = candidates(data.schema, data.order, column, 2, frozenset(AGGREGATORS))
     if among is not None:
         slots = [x for x in slots if among(x)]
     if not slots:
-        return (), None, fitted_table(y, a.r, [], [], prior=PRIOR_BDEU1)
+        return (), None, fitted_table(y, a.r, [], [], prior=prior)
     values = {**data.values, column: y}
     m = map_family(
         data.schema,
@@ -527,7 +531,7 @@ def learn_column(
         max_parents,
         True,
         frozenset((*AGGREGATORS, "MODE") if mode_slots else AGGREGATORS),
-        PRIOR_BDEU1,
+        prior,
         mode_slots,
     )
     return m["feats"], m["gate"], m["table"]
@@ -545,7 +549,9 @@ def one_round(
     seen, everything = _Seen(data.schema, skel, hidden), _Cached(data.schema, skel)
     shown = {t: np.flatnonzero(~x) for t, x in hidden.items()}
     models = {
-        c: learn_column(data, seen, c, shown[schema.attr(c).etype], max_parents, tables.among(c), tables.mode_slots)
+        c: learn_column(
+            data, seen, c, shown[schema.attr(c).etype], max_parents, tables.among(c), tables.mode_slots, tables.prior
+        )
         for c in [*columns, *tables.depending(columns)]
         if c in data.values
         and len(shown[schema.attr(c).etype])  # with one value among the learning rows, nothing to learn
@@ -587,7 +593,16 @@ def one_round(
         own = {
             x: parents
             - predicted(
-                learn_column(data, seen, c, train, max_parents, tables.slots_of(c, {*arcs} - {x}), tables.mode_slots)
+                learn_column(
+                    data,
+                    seen,
+                    c,
+                    train,
+                    max_parents,
+                    tables.slots_of(c, {*arcs} - {x}),
+                    tables.mode_slots,
+                    tables.prior,
+                )
             )
             for x in arcs
         }
@@ -887,7 +902,7 @@ def _reversed(tables: Tables, item: tuple[str, int]) -> set[frozenset[str]]:
     rows = np.arange(data.skeleton.n[data.schema.attr(c).etype])
     return {
         frozenset({c, f.slot.attr})
-        for f in learn_column(data, g, c, rows, max_parents, tables.among(c), tables.mode_slots)[0]
+        for f in learn_column(data, g, c, rows, max_parents, tables.among(c), tables.mode_slots, tables.prior)[0]
     }
 
 
@@ -968,7 +983,9 @@ def _half(tables: Tables, item: tuple) -> dict[str, tuple[float, list[Arc]]]:
         found = c in data.values and len(rows)
         out[c] = (
             len(rows) / max(1, int((~never[t]).sum())),
-            tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents, tables.among(c), tables.mode_slots)[0])
+            tables.arcs_of(
+                c, learn_column(data, seen, c, rows, max_parents, tables.among(c), tables.mode_slots, tables.prior)[0]
+            )
             if found
             else [],
         )
