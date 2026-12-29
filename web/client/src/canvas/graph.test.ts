@@ -243,10 +243,25 @@ describe('expected utilities on decision cards (#908)', () => {
     const decided = { options: ['drill', 'wait', 'sell'], expectedUtilities: [0, -10, null], best: 'wait', fixedByEvidence: true };
     expect(decisionBars(decided.options, decided)).toEqual([
       { state: 'drill', probability: null, chosen: 'wait' },
-      { state: 'wait', utility: -10, probability: 1, best: true },
+      { state: 'wait', utility: -10, probability: 1, best: false },
       { state: 'sell', probability: null, chosen: 'wait' },
     ]);
     expect(utilitiesOf({ decisions: [{ node: 'D', ...decided }] })!.get('D')).toEqual(decided);
+  });
+
+  it('marks no option as the best once the decision is made, whatever the chosen one is worth (#3609)', () => {
+    const options = ['drill', 'wait'];
+    // the server names the option chosen in best and bestOptions; an older one has no bestOptions
+    for (const chosen of options) {
+      for (const more of [{}, { bestOptions: [chosen] }]) {
+        const eu = { options, expectedUtilities: [20, -10], best: chosen, ...more };
+        const made = decisionBars(options, { ...eu, fixedByEvidence: true });
+        expect(made.some((b) => b.best)).toBe(false);
+        expect(made.find((b) => b.state === chosen)!.utility).toBe(chosen === 'drill' ? 20 : -10);
+        // open again
+        expect(decisionBars(options, eu).filter((b) => b.best).map((b) => b.state)).toEqual([chosen]);
+      }
+    }
   });
 
   it('reads the expected_utilities result and formats a utility', () => {

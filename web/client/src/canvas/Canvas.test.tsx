@@ -644,6 +644,33 @@ describe('Canvas', () => {
     });
 
     it.each([
+      ['en', 18, 'Expected utility of Drill = yes: 18'],
+      ['en', -4, 'Expected utility of Drill = yes: -4'],
+      ['pt', 18, 'Utilidade esperada de Drill = yes: 18'],
+    ] as const)('marks the option chosen as observed and not as the best, on the card and in the panel (%s, %d, #3609)', async (locale, utility, title) => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor(locale)} />);
+      socket.push({ type: 'state', ...oil, evidence: { Drill: 'yes' } });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [utility, 0], impossible: [], best: 'yes', bestOptions: ['yes'], fixedByEvidence: true }] } } }),
+      );
+      const card = screen.getByTestId('node-Drill');
+      const panel = [...document.querySelectorAll('.evidence-node')].find((n) => n.textContent!.includes('Drill'))!;
+      for (const [node, row, value] of [[card, '.belief-bar', '.belief-value'], [panel, '.evidence-row', '.evidence-value']] as const) {
+        const chosen = node.querySelector(row)!;
+        expect(chosen.className).toContain('observed');
+        expect(chosen.querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
+        expect(chosen.querySelector(value)!.textContent).toBe(String(utility));
+        expect(node.querySelector('.best')).toBeNull();
+        expect(node.outerHTML).not.toMatch(/\((best|melhor)\)/);
+      }
+      expect(card.querySelector('.belief-bar')!.getAttribute('title')).toBe(title);
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
+    it.each([
       ['en', {}, 'Observe Drill = no. ', 'Expected utility of Drill = no: not known yet.', 'No expected utilities for Drill yet. Decide Test, add evidence on Oil, or remove the evidence on Review.'],
       ['pt', {}, 'Observar Drill = no. ', 'Utilidade esperada de Drill = no: ainda desconhecida.', 'Ainda não há utilidades esperadas para Drill. Decida Test, adicione uma evidência em Oil ou remova a evidência de Review.'],
     ] as const)('has a question mark while the expected utilities can be wrong, and says what to do (%s, %o, #3528)', async (locale, access, observe, label, why) => {

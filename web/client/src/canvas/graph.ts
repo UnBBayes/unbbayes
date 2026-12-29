@@ -14,7 +14,7 @@ export interface Bar {
   probability: number | null;
   /** A decision's option (#908): its expected utility; the bar then shows its place between the worst and the best. */
   utility?: number;
-  /** True for the decision's best option. */
+  /** True for the decision's best option, while the decision is open: once it is made, the options are no longer compared (#3609). */
   best?: boolean;
   /** True for a decision's option under which the evidence is impossible: it has no expected utility (#3490). */
   impossible?: boolean;
@@ -133,7 +133,10 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
   }
   const values = eu.expectedUtilities;
   // once the decision is made, the engine has a 0 for the other options that is no expected utility
-  const notChosen = (i: number) => eu.fixedByEvidence === true && options[i] !== eu.best;
+  const made = eu.fixedByEvidence === true;
+  const notChosen = (i: number) => made && options[i] !== eu.best;
+  // `best` is then the option chosen, whatever its utility, and nothing compares it with the others (#3609)
+  const isBest = (state: string) => !made && (eu.bestOptions ? eu.bestOptions.includes(state) : state === eu.best);
   const known = values.filter((v, i): v is number => v !== null && !notChosen(i));
   const low = Math.min(...known);
   const high = Math.max(...known);
@@ -147,7 +150,7 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
     }
     return utility === null
       ? { state, probability: null, impossible: true }
-      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: eu.bestOptions ? eu.bestOptions.includes(state) : state === eu.best, ...(eu.noBest ? { whatIf: eu.noBest } : {}) };
+      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: isBest(state), ...(eu.noBest ? { whatIf: eu.noBest } : {}) };
   });
 }
 
