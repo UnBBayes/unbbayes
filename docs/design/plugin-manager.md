@@ -299,7 +299,7 @@ The changes are made when the last one is closed and UnBBayes is started again.
 - A plug-in that was just removed can come back this way. It can be removed again.
 - What doesn't work then is under *Need your attention*.
 
-**The message at the start tells it too,** when the window doesn't open by itself, because a plug-in can be missing and somebody whose model doesn't open won't look here. For *Restart UnBBayes first* and for the changes that can't be read, it has the sentences and the button of the box.
+**The message at the start tells it too,** when the window doesn't open by itself, because a plug-in can be missing and somebody whose model doesn't open won't look here. For *Restart UnBBayes first* and for the changes that can't be read, it has the sentences and the button of the box. The first sentence is the title. The number in the menu counts these problems and the changes that failed.
 Like every start message, it comes together with other problems in one window.
 
 ### No internet
