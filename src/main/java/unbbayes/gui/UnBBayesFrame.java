@@ -5,7 +5,9 @@ import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
 import unbbayes.gui.plugins.PluginManagerWindow;
 import unbbayes.gui.util.DocsBrowser;
+import unbbayes.util.DocsLinks;
 import unbbayes.gui.util.Shortcuts;
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Event;
@@ -50,6 +52,7 @@ import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JPopupMenu.Separator;
@@ -430,10 +433,16 @@ public class UnBBayesFrame extends JFrame {
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		applyBrandIcon(this, iconController);
-		desktop.setStartArea(new StartArea(coreExamples(),
-				() -> alNewBN.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
-				() -> alOpen.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
-				this::openExample, this::showExamples));
+		if (windowTabs != null) {
+			windowTabs.setStart(new StartPage(coreExamples(), new StartActions(), resource,
+					unbbayes.util.ResourceController.newInstance().getDefaultLocale()), resource.getString("startTab"));
+			FileDrop.install(this, this::openFile);
+		} else {
+			desktop.setStartArea(new StartArea(coreExamples(),
+					() -> alNewBN.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
+					() -> alOpen.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
+					this::openExample, this::showExamples));
+		}
 
 		setLocationByPlatform(true);
 		setExtendedState(JFrame.MAXIMIZED_BOTH);
@@ -1111,8 +1120,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @throws IOException if the file can't be read
 	 */
 	public UnBBayesModule loadCopy(File file, UnBBayesModule module, String name) throws IOException {
-		unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
-		List<String> recentFiles = new ArrayList<String>(configurations.getPreviewOpenFiles());
+		Runnable recentFiles = ConfigurationsController.getInstance().getConfigurations().rememberPreviewFiles();
 		try {
 			UnBBayesModule copy = controller.loadNet(file, module);
 			if (copy != null) {
@@ -1124,7 +1132,89 @@ public class UnBBayesFrame extends JFrame {
 			}
 			return copy;
 		} finally {
-			configurations.setPreviewOpenFiles(recentFiles); // loading adds the file to them
+			recentFiles.run(); // loading adds the file to them
+		}
+	}
+
+	/** Opens a file as <i>File &gt; Open</i> does once it is chosen. */
+	private void openFile(File file) {
+		new OpenFileUsingModulesActionListener(file)
+				.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "file"));
+	}
+
+	/** What the start page does (#2992). */
+	class StartActions implements StartPage.Actions {
+
+		private final Locale locale = unbbayes.util.ResourceController.newInstance().getDefaultLocale();
+
+		public void newNetwork() {
+			alNewBN.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "start"));
+		}
+
+		public void openFile() {
+			alOpen.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "start"));
+		}
+
+		/** The entries of <i>File &rsaquo; New from a plug-in</i>. The last one opens the plug-in manager at <i>More plug-ins</i>. */
+		public JPopupMenu otherKinds() {
+			JPopupMenu menu = new JPopupMenu();
+			for (Component entry : newMenu.getMenuComponents()) {
+				if (entry instanceof JMenuItem) {
+					JMenuItem original = (JMenuItem) entry;
+					JMenuItem item = new JMenuItem(original.getText(), original.getIcon());
+					item.setToolTipText(original.getToolTipText());
+					item.addActionListener(e -> original.doClick(0));
+					menu.add(item);
+				}
+			}
+			if (menu.getComponentCount() > 0) {
+				menu.addSeparator();
+			}
+			menu.add(new JMenuItem(resource.getString("startMorePlugIns")))
+					.addActionListener(e -> pluginManager.accept(true));
+			return menu;
+		}
+
+		public List<StartPage.Recent> recentFiles() {
+			unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
+			List<StartPage.Recent> files = new ArrayList<StartPage.Recent>();
+			for (String name : configurations.getPreviewOpenFiles()) {
+				files.add(0, new StartPage.Recent(new File(name), configurations.getPreviewOpenedAt(name)));
+			}
+			files.sort((a, b) -> Long.compare(b.getOpenedAt(), a.getOpenedAt()));
+			return files;
+		}
+
+		public void openRecent(File file) {
+			UnBBayesFrame.this.openFile(file);
+		}
+
+		public void removeRecent(File file) {
+			ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles().remove(file.toString());
+		}
+
+		public void openExample(ExampleLibrary.Example example) {
+			UnBBayesFrame.this.openExample(example);
+		}
+
+		public void allExamples() {
+			showExamples();
+		}
+
+		public void gallery() {
+			showGallery();
+		}
+
+		public void firstNetwork() {
+			browse(DocsLinks.firstNetwork(locale));
+		}
+
+		public void whatsNew() {
+			browse(DocsLinks.whatsNew(locale));
+		}
+
+		private void browse(java.net.URI page) {
+			DocsBrowser.open(UnBBayesFrame.this, page, DocsBrowser.DESKTOP, DocsBrowser.DIALOG);
 		}
 	}
 
@@ -1674,9 +1764,12 @@ public class UnBBayesFrame extends JFrame {
 		System.exit(0);
 	}
 
+	/** Shows the plug-in manager: with true at <i>More plug-ins</i>, with false at <i>Installed</i>. Tests put another in its place. */
+	java.util.function.Consumer<Boolean> pluginManager = this::managePlugins;
+
 	/** Shows the plug-in manager (#4069). */
-	private void managePlugins() {
-		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), again -> {
+	private void managePlugins(boolean isMore) {
+		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), isMore, again -> {
 			if (confirmQuit()) {
 				saveSettings(); // before the new UnBBayes starts and reads them, and not after that
 				again.run();
@@ -2270,7 +2363,7 @@ public class UnBBayesFrame extends JFrame {
 		if (WindowStyle.current() == WindowStyle.NEW) {
 			JMenuItem manage = new JMenuItem(resource.getString("managePlugins"));
 			manage.setName("managePlugins");
-			manage.addActionListener(e -> managePlugins());
+			manage.addActionListener(e -> pluginManager.accept(false));
 			pluginMenu.add(manage);
 		}
 		pluginMenu.add(reloadPluginsMenuItem);

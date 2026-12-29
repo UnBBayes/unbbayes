@@ -26,6 +26,7 @@ import javax.swing.JOptionPane;
 
 import org.java.plugin.registry.PluginDescriptor;
 
+import unbbayes.gui.plugins.PluginListPanel.View;
 import unbbayes.gui.plugins.PluginWords.Question;
 import unbbayes.gui.util.DocsBrowser;
 import unbbayes.util.ApplicationDirectory;
@@ -78,9 +79,10 @@ public final class PluginManagerWindow extends JDialog {
 
 	/**
 	 * Shows it, and returns when it is closed.
+	 * @param isMore whether it starts with the plug-ins that can be added, and not with the installed ones
 	 * @param quit asks about unsaved work, and if the user doesn't cancel, runs what it gets and ends the program
 	 */
-	public static void open(JFrame owner, UnBBayesPluginContextHolder holder, Consumer<Runnable> quit) {
+	public static void open(JFrame owner, UnBBayesPluginContextHolder holder, boolean isMore, Consumer<Runnable> quit) {
 		PluginDescriptor core = holder.getPluginManager().getRegistry().getPluginDescriptor(holder.getPluginCoreID());
 		File folder = PluginInstaller.getFolder(core.getVersion().getMajor());
 		PluginShelf shelf;
@@ -91,7 +93,7 @@ public final class PluginManagerWindow extends JDialog {
 			JOptionPane.showMessageDialog(owner, e.getLocalizedMessage(), new PluginWords(getLanguage()).get("title"), JOptionPane.ERROR_MESSAGE);
 			return;
 		}
-		PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), quit);
+		PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), isMore ? View.MORE : View.INSTALLED, quit);
 		shelf.check();
 		window.setVisible(true);
 	}
@@ -110,7 +112,7 @@ public final class PluginManagerWindow extends JDialog {
 		return ResourceController.newInstance().getDefaultLocale();
 	}
 
-	PluginManagerWindow(JFrame owner, PluginShelf shelf, Locale language, Consumer<Runnable> quit) {
+	PluginManagerWindow(JFrame owner, PluginShelf shelf, Locale language, View view, Consumer<Runnable> quit) {
 		super(owner, new PluginWords(language).get("title"), ModalityType.APPLICATION_MODAL);
 		this.owner = owner;
 		this.shelf = shelf;
@@ -119,6 +121,7 @@ public final class PluginManagerWindow extends JDialog {
 		this.before = owner.getGlassPane();
 		setUndecorated(true);
 		PluginManagerPanel panel = new PluginManagerPanel(shelf, language, new Around());
+		panel.show(view);
 		setContentPane(panel);
 		if (getGraphicsConfiguration().isTranslucencyCapable()) {
 			setBackground(new Color(0, 0, 0, 0)); // the corners are round

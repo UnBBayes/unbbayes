@@ -484,10 +484,29 @@ public final class PluginExchange {
 			Path from = moves.get(i)[0];
 			Path to = moves.get(i)[1];
 			// the same name can be there twice: as an old folder that goes, and as the new one. Only a move that was made left its first place
-			if (Files.exists(to, LinkOption.NOFOLLOW_LINKS) && !Files.exists(from, LinkOption.NOFOLLOW_LINKS)) {
+			if (Files.exists(to, LinkOption.NOFOLLOW_LINKS) && !Files.exists(from, LinkOption.NOFOLLOW_LINKS) && !isOldThere(moves, i)) {
+				// somebody can have deleted the downloads since then. Without their folder, no start would come to the old version (#4070)
+				Files.createDirectories(from.getParent());
 				disk.move(to, from);
 			}
 		}
+	}
+
+	/**
+	 * If the downloads were deleted, a new folder is missing in its first place although it was never moved. What has its name in the
+	 * plug-ins' folder is then the old one, which must stay.
+	 *
+	 * @return whether the old folder that had to leave the target of this move first is still there, or there again
+	 */
+	private static boolean isOldThere(List<Path[]> moves, int move) {
+		Path place = moves.get(move)[1];
+		for (Path[] earlier : moves.subList(0, move)) {
+			if (earlier[0].equals(place)) {
+				// the folder that it goes to is made before the first move. If that is gone too, nothing can be told from it
+				return !Files.exists(earlier[1], LinkOption.NOFOLLOW_LINKS) && Files.isDirectory(earlier[1].getParent());
+			}
+		}
+		return false;
 	}
 
 	/** What the last start, which was stopped, left to do. */

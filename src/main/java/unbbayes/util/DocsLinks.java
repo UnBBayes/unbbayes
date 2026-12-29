@@ -91,6 +91,26 @@ public final class DocsLinks {
 	}
 
 	/**
+	 * The tutorial on making a first network (#2992).
+	 *
+	 * @param locale the UI's locale; {@code null} means English
+	 * @return the Portuguese page for Portuguese, the English one otherwise
+	 */
+	public static URI firstNetwork(Locale locale) {
+		return URI.create(base() + (isPortuguese(locale) ? "pt/primeira-rede/" : "get-started/first-network/"));
+	}
+
+	/**
+	 * What each release brought, the latest first (#2992).
+	 *
+	 * @param locale the UI's locale; {@code null} means English
+	 * @return the Portuguese page for Portuguese, the English one otherwise
+	 */
+	public static URI whatsNew(Locale locale) {
+		return URI.create(base() + (isPortuguese(locale) ? "pt/novidades/" : "project/whats-new/"));
+	}
+
+	/**
 	 * The page on using the assistant with a hosted model: the key, what is sent, and the
 	 * service's own rules (#1062, #2906).
 	 *
