@@ -87,7 +87,7 @@ public final class PluginManagerWindow extends JDialog {
 		File folder = PluginInstaller.getFolder(core.getVersion().getMajor());
 		PluginShelf shelf;
 		try {
-			shelf = PluginShelf.open(folder, readOthers(holder, folder), core.getVersion(), EventQueue::invokeLater);
+			shelf = PluginShelf.open(folder, readOthers(holder, folder), core.getVersion(), ScreenshotReader::read, EventQueue::invokeLater);
 		} catch (IOException e) {
 			Debug.println(PluginManagerWindow.class, "Can't read the plug-ins", e);
 			JOptionPane.showMessageDialog(owner, e.getLocalizedMessage(), new PluginWords(getLanguage()).get("title"), JOptionPane.ERROR_MESSAGE);
@@ -103,7 +103,7 @@ public final class PluginManagerWindow extends JDialog {
 		List<PluginCopy> others = new ArrayList<PluginCopy>(PluginCopy.readOtherFolder(ApplicationDirectory.resolve(holder.getPluginsDirectoryName())));
 		File shared = holder.getUserPluginsDirectory();
 		if (shared != null && !shared.getAbsoluteFile().equals(folder.getAbsoluteFile())) {
-			others.addAll(PluginCopy.readOtherFolder(shared));
+			others.addAll(PluginCopy.readSharedFolder(shared));
 		}
 		return others;
 	}

@@ -2,9 +2,12 @@ package unbbayes.util.extension.install;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.java.plugin.registry.Version;
+import org.json.JSONObject;
 
 /**
  * One published version of a plug-in, as the list has it: one ZIP, which can hold several plug-ins.
@@ -21,9 +24,11 @@ public final class PluginRelease {
 	private final PluginNeed unbbayes;
 	private final Map<String, Version> contains;
 	private final Map<String, PluginNeed> needs;
+	/** by language, as in the list; null if it says nothing */
+	private final JSONObject whatsNew;
 
 	PluginRelease(String name, String version, String file, long size, String sha256, PluginNeed unbbayes,
-			Map<String, Version> contains, Map<String, PluginNeed> needs) {
+			Map<String, Version> contains, Map<String, PluginNeed> needs, JSONObject whatsNew) {
 		this.name = name;
 		this.version = version;
 		this.file = file;
@@ -32,6 +37,7 @@ public final class PluginRelease {
 		this.unbbayes = unbbayes;
 		this.contains = Collections.unmodifiableMap(new LinkedHashMap<String, Version>(contains));
 		this.needs = Collections.unmodifiableMap(new LinkedHashMap<String, PluginNeed>(needs));
+		this.whatsNew = whatsNew;
 	}
 
 	/** @return the name of its ZIP without the version. The id of a plug-in in it can be another one */
@@ -72,6 +78,16 @@ public final class PluginRelease {
 	/** @return what the plug-ins in the ZIP need of others, by id. Some of them can be parts of UnBBayes itself */
 	public Map<String, PluginNeed> getNeeds() {
 		return needs;
+	}
+
+	/** @return up to three sentences about this version; empty if the list has none */
+	public List<String> getWhatsNew(Locale language) {
+		return PluginPage.paragraphs(whatsNew, language);
+	}
+
+	/** @return for {@link PluginList#write}; null if there is nothing */
+	JSONObject getWhatsNew() {
+		return whatsNew;
 	}
 
 	@Override

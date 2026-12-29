@@ -20,6 +20,9 @@ from pathlib import Path
 import common
 from doc_links import anchors
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+import plugin_pictures  # noqa: E402
+
 FOLDER = "plugin-pages"
 MISSING = "missing.txt"
 PLUGINS = "release-notes/names.tsv"
@@ -28,7 +31,7 @@ TIERS = "tools/release/announce/plugins.tsv"
 LANGUAGES = ("en", "pt")
 THEMES = ("learn", "models", "calculate", "tools")
 NEEDED = ("format", "theme", "status", "name", "sentence", "goodFor", "where")
-OPTIONAL = ("experimental", "tutorial", "alsoNeeds", "goodToKnow", "reads", "replacedBy")
+OPTIONAL = ("experimental", "tutorial", "alsoNeeds", "goodToKnow", "reads", "replacedBy", "screenshots")
 SENTENCE = 110  # characters: one or two lines in the window
 ICONS = ("icon-light.svg", "icon-dark.svg")
 
@@ -128,6 +131,7 @@ class Page:
         if data is not None:
             self.fields(data, "page.json", NEEDED, OPTIONAL)
             self.page(data)
+        shown = self.screenshots(data or {})
         there = [icon for icon in ICONS if (self.folder / icon).is_file()]
         if len(there) == 1:
             self.wrong(f"has {there[0]} only; the small picture is needed in light and dark")
@@ -135,7 +139,9 @@ class Page:
             relative = path.relative_to(self.folder).as_posix()
             if relative.startswith("whats-new/") and path.is_file():
                 self.whats_new(path)
-            elif relative not in ("page.json", "whats-new") + ICONS:
+            elif relative.startswith("screenshots/") and relative not in shown:
+                self.wrong(f"{relative} isn't in page.json")
+            elif relative not in ("page.json", "whats-new", "screenshots") + ICONS and relative not in shown:
                 self.wrong(f"{relative} doesn't belong here")
         return self.problems
 
@@ -186,6 +192,19 @@ class Page:
             self.wrong("reads is not a list of file endings such as .net")
         if "replacedBy" in data and (data["replacedBy"] not in self.plugins or data["replacedBy"] == self.folder.name):
             self.wrong("replacedBy is not another plug-in")
+
+    def screenshots(self, data: dict) -> set[str]:
+        """The paths of all pictures that page.json names, if they can all be used."""
+        if "screenshots" not in data:
+            return set()
+        try:
+            plugin_pictures.read(self.folder, data["screenshots"])
+        except plugin_pictures.Wrong as wrong:
+            self.wrong(str(wrong))
+            return {path.relative_to(self.folder).as_posix() for path in self.folder.glob("screenshots/*")}  # one problem at a time
+        for number, each in enumerate(data["screenshots"], 1):
+            self.both(each["caption"], f"screenshot {number}: caption")
+        return {path for each in data["screenshots"] for path in each["file"].values()}
 
     def whats_new(self, path: Path) -> None:
         if path.suffix != ".json" or not _VERSION.fullmatch(path.stem) or path.parent != self.folder / "whats-new":

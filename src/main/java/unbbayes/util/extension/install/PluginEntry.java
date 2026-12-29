@@ -151,6 +151,8 @@ public final class PluginEntry {
 	PluginEntry replacement;
 	final List<PluginEntry> takenBackWith = new ArrayList<PluginEntry>();
 	PluginCopy removable;
+	/** how many copies go away at the restart that aren't used */
+	int leaving;
 	/** for {@link State#NO_WAY} */
 	boolean everyWayTried = true;
 

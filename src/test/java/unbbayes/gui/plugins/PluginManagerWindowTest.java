@@ -37,8 +37,8 @@ import unbbayes.util.extension.install.Shelf;
 public class PluginManagerWindowTest {
 
 	/** From the field where the focus is first, with the Tab key: the list is one stop, and so are the two views. */
-	private static final List<String> STOPS = Arrays.asList("search", "noticeButton", "button.unbbayes.metaphor", "button.River.flow", "row.unbbayes.learning",
-			"button.unbbayes.learning", "openFolder", "last", "cross", "view.INSTALLED", "search");
+	private static final List<String> STOPS = Arrays.asList("search", "noticeButton", "card.unbbayes.metaphor", "button.unbbayes.metaphor", "card.River.flow",
+			"button.River.flow", "row.unbbayes.learning", "button.unbbayes.learning", "openFolder", "last", "cross", "view.INSTALLED", "search");
 
 	@Rule
 	public TemporaryFolder root = new TemporaryFolder();
@@ -157,7 +157,7 @@ public class PluginManagerWindowTest {
 		open();
 		waitFor("the focus is in the search field", () -> "search".equals(focused()));
 		Robot robot = new Robot();
-		for (String stop : STOPS.subList(1, 5)) {
+		for (String stop : STOPS.subList(1, STOPS.indexOf("row.unbbayes.learning") + 1)) {
 			press(robot, KeyEvent.VK_TAB);
 			waitFor(stop, () -> stop.equals(focused()));
 		}
@@ -169,6 +169,12 @@ public class PluginManagerWindowTest {
 		waitFor("the last row", () -> "row.Soil.moisture".equals(focused()));
 		press(robot, KeyEvent.VK_HOME);
 		waitFor("the first row", () -> "row.unbbayes.learning".equals(focused()));
+		press(robot, KeyEvent.VK_ENTER);
+		waitFor("the title of its page", () -> "pageTitle".equals(focused()));
+		press(robot, KeyEvent.VK_TAB);
+		waitFor("the main button of the page", () -> "pageMain".equals(focused()));
+		press(robot, KeyEvent.VK_ESCAPE);
+		waitFor("back to the same row", () -> "row.unbbayes.learning".equals(focused()));
 		press(robot, KeyEvent.VK_TAB);
 		waitFor("the button of the row", () -> "button.unbbayes.learning".equals(focused()));
 		press(robot, KeyEvent.VK_SPACE);

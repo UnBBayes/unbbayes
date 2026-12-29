@@ -18,6 +18,11 @@ PAGE = {
 }
 
 
+def png(width=8, height=5, more=b""):
+    """The head of a PNG; nothing here reads further."""
+    return b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + width.to_bytes(4, "big") + height.to_bytes(4, "big") + more
+
+
 class PluginPagesTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -55,6 +60,40 @@ class PluginPagesTest(unittest.TestCase):
             "goodToKnow": [{"en": "Save first.", "pt": "Salve antes.", "upTo": "1.0.8"}], "reads": [".mln"], "replacedBy": "b.old"})
         self.page["where"]["item"] = {"en": "MLN", "pt": "MLN"}
         self.write("plugin-pages/a.rules/whats-new/2.0.0.json", json.dumps({"en": ["New."], "pt": ["Novo."]}))
+        self.assertEqual(self.found(), [])
+
+    def picture(self, name, data):
+        path = self.root / "plugin-pages/a.rules/screenshots" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    def test_screenshots(self):
+        self.picture("one.png", png())
+        self.picture("one-pt.png", png())
+        one = {"caption": {"en": "One", "pt": "Um"}, "file": {"en": "screenshots/one.png", "pt": "screenshots/one-pt.png"}}
+        self.page["screenshots"] = [one]
+        self.assertEqual(self.found(), [])
+        for change, part in (({"file": {"en": "screenshots/two.png"}}, "there is no picture screenshots/two.png"),
+                             ({"file": {"en": "../a.rules/screenshots/one.png"}}, "there is no picture"),
+                             ({"file": {"pt": "screenshots/one-pt.png"}}, "no English picture"),
+                             ({"caption": {"en": "One"}}, "not in English and Portuguese"),
+                             ({"caption": {"en": "One", "pt": "x" * 61}}, "caption.pt doesn't have 1 to 60"),
+                             ({"caption": {"en": "**One**", "pt": "Um"}}, "not plain text")):
+            with self.subTest(part):
+                self.page["screenshots"] = [{**one, **change}]
+                self.assertFinds(part)
+        self.page["screenshots"] = [one] * 4
+        self.assertFinds("one to 3")
+        self.page["screenshots"] = [{**one, "file": {"en": "screenshots/one.png"}}]
+        self.assertFinds("one-pt.png isn't in page.json")
+
+    def test_a_picture_beyond_the_limits(self):
+        self.page["screenshots"] = [{"caption": {"en": "One", "pt": "Um"}, "file": {"en": "screenshots/one.png"}}]
+        for data, part in ((b"GIF89a", "isn't a PNG"), (png(2401), "2401 by 5"), (png(8, 0), "8 by 0"), (png(more=bytes(1 << 20)), "bytes, more than")):
+            with self.subTest(part):
+                self.picture("one.png", data)
+                self.assertFinds(part)
+        self.picture("one.png", png(2400, 1))
         self.assertEqual(self.found(), [])
 
     def test_no_theme(self):

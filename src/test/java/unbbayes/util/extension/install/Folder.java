@@ -156,7 +156,14 @@ final class Folder {
 	}
 
 	List<PluginCopy> others() throws IOException {
-		return PluginCopy.readOtherFolder(program);
+		List<PluginCopy> others = new ArrayList<PluginCopy>(PluginCopy.readOtherFolder(program));
+		others.addAll(PluginCopy.readSharedFolder(getShared()));
+		return others;
+	}
+
+	/** @return the folder that UnBBayes 4 uses too. It is only there if a test makes it */
+	File getShared() {
+		return new File(program.getParentFile().getParentFile(), "shared");
 	}
 
 	WaitingChanges waiting() throws IOException {

@@ -1,6 +1,7 @@
 package unbbayes.util;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Locale;
 
 /**
@@ -119,6 +120,27 @@ public final class DocsLinks {
 	 */
 	public static URI hostedModel(Locale locale) {
 		return URI.create(base() + (isPortuguese(locale) ? "pt/assistente-modelo-hospedado/" : "user-guide/assistant-hosted/"));
+	}
+
+	/**
+	 * A page of the documentation, for the plug-in manager (#4071).
+	 *
+	 * @param path its file in our repository, such as <code>docs/pt/mebn.md#a-heading</code>
+	 * @return its address on the site; null if the path isn't one of the documentation
+	 */
+	public static URI page(String path) {
+		int end = path.indexOf('#') < 0 ? path.length() : path.indexOf('#');
+		String file = path.substring(0, end);
+		if (!file.matches("docs/[A-Za-z0-9/-]+\\.md")) {
+			return null;
+		}
+		String page = file.substring("docs/".length(), file.length() - ".md".length());
+		page = page.equals("index") ? "" : page.endsWith("/index") ? page.substring(0, page.length() - "index".length()) : page + "/";
+		try { // a heading in Portuguese has letters that an address writes in another way
+			return URI.create(base() + page + (end == path.length() ? "" : new URI(null, null, path.substring(end + 1)).toASCIIString()));
+		} catch (URISyntaxException e) {
+			return URI.create(base() + page);
+		}
 	}
 
 	/** @return whether the locale's language is Portuguese (any country) */

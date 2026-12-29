@@ -95,7 +95,7 @@ It opens in the same window, in the place of the list. *‹ Installed* or *‹ M
 
 - ***Version*** also says what came with UnBBayes when a newer one is in use: *2.0.0 came with UnBBayes*.
 - ***Size*** is what will be downloaded, or what is on this computer.
-- ***Needed by*** has the installed ones by name and the others as a number: *and 2 not installed*. In *More plug-ins* it has all by name. Plug-ins in the same ZIP aren't named in *Needs* or *Needed by*.
+- ***Needed by*** has the installed ones by name and the others as a number: *and 2 not installed*. If no installed one needs it, the number stands alone: *2 not installed*. *No other plug-in* is only for none at all. In *More plug-ins* it has all by name. Plug-ins in the same ZIP aren't named in *Needs* or *Needed by*.
 - ***Good to know* can hold for some versions only.** The sentence goes away when a newer version is installed. Example: a warning about Markov logic networks up to 1.0.8.
 - The texts are plain text and the screenshots are only shown. Nothing that comes from the internet is run here.
 
@@ -138,9 +138,11 @@ UnBBayes, because the program's folder can't be written to. A copy for UnBBayes 
 
 **Remove.** No question, because *Undo* is there until the restart. There is one exception: when other plug-ins need it, see below. The row, or the card, then says *Goes away at the restart. Your files stay.*
 For a plug-in added by hand it says *Goes away at the restart. Its folder is kept, so no file is lost.*
+If an older copy is there after the restart, the row says which one and from which folder: *1.0.0 after the restart, from the folder that UnBBayes 4 uses too.* If UnBBayes 5 can't use that copy: *Goes away at the restart. 1.0.0 stays in the folder that
+UnBBayes 4 uses too, but isn't used here.*
 
 **Go back to 2.0.0.** For a plug-in that came with UnBBayes and was updated. It removes the newer copy, so the one that came with
-UnBBayes is used again. It is off while another plug-in needs the newer version, and the reason stands beside it.
+UnBBayes is used again. It is off while another plug-in needs the newer version, and the reason stands beside it. The button is also there when another older copy is used then, such as one in the folder that UnBBayes 4 uses too.
 
 **Restart.** Nothing changes in the running program. The strip at the bottom says what is waiting, and each row has **Undo**.
 **Restart UnBBayes** asks about unsaved work with the question of *Quit*, and then starts UnBBayes again. **Later** closes the
@@ -245,6 +247,8 @@ A plug-in that needs a refused one is in the last row only if no usable copy of 
   link to the download page.
 - **A plug-in unzipped by hand into UnBBayes' own folder** is *Added by hand* too, because UnBBayes knows what was in its download. When that folder can't be written to, **Remove** is off, and the page says *It is in the program's folder:* with
   the path as a link.
+- **A copy in `~/.unbbayes/plugins`,** the folder that UnBBayes 4 uses too, can't be removed from here in 5.0. If it isn't used, the line on the page has *Show the folder* in the place of **Remove 1.24.0**. If it is in use, **Remove** is off, and the page says
+  *It is in the folder that UnBBayes 4 uses too:* with the path as a link. An update goes into UnBBayes 5's own folder. Removing there is [#4483](https://github.com/UnBBayes/unbbayes/issues/4483).
 - **A plug-in that became part of another** (such as PRM - RU, [#2212](https://github.com/UnBBayes/unbbayes/issues/2212)): the row says *PRM - RU is now part of PRM.* and its button is **Replace**. *Update all* does it too.
 
 ### Something wasn't updated
@@ -494,6 +498,10 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Row | Not updated. You still have {0}. | Não atualizado. Você continua com a {0}. |
 | Row | Goes away at the restart. Your files stay. | Sai ao reiniciar. Seus arquivos ficam. |
 | Row, added by hand | Goes away at the restart. Its folder is kept, so no file is lost. | Sai ao reiniciar. A pasta dele é guardada, e nenhum arquivo se perde. |
+| Row, after *Remove*, with another copy | {0} after the restart, from the folder that UnBBayes 4 uses too. | {0} depois de reiniciar, da pasta que o UnBBayes 4 também usa. |
+| Row, after *Remove*, with another copy | {0} after the restart, from your folder. | {0} depois de reiniciar, da sua pasta. |
+| Row, after *Remove*, with another copy | Goes away at the restart. {0} stays in the folder that UnBBayes 4 uses too, but isn't used here. | Sai ao reiniciar. A {0} fica na pasta que o UnBBayes 4 também usa, mas não é usada aqui. |
+| Row, after *Remove*, with another copy | Goes away at the restart. {0} stays in your folder, but isn't used. | Sai ao reiniciar. A {0} fica na sua pasta, mas não é usada. |
 | Row | {0} would stop {1}. · {0} may stop {1}. | A {0} faria {1} parar de funcionar. · A {0} pode fazer {1} parar de funcionar. |
 | Row | Checking which versions work together… | Verificando quais versões funcionam juntas… |
 | Stopping another | Update {0} and stop {1}? · {1} {2} doesn't work with {0} {3}. It stops working until there is a new version of it. Your models don't change. · Update {0} | Atualizar {0} e parar {1}? · {1} {2} não funciona com {0} {3}. Ele para de funcionar até haver uma versão nova. Seus modelos não mudam. · Atualizar {0} |
@@ -507,14 +515,18 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Page | Version · Size · Where it is · Where it will be · Needs · Needed by · Reads · Folder | Versão · Tamanho · Onde fica · Onde vai ficar · Precisa de · Usado por · Lê · Pasta |
 | Page | {0} is ready · {0} after the restart · {0} came with UnBBayes | A {0} está pronta · {0} depois de reiniciar · A {0} veio com o UnBBayes |
 | Page | to download · for the update · on this computer | para baixar · para atualizar · neste computador |
-| Page | Nothing else · No other plug-in · and {0} not installed | Nada mais · Nenhum outro plug-in · e {0} não instalados |
+| Page | Nothing else · No other plug-in · and {0} not installed · {0} not installed | Nada mais · Nenhum outro plug-in · e {0} não instalados · {0} não instalados |
 | Page | What it is good for · Good to know · New in {0} · All changes | Para que serve · Bom saber · Novo na {0} · Todas as mudanças |
 | Page | Open the tutorial · Open the page to try it · How to set it up · Show the folder | Abrir o tutorial · Abrir a página para experimentar · Como configurar · Mostrar a pasta |
 | Page | Up to date · Go back to {0} | Atualizado · Voltar para a {0} |
 | Page | {0} is for UnBBayes 4. This UnBBayes doesn't use it. If you remove it, UnBBayes 4 can't use it any more. · Remove {0} | A {0} é para o UnBBayes 4. Este UnBBayes não a usa. Se você a remover, o UnBBayes 4 não poderá mais usá-la. · Remover a {0} |
 | Page | An older copy, {0}, is in your folder. It isn't used. | Há uma cópia mais antiga, a {0}, na sua pasta. Ela não é usada. |
+| Page | An older copy, {0}, is in the folder that UnBBayes 4 uses too. It isn't used here. | Há uma cópia mais antiga, a {0}, na pasta que o UnBBayes 4 também usa. Ela não é usada aqui. |
+| Page, after a click on *Remove 1.15.0* | {0}: goes away at the restart. Your files stay. | {0}: sai ao reiniciar. Seus arquivos ficam. |
+| Page, foot | No internet: updates weren't checked | Sem internet: as atualizações não foram verificadas |
 | Page | It is installed twice. One is enough. | Está instalado duas vezes. Uma basta. |
 | Page | It is in the program's folder: {0} | Está na pasta do programa: {0} |
+| Page | It is in the folder that UnBBayes 4 uses too: {0} | Está na pasta que o UnBBayes 4 também usa: {0} |
 | Page, added by hand | Not in use, because it was made for UnBBayes 4. It doesn't name its author. If you know who made it, ask for a version for UnBBayes 5. Until then, leave it here or remove it. | Fora de uso, porque foi feito para o UnBBayes 4. Ele não diz quem é o autor. Se você souber, peça uma versão para o UnBBayes 5. Até lá, deixe-o aqui ou remova-o. |
 | Page, added by hand, with an author | Not in use, because it was made for UnBBayes 4. Ask {0} for a version for UnBBayes 5. Until then, leave it here or remove it. | Fora de uso, porque foi feito para o UnBBayes 4. Peça a {0} uma versão para o UnBBayes 5. Até lá, deixe-o aqui ou remova-o. |
 | Page, added by hand | This plug-in isn't one of ours, so there is no description. Remove keeps its folder in another place, so no file is lost. | Este plug-in não é um dos nossos, por isso não há descrição. Remover guarda a pasta em outro lugar, e nenhum arquivo se perde. |

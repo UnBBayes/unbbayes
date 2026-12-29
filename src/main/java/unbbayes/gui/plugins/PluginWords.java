@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import unbbayes.gui.plugins.resources.PluginManagerResources;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.install.PluginEntry;
+import unbbayes.util.extension.install.PluginFacts;
 import unbbayes.util.extension.install.PluginEntry.Blame;
 import unbbayes.util.extension.install.PluginEntry.NotSaved;
 import unbbayes.util.extension.install.PluginEntry.Offer;
@@ -37,7 +38,12 @@ final class PluginWords {
 		RESTART, PUT_ASIDE,
 		/** looks whether the folder can be written now */
 		RETRY,
-		DOWNLOAD_PAGE, OPEN_FOLDER, REPLACE
+		DOWNLOAD_PAGE, OPEN_FOLDER, REPLACE,
+		/** opens the page of a plug-in */
+		DETAILS,
+		/** removes the newer copy, so that the one that came with UnBBayes is used again */
+		GO_BACK,
+		TUTORIAL, HOW_TO, ALL_CHANGES, SHOW_FOLDER
 	}
 
 	/** One button, with the words that a screen reader says for it. */
@@ -82,7 +88,9 @@ final class PluginWords {
 	static final class Notice {
 
 		enum Kind {
-			PROBLEM, NEWS, QUIET
+			PROBLEM, NEWS, QUIET,
+			/** as a problem, but with its bold words at the beginning of the text */
+			REASON
 		}
 
 		final Kind kind;
@@ -151,7 +159,7 @@ final class PluginWords {
 		return values.length == 0 ? text : new MessageFormat(text.replace("'", "''"), language).format(values);
 	}
 
-	private String count(String key, int number) {
+	String count(String key, int number) {
 		return number == 1 ? get(key + "1") : get(key, number);
 	}
 
@@ -228,7 +236,7 @@ final class PluginWords {
 		case INSTALLED:
 			return new Line(null, get("isInstalled"), takenBack(entry), undo(entry, off));
 		case REMOVED:
-			return new Line(null, get(entry.isByHand() ? "goesByHand" : "goes"), takenBack(entry), undo(entry, off));
+			return new Line(null, goes(entry, shelf.getFacts(entry)), takenBack(entry), undo(entry, off));
 		case FAILED:
 			Button again = new Button(Action.TRY_AGAIN, get("tryAgain"), get("hearTryAgain", name(entry)), off != null ? off : needsList(shelf));
 			PluginEntry first = entry.getFailedWith();
@@ -244,6 +252,19 @@ final class PluginWords {
 			boolean canGo = entry.getProblem() != null && entry.isRemovable();
 			return new Line(null, does, null, canGo ? new Button(Action.REMOVE, get("remove"), get("hearRemove", name(entry)), off) : null);
 		}
+	}
+
+	/** @return what happens to one that is removed. If another copy is there after the restart, it says which one, and from which folder */
+	private String goes(PluginEntry entry, PluginFacts known) {
+		PluginFacts.Place place = known.getNextPlace();
+		if (known.getNext() != null) {
+			return place == PluginFacts.Place.PROGRAM ? get("afterRestart", known.getNext()) + "."
+					: get(place == PluginFacts.Place.SHARED ? "nextShared" : "nextOwn", known.getNext());
+		}
+		if (known.getStaying() != null && place != PluginFacts.Place.PROGRAM) {
+			return get(place == PluginFacts.Place.SHARED ? "staysShared" : "staysOwn", known.getStaying());
+		}
+		return get(entry.isByHand() ? "goesByHand" : "goes");
 	}
 
 	private String partOf(PluginEntry entry) {
@@ -265,7 +286,7 @@ final class PluginWords {
 	}
 
 	/** @return the button that updates or installs it. A card says to which version */
-	private Button change(PluginEntry entry, String version, PluginShelf shelf) {
+	Button change(PluginEntry entry, String version, PluginShelf shelf) {
 		String off = blocked(shelf) != null ? blocked(shelf) : needsList(shelf);
 		return entry.isInstalled()
 				? new Button(Action.UPDATE, version == null ? get("update") : get("updateTo", version), get("hearUpdate", name(entry), entry.getNewVersion()), off)
@@ -275,7 +296,12 @@ final class PluginWords {
 	/** @return what a card under <i>Need your attention</i> says: the reason, or what happened after a click */
 	Line card(PluginEntry entry, PluginShelf shelf) {
 		Line row = row(entry, shelf);
-		return entry.getState() == State.CAN_UPDATE ? new Line(row.bold, row.text, row.note, change(entry, entry.getNewVersion(), shelf)) : row;
+		if (entry.getState() == State.CAN_UPDATE) {
+			return new Line(row.bold, row.text, row.note, change(entry, entry.getNewVersion(), shelf));
+		}
+		boolean isMoving = entry.getState() == State.CHECKING || entry.getState() == State.WAITS || entry.getState() == State.DOWNLOADING;
+		return row.button != null || isMoving ? row
+				: new Line(row.bold, row.text, row.note, new Button(Action.DETAILS, get("details"), get("details") + ": " + name(entry)));
 	}
 
 	private Button undo(PluginEntry entry, String off) {
@@ -283,7 +309,7 @@ final class PluginWords {
 	}
 
 	/** @return why no plug-in can be changed now; null if they can */
-	private String blocked(PluginShelf shelf) {
+	String blocked(PluginShelf shelf) {
 		if (shelf.getBlocked() == null) {
 			return null;
 		}
@@ -302,7 +328,7 @@ final class PluginWords {
 	}
 
 	/** @return why nothing can be downloaded now; null if it can */
-	private String needsList(PluginShelf shelf) {
+	String needsList(PluginShelf shelf) {
 		return shelf.getConnection() == Connection.OFFLINE ? get("needsInternet") : noList(shelf);
 	}
 
@@ -360,12 +386,12 @@ final class PluginWords {
 		return shelf.getConnection() == Connection.UNREADABLE ? get("unreadable") : shelf.getConnection() == Connection.TOO_NEW ? get("tooNew") : null;
 	}
 
-	private String takenBack(PluginEntry entry) {
+	String takenBack(PluginEntry entry) {
 		return entry.getTakenBackWith().isEmpty() ? null : get("undoAlso", names(entry.getTakenBackWith()));
 	}
 
 	/** @return whole megabytes, or one decimal for a small file */
-	private String megabytes(long bytes, long all) {
+	String megabytes(long bytes, long all) {
 		return String.format(language, all < 2_000_000 && all > 0 ? "%.1f" : "%.0f", bytes / 1e6);
 	}
 
@@ -376,13 +402,17 @@ final class PluginWords {
 	}
 
 	private String offer(Offer offer, PluginEntry entry) {
+		String also = entry.isInstalled() ? null : alsoNeeds(entry);
+		String others = offerOnly(offer);
+		return also == null ? others : others == null ? also : also + " " + others;
+	}
+
+	/** @return what else the click changes or stops; null if nothing, or if nobody knows because the changes that waited can't be read */
+	String offerOnly(Offer offer) {
+		if (offer == null) {
+			return null;
+		}
 		List<String> all = new ArrayList<String>();
-		if (!entry.isInstalled() && alsoNeeds(entry) != null) {
-			all.add(alsoNeeds(entry));
-		}
-		if (offer == null) { // the changes that waited can't be read, so nobody knows
-			return all.isEmpty() ? null : all.get(0);
-		}
 		if (!offer.getStopping().isEmpty()) {
 			int others = offer.getStopping().size() - 1;
 			String key = offer.isCertain() ? "wouldStop" : "mayStop";
@@ -399,7 +429,7 @@ final class PluginWords {
 	}
 
 	/** @return why it isn't in use */
-	private String problem(PluginEntry entry, PluginShelf shelf) {
+	String problem(PluginEntry entry, PluginShelf shelf) {
 		PluginEntry other = entry.getProblemName() == null ? null : shelf.find(entry.getProblemName());
 		String needed = other == null ? entry.getProblemName() : name(other);
 		String major = shelf.getUnBBayes().substring(0, shelf.getUnBBayes().indexOf('.'));
@@ -547,6 +577,11 @@ final class PluginWords {
 		}
 	}
 
+	/** @return the same while a page is shown, where no box says that there is no internet */
+	String footOfPage(PluginShelf shelf) {
+		return shelf.getConnection() == Connection.OFFLINE ? get("notChecked") : foot(shelf);
+	}
+
 	/** @return what the foot says when nothing waits for the restart */
 	String foot(PluginShelf shelf) {
 		if (shelf.getConnection() == Connection.CHECKING) {
@@ -572,7 +607,7 @@ final class PluginWords {
 		List<String> all = new ArrayList<String>();
 		count(all, "countUpdated", shelf.in(State.UPDATED).size());
 		count(all, "countNew", shelf.in(State.INSTALLED).size());
-		count(all, "countRemoved", shelf.in(State.REMOVED).size());
+		count(all, "countRemoved", shelf.in(State.REMOVED).size() + shelf.getLeaving());
 		return all.isEmpty() ? null : get("restartFor", String.join(", ", all));
 	}
 

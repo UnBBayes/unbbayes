@@ -1,16 +1,24 @@
 package unbbayes.gui.plugins;
 
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.function.BiConsumer;
 
+import javax.accessibility.AccessibleAction;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
+import javax.swing.AbstractAction;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JProgressBar;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.plugins.PluginWords.Action;
@@ -57,6 +65,26 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 		add(text);
 		add(button);
 		add(bar);
+		setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		button.setCursor(Cursor.getDefaultCursor());
+		addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseClicked(MouseEvent e) {
+				if (SwingUtilities.isLeftMouseButton(e)) {
+					press.accept(Action.DETAILS, PluginTile.this.entry);
+				}
+			}
+		});
+		getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "open");
+		getInputMap().put(KeyStroke.getKeyStroke("SPACE"), "open");
+		getActionMap().put("open", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				press.accept(Action.DETAILS, PluginTile.this.entry);
+			}
+		});
 		addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusGained(FocusEvent e) {
@@ -233,20 +261,47 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 	@Override
 	public AccessibleContext getAccessibleContext() {
 		if (accessibleContext == null) {
-			accessibleContext = new AccessibleJComponent() {
-				private static final long serialVersionUID = 1L;
-
-				@Override
-				public AccessibleRole getAccessibleRole() {
-					return AccessibleRole.LIST_ITEM;
-				}
-
-				@Override
-				public String getAccessibleName() {
-					return title.getText() + ". " + text.getText();
-				}
-			};
+			accessibleContext = new Spoken();
 		}
 		return accessibleContext;
+	}
+
+	/** What a screen reader knows about it: it can open the page too. */
+	private final class Spoken extends AccessibleJComponent implements AccessibleAction {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public AccessibleRole getAccessibleRole() {
+			return AccessibleRole.LIST_ITEM;
+		}
+
+		@Override
+		public String getAccessibleName() {
+			return title.getText() + ". " + text.getText();
+		}
+
+		@Override
+		public AccessibleAction getAccessibleAction() {
+			return this;
+		}
+
+		@Override
+		public int getAccessibleActionCount() {
+			return 1;
+		}
+
+		@Override
+		public String getAccessibleActionDescription(int i) {
+			return i == 0 ? AccessibleAction.CLICK : null;
+		}
+
+		@Override
+		public boolean doAccessibleAction(int i) {
+			if (i == 0) {
+				getActionMap().get("open").actionPerformed(new ActionEvent(PluginTile.this, ActionEvent.ACTION_PERFORMED, "open"));
+			}
+			return i == 0;
+		}
 	}
 }
