@@ -3592,6 +3592,13 @@ public class GraphPane extends UCanvas {
 			}
 		}
 
+		private void nameTheNetworkInTheTitle(String popupName) {
+			String name = controller.getNetwork().getName();
+			if (name != null && !name.trim().isEmpty()) {
+				((JDialog) searchPopup).setTitle(resource.getString(popupName) + " \u2013 " + name);
+			}
+		}
+
 		/**
 		 * Common functionality of the search and filter pop up
 		 * @param popupName indicates name of the window
@@ -3600,6 +3607,9 @@ public class GraphPane extends UCanvas {
 			if (searchPopup != null) {
 				// reset the table before showing it again.
 				resetNodeTable();
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					nameTheNetworkInTheTitle(popupName); // it may have been renamed
+				}
 				searchPopup.setVisible(true);
 			} else {
 				// instantiate the pop-up
@@ -3609,6 +3619,9 @@ public class GraphPane extends UCanvas {
 					searchPopup = new JDialog((JFrame) null, resource.getString(popupName), true);
 				}
 				searchPopup.setLayout(new BorderLayout());
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					nameTheNetworkInTheTitle(popupName); // each network has its own filter, and two can be open
+				}
 			
 				// the main panel
 				mainPanel = new JPanel(new BorderLayout());
