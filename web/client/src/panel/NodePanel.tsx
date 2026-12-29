@@ -14,6 +14,7 @@ import { EVIDENCE_TYPES } from '../protocol/types';
 import type { ContinuousDistribution, EvidenceType, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, NodeTable } from '../protocol/types';
 import { likelihoodText } from '../evidence/softEvidence';
 import { Icon } from '../shell/Icon';
+import { continuousChild } from '../canvas/continuous';
 import { useNetwork } from '../canvas/useNetwork';
 import { whyViewOnly } from '../account/ViewOnly';
 import {
@@ -74,6 +75,8 @@ export interface NodePanelProps {
   node: string;
   /** Called after a rename is sent, so the canvas can keep the node selected. */
   onRenamed?: (newName: string) => void;
+  /** Called with a sentence for the notice box when the page doesn't send an edit (#3742). */
+  onNotice?: (text: string) => void;
   /** Opens the soft evidence dialog for the node (#906); absent while edits can't be sent. */
   onSoftEvidence?: (node: string) => void;
   /** Opens the conditional likelihood dialog (#966). */
@@ -84,17 +87,17 @@ export interface NodePanelProps {
   waiting?: boolean;
 }
 
-export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional, onClose, waiting = false }: NodePanelProps) {
+export function NodePanel({ store, messages, node: name, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting = false }: NodePanelProps) {
   const { doc, status, viewOnly, watching } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} watching={watching} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClose={onClose} waiting={waiting} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} watching={watching} onRenamed={onRenamed} onNotice={onNotice} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClose={onClose} waiting={waiting} />;
 }
 
-function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenamed, onSoftEvidence, onConditional, onClose, waiting }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; watching: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClose?: () => void; waiting: boolean }) {
+function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; watching: boolean; onRenamed?: (n: string) => void; onNotice?: (text: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClose?: () => void; waiting: boolean }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)} {...waits(waiting)}>
@@ -124,7 +127,7 @@ function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenam
       }} />
       {inHierarchy(node) && <FolderSection doc={doc} node={node} messages={messages} onApply={send} />}
       <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
-      {node.type !== 'utility' && node.type !== 'continuous' && <StatesSection doc={doc} node={node} messages={messages} closed={closed} onApply={send} />}
+      {node.type !== 'utility' && node.type !== 'continuous' && <StatesSection doc={doc} node={node} messages={messages} closed={closed} onApply={send} onNotice={onNotice} />}
       {(node.type === 'chance' || node.type === 'decision') && (
         <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
@@ -419,7 +422,7 @@ function problemText(messages: Messages, problem: StatesProblem): string {
   }
 }
 
-function StatesSection({ doc, node, messages, onApply, closed }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; closed: boolean; onApply: (op: { action: string; args: Record<string, unknown> }) => void }) {
+function StatesSection({ doc, node, messages, onApply, onNotice, closed }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; closed: boolean; onApply: (op: { action: string; args: Record<string, unknown> }) => void; onNotice?: (text: string) => void }) {
   const [draft, setDraft] = useState<DraftState[]>(() => draftStatesOf(node.states));
   const [dragged, setDragged] = useState<number | null>(null);
   // the states changed on the service (by anyone): start again from them. Keyed by content,
@@ -430,7 +433,17 @@ function StatesSection({ doc, node, messages, onApply, closed }: { doc: NetworkD
   const problem = statesProblem(names);
   const same = draft.length === node.states.length && draft.every((s, i) => s.from === i && s.name === node.states[i]);
   const op = problem === null && !same ? statesOps(doc, node, draft) : null;
-  const reorder = isReorder(draft, node.states.length);
+  // the service refuses new states for a parent of a continuous node: say so, and keep what was typed (#3742)
+  const fixedBy = continuousChild(doc, node.name);
+  const canApply = fixedBy === null ? op !== null : problem === null && !same;
+  const apply = () => {
+    if (fixedBy !== null) {
+      onNotice?.(messages.statesContinuousChild(node.name, fixedBy));
+    } else if (op) {
+      onApply(op);
+    }
+  };
+  const reorder = fixedBy === null && isReorder(draft, node.states.length);
   const fresh = () => {
     for (let i = draft.length + 1; ; i++) {
       const candidate = `${messages.newStateBase}${i}`;
@@ -492,7 +505,7 @@ function StatesSection({ doc, node, messages, onApply, closed }: { doc: NetworkD
         <button type="button" onClick={() => setDraft([...draft, { name: fresh(), from: null }])}>
           {messages.addState}
         </button>
-        <button type="button" disabled={op === null} onClick={() => op && onApply(op)}>
+        <button type="button" disabled={!canApply} onClick={apply}>
           {messages.applyStates}
         </button>
         <button type="button" disabled={same} onClick={() => setDraft(draftStatesOf(node.states))}>

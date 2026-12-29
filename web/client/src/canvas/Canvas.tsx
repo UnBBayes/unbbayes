@@ -80,6 +80,7 @@ import {
   type BeliefFlowNode,
   type CanvasOp,
 } from './graph';
+import { isContinuous, whyNotDeleted } from './continuous';
 import { moveInSight } from './inSight';
 import { useScrollEnds } from './useScrollEnds';
 import { useNetwork } from './useNetwork';
@@ -605,6 +606,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       if (!doc || !c.source || !c.target) {
         return;
       }
+      const continuous = [c.source, c.target].find((name) => isContinuous(doc, name));
+      if (continuous !== undefined) {
+        setNotice(messages.noArcContinuous(continuous));
+        return;
+      }
       if (doc.nodes.find((n) => n.name === c.source)?.type === 'utility') {
         setNotice(messages.utilityNoChildren(c.source));
         return;
@@ -677,13 +683,26 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     [store, send],
   );
 
+  /** Says why nothing is deleted if a continuous node forbids one of these ops (#3742); false if none does. */
+  const forbidden = useCallback(
+    (ops: CanvasOp[]) => {
+      const now = store.view();
+      const why = now && whyNotDeleted(now, ops, messages);
+      if (why) {
+        setNotice(why);
+      }
+      return !!why;
+    },
+    [store, messages],
+  );
+
   // before the canvas takes the nodes away, so that Cancel leaves them and the selection as they were
   const onBeforeDelete: OnBeforeDelete<BeliefFlowNode, FlowEdge> = useCallback(
     async ({ nodes: gone, edges: cut }) => {
       const ops = deleteOps(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })));
-      return (await askFirst(asOne(ops, messages.deleteStep), false)) ?? true;
+      return !forbidden(ops) && ((await askFirst(asOne(ops, messages.deleteStep), false)) ?? true);
     },
-    [askFirst, messages],
+    [askFirst, forbidden, messages],
   );
   const onDelete: OnDelete<BeliefFlowNode, FlowEdge> = useCallback(
     ({ nodes: gone, edges: cut }) => {
@@ -1171,8 +1190,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       pastes.current = 0;
       if (cut && canEdit) {
         const names = clip.nodes.map((n) => n.name);
+        const ops = deleteOps(names, []);
+        if (forbidden(ops)) {
+          return true; // the nodes are on the clipboard, as after Copy
+        }
         const cutNow = () => deleteNow(names, [], messages.cutStep);
-        const answer = askFirst(asOne(deleteOps(names, []), messages.cutStep), true);
+        const answer = askFirst(asOne(ops, messages.cutStep), true);
         if (answer) {
           void answer.then((yes) => yes && cutNow());
         } else {
@@ -1181,7 +1204,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
       return true;
     },
-    [doc, selectedNames, canEdit, deleteNow, askFirst, messages],
+    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages],
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
@@ -1705,6 +1728,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             messages={messages}
             node={open.node}
             onRenamed={onRenamed}
+            onNotice={setNotice}
             onSoftEvidence={canEdit ? setSoftNode : undefined}
             onConditional={canEdit ? setConditionalNode : undefined}
             onClose={narrow ? closeNode : undefined}

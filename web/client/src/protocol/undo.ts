@@ -180,6 +180,16 @@ function restoreOps(before: NetworkDoc, after: NetworkDoc, staled: string[]): Op
   return ops;
 }
 
+/**
+ * The op that puts the nodes that {@code op} removes back in their folders, once they are there again; empty if none was in
+ * one. The way back that the server sends leaves this out (#969).
+ */
+export function foldersBack(before: NetworkDoc, op: Op): Op[] {
+  const calls = op.action === 'batch' && Array.isArray(op.args.actions) ? (op.args.actions as Op[]) : [op];
+  const fromFolder = calls.some((c) => c?.action === 'remove_node' && !!folderOf(before.hierarchy, String(c.args?.name))?.length);
+  return fromFolder ? [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy } }] : [];
+}
+
 /** The op that takes {@code op} back, run right after it; null if this editor can't. */
 export function inverseOf(before: NetworkDoc, op: Op, name?: string): Op | null {
   const applied = applyOp(before, op.action, op.args);

@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import { connectedStore } from '../test/fakeSocket';
 import { applyOp } from './reducers';
 import type { NetworkDoc } from './types';
-import { changedSince, footprint, inverseOf, type Op } from './undo';
+import { changedSince, foldersBack, footprint, inverseOf, type Op } from './undo';
 
 // Rain -> WetGrass, with a finding on WetGrass
 const garden: NetworkDoc = {
@@ -300,14 +300,166 @@ describe('NetworkStore undo and redo', () => {
     expect(sent()[sent().length - 1]).toEqual({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
   });
 
-  it('empties the undo stack, and says so, at an edit it cannot take back', () => {
+  it('empties the undo stack, and says so, once the server has made an edit it cannot take back', () => {
     const { store, socket } = setup();
     void store.edit('move_node', { name: 'Rain', x: 5, y: 6 });
     // the table it would overwrite is not known, so this set_cpt has no inverse
     void store.edit('set_states', { name: 'WetGrass', states: ['a', 'b', 'c'] });
     socket().ops().forEach((op, i) => socket().answer('accepted', op, 5 + i));
     void store.edit('set_cpt', { node: 'WetGrass', rows: [{ given: { Rain: 'yes' }, probabilities: [0.2, 0.3, 0.5] }, { given: { Rain: 'no' }, probabilities: [0.2, 0.3, 0.5] }] });
+    expect(store.history).toMatchObject({ undoReady: false, resets: 0 });
+    socket().answer('accepted', socket().ops().at(-1)!, 7);
     expect(store.history).toMatchObject({ undo: 0, resets: 1 });
+  });
+
+  describe('an edit without a way back (#3742)', () => {
+    // nobody has read WetGrass's table yet, so the page can't put it back; Rain is in a folder
+    const unread: NetworkDoc = {
+      ...garden,
+      nodes: [garden.nodes[0], { ...garden.nodes[1], table: null }, { ...garden.nodes[0], name: 'Sun', children: [], x: 400 }],
+      evidence: {},
+      hierarchy: [{ folder: 'Weather', items: ['Rain'] }, 'WetGrass', 'Sun'],
+    };
+    const A = { name: 'Sun', x: 1, y: 1 };
+    const C = { name: 'Sun', x: 2, y: 2 };
+    const back = {
+      action: 'batch',
+      args: { actions: [{ action: 'add_node', args: { name: 'Rain', states: ['yes', 'no'], x: 100, y: 80 } }, { action: 'add_edge', args: { from: 'Rain', to: 'WetGrass' } }] },
+    };
+    const refusal = { error: { code: 'unsupported_node', message: 'no', hint: null } };
+
+    function made() {
+      const { store, socket, join } = connectedStore();
+      join(unread);
+      let version = 4;
+      const edits = () => socket().ops().filter((o) => o.action !== 'get_cpt');
+      const accept = (i: number, extra: Record<string, unknown> = {}) => socket().answer('accepted', edits()[i], ++version, extra);
+      const refuse = (i: number) => socket().answer('rejected', edits()[i], version, refusal);
+      const b = () => act(() => void store.edit('remove_node', { name: 'Rain' }));
+      const move = (args: Record<string, unknown>) => act(() => void store.edit('move_node', args));
+      const undo = () => {
+        let problem: unknown;
+        act(() => {
+          problem = store.undo();
+        });
+        return problem;
+      };
+      move(A);
+      accept(0);
+      return { store, socket, edits, accept, refuse, b, move, undo };
+    }
+
+    it('stops undo until the answer, also with a later edit; refused, only it goes', () => {
+      const { store, edits, accept, refuse, b, move, undo } = made();
+      b();
+      expect(store.history).toMatchObject({ undoReady: false, resets: 0 });
+      expect(undo()).toEqual({ kind: 'pending' });
+      move(C);
+      expect(store.history).toMatchObject({ undoReady: false });
+      expect(undo()).toEqual({ kind: 'pending' });
+      expect(edits()).toHaveLength(3);
+      refuse(1);
+      accept(2);
+      expect(store.history).toMatchObject({ undo: 2, redo: 0, undoReady: true, resets: 0 });
+      expect(undo()).toBeNull();
+      expect(edits()[3].args).toEqual(A);
+      accept(3);
+      expect(undo()).toBeNull();
+      expect(edits()[4].args).toEqual({ name: 'Sun', x: 400, y: 80 });
+    });
+
+    it('made without a way back, takes the steps before it along and leaves the later one', () => {
+      const { store, edits, accept, b, move, undo } = made();
+      b();
+      move(C);
+      expect(store.history.resets).toBe(0);
+      accept(1);
+      expect(store.history).toMatchObject({ undo: 1, resets: 1 });
+      accept(2);
+      expect(undo()).toBeNull();
+      expect(edits()[3].args).toEqual(A);
+      accept(3);
+      expect(undo()).toEqual({ kind: 'nothing' });
+    });
+
+    it('is a normal step with the way back of the server, and the node returns to its folder', () => {
+      const { store, edits, accept, b, undo } = made();
+      b();
+      accept(1, { result: { ok: true, action: 'remove_node', inverse: back } });
+      expect(store.history).toMatchObject({ undo: 2, undoReady: true, resets: 0 });
+      expect(undo()).toBeNull();
+      expect((edits()[2].args as { actions: Op[] }).actions).toEqual([...back.args.actions, { action: 'set_hierarchy', args: { hierarchy: unread.hierarchy } }]);
+      expect(store.view()!.hierarchy).toEqual(unread.hierarchy);
+      accept(2);
+      expect(undo()).toBeNull();
+      expect(edits()[3].args).toEqual({ name: 'Sun', x: 400, y: 80 });
+    });
+
+    it('takes the way back of the server for a delete of several nodes too', () => {
+      const { store, edits, accept, undo } = made();
+      const actions = ['Rain', 'WetGrass'].map((name) => ({ action: 'remove_node', args: { name } }));
+      act(() => void store.edit('batch', { actions }));
+      accept(1, { result: { ok: true, action: 'batch', inverse: back } });
+      expect(store.history).toMatchObject({ undo: 2, resets: 0 });
+      expect(undo()).toBeNull();
+      expect((edits()[2].args as { actions: Op[] }).actions.at(-1)).toEqual({ action: 'set_hierarchy', args: { hierarchy: unread.hierarchy } });
+    });
+
+    it('stops undo in the same way when redo makes it again', () => {
+      const { store, accept, refuse, b, undo } = made();
+      b();
+      accept(1, { result: { ok: true, action: 'remove_node', inverse: { action: 'add_node', args: { name: 'Rain', states: ['yes', 'no'], x: 100, y: 80 } } } });
+      undo();
+      accept(2);
+      expect(store.history).toMatchObject({ undo: 1, redo: 1 });
+      act(() => void store.redo());
+      expect(store.history).toMatchObject({ undoReady: false, resets: 0 });
+      expect(undo()).toEqual({ kind: 'pending' });
+      refuse(3);
+      expect(store.history).toMatchObject({ undo: 1, undoReady: true, resets: 0 });
+    });
+
+    it('starts undo again when its answer was lost with the connection, but it was made', () => {
+      const { store, socket, edits, b } = made();
+      b();
+      const { clientOpId } = edits()[1];
+      socket().push({ type: 'op', networkId: 'n1', version: 6, author: 'ana', clientOpId, action: 'remove_node', args: { name: 'Rain' } });
+      expect(store.pending).toEqual([]);
+      expect(store.history).toMatchObject({ undo: 0, resets: 1 });
+    });
+
+    it.each(['with', 'without'])('gives redo back what it had when the last edit, one %s a way back, is refused', (kind) => {
+      const { store, edits, accept, refuse, b, move, undo } = made();
+      undo();
+      accept(1);
+      expect(store.history).toMatchObject({ undo: 0, redo: 1 });
+      if (kind === 'with') {
+        move(C);
+      } else {
+        b();
+      }
+      expect(store.history).toMatchObject({ redo: 0 });
+      refuse(2);
+      expect(store.history).toMatchObject({ undo: 0, redo: 1, redoReady: true, resets: 0 });
+      act(() => expect(store.redo()).toBeNull());
+      expect(edits()[3].args).toEqual(A);
+    });
+
+    it('leaves redo empty when something was edited after the refused edit', () => {
+      const { store, accept, refuse, b, move, undo } = made();
+      undo();
+      accept(1);
+      b();
+      move(C);
+      refuse(2);
+      expect(store.history).toMatchObject({ redo: 0 });
+      accept(3);
+      expect(store.history).toMatchObject({ undo: 1, redo: 0 });
+    });
+
+    it('remembers no folder for a node that is in none', () => {
+      expect(foldersBack(unread, { action: 'remove_node', args: { name: 'Sun' } })).toEqual([]);
+    });
   });
 
   it('does not count a different arc order after undoing a remove_node as someone else\'s change (#941 review)', () => {
