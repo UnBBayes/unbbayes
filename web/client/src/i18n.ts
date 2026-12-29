@@ -239,6 +239,8 @@ export interface Messages {
   shortcutFilter: string;
   shortcutSelectAll: string;
   shortcutDelete: string;
+  shortcutMove: string;
+  shortcutMoveFar: string;
   shortcutEscape: string;
   shortcutRuleOut: string;
   close: string;
@@ -696,6 +698,8 @@ const messages: Record<Locale, Messages> = {
     shortcutFilter: 'Filter the nodes in the evidence panel',
     shortcutSelectAll: 'Select all nodes',
     shortcutDelete: 'Delete the selection',
+    shortcutMove: 'Move the selected nodes',
+    shortcutMoveFar: 'Move them further',
     shortcutEscape: 'Back to the select tool; close a dialog',
     shortcutRuleOut: 'Rule a state out',
     close: 'Close',
@@ -1143,6 +1147,8 @@ const messages: Record<Locale, Messages> = {
     shortcutFilter: 'Filtrar os nós no painel de evidências',
     shortcutSelectAll: 'Selecionar todos os nós',
     shortcutDelete: 'Remover a seleção',
+    shortcutMove: 'Mover os nós selecionados',
+    shortcutMoveFar: 'Movê-los mais longe',
     shortcutEscape: 'Voltar à ferramenta de seleção; fechar um diálogo',
     shortcutRuleOut: 'Descartar um estado',
     close: 'Fechar',

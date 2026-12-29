@@ -113,6 +113,9 @@ export function toFlowNodes(
       position,
       selected: old?.selected ?? false,
       dragging: old?.dragging,
+      // without its size React Flow hides a card, half a card away, until it has measured it again: a flicker with every
+      // press of an arrow key (#4038). It measures again by itself when the size changes
+      ...(old?.measured ? { measured: old.measured } : {}),
       data: { name: node.name, type: node.type, bars, stale, finding: doc.evidence[node.name] ?? null, color: node.color ?? null, ...(node.explanation ? { explanation: true } : {}) },
     };
   });

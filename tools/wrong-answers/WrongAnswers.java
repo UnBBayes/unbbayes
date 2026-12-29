@@ -345,8 +345,9 @@ public final class WrongAnswers {
 			if (find(kind) < 0) {
 				return false;
 			}
+			long before = result.numbers + result.leftOut;
 			check();
-			return true;
+			return result.numbers + result.leftOut > before; // a network where nothing can be judged doesn't count as right
 		}
 
 		/** States that no combination allows: there has to be a message. After one is taken back, there has to be an answer again. */

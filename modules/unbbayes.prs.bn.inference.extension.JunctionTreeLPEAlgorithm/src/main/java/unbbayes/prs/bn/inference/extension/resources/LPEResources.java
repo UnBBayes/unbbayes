@@ -29,6 +29,7 @@ public class LPEResources extends ListResourceBundle {
 		{"mapIgnoreEvidence", "Ignore evidence in unselected nodes."},
 		{"lpeLabel", "LPE"},
 		{"absorptionJunctionTreeName", "Junction tree with absortion"},
+		{"absorptionJunctionTreeDescription", "Evidence becomes part of the network when you propagate: a later finding can move a node away from new probabilities entered before."},
 		{"markovNetAlgorithmName", "Markov Net (alpha)"}
 	};
 }

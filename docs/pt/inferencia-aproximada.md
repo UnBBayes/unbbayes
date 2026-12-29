@@ -38,7 +38,7 @@ descompacte cada um na pasta `plugins/` da sua pasta do UnBBayes:
 Abra o UnBBayes de novo. Aparece um menu **Amostragem** (*Sampling*) com **Amostragem lógica** (*Logic
 Sampling*), **Ponderação pela verossimilhança** (*Likelihood Weighting Sampling*) e **Amostragem de Gibbs**
 (*Gibbs Sampling*), e a janela **Opções Globais** (*Global Option*) do editor de redes passa a listar
-**Ponderação pela verossimilhança** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de Junção**
+**Ponderação pela verossimilhança** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de junção**
 (*Junction tree*).
 
 ## Números aleatórios e esta página
@@ -143,20 +143,20 @@ pela verossimilhança ou a árvore de junção: a amostragem de Gibbs recusa ess
 4. Na árvore de evidências, sob **X**, dê um duplo clique em **yes** e clique em **Propagar as evidências**
    (*Propagate evidence*). O UnBBayes sorteia de novo, com a evidência.
 
-![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,82%](../assets/tutorials/approximate-inference-pt/light/04-lw.png#only-light)
-![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,82%](../assets/tutorials/approximate-inference-pt/dark/04-lw.png#only-dark)
+![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,81%](../assets/tutorials/approximate-inference-pt/light/04-lw.png#only-light)
+![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,81%](../assets/tutorials/approximate-inference-pt/dark/04-lw.png#only-dark)
 
 A probabilidade de `yes` de cada nó dado `X = yes`:
 
 | Nó | Exato | Ponderação pela verossimilhança |
 |---|---|---|
 | A | 1,32 % | 1,38 % |
-| S | 68,78 % | 69,25 % |
-| T | 9,24 % | 9,29 % |
-| L | 48,87 % | **48,82 %** |
+| S | 68,78 % | 69,27 % |
+| T | 9,24 % | 9,28 % |
+| L | 48,87 % | **48,81 %** |
 | B | 50,63 % | 50,34 % |
 | E | 57,60 % | 57,63 % |
-| D | 64,08 % | 63,57 % |
+| D | 64,08 % | 63,59 % |
 
 **Tolerância: 1,5 ponto.** Nas 200 execuções a maior diferença foi de 1,13 ponto. Os pesos deixam a estimativa
 mais ruidosa do que 100.000 casos sem peso deixariam, porque poucos casos pesados contam mais que muitos leves;

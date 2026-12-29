@@ -676,6 +676,11 @@ final class DesignKit {
 
 	/** A compiled node: Core's belief card, with the new bar colours. */
 	static void beliefCard(Graphics2D g, double x, double y, double w, String name, Object[][] rows, boolean query) {
+		beliefCard(g, x, y, w, name, rows, query, true);
+	}
+
+	/** @param dot whether the dot says the kind of the node; not where every node is of one kind, as in the MEBN editor's Beliefs */
+	static void beliefCard(Graphics2D g, double x, double y, double w, String name, Object[][] rows, boolean query, boolean dot) {
 		double h = 32 + rows.length * 19 + 6;
 		g.setColor(p.shadow());
 		g.fill(new RoundRectangle2D.Double(x + 1, y + 3, w, h, 16, 16));
@@ -685,11 +690,13 @@ final class DesignKit {
 		g.setColor(query ? p.accent() : outline());
 		g.setStroke(new BasicStroke(query ? 2.4f : 1.2f));
 		g.draw(r);
-		g.setColor(p.badge(NodeStyle.Kind.CHANCE));
-		g.fill(new Ellipse2D.Double(x + 11, y + 12, 7, 7));
+		if (dot) {
+			g.setColor(p.badge(NodeStyle.Kind.CHANCE));
+			g.fill(new Ellipse2D.Double(x + 11, y + 12, 7, 7));
+		}
 		g.setColor(p.text());
 		g.setFont(font(Font.BOLD, 12.5f));
-		g.drawString(name, (float) x + 25, (float) y + 20);
+		g.drawString(name, (float) x + (dot ? 25 : 12), (float) y + 20);
 		g.setColor(p.divider());
 		g.fill(new Rectangle2D.Double(x + 1, y + 30, w - 2, 1));
 		g.setFont(font(Font.PLAIN, 12f));
