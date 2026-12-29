@@ -194,8 +194,7 @@ def bnma_credits(entry):
     """CREDITS.txt of a BNMA model: its whole notice, as CC BY 3.0 asks for with every copy."""
     n = entry["notice"]
     lines = [entry["title"], "=" * len(entry["title"]), "", "Model by %s." % n["authors"], ""]
-    if entry["citation"]:
-        lines.append("Cite: " + entry["citation"] + (" doi:" + entry["doi"] if entry["doi"] else ""))
+    lines.append("Cite: " + bnma.cite(entry["id"]))
     lines += ["Source: " + n["page"], "Licence: " + n["licence"], "Copyright: " + n["copyright"],
               "What we changed: " + n["changes"], n["warranty"] + " " + n["endorsement"],
               "Original file: SHA-256 %s, downloaded %s" % (entry["source"]["sha256"], entry["source"]["retrieved"]),
@@ -383,9 +382,8 @@ def render_bnma_entry(model_id, manifest, prefix, lang="en"):
         parts.append('<p class="gallery-note">%s</p>' % html.escape(bnma.NOTES[model_id][i]))
     if entry:
         parts.append('??? quote "%s"\n\n    <p>%s</p>' % (c["changes"], html.escape(entry["notice"]["changes"])))
-        cite = entry["citation"] or "%s. %s. BNMA, %s" % (m["authors"], m["title"], bnma.page(model_id))
         parts.append('??? quote "%s"\n\n    ```text\n    %s\n    ```'
-                     % (c["cite"], cite + (" doi:" + entry["doi"] if entry["doi"] else "")))
+                     % (c["cite"], bnma.cite(model_id)))
     return '<div class="gallery-entry" id="%s" markdown>\n\n%s\n\n</div>\n' % (bnma_anchor(model_id), "\n\n".join(parts))
 
 
