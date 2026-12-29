@@ -98,7 +98,7 @@ COPY = {
         "file_bnlearn": "Arquivo: cópia do bnlearn (M. Scutari), distribuída com a permissão dele",
         "classic": "Redes clássicas",
         "bnma": "Modelos do repositório da BNMA",
-        "bnma_linked": "Só indicamos o link deste modelo.",
+        "bnma_linked": "Só indicamos o link para este modelo.",
         "bnma_lead": "A Bayesian Network Modelling Association (BNMA) mantém um [repositório]({url}) de modelos que os "
         "autores compartilham. Os arquivos para baixar são cópias convertidas, com as mesmas respostas dos arquivos "
         "originais. A licença é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28 de dezembro de 2026. Os autores não "
