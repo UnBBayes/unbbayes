@@ -1,8 +1,6 @@
--ActivateAll;activateAll;Mark all unknown atoms as active during grounding.;Boolean;
 -cw;cwaPreds;Closed-world predicates, separated by commas.;String;
 Qualquer;qualquer;Closed-world predicates, separated by commas.;Boolean;true
 -maxTries;options.maxTries;Maximum number of tries in WalkSAT.;Integer;100
--maxFlips;options.maxFlips;Maximum number of flips per try.;Float;100
 -learnwt;a;Run Tuffy in discriminative weight learning mode.;Boolean;false
 -mcsatSamples;a;Number of samples used by MC-SAT.;Integer;20
 -dMaxIter;a;Maximum number of iterations for learning.;Integer;500
