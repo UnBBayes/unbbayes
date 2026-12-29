@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      flags: ${{ steps.compare.outputs.flags }}      # empty when nothing was compared
+      found: ${{ steps.compare.outputs.found }}      # empty when nothing was compared
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -73,11 +73,11 @@ jobs:
             unzip -q -o baseline.zip baseline.json
           fi
           echo "Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" >> "$GITHUB_STEP_SUMMARY"
-          python3 tools/ci/time_guard.py --baseline baseline.json --run run --newest newest --summary "$GITHUB_STEP_SUMMARY" --flags "$GITHUB_OUTPUT"
+          python3 tools/ci/time_guard.py --baseline baseline.json --run run --newest newest --summary "$GITHUB_STEP_SUMMARY" --found "$GITHUB_OUTPUT"
 
   comment:
     needs: guard
-    if: needs.guard.outputs.flags != ''
+    if: needs.guard.outputs.found != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -91,7 +91,7 @@ jobs:
       - name: Tell the pull request about its slow tests
         env:
           GH_TOKEN: ${{ github.token }}
-          FLAGS: ${{ needs.guard.outputs.flags }}
+          FOUND: ${{ needs.guard.outputs.found }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         shell: bash      # with pipefail, or tee would hide an error

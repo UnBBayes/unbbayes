@@ -306,7 +306,7 @@ def main(argv=None):
     ap.add_argument("--thresholds", default=str(HERE / "time-guard.json"))
     ap.add_argument("--labels", default="", help="the PR's labels, comma-separated")
     ap.add_argument("--summary", help="append the Markdown here too (the job summary file)")
-    ap.add_argument("--flags", metavar="FILE", help="append flags=<JSON> here (GITHUB_OUTPUT): the slow test classes, for time_notice.py")
+    ap.add_argument("--found", metavar="FILE", help="append found=<JSON> here (GITHUB_OUTPUT): the slow and the good test classes, for time_notice.py")
     ap.add_argument("--enforce", action="store_true")
     a = ap.parse_args(argv)
     if a.enforce and not a.newest:
@@ -330,9 +330,9 @@ def main(argv=None):
     if a.summary:
         with open(a.summary, "a", encoding="utf-8") as f:
             f.write(text)
-    if a.flags:
-        with open(a.flags, "a", encoding="utf-8") as f:
-            f.write(f"flags={json.dumps(notice.test_flags(flags))}\n")
+    if a.found:
+        with open(a.found, "a", encoding="utf-8") as f:
+            f.write(f"found={json.dumps(notice.handover(flags, cur['classes'], baseline, t))}\n")
     return code
 
 

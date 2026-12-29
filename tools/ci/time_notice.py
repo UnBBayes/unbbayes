@@ -13,7 +13,7 @@ The comment names only a test class whose file the pull request adds or changes.
 of them it was somebody else's: a window test that stood still on that machine. The summary of the guard's run still has them all.
 
 `pr` and `main` may write, so they get a few numbers and names from the reading job, take nothing else than names and numbers from them, and
-never run or read anything of the pull request but the list of its files. Input comes from the environment: FLAGS, HEAD_SHA, RUN_URL; MEASURED.
+never run or read anything of the pull request but the list of its files. Input comes from the environment: FOUND, HEAD_SHA, RUN_URL; MEASURED.
 """
 import argparse
 import datetime
@@ -30,7 +30,8 @@ HERE = Path(__file__).resolve().parent
 REPO = os.environ.get("GITHUB_REPOSITORY", "UnBBayes/unbbayes")
 BOT = "github-actions[bot]"
 MARK = "<!-- ci-time-guard -->"
-GONE = "**The slow tests are fast enough now.**"
+GONE = "**No slow test of this pull request is left.**"
+NAMED = re.compile(r"<!-- slow: ([\w.$ ]+) -->")
 TITLE = "CI: the job build on main takes over 5 minutes"
 NIGHTS = re.compile(r"<!-- nights under the goal: (\d+), last (\S+) -->")
 END = "\n\nWritten by the workflow *CI time guard* (`tools/ci/time_notice.py`)."
@@ -58,58 +59,90 @@ def _s(x):
 
 # ------------------------------------------------------------------------------------------------ the pull request
 
-def test_flags(flags):
-    """What the reading job hands over: the test classes that may fail, as {"new", "job", "class", "now", "p90"}."""
-    out = []
+def handover(flags, classes, baseline, t):
+    """What the reading job hands over: {"slow": the test classes that may fail, as {"new", "job", "class", "now", "p90"}, "ok": the names of those
+    that were measured and are within the rule}. A class in neither is unknown: its time could not be compared, or main's newest Builds could not
+    be read. New classes come first in "ok", and the list ends at 90,000 characters, because an environment variable holds 128 KB."""
+    slow, seen, times, base = [], set(), {}, (baseline or {}).get("classes") or {}
     for f in flags:
-        if f["fails"] and f["kind"] in ("class", "new-class"):
+        if f["kind"] in ("class", "new-class"):
             job, _, cls = f["name"].split("|")
-            out.append({"new": f["kind"] == "new-class", "job": job, "class": cls, "now": round(f["now"], 1), "p90": f["p90"]})
-    return out
+            seen.add(cls)
+            if f["fails"]:
+                slow.append({"new": f["kind"] == "new-class", "job": job, "class": cls, "now": round(f["now"], 1), "p90": f["p90"]})
+    for key, now in classes.items():
+        times.setdefault(key.split("|")[2], []).append((key, now))
+    known = {k.split("|")[2] for k in base}
+    new = [c for c, at in times.items() if base and c not in known and all(now <= t["new_class_seconds"] for _, now in at)]
+    old = [c for c, at in times.items() if c in known and any(k in base and base[k]["n"] >= t.get("min_runs", 10) for k, _ in at)]
+    ok, size = [], 0
+    for cls in [*sorted(new), *sorted(old)]:
+        size += len(cls) + 4
+        if size > 90000:
+            break
+        if cls not in seen:
+            ok.append(cls)
+    return {"slow": slow, "ok": ok}
 
 
-def clean(flags):
+NAME = re.compile(r"[\w.$]{1,200}")
+
+
+def clean(found):
     """The same with names and numbers only: a class name comes from a log that the pull request's code can write to."""
-    return [{"new": bool(f["new"]), "job": f["job"], "class": f["class"], "now": float(f["now"]),
-             "p90": None if f["p90"] is None else float(f["p90"])} for f in flags
-            if re.fullmatch(r"[\w ().,-]{1,80}", f["job"]) and re.fullmatch(r"[\w.$]{1,200}", f["class"])]
+    slow = [{"new": bool(f["new"]), "job": f["job"], "class": f["class"], "now": float(f["now"]),
+             "p90": None if f["p90"] is None else float(f["p90"])} for f in found["slow"]
+            if re.fullmatch(r"[\w ().,-]{1,80}", f["job"]) and NAME.fullmatch(f["class"])]
+    return slow, {c for c in found["ok"] if NAME.fullmatch(c)}
 
 
-def own(flags, files):
-    """The flags whose test class the pull request itself adds or changes."""
-    return [f for f in flags if any(p.endswith("/" + f["class"].split("$")[0].replace(".", "/") + ".java") for p in files)]
+def own(cls, files):
+    """Whether the pull request itself adds or changes this test class."""
+    return any(p.endswith("/" + cls.split("$")[0].replace(".", "/") + ".java") for p in files)
 
 
-def pr_comment(flags, run_url, t):
+def pr_comment(flags, run_url, t, unknown=()):
+    """The comment. `unknown`: classes that an earlier Build found slow and that this one says nothing about."""
     rows = []
     for cls in dict.fromkeys(f["class"] for f in flags):
         mine = [f for f in flags if f["class"] == cls]
         rule = (f"a new test class: up to {t['new_class_seconds']} s" if mine[0]["new"] else
                 f"9 of 10 Builds of main take up to {_s(mine[0]['p90'])}: not over {round((t['class']['over_p90_ratio'] - 1) * 100)}% "
                 f"and {t['class']['over_p90_seconds']} s more")
-        rows.append(f"| `{cls.rsplit('.', 1)[-1]}` | {', '.join(_s(f['now']) + ' in ' + f['job'] for f in mine)} | {rule} |")
+        rows.append(f"| `{cls.rsplit('.', 1)[-1]}` | {', '.join(_s(f['now']) + ' in `' + f['job'] + '`' for f in mine)} | {rule} |")
     return "\n".join([MARK, "**Tests of this pull request make every Build slower.** This stops nothing; please repair it before the merge.", "",
                       "| Test class | Time | The rule |", "|---|---|---|", *rows, "",
+                      *(["Slow in an earlier Build, and not compared this time: " + ", ".join(f"`{c.rsplit('.', 1)[-1]}`" for c in unknown) + ".", ""]
+                        if unknown else []),
                       "**What to do, one of these:**",
                       "- Make the test faster, or run fewer rounds in each Build and all of them at night.",
                       "- Write in the description why the time is needed.", "",
-                      f"Measured in [this Build]({run_url}). The comment is updated with the next one."]) + END
+                      f"Measured in [this Build]({run_url}). The comment is updated with the next one."]) + END + (
+        f"\n<!-- slow: {' '.join([*dict.fromkeys(f['class'] for f in flags), *unknown])} -->")
 
 
 def pr():
-    flags, sha, t = clean(json.loads(os.environ["FLAGS"])), os.environ["HEAD_SHA"], thresholds()
+    (slow, ok), sha, t = clean(json.loads(os.environ["FOUND"])), os.environ["HEAD_SHA"], thresholds()
     found = [p for p in gh(f"commits/{sha}/pulls") if p["state"] == "open" and p["head"]["sha"] == sha and p["base"]["repo"]["full_name"] == REPO]
     if not found:
         return "no open pull request has this commit as its newest"
     number = found[0]["number"]
     if t["accepted_label"] in [x["name"] for x in found[0]["labels"]]:
         return f"#{number}: accepted by the label {t['accepted_label']}"
-    # with nothing flagged only an older comment matters
-    slow = own(flags, [f["filename"] for f in pages(f"pulls/{number}/files") if f["status"] != "removed"]) if flags else []
     old = next((c for c in pages(f"issues/{number}/comments") if c["user"]["login"] == BOT and c["body"].startswith(MARK)), None)
+    named = NAMED.search(old["body"]) if old else None
+    before = named.group(1).split() if named else []
+    if not slow and not before:
+        return f"#{number}: nothing to say"
+    files = [f["filename"] for f in pages(f"pulls/{number}/files") if f["status"] != "removed"]
+    slow = [f for f in slow if own(f["class"], files)]
+    # fast enough is only what was measured and is within the rule, or is no longer in the pull request
+    unknown = [c for c in before if c not in ok and own(c, files) and c not in {f["class"] for f in slow}]
     if slow:
-        body = pr_comment(slow, os.environ["RUN_URL"], t)
-    elif old and GONE not in old["body"]:
+        body = pr_comment(slow, os.environ["RUN_URL"], t, unknown)
+    elif unknown:
+        return f"#{number}: the comment stays, not compared: {', '.join(unknown)}"
+    elif before:
         body = f"{MARK}\n{GONE} Measured in [this Build]({os.environ['RUN_URL']})." + END
     else:
         return f"#{number}: nothing to say"

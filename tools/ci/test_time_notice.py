@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+import time_guard as tg
 import time_notice as tn
 
 T = tn.thresholds()
@@ -58,26 +59,46 @@ def by_bot(body, who=tn.BOT):
 
 class PullRequest(unittest.TestCase):
 
-    def say(self, github, flags=(SLOW,)):
-        return run(github, "pr", FLAGS=json.dumps(list(flags)), HEAD_SHA=SHA, RUN_URL="https://x/1")
+    def say(self, github, slow=(SLOW,), ok=()):
+        return run(github, "pr", FOUND=json.dumps({"slow": list(slow), "ok": list(ok)}), HEAD_SHA=SHA, RUN_URL="https://x/1")
 
     def test_a_slow_test_of_its_own_gets_one_comment(self):
         g = GitHub()
         self.assertEqual("#7: comment written", self.say(g, [SLOW, {**SLOW, "job": "headless", "now": 26}]))
         (path, data), = g.sent
         self.assertEqual("issues/7/comments", path)
-        self.assertIn("| `DecisionOrderTest` | 19 s in build, 26 s in headless | a new test class: up to 10 s |", data["body"])
+        self.assertIn("| `DecisionOrderTest` | 19 s in `build`, 26 s in `headless` | a new test class: up to 10 s |", data["body"])
         self.assertIn("all of them at night", data["body"])
 
+    def written(self, **more):
+        """A comment as the bot has written it before."""
+        return by_bot(tn.pr_comment([SLOW, {**SLOW, **more}], "u", T))
+
     def test_the_comment_is_updated_and_says_when_it_is_over(self):
-        g = GitHub(comments=[by_bot(tn.MARK, "somebody"), by_bot(tn.MARK + "\nold")])
+        g = GitHub(comments=[by_bot(tn.MARK, "somebody"), self.written()])
         self.say(g)
-        self.say(g, [])
+        self.say(g, (), [SLOW["class"]])
         self.assertEqual(["issues/comments/5"] * 2, [p for p, _ in g.sent])
         self.assertIn(tn.GONE, g.sent[1][1]["body"])
         g = GitHub(comments=[by_bot(g.sent[1][1]["body"])])
-        self.assertEqual("#7: nothing to say", self.say(g, []))
+        self.assertEqual("#7: nothing to say", self.say(g, ()))
         self.assertEqual([], g.sent)
+
+    def test_the_comment_stays_when_the_time_could_not_be_compared(self):
+        g = GitHub(comments=[self.written()])
+        self.assertEqual("#7: the comment stays, not compared: " + SLOW["class"], self.say(g, (), ["a.Other"]))
+        self.assertEqual([], g.sent)
+
+    def test_a_second_slow_test_that_was_not_compared_is_still_named(self):
+        g = GitHub(files=[FILE, "src/test/java/a/B.java"], comments=[self.written(**{"class": "a.B"})])
+        self.say(g)
+        self.assertIn("not compared this time: `B`.", g.sent[0][1]["body"])
+        self.assertEqual([SLOW["class"], "a.B"], tn.NAMED.search(g.sent[0][1]["body"]).group(1).split())
+
+    def test_a_slow_test_that_left_the_pull_request_is_over(self):
+        g = GitHub(files=["src/main/java/A.java"], comments=[self.written()])
+        self.assertEqual("#7: comment updated", self.say(g, ()))
+        self.assertIn(tn.GONE, g.sent[0][1]["body"])
 
     def test_somebody_else_s_slow_test_is_not_named(self):
         g = GitHub(files=["src/main/java/unbbayes/A.java", "src/test/java/unbbayes/other/DecisionOrderTest.java"])
@@ -90,20 +111,52 @@ class PullRequest(unittest.TestCase):
             self.assertEqual([], g.sent)
 
     def test_text_from_a_log_can_t_get_into_the_comment(self):
-        for bad in ({"class": "a.B` @everyone"}, {"class": "a.B\n# x"}, {"job": "build](https://x)"}, {"job": "a|b"}):
-            self.assertEqual([], tn.clean([{**SLOW, **bad}]))
-        self.assertRaises(ValueError, tn.clean, [{**SLOW, "now": "1 @x"}])
-        self.assertEqual([SLOW], tn.clean([SLOW]))
+        for bad in ({"class": "a.B` @everyone"}, {"class": "a.B\n# x"}, {"job": "build](https://x)"}, {"job": "a|b"}, {"job": "a`b"}):
+            self.assertEqual(([], {"a.C"}), tn.clean({"slow": [{**SLOW, **bad}], "ok": ["a.C", "a.D -->"]}))
+        self.assertRaises(ValueError, tn.clean, {"slow": [{**SLOW, "now": "1 @x"}], "ok": []})
+        self.assertIn("in `build www.x.example`", tn.pr_comment([{**SLOW, "job": "build www.x.example"}], "u", T), "no link: GitHub makes one of a bare www.")
 
     def test_an_older_class_names_main_s_time(self):
         body = tn.pr_comment([{**SLOW, "new": False, "p90": 4.0}], "u", T)
         self.assertIn("9 of 10 Builds of main take up to 4.0 s: not over 25% and 5 s more", body)
 
-    def test_only_test_classes_that_may_fail_are_handed_over(self):
-        f = {"kind": "new-class", "name": "build|unbbayes|a.B$C", "now": 12.345, "p90": None, "fails": True}
-        flags = [f, {**f, "fails": False}, {**f, "kind": "job", "name": "build"}]
-        self.assertEqual([{"new": True, "job": "build", "class": "a.B$C", "now": 12.3, "p90": None}], tn.test_flags(flags))
-        self.assertEqual(1, len(tn.own(tn.test_flags(flags), ["src/test/java/a/B.java"])), "a class inside another is in its file")
+    def test_a_class_inside_another_is_in_its_file(self):
+        self.assertTrue(tn.own("a.B$C", ["src/test/java/a/B.java"]))
+
+
+class HandOver(unittest.TestCase):
+    """The guard's own comparison, and what it hands over: slow, good, or neither because it could not be known."""
+    NEW, OLD = "build|unbbayes|a.NewTest", "build|unbbayes|a.OldTest"
+
+    def found(self, new=26.0, old=5.0, baseline=True, newest=10, n=20):
+        base = {"classes": {k: {"n": n, "p50": 5.0, "p90": 6.0} for k in [self.OLD, *(f"build|unbbayes|a.S{i}" for i in range(5))]}, "jobs": {}} if baseline else None
+        cur = {"wall": 1, "jobs": {"build": 200}, "classes": {self.NEW: new, self.OLD: old, **{f"build|unbbayes|a.S{i}": 5.0 for i in range(5)}}}
+        flags = tg.compare(base, cur, T)
+        builds = None if newest is None else [{"jobs": {"build": 200}, "classes": {}}] * newest
+        found = tn.handover(tg.second_look(flags, {}, builds, T), cur["classes"], base, T)
+        return [f["class"] for f in found["slow"]], [c for c in found["ok"] if c.endswith("Test")]
+
+    def test_measured_and_compared(self):
+        self.assertEqual((["a.NewTest"], ["a.OldTest"]), self.found())
+        self.assertEqual(([], ["a.NewTest", "a.OldTest"]), self.found(new=9.0))
+        self.assertEqual((["a.OldTest", "a.NewTest"], []), self.found(old=50.0))
+
+    def test_what_could_not_be_compared_is_neither(self):
+        self.assertEqual(([], ["a.OldTest"]), self.found(newest=None), "main's newest Builds can't be read")
+        self.assertEqual(([], ["a.OldTest"]), self.found(newest=3), "only 3 of them ran the job")
+        self.assertEqual(([], []), self.found(baseline=False), "no baseline")
+        self.assertEqual(([], ["a.NewTest"]), self.found(new=9.0, n=3), "main's Builds hardly ever ran the older class")
+
+    def test_a_class_on_a_runner_of_unknown_speed_is_neither(self):
+        base = {"classes": {self.OLD: {"n": 20, "p50": 5.0, "p90": 6.0}}}
+        cur = {"wall": 1, "jobs": {}, "classes": {self.OLD: 50.0}}
+        self.assertEqual({"slow": [], "ok": []}, tn.handover(tg.compare(base, cur, T), cur["classes"], base, T))
+
+    def test_a_long_list_is_cut_and_new_classes_come_first(self):
+        base = {"classes": {f"build|m|a.{i:0150d}": {"n": 20} for i in range(900)}}
+        found = tn.handover([], {**dict.fromkeys(base["classes"], 1.0), self.NEW: 1.0}, base, T)
+        self.assertEqual("a.NewTest", found["ok"][0])
+        self.assertLess(len(json.dumps(found)), 91000)
 
 
 def night(p50, n=20, **classes):
