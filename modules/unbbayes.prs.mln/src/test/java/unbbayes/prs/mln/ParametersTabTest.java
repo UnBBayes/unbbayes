@@ -185,11 +185,11 @@ public class ParametersTabTest {
 		assertTrue(messages.get(0), messages.get(0).contains("-maxTries"));
 	}
 
-	/** An older file still has the two fields that did nothing: it loads, shows neither, and they stay without effect (#4572). */
+	/** An older file still has the three fields that did nothing: it loads, shows none, and they stay without effect (#4572). */
 	@Test
 	public void anOlderFileWithTheRemovedFieldsLoads() throws Exception {
 		write("-ActivateAll;activateAll;Mark all.;Boolean;true\n"
-				+ "-maxFlips;options.maxFlips;Flips.;Float;100\n-maxTries;options.maxTries;Tries;Integer;7\n");
+				+ "Qualquer;qualquer;Closed.;Boolean;true\n-maxFlips;options.maxFlips;Flips.;Float;100\n-maxTries;options.maxTries;Tries;Integer;7\n");
 		Janela window = window();
 		assertEquals(Arrays.asList("-maxTries"), sorted(window));
 		AbstractButton save = (AbstractButton) get(window, "paramSaveButton");
@@ -208,7 +208,8 @@ public class ParametersTabTest {
 	public void theShippedFile() throws Exception {
 		File shipped = new File("plugins/unbbayes.prs.mln", ParametersFile.NAME);
 		String text = new String(Files.readAllBytes(shipped.toPath()), StandardCharsets.UTF_8);
-		assertTrue(text, !text.contains("-maxFlips") && !text.contains("-ActivateAll"));
+		assertTrue(text, !text.contains("-maxFlips") && !text.contains("-ActivateAll")
+				&& !text.contains("Qualquer"));
 		CommandOptions options = new CommandOptions();
 		assertEquals(Collections.emptyList(), ParametersFile.apply(ParametersFile.read(shipped), options));
 		assertEquals(new CommandOptions().maxFlips, options.maxFlips);

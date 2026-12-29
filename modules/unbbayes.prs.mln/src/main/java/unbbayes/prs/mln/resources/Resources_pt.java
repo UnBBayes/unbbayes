@@ -80,7 +80,6 @@ public class Resources_pt extends ListResourceBundle {
 		{ "marginal", "Marginal" },
 		{ "map", "Inferência MAP" },
 		{ "param-cw", "Predicados de mundo fechado, separados por vírgula." },
-		{ "paramQualquer", "Predicados de mundo fechado, separados por vírgula." },
 		{ "param-maxTries", "Número máximo de tentativas no WalkSAT." },
 		{ "param-learnwt", "Executa o Tuffy no modo de aprendizagem discriminativa de pesos." },
 		{ "param-mcsatSamples", "Número de amostras usadas pelo MC-SAT." },

@@ -86,7 +86,6 @@ public class Resources extends ListResourceBundle {
 		{ "marginal", "Marginal" },
 		{ "map", "MAP inference" },
 		{ "param-cw", "Closed-world predicates, separated by commas." },
-		{ "paramQualquer", "Closed-world predicates, separated by commas." },
 		{ "param-maxTries", "Maximum number of tries in WalkSAT." },
 		{ "param-learnwt", "Run Tuffy in discriminative weight learning mode." },
 		{ "param-mcsatSamples", "Number of samples used by MC-SAT." },

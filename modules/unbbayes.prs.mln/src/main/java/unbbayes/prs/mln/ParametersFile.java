@@ -29,8 +29,9 @@ final class ParametersFile {
 	 * Fields that earlier files have and that never had an effect, so the tab doesn't show them (#4572). Tuffy's limit of
 	 * flips stays its own, 10 for each atom: the 100 of those files is far too few for a large network (#4411). Tuffy
 	 * calls the other option {@code -activateAll}, so {@code -ActivateAll} never matched.
+	 * It has no option for {@code Qualquer}.
 	 */
-	private static final List<String> REMOVED = Arrays.asList("-ActivateAll", "-maxFlips");
+	private static final List<String> REMOVED = Arrays.asList("-ActivateAll", "-maxFlips", "Qualquer");
 
 	private ParametersFile() {
 	}
