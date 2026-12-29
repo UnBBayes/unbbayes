@@ -330,7 +330,7 @@ public class FindingsNamesTest {
 		MultiEntityBayesianNetwork mebn = model("P1");
 		ModelController controller = control(mebn);
 		ObjectEntity place = mebn.getObjectEntityContainer().getListEntity().get(0);
-		for (String name : new String[] {"true", "False", "#7", "type", "UNKNOWN"}) {
+		for (String name : new String[] {"true", "False", "#7", "type", "UNKNOWN", "class", "Class", "STELLA", "stella"}) {
 			try {
 				controller.createEntityInstance(place, name);
 				fail("added " + name);

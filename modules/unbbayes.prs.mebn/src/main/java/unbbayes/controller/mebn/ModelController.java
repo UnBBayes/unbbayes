@@ -1273,7 +1273,8 @@ public class ModelController {
 	private void checkEntityName(String name) throws ReservedWordException {
 		checkReservedWord(name);
 		// adding or renaming an entity doesn't wait for the engine: while it is busy, a load names the name later
-		if (!FindingsLoad.canBeAsked(name) || refuses(name)) {
+		// PowerLoom takes class and STELLA without refusing them, and an entity of that name comes back from a saved file as another one
+		if ("class".equalsIgnoreCase(name) || "stella".equalsIgnoreCase(name) || !FindingsLoad.canBeAsked(name) || refuses(name)) {
 			throw new ReservedWordException(name);
 		}
 	}
