@@ -5,6 +5,7 @@ import java.util.ResourceBundle;
 
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
@@ -542,7 +543,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 			PotentialTable myCPT = this.getProbabilityFunction();
 			
 			// the table must specify the conditional probability of the same variable
-			if (this.equals(cpt.getVariableAt(0))) {	// the 1st variable of CPT indicates who the CPT specifies
+			if (SameName.same(this, cpt.getVariableAt(0))) {	// the 1st variable of CPT indicates who the CPT specifies
 				// check which variables to marginalize out: they are the ones present in my table, but not in 
 				for (int i = 0; i < cpt.getVariablesSize(); i++) {
 					Node var = (Node) cpt.getVariableAt(i);

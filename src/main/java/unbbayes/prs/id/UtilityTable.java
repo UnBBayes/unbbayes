@@ -5,6 +5,7 @@ import java.util.Collection;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.PotentialTable;
 
 /**
@@ -34,7 +35,7 @@ public class UtilityTable extends PotentialTable implements java.io.Serializable
      */
     public void removeVariable(INode variavel) {
     	computeFactors();
-        int index = variableList.indexOf(variavel);
+        int index = SameName.indexOf(variableList, variavel);
         if (index < 0) {
         	return;	// do not attempt to remove something that does not exist.
         }
