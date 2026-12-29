@@ -82,6 +82,7 @@ public class Resources extends ListResourceBundle {
 		{"VariableOutsideFor","Line {0}, column {1}: ''{2}'' can stand for several entities here. Declare it at the start of this cause: for {2} : …"},
 		{"LetAsArgument","Line {0}, column {1}: ''{2}'' is the value that a \"let\" defines, and the arguments of a parent are variables. Give the \"let\" another name."},
 		{"UnknownSetVariable","Line {0}, column {1}: ''{2}'' is not a variable of the MFrag. A new variable needs its type: {2} in Type.{4}"},
+		{"NoParentHasVariable","Line {0}, column {1}: no parent has ''{2}'', so this set is always empty. Leave ''{2}'' out, or add a parent that has it."},
 		{"UnknownType","Line {0}, column {1}: the model has no type ''{2}''.{3}"},
 		{"AggregateNeedsValue","Line {0}, column {1}: ''{2}'' needs a value after \":\"."},
 		{"ANumberIsNeeded","Line {0}, column {1}: a number is needed here, but ''{2}'' is {3}."},

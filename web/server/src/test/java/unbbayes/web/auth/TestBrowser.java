@@ -120,6 +120,17 @@ final class TestBrowser {
 		return URLEncoder.encode(s, StandardCharsets.UTF_8);
 	}
 
+	/** A GET whose answer is a file. */
+	HttpResponse<byte[]> file(String path) throws Exception {
+		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path));
+		headers.forEach(request::header);
+		if (!cookies.isEmpty()) {
+			request.header("Cookie", cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+					.collect(Collectors.joining("; ")));
+		}
+		return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+	}
+
 	/** What the provider does with the redirect: the address it sends the browser back to. */
 	static String atProvider(HttpResponse<String> start) throws Exception {
 		assertEquals(302, start.statusCode(), start.body());

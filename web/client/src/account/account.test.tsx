@@ -405,3 +405,23 @@ describe('the account page', () => {
     expect(screen.getByRole('button', { name: 'Conta: Ana Souza' })).toBeTruthy();
   });
 });
+
+describe('download my data (#3825)', () => {
+  it.each<[Locale, string, string]>([
+    ['en', 'Your data', 'Download my data'],
+    ['pt', 'Seus dados', 'Baixar meus dados'],
+  ])('saves the file the server makes (%s)', async (locale, heading, button) => {
+    const clicked: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.download);
+    });
+    URL.createObjectURL = vi.fn(() => 'blob:data');
+    URL.revokeObjectURL = vi.fn();
+    const { fetcher, state } = server(ANA, () => new Response('PK', { headers: { 'Content-Type': 'application/zip' } }));
+    page(fetcher, vi.fn(), locale);
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(clicked).toEqual(['unbbayes-my-data.zip']));
+    expect(state.calls).toEqual(['GET /api/account/data']);
+  });
+});

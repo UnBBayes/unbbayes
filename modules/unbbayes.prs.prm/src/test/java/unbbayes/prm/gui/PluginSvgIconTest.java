@@ -91,9 +91,12 @@ public class PluginSvgIconTest {
 		}
 	}
 
-	/** The core floor: 4.38.64 is the first core that draws a plug-in's .svg icon. */
+	/**
+	 * The core floor: 4.38.64 is the first core that draws a plug-in's .svg icon, and 4.51.1 the first with
+	 * JunctionTreeAlgorithm.checkEvidence, which the compiler calls (#535).
+	 */
 	@Test
 	public void importsACoreThatDrawsSvgIcons() throws Exception {
-		assertTrue("plugin.xml must import core 4.38.64 or later", descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"));
+		assertTrue("plugin.xml must import core 4.51.1 or later", descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.51.1\" match=\"greater-or-equal\"/>"));
 	}
 }

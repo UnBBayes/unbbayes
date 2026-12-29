@@ -729,6 +729,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"numberAverage","média"},
         {"numberNineOfTen","9 de 10 casos"},
         {"numberFromTo","{0} a {1}"},
+        {"modelNodeStates","{0,choice,1#1 estado|1<{0} estados}"},
+        {"modelNodeOptions","{0,choice,1#1 opção|1<{0} opções}"},
         {"numberLessThan","menos de {0}"},
         {"numberOrMore","{0} ou mais"},
         {"numberLikely","mais provável"},

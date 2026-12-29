@@ -1818,7 +1818,7 @@ public class InstanceSet implements Serializable {
 		}
 		
 		attIndex = 0;
-		for (int att = 0; att < numNumericAttributes; att++) {
+		for (int att = 0; att < numAttributes; att++) { // every column: a number can come after a category (#3109)
 			if (attributeType[att] != NUMERIC) {
 				continue;
 			}

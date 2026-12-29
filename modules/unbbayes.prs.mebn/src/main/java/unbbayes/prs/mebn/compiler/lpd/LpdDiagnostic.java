@@ -39,6 +39,8 @@ public final class LpdDiagnostic {
 		NAME_NEEDS_QUOTES,
 		/** LPD 2: a variable that can stand for several entities, outside a set */
 		UNBOUND_VARIABLE,
+		/** LPD 2, a warning: no parent has a variable of the set, so the set never has a member (#4192) */
+		EMPTY_SET,
 		/** LPD 2: the model has no entity type with this name */
 		UNKNOWN_TYPE,
 		/** LPD 2: the same state, variable or {@code let} twice in one place */

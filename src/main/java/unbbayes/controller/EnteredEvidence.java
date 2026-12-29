@@ -119,6 +119,32 @@ public final class EnteredEvidence {
 		return all;
 	}
 
+	/**
+	 * @return the uncertain evidence in the nodes that a junction tree added, as weights: new probabilities too, because the added node
+	 *         has the weights that lead to them. It leaves out what isn't propagated, and the numbers, on no other node, of a node on which a state was entered later
+	 */
+	static EnteredEvidence inAddedNodes(SingleEntityNetwork network) {
+		EnteredEvidence all = new EnteredEvidence(Collections.<ProbabilisticNode, NumericFinding>emptyMap(), null, false); // weights
+		for (INode added : addedNodes(network)) {
+			List<INode> about = added.getParentNodes();
+			if (!((TreeVariable) added).hasEvidence() || about.isEmpty()) {
+				continue;
+			}
+			TreeVariable node = (TreeVariable) about.get(0);
+			boolean excluded = node.isNegativeFinding(); // "not this state" entered later: both count, as in the compiled view
+			// a state takes the place of numbers alone; numbers that depend on other nodes still say something about those nodes
+			if (node.hasEvidence() && !excluded && about.size() == 1) {
+				continue;
+			}
+			float[] numbers = weights((ProbabilisticNode) added);
+			for (int i = node.getEvidence(); excluded && i < numbers.length; i += node.getStatesSize()) {
+				numbers[i] = 0; // in each combination of the conditions, in which the node's states change fastest
+			}
+			all.uncertain.put(node, new Uncertain(numbers, about.subList(1, about.size())));
+		}
+		return all;
+	}
+
 	/** @return the nodes that a junction tree added for likelihoods. The network knows them, whichever algorithm is chosen now */
 	static Collection<INode> addedNodes(SingleEntityNetwork network) {
 		return network instanceof ProbabilisticNetwork
