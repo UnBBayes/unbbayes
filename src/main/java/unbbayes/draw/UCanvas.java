@@ -20,6 +20,7 @@ import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
+import java.util.function.Function;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -720,6 +721,33 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		repaint();
 	}
 
+	/** What may stand under a node's name, the best first; null where nodes don't have the look of Core 5.0's <i>Model</i>. */
+	private Function<Node, List<String>> secondLines;
+
+	/**
+	 * Draws the nodes as Core 5.0's <i>Model</i> shows them (#4514): a box, a rectangle or a diamond with the outline and fill of
+	 * its kind, the name in bold and a second line under it. On the screen a box also grows for that line where it has the room.
+	 * Off unless a window switches it on; the boxes only grow where the names follow the user's choice.
+	 *
+	 * @param lines what may stand under a node's name, the best first, of which the first that fits is drawn; an empty list for
+	 *              nothing; null to draw the nodes as before
+	 */
+	public void setSecondLines(Function<Node, List<String>> lines) {
+		this.secondLines = lines;
+		fitBoxesToNames();
+		repaint();
+	}
+
+	/** @return whether the nodes have the look of {@link #setSecondLines(Function)} */
+	public boolean isModelStyle() {
+		return secondLines != null;
+	}
+
+	/** @return what may stand under this node's name, the best first; never null */
+	List<String> secondLines(Node node) {
+		return secondLines == null || node == null ? Collections.<String>emptyList() : secondLines.apply(node);
+	}
+
 	/** The sizes that the user gave to nodes here, which their boxes keep; see {@link #fitBoxesToNames()}. */
 	private final Map<Node, Dimension> sizesOfUser = new java.util.IdentityHashMap<Node, Dimension>();
 
@@ -757,11 +785,30 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				}
 			}
 		}
+		if (secondLines != null) {
+			growForSecondLines(shapes, places); // only now that every name has its box, so that none loses room (#4514)
+		}
 		for (int i = 0; i < shapes.size(); i++) {
 			shapes.get(i).drawAt(places.get(i));
 			shapes.get(i).updateNameTip();
 		}
 		repaint();
+	}
+
+	private void growForSecondLines(List<UShape> shapes, List<Rectangle> places) {
+		for (int i = 0; i < shapes.size(); i++) {
+			UShape shape = shapes.get(i);
+			if (shape.getOwnBounds().getSize().equals(sizesOfUser.get(shape.getNode()))) {
+				continue;
+			}
+			for (String line : secondLines(shape.getNode())) {
+				Rectangle wanted = shape.getBoundsForSecondLine(line, places.get(i));
+				if (wanted != null && (wanted.equals(places.get(i)) || isFree(wanted, places, i))) {
+					places.set(i, wanted);
+					break;
+				}
+			}
+		}
 	}
 
 	private static boolean isFree(Rectangle wanted, List<Rectangle> places, int except) {
