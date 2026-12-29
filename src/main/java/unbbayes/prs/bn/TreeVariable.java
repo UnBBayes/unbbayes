@@ -138,18 +138,18 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 
     /**
      * Evidence is held by the number of a state, so a change of the states has to move it (#2986). A finding stays with its
-     * state and goes with it when that state goes. Uncertain evidence has a number for each state, which no longer fit, so
-     * it goes.
+     * state and goes with it when that state goes. Uncertain evidence stays as it is: its numbers no longer fit, and the
+     * next evaluation takes it back and says so, naming the node.
      */
     private void keepFinding(int oldSize, int dropped) {
     	int size = getStatesSize();
     	if (size == oldSize) {
     		return;
     	}
-    	boolean observed = hasEvidence() || hasLikelihood();
+    	boolean observed = hasEvidence() && !hasLikelihood() && vectorFinding == null;
     	int state = evidence;
     	boolean negative = negativeFinding;
-    	boolean gone = hasLikelihood() || vectorFinding != null || (dropped >= 0 ? state == dropped : state >= size);
+    	boolean gone = dropped >= 0 ? state == dropped : state >= size;
     	if (marginalList != null) {
     		initMarginalList(); // one number for each state there is now
     	}
