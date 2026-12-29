@@ -289,7 +289,7 @@ public class ModelColumnsTest {
 			}
 			assertFalse(button[0].isVisible());
 			assertTrue(window.getNetWindowEdition().getModelColumns().isListOpen());
-			assertFalse("empty until #2986", window.getNetWindowEdition().getModelColumns().isPanelOpen());
+			assertTrue("the panel stands beside the canvas (#2986)", window.getNetWindowEdition().getModelColumns().isPanelOpen());
 		});
 		size(700);
 		EdtTestSupport.runOnEdt(() -> {
