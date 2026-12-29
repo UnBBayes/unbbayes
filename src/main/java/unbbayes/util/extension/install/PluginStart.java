@@ -43,7 +43,7 @@ public final class PluginStart {
 					if (shared != null && !shared.getAbsoluteFile().equals(folder.getAbsoluteFile())) {
 						others.addAll(PluginCopy.readSharedFolder(shared));
 					}
-					remember(folder, PluginExchange.run(folder, others, core, lock).getDone());
+					remember(folder, others, PluginExchange.run(folder, others, core, lock).getDone());
 					KeptFiles.keep(folder, KeptFiles.getFolder(), lock);
 				}
 			} finally {
@@ -56,13 +56,13 @@ public final class PluginStart {
 	}
 
 	/** A plug-in that the user removed isn't named at the start any more, also if a copy for UnBBayes 4 stays. */
-	private static void remember(File folder, Collection<WaitingChange> done) {
+	private static void remember(File folder, Collection<PluginCopy> others, Collection<WaitingChange> done) {
 		StartMemory memory = StartMemory.read(folder);
 		for (WaitingChange each : done) {
+			memory.getRemoved().removeIf(one -> one.startsWith(each.getName() + " ")); // installed again, or removed anew
 			if (each.getRelease() == null) {
-				memory.getRemoved().add(each.getName());
-			} else {
-				memory.getRemoved().remove(each.getName()); // installed again
+				others.stream().filter(copy -> copy.getName().equals(each.getName()) || copy.getContains().containsKey(each.getName()))
+						.forEach(copy -> memory.getRemoved().add(each.getName() + " " + copy.getVersion()));
 			}
 		}
 		if (!done.isEmpty()) {

@@ -59,8 +59,13 @@ public final class StartMemory {
 	 *         nothing is said; see "The first start of UnBBayes 5" in docs/design/plugin-manager.md
 	 */
 	public List<PluginEntry> named(PluginShelf shelf) {
-		return shelf.getEntries().stream().filter(each -> each.isInstalled() && each.getProblem() != null && !removed.contains(each.getId()))
+		return shelf.getEntries().stream().filter(each -> each.isInstalled() && each.getProblem() != null && !isRemoved(each))
 				.sorted(Comparator.comparing(PluginEntry::getId)).collect(Collectors.toList());
+	}
+
+	/** @return whether the user removed this plug-in, and what is there of it is the copy that stayed then */
+	public boolean isRemoved(PluginEntry entry) {
+		return removed.contains(entry.getId() + " " + entry.getVersion());
 	}
 
 	/** @return whether the message has something to say that it didn't say before */
@@ -81,7 +86,10 @@ public final class StartMemory {
 				.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
-	/** @return the names of the plug-ins that the user removed */
+	/**
+	 * @return for each plug-in that the user removed, <code>NAME VERSION</code> of each copy that stayed; another version that is added later, also by
+	 *         hand, is named again
+	 */
 	public Set<String> getRemoved() {
 		return removed;
 	}

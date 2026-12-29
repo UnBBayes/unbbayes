@@ -1,6 +1,8 @@
 package unbbayes.gui.plugins;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assume.assumeNotNull;
@@ -9,6 +11,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -55,8 +58,8 @@ public class StartNoticeTest {
 		shelf.check();
 		shelf.await(() -> StartNotice.isReady(shelf.shelf));
 		SwingUtilities.invokeAndWait(() -> {
-			List<PluginEntry> named = StartMemory.read(root.getRoot()).named(shelf.shelf);
-			message = new StartNotice.Message(shelf.shelf, named, language, () -> { });
+			StartNotice.Plan plan = StartNotice.plan(shelf.shelf, StartMemory.read(root.getRoot()), Collections.emptyList(), Collections.emptyList());
+			message = new StartNotice.Message(shelf.shelf, plan, language, () -> { });
 		});
 	}
 
@@ -92,6 +95,32 @@ public class StartNoticeTest {
 		assertEquals(StartNotice.Choice.UPDATE_ALL, message.getChoice());
 		SwingUtilities.invokeAndWait(() -> ((JButton) find(message, "manage")).doClick());
 		assertEquals(StartNotice.Choice.MANAGE, message.getChoice());
+	}
+
+	/** At the second start the message says nothing, and the loader's notice doesn't say it in its place. */
+	@Test
+	public void theSecondStartSaysNothingAboutWhatTheMessageNamed() throws Exception {
+		open(Locale.ENGLISH, false, false);
+		StartMemory memory = StartMemory.read(root.getRoot());
+		List<String> loader = Collections.singletonList("the plug-in unbbayes.metaphor cannot be used and will not appear in UnBBayes: it is old.");
+		StartNotice.Plan first = StartNotice.plan(shelf.shelf, memory, Collections.emptyList(), loader);
+		assertTrue(first.isNews);
+		memory.tell(first.named);
+		StartNotice.Plan second = StartNotice.plan(shelf.shelf, StartMemory.read(root.getRoot()), Collections.emptyList(), loader);
+		assertFalse(second.isNews);
+		assertEquals(Collections.emptyList(), second.others());
+	}
+
+	/** A plug-in that doesn't start isn't something the message knows, so it keeps the loader's sentence, also inside the message. */
+	@Test
+	public void whatTheMessageDoesNotNameStillReachesTheUser() throws Exception {
+		open(Locale.ENGLISH, false, false);
+		String sentence = "the plug-in org.broken cannot be used and will not appear in UnBBayes: it is installed but did not start.";
+		StartNotice.Plan plan = StartNotice.plan(shelf.shelf, StartMemory.read(root.getRoot()), Collections.emptyList(), Collections.singletonList(sentence));
+		assertEquals(Collections.singletonList(sentence), plan.problems);
+		SwingUtilities.invokeAndWait(() -> message = new StartNotice.Message(shelf.shelf, plan, Locale.ENGLISH, () -> { }));
+		assertEquals("5 plug-ins need your attention", text("title"));
+		assertEquals(sentence, ((javax.swing.JTextArea) find(message, "other")).getText());
 	}
 
 	@Test

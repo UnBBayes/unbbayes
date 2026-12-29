@@ -100,8 +100,10 @@ public class StartMemoryTest {
 	@Test
 	public void aPluginThatTheUserRemovedIsNotNamed() throws Exception {
 		old("x", "org.x", "1.0.0");
-		memory.getRemoved().add("org.x");
+		memory.getRemoved().add("org.x 1.0.0");
 		assertEquals("", named());
+		old("x-added", "org.x", "1.1.0"); // added again by hand
+		assertEquals("org.x 1.1.0 MADE_FOR_OLDER", named());
 	}
 
 	@Test

@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
 import unbbayes.gui.plugins.PluginManagerWindow;
+import unbbayes.util.extension.manager.RefusedPlugin;
 import unbbayes.gui.util.DocsBrowser;
 import unbbayes.util.DocsLinks;
 import unbbayes.gui.util.Shortcuts;
@@ -1782,18 +1783,11 @@ public class UnBBayesFrame extends JFrame {
 			return;
 		}
 		askedAtStart = true;
-		javax.swing.SwingUtilities.invokeLater(() -> {
-			boolean[] said = new boolean[1];
-			PluginManagerWindow.atStart(this, getUnbbayesPluginContextHolder(), this::restartWith, this::countPluginProblems, () -> {
-				said[0] = true;
-				// the message says it all: there is never a second one at the same start
-				getUnbbayesPluginContextHolder().takeUnshownPluginProblems();
-				getUnbbayesPluginContextHolder().takeUnshownRefusals();
-			});
-			if (!said[0]) {
-				PluginProblemsNotice.showIfNew(this, this.getUnbbayesPluginContextHolder());
-			}
-		});
+		// taken now, so that the window shows each once: what the message names isn't repeated, and the rest still reaches the user
+		List<String> problems = getUnbbayesPluginContextHolder().takeUnshownPluginProblems();
+		List<RefusedPlugin> refused = getUnbbayesPluginContextHolder().takeUnshownRefusals();
+		javax.swing.SwingUtilities.invokeLater(() -> PluginManagerWindow.atStart(this, getUnbbayesPluginContextHolder(), this::restartWith,
+				this::countPluginProblems, refused, problems, (leftRefused, leftProblems) -> PluginProblemsNotice.show(this, leftRefused, leftProblems)));
 	}
 
 	/** <i>Manage plug-ins… (5)</i>: how many need attention. */

@@ -8,8 +8,11 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Stream;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -27,6 +30,8 @@ import unbbayes.util.extension.install.PluginEntry;
 import unbbayes.util.extension.install.PluginEntry.Problem;
 import unbbayes.util.extension.install.PluginEntry.State;
 import unbbayes.util.extension.install.PluginShelf;
+import unbbayes.util.extension.install.StartMemory;
+import unbbayes.util.extension.manager.RefusedPlugin;
 
 /**
  * The message at the start of UnBBayes 5 (#4072): one message that names every installed plug-in that isn't in use and that no newer copy replaces, as
@@ -49,6 +54,48 @@ public final class StartNotice {
 	private StartNotice() {
 	}
 
+	/** What a start has to say: the message's part, and what of the loader's problems is not in it. */
+	static final class Plan {
+
+		final List<PluginEntry> named;
+		/** whether the message has something to say that it didn't say before */
+		final boolean isNews;
+		final List<RefusedPlugin> refused;
+		final List<String> problems;
+
+		private Plan(List<PluginEntry> named, boolean isNews, List<RefusedPlugin> refused, List<String> problems) {
+			this.named = named;
+			this.isNews = isNews;
+			this.refused = refused;
+			this.problems = problems;
+		}
+
+		/** @return the sentences of the loader that the message adds below its list */
+		List<String> others() {
+			return Stream.concat(refused.stream().map(String::valueOf), problems.stream()).collect(Collectors.toList());
+		}
+	}
+
+	/**
+	 * Splits what there is to say between the message and the loader's notice by plug-in, not by whether the message is shown this time: what the
+	 * message covers is never repeated, and what it doesn't cover still reaches the user. It covers the plug-ins that it names, and those that the user
+	 * removed, about which nothing is to be done.
+	 */
+	static Plan plan(PluginShelf shelf, StartMemory memory, List<RefusedPlugin> refused, List<String> problems) {
+		List<PluginEntry> named = memory.named(shelf);
+		Set<String> covered = new HashSet<String>();
+		for (PluginEntry each : shelf.getEntries()) {
+			if (named.contains(each) || memory.isRemoved(each)) {
+				covered.add(each.getId());
+				covered.addAll(each.getPluginIds());
+			}
+		}
+		List<RefusedPlugin> leftRefused = refused.stream().filter(each -> !covered.contains(each.getId())).collect(Collectors.toList());
+		List<String> leftProblems = problems.stream().filter(each -> covered.stream().noneMatch(id -> each.contains("plug-in " + id + " ")))
+				.collect(Collectors.toList());
+		return new Plan(named, memory.isNews(named), leftRefused, leftProblems);
+	}
+
 	/** @return whether the versions of the list are known, or won't be: then the message can be shown */
 	static boolean isReady(PluginShelf shelf) {
 		return shelf.getConnection() != PluginShelf.Connection.CHECKING && shelf.getEntries().stream().noneMatch(each -> each.getState() == State.CHECKING);
@@ -62,12 +109,13 @@ public final class StartNotice {
 		private Choice choice = Choice.LATER;
 
 		/** @param done runs after a click */
-		Message(PluginShelf shelf, List<PluginEntry> named, Locale language, Runnable done) {
+		Message(PluginShelf shelf, Plan plan, Locale language, Runnable done) {
 			super(new BorderLayout(0, PluginSizes.px(14)));
+			List<PluginEntry> named = plan.named;
 			PluginWords words = new PluginWords(language);
 			setBorder(BorderFactory.createEmptyBorder(PluginSizes.px(24), PluginSizes.px(28), PluginSizes.px(20), PluginSizes.px(28)));
 			boolean isOnline = shelf.getConnection() == PluginShelf.Connection.READY;
-			boolean isOnlyOlder = named.stream().allMatch(each -> each.getProblem() == Problem.MADE_FOR_OLDER);
+			boolean isOnlyOlder = plan.others().isEmpty() && named.stream().allMatch(each -> each.getProblem() == Problem.MADE_FOR_OLDER);
 			String title = words.count(isOnlyOlder ? "startNewer" : "startAttention", named.size());
 
 			JPanel top = new JPanel(new BorderLayout(0, PluginSizes.px(10)));
@@ -116,6 +164,15 @@ public final class StartNotice {
 				JLabel ready = new JLabel(right);
 				ready.setName("ready " + each.getId());
 				rows.add(ready, at);
+				at.gridy++;
+			}
+			for (String each : plan.others()) {
+				at.gridx = 0;
+				at.gridwidth = 2;
+				at.anchor = GridBagConstraints.LINE_START;
+				JTextArea other = wrapping(each, 540);
+				other.setName("other");
+				rows.add(other, at);
 				at.gridy++;
 			}
 			JPanel above = new JPanel(new BorderLayout()); // the rows stay at the top
@@ -176,14 +233,14 @@ public final class StartNotice {
 	}
 
 	/** Shows the message over the window and returns when it is closed. */
-	static Choice ask(JFrame owner, PluginShelf shelf, List<PluginEntry> named, Locale language) {
+	static Choice ask(JFrame owner, PluginShelf shelf, Plan plan, Locale language) {
 		JDialog dialog = new JDialog(owner, new PluginWords(language).get("title"), true);
-		Message message = new Message(shelf, named, language, dialog::dispose);
+		Message message = new Message(shelf, plan, language, dialog::dispose);
 		dialog.setContentPane(message);
 		dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), javax.swing.KeyStroke.getKeyStroke("ESCAPE"),
 				javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
-		dialog.setSize(PluginSizes.px(620), Math.min(PluginSizes.px(560), Math.max(PluginSizes.px(300), PluginSizes.px(200 + 34 * named.size()))));
+		dialog.setSize(PluginSizes.px(620), Math.min(PluginSizes.px(560), Math.max(PluginSizes.px(300), PluginSizes.px(200 + 34 * plan.named.size() + 60 * plan.others().size()))));
 		dialog.setLocationRelativeTo((Component) owner);
 		dialog.setVisible(true);
 		return message.getChoice();
