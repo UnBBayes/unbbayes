@@ -173,6 +173,36 @@ public class NodePanelTest {
 		assertEquals("Visit to\nAsia?", node.getDescription());
 	}
 
+	/** <i>Edit…</i> opens the states: renaming, adding and removing are each one step of <i>Undo</i>. */
+	@Test
+	public void statesAreRenamedAddedAndRemovedInThePanel() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		press("editStates");
+		type("state0", "no");
+		assertEquals("two states can't have one name", "yes", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(columns().getNodePanel(), "state0Error").isVisible()));
+		type("state0", "often");
+		assertEquals("often", node.getStateAt(0));
+		press("addState");
+		assertEquals(3, node.getStatesSize());
+		press("removeState0");
+		assertEquals(2, node.getStatesSize());
+		assertEquals("no", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(3, node.getStatesSize());
+		assertEquals("often", node.getStateAt(0));
+		press("removeState2");
+		press("removeState1");
+		EdtTestSupport.runOnEdt(() -> assertFalse("the last state stays", find(columns().getNodePanel(), "removeState0").isEnabled()));
+	}
+
+	private void press(String button) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> ((javax.swing.JButton) find(columns().getNodePanel(), button)).doClick(0));
+		settle();
+	}
+
 	/** A new node named with one word takes it as both names, in one step. */
 	@Test
 	public void aNewNodeNamedWithOneWordTakesItAsBothNames() throws Throwable {
