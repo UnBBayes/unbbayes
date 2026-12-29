@@ -58,8 +58,9 @@ contract (§1):
 6. **Configuration.** It removes or renames a setting that self-hosted installs or plug-ins use, or
    changes a default in a way that changes behaviour (for example `auth.mode`).
 
-`core-5.0`'s "triggers 1, 3" now resolve: the plug-in API (#1048, #1049) and the Swing-free model
-(#54, #37). With decision 2, trigger 2 joins them (§5).
+`core-5.0`'s triggers are 1 and 2: the plug-in API (#1048, #1049) and Java 21 (§5). Trigger 3 is not used. #54 and #37 wait for a
+later major: a program without a window already loads one Swing class instead of 228 (#66), and nobody has asked for the rest
+([ruling, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/1508#issuecomment-8168278296)).
 
 **Why the minimum runtime counts as major** (trigger 2):
 - **Who it breaks:** anyone who embeds the core library, or runs the jar on Java 8 to 20. Class files
@@ -219,7 +220,7 @@ contract (§1):
     `core-robust-edges` (#1327);
   - `--release 21`, the SecurityManager removals and the JDK 25 CI follow in 5.0.
 
-  The plug-in API work (#1048, then #1049's removals, #54 and #37) lands in the same 5.0. Plug-in
+  The plug-in API work (#1048, then #1049's removals) lands in the same 5.0. Plug-in
   authors then migrate once, for both.
 - **Requirement: migrate every dependency Java 21 or 25 breaks** (Shou's condition, §7). Before 5.0
   ships:
@@ -249,7 +250,7 @@ contract (§1):
 **Effect on Core's order** (`sequence.md`, "Order per team", #1345):
 - before: … `core-io-uai` → `plugins-p12` (soft) → `core-java-21` → `core-causal-1` → … → `core-5.0`;
 - after: … `core-io-uai` → `plugins-p12` (soft) → **`core-5.0`** (M0 Java 21, M1 guard rails #1048,
-  M2 refactor #54/#37, M3 removals) → `core-causal-1`, `core-dbn-1` and `core-desktop-polish` as 5.x
+  M2 removals #1049, M3 the guide #1050; #54 and #37 wait for a later major) → `core-causal-1`, `core-dbn-1` and `core-desktop-polish` as 5.x
   minors.
 
 #1049 is part of 5.0, delivered with the migration guide (#1050). No 4.x release has to carry its
@@ -258,9 +259,9 @@ deprecations first (§3, 2026-12-23).
 **Edits the PM makes to #1345 once Rommel decides:**
 1. `core.md`:
    - remove the `core-java-21` section, and move its milestones into `core-5.0` as M0;
-   - change `core-5.0`'s title from "5.0 (if contracts break)" to "5.0: Java 21, Swing-free core,
-     stable plug-in API";
-   - replace "TL design (triggers 1, 3)" with "triggers 1, 2, 3 (`versioning.md` §2)".
+   - change `core-5.0`'s title from "5.0 (if contracts break)" to "5.0: Java 21, checked
+     plug-in API";
+   - replace "TL design (triggers 1, 3)" with "triggers 1, 2 (`versioning.md` §2)".
 2. `core.md`: `core-causal-1`'s "comes after `core-java-21`" becomes "after `core-5.0`", and its slot
    text becomes "a 5.x".
 3. `core.md`: put #1049 in `core-5.0`, with the migration guide (#1050) (§3, 2026-12-23).
@@ -296,11 +297,15 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 - **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
   version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on
   the list in `tools/checks/allowlist.toml`. The list only gets shorter, and it is empty before 5.0 is cut (#1438).
-- **What #1048 enforces in CI:**
-  - japicmp compares the plug-in-facing packages against the last release tag of the same major;
-  - a binary or source break fails the build unless the major is bumped;
+- **What #1048 enforces in CI** (`tools/checks/plugin_api.py`; what it compares is in `tools/checks/plugin_api.toml`):
+  - japicmp compares the packages that plug-ins use, and a script the core's extension points, with a released core: for 5.0 the
+    last 4.x release, after that the last release of the same major. Whoever prepares a release of the core raises `baseline`
+    there once it is published;
+  - a binary or source break fails the build, unless the file accepts it with its issue. It can only do that for the next major;
   - an addition passes;
-  - the list of plug-in-facing packages is checked in, so a change to the list is reviewed (`gate:tl`).
+  - the list of packages is checked in, so a change to it is reviewed (`gate:tl`). A plug-in of ours that uses another package
+    fails the check too;
+  - it can't see a method that is still there but behaves differently.
 - **The project's own plug-ins** (in `modules/` and `plugins/`) are rebuilt and their tests run
   against every core change, as today in the `modules` and `plugins` jobs. A 5.0 release ships only
   when all of them are migrated (the release gate: "every plug-in and module works").
