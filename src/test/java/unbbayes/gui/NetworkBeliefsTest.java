@@ -422,7 +422,7 @@ public class NetworkBeliefsTest {
 		});
 		await(() -> !beliefs().getUpdates().isRunning());
 		EdtTestSupport.runOnEdt(() -> {
-			assertEquals(Arrays.asList("reset", "propagate"), new ArrayList<String>(sampler.calls)); // without it, and with it
+			assertEquals(Arrays.asList("propagate", "propagate"), new ArrayList<String>(sampler.calls)); // without it, and with it
 			assertEquals(with[0], belief("L", 0), 1e-5);
 			assertEquals(without[0], beliefs().getUpdates().getBeliefsBeforeEvidence((TreeVariable) node("L"))[0], 1e-5);
 			assertFalse(beliefs().getUpdates().isOutOfDate());

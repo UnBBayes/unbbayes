@@ -574,12 +574,11 @@ public class BeliefUpdates {
 			each.getValue().enterInto(each.getKey());
 		}
 		try {
-			if (observations.isEmpty()) {
-				algorithm.reset(); // not propagate(): the most probable explanation marks its states then, also without evidence
-			} else {
-				algorithm.propagate(); // refuses new probabilities that don't fit (#3494)
-			}
+			algorithm.propagate(); // refuses new probabilities that don't fit (#3494)
 			JunctionTreeAlgorithm.checkEvidence(algorithm);
+			if (observations.isEmpty() && algorithm instanceof JunctionTreeAlgorithm && algorithm.getClass() != JunctionTreeAlgorithm.class) {
+				algorithm.reset(); // the most probable explanation of a plug-in marks its states also without evidence, compiling doesn't
+			}
 			return null;
 		} catch (ImpossibleEvidenceException e) {
 			return e;

@@ -447,14 +447,19 @@ public class ModelToolsTest {
 		comeBackFromTheBeliefs(true);
 	}
 
-	/** @param cards false for a plug-in's algorithm, whose compiled network shows on the canvas of <i>Model</i> */
+	/** @param cards false for an algorithm without cards, whose compiled network shows on the canvas of <i>Model</i> */
 	private void comeBackFromTheBeliefs(boolean cards) throws Throwable {
 		open("new", new FlatLightLaf(),
 				(ProbabilisticNetwork) new NetIO().load(new File(getClass().getResource("/testCases/asia.net").toURI())));
 		EdtTestSupport.runOnEdt(() -> {
 			press(GraphAction.CREATE_PROBABILISTIC_NODE, 2);
 			if (!cards) {
-				window.getController().setInferenceAlgorithm(new unbbayes.prs.bn.JunctionTreeAlgorithm() { });
+				window.getController().setInferenceAlgorithm(new unbbayes.prs.bn.JunctionTreeAlgorithm() {
+					@Override
+					public boolean takesNewProbabilities() {
+						return true; // so it has no cards
+					}
+				});
 			}
 			assertTrue(window.getController().compileNetwork());
 			window.changeToPNCompilationPane();
