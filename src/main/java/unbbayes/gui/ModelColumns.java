@@ -49,6 +49,11 @@ final class ModelColumns extends EditorColumns {
 		this.nodePanel = nodePanel;
 		setPanelOpen(false);
 		nodes.addChangeListener(e -> canvas.showNode(nodes.getSelectedNode()));
+		nodes.setWhenDone(() -> {
+			if (isListFolded()) { // it lies over the canvas, where it may cover the node
+				setListOpen(false);
+			}
+		});
 		canvas.setSelectionListener(this::lookLater);
 		canvas.addMouseListener(new MouseAdapter() { // a click beside the nodes selects none
 			@Override

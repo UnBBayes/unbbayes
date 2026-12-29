@@ -300,6 +300,51 @@ public class ModelColumnsTest {
 		});
 	}
 
+	/** There the list lies over the canvas, and could cover the node that was chosen. */
+	@Test
+	public void inANarrowWindowTheListClosesWhenANodeIsChosen() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		size(700);
+		ModelColumns columns = window.getNetWindowEdition().getModelColumns();
+		javax.swing.JList<Node> rows = list().getList();
+		Runnable clickThirdRow = () -> {
+			java.awt.Rectangle row = rows.getCellBounds(2, 2);
+			click(rows, row.x + 20, row.y + row.height / 2);
+		};
+		EdtTestSupport.runOnEdt(() -> {
+			columns.setListOpen(true);
+			frame.validate();
+			rows.setSelectedIndex(1); // as the arrow keys do
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("somebody still looks for a row", columns.isListOpen());
+			clickThirdRow.run();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("a click closes it", columns.isListOpen());
+			assertEquals("E", list().getSelectedNode().getName());
+			assertTrue("the node is there to see", inView(node("E")));
+			columns.setListOpen(true);
+			rows.getActionMap().get(rows.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("ENTER"))).actionPerformed(null);
+			assertFalse("Enter on a row too", columns.isListOpen());
+			columns.setListOpen(true);
+			list().getFilterField().setText("lung");
+			list().getFilterField().postActionEvent();
+			assertFalse("and in the filter", columns.isListOpen());
+			assertEquals("L", list().getSelectedNode().getName());
+			list().getFilterField().setText("");
+		});
+		size(1200);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(columns.isListOpen());
+			clickThirdRow.run();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("beside the canvas it stays", columns.isListOpen()));
+	}
+
 	@Test
 	public void theClassicWindowDoesNotChange() throws Throwable {
 		open("classic", new FlatLightLaf(), asia());
@@ -321,6 +366,12 @@ public class ModelColumnsTest {
 			EdtTestSupport.runOnEdt(() -> choose(node("L")));
 			settle();
 			EdtTestSupport.runOnEdt(() -> picture("node-list" + end));
+			size(700);
+			EdtTestSupport.runOnEdt(() -> {
+				window.getNetWindowEdition().getModelColumns().setListOpen(true);
+				frame.validate();
+				picture("node-list-narrow" + end);
+			});
 			close();
 		}
 	}
