@@ -756,7 +756,6 @@ public final class Utils {
 			throw new Exception(resource.getString("nominalAttribute"));
 		}
 
-		double MISSING_VALUE = Instance.MISSING_VALUE;
 		int counterIndex = instanceSet.counterIndex;
 		int classIndex = instanceSet.classIndex;
 		int numClasses = instanceSet.numClasses();
@@ -780,15 +779,16 @@ public final class Utils {
 		
 		for (int i = 0; i < count; i++) {
 			value = instanceSet.instances[i].data[att];
-			classValue = (int) instanceSet.instances[i].data[classIndex];
 			weight = instanceSet.instances[i].data[counterIndex];
-			meanPerClass[classValue] += value * weight;
 			
 			/* Check if current value or class valus is a missing value */
-			if (classValue == MISSING_VALUE || value == MISSING_VALUE) {
+			if (Instance.isMissingValue(instanceSet.instances[i].data[classIndex])
+					|| Instance.isMissingValue((float) value)) {
 				/* Skip missing value and missing class value*/
 				continue;
 			}
+			classValue = (int) instanceSet.instances[i].data[classIndex];
+			meanPerClass[classValue] += value * weight;
 			
 			if (i == 0) {
 				/* First loop. Initiate 'avgPerClass' with first value */
@@ -864,6 +864,10 @@ public final class Utils {
 
 		while(instancesEnum.hasMoreElements()){
 			instance = (Instance)instancesEnum.nextElement();
+			if (instance.isMissing(attribute)) {
+				numOfInstances--;
+				continue;
+			}
 			temp = instance.data[attribute];
 			temp = temp - mean;
 			sqrSum = sqrSum + (temp*temp);
@@ -899,6 +903,10 @@ public final class Utils {
 		float weight;
 		while(instancesEnum.hasMoreElements()){
 			instance = (Instance)instancesEnum.nextElement();
+			if (instance.isMissing(attribute)) {
+				numOfInstances--;
+				continue;
+			}
 			weight = instance.getWeight();
 			sum += instance.data[attribute] * weight;
 		}
@@ -1014,6 +1022,10 @@ public final class Utils {
 				
 				/* Compute distribution values */
 				for (int inst = 0; inst < numInstances; inst++) {
+					if (Instance.isMissingValue(instanceSet.instances[inst].data[att])
+							|| Instance.isMissingValue(instanceSet.instances[inst].data[classIndex])) {
+						continue; // (int) NaN is 0, the first value (#3108)
+					}
 					instValue = (int) instanceSet.instances[inst].data[att];
 					classValue = (int) instanceSet.instances[inst].data[classIndex];
 					weight = instanceSet.instances[inst].data[counterIndex];

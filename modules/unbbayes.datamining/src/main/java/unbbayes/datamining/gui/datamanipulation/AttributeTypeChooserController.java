@@ -470,7 +470,9 @@ public class AttributeTypeChooserController {
 				for (int inst = 0; inst < numInstancesAux; inst++) {
 					instance = instanceSet.instances[inst];
 					try {
-						Float.parseFloat(instance.stringValue(att));
+						if (!"?".equals(instance.stringValue(att))) {
+							Float.parseFloat(instance.stringValue(att));
+						}
 					} catch (Exception e) {
 						attributeIsString[att] = true;
 						attributeType[att] = 1;

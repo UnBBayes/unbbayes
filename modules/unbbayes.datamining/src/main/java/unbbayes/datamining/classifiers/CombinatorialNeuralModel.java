@@ -59,6 +59,9 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
  * @exception Exception if classifier can't be built successfully
    */
   public void buildClassifier(InstanceSet instanceSet) throws Exception{
+	// a row without a class teaches nothing, and its NaN class would read as the first one
+	instanceSet = new InstanceSet(instanceSet);
+	instanceSet.deleteWithMissingClass();
 	this.instanceSet = instanceSet;
 	Instance instance;
 	Enumeration instanceEnum = instanceSet.enumerateInstances();
@@ -106,15 +109,14 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 
 	int missingAttNum = 0;
 	for(int att=0; att<attributeNum; att++){
-	  if(instance.isMissing(att)){
+	  if(att != classIndex && instance.isMissing(att)){
 		missingAttNum++;
 	  }
 	}
 
 	evidenceNum = attributeNum - missingAttNum - 1;    // - 1 do attributo classe
-	if(evidenceNum < maxOrder){
-	  maxOrder = evidenceNum;
-	}
+	// a row with gaps has fewer clues: that limits its own combinations, not those of the rows after it
+	int order = Math.min(maxOrder, evidenceNum);
 
 	String[] inputKeys = new String[evidenceNum];      //array com as chaves de entrada
 	int keyIndex = 0;
@@ -125,7 +127,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 	  }
 	}
 
-	combinationsKeys = makeCombinations(inputKeys);     //cria todas as combina��es dos neuronios de entrada
+	combinationsKeys = makeCombinations(inputKeys, order);     //cria todas as combina��es dos neuronios de entrada
 	combinationsSize = combinationsKeys.length;
 
 	for(int i=0; i<combinationsSize; i++){                    //para cada combina�ao gerada
@@ -186,7 +188,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
    * @param inputKeys an array with the input keys to be combined
    * @return the generated combinations of input keys
    */
-  private String[] makeCombinations(String[] inputKeys){
+  private String[] makeCombinations(String[] inputKeys, int order){
 	String[] keysArray, tempArray;
 	String[] combinationsArray;
 	ArrayList<String[]> combinations = new ArrayList<String[]>();
@@ -199,7 +201,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 			tempArray = (String[]) combinations.get(j);
 			tempSize = tempArray.length;                         //pega o tamanho da combina��o
 
-			if (tempSize < maxOrder) {                           //se tamanho da combina��o < ordem m�xima
+			if (tempSize < order) {                           //se tamanho da combina��o < ordem m�xima
 			  keysArray = new String[tempSize + 1];              //cria nova combina��o
 			  keysArray[tempSize] = inputKeys[inputNum];         //adiciona o neuronio de entrada atual
 			  System.arraycopy(tempArray, 0, keysArray, 0, tempSize); //copia o resto da combina��o atual
@@ -303,7 +305,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 	OutputNeuron[] tempOutput;
 
 	for(int att=0; att<numAtt; att++){
-	  if(instance.isMissing(att)){
+	  if(att != classIndex && instance.isMissing(att)){
 		missingAttNum++;
 	  }
 	}
@@ -317,7 +319,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 		keyIndex++;
 	  }
 	}
-	combKeys = makeCombinations(instanceKeys);   //gera as chaves de todas as combina��es ativadas por esta instancia
+	combKeys = makeCombinations(instanceKeys, maxOrder);   //gera as chaves de todas as combina��es ativadas por esta instancia
 
 	for(int i=0; i<combKeys.length; i++){
 	  if(model.containsKey(combKeys[i])){

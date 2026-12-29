@@ -82,8 +82,10 @@ public class Id3 extends DecisionTreeLearning implements Serializable{
 			}
 		}
 
-		//tree generation
-		makeTree(data);
+		//tree generation, without the rows that have no class
+		InstanceSet train = new InstanceSet(data);
+		train.deleteWithMissingClass();
+		makeTree(train);
 	}
 
         //--------------------------------------------------------------------//
@@ -346,18 +348,7 @@ public class Id3 extends DecisionTreeLearning implements Serializable{
 	 * @return the classification
 	 */
 	protected Leaf classifyInstanceAux(Instance instance) {
-		NominalNode node;
-		Node treeNode = xRootNode;
-		int index;
-
-		while (!(treeNode.children.get(0) instanceof Leaf)) {
-			node = (NominalNode)treeNode.children.get(0);
-			// Atributo nominal
-			index = (int) instance.getValue(node.getAttribute());
-			treeNode = (NominalNode)treeNode.children.get(index);
-		}
-
-		return (Leaf)treeNode.children.get(0);
+		return descend(xRootNode, instance);
 	}
 
 	/*************************************************************************/

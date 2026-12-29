@@ -84,6 +84,38 @@ public abstract class DecisionTreeLearning extends Classifier {
 	protected abstract Leaf classifyInstanceAux(Instance instance);
 
 	/**
+	 * Goes down the tree to the instance's leaf. Where the instance has no value for the attribute a node asks about,
+	 * every branch is followed and their training counts are added up, so each counts for as much as the rows it was
+	 * learned from. Before #3108 a gap read as the first value.
+	 *
+	 * @param treeNode the node to start at
+	 * @param instance the instance to classify
+	 * @return the leaf reached, or one made of all the leaves a gap leads to
+	 */
+	protected Leaf descend(Node treeNode, Instance instance) {
+		while (!(treeNode.children.get(0) instanceof Leaf)) {
+			Node first = (Node) treeNode.children.get(0);
+			int attribute = first.getAttribute().getIndex();
+			if (instance.isMissing(attribute)) {
+				Leaf sum = null;
+				for (Object branch : treeNode.children) {
+					Leaf leaf = descend((Node) branch, instance);
+					sum = sum == null ? leaf : sum.plus(leaf);
+				}
+				return sum;
+			}
+			int index;
+			if (first.getAttribute().isNominal()) {
+				index = (int) instance.getValue(attribute);
+			} else {
+				index = instance.getValue(attribute) >= ((NumericNode) first).getSplitValue() ? 0 : 1;
+			}
+			treeNode = (Node) treeNode.children.get(index);
+		}
+		return (Leaf) treeNode.children.get(0);
+	}
+
+	/**
   	 * Descend the tree updating the input parameters with information for
   	 * building a ROC curve.
   	 */

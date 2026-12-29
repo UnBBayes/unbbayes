@@ -179,6 +179,21 @@ site. In short:
 | **Neural Network** | A multilayer perceptron trained by *backpropagation*: the error at the outputs flows back to adjust the weights, with a learning rate, momentum, an activation function and a stopping criterion you set. |
 | **Evaluation** | Measures a saved model on a data set: correctly and incorrectly classified instances with confidence limits, the confusion matrix, and per-class rates (true and false positives, precision, recall). **Batch Evaluation** does it for many models and files. |
 
+## Missing values
+
+Write `?` where a value is missing, in an ARFF or a text file. A word in a numeric column is an error that names its
+line and column. Since this release a gap is never read as a value; what each tool does with it:
+
+| Tool | A gap in the data |
+|---|---|
+| **Preprocessor** (discretization) | Stays missing: the intervals come from the values there are. *Frequency (single bin for zeros)* is the exception: it makes `?` an interval of its own. |
+| **Naive Bayes** and **Combinatorial Neural Model** | The missing clue is left out. |
+| **Neural Network** | The missing clue adds nothing to the inputs; the normalization uses the values there are. |
+| **ID3** | Does not learn from a data set with a gap and says so. To classify a row with a gap, it follows every branch, each counting for as many rows as it was learned from. |
+| **C4.5** | Learns from data with gaps, and classifies a row with a gap as ID3 does. |
+
+A row whose class is missing is left out of training.
+
 ## Known issues
 
 - [#516](https://github.com/UnBBayes/unbbayes/issues/516): the naive Bayes classifier gets its probabilities
