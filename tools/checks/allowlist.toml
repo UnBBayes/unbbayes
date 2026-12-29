@@ -80,7 +80,6 @@ same_core_as_release = ["modules/unbbayes.learning", "modules/unbbayes.learning.
 files = [
   # Imports the core without a version. JPF accepts any core for these, 5.0 included.
   "modules/unbbayes.oobn.resources.ja/plugins/unbbayes.oobn.resources.ja/plugin.xml",
-  "modules/unbbayes.prs.mln/plugins/unbbayes.prs.mln/plugin.xml",
   "plugins/unbbayes.io.DneIO/plugin.xml",
   "plugins/unbbayes.io.GZIPNetIO/plugin.xml",
   "plugins/unbbayes.io.LibDAIFactorGraphIO/plugin.xml",
