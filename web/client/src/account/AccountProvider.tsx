@@ -27,11 +27,25 @@ export interface Notice {
   /** The text is that one has to wait this long, counted down (#1348). */
   seconds?: number;
   /**
-   * Is about editing, which a window that is open may be for (#3888): shown in that window (`now`), or once it is closed
-   * (`after`). Without a window it is a toast like any other.
+   * Takes something away from the person, who may be about to use it in a window that is open (#3888): shown in that window
+   * at once, as a problem and a wait are. Any other message waits until the window is closed (#4039).
    */
-  window?: 'now' | 'after';
+  window?: 'now';
+  /** The account was deleted: the start page says so at the top, for as long as the page is there (#4039). */
+  accountDeleted?: boolean;
 }
+
+/** The message there is, and what became of it so far. */
+interface Shown extends Notice {
+  /** It was there before the last window opened: it steps aside while one is open. */
+  aside?: boolean;
+  /** How long it still stays at the bottom. The same object for as long as the message is there, so that no change of it begins anew. */
+  clock: { left: number };
+  /** When the wait is over; it goes on counting wherever the message is, also while nobody sees it. */
+  until: number;
+}
+
+const begin = (notice: Notice): Shown => ({ ...notice, clock: { left: NOTICE_MS }, until: Date.now() + (notice.seconds ?? 0) * 1000 });
 
 export interface AccountContextValue {
   state: SignInState;
@@ -62,6 +76,9 @@ export interface AccountContextValue {
   wantShare: (wanted: boolean) => void;
   /** The dates for networks from before accounts, if the operator set them. */
   legacyLinks: ServiceInfo['legacyLinks'] | null;
+  /** The person has just deleted their account, and hasn't closed the line that says so (#4039). */
+  accountDeleted: boolean;
+  closeAccountDeleted: () => void;
   /** Goes up each time networks moved to the account, so a list of them can be read again. */
   keptTimes: number;
   /** The address of this server's privacy notice; null if it has none (#3558). */
@@ -89,6 +106,8 @@ const nothing: AccountContextValue = {
   shareWanted: false,
   wantShare: () => undefined,
   legacyLinks: null,
+  accountDeleted: false,
+  closeAccountDeleted: () => undefined,
   keptTimes: 0,
   privacyNotice: null,
   termsOfUse: null,
@@ -140,6 +159,8 @@ const openNetwork = () => new URLSearchParams(location.search).get('network');
 
 /** How long a toast stays. */
 export const NOTICE_MS = 6000;
+/** How long *Signed in as …* waits to hear whether there are networks to keep, whose window says it too (#4039). */
+export const GREETING_MS = 2000;
 
 export interface AccountProviderProps {
   messages: Messages;
@@ -165,15 +186,28 @@ export function AccountProvider({
   const [state, setState] = useState<SignInState>('unknown');
   const [account, setAccount] = useState<Account | null>(null);
   const [dialog, setDialog] = useState<DialogReason | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setShown] = useState<Shown | null>(null);
+  const setNotice = useCallback((next: Notice | null) => setShown(next && begin(next)), []);
+  const [accountDeleted, setAccountDeleted] = useState(false);
   /** The places for messages in the open windows, the topmost window's last. */
   const [windows, setWindows] = useState<HTMLElement[]>([]);
+  const openCount = useRef(0);
   const openWindow = useCallback((place: HTMLElement) => {
+    if (openCount.current++ === 0) {
+      setShown((now) => now && { ...now, aside: true });
+    }
     setWindows((all) => [...all, place]);
-    return () => setWindows((all) => all.filter((w) => w !== place));
+    return () => {
+      openCount.current--;
+      setWindows((all) => all.filter((w) => w !== place));
+    };
   }, []);
-  /** The window this message is for or waits for. */
-  const over = notice?.window ? windows.at(-1) : undefined;
+  /** The window that nothing may lie over. */
+  const over = windows.at(-1);
+  const inWindow = over && notice && !notice.aside && (notice.problem || notice.seconds || notice.window === 'now');
+  /** The region for problems comes with the sign-in. Its first text waits until it is there, or a screen reader may say nothing. */
+  const [regionsThere, setRegionsThere] = useState(false);
+  useEffect(() => setRegionsThere(state === 'on'), [state]);
   const [claimable, setClaimable] = useState<Claimable[]>([]);
   /** The networks the dialog that offers to keep them is open for. */
   const [keeping, setKeeping] = useState<Claimable[] | null>(null);
@@ -215,6 +249,7 @@ export function AccountProvider({
 
   useEffect(() => {
     let current = true;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       const info = await fetchInfo(fetcher).catch(() => null);
       if (!current) {
@@ -239,20 +274,40 @@ export function AccountProvider({
       }
       setState('on');
       const left = takeLeftNotice();
-      if (left) {
+      if (left?.accountDeleted) {
+        setAccountDeleted(true);
+      } else if (left) {
         setNotice(left);
       }
       if (now?.signedIn) {
+        const greeting = outcome?.kind === 'done' ? begin({ text: words.signedInAs(now.displayName ?? '') }) : null;
+        let greeted = false;
+        const greet = () => {
+          clearTimeout(waiting);
+          if (greeting && !greeted && current) {
+            greeted = true;
+            setShown(greeting);
+          }
+        };
+        if (greeting) {
+          waiting = setTimeout(greet, GREETING_MS);
+        }
         // not worth a message if it fails: the next page asks again
-        void fetchClaimable(fetcher).then(
-          (networks) => {
-            if (current) {
-              setClaimable(networks);
-              setKeeping(outcome?.kind === 'done' && networks.length > 0 ? networks : null);
+        void fetchClaimable(fetcher).then((networks) => {
+          if (current) {
+            setClaimable(networks);
+            const offer = greeting !== null && networks.length > 0;
+            setKeeping(offer ? networks : null);
+            if (offer) {
+              // the window says who signed in, also if it comes late
+              clearTimeout(waiting);
+              greeted = true;
+              setShown((shown) => (shown?.clock === greeting.clock ? null : shown));
+            } else {
+              greet();
             }
-          },
-          () => undefined,
-        );
+          }
+        }, greet);
       }
       if (!outcome) {
         return;
@@ -267,9 +322,7 @@ export function AccountProvider({
         if (!now?.signedIn) {
           // the provider said yes but no session came with this page: its cookie was refused
           setDialog({ kind: 'problem', text: words.problem[kind === 'done' ? 'failed' : 'link-failed'](name) });
-        } else if (kind === 'done') {
-          setNotice({ text: words.signedInAs(now.displayName ?? '') });
-        } else if (name && now.identities?.some((i) => i.provider === outcome.provider)) {
+        } else if (kind === 'linked' && name && now.identities?.some((i) => i.provider === outcome.provider)) {
           setNotice({ text: words.linked(name) });
         }
       } else if (kind === 'sign-in-again' && now?.signedIn) {
@@ -282,17 +335,30 @@ export function AccountProvider({
     })();
     return () => {
       current = false;
+      clearTimeout(waiting);
     };
-  }, [fetcher, outcome, refresh, words, wantShare]);
+  }, [fetcher, outcome, refresh, words, wantShare, setNotice]);
 
   useEffect(() => {
-    // over a window it stays, or waits; its time begins when the window is closed
-    if (!notice || notice.problem || notice.seconds || notice.share || over) {
+    if (!notice) {
       return;
     }
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice, over]);
+    if (notice.seconds) {
+      const timer = setTimeout(() => setNotice(null), notice.until - Date.now());
+      return () => clearTimeout(timer);
+    }
+    // while a window is open it stays there, waits or stands aside: its time runs only at the bottom
+    if (notice.problem || notice.share || over) {
+      return;
+    }
+    const { clock } = notice;
+    const since = Date.now();
+    const timer = setTimeout(() => setNotice(null), clock.left);
+    return () => {
+      clearTimeout(timer);
+      clock.left -= Date.now() - since;
+    };
+  }, [notice, over, setNotice]);
 
   const metLimit = useCallback(
     (limit: GuestLimit | null | undefined) => {
@@ -315,7 +381,7 @@ export function AccountProvider({
       }
       return error instanceof ServiceError && metLimit(error.guestLimit);
     },
-    [state, metLimit],
+    [state, metLimit, setNotice],
   );
 
   const value = useMemo<AccountContextValue>(
@@ -346,6 +412,8 @@ export function AccountProvider({
         }
       },
       legacyLinks,
+      accountDeleted,
+      closeAccountDeleted: () => setAccountDeleted(false),
       keptTimes,
       privacyNotice,
       termsOfUse,
@@ -363,7 +431,7 @@ export function AccountProvider({
     }),
     // go and reload are new functions on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, account, refresh, words, openWindow, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
+    [state, account, refresh, words, openWindow, setNotice, metLimit, refused, claimable, accountDeleted, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
   );
 
   const closeKeep = () => {
@@ -384,7 +452,9 @@ export function AccountProvider({
     if (ids.length > 0) {
       setKeptTimes((n) => n + 1);
       openKept.current ||= ids.includes(openNetwork() ?? '');
-      if (all) {
+      if (all && openKept.current) {
+        leaveNotice({ text: words.kept(ids.length) }); // closing the dialog loads the page again
+      } else if (all) {
         setNotice({ text: words.kept(ids.length) });
       }
     }
@@ -409,6 +479,7 @@ export function AccountProvider({
           messages={messages}
           networks={keeping}
           openNow={openNetwork()}
+          who={account.displayName ?? ''}
           fetcher={fetcher}
           onKept={kept}
           onSignedOut={(error) => {
@@ -418,13 +489,13 @@ export function AccountProvider({
           onClose={closeKeep}
         />
       )}
-      {over && notice?.window === 'now' && createPortal(<InWindow notice={notice} label={words.close} onClose={() => setNotice(null)} />, over)}
+      {inWindow && createPortal(<InWindow notice={notice} messages={messages} onClose={() => setNotice(null)} />, over)}
       {/* the region is there before its text, so a screen reader reads the text when it comes */}
       <div className="ub-toasts">
-        <div role="status">{notice?.seconds ? (
+        <div role="status">{over ? null : notice?.seconds ? (
             <Countdown notice={notice} messages={messages} onClose={() => setNotice(null)} />
           ) : (
-            notice && !notice.problem && !over && (
+            notice && !notice.problem && (
               <Toast
                 notice={notice}
                 label={words.close}
@@ -447,7 +518,7 @@ export function AccountProvider({
             )
           )}</div>
         {state === 'on' && (
-          <div role="alert">{notice?.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />}</div>
+          <div role="alert">{regionsThere && !over && notice?.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />}</div>
         )}
       </div>
     </AccountContext.Provider>
@@ -455,7 +526,7 @@ export function AccountProvider({
 }
 
 /** A toast in an open window. It is brought into view, and closing it leaves the focus in the window. */
-function InWindow({ notice, label, onClose }: { notice: Notice; label: string; onClose: () => void }) {
+function InWindow({ notice, messages, onClose }: { notice: Shown; messages: Messages; onClose: () => void }) {
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => place.current?.scrollIntoView?.({ block: 'nearest' }), [notice]);
   const close = () => {
@@ -469,31 +540,20 @@ function InWindow({ notice, label, onClose }: { notice: Notice; label: string; o
   };
   return (
     <div ref={place}>
-      <Toast notice={notice} label={label} onClose={close} />
+      {notice.seconds ? <Countdown notice={notice} messages={messages} onClose={close} /> : <Toast notice={notice} label={messages.account.close} onClose={close} />}
     </div>
   );
 }
 
-/** A toast that counts the seconds to wait and goes away at the end. A screen reader hears only the first number. */
-function Countdown({ notice, messages, onClose }: { notice: Notice; messages: Messages; onClose: () => void }) {
+/** A toast that counts the seconds to wait; the page takes it away at the end. A screen reader hears only the first number. */
+function Countdown({ notice, messages, onClose }: { notice: Shown; messages: Messages; onClose: () => void }) {
   const words = messages.account;
-  const [left, setLeft] = useState(notice.seconds ?? 0);
-  const [heard, setHeard] = useState(notice);
-  if (heard !== notice) {
-    // refused again: a new wait
-    setHeard(notice);
-    setLeft(notice.seconds ?? 0);
-  }
+  const [, tick] = useState(0);
+  const left = Math.max(1, Math.ceil((notice.until - Date.now()) / 1000));
   useEffect(() => {
-    if (left <= 0) {
-      onClose();
-      return;
-    }
-    const timer = setTimeout(() => setLeft(left - 1), 1000);
-    return () => clearTimeout(timer);
-    // onClose is a new function on every render of the page; it must not restart the second
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left, notice]);
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [notice.until]);
   return (
     <Toast notice={notice} label={words.close} onClose={onClose}>
       <span aria-hidden="true">{words.tooFast(left)}</span>

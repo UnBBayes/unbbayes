@@ -34,6 +34,7 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | Issue | Summary |
 |---|---|
 | 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
+| 4039 | A deleted account is confirmed at the top of the start page, in colour, until you close the message. And no message lies over an open window any more: what went wrong shows in the window, and the rest waits until you close it. After signing in, *Keep the networks you made here?* says who signed in, and *Link copied* stands in the **Share** window. |
 
 ## 1.2.0 (2026-12-25)
 

@@ -93,8 +93,14 @@ test('a person deletes the account: its networks close, its unsent edits go, and
   await expect(confirm).toHaveAttribute('aria-disabled', 'false');
   await page.keyboard.press('Enter');
 
-  await expect(page.getByText('Your account was deleted.')).toBeVisible();
+  // at the top, and it stays (#4039)
+  const deleted = page.locator('main.home > :first-child');
+  await expect(deleted).toContainText('Your account was deleted.');
+  const since = Date.now();
+  await expect(deleted).toContainText('Your account was deleted. Your share links and API tokens no longer work.');
   expect(new URL(page.url()).pathname).toBe('/');
+  const guests = page.getByRole('complementary', { name: 'Guest' });
+  await expect(guests).toHaveCount(0);
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
   await shot(page, '62-deleted');
 
@@ -107,6 +113,16 @@ test('a person deletes the account: its networks close, its unsent edits go, and
   await expect(joined.locator('.react-flow__node')).toHaveCount(0);
   await shot(joined, '63-strip');
   expect(await joined.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.')))).toEqual([]);
+
+  // still there after 10 seconds; the line for guests comes once it is closed, and it doesn't come back
+  await page.waitForTimeout(Math.max(0, since + 10_000 - Date.now()));
+  await expect(deleted).toContainText('Your account was deleted.');
+  await deleted.getByRole('button', { name: 'Close' }).click();
+  await expect(deleted).toHaveText('');
+  await expect(guests).toBeVisible();
+  await page.reload();
+  await expect(guests).toBeVisible();
+  await expect(deleted).toHaveText('');
 
   // the same person at the provider is somebody new here
   await signIn(page, 'Carla Dias');
@@ -130,5 +146,12 @@ test('the dialog in Portuguese, in the dark and on a phone', async ({ browser })
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   await shot(page, '64-delete-dark-pt-phone');
+  await dialog.getByRole('textbox').fill('Carla Dias');
+  await page.keyboard.press('Enter');
+  const deleted = page.locator('main.home > :first-child');
+  await expect(deleted).toContainText('Sua conta foi excluída. Seus links de compartilhamento e tokens de API não funcionam mais.');
+  await expect(deleted).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await shot(page, '65-deleted-dark-pt-phone');
   await context.close();
 });

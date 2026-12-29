@@ -89,6 +89,9 @@ test('a guest signs in from the editor and keeps the network', async ({ page }) 
   const dialog = page.getByRole('dialog', { name: 'Keep the networks you made here?' });
   await expect(dialog.getByRole('checkbox')).toHaveCount(2);
   await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  // the window says who signed in, and no message lies over it (#4039)
+  await expect(dialog.locator('h2 + p')).toHaveText('Signed in as Ana Souza.');
+  await expect(page.locator('.ub-toasts')).toHaveText('');
   await shot(page, '27-keep');
   await dialog.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByText('This network is from before you signed in.')).toBeVisible();
@@ -107,6 +110,7 @@ test('a guest signs in from the editor and keeps the network', async ({ page }) 
   await page.getByRole('button', { name: 'Keep…' }).click();
   await go.click();
   await expect(nodes(page)).toHaveCount(2); // it opens, without another click
+  await expect(page.getByText("Kept 1 network. It's in My networks.")).toBeVisible(); // it came along to the new page (#4039)
   expect(page.url()).toBe(network);
   await add(page, 5, 5);
   await expect(nodes(page)).toHaveCount(3);

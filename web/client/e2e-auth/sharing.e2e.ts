@@ -193,7 +193,7 @@ test('the owner shares a network with a link, changes a role, and keeps somebody
   await dialog.getByRole('button', { name: 'New link' }).click();
   await expect(dialog.getByRole('button', { name: 'Copy' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Link copied. Anyone with it can edit the network.')).toBeVisible();
+  await expect(dialog.getByText('Link copied. Anyone with it can edit the network.')).toBeVisible();
   const link = await page.evaluate(() => navigator.clipboard.readText());
 
   // Bruno opens exactly what was copied
@@ -279,6 +279,7 @@ test('a guest who presses Share signs in, keeps the network, and is back at Shar
 
 test('the Share dialog in Portuguese, in the dark and on a phone', async ({ browser }) => {
   const context = await browser.newContext({ colorScheme: 'dark', locale: 'pt-BR', viewport: { width: 375, height: 700 } });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const page = await context.newPage();
   await page.goto('/');
   await page.getByRole('banner').getByRole('button', { name: 'Entrar' }).click();
@@ -293,6 +294,18 @@ test('the Share dialog in Portuguese, in the dark and on a phone', async ({ brow
   await expect(dialog.getByText('Copie este link agora. Você não o verá de novo.')).toBeVisible();
   expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
   await shot(page, '65-share-phone-dark-pt');
+  // the answer is in the window and covers no button (#4039)
+  await dialog.getByRole('button', { name: 'Copiar' }).click();
+  const said = dialog.getByText(/^Link copiado/);
+  await expect(said).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.ub-toasts')).toHaveText('');
+  const box = (await said.boundingBox())!;
+  for (const button of await dialog.getByRole('button').all()) {
+    const other = (await button.boundingBox())!;
+    const apart = other.y + other.height <= box.y || box.y + box.height <= other.y || other.x + other.width <= box.x || box.x + box.width <= other.x;
+    expect(apart, await button.innerText()).toBe(true);
+  }
+  await shot(page, '66-share-copied-phone-dark-pt');
   await context.close();
 });
 
