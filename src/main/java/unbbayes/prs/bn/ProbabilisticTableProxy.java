@@ -1257,6 +1257,16 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	}
 
 	@Override
+	void purgeVariableAndCopy(INode variable) {
+		if (isInitialized()) {
+			getProxySubject().purgeVariableAndCopy(variable);
+			return;
+		}
+		// a stub has no numbers yet, and so no copy of them
+		this.purgeVariable(variable, false);
+	}
+
+	@Override
 	public PotentialTable newInstance() {
 		return ProbabilisticTableProxy.getInstance();
 	}

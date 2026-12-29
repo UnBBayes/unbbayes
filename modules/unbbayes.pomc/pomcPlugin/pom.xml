@@ -164,7 +164,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.54.1</version>
+				<version>4.54.2</version>
 			</dependency>
 			
 				<!-- JavaHelp for the UMP-ST help window. The core dropped JavaHelp in #449,
@@ -178,7 +178,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.54.1</version>
+			<version>4.54.2</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

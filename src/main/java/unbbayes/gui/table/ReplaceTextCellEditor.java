@@ -58,7 +58,8 @@ public class ReplaceTextCellEditor extends DefaultCellEditor {
 		}
 
 		// Used to control what to do when the text filed gains focus (select all or replace text).
-		this.previousValue = value.toString();
+		// A number is edited with all its decimals, so an edit that changes nothing keeps it (#4426).
+		this.previousValue = String.valueOf(table == null ? value : CptTableModel.exactText(table, row, column));
 
 		this.textField.setText(this.previousValue);
 

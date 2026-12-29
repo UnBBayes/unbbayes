@@ -84,6 +84,9 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 */
 	private transient boolean isInSecondOrderPropagation = false;
 
+	/** True while the network is compiled with the random tables of a sample. */
+	private transient boolean isCompilingSample = false;
+
 	/**
 	 * The junction tree that the last full compilation in
 	 * {@link #resampleCPTs(boolean, ProbabilisticNetwork, Map, Map, Set, Map)}
@@ -252,6 +255,14 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 		super.run();
 		if (isToPropagateOnFirstRun && !isInSecondOrderPropagation) {
 			propagateWithoutListeners();
+		}
+	}
+
+	/** Not for a sample: {@link #reset()} goes back to the probabilities of the network's own tables (#3365). */
+	@Override
+	void keepProbabilitiesWithoutFindings() {
+		if (!isCompilingSample) {
+			super.keepProbabilitiesWithoutFindings();
 		}
 	}
 
@@ -629,8 +640,14 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 			// same in every iteration: only the CPTs change. So compile once
 			// per propagation and afterwards only recompute the clique tables
 			// from the sampled CPTs (#840).
+			getNet().setFirstInitialization(false); // a reset now must not keep the numbers of the sample either
 			if (!reuseCompiledJunctionTree()) {
-				super.run();
+				isCompilingSample = true;
+				try {
+					super.run();
+				} finally {
+					isCompilingSample = false;
+				}
 				compiledJunctionTree = getNet().getJunctionTree();
 				compiledNodes = new ArrayList<Node>(getNet().getNodes());
 			}
