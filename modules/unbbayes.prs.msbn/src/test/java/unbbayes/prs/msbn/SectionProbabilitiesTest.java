@@ -116,8 +116,8 @@ public class SectionProbabilitiesTest {
 		int[][] parents = {NONE, {0}, {1}, {0, 2}};
 		int[] owner = {0, 0, 1, 2};
 		assertRefused(cut(new int[][] {{0, 1}, {1, 2}, {2, 0, 3}}, parents, owner),
-				"Not compiled: the sections share their nodes in a circle. The node N2 is in the sections section 1 and section 2, but it is missing in between, in: section 0. Add N2 there, or put sections together.",
-				"N\u00e3o compilada: as se\u00e7\u00f5es compartilham os n\u00f3s em c\u00edrculo. O n\u00f3 N2 est\u00e1 nas se\u00e7\u00f5es section 1 e section 2, mas falta no caminho entre elas, em: section 0. Adicione N2 ali ou junte se\u00e7\u00f5es.");
+				"Not compiled: the sections share their nodes in a circle.\nThe node N2 is in the sections section 1 and section 2,\nbut it is missing in between, in: section 0.\nAdd N2 there, or put sections together.",
+				"N\u00e3o compilada: as se\u00e7\u00f5es compartilham os n\u00f3s em c\u00edrculo.\nO n\u00f3 N2 est\u00e1 nas se\u00e7\u00f5es section 1 e section 2,\nmas falta no caminho entre elas, em: section 0.\nAdicione N2 ali ou junte se\u00e7\u00f5es.");
 		// what the message says helps
 		cut(new int[][] {{0, 1, 2}, {1, 2}, {2, 0, 3}}, parents, owner).assertRight(new Random(1));
 	}
@@ -128,7 +128,7 @@ public class SectionProbabilitiesTest {
 		int[][] parents = {NONE, {0}, {1}, {2}, {0, 3}};
 		int[] owner = {0, 0, 1, 2, 3};
 		assertRefused(cut(new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 0, 4}}, parents, owner),
-				"Not compiled: the sections share their nodes in a circle. The node N3 is in the sections section 2 and section 3, but it is missing in between, in: section 1, section 0. Add N3 there, or put sections together.",
+				"Not compiled: the sections share their nodes in a circle.\nThe node N3 is in the sections section 2 and section 3,\nbut it is missing in between, in: section 1, section 0.\nAdd N3 there, or put sections together.",
 				null);
 		cut(new int[][] {{0, 1, 3}, {1, 2, 3}, {2, 3}, {3, 0, 4}}, parents, owner).assertRight(new Random(1));
 	}
