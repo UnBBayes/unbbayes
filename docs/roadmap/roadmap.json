@@ -57,15 +57,15 @@
       "column": "Now"
     },
     {
-      "id": "core-4.54.1",
+      "id": "core-4.54.2",
       "project": "core",
-      "name": "Core 4.54.1 · Likelihood weighting gives the right answers",
+      "name": "Core 4.54.2 · Two repairs for Java programs",
       "column": "Now"
     },
     {
       "id": "learning-1.18.1",
       "project": "learning",
-      "name": "Learning 1.18.1, Incremental Learning 1.3.3 and Monte Carlo 1.2.2, built on Core 4.54.1 · With MLN 1.0.9",
+      "name": "Learning 1.18.1, Incremental Learning 1.3.3 and Monte Carlo 1.2.2, built on Core 4.54.2 · With MLN 1.0.9",
       "column": "Now"
     },
     {
@@ -252,6 +252,13 @@
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "core-4.54.1",
+      "project": "core",
+      "name": "Core 4.54.1 · Likelihood weighting gives the right answers",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "docs-4.54.0.1",
