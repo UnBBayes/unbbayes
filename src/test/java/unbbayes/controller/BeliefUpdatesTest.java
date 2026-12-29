@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
@@ -596,6 +597,153 @@ public class BeliefUpdatesTest {
 			assertTrue(updates.enterCountedAgain());
 			updates.observeOnly(all);
 		});
+	}
+
+	/** Three nodes with four states, each with the one before as its parent. @param tables for each node and each state of its parent */
+	private void openChain(float[][][] tables) throws Exception {
+		ProbabilisticNetwork chain = new ProbabilisticNetwork("chain");
+		for (int i = 0; i < tables.length; i++) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("n" + i);
+			for (int state = 0; state < 4; state++) {
+				node.appendState("s" + state);
+			}
+			PotentialTable table = node.getProbabilityFunction();
+			table.addVariable(node);
+			chain.addNode(node);
+			if (i > 0) {
+				chain.addEdge(new Edge(chain.getNode("n" + (i - 1)), node));
+			}
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				table.setValue(cell, tables[i][cell / 4][cell % 4]);
+			}
+		}
+		open(chain);
+	}
+
+	/** <i>Not this state</i> for one to three states of a node, among other evidence: the numbers are those of adding up all cases. */
+	@Test
+	public void severalStatesCanBeRuledOut() throws Exception {
+		int several = 0, refused = 0;
+		for (int seed = 0; seed < 12; seed++) {
+			Random random = new Random(seed);
+			float[][][] tables = new float[3][][];
+			for (int i = 0; i < 3; i++) {
+				tables[i] = new float[i == 0 ? 1 : 4][4];
+				for (float[] column : tables[i]) {
+					float sum = 0;
+					for (int state = 0; state < 4; state++) {
+						column[state] = random.nextInt(4) == 0 && state < 3 ? 0 : .1f + random.nextFloat();
+						sum += column[state];
+					}
+					for (int state = 0; state < 4; state++) {
+						column[state] /= sum;
+					}
+				}
+			}
+			openChain(tables);
+			for (int step = 0; step < 25; step++) {
+				boolean atOnce = random.nextInt(3) > 0;
+				SwingThreads.runAndWait(() -> updates.setAtOnce(atOnce));
+				waitUntilOver();
+				Observation observation;
+				int kind = random.nextInt(6);
+				if (kind < 4) {
+					List<Integer> states = new ArrayList<Integer>();
+					for (int count = 1 + random.nextInt(3); count > 0; count--) {
+						states.add(random.nextInt(4));
+					}
+					observation = Observation.isNoneOf(states);
+					several += observation.getExcluded().size() > 1 ? 1 : 0;
+				} else {
+					observation = kind == 4 ? null : Observation.is(random.nextInt(4));
+				}
+				observe("n" + random.nextInt(3), observation);
+				waitUntilOver();
+				SwingThreads.runAndWait(updates::update);
+				waitUntilOver();
+				refused += log.refusals().size();
+				String where = "seed " + seed + ", step " + step + " " + updates.getCounted();
+				assertEquals(where, updates.getObservations(), updates.getCounted());
+				assertEquals(where, updates.getCounted(), updates.getHeld());
+				assertFalse(where, onEdt(updates::enterCountedAgain));
+				double[][] expected = addUpChain(tables, updates.getCounted());
+				for (int i = 0; i < 3; i++) {
+					float[] beliefs = updates.getBeliefs(node("n" + i));
+					for (int state = 0; state < 4; state++) {
+						assertEquals(where, expected[i][state], beliefs[state], TOLERANCE);
+					}
+				}
+				log.take();
+			}
+		}
+		assertTrue(several + " several, " + refused + " refused", several > 60 && refused > 5);
+	}
+
+	private double[][] addUpChain(float[][][] tables, Map<TreeVariable, Observation> observations) {
+		double[][] sums = new double[3][4];
+		double all = 0;
+		for (int each = 0; each < 64; each++) {
+			int[] states = {each % 4, each / 4 % 4, each / 16};
+			double p = tables[0][0][states[0]] * tables[1][states[0]][states[1]] * tables[2][states[1]][states[2]];
+			for (int i = 0; i < 3; i++) {
+				Observation o = observations.get(node("n" + i));
+				p *= o == null ? 1 : o.isNot() ? o.getExcluded().contains(states[i]) ? 0 : 1 : o.getState() == states[i] ? 1 : 0;
+			}
+			all += p;
+			for (int i = 0; i < 3; i++) {
+				sums[i][states[i]] += p;
+			}
+		}
+		for (double[] node : sums) {
+			for (int state = 0; state < 4; state++) {
+				node[state] /= all;
+			}
+		}
+		return sums;
+	}
+
+	@Test
+	public void aNodeHasToBeInOneOfItsStates() throws Exception {
+		float[][] same = {{.25f, .25f, .25f, .25f}, {.25f, .25f, .25f, .25f}, {.25f, .25f, .25f, .25f}, {.25f, .25f, .25f, .25f}};
+		openChain(new float[][][] {same, same, same});
+		observe("n0", Observation.isNoneOf(Arrays.asList(0, 1, 2)));
+		waitUntilOver();
+		assertEquals(1, updates.getBeliefs(node("n0"))[3], TOLERANCE);
+		observe("n0", Observation.isNoneOf(Arrays.asList(3, 2, 1, 0)));
+		waitUntilOver();
+		assertEquals("[refused n0 not [0, 1, 2, 3]]", log.refusals().toString());
+		assertEquals("the one before stays", Observation.isNoneOf(Arrays.asList(0, 1, 2)), updates.getObservations().get(node("n0")));
+	}
+
+	@Test
+	public void weightsThatRuleOutStatesSaySo() {
+		assertEquals(Observation.isNoneOf(Arrays.asList(1, 2)), Observation.ofWeights(.4f, 0, 0, .4f));
+		assertEquals(Arrays.asList(1, 2), Observation.isNoneOf(Arrays.asList(2, 1, 2)).getExcluded());
+		assertEquals("one state is a finding", Observation.isNot(1), Observation.isNoneOf(Arrays.asList(1)));
+		for (float[] weights : new float[][] {{.4f, 0, 0, .5f}, {1, 0}, {1, 0, 1}, {0, 0}}) {
+			assertEquals(Observation.uncertain(weights), Observation.ofWeights(weights));
+		}
+	}
+
+	/** Its numbers are those that still count, so only the node that the algorithm added tells that it is new. */
+	@Test
+	public void uncertainEvidenceThatAnotherPropagatesAgainIsNoticed() throws Exception {
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		observe("X", null);
+		assertFalse(onEdt(() -> updates.isPropagatedAgain(node("X"))));
+		SwingThreads.runAndWait(() -> { // about something else
+			node("S").addFinding(0);
+			algorithm.propagate();
+		});
+		assertFalse("the same added node", onEdt(() -> updates.isPropagatedAgain(node("X"))));
+		SwingThreads.runAndWait(() -> {
+			node("X").addLikeliHood(new float[] {.8f, .2f});
+			algorithm.propagate();
+		});
+		assertTrue(onEdt(() -> updates.isPropagatedAgain(node("X"))));
 	}
 
 	private int addedNodes() {

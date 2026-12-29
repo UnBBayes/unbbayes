@@ -1174,6 +1174,120 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** <i>Not this state</i>, more than once. */
+	@Test
+	public void severalStatesCanBeRuledOut() throws Throwable {
+		open(seasons());
+		seeBeliefs();
+		click("Season", 0, 2, Shortcuts.menuMask()); // the likeliest state is not on top: the rows have the file's order or the ranking's
+		int first = observed().get(node("Season")).getState();
+		int second = first == 4 ? 3 : 4, third = first == 5 ? 3 : 5;
+		sayNot(second);
+		assertEquals(Observation.isNoneOf(Arrays.asList(first, second)), observed().get(node("Season")));
+		List<Integer> two = observed().get(node("Season")).getExcluded();
+		String not = GuiWords.of("evidenceNot");
+		String names = MessageFormat.format(not, "s" + two.get(0)) + ", " + MessageFormat.format(not, "s" + two.get(1));
+		assertEquals(names, beliefs().getObservationText(node("Season"), observed().get(node("Season"))));
+		assertEquals(0, belief("Season", first) + belief("Season", second), 1e-6);
+		assertFalse("not uncertain", beliefs().getSteps().getUndoTip().contains(GuiWords.of("beliefCardUncertain")));
+		sayNot(third);
+		assertEquals(3, observed().get(node("Season")).getExcluded().size());
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(node("Season"));
+			assertEquals("knowNot", chosen());
+			AbstractButton choice = (AbstractButton) find(beliefs().getDetails(), "knowNot");
+			assertTrue(choice.getText(), choice.getText().contains(MessageFormat.format(GuiWords.of("evidenceRuledOut"), 3)));
+			AbstractButton row = all(beliefs().getList().getEvidence(), "nodeValue").get(0);
+			assertTrue(tip(row, 230), tip(row, 230).contains(MessageFormat.format(not, "s" + third)));
+			assertTrue(named(beliefs().menu(node("Season"), third), "stateNot").isSelected());
+			window.changeToPNEditionPane();
+		});
+		seeBeliefs();
+		assertEquals("after a visit to Model", 3, observed().get(node("Season")).getExcluded().size());
+		sayNot(third);
+		assertEquals("taken back", two, observed().get(node("Season")).getExcluded());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals("undone", 3, observed().get(node("Season")).getExcluded().size());
+		click("Season", 0);
+		assertFalse("another observation takes their place", observed().get(node("Season")).isNot());
+	}
+
+	private void sayNot(int state) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> named(beliefs().menu(node("Season"), state), "stateNot").doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
+	}
+
+	/** In a node with two states, the second one takes the place of the first. */
+	@Test
+	public void ofTwoStatesOnlyOneCanBeRuledOut() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("A", 0, 2, Shortcuts.menuMask());
+		click("A", 1, 2, Shortcuts.menuMask());
+		assertEquals(Observation.isNot(1), observed().get(node("A")));
+	}
+
+	/** A state that the node wasn't in can go, and the others still say the same. */
+	@Test
+	public void statesThatAreRuledOutFollowAnEdit() throws Throwable {
+		ProbabilisticNetwork network = seasons();
+		ProbabilisticNode season = (ProbabilisticNode) network.getNode("Season");
+		KeptObservation kept = new KeptObservation(season, Observation.isNoneOf(Arrays.asList(1, 4, 5)));
+		assertEquals(Observation.isNoneOf(Arrays.asList(1, 4, 5)), kept.on(season));
+		season.removeLastState();
+		assertEquals(Observation.isNoneOf(Arrays.asList(1, 4)), kept.on(season));
+		season.setStateAt("other", 4);
+		assertEquals(Observation.isNot(1), kept.on(season));
+		assertEquals(Observation.isNoneOf(Arrays.asList(1, 4)), kept.renamed(Collections.singletonMap("s4", "other")).on(season));
+		season.setStateAt("s1", 2);
+		assertNull("two states have the name", kept.on(season));
+	}
+
+	/** The keys on a card: &darr; and Space observe, and the menu key has the entries of the state. */
+	@Test
+	public void theKeyboardObservesOnACard() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		BeliefCanvas canvas = beliefs().getCanvas();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(node("S"));
+			key(canvas, KeyEvent.VK_SPACE, 0, true);
+			assertTrue("the card itself has no state", observed().isEmpty());
+			key(canvas, KeyEvent.VK_DOWN, 0);
+			key(canvas, KeyEvent.VK_DOWN, 0);
+			key(canvas, KeyEvent.VK_DOWN, 0); // it ends at the last state
+			String heard = canvas.getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.contains(": no "));
+			assertSame("the same node", node("S"), canvas.getSelectedNode());
+			key(canvas, KeyEvent.VK_SPACE, 0, true);
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(Observation.is(1), observed().get(node("S")));
+		EdtTestSupport.runOnEdt(() -> {
+			key(canvas, KeyEvent.VK_F10, InputEvent.SHIFT_DOWN_MASK);
+			JPopupMenu open = (JPopupMenu) MenuSelectionManager.defaultManager().getSelectedPath()[0];
+			assertNotNull("the state's own entries", find(open, "stateTakeBack"));
+			MenuSelectionManager.defaultManager().clearSelectedPath();
+			key(canvas, KeyEvent.VK_UP, 0);
+			key(canvas, KeyEvent.VK_SPACE, 0, true);
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals("the focus stayed on the state", Observation.is(0), observed().get(node("S")));
+		EdtTestSupport.runOnEdt(() -> {
+			key(canvas, KeyEvent.VK_DOWN, InputEvent.ALT_DOWN_MASK);
+			assertFalse("another node", node("S") == canvas.getSelectedNode());
+			key(canvas, KeyEvent.VK_SPACE, 0, true);
+		});
+		assertEquals("no state of it has the focus", 1, observed().size());
+	}
+
+	private static void key(JComponent on, int key, int modifiers, boolean released) {
+		Object name = on.getInputMap().get(javax.swing.KeyStroke.getKeyStroke(key, modifiers, released));
+		assertNotNull("the key does something", name);
+		on.getActionMap().get(name).actionPerformed(null);
+	}
+
 	private void opensMenu(JComponent on, Point at) {
 		int before = observed().size();
 		mouse(on, MouseEvent.MOUSE_PRESSED, at, 1, 0, true);
@@ -1491,6 +1605,23 @@ public class NetworkBeliefsTest {
 		assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
 	}
 
+	/** The same for uncertain evidence with the same numbers: the algorithm makes another node for it. */
+	@Test
+	public void uncertainEvidenceThatWasTakenBackCanComeAgain() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		somebodyElsePropagates("X", 0.8f, 0.2f);
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().getUpdates().setAtOnce(false);
+			beliefs().observe(node("X"), null);
+		});
+		EdtTestSupport.settle();
+		somebodyElsePropagates("S", 0.6f, 0.4f);
+		assertEquals("what was taken back stays away", Collections.singleton(node("S")), observed().keySet());
+		somebodyElsePropagates("X", 0.8f, 0.2f);
+		assertEquals(Observation.uncertain(0.8f, 0.2f), observed().get(node("X")));
+	}
+
 	/** The algorithm had made a node for it, which stayed. */
 	@Test
 	public void clearEvidenceAlsoClearsUncertainEvidenceThatAnotherPropagated() throws Throwable {
@@ -1614,6 +1745,29 @@ public class NetworkBeliefsTest {
 				drag(window.getSingleEntityNetwork().getNodes().get(0).getName(), -1, 60, 25);
 			}
 			picture(look, "moved-" + name + "-");
+		}
+	}
+
+	/** Two and three states ruled out, for the pull request. */
+	@Test
+	public void picturesOfStatesRuledOut() throws Throwable {
+		for (int count = 2; count < 4; count++) {
+			if (frame != null) {
+				EdtTestSupport.runOnEdt(() -> frame.dispose());
+				EdtTestSupport.settle();
+			}
+			FlatLaf look = count == 2 ? new FlatLightLaf() : new FlatDarkLaf();
+			open("new", look, seasons());
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1100, 700);
+				frame.validate();
+			});
+			seeBeliefs();
+			for (int state = 1; state <= count; state++) {
+				sayNot(state);
+			}
+			EdtTestSupport.runOnEdt(() -> beliefs().choose(node("Season")));
+			picture(look, "ruled-out-" + count + "-");
 		}
 	}
 
