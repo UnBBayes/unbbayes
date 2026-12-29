@@ -18,7 +18,7 @@ class ClassTimeoutWiringTest(unittest.TestCase):
         # several jobs have a step called "Test" (newer-java's are not wired), so go by the steps that load the agent
         loading = [s.split("\n", 1)[0] for s in self.steps() if "JAVA_TOOL_OPTIONS: " + AGENT in s]
         self.assertEqual(["Test", "Test headless", "Test the shard's modules",
-                          "Test the pinned modules on main's own core"], loading)
+                          "Test the modules on the released core"], loading)
 
     def test_the_agent_is_built_right_before_each_step_that_loads_it(self):
         """A step that names a jar nobody built would fail every test JVM at start."""

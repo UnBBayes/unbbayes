@@ -40,7 +40,7 @@ QUEUE_BRANCH = re.compile(r'gh-readonly-queue/main/pr-(\d+)-')
 SHARD_JOB = re.compile(r'modules shard \(([\w-]+)\)')
 CORE_JOBS = ('build', 'headless')
 NEWER_JAVA = 'newer-java (25, 27)'
-REPORTS_OF = {'surefire-reports': 'build', 'plugin-check': 'plugins', 'surefire-reports-modules-own-core': 'modules-own-core'}
+REPORTS_OF = {'surefire-reports': 'build', 'plugin-check': 'plugins', 'surefire-reports-modules-released-core': 'modules-released-core'}
 
 
 class GitHub:
