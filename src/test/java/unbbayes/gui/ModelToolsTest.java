@@ -366,6 +366,55 @@ public class ModelToolsTest {
 		}
 	}
 
+	/** Review of #4460: a script or a saved case may use these short names. */
+	@Test
+	public void nodesFromAFileKeepTheirShortNames() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		unbbayes.prs.Node[] nodes = {new unbbayes.prs.bn.ProbabilisticNode(), new unbbayes.prs.id.DecisionNode(),
+				new unbbayes.prs.id.UtilityNode()};
+		String[] names = {"C1", "D2", "U3"};
+		for (int i = 0; i < nodes.length; i++) {
+			nodes[i].setName(names[i]);
+			nodes[i].setDescription(names[i]);
+			network.addNode(nodes[i]);
+		}
+		open("new", new FlatLightLaf(), network);
+		EdtTestSupport.runOnEdt(() -> {
+			for (int i = 0; i < nodes.length; i++) {
+				assertFalse(names[i], window.getController().nameNewNode(nodes[i], "Rain?"));
+				assertEquals(names[i], nodes[i].getName());
+				assertEquals(names[i], nodes[i].getDescription());
+			}
+		});
+	}
+
+	/** Review of #4460: with no tool to put down, Esc goes on to the window. */
+	@Test
+	public void escapeWithoutAToolDoesWhatItDid() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		int[] heard = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			window.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+					.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), "heard");
+			window.getActionMap().put("heard", new javax.swing.AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(java.awt.event.ActionEvent e) {
+					heard[0]++;
+				}
+			});
+			for (Component from : new Component[] {window.getGraphPane(), tool(GraphAction.CREATE_PROBABILISTIC_NODE)}) {
+				heard[0] = 0;
+				press(GraphAction.CREATE_PROBABILISTIC_NODE, 1);
+				key(from, java.awt.event.KeyEvent.VK_ESCAPE, (char) 27);
+				assertEquals("the tool took it", 0, heard[0]);
+				key(from, java.awt.event.KeyEvent.VK_ESCAPE, (char) 27);
+				assertEquals("nothing to put down", 1, heard[0]);
+			}
+		});
+	}
+
 	@Test
 	public void aNewNetworkIsCalledSo() throws Throwable {
 		for (String style : new String[] {"new", "classic"}) {
