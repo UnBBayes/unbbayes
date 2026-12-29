@@ -1755,6 +1755,18 @@ public class AssistantPanelTest {
 		}
 	}
 
+	/** Uncertain evidence is in words on the card, and not in the form that the model gets (#4361). */
+	@Test
+	public void shownCardSaysUncertainEvidence() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': {'likelihood': [0.9, 0.2]}}}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Flu: uncertain evidence"));
+		assertFalse(html, html.contains("likelihood"));
+	}
+
 	/**
 	 * The same walkthrough on a real editor window (its show compiles on the Swing thread): the
 	 * card still comes before the answer.
@@ -1781,6 +1793,34 @@ public class AssistantPanelTest {
 		int card = html.indexOf("Shown in your window");
 		int answer = html.indexOf("The answer.");
 		assertTrue(html, card >= 0 && answer > card);
+	}
+
+	/** "Not this state" and uncertain evidence on the same node are both on the card (#4361). */
+	@Test
+	public void shownCardSaysNotAndUncertainEvidence() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final unbbayes.prs.bn.ProbabilisticNetwork net = (unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO()
+				.load(new File(getClass().getResource("/ChestClinic2.net").toURI()));
+		final unbbayes.gui.NetworkWindow[] window = new unbbayes.gui.NetworkWindow[1];
+		SwingUtilities.invokeAndWait(() -> window[0] = new unbbayes.gui.NetworkWindow(net));
+		EditorWorkspace workspace = new EditorWorkspace(window[0], registry);
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		SwingUtilities.invokeAndWait(() -> {
+			unbbayes.prs.bn.TreeVariable smoker = (unbbayes.prs.bn.TreeVariable) net.getNode("Smoker");
+			smoker.addLikeliHood(new float[] { .9f, .5f, .1f });
+			window[0].getController().propagate();
+			smoker.addFinding(0, true);
+			window[0].getController().propagate();
+		});
+		final AssistantPanel.Target target = AssistantWindow.target(workspace);
+		final AssistantPanel[] panel = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> panel[0] = new AssistantPanel(() -> target, settings, model, Locale.ENGLISH));
+		model.calls(null, "show_in_window", "{'evidence': {'Dyspnoea': 'no'}}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel[0].sendForTest("Show me."));
+		settle(panel[0]);
+		String html = panel[0].getConversationHtml().replace("&quot;", "\"");
+		assertTrue(html, html.contains("Smoker is not \"" + net.getNode("Smoker").getStateAt(0) + "\", and uncertain evidence"));
 	}
 
 	/**

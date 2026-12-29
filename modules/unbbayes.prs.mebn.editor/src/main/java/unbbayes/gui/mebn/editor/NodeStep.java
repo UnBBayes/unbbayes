@@ -1,0 +1,80 @@
+package unbbayes.gui.mebn.editor;
+
+import javax.swing.undo.AbstractUndoableEdit;
+
+import unbbayes.prs.mebn.ResidentNode;
+
+/**
+ * A change of one resident node, as a step of <i>Undo</i> and <i>Redo</i> (#4151). It brings back all that went away with the change: states,
+ * limits, the table and observations. Text that was typed in the table and not applied is brought back too, if the change replaced the table.
+ */
+final class NodeStep extends AbstractUndoableEdit {
+
+	private static final long serialVersionUID = 1L;
+
+	/** Shows what the step changed in the model. */
+	interface Host {
+
+		/** @return the text in the node's table that isn't in the model, or null if there is none or its table isn't open */
+		String typedIn(ResidentNode node);
+
+		/**
+		 * The node is what it was before the step, or after it.
+		 *
+		 * @param undone       whether the step was taken back; else it was done again
+		 * @param tableChanged whether the node has another table now
+		 * @param typed        the text to show in the table that isn't in the model, or null; only if the table changed
+		 */
+		void restored(NodeStep step, boolean undone, boolean tableChanged, String typed);
+	}
+
+	private final transient ResidentNode node;
+	private final transient NodeState before, after;
+	private final String name, said;
+	private final transient Host host;
+	private String typedBefore, typedAfter;
+
+	/**
+	 * @param name        what the change is called in the menu
+	 * @param said        what the status line says when it was done; null for nothing
+	 * @param typedBefore the text that the change took out of the table, or null
+	 */
+	NodeStep(ResidentNode node, NodeState before, NodeState after, String name, String said, String typedBefore, Host host) {
+		this.node = node;
+		this.before = before;
+		this.after = after;
+		this.name = name;
+		this.said = said;
+		this.typedBefore = typedBefore;
+		this.host = host;
+	}
+
+	ResidentNode getNode() {
+		return node;
+	}
+
+	String getSaid() {
+		return said;
+	}
+
+	@Override
+	public String getPresentationName() {
+		return name;
+	}
+
+	@Override
+	public void undo() {
+		super.undo();
+		typedAfter = host.typedIn(node); // typed since then: Redo shows it again
+		before.restore();
+		host.restored(this, true, !before.hasTableOf(after), typedBefore);
+	}
+
+	@Override
+	public void redo() {
+		super.redo();
+		typedBefore = host.typedIn(node);
+		after.restore();
+		host.restored(this, false, !before.hasTableOf(after), typedAfter);
+	}
+}

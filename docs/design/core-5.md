@@ -123,7 +123,7 @@ is one step, so one undo brings all of it back.
 
 - It is the first tab and stays there. It has no ×, and ⌘W doesn't close it.
 - *Other kinds of model…* lists what the plug-ins can create. Its last line, *More plug-ins…*, opens [the plug-in manager](plugin-manager.md), so it is there also when no plug-in is.
-- Recent files show their folder as a tooltip. A file that no longer exists stays in grey, with *Remove from the list*.
+- Recent files show their whole path as a tooltip, because a long name is cut in the middle. A file that no longer exists stays in grey, with *Remove from the list*.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
 
@@ -154,7 +154,7 @@ is one step, so one undo brings all of it back.
 | **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
 | **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter, which looks in names and short names. Choosing a node brings it into view. The order is *As on the canvas*: top to bottom, and left to right in each row |
-| **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
+| **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. It is the same after one arc. Space on a chosen tool keeps it on too, and Esc puts it down. A plug-in's nodes come after *Utility* |
 | **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100%. Scroll bars show only when there is more to see. A network that is narrower than the window stands at the left, also after *Fit* |
 | **Node panel**, right | 284 px, can be resized or closed. It can't be made narrower than 240 px. With nothing selected: the network's name, its size and its notes |
 
@@ -896,6 +896,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Evidence · 3 observations · observe | Evidências · 3 observações · observar |
 | Ask… · question (MEBN and Learning) | Perguntar… · pergunta |
 | Select · Chance · Decision · Utility · Arc · Delete | Seleção · Probabilidade · Decisão · Utilidade · Arco · Excluir |
+| Click the canvas to add a node. Double-click here to add several. (tooltip of a node tool) | Clique na área da rede para adicionar um nó. Clique duas vezes aqui para adicionar vários. |
+| Drag from a cause to its effect. Double-click here to draw several arcs. (tooltip of *Arc*) | Arraste de uma causa até seu efeito. Clique duas vezes aqui para desenhar vários arcos. |
 | Edit table · Fill · Open large | Editar tabela · Preencher · Abrir grande |
 | Every column adds up to 1 | Todas as colunas somam 1 |
 | What the evidence changed | O que as evidências mudaram |

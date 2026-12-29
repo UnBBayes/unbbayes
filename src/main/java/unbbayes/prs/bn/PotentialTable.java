@@ -11,6 +11,7 @@ import java.util.ResourceBundle;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.FloatCollection;
 
 
@@ -188,8 +189,13 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		return new ArrayList<Node>(variableList);
 	}
 
+	/**
+	 * @param node a node, of this table's network or of another one
+	 * @return the position of the node in this table; if it isn't there, of the first variable with its name; if there is none, -1
+	 * @see SameName#indexOf(List, INode)
+	 */
 	public  int indexOfVariable(Node node) {
-		return variableList.indexOf(node);
+		return SameName.indexOf(variableList, node);
 	}
 	
 	//by young2010
@@ -223,13 +229,12 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		return variableList.get(index);
 	}
 	
+	/**
+	 * @param variable a node, of this table's network or of another one
+	 * @return the same as {@link #indexOfVariable(Node)}
+	 */
 	public  int getVariableIndex(Node variable){
-		for(int i = 0; i < variableList.size(); i++){
-			if(variableList.get(i).equals(variable)){
-				return i; 
-			}
-		}
-		return -1; 
+		return SameName.indexOf(variableList, variable);
 	}
 
 	public void addValueAt(int index, float value) {
@@ -975,7 +980,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	public  void opTab(PotentialTable tab, int operator) {		
 		int[] index = new int[variableList.size()];
 		for (int c = variableList.size()-1; c >= 0; c--) {
-			index[c] = tab.variableList.indexOf(variableList.get(c));
+			index[c] = SameName.indexOf(tab.variableList, variableList.get(c));	// the tables can be of two networks
 		}
 		computeFactors();
 		tab.computeFactors();

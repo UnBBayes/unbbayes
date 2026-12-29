@@ -277,6 +277,11 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		Map<String, Integer> evidenceMap = new HashMap<>();
 		// Mapping likelihood also to fix bug #3316285
 		Map<String, float[]> likelihoodMap = new HashMap<>();
+		// the best state of each node by itself could be of another combination that ties (#4429)
+		Map<INode, Integer> explanation = Collections.emptyMap();
+		if (!isToCalculateRelativeProb && getJunctionTree() instanceof IExplanationJunctionTree) {
+			explanation = ((IExplanationJunctionTree) getJunctionTree()).calculateExplanation(network, this).get(0);
+		}
 		
 		for (Node node : network.getNodes()) {
 			// only consider nodes with a value in the JTree at the left side of BN compilation pane
@@ -324,7 +329,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 						nodeWithMarginal.setMarginalAt(i, nodeWithMarginal.getMarginalAt(i)/greatestMarginal);
 					}
 				}
-				evidenceMap.put(nodeWithMarginal.getName(), index);
+				evidenceMap.put(nodeWithMarginal.getName(), explanation.getOrDefault(node, index));
 			}
 		}
 		// recalculate joint probability
@@ -335,7 +340,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				this.reset();
 				// Enter the list of evidence again
 				for (Entry<String, Integer> entry : evidenceMap.entrySet()) {
-					((TreeVariable) singleEntityNetwork.getNode(entry.getKey())).addFinding(entry.getValue());
+					TreeVariable node = (TreeVariable) singleEntityNetwork.getNode(entry.getKey());
+					if (node != null) { // the reset removes the node of an uncertain finding (#4429)
+						node.addFinding(entry.getValue());
+					}
 				}
 				// Enter the likelihood 
 				for (String name : likelihoodMap.keySet()) {

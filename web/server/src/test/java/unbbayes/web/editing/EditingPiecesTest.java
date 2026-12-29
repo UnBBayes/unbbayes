@@ -184,10 +184,16 @@ class EditingPiecesTest {
 		String id = large();
 		String first = join(id, 0, true).next("state").toString();
 		assertEquals(first, join(id, 0, true).next("state").toString());
+		Page loading = join(id, 0, true, 200); // it keeps the text of the network as it is before the edit
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		while (loading.pieces == 0 && System.nanoTime() < deadline) {
+			Thread.sleep(5);
+		}
 		edit(id, "move_node", new JSONObject().put("name", "N1").put("x", 123).put("y", 7));
 		JSONObject later = join(id, 0, true).next("state");
 		assertEquals(service.version(id), later.getLong("version"));
 		assertEquals(123, later.getJSONArray("nodes").getJSONObject(1).getInt("x"));
+		assertTrue(loading.inbox.isEmpty(), "it was still loading");
 	}
 
 	@Test

@@ -122,6 +122,17 @@ describe('NetworkStore', () => {
       expect(confirmations()).toBe(3);
     });
 
+    it('takes a second long message on the same connection', () => {
+      join();
+      const beliefs = JSON.stringify({ type: 'beliefs', networkId: 'n1', version: 2, posteriors: { Rain: { yes: 0.2, no: 0.8 } } });
+      for (const message of [JSON.stringify({ type: 'state', ...garden, name: 'Large' }), beliefs]) {
+        socket().onmessage?.({ data: `+${message.slice(0, 30)}` });
+        socket().onmessage?.({ data: `.${message.slice(30)}` });
+      }
+      expect(store.confirmed?.name).toBe('Large');
+      expect(store.beliefs?.version).toBe(2);
+    });
+
     it('starts afresh after a lost connection', () => {
       store.connect();
       socket().onmessage?.({ data: `+${text.slice(0, 20)}` });
