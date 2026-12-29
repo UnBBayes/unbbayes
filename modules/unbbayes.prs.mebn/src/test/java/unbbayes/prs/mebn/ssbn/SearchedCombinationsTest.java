@@ -127,6 +127,13 @@ public class SearchedCombinationsTest extends NumberTestModel {
 		// and these only them
 		out.put(lpd2("any { f : Loaded(f) } and any { c : Senior(c) }"), v -> yes(v.pairs((l, s) -> l) > 0 && v.seniors() > 0));
 		out.put(lpd2("any { c : c = C1 and Senior(c) }"), v -> yes(v.crews().contains(0) && v.senior[0]));
+		// the old language: a set that is written with both variables and reads the parents of one
+		out.put("if any f.c have ( Loaded = true & Senior = true ) [ true = 0.9, false = 0.1 ] else if any f.c have ( Senior = true ) "
+				+ "[ true = CARDINALITY(f.c) / 20, false = 1 - CARDINALITY(f.c) / 20 ] else [ true = 0.2, false = 0.8 ]",
+				v -> v.pairs(both) > 0 ? .9 : v.seniors() > 0 ? v.seniors() / 20. : .2);
+		out.put("if all f.c have ( Loaded = true | Senior = true ) [ true = 0.9, false = 0.1 ] else if any f.c have ( Loaded = true ) "
+				+ "[ true = CARDINALITY(f.c) / 20, false = 1 - CARDINALITY(f.c) / 20 ] else [ true = 0.2, false = 0.8 ]",
+				v -> v.pairs(either) == v.flights() ? .9 : v.pairs((l, s) -> l) > 0 ? v.pairs((l, s) -> l) / 20. : .2);
 		return out;
 	}
 

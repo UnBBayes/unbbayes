@@ -277,6 +277,14 @@ public class SearchedCombinationShapesTest extends NumberTestModel {
 	}
 
 	private void trained(String script) throws Exception {
+		trained(script, false);
+	}
+
+	private void trainedWithCrew(String script) throws Exception {
+		trained(script, true);
+	}
+
+	private void trained(String script, boolean isCrewAParent) throws Exception {
 		flights(true);
 		MFragOf trained = mfrag("Trained_MFrag", "v:Crew", "w:Flight");
 		trained.bool("Trained", "v", "w").setTableFunction("lpd2 { true: 0.4, rest }");
@@ -287,6 +295,9 @@ public class SearchedCombinationShapesTest extends NumberTestModel {
 		busy.bool("Busy", "a").setTableFunction(script);
 		busy.input("Loaded", "f");
 		busy.input("Trained", "c", "f");
+		if (isCrewAParent) {
+			busy.input("Senior", "c");
+		}
 		busy.link("a", "Goal", "f");
 		busy.link("c", "Team", "f");
 	}
@@ -314,6 +325,23 @@ public class SearchedCombinationShapesTest extends NumberTestModel {
 			}
 			return out == 1;
 		}, true);
+	}
+
+	/** The parents need their own helpers for parent_count. Those of the flights as well would only make the table larger. */
+	@Test
+	public void aParentWithBothVariablesNeedsNoSecondKindOfHelper() throws Exception {
+		check(this::trainedWithCrew, "all { c, f : Trained(c, f) } and parent_count >= 4", () -> {
+			java.util.Set<Integer> crews = new java.util.HashSet<Integer>();
+			int flights = pairs(true, (f, c) -> crews.add(c) || true);
+			return flights > 0 && pairs(true, (f, c) -> !is("Trained", c(c), f(f))) == 0 && 2 * flights + crews.size() >= 4;
+		}, true);
+		long[] largest = new long[2];
+		for (int i = 0; i < 2; i++) { // the comparison refuses the helpers of the flights
+			start();
+			trainedWithCrew(lpd2("all { c, f : Trained(c, f)" + (i == 0 ? "" : " and c != C3") + " } and parent_count >= 4"));
+			largest[i] = run("Busy", "A1").getLargestCliqueCells();
+		}
+		assertEquals(largest[1], largest[0]);
 	}
 
 	private void couples(String script) throws Exception {

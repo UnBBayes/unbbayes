@@ -80,6 +80,8 @@ scripts that compare names or count a shared crew. The Uber TL agreed on 28 Dece
 
 - **The helper of that parent decides,** also if the script never uses the parent. A parent with a variable outside the set doesn't decide.
 - **The value of a number still gets today's warning.**
+- **If a script needs today's helper of that parent anyway,** because of `parent_count` or another set, the set uses only today's helpers. Both kinds would make the
+  table larger and say nothing more.
 - **The same parent under two names,** such as `Knows(x, y)` and `Knows(y, x)`: its helper says under which names it counts, so each pair is told apart.
 
 The shipped example `CGU/Licitacao.ubf` has such a set. A question about it needs this case.

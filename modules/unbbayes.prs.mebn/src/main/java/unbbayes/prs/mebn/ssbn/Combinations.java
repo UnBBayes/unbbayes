@@ -111,7 +111,7 @@ public final class Combinations {
 
 	/**
 	 * @param entities an entity for each of some variables; other variables than those of the combinations don't matter
-	 * @return whether these entities belong together: some combination has all of them
+	 * @return whether these entities belong together: some combination has all of them. One entity alone always fits: its parents are there, so it counts
 	 */
 	public boolean fit(Map<String, String> entities) {
 		Map<String, String> asked = new HashMap<String, String>();
@@ -119,6 +119,9 @@ public final class Combinations {
 			if (has(each.getKey())) {
 				asked.put(lower(each.getKey()), lower(each.getValue()));
 			}
+		}
+		if (asked.size() < 2) {
+			return true; // the crew in a combination of a search can be a stand-in with the same values, so it says nothing about a crew alone
 		}
 		Set<String> names = new HashSet<String>(asked.keySet());
 		if (!reduced.containsKey(names)) {

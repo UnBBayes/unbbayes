@@ -118,6 +118,7 @@ final class SearchedSets {
 		readsAll = script.isCountingParents();
 		script.getOutside().forEach(each -> readAlone.add(each.parent));
 		Map<Set<OrdinaryVariable>, OrdinaryVariable> together = new LinkedHashMap<Set<OrdinaryVariable>, OrdinaryVariable>();
+		Map<Set<OrdinaryVariable>, List<SetVariables.Outermost>> written = new HashMap<Set<OrdinaryVariable>, List<SetVariables.Outermost>>();
 		for (SetVariables.Outermost set : script.getSets()) {
 			Set<OrdinaryVariable> variables = variables(set, named);
 			OrdinaryVariable leads = null;
@@ -127,6 +128,7 @@ final class SearchedSets {
 				leads = leads(set, variables, named, searched, node, before);
 				if (leads != null) {
 					together.put(variables, leads);
+					written.computeIfAbsent(variables, key -> new ArrayList<SetVariables.Outermost>()).add(set);
 				} else {
 					ResidentNode shows = showing(variables, node);
 					if (shows == null) {
@@ -137,8 +139,21 @@ final class SearchedSets {
 				}
 			}
 			if (leads == null) {
-				set.reads.forEach(each -> readAlone.add(each.parent));
-				readsAll |= set.isFindingEntities;
+				readAlone(set);
+			}
+		}
+		boolean more = true;
+		while (more) { // a parent with all variables of a set, whose helpers are needed anyway: they are enough, and both kinds would make the table larger
+			more = false;
+			for (Set<OrdinaryVariable> variables : new ArrayList<Set<OrdinaryVariable>>(together.keySet())) {
+				ResidentNode shows = showing(variables, node);
+				if (shows != null && (readsAll || readAlone.contains(nameOf(shows)))) {
+					together.remove(variables);
+					known.add(variables);
+					readAlone.add(nameOf(shows));
+					written.get(variables).forEach(this::readAlone);
+					more = true;
+				}
 			}
 		}
 		for (Map.Entry<Set<OrdinaryVariable>, OrdinaryVariable> set : together.entrySet()) {
@@ -165,6 +180,11 @@ final class SearchedSets {
 		}
 		List<List<OrdinaryVariable>> itself = parents.getOrDefault(node, new ArrayList<List<OrdinaryVariable>>());
 		return families.stream().allMatch(family -> itself.stream().noneMatch(each -> family.has(each, own)) && findMembers(family));
+	}
+
+	private void readAlone(SetVariables.Outermost set) {
+		set.reads.forEach(each -> readAlone.add(each.parent));
+		readsAll |= set.isFindingEntities;
 	}
 
 	/** @return the variables of the MFrag that the set asks about */
