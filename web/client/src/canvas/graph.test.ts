@@ -42,6 +42,14 @@ const garden: NetworkDoc = {
 };
 
 describe('toFlowNodes', () => {
+  it('keeps the measured size of a node, so that it is not hidden until it is measured again (#4038)', () => {
+    const [first, ...others] = toFlowNodes(garden, null, false);
+    const measured = { width: 185, height: 79 };
+    const next = toFlowNodes(garden, null, false, [{ ...first, measured }, ...others]);
+    expect(next[0].measured).toEqual(measured);
+    expect(next[1]).not.toHaveProperty('measured');
+  });
+
   const beliefs = {
     type: 'beliefs' as const,
     networkId: 'n1',

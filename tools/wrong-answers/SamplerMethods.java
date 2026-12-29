@@ -27,7 +27,7 @@ final class SamplerMethods {
 	}
 
 	/** What the samplers have in common: there is nothing to compile. */
-	private abstract static class Sampler extends UnBBayesMethod {
+	abstract static class Sampler extends UnBBayesMethod {
 		/** 0 if nothing ends early */
 		protected long end;
 		/** Whether the listener has asked the running calculation to end, and whether another sample came after that */
@@ -91,8 +91,8 @@ final class SamplerMethods {
 	}
 
 	/** Runs something {@link #RUNS} times, and takes the error from the runs. */
-	private abstract static class Repeated extends Sampler {
-		private Repeated(String name) {
+	abstract static class Repeated extends Sampler {
+		protected Repeated(String name) {
 			super(name);
 		}
 
@@ -100,13 +100,15 @@ final class SamplerMethods {
 
 		@Override
 		public Shown calculate(long samples) throws Refused, Exception {
-			double[][] sum = new double[of.states.length][];
-			double[][] squares = new double[of.states.length][];
+			double[][] sum = null;
+			double[][] squares = null;
 			for (int run = 0; run < RUNS; run++) {
 				double[][] each = once(samples);
+				sum = sum == null ? new double[each.length][] : sum;
+				squares = squares == null ? new double[each.length][] : squares;
 				for (int i = 0; i < sum.length; i++) {
-					sum[i] = sum[i] == null ? new double[of.states[i]] : sum[i];
-					squares[i] = squares[i] == null ? new double[of.states[i]] : squares[i];
+					sum[i] = sum[i] == null ? new double[each[i].length] : sum[i];
+					squares[i] = squares[i] == null ? new double[each[i].length] : squares[i];
 					for (int s = 0; s < sum[i].length; s++) {
 						sum[i][s] += each[i][s];
 						squares[i][s] += each[i][s] * each[i][s];

@@ -67,6 +67,8 @@ public class LPETranslationTest {
 				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getName());
 		assertEquals("Ao propagar, a evid\u00eancia passa a fazer parte da rede: uma evid\u00eancia posterior pode afastar um n\u00f3 das novas probabilidades informadas antes.",
 				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getDescription());
+		assertEquals("O UnBBayes n\u00e3o consegue absorver esta evid\u00eancia: a tabela de X ficaria grande demais, com 21 pais. Nada foi alterado. Escolha o algoritmo \u00c1rvore de Jun\u00e7\u00e3o, que n\u00e3o altera as tabelas.",
+				LPEText.get("absorptionTableTooLarge", "X", 21));
 		assertEquals("Rede de Markov (alfa)", new UniformMarkovNetJunctionTreeAlgorithm().getName());
 	}
 
@@ -92,6 +94,8 @@ public class LPETranslationTest {
 				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getName());
 		assertEquals("Evidence becomes part of the network when you propagate: a later finding can move a node away from new probabilities entered before.",
 				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getDescription());
+		assertEquals("UnBBayes can't absorb this evidence: the table of X would get too large, with 21 parents. Nothing was changed. Choose the algorithm Junction Tree, which leaves the tables as they are.",
+				LPEText.get("absorptionTableTooLarge", "X", 21));
 		assertEquals("Markov Net (alpha)", new UniformMarkovNetJunctionTreeAlgorithm().getName());
 	}
 }
