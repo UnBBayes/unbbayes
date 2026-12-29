@@ -125,6 +125,7 @@ with the core on `main` on 29 December 2026. These work differently, and a plug-
 | `ProbabilisticTable.removeVariable(INode)` | didn't check that the variable is in the table | throws `IllegalArgumentException` if it isn't ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | If that can happen in your plug-in, call `removeVariable(variable, false)`, which ignores such a variable |
 | `Network.removeNode`, with the node of another network, such as a copy | left the arcs of this network's node | removes them too ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nothing, unless you removed the arcs yourself afterwards |
 | `BestPlan`, the best plan of an influence diagram | with findings that can't all be true, gave zeros, so every option was a best one | refuses them with an exception ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and tell the user |
+| `FastLWApproximateEvaluation.evaluate(…)`, *Evaluate network* | with findings that can't all be true, returned a result made of zeros | throws `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and show its message |
 
 **If your plug-in is an inference algorithm,** `IInferenceAlgorithm` has new methods. Each has a default, so your class still
 compiles. Check whether the default is true for yours:

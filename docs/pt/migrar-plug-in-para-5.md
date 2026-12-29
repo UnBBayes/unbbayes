@@ -128,6 +128,7 @@ precise mudar:
 | `ProbabilisticTable.removeVariable(INode)` | não conferia se a variável está na tabela | lança `IllegalArgumentException` se não está ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Se isso pode acontecer no seu plug-in, chame `removeVariable(variable, false)`, que ignora essa variável |
 | `Network.removeNode`, com o nó de outra rede, como uma cópia | deixava os arcos do nó desta rede | retira os arcos também ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nada, a não ser que você retirasse os arcos depois |
 | `BestPlan`, o melhor plano de um diagrama de influência | com achados que não podem ser todos verdadeiros, dava zeros, e todas as opções eram as melhores | recusa esses achados com uma exceção ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e avise o usuário |
+| `FastLWApproximateEvaluation.evaluate(…)`, *Avaliar rede probabilística* | com achados que não podem ser todos verdadeiros, devolvia um resultado feito de zeros | lança `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e mostre a mensagem dela |
 
 **Se o seu plug-in é um algoritmo de inferência,** `IInferenceAlgorithm` tem métodos novos. Cada um tem um valor padrão, e por
 isso a sua classe ainda compila. Confira se o padrão vale para o seu:
