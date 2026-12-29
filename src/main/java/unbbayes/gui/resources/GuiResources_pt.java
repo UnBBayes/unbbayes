@@ -376,6 +376,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"moreFilter","Mostrar só alguns nós\u2026"},
         {"moreCanvasSize","Tamanho da área\u2026"},
         {"moreOptions","Opções\u2026"},
+        {"modelList","Lista"},
+        {"modelListHint","Mostrar ou ocultar a lista dos nós"},
         {"modelTools","Ferramentas"},
         {"toolSelect","Seleção"},
         {"toolChance","Probabilidade"},

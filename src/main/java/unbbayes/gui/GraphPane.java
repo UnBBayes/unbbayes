@@ -13,6 +13,9 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.MouseAdapter;
@@ -1098,7 +1101,88 @@ public class GraphPane extends UCanvas {
 	/** @param listener who shows which tool the canvas has (#2985); null for none */
 	void setToolListener(ToolListener listener) {
 		this.toolListener = listener;
+		removeFocusListener(keyboardGone);
+		if (listener != null) {
+			addFocusListener(keyboardGone);
+		}
 	}
+
+	/**
+	 * Without the keyboard, the canvas doesn't hear that Ctrl or ⌘ is let go, as after the find key. The next click would then
+	 * still add to the selection, and the node couldn't be dragged (#2985).
+	 */
+	private final transient FocusListener keyboardGone = new FocusAdapter() {
+		@Override
+		public void focusLost(FocusEvent e) {
+			if (STATE_CTRL.equals(getState())) {
+				endKey();
+			}
+		}
+	};
+
+	private Runnable selectionListener;
+
+	/** @param listener is told when other nodes are selected, and when nodes were moved (#2985); null for none */
+	void setSelectionListener(Runnable listener) {
+		this.selectionListener = listener;
+	}
+
+	private void selectionOrPlacesChanged() {
+		if (selectionListener != null) {
+			selectionListener.run();
+		}
+	}
+
+	private Runnable finder;
+
+	/** @param finder what the find key does while the network isn't compiled (#2985); null for today's search window */
+	void setFinder(Runnable finder) {
+		this.finder = finder;
+	}
+
+	/**
+	 * Selects this node alone, as a click on it does, and brings it into view, but the keyboard stays where it is. A node that isn't
+	 * on the canvas is left alone.
+	 */
+	void showNode(Node node) {
+		UShape shape = node == null ? null : getNodeUShape(node);
+		if (shape == null) {
+			return;
+		}
+		if (shape.getState() != UShape.STATE_SELECTED || getSelectedGroup().size() > 1) {
+			boolean before = keyboardStays;
+			keyboardStays = true;
+			try {
+				setShapeStateAll(UShape.STATE_NONE, null);
+				shape.setState(UShape.STATE_SELECTED, null);
+				onShapeChanged(shape);
+				onSelectionChanged();
+			} finally {
+				keyboardStays = before;
+			}
+		}
+		SwingUtilities.invokeLater(() -> bringIntoView(node)); // the node's table has its height then, and the canvas what is left
+	}
+
+	private void bringIntoView(Node node) {
+		UShape shape = getNodeUShape(node);
+		JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+		if (shape == null || pane == null) {
+			return;
+		}
+		Rectangle place = shape.getBounds();
+		place.grow(ROOM_AROUND_NODE, ROOM_AROUND_NODE);
+		place = place.intersection(new Rectangle(getModelSize()));
+		Point2D corner = toView(new Point2D.Double(place.x, place.y));
+		Point2D end = toView(new Point2D.Double(place.getMaxX(), place.getMaxY()));
+		Rectangle seen = new Rectangle();
+		seen.setFrameFromDiagonal(corner, end);
+		// not scrollRectToVisible of the canvas: it is in a viewport of its own inside the pane's, which never has to scroll
+		pane.getViewport().scrollRectToVisible(SwingUtilities.convertRectangle(this, seen, pane.getViewport()));
+	}
+
+	/** How much of the canvas shows around a node that is brought into view. */
+	private static final int ROOM_AROUND_NODE = 20;
 
 	/** Puts the tool down and, unlike {@link #setAction(GraphAction)}, leaves what is selected. */
 	void putToolDown() {
@@ -1312,10 +1396,11 @@ public class GraphPane extends UCanvas {
 	/** In the new window the arc tool stays on when a key is let go; otherwise the next drag would move the node (#2985). */
 	@Override
 	public void keyReleased(KeyEvent e) {
-		super.keyReleased(e);
-		if (toolListener != null && getAction() == GraphAction.CREATE_EDGE) {
-			setState(STATE_CONNECT_COMP);
-		}
+		endKey();
+	}
+
+	private void endKey() {
+		setState(toolListener != null && getAction() == GraphAction.CREATE_EDGE ? STATE_CONNECT_COMP : STATE_NONE);
 	}
 
 	/** @return whether the middle of a node is there, or almost */
@@ -1367,7 +1452,8 @@ public class GraphPane extends UCanvas {
 		}
 		Component keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 		// a shape that has the keyboard, as a name being typed, is about to be removed: the canvas takes it then, as before
-		redrawing = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
+		boolean before = keyboardStays;
+		keyboardStays = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
 		try {
 			update();
 			for (Node node : selected) {
@@ -1377,21 +1463,22 @@ public class GraphPane extends UCanvas {
 				}
 			}
 		} finally {
-			redrawing = false;
+			keyboardStays = before;
 		}
 	}
 
-	/** True while {@link #updateKeepingSelection()} draws the shapes again. */
-	private boolean redrawing;
+	/** True while shapes are selected without a click on them, so that the canvas doesn't take the keyboard. */
+	private boolean keyboardStays;
 
 	/**
 	 * Every shape asks the canvas to take the keyboard when it is selected. That is right after a click, but not when the canvas
 	 * only draws itself again, because it was scrolled or the panel above it got another height: the keyboard then went away from
-	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130).
+	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130). Nor when a node
+	 * is chosen in the list: the next arrow key is for the list (#2985).
 	 */
 	@Override
 	public void requestFocus() {
-		if (!redrawing) {
+		if (!keyboardStays) {
 			super.requestFocus();
 		}
 	}
@@ -1764,6 +1851,7 @@ public class GraphPane extends UCanvas {
 
 	/** The small window of a number, if it is open, goes to the selected number. */
 	private void followSelection() {
+		selectionOrPlacesChanged();
 		if (controller.getScreen() != null) {
 			controller.getScreen().followNumber(controller.getSelectedNode());
 		}
@@ -2531,6 +2619,7 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		copyShapeBoundsToNodes();
+		selectionOrPlacesChanged();
 		NodeBoundsEdit edit = NodeBoundsEdit.between(before, graph.getNodes(),
 				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
 		if (edit != null) {
@@ -3321,7 +3410,12 @@ public class GraphPane extends UCanvas {
 		public void keyPressed(KeyEvent e) {
 			// Capture ⌘F / Ctrl+F = Search nodes, ⌘L / Ctrl+L = Filter nodes
 			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_F) {
-				showSearchPopup();
+				if (finder != null && getPaneMode() != PANEMODE_COMPILE) {
+					finder.run();
+					e.consume();
+				} else {
+					showSearchPopup();
+				}
 			} else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_L) {
 				showFilterFromMenu();
 			}

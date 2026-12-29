@@ -21,6 +21,7 @@ import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -42,6 +43,9 @@ final class ModelHeader extends JPanel {
 	private static final int MODEL = 0;
 	private static final int BELIEFS = 1;
 
+	/** Opens and closes the list of the nodes; it shows only while the window is too narrow for the list. */
+	private final JToggleButton list;
+	private final Component afterList = Box.createHorizontalStrut(UIScale.scale(10));
 	private final ViewSwitch views;
 	private final JButton more;
 	private final JButton seeBeliefs;
@@ -54,6 +58,12 @@ final class ModelHeader extends JPanel {
 		int above = UIScale.scale(6);
 		setBorder(BorderFactory.createEmptyBorder(above, side, above, side));
 		AbstractButton compile = pane.getBtnCompile();
+
+		list = new JToggleButton(words.getString("modelList"));
+		list.setName("modelList");
+		list.setToolTipText(words.getString("modelListHint"));
+		list.setVisible(false);
+		afterList.setVisible(false);
 
 		views = new ViewSwitch(words.getString("modelView"), words.getString("viewModel"), words.getString("viewBeliefs"));
 		views.setNameAt(MODEL, "viewModel");
@@ -85,6 +95,8 @@ final class ModelHeader extends JPanel {
 				+ "hoverBackground:$Button.default.hoverBackground;pressedBackground:$Button.default.pressedBackground");
 		seeBeliefs.addActionListener(e -> compile.doClick(0));
 
+		add(list);
+		add(afterList);
 		add(views);
 		add(Box.createHorizontalGlue());
 		add(more);
@@ -104,6 +116,16 @@ final class ModelHeader extends JPanel {
 			}
 		});
 		follow.run();
+	}
+
+	/** Makes the button <i>List</i> open the list of these columns when there is no room for it beside the canvas. */
+	void follow(EditorColumns columns) {
+		list.addActionListener(e -> columns.setListOpen(list.isSelected()));
+		columns.addChangeListener(e -> {
+			list.setVisible(columns.isListFolded());
+			afterList.setVisible(columns.isListFolded());
+			list.setSelected(columns.isListOpen());
+		});
 	}
 
 	/** OOBN and MSBN hide the button in their windows, where a network alone has no beliefs; then nothing here leads to them. */
