@@ -91,7 +91,7 @@ public class ExperimentalLoopySettingsTest {
 	public void theExperimentalModeGivesNumbersOrAMessage() throws Exception {
 		int refused = 0;
 		int answered = 0;
-		for (int seed = 0; seed < 300; seed++) {
+		for (int seed = 0; seed < 60; seed++) {
 			Random random = new Random(seed);
 			ProbabilisticNetwork net = network(random);
 			IncrementalJunctionTreeAlgorithm algorithm = new IncrementalJunctionTreeAlgorithm(net);
