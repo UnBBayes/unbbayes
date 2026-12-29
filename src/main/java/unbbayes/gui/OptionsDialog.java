@@ -259,9 +259,9 @@ final class OptionsDialog extends JDialog {
 
 	private JPanel calculationPage() {
 		if (options.isSection()) {
-			JLabel now = new JLabel(String.valueOf(controller.getInferenceAlgorithm().getName()));
-			now.setName("sectionAlgorithm");
-			now.putClientProperty("html.disable", Boolean.TRUE);
+			JTextArea now = message("sectionAlgorithm");
+			now.setText(controller.getInferenceAlgorithm().getName());
+			now.setVisible(true);
 			JTextArea why = message("sectionTogether");
 			why.setText(words.getString("optionsSection"));
 			why.setVisible(true);

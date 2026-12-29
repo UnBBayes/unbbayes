@@ -711,7 +711,13 @@ public class OptionsDialogTest {
 	/** Another algorithm would calculate a section of an MSBN alone, and give wrong numbers. */
 	@Test
 	public void aSectionOfALargerNetworkHasNoChoice() throws Throwable {
-		open(new FlatLightLaf());
+		aSectionHasNoChoice(new FlatDarkLaf());
+		close();
+		aSectionHasNoChoice(new FlatLightLaf());
+	}
+
+	private void aSectionHasNoChoice(FlatLaf laf) throws Throwable {
+		open(laf);
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(options.isSection());
 			options = new NetworkOptions(controller) {
@@ -723,8 +729,10 @@ public class OptionsDialogTest {
 			Object before = controller.getInferenceAlgorithm();
 			OptionsDialog dialog = dialog();
 			assertTrue(all(dialog.getContentPane(), JRadioButton.class).isEmpty());
-			assertEquals(junctionTree(), find(dialog, javax.swing.JLabel.class, "sectionAlgorithm").getText());
+			assertEquals(junctionTree(), text(dialog, "sectionAlgorithm").getText());
 			assertEquals(words.getString("optionsSection"), text(dialog, "sectionTogether").getText());
+			dialog.addNotify();
+			paint(dialog, laf, "section");
 			button(dialog, "restore").doClick(0);
 			assertTrue(button(dialog, "ok").isEnabled());
 			button(dialog, "ok").doClick(0);

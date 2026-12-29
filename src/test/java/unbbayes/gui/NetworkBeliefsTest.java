@@ -1903,6 +1903,28 @@ public class NetworkBeliefsTest {
 		}
 	}
 
+	/** The menu <i>More</i>, for the pull request. */
+	@Test
+	public void picturesOfMore() throws Throwable {
+		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
+			if (frame != null) {
+				EdtTestSupport.runOnEdt(() -> frame.dispose());
+				EdtTestSupport.settle();
+			}
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			click("X", 0);
+			EdtTestSupport.runOnEdt(() -> named(window.getNetWindowCompilation(), "beliefsMore").doClick(0));
+			EdtTestSupport.settle();
+			picture(look, "more-");
+			EdtTestSupport.runOnEdt(() -> MenuSelectionManager.defaultManager().clearSelectedPath());
+		}
+	}
+
 	private Map<String, Rectangle> cards() {
 		Map<String, Rectangle> cards = new TreeMap<String, Rectangle>();
 		for (Node node : window.getSingleEntityNetwork().getNodes()) {
@@ -2431,6 +2453,12 @@ public class NetworkBeliefsTest {
 			Graphics2D g = image.createGraphics();
 			g.scale(2, 2);
 			window.printAll(g);
+			if (MenuSelectionManager.defaultManager().getSelectedPath().length > 0) { // an open menu isn't a part of the window
+				Component menu = MenuSelectionManager.defaultManager().getSelectedPath()[0].getComponent();
+				Point at = SwingUtilities.convertPoint(menu, 0, 0, window);
+				g.translate(at.x, at.y);
+				menu.printAll(g);
+			}
 			g.dispose();
 			File folder = new File("target/screenshots");
 			folder.mkdirs();
