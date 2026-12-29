@@ -131,6 +131,20 @@ Embaixo agora aparece *20 colunas a aprender, de 3 tabelas*. Se o seu número fo
   flights.origin aponta para cá.* Com uma marca ali, os voos também poderiam depender do aeroporto. Aqui a deixamos desmarcada, para que os seus números batam com
   os desta página.
 
+### Uma coluna de números
+
+*Novo na versão 0.5.0. O editor MEBN precisa do plug-in MEBN 1.26.0 ou mais novo para ela.*
+
+Clique na linha `seats`. É um número de assentos, de 2 a 400:
+
+![Colunas: os assentos, em três grupos, e a nota de que o modelo aceita qualquer número](../assets/tutorials/mebn-learning-own-data-pt/light/11-number.png#only-light)
+![Colunas: os assentos, em três grupos, e a nota de que o modelo aceita qualquer número](../assets/tutorials/mebn-learning-own-data-pt/dark/11-number.png#only-dark)
+
+- **Quais colunas viram números:** as do tipo *Número* que não têm célula vazia. Uma coluna com poucos números diferentes, como `engines`, é uma *Categoria*. Um número com células vazias, como `year`, fica só com os grupos, porque nenhum número representa *missing*.
+- **Os grupos:** até três, cortados para que cada um tenha cerca de um terço das linhas: até 140, 140 a 179 e acima de 179.
+- **No modelo salvo, uma coluna assim é um nó numérico.** `planes__seats` recebe o próprio número, como 149. Um segundo nó, `planes__seats_group`, guarda o grupo dele, e o resto do modelo lê esse. Se você só sabe o grupo, informe-o ali.
+- **As respostas são as dos grupos.** 149 e 170 dão a mesma resposta, porque o aprendiz olhou só os grupos. Assim o modelo não dá um número médio de assentos, e um número além de tudo o que há nas suas tabelas conta no primeiro ou no último grupo.
+
 Clique em **Aprender**.
 
 ## 3. Aprender: espere um pouco
@@ -246,6 +260,13 @@ Agora pergunte o mesmo sobre o voo `287351`. Ele deveria sair do JFK às 18h de 
 
 Os dois voos de fato atrasaram. Uma chance de 33,5% não quer dizer *no horário*: quer dizer um em cada três. E *Calculada exatamente* fala da conta, não do
 modelo. O cartão do alto repete o que a Qualidade disse sobre `late`.
+
+**Escreva qualquer número.** *Novo na versão 0.5.0.* Numa coluna de números, você pode escrever um número seu em **Valor**. O modelo acha o grupo dele e responde por esse grupo. Aqui, o voo `1` recebeu a temperatura 120:
+
+![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/light/13-ask-number.png#only-light)
+![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/dark/13-ask-number.png#only-dark)
+
+A janela diz que 120 é mais que qualquer temperatura com que o modelo aprendeu (10,94 a 100,04), e o conta como *acima de 66,92*. **Voltar às minhas tabelas** desfaz o que você mudou. A resposta continua em 86,1% aqui: o valor de `temp` está em cinza, então essa coluna não pode mudar esta resposta.
 
 ## 7. Quando importa a maioria das linhas
 
