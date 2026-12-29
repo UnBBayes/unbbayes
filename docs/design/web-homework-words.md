@@ -4,14 +4,14 @@
 
 **For whoever builds part 3 of [homework](web-homework.md#16-plan):** these are the exact texts, in English and Portuguese. They go in unchanged. If a sentence doesn't fit what the server does, the server is repaired, or that sentence goes back to Rommel.
 
-**What the approval covers:** the texts of parts 1 and 2. The line in part 3 and the sentence T6 [have his yes as well](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8195970102). Part 4 is our own assessment for a developer page, and Rommel sees it in the pull request of part 3.
+**What the approval covers:** the texts of sections 1 and 2. The line in section 3 and the sentence T6 [have his yes as well](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8195970102). The page [Young people and the web editor](../developer/web-young-people.md) changes with homework too. Its text isn't here, because it isn't approved: Rommel sees it in the pull request of part 3 of homework.
 
 **Before they go live**
 
 - **They go into one pull request with `gate:rommel`:** `privacy/en.html`, `privacy/pt.html`, `terms/en.html`, `terms/pt.html`, the user guide's sentence about the age, `docs/developer/web-young-people.md`, and the tests that hold today's age sentences.
 - **Somebody compares P3 to P9 and T5 with the server:** what it really keeps, for how long, and who sees it. The words were written from the design, before anything was built. P5 above all: if the server can keep the link in another way, that sentence goes back to Rommel.
 - **Both texts get the date of the release.** Homework stays switched off until Web 1.4.0 is published.
-- **[#3825](https://github.com/UnBBayes/unbbayes/issues/3825) (download your data) changes *Take away* and *Delete your account* in the same notice.** Whoever comes second puts both together.
+- **[#3825](https://github.com/UnBBayes/unbbayes/issues/3825) (download your data, hand networks over) changes *Take away*, *Delete your account* and *What stays* in the same notice.** Whoever comes second puts both together.
 
 The column *Where* names the place in today's text (`main` at e6a1ec246b). Bold words are bold in the text too.
 
@@ -58,21 +58,3 @@ One line directly above *Start*, only for somebody who isn't signed in. Both nam
 | English | Português |
 |---|---|
 | By starting, you accept the **Terms of use**. The **privacy notice** says what we keep, and for how long. | Ao começar, você aceita os **Termos de uso**. O **aviso de privacidade** diz o que guardamos, e por quanto tempo. |
-
-## 4. Our assessment about young people
-
-For [Young people and the web editor](../developer/web-young-people.md), in English like the whole page. It says itself that it has to be read again before homework is turned on.
-
-- In *What we do in any case*, *Homework will have the same age when it comes* becomes: *Homework has the same age.*
-- New point there: ***In homework, a first name or a nickname is enough.** The teacher sees the student's copy, classmates only if the student allows it, and the names are deleted 30 days after the end at the latest, and are gone for good up to 7 days later.*
-- *Homework is about to be turned on* leaves the list *When we look at it again*, and this new part stands before that list:
-
-> ## Homework, looked at on 2026-12-29
->
-> **Our view stays the same, but homework makes one of the three things more likely:** when a teacher gives homework, first-year students of 17 will probably use the site.
->
-> **We still see no significant risk.** Homework has no messages between students and no public list. A student types a first name or a nickname. The teacher sees the copy, and classmates see it only if the student allows it.
->
-> **We don't check ages.** The authority's guide on age checks ([December 2026](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-mecanismos-de-afericao-de-idade.pdf/@@display-file/file), page 43) says that services with a low risk don't need to. It also says that an age somebody only states isn't a reliable check (page 16). So our minimum age is a rule, not a barrier.
->
-> **What we didn't look at:** the duties of schools, such as FERPA in the US, the laws of single countries in the EU and of single states in the US, and the EU's Digital Services Act.
