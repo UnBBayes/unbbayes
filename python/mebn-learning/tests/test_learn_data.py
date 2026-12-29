@@ -1105,7 +1105,7 @@ def test_a_zero_has_no_minus():
     assert learndata._mean(random) == "0.00"
 
 
-def test_groups_of_numbers_are_in_words_in_the_report_and_exact_in_its_json(tmp_path):
+def test_groups_of_numbers_are_in_words_in_the_report_and_rounded_in_its_json(tmp_path):
     rng = np.random.default_rng(0)
     rows = [
         {
@@ -1122,7 +1122,14 @@ def test_groups_of_numbers_are_in_words_in_the_report_and_exact_in_its_json(tmp_
     columns = {c["column"]: c for c in json.loads((tmp_path / "run/report.json").read_text())["columns"]}
     low, middle, top = columns["T.Size"]["picks"]
     cuts = json.loads((tmp_path / "run/check/data/groups.json").read_text())
-    a, b = cuts["T.Size"]["cuts"]
+    sizes = [r["Size"] for r in rows]
+    a, b = owndata.shared_limits(
+        cuts["T.Size"]["cuts"], sizes, False
+    )  # the exact ones are in the data folder only (#4392)
+    assert [a, b] != cuts["T.Size"]["cuts"] and [a, b] == [float(f"{x:.6g}") for x in (a, b)]
+    assert all(
+        (x > exact) == (x > limit) for exact, limit in zip(cuts["T.Size"]["cuts"], (a, b), strict=True) for x in sizes
+    )
     assert [p["group"] for p in (low, middle, top)] == [
         {"over": None, "up_to": a},
         {"over": a, "up_to": b},

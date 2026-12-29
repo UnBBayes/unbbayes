@@ -148,7 +148,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 		select("Crew");
 		assertEquals("Few different numbers, so each is a state.", text("note"));
 		select("Delay");
-		assertEquals("3 groups: up to 15.1667, 15.1667 to 30.0833, over 30.0833.", text("note"));
+		assertEquals("3 groups: up to 15.1667, 15.1667 to 30.0834, over 30.0834.", text("note"));
 		assertEquals("up to 15.1667", text("state0"));
 		assertHas("33.3%");
 		select("Size");
@@ -869,9 +869,12 @@ public class ColumnsPageTest extends OwnTablesCase {
 	public void groupsAreNamedAsTheProgramNamesThem() throws Exception {
 		ColumnWords say = new ColumnWords(new DataWords(words, Locale.ENGLISH), Locale.ENGLISH), diga = new ColumnWords(new DataWords(new Resources_pt(), new Locale("pt")), new Locale("pt", "BR"));
 		assertEquals("3 groups: up to 1, 1 to 2, over 2, and \u201cmissing\u201d.", say.note(number("[1.0, 2.0]").put("states", new org.json.JSONArray("[{\"state\": \"missing\", \"is\": \"missing\"}]"))));
-		assertEquals("3 groups: up to 1,500,000, 1,500,000 to 2,000,000, over 2,000,000.", say.note(number("[1500000.0, 2000000.5]")));
+		assertEquals("3 groups: up to 1,500,000, 1,500,000 to 2,000,000.5, over 2,000,000.5.", say.note(number("[1500000.0, 2000000.5]")));
 		assertEquals("3 groups: up to 1999, 1999 to 2005, over 2005.", say.note(number("[1999.0, 2005.0]").put("years", true)));
 		assertEquals("3 groups: up to 0.1234567, 0.1234567 to 0.1234568, over 0.1234568.", say.note(number("[0.1234567, 0.1234568]")));
+		assertEquals("the limits of the report, where the program says them", "2 groups: up to 86.8414, over 86.8414.",
+				say.note(number("[86.84132]").put("limits", new org.json.JSONArray("[86.8414]"))));
+		assertEquals("a long quantile is rounded", "2 groups: up to 71.0007, over 71.0007.", say.note(number("[71.00065333333333]")));
 		assertEquals("2 grupos: até 28,67, acima de 28,67.", diga.note(number("[28.67]")));
 		assertEquals("1 group: any number.", say.note(number("[]")));
 	}

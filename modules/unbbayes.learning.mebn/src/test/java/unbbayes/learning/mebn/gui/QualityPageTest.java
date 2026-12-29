@@ -194,7 +194,8 @@ public class QualityPageTest {
 		assertEquals(Arrays.asList("up to 1999", "1999 to 2004", "over 2004"), values(Locale.US, true, "1999", "2004"));
 		assertEquals("a limit's digits are shown until two limits differ", Arrays.asList("up to 1.2345678", "1.2345678 to 1.2345679", "over 1.2345679"),
 				values(Locale.US, false, "1.2345678", "1.2345679"));
-		assertEquals(Arrays.asList("up to -0.5", "-0.5 to 1,234.57", "over 1,234.57"), values(Locale.US, false, "-0.5", "1234.567"));
+		assertEquals(Arrays.asList("up to -0.5", "-0.5 to 1,234.567", "over 1,234.567"), values(Locale.US, false, "-0.5", "1234.567"));
+		assertEquals("a long quantile of an older report", Arrays.asList("up to 71.0007", "over 71.0007"), values(Locale.US, false, "71.00065333333333"));
 		assertEquals(Arrays.asList("até 0,5", "0,5 a 1.500", "acima de 1.500"), values(PT, false, "0.5", "1500"));
 		assertEquals(Arrays.asList("any number"), values(Locale.US, false));
 	}

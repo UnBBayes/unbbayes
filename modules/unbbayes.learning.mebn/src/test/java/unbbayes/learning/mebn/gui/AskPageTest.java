@@ -101,6 +101,21 @@ public class AskPageTest {
 		}
 	}
 
+	/** A new number between the cut and the limit that the page shows is in the group that the words say (#4392). */
+	@Test
+	public void aNewNumberIsComparedWithTheLimitThatIsShown() throws Exception {
+		JSONObject known = json("known");
+		JSONArray limits = known.getJSONObject("columns").getJSONObject("Reading.Temp").getJSONArray("limits");
+		limits.getJSONObject(0).put("up_to", 64.4554);
+		limits.getJSONObject(1).put("over", 64.4554);
+		AskModel m = answered(known, json("answer"));
+		assertEquals("up to 64.4554", words(m, Locale.US).stateNames("Reading.Temp").get(0));
+		AskResult.States temp = m.getKnown().states.get("Reading.Temp");
+		assertEquals("the cut is 64.45538", 0, temp.of(64.45539));
+		assertEquals(0, temp.of(64.4554));
+		assertEquals(1, temp.of(64.45541));
+	}
+
 	private static JSONObject json(String name) throws Exception {
 		return new JSONObject(resource(name + ".json"));
 	}
