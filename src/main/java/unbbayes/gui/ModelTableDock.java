@@ -29,6 +29,12 @@ import java.util.function.Consumer;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import unbbayes.gui.table.TableFill;
+import javax.swing.SwingConstants;
+import javax.swing.JPopupMenu;
+import javax.swing.JMenuItem;
+import java.util.function.BiConsumer;
+import java.awt.Color;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -77,6 +83,10 @@ class ModelTableDock extends JPanel {
 	private final JLabel problem = new JLabel();
 	/** repairs the columns that can be repaired */
 	private final JButton repair = new JButton();
+	/** the menu that changes the whole table, at the end of the title line */
+	private final JButton fill;
+	private BiConsumer<Node, TableFill> filling = (node, entry) -> {
+	};
 	/** the table of a chance node that is shown, or null */
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
@@ -150,6 +160,24 @@ class ModelTableDock extends JPanel {
 			repairing.accept(TableCheck.wrongColumnsOf(numbers));
 		});
 		problem.setFont(problem.getFont().deriveFont(Font.BOLD));
+		fill = new JButton(words.getString("modelTableFill"), new ModelHeader.MenuArrow());
+		fill.setName("modelTableFill");
+		fill.setHorizontalTextPosition(SwingConstants.LEADING);
+		fill.setIconTextGap(UIScale.scale(8));
+		fill.setVisible(false);
+		MenuClicks.open(fill, () -> {
+			endEditing(); // a number that is being typed counts first, and the menu speaks of the table with it
+			JPopupMenu menu = fillMenu();
+			menu.addPopupMenuListener(new ModelHeader.Outline(fill));
+			Dimension size = menu.getPreferredSize();
+			menu.show(fill, fill.getWidth() - size.width, -size.height); // right above its button
+			return menu;
+		});
+		JPanel end = new JPanel();
+		end.setLayout(new BoxLayout(end, BoxLayout.LINE_AXIS));
+		end.add(fill);
+		end.add(Box.createHorizontalStrut(UIScale.scale(8)));
+		end.add(close);
 		JPanel line = new JPanel(); // one line: a FlowLayout would move the button to a second one, out of sight
 		line.setLayout(new BoxLayout(line, BoxLayout.LINE_AXIS));
 		line.add(title);
@@ -158,7 +186,7 @@ class ModelTableDock extends JPanel {
 		line.add(Box.createHorizontalStrut(UIScale.scale(12)));
 		line.add(repair);
 		head.add(line, BorderLayout.CENTER);
-		head.add(close, BorderLayout.EAST);
+		head.add(end, BorderLayout.EAST);
 		place.add(head, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
 		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
@@ -194,6 +222,43 @@ class ModelTableDock extends JPanel {
 	/** @param action what the button that repairs the columns does with those that are wrong */
 	void setRepair(Consumer<List<TableCheck.Column>> action) {
 		repairing = action;
+	}
+
+	/** @param action what an entry of the menu <i>Fill</i> does with the node whose table is shown */
+	void setFill(BiConsumer<Node, TableFill> action) {
+		filling = action;
+	}
+
+	/** @return a new menu <i>Fill</i> for the table that is shown */
+	JPopupMenu fillMenu() {
+		JPopupMenu menu = new JPopupMenu();
+		JLabel whole = new JLabel(words.getString("modelTableFillWhole"));
+		whole.setForeground(CanvasPalette.current().mutedText());
+		// as wide as the menu, so that its words start at the left, over those of the entries
+		whole.setAlignmentX(CENTER_ALIGNMENT);
+		whole.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+		whole.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(28), UIScale.scale(4), UIScale.scale(8)));
+		menu.add(whole);
+		PotentialTable table = numbers;
+		Node node = (Node) table.getVariableAt(0);
+		for (TableFill entry : TableFill.values()) {
+			String off = entry.offReason(table, words);
+			String does = off != null ? off : entry.describe(table, words);
+			String name = words.getString(entry.key());
+			Color grey = CanvasPalette.current().mutedText();
+			Color named = off == null ? null : UIManager.getColor("MenuItem.disabledForeground");
+			JMenuItem item = new JMenuItem("<html>" + (named == null ? name : coloured(named, name)) + "<br>" + coloured(grey, does));
+			item.setName(entry.key());
+			item.getAccessibleContext().setAccessibleName(name + ". " + does);
+			item.setEnabled(off == null);
+			item.addActionListener(e -> filling.accept(node, entry));
+			menu.add(item);
+		}
+		return menu;
+	}
+
+	private static String coloured(Color color, String text) {
+		return String.format("<font color=\"#%06x\">%s</font>", color.getRGB() & 0xffffff, text);
 	}
 
 	/** @return why the table that is shown can't be changed, or null if it can */
@@ -278,6 +343,9 @@ class ModelTableDock extends JPanel {
 			TableKeys.install(table);
 			followNextPage(table);
 			if (numbers != null) {
+				fill.setVisible(true);
+				fill.setEnabled(calculated() == null);
+				fill.setToolTipText(calculated());
 				ColumnTotals totals = new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal"));
 				JPanel under = new JPanel(new BorderLayout());
 				under.add(totals, BorderLayout.NORTH);
@@ -295,6 +363,7 @@ class ModelTableDock extends JPanel {
 				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
 					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
 						under.setVisible(table.isShowing());
+						fill.setVisible(table.isShowing());
 					}
 				});
 			}
@@ -331,6 +400,7 @@ class ModelTableDock extends JPanel {
 
 	/** Takes away the row of totals, and stops listening to the tables that had it. */
 	private void forgetTables() {
+		fill.setVisible(false);
 		Component totals = ((BorderLayout) place.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
 		if (totals != null) {
 			place.remove(totals);
