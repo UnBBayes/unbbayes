@@ -100,6 +100,8 @@ public class BeliefUpdates {
 	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
 	/** Whether the network was compiled with evidence, so that the beliefs without it are still to be calculated. */
 	private boolean beforeMissing;
+	/** Whether the first update after that hasn't been asked for: what is observed until then waits for it. */
+	private boolean opening;
 	/** How long the last update took, or -1 if what is observed now didn't need one. */
 	private long updateNanos = -1;
 	private boolean slow = true;
@@ -157,6 +159,7 @@ public class BeliefUpdates {
 		beliefs = readBeliefs();
 		beforeEvidence = beliefs; // an update makes new arrays, so nobody writes to these
 		beforeMissing = withEvidence;
+		opening = withEvidence;
 		slow = milliseconds > AT_ONCE_UP_TO;
 		updateNanos = -1;
 		changed();
@@ -365,7 +368,7 @@ public class BeliefUpdates {
 	}
 
 	private void changed() {
-		if (!beforeMissing && (isAtOnce() && isOutOfDate() || isMissing())) {
+		if (!opening && (isAtOnce() && isOutOfDate() || isMissing())) {
 			update();
 		} else {
 			updateNanos = -1;
@@ -387,6 +390,7 @@ public class BeliefUpdates {
 			return;
 		}
 		final boolean first = beforeMissing;
+		opening = false;
 		final IInferenceAlgorithm now = algorithm.get();
 		final Map<TreeVariable, Observation> before = counted, after = new LinkedHashMap<TreeVariable, Observation>(wanted);
 		final FutureTask<Result> task = new FutureTask<Result>(() -> calculate(now, before, after, first));
@@ -508,7 +512,10 @@ public class BeliefUpdates {
 		try {
 			DistributionRefusedException.check(network, algorithm);
 			if (first) {
-				propagate(algorithm, Collections.<TreeVariable, Observation>emptyMap());
+				ImpossibleEvidenceException broken = propagate(algorithm, Collections.<TreeVariable, Observation>emptyMap());
+				if (broken != null) {
+					throw broken; // the engine has no answer for anything
+				}
 				result.beforeEvidence = readBeliefs();
 				start = System.nanoTime();
 			}
