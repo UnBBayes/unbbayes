@@ -22,7 +22,7 @@ import unbbayes.draw.NamesPreference;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.ImpossibleEvidenceException;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.ResourceController;
@@ -163,7 +163,7 @@ final class ViewSteps extends UndoManager {
 			}
 
 			@Override
-			public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
+			public void refused(TreeVariable node, Observation observation, RuntimeException why) {
 				beliefs.refused(node, observation, why);
 			}
 
@@ -196,6 +196,9 @@ final class ViewSteps extends UndoManager {
 		if (observation == null) {
 			return text("statusTakenBack", title);
 		}
+		if (observation.getNumber() != null) {
+			return text(observation.getNumber().isValue() ? "statusObservedNumber" : "statusObservedRange", title, numberOf(node, observation));
+		}
 		if (observation.getLikelihood() != null) {
 			return text("statusUncertain", title);
 		}
@@ -207,6 +210,10 @@ final class ViewSteps extends UndoManager {
 			return text("statusRuledOut", title, not.size());
 		}
 		return text(observation.isNot() ? "statusObservedNot" : "statusObserved", title, node.getStateAt(observation.getState()));
+	}
+
+	private static String numberOf(TreeVariable node, Observation observation) {
+		return NumberTexts.observedCaption(observation.getNumber(), ((ProbabilisticNode) node).getNumericPart().getType());
 	}
 
 	/** <i>Model</i> shows: when the user comes back, the last action was to open <i>Beliefs</i>. */
@@ -224,6 +231,9 @@ final class ViewSteps extends UndoManager {
 				: node.getDescription();
 		if (observation == null) {
 			return text("stepTakeBack", title);
+		}
+		if (observation.getNumber() != null) {
+			return text(observation.getNumber().isValue() ? "stepObserve" : "stepObserveRange", title, numberOf(node, observation));
 		}
 		if (observation.getLikelihood() != null) {
 			return text("stepObserveUncertain", title);

@@ -82,6 +82,49 @@ public final class WindowAnswer {
 	private volatile ObservedNumbers onCopy;
 	private volatile Runnable listener;
 	private Executor thread;
+	/** The answer to come back to; its slow numbers are still completed while another one shows. */
+	private volatile Kept kept;
+
+	/** One answer. */
+	private static final class Kept {
+		private Map<ProbabilisticNode, NumericFinding> observed;
+		private ObservedNumbers onCopy;
+		private Map<Node, NumberAnswer> numbers;
+		private Map<Node, Boolean> approximate;
+		private Map<Node, NumericSummary> summaries;
+		private int renewals;
+	}
+
+	/** Remembers the present answer, for {@link #showKept()} after somebody else has calculated another one. */
+	synchronized void keep() {
+		Kept now = new Kept();
+		now.observed = observed;
+		now.onCopy = onCopy;
+		now.numbers = numbers;
+		now.approximate = approximate;
+		now.summaries = summaries;
+		now.renewals = renewals;
+		kept = now;
+	}
+
+	/**
+	 * Shows the answer of the last {@link #keep()} again, without calculating it.
+	 * @return whether another one was there
+	 */
+	synchronized boolean showKept() {
+		Kept before = kept;
+		if (before == null || renewals == before.renewals && observed == before.observed) {
+			return false;
+		}
+		observed = before.observed;
+		onCopy = before.onCopy;
+		numbers = before.numbers;
+		approximate = before.approximate;
+		summaries = before.summaries;
+		renewals++; // for whoever remembers for which answer something was said
+		keep();
+		return true;
+	}
 
 	/** For tests that decide when the slow numbers are calculated. */
 	void setThread(Executor thread) {
@@ -323,7 +366,8 @@ public final class WindowAnswer {
 	}
 
 	private boolean isShown(Map<Node, NumberAnswer> found) {
-		return found == numbers || found == numbersBefore;
+		Kept before = kept;
+		return found == numbers || found == numbersBefore || before != null && found == before.numbers;
 	}
 
 	/** @return what is believed about a number; null for another node, and while it is calculated */

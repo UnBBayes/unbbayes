@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import unbbayes.actions.NumericNodes;
 import unbbayes.controller.Observation;
 import unbbayes.prs.Node;
 
@@ -24,11 +25,17 @@ final class KeptObservation {
 	private final boolean not;
 	/** The number of each state, or null if the evidence isn't uncertain. */
 	private final Map<String, Float> numbers;
+	/** What was observed of a number; else null. An edit of its scale can leave it without an answer, and then the next update refuses it. */
+	private final Observation number;
 
 	KeptObservation(Node node, Observation observation) {
 		float[] likelihood = observation.getLikelihood();
 		not = observation.isNot();
-		if (likelihood == null) {
+		number = observation.getNumber() == null ? null : observation;
+		if (number != null) {
+			states = null;
+			numbers = null;
+		} else if (likelihood == null) {
 			states = new LinkedHashSet<String>();
 			for (int state : not ? observation.getExcluded() : Collections.singletonList(observation.getState())) {
 				states.add(node.getStateAt(state));
@@ -47,15 +54,19 @@ final class KeptObservation {
 		this.states = states;
 		this.not = not;
 		this.numbers = numbers;
+		this.number = null;
 	}
 
 	/** @return whether it is entered as numbers, whose meaning depends on the algorithm: likelihoods or new probabilities (#2989) */
 	boolean isWithNumbers() {
-		return numbers != null || states.size() > 1;
+		return numbers != null || number == null && states.size() > 1;
 	}
 
 	/** @return the same observation after the node's states got other names, from the old name to the new one (#3814) */
 	KeptObservation renamed(Map<String, String> names) {
+		if (number != null) {
+			return this;
+		}
 		if (numbers == null) {
 			Set<String> renamed = new LinkedHashSet<String>();
 			states.forEach(state -> renamed.add(names.getOrDefault(state, state)));
@@ -71,6 +82,9 @@ final class KeptObservation {
 	 *         the others still say the same
 	 */
 	Observation on(Node node) {
+		if (number != null) {
+			return NumericNodes.isNumber(node) ? number : null; // it can have got states since
+		}
 		if (numbers == null) {
 			List<Integer> found = new ArrayList<Integer>();
 			Set<String> names = new HashSet<String>();
@@ -100,16 +114,17 @@ final class KeptObservation {
 	@Override
 	public boolean equals(Object other) {
 		return other instanceof KeptObservation && Objects.equals(states, ((KeptObservation) other).states)
-				&& not == ((KeptObservation) other).not && Objects.equals(numbers, ((KeptObservation) other).numbers);
+				&& not == ((KeptObservation) other).not && Objects.equals(numbers, ((KeptObservation) other).numbers)
+				&& Objects.equals(number, ((KeptObservation) other).number);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(states, not, numbers);
+		return Objects.hash(states, not, numbers, number);
 	}
 
 	@Override
 	public String toString() {
-		return numbers != null ? numbers.toString() : (not ? "not " : "") + String.join(", ", states);
+		return number != null ? number.toString() : numbers != null ? numbers.toString() : (not ? "not " : "") + String.join(", ", states);
 	}
 }

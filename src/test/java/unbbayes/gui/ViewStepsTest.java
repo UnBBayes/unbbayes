@@ -37,6 +37,7 @@ import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericFinding;
 
 /**
  * Undo and redo across <i>Model</i> and <i>Beliefs</i>, and the evidence kept between them (#2999), on the Asia network. The
@@ -88,7 +89,7 @@ public class ViewStepsTest {
 		}
 
 		@Override
-		public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
+		public void refused(TreeVariable node, Observation observation, RuntimeException why) {
 			refused.add(node.getName());
 		}
 
@@ -754,6 +755,34 @@ public class ViewStepsTest {
 		undo();
 		showView(ViewSteps.View.BELIEFS);
 		assertEquals(step, observed());
+	}
+
+	/** A value isn't a step, so it stays when the steps change, and goes with its node. */
+	@Test
+	public void theValueOfANumberStaysWhileItIsANumber() {
+		edit("add_node", "{'name': 'Weight', 'states': ['yes', 'no']}");
+		edit("set_distribution", "{'node': 'Weight', 'distribution': 'normal(80, 15)', 'type': 'Real', 'bins': 8}");
+		showView(ViewSteps.View.BELIEFS);
+		observe("Weight", Observation.ofNumber(NumericFinding.range(80, 92)));
+		String range = observed();
+		assertTrue(range, range.contains("80..92"));
+		assertTrue(steps.getLastSaid(), steps.getLastSaid().contains("80") && steps.getLastSaid().contains("92"));
+		observe("Weight", Observation.ofNumber(NumericFinding.value(88)));
+		String value = observed();
+		undo();
+		assertEquals(range, observed());
+		redo();
+		assertEquals(value, observed());
+
+		edit("set_distribution", "{'node': 'Weight', 'distribution': 'normal(90, 15)'}");
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(value, observed());
+		edit("remove_node", "{'name': 'Weight'}");
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals("", observed());
+		undo();
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(value, observed());
 	}
 
 	@Test
