@@ -213,6 +213,6 @@ A proposal from these numbers, for part 1 of [homework](../design/web-homework.m
 | Open editors | 180 | two thirds, 120 | 60, a class in one address |
 
 A half and two thirds, not numbers of their own, so that the shares also fit a server with other limits (200 networks
-by default). 120 editors are two classes of 45 working at the same time, with room for a third half full. With copies like
+by default). 120 editors are two classes of 45 working at the same time, with 30 to spare. With copies like
 the real models above, the 1,500 networks run out long before the 200 MB; with copies like `large`, the 200 MB run out
-first, at about 1,000 copies. So both are needed.
+first, at about 1,100 copies. So both are needed.
