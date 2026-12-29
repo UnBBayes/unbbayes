@@ -17,6 +17,7 @@ final class Methods {
 				new BoundsMethod(false, false), new BoundsMethod(true, false), new BoundsMethod(false, true), new BoundsMethod(true, true),
 				new AbsorptionMethod(),
 				new MebnMethod(),
+				new MinerMethod(),
 				new VirtualEvidenceMethod(),
 				new LearningMethod(LearningMethod.Way.FITTER, false, false),
 				new LearningMethod(LearningMethod.Way.FITTER, false, true),
