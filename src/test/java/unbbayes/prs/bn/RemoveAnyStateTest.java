@@ -101,4 +101,27 @@ public class RemoveAnyStateTest {
 		edit.redo();
 		assertEquals("maybe", node.getStateAt(node.getEvidence()));
 	}
+
+	/** A compile leaves each table knowing where its cells are; a removal has to take that away. */
+	@Test
+	public void theParentCanChangeAfterACompileAndARemoval() throws Exception {
+		for (boolean add : new boolean[] { false, true }) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+			ProbabilisticNode parent = node(net, "S", "a", "b", "c");
+			ProbabilisticNode child = node(net, "B", "x", "y", "z");
+			net.addEdge(new Edge(parent, child));
+			set(parent, 0.2f, 0.3f, 0.5f);
+			set(child, 0.5f, 0.3f, 0.2f, 0.1f, 0.6f, 0.3f, 0.4f, 0.4f, 0.2f);
+			new JunctionTreeAlgorithm(net).run();
+
+			child.removeState(0);
+			if (add) {
+				parent.appendState("d");
+				assertEquals(8, child.getProbabilityFunction().tableSize());
+			} else {
+				parent.removeState(0);
+				assertValues(child, 0.6f, 0.3f, 0.4f, 0.2f);
+			}
+		}
+	}
 }

@@ -325,6 +325,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 			tabelaPot.removeValueAt(cell); // from the end, so that the cells before keep their places
 		}
 		super.dropState(index);
+		// the table's own cells moved: a compile may have left it with the places of the old number of states
+		tabelaPot.notifyModification();
 	}
 
 	/** The description colour, or for an explanation node the explanation colour (issue #964). */
