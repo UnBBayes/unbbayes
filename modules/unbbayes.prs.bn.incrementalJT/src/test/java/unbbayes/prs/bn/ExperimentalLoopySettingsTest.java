@@ -12,6 +12,7 @@ import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * The experimental aggressive loopy mode, alone and with split virtual node cliques (issue #3881): it gives a number for every
@@ -59,6 +60,31 @@ public class ExperimentalLoopySettingsTest {
 
 	private static boolean isOurs(Throwable e) {
 		return e instanceof IllegalStateException && String.valueOf(e.getMessage()).contains("#3881");
+	}
+
+	@Test
+	public void aUtilityNodeDoesNotStopThePropagation() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("id");
+		ProbabilisticNode cause = new ProbabilisticNode();
+		cause.setName("A");
+		cause.appendState("yes");
+		cause.appendState("no");
+		cause.getProbabilityFunction().addVariable(cause);
+		cause.getProbabilityFunction().setValue(0, .3f);
+		cause.getProbabilityFunction().setValue(1, .7f);
+		net.addNode(cause);
+		UtilityNode utility = new UtilityNode();
+		utility.setName("U");
+		utility.getProbabilityFunction().addVariable(utility);
+		net.addNode(utility);
+		net.addEdge(new Edge(cause, utility));
+		IncrementalJunctionTreeAlgorithm algorithm = new IncrementalJunctionTreeAlgorithm(net);
+		algorithm.setToUseAgressiveLoopyBP(true);
+		algorithm.setToSplitVirtualNodeClique(true);
+		algorithm.run();
+		cause.addFinding(0);
+		algorithm.propagate();
+		assertEquals(1, cause.getMarginalAt(0), 0);
 	}
 
 	@Test

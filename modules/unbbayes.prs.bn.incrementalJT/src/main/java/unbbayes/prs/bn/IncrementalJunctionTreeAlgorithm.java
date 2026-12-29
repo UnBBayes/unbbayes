@@ -371,7 +371,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	public void propagate() {
 		if (isToSplitVirtualNodeClique() && isToUseAgressiveLoopyBP() && getNet() != null) {
 			for (Node node : getNet().getNodes()) {
-				if (isSplitNeeded((TreeVariable) node)) {
+				if (node instanceof TreeVariable && isSplitNeeded((TreeVariable) node)) { // not a utility node
 					throw new IllegalStateException("Evidence on " + node.getName() + " depends on other nodes, and its clique "
 							+ "would be split. setToSplitVirtualNodeClique(true) can't do that in the experimental aggressive "
 							+ "loopy mode (issue #3881). Switch one of the two off.");
