@@ -79,6 +79,40 @@ public class GroupedRightClickMenusTest {
 		});
 	}
 
+	/** A plug-in's node fills its menu in {@code createBasicPopupMenu}, as MEBN's does: its entries stay. */
+	@Test
+	public void aNodeWithEntriesOfItsOwnKeepsThem() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			UShape shape = new UShape(null, null, 0, 0, 10, 10) {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void createBasicPopupMenu() {
+					popup.removeAll();
+					popup.add(new JMenuItem("Its own"));
+				}
+			};
+			shape.createPopupMenu();
+			assertEquals("[Its own, " + words("popupAlign") + " [" + words("popupLeft") + ", " + words("popupRight") + ", "
+					+ words("popupTop") + ", " + words("popupBottom") + "], " + words("popupDistribute") + " ["
+					+ words("popupAcross") + ", " + words("popupDown") + "]]", labels(shape.popup.getComponents()).toString());
+		});
+	}
+
+	/** A node whose entries are only the basic ones keeps every function too. */
+	@Test
+	public void theBasicMenuAloneStillDistributes() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			UShape shape = new UShape(null, null, 0, 0, 10, 10) {
+				private static final long serialVersionUID = 1L;
+			};
+			shape.createBasicPopupMenu();
+			assertEquals("[" + words("popupSizeToName") + ", " + words("popupColour") + ", " + words("popupDistribute") + " ["
+					+ words("popupDistributeHorizontally") + ", " + words("popupDistributeVertically") + "]]",
+					labels(shape.popup.getComponents()).toString());
+		});
+	}
+
 	@Test
 	public void noWordOfTheNewWindowSaysEdge() {
 		ResourceBundle english = ResourceBundle.getBundle(GuiResources.class.getName(), Locale.ENGLISH);

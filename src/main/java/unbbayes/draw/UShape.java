@@ -2,6 +2,7 @@ package unbbayes.draw;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -277,11 +278,24 @@ public class UShape extends JComponent implements ActionListener,
 
 	}
 
+	/** The name of the new window's <i>Distribute</i> submenu, to find it again. */
+	private static final String DISTRIBUTE_MENU = "distributeNodes";
+
 	/**
 	 * Resets the menu and fills it with the "resize" and "color change" menu.
 	 */
 	public void createBasicPopupMenu() {
 		popup.removeAll();
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			popup.add(menuItem("popupSizeToName", () -> getCanvas().onResizeToFitText()));
+			popup.add(menuItem("popupColour", this::createColorChooser));
+			JMenu distribute = distributeMenu();
+			distribute.add(menuItem("popupDistributeHorizontally", () -> getCanvas().redistributeUShapeProbabilisticNode()));
+			distribute.add(menuItem("popupDistributeVertically",
+					() -> getCanvas().redistributeUShapeProbabilisticNodeVertically()));
+			popup.add(distribute);
+			return;
+		}
 
 		JMenuItem item = new JMenuItem(resource.getString("popupResizeToFitText"));
 		item.addActionListener(new ActionListener() {
@@ -325,11 +339,11 @@ public class UShape extends JComponent implements ActionListener,
 	 * Fills the popup menu with the "align" options and basic options
 	 */
 	public void createPopupMenu() {
+		this.createBasicPopupMenu();
 		if (WindowStyle.current() == WindowStyle.NEW) {
-			createGroupedPopupMenu();
+			addGroups();
 			return;
 		}
-		this.createBasicPopupMenu();
 
 		JMenuItem item2 = new JMenuItem(resource.getString("popupAlignLeft"));
 		item2.addActionListener(new ActionListener() {
@@ -385,27 +399,39 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	/**
-	 * The node's menu of the Core 5.0 window (#2986): <i>Size to the name</i>, <i>Colour...</i>, <i>Align</i> and
-	 * <i>Distribute</i>. It does what the menu of today's window does, in two groups.
+	 * The new window's <i>Align</i> and <i>Distribute</i> (#2986), put around what {@link #createBasicPopupMenu()} filled, so
+	 * that a node with entries of its own keeps them.
 	 */
-	private void createGroupedPopupMenu() {
-		popup.removeAll();
-		popup.add(menuItem("popupSizeToName", () -> getCanvas().onResizeToFitText()));
-		popup.add(menuItem("popupColour", this::createColorChooser));
+	private void addGroups() {
 		JMenu align = new JMenu(resource.getString("popupAlign"));
 		align.add(menuItem("popupLeft", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_LEFT)));
 		align.add(menuItem("popupRight", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_RIGHT)));
 		align.add(menuItem("popupTop", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_TOP)));
 		align.add(menuItem("popupBottom", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_BOTTOM)));
-		popup.add(align);
+		JMenu distribute = null;
+		int at = 0;
+		for (; at < popup.getComponentCount(); at++) {
+			Component each = popup.getComponent(at);
+			if (each instanceof JMenu && DISTRIBUTE_MENU.equals(each.getName())) {
+				distribute = (JMenu) each;
+				break;
+			}
+		}
+		popup.insert(align, at); // before Distribute, or at the end
+		if (distribute == null) {
+			distribute = distributeMenu();
+			popup.add(distribute);
+		} else {
+			distribute.insertSeparator(0);
+		}
+		distribute.insert(menuItem("popupDown", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_VERTICAL)), 0);
+		distribute.insert(menuItem("popupAcross", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_HORIZONTAL)), 0);
+	}
+
+	private static JMenu distributeMenu() {
 		JMenu distribute = new JMenu(resource.getString("popupDistribute"));
-		distribute.add(menuItem("popupAcross", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_HORIZONTAL)));
-		distribute.add(menuItem("popupDown", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_VERTICAL)));
-		distribute.addSeparator();
-		distribute.add(menuItem("popupDistributeHorizontally", () -> getCanvas().redistributeUShapeProbabilisticNode()));
-		distribute.add(menuItem("popupDistributeVertically",
-				() -> getCanvas().redistributeUShapeProbabilisticNodeVertically()));
-		popup.add(distribute);
+		distribute.setName(DISTRIBUTE_MENU);
+		return distribute;
 	}
 
 	private static JMenuItem menuItem(String key, Runnable action) {
