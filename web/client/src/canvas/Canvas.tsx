@@ -76,6 +76,7 @@ import {
   type BeliefFlowNode,
   type CanvasOp,
 } from './graph';
+import { useScrollEnds } from './useScrollEnds';
 import { useNetwork } from './useNetwork';
 import { useExpectedUtilities } from './useExpectedUtilities';
 import { copyNodes, isOversizedClip, parseClip, pasteOps } from './clipboard';
@@ -231,6 +232,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const utilitiesText = doc && expected.utilities ? utilitiesNote(doc, expected.utilities, messages) : null;
   const flow = useReactFlow();
+  useScrollEnds();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
