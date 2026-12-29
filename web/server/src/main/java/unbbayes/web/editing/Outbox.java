@@ -29,7 +29,7 @@ import org.springframework.web.socket.WebSocketSession;
  * that they don't pile up somewhere between the two. A client that has confirmed none for {@code confirmLimitMillis} is
  * disconnected: a browser answers pings by itself, also when its page has stopped.
  * <p>
- * Only a ping overtakes what waits. Everything else keeps its order.
+ * Only a ping and the small message {@link #ALIVE} overtake what waits. Everything else keeps its order.
  */
 final class Outbox {
 
@@ -41,6 +41,9 @@ final class Outbox {
 	static final char MORE = '+';
 	/** Starts the last piece of a message. */
 	static final char LAST = '.';
+
+	/** Says to the page that the connection works, which can't see a ping (#3809). */
+	static final String ALIVE = "{\"type\":\"alive\"}";
 
 	/** What a message is, which decides how it waits. */
 	enum Kind {
@@ -86,6 +89,7 @@ final class Outbox {
 	private final Deque<Waiting> waiting = new ArrayDeque<>();
 	private long queued;
 	private boolean pingWaits;
+	private boolean aliveWaits;
 	private int underWay;
 	/** When the client last confirmed a piece, or got one while none was on its way. */
 	private long confirmedAt;
@@ -155,6 +159,20 @@ final class Outbox {
 		}
 	}
 
+	/**
+	 * Tells the page that the connection works. Like a ping it goes before everything that waits, and never closes the
+	 * connection, however long a write takes (#3809). Never blocks.
+	 */
+	void alive() {
+		lock.lock();
+		try {
+			aliveWaits = true;
+			changed.signal();
+		} finally {
+			lock.unlock();
+		}
+	}
+
 	/** The client has got one more piece. */
 	void confirmed() {
 		lock.lock();
@@ -204,6 +222,10 @@ final class Outbox {
 				if (pingWaits) {
 					pingWaits = false;
 					return new PingMessage();
+				}
+				if (aliveWaits) {
+					aliveWaits = false;
+					return new TextMessage(ALIVE);
 				}
 				Waiting first = waiting.peek();
 				if (first != null) {

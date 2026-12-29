@@ -155,7 +155,8 @@ export interface BeliefsMessage {
 
 export type ServerMessage =
   | ({ type: 'state' } & NetworkDoc)
-  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean; /** Made before accounts, so everyone with its link can open it (#1349). */ legacy?: boolean; /** When that stops, if the operator set a date. */ linkEnds?: string; /** Somebody else's network, by a share link or joined (#1349). */ shared?: Shared; /** The largest message it takes, in characters (#3670). */ maxMessage?: number; /** It says which edits it has (#3809). */ logged?: boolean; /** Only the owner may edit now (#3888); missing for somebody who may only view anyway. */ onlyOwnerEdits?: boolean }
+  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean; /** Made before accounts, so everyone with its link can open it (#1349). */ legacy?: boolean; /** When that stops, if the operator set a date. */ linkEnds?: string; /** Somebody else's network, by a share link or joined (#1349). */ shared?: Shared; /** The largest message it takes, in characters (#3670). */ maxMessage?: number; /** It says which edits it has (#3809). */ logged?: boolean; /** Only the owner may edit now (#3888); missing for somebody who may only view anyway. */ onlyOwnerEdits?: boolean; /** It sends a small message every 20 seconds (#3809). */ alive?: boolean }
+  | { type: 'alive' }
   | { type: 'editing'; networkId: string; onlyOwnerEdits: boolean; /** What this browser may do now; missing for the owner. */ role?: string }
   | OpMessage
   | OpAnswer

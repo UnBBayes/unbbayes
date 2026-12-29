@@ -45,6 +45,27 @@ final class OpenEditors {
 			leave(address);
 			leave(ALL);
 		}
+
+		/**
+		 * Gives this place to a new connection of the same page (#3809). Nobody else can get it in between, and nothing is
+		 * counted twice. From another address it counts there from now on, if there is room.
+		 *
+		 * @return the new connection's place, or why there is none, and then this one keeps its own; null if it was free already
+		 */
+		synchronized Answer handOver(String client) {
+			if (free) {
+				return null;
+			}
+			String from = "address:" + client;
+			if (!from.equals(address)) {
+				if (!enter(from, perAddress)) {
+					return new Answer(null, Refusal.ADDRESS);
+				}
+				leave(address);
+			}
+			free = true;
+			return new Answer(new Place(person, from), null);
+		}
 	}
 
 	/** What {@link #open} answers: a place, or why there is none. */
