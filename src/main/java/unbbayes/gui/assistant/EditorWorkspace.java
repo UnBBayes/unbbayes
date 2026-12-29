@@ -152,6 +152,7 @@ public class EditorWorkspace implements Workspace {
 			args = new JSONObject(args == null ? "{}" : args.toString()).put("evidence", merged);
 		}
 		NetworkSession reading = new NetworkSession(copy, new UndoManager(), null);
+		reading.setNamedRowsOnly(true); // suggest_cpt, as in the edits (#4387)
 		markDefaults(reading);
 		ActionResult result = registry.run(reading, action, args);
 		List<Node> waiting = window.getNetworkController().getSENController() == null ? new ArrayList<Node>()
@@ -301,6 +302,7 @@ public class EditorWorkspace implements Workspace {
 					};
 					NetworkSession session = new NetworkSession((ProbabilisticNetwork) window.getNet(),
 							canvas.getUndoManager(), redraw);
+					session.setNamedRowsOnly(true); // a language model wrote the calls (#4387)
 					markDefaults(session);
 					JSONObject args = new JSONObject().put("actions", calls);
 					if (stepName != null) {
