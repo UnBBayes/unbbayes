@@ -947,3 +947,59 @@ def test_no_file_of_the_run_names_the_users_folders(spoiled, tmp_path):
     check_to_folder(spoiled, tmp_path / "run")
     for f in (tmp_path / "run").rglob("*"):
         assert f.is_dir() or str(tmp_path) not in f.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("cut", "values", "whole", "edge"),
+    [
+        (12, [3, 12, 40], True, 13),
+        (12, [3, 12, 13], True, 13),
+        (12.5, [12, 13], True, 13),
+        (0, [-3, 0, 4], True, 1),
+        (-5, [-7, -5, 2], True, -4),
+        (1234567, [1234567, 1300000], True, 1234570),
+        (1234567, [1234567, 1234569], True, 1234568),
+        (86.84198, [86.84198, 90.1], False, 86.842),
+        (86.84198, [86.84198, 86.842], False, 86.84199),
+        (-86.84198, [-86.84198, 3.5], False, -86.8419),
+        (1.5, [1.5, 2.5], False, 1.50001),
+        (72.5, [72.5, 80.0], False, 72.5001),
+        (0, [-1.5, 0, 2.5], False, 0.00001),
+        (3e-7, [3e-7, 1.5], False, 3.00001e-7),
+    ],
+)
+def test_the_edge_of_a_group_is_a_round_number_that_moves_no_row(cut, values, whole, edge):
+    """A cut can be a value of the user's tables, so the model has a rounded one (#3398)."""
+    found = owndata.group_edges([cut], values, whole)[0]
+    assert found == pytest.approx(edge, rel=1e-15) and float(f"{found:.15g}") == found
+    assert all((x > cut) == (x >= found) for x in values)
+    assert found not in values or whole
+
+
+def test_every_row_stays_in_its_group_with_the_edges():
+    rng = np.random.default_rng(3398)
+    for k in range(400):
+        whole = k % 2 == 0
+        scale = 10.0 ** rng.integers(-6, 9)
+        values = rng.normal(0, scale, 30)
+        values = np.rint(values) if whole else np.round(values, int(rng.integers(0, 12)))
+        for cut in (float(np.quantile(values, 1 / 3)), float(rng.choice(values))):
+            edge = owndata.group_edges([cut], [float(x) for x in values], whole)[0]
+            assert ((values > cut) == (values >= edge)).all(), (cut, edge)
+            assert not whole or edge.is_integer()
+
+
+@pytest.mark.parametrize(
+    ("values", "cuts", "whole", "edges"),
+    [
+        ([12, 13, 14], [12, 13], True, [13, 14]),
+        ([72.5, 72.50001, 72.50002], [72.5, 72.50001], False, [72.500001, 72.500011]),
+    ],
+)
+def test_two_cuts_close_together_keep_their_order(values, cuts, whole, edges):
+    found = owndata.group_edges(cuts, values, whole)
+    assert found == edges and cuts[0] < found[0] <= cuts[1] < found[1]
+
+
+def test_a_cut_without_a_number_has_no_edge():
+    assert owndata.group_edges([1.5, float("inf")], [1.0, 2.0], False) == [1.50001, None]
