@@ -13,6 +13,7 @@ final class Methods {
 				new SectionMethod(true), new SectionMethod(false), new ObjectOrientedMethod(false), new ObjectOrientedMethod(true), new EvaluationMethods.Exact(), new EvaluationMethods.Sampled(),
 				new SamplerMethods.Logic(false), new SamplerMethods.Logic(true), new SamplerMethods.LikelihoodWeighting(),
 				new SamplerMethods.Gibbs(4), new SamplerMethods.Gibbs(1), new SamplerMethods.SecondOrderWeighting(true), new SamplerMethods.SecondOrderWeighting(false),
-				new SamplerMethods.SecondOrderSampling(true), new SamplerMethods.SecondOrderSampling(false));
+				new SamplerMethods.SecondOrderSampling(true), new SamplerMethods.SecondOrderSampling(false),
+				new BoundsMethod(false, false), new BoundsMethod(true, false), new BoundsMethod(false, true), new BoundsMethod(true, true));
 	}
 }
