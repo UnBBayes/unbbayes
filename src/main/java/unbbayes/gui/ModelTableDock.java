@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import javax.swing.SwingUtilities;
+import java.awt.KeyboardFocusManager;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -90,10 +92,15 @@ class ModelTableDock extends JPanel {
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
 		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
 
-		// Esc closes the table from anywhere in it; a cell that is edited takes Esc for itself first
-		place.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeTable");
-		place.getActionMap().put("closeTable", new AbstractAction() {
+		// Esc closes the table from the canvas and from the table; a cell that is edited, and a tool of the canvas, take Esc first
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeTable");
+		getActionMap().put("closeTable", new AbstractAction() {
 			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled() {
+				return open; // while it is closed, Esc is for whoever else wants it
+			}
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
@@ -121,6 +128,7 @@ class ModelTableDock extends JPanel {
 	 */
 	void show(Component table, Node owner) {
 		if (content != null) {
+			endEditing(content);
 			place.remove(content);
 		}
 		content = table;
@@ -166,12 +174,17 @@ class ModelTableDock extends JPanel {
 		if (!open) {
 			open = true;
 			given = -1;
+			// the canvas moves into the split, and would lose the focus on the way
+			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 			remove(canvas);
 			split.setTopComponent(canvas);
 			split.setBottomComponent(place);
 			add(split, BorderLayout.CENTER);
 			revalidate();
 			repaint();
+			if (focused != null && SwingUtilities.isDescendingFrom(focused, canvas)) {
+				focused.requestFocusInWindow();
+			}
 		}
 		return true;
 	}
@@ -181,6 +194,7 @@ class ModelTableDock extends JPanel {
 		if (!open) {
 			return;
 		}
+		endEditing(content); // a number that was typed counts: it must not stay in an editor that nobody sees
 		noticeDrag();
 		open = false;
 		remove(split);
@@ -190,6 +204,18 @@ class ModelTableDock extends JPanel {
 		revalidate();
 		repaint();
 		whenClosed.run();
+	}
+
+	/** Ends the editing of a cell in there, as Enter would; what can't be taken is dropped. */
+	private static void endEditing(Component in) {
+		if (in instanceof JTable && ((JTable) in).isEditing() && !((JTable) in).getCellEditor().stopCellEditing()) {
+			((JTable) in).getCellEditor().cancelCellEditing();
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				endEditing(child);
+			}
+		}
 	}
 
 	private void noticeDrag() {

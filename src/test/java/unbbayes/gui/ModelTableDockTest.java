@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
@@ -14,6 +15,8 @@ import java.io.File;
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -31,6 +34,7 @@ import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 
 /** The table under the canvas in the new window of Core 5.0 (#2987). */
 public class ModelTableDockTest {
@@ -182,14 +186,54 @@ public class ModelTableDockTest {
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
-			Object esc = dock().getPlace().getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+			Object esc = dock().getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
 					.get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
-			dock().getPlace().getActionMap().get(esc).actionPerformed(null);
+			dock().getActionMap().get(esc).actionPerformed(null);
 			assertFalse(dock().isOpen());
 			assertTrue(window.openTable(node("D")));
 			window.clearTable(); // as after its node was deleted
 			assertFalse(dock().isOpen());
 			assertFalse("no node, no table", window.openTable(null));
+		});
+	}
+
+	@Test
+	public void theCanvasKeepsTheFocusAndEscWorksFromIt() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			frame.toFront();
+			window.getGraphPane().selectNode(node("D"));
+			window.getGraphPane().requestFocusInWindow();
+		});
+		settle();
+		boolean[] focused = new boolean[1];
+		EdtTestSupport.runOnEdt(() -> focused[0] = window.getGraphPane().isFocusOwner());
+		assumeTrue("the window has no focus here", focused[0]);
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("the focus stays on the canvas", window.getGraphPane().isFocusOwner());
+			window.getGraphPane().dispatchEvent(new KeyEvent(window.getGraphPane(), KeyEvent.KEY_PRESSED,
+					System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
+			assertFalse(dock().isOpen());
+		});
+	}
+
+	@Test
+	public void aNumberThatIsBeingTypedCountsWhenTheTableCloses() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false); // the editor is only there for a selected cell
+			assertTrue(table.editCellAt(0, 1));
+			((JTextField) table.getEditorComponent()).setText("0.25");
+			((AbstractButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
+			assertFalse(table.isEditing());
+			assertEquals(0.25f, ((ProbabilisticNode) node("D")).getProbabilityFunction().getValue(0), 1e-6f);
 		});
 	}
 
