@@ -204,6 +204,8 @@ Vários toques seguidos são um só passo para **Desfazer**.
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
 
+Uma rede grande pode levar alguns minutos para abrir em uma conexão lenta. O que outras pessoas mudam enquanto isso já aparece quando ela abre.
+
 Em uma rede muito grande, uma edição pode ser grande demais para desfazer de uma vez. Antes de remover ou recortar
 tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
 tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:

@@ -311,6 +311,8 @@ export class NetworkStore {
 
   private readonly options: Required<Omit<StoreOptions, 'url' | 'socketFactory' | 'locks'>> & Pick<StoreOptions, 'url' | 'socketFactory'>;
   private socket: SocketLike | null = null;
+  /** The pieces so far of a long message (#3809). */
+  private pieces: string[] = [];
   private attempts = 0;
   private resyncing = false;
   private readonly waiters = new Map<string, Waiter>();
@@ -1129,7 +1131,7 @@ export class NetworkStore {
       return this.options.url(since);
     }
     const { protocol, host } = window.location;
-    const query = new URLSearchParams({ since: String(since), author: this.options.author });
+    const query = new URLSearchParams({ since: String(since), author: this.options.author, pieces: '1' });
     return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws/networks/${encodeURIComponent(this.options.networkId)}?${query}`;
   }
 
@@ -1139,6 +1141,7 @@ export class NetworkStore {
     this.tableReads.clear();
     this.alone = null;
     this.status = 'connecting';
+    this.pieces = [];
     const socket = (this.options.socketFactory ?? ((url: string) => new WebSocket(url) as unknown as SocketLike))(this.url(since));
     this.socket = socket;
     socket.onmessage = (event) => this.receive(event.data);
@@ -1253,10 +1256,36 @@ export class NetworkStore {
   // ----------------------------------------------------------------------------------------
   // messages
 
+  /**
+   * Puts a long message together, which comes in pieces so that it also gets through a slow connection (#3809): each starts
+   * with a `+`, or a `.` if it is the last one. The server sends more only as they are confirmed. An older server sends every
+   * message whole, and a whole message starts with a `{`.
+   *
+   * @returns the whole message, or null while more is to come
+   */
+  private whole(text: string): string | null {
+    const last = text.startsWith('.');
+    if (!last && !text.startsWith('+')) {
+      return text;
+    }
+    this.pieces.push(text.slice(1));
+    this.socket?.send('{"type":"piece"}');
+    if (!last) {
+      return null;
+    }
+    const whole = this.pieces.join('');
+    this.pieces = [];
+    return whole;
+  }
+
   private receive(data: unknown): void {
+    const text = this.whole(String(data));
+    if (text === null) {
+      return;
+    }
     let message: ServerMessage;
     try {
-      message = JSON.parse(String(data)) as ServerMessage;
+      message = JSON.parse(text) as ServerMessage;
     } catch {
       return;
     }
