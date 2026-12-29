@@ -180,13 +180,14 @@ public class SENController {
 			});
 			return false;
 		}
-		SwingThreads.runAndWait(() -> {
-			change.compiled();
-		});
+		change.compiledInBackground();
 		return true;
 	}
 
-	/** Another algorithm for the compiled network. All but {@link #compile()} runs on the event dispatch thread. */
+	/**
+	 * Another algorithm for the compiled network. All but {@link #compile()} and {@link #compiledInBackground()} runs on the event
+	 * dispatch thread.
+	 */
 	private final class AlgorithmChange {
 		private final IInferenceAlgorithm wanted;
 		/** what is counted after it, and with what waits */
@@ -246,6 +247,32 @@ public class SENController {
 		}
 
 		void compiled() {
+			showCompiled();
+			if (isToPropagate()) {
+				propagate(this::enter);
+			}
+			end();
+		}
+
+		/** Like {@link #compiled()}, on another thread, and the evidence is propagated there: a sampler draws all its samples again (#2989). */
+		void compiledInBackground() {
+			SwingThreads.runAndWait(this::showCompiled);
+			if (isToPropagate()) {
+				propagateInBackground(this::enter);
+			}
+			SwingThreads.runAndWait(this::end);
+		}
+
+		private boolean isToPropagate() {
+			return !entered.isEmpty() && !wanted.propagationChangesNetwork();
+		}
+
+		private void enter() {
+			entered.enterIntoNodes(wanted);
+			answer.observe(entered.getNumbers());
+		}
+
+		private void showCompiled() {
 			if (steps.isEmpty()) {
 				remember(); // Undo goes back to no evidence, as after Compile
 			}
@@ -265,17 +292,13 @@ public class SENController {
 				showFindings(false);
 				screen.getEvidenceTree().updateTree(false);
 				screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-			} else {
-				if (!entered.isEmpty()) {
-					propagate(() -> {
-						entered.enterIntoNodes(wanted);
-						answer.observe(entered.getNumbers());
-					});
-				}
-				if (!all.equals(entered)) {
-					all.enterChangesIntoNodes(entered);
-					screen.getEvidenceTree().updateTree(false);
-				}
+			}
+		}
+
+		private void end() {
+			if (!all.isEmpty() && !wanted.propagationChangesNetwork() && !all.equals(entered)) {
+				all.enterChangesIntoNodes(entered);
+				screen.getEvidenceTree().updateTree(false);
 			}
 			if (!takenBack.isEmpty()) {
 				String message = MessageFormat.format(resource.getString(reason), names(takenBack));
@@ -1308,9 +1331,8 @@ public class SENController {
 		if (refusesToCalculate()) {
 			return;
 		}
-		//by young4
-		boolean bReset = false;
-		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		propagationStarts();
+		Exception problem = null;
 		try {
 			// the following code was migrated to subclasses of IInferenceAlgorithm, particularly to the method #propagate()
 //			// The change bellow is to adhere to feature request #3314855
@@ -1349,9 +1371,66 @@ public class SENController {
 //				((TreeVariable)singleEntityNetwork.getNode(name)).addLikeliHood(likelihood);
 //			}
 //			// Finally propage evidence
-			clearFindingsStatus();
 			enter.run();
 			calculate();
+		} catch (Exception e) {
+			problem = e;
+		}
+		propagationEnded(problem);
+	}
+
+	/** Like {@link #propagate(Runnable)}, on another thread than the event dispatch thread, while the window takes no input. */
+	private void propagateInBackground(Runnable enter) {
+		boolean[] refused = new boolean[1];
+		SwingThreads.runAndWait(() -> {
+			refused[0] = refusesToCalculate();
+			if (!refused[0]) {
+				propagationStarts();
+			}
+		});
+		if (refused[0]) {
+			return;
+		}
+		Exception[] problem = new Exception[1];
+		try {
+			enter.run();
+			if (isShowingWhileItCalculates()) {
+				SwingThreads.runAndWait(() -> {
+					try {
+						calculate();
+					} catch (Exception e) {
+						problem[0] = e;
+					}
+				});
+			} else {
+				calculate(() -> false);
+			}
+		} catch (Exception e) {
+			problem[0] = e;
+		}
+		SwingThreads.runAndWait(() -> propagationEnded(problem[0]));
+	}
+
+	/** @return whether {@link #calculate()} writes to the window, or has a dialog with <i>Cancel</i>: that has to be on the event thread */
+	private boolean isShowingWhileItCalculates() {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		return !answer.getObserved().isEmpty()
+				|| algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes();
+	}
+
+	private void propagationStarts() {
+		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		clearFindingsStatus();
+	}
+
+	/** @param problem why there is no answer; null if there is one */
+	private void propagationEnded(Exception problem) {
+		//by young4
+		boolean bReset = false;
+		try {
+			if (problem != null) {
+				throw problem;
+			}
 			showFindings(true);
 			remember();
 		} catch (CancellationException e) {

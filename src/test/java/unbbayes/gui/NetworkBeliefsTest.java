@@ -504,6 +504,55 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** After a switch of algorithm the evidence is entered again: a sampler draws all its samples for that, so not on the event thread. */
+	@Test
+	public void aSwitchEntersTheEvidenceInTheBackground() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		click("S", 1);
+		float before = belief("L", 0);
+		Sampler sampler = new Sampler();
+		sampler.milliseconds = 100;
+		EdtTestSupport.runOnEdt(() -> beliefs().setInferenceAlgorithm(sampler));
+		await(() -> !window.isCompiling() && !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			assertSame(sampler, window.getController().getInferenceAlgorithm());
+			assertTrue(sampler.calls.toString(), sampler.calls.contains("propagate"));
+			for (String call : sampler.calls) {
+				assertFalse(sampler.calls.toString(), call.endsWith("on the event thread"));
+			}
+			assertEquals(before, belief("L", 0), 1e-5);
+			assertEquals(2, beliefs().getUpdates().getCounted().size());
+			assertFalse(beliefs().getUpdates().isOutOfDate());
+		});
+	}
+
+	/** If the new algorithm has no answer for the evidence, a message says so, and the window takes input again. */
+	@Test
+	public void aSwitchWithoutAnAnswerSaysSo() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		List<String> messages = new ArrayList<String>();
+		JunctionTreeAlgorithm none = new JunctionTreeAlgorithm() {
+			@Override
+			public void propagate() {
+				throw new IllegalStateException("no sample agrees" + (SwingUtilities.isEventDispatchThread() ? " on the event thread" : ""));
+			}
+		};
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message
+					+ (SwingUtilities.isEventDispatchThread() ? "" : " off the event thread")));
+			beliefs().setInferenceAlgorithm(none);
+		});
+		await(() -> !window.isCompiling() && !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(messages.toString(), messages.contains("no sample agrees"));
+			assertTrue(window.isCompiled());
+		});
+	}
+
 	/** A plug-in that puts the compiled network into a panel of its own keeps it, as LPE does. */
 	@Test
 	public void aPlugInsOwnPanelStays() throws Throwable {
