@@ -424,8 +424,30 @@ public class UShape extends JComponent implements ActionListener,
 		} else {
 			distribute.insertSeparator(0);
 		}
-		distribute.insert(menuItem("popupDown", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_VERTICAL)), 0);
-		distribute.insert(menuItem("popupAcross", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_HORIZONTAL)), 0);
+		JMenuItem down = menuItem("popupDown", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_VERTICAL));
+		JMenuItem across = menuItem("popupAcross", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_HORIZONTAL));
+		distribute.insert(down, 0);
+		distribute.insert(across, 0);
+		// what can't do anything is grey: one node has nothing to line up with, and equal gaps need three
+		int selected = selectedNodes();
+		align.setEnabled(selected != 1);
+		distribute.setEnabled(selected != 1);
+		across.setEnabled(selected != 2);
+		down.setEnabled(selected != 2);
+	}
+
+	/** @return how many nodes are selected; 0 for a shape that is on no canvas */
+	private int selectedNodes() {
+		int count = 0;
+		if (getCanvas() != null) {
+			for (Component each : getCanvas().getComponents()) {
+				if (each instanceof UShape && !(each instanceof UShapeLine)
+						&& STATE_SELECTED.equals(((UShape) each).getState())) {
+					count++;
+				}
+			}
+		}
+		return count;
 	}
 
 	private static JMenu distributeMenu() {

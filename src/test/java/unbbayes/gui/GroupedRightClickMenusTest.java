@@ -121,9 +121,52 @@ public class GroupedRightClickMenusTest {
 		}
 	}
 
+	/** A right-click on a real chance node: no choice of shape, and what can't do anything is grey. */
 	@Test
-	public void aRightClickOnAnArcSaysInvertArc() throws Throwable {
+	public void aRightClickOnANodeGreysWhatNeedsMoreNodes() throws Throwable {
 		org.junit.Assume.assumeFalse("needs a display", java.awt.GraphicsEnvironment.isHeadless());
+		openAsia((window) -> {
+			List<unbbayes.draw.UShapeProbabilisticNode> nodes = new ArrayList<unbbayes.draw.UShapeProbabilisticNode>();
+			for (Component each : window.getGraphPane().getComponents()) {
+				if (each instanceof unbbayes.draw.UShapeProbabilisticNode) {
+					nodes.add((unbbayes.draw.UShapeProbabilisticNode) each);
+				}
+			}
+			unbbayes.draw.UShapeProbabilisticNode node = nodes.get(0);
+			for (int selected = 1; selected <= 3; selected++) {
+				window.getGraphPane().setShapeStateAll(UShape.STATE_NONE, null);
+				for (int i = 0; i < selected; i++) {
+					nodes.get(i).setState(UShape.STATE_SELECTED, null);
+				}
+				node.mouseClicked(new MouseEvent(node, MouseEvent.MOUSE_CLICKED, 0L, 0, 1, 1, 1, false, MouseEvent.BUTTON3));
+				List<String> labels = labels(node.popup.getComponents());
+				assertFalse(labels.toString(), labels.contains(words("popupBeliefBar")));
+				JMenu align = menu(node.popup, "popupAlign"), distribute = menu(node.popup, "popupDistribute");
+				assertEquals(selected > 1, align.isEnabled());
+				assertEquals(selected > 1, distribute.isEnabled());
+				assertEquals(selected != 2, distribute.getMenuComponent(0).isEnabled());
+				assertEquals(selected != 2, distribute.getMenuComponent(1).isEnabled());
+				assertTrue(distribute.getMenuComponent(3).isEnabled());
+				node.popup.setVisible(false);
+			}
+		});
+	}
+
+	private static JMenu menu(JPopupMenu popup, String key) {
+		for (Component each : popup.getComponents()) {
+			if (each instanceof JMenu && words(key).equals(((JMenu) each).getText())) {
+				return (JMenu) each;
+			}
+		}
+		throw new AssertionError("no menu " + words(key));
+	}
+
+	private interface InWindow {
+		void run(NetworkWindow window) throws Exception;
+	}
+
+	/** Shows asia.net in the window, does this on the interface thread, and closes. */
+	private static void openAsia(InWindow what) throws Throwable {
 		UnBBayesFrame[] frame = new UnBBayesFrame[1];
 		NetworkWindow[] window = new NetworkWindow[1];
 		EdtTestSupport.runOnEdt(() -> {
@@ -139,21 +182,7 @@ public class GroupedRightClickMenusTest {
 		try {
 			EdtTestSupport.settle();
 			EdtTestSupport.settle();
-			EdtTestSupport.runOnEdt(() -> {
-				UShapeLine arc = null;
-				for (Component each : window[0].getGraphPane().getComponents()) {
-					arc = each instanceof UShapeLine ? (UShapeLine) each : arc;
-				}
-				arc.mouseClicked(new MouseEvent(arc, MouseEvent.MOUSE_CLICKED, 0L, 0, 1, 1, 1, false, MouseEvent.BUTTON3));
-				List<String> labels = new ArrayList<String>();
-				for (MenuElement open : MenuSelectionManager.defaultManager().getSelectedPath()) {
-					if (open instanceof JPopupMenu) {
-						labels = labels(((JPopupMenu) open).getComponents());
-					}
-				}
-				assertTrue(labels.toString(), labels.contains(words("popupInvertArc")));
-				assertFalse(labels.toString(), labels.toString().toLowerCase(Locale.ENGLISH).contains(" edge"));
-			});
+			EdtTestSupport.runOnEdt(() -> what.run(window[0]));
 		} finally {
 			EdtTestSupport.runOnEdt(() -> {
 				MenuSelectionManager.defaultManager().clearSelectedPath();
@@ -161,4 +190,25 @@ public class GroupedRightClickMenusTest {
 			});
 		}
 	}
+
+	@Test
+	public void aRightClickOnAnArcSaysInvertArc() throws Throwable {
+		org.junit.Assume.assumeFalse("needs a display", java.awt.GraphicsEnvironment.isHeadless());
+		openAsia(window -> {
+			UShapeLine arc = null;
+			for (Component each : window.getGraphPane().getComponents()) {
+				arc = each instanceof UShapeLine ? (UShapeLine) each : arc;
+			}
+			arc.mouseClicked(new MouseEvent(arc, MouseEvent.MOUSE_CLICKED, 0L, 0, 1, 1, 1, false, MouseEvent.BUTTON3));
+			List<String> labels = new ArrayList<String>();
+			for (MenuElement open : MenuSelectionManager.defaultManager().getSelectedPath()) {
+				if (open instanceof JPopupMenu) {
+					labels = labels(((JPopupMenu) open).getComponents());
+				}
+			}
+			assertTrue(labels.toString(), labels.contains(words("popupInvertArc")));
+			assertFalse(labels.toString(), labels.toString().toLowerCase(Locale.ENGLISH).contains(" edge"));
+		});
+	}
+
 }
