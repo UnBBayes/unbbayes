@@ -502,7 +502,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 			return false;
 		}
 		Shape outline;
-		if( STYPE_BAR == getShapeType() ) {
+		if( STYPE_BAR == getShapeType() || getCanvas() != null && getCanvas().isModelStyle() ) {
 			outline = NodeStyle.card(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
 		} else {
 			outline = NodeStyle.outline(NodeStyle.Kind.CHANCE, rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());

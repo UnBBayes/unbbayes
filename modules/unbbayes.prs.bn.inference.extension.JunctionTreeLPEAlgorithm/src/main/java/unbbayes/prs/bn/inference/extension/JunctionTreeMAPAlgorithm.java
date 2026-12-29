@@ -10,6 +10,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.Map.Entry;
@@ -78,9 +80,13 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 			IJunctionTreeBuilder backup = this.getNet().getJunctionTreeBuilder();	// store previous JT builder
 			// indicate the network (consequently, the superclass) to use MaxProductJunctionTree instead of default junction tree.
 			this.getNet().setJunctionTreeBuilder(this.getDefaultJunctionTreeBuilder());
-			super.run();	// run with new JT builder
-//			this.propagate();
-			this.getNet().setJunctionTreeBuilder(backup);	// revert change
+			try {
+				super.run();	// run with new JT builder
+//				this.propagate();
+			} finally {
+				// also when compiling fails: the next algorithm must not get this tree (#4434)
+				this.getNet().setJunctionTreeBuilder(backup);
+			}
 		} else {
 			// run anyway
 			super.run();
@@ -117,13 +123,24 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				}
 			}
 		}
+		Map<TreeVariable, float[]> before = probabilitiesOnScreen();
 		isPropagating = true;
 		try {
 			super.propagate();
 		} finally {
 			isPropagating = false;
 		}
-		this.updateMarginals(this.getNetwork());
+		try {
+			this.updateMarginals(this.getNetwork());
+		} catch (IllegalStateException e) {
+			// too large to compute: the nodes now hold sums over max-product tables, which mean nothing (#3105)
+			for (Map.Entry<TreeVariable, float[]> each : before.entrySet()) {
+				for (int s = 0; s < each.getValue().length; s++) {
+					each.getKey().setMarginalAt(s, each.getValue()[s]);
+				}
+			}
+			throw e;
+		}
 		IJunctionTree tree = getJunctionTree();
 		if (tree instanceof MaxProductJunctionTree && ((MaxProductJunctionTree) tree).isEvidenceImpossible()) {
 			return; // there is no explanation to mark; checkEvidence() tells the caller, as for other algorithms (#4239)
@@ -133,6 +150,24 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	
 	
 	
+	/** @return the probabilities that the nodes show now */
+	private Map<TreeVariable, float[]> probabilitiesOnScreen() {
+		Map<TreeVariable, float[]> ret = new HashMap<TreeVariable, float[]>();
+		if (getNet() == null) {
+			return ret;
+		}
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof TreeVariable && node.getStatesSize() > 0) {
+				float[] values = new float[node.getStatesSize()];
+				for (int s = 0; s < values.length; s++) {
+					values[s] = ((TreeVariable) node).getMarginalAt(s);
+				}
+				ret.put((TreeVariable) node, values);
+			}
+		}
+		return ret;
+	}
+
 	@Override
 	public void reset() {
 		if (!isPropagating) {
@@ -195,6 +230,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 * @param graph
 	 */
 	protected void updateMarginals(Graph graph) {
+		if (getJunctionTree() instanceof MaxProductJunctionTree && ((MaxProductJunctionTree) getJunctionTree()).hasNodesToSumOut()) {
+			updateMarginalsOfSome(graph);
+			return;
+		}
 		for (Node node : graph.getNodes()) {
 			/* Check if the node represents a numeric attribute */
 			if (node.getStatesSize() == 0) {
@@ -208,6 +247,29 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		}
 	}
 	
+	/**
+	 * Maximum a posteriori over some nodes (#3105). A selected node gets, for each state, how probable the best combination
+	 * of the selected nodes with that state is; a node that is summed out gets its ordinary probabilities.
+	 */
+	private void updateMarginalsOfSome(Graph graph) {
+		ExactMap map = ((MaxProductJunctionTree) getJunctionTree()).exactMap();
+		for (Node node : graph.getNodes()) {
+			if (node.getStatesSize() == 0 || !(node instanceof TreeVariable)) {
+				continue;
+			}
+			double[] values = map.of(node);
+			double sum = 0;
+			for (double value : values) {
+				sum += value;
+			}
+			TreeVariable variable = (TreeVariable) node;
+			variable.initMarginalList();
+			for (int s = 0; s < values.length; s++) {
+				variable.setMarginalAt(s, sum > 0 ? (float) (values[s] / sum) : 0);
+			}
+		}
+	}
+
 	/**
 	 * Updates the marginal of a node.
 	 * This method customizes {@link TreeVariable#marginal()}, which is not visible.
@@ -297,6 +359,8 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		Map<String, Integer> evidenceMap = new HashMap<>();
 		// Mapping likelihood also to fix bug #3316285
 		Map<String, float[]> likelihoodMap = new HashMap<>();
+		// "not this state" on a node that isn't part of the explanation has to be entered again as that (#3105)
+		Set<String> negative = new HashSet<>();
 		// the best state of each node by itself could be of another combination that ties (#4429)
 		Map<INode, Integer> explanation = Collections.emptyMap();
 		if (!isToCalculateRelativeProb && getJunctionTree() instanceof IExplanationJunctionTree) {
@@ -320,6 +384,13 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 					} else {
 						evidenceMap.put(nodeWithMarginal.getName(), nodeWithMarginal.getEvidence());
 					}
+				}
+				
+				if (getNodesToIgnore().contains(node)) {
+					if (nodeWithMarginal.isNegativeFinding()) {
+						negative.add(nodeWithMarginal.getName());
+					}
+					continue; // it isn't part of the explanation: no state is marked, and none is entered (#3105)
 				}
 				
 				// these vars store the probability of the most probable state of this node 
@@ -362,7 +433,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				for (Entry<String, Integer> entry : evidenceMap.entrySet()) {
 					TreeVariable node = (TreeVariable) singleEntityNetwork.getNode(entry.getKey());
 					if (node != null) { // the reset removes the node of an uncertain finding (#4429)
-						node.addFinding(entry.getValue());
+						node.addFinding(entry.getValue(), negative.contains(entry.getKey()));
 					}
 				}
 				// Enter the likelihood 

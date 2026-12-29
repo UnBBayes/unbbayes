@@ -15,6 +15,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -153,6 +154,10 @@ public class PRMToBNCompiler implements IPRMCompiler,
 			compileBN(resultNet);
 			fillFindings(workingNodes.values(), resultNet);
 			propagateFindings(resultNet);
+			// values that can't all be true give a network of zeros: say so instead (#535)
+			JunctionTreeAlgorithm.checkEvidence(bnCompilationAlgorithm);
+		} catch (ImpossibleEvidenceException e) {
+			throw e; // the window shows its message
 		} catch (Exception e) {
 			// ignore any exception, because we can still show the uncompiled BN
 			e.printStackTrace();

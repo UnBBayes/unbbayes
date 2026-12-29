@@ -119,7 +119,7 @@ The new network has Mary's node set to O, and George Washington's blood type cha
 | O | 39.06 % | 62.50 % |
 
 A mother of type O passes on an O gene, so O becomes the more likely type. Type only A or O in the parents'
-cells: B or AB has probability 0 here, and the network then shows 0 % everywhere, without a message ([#535](https://github.com/UnBBayes/unbbayes/issues/535)).
+cells: B or AB has probability 0 here, and compiling then says that the findings can't all be true.
 
 ## The other PRM plug-in: PRM - RU
 
@@ -212,7 +212,7 @@ With PRM - RU installed, **File > Open** goes straight to the file chooser, what
 - [#533](https://github.com/UnBBayes/unbbayes/issues/533): the other example, `BloodType.sql`, opens but cannot be
   compiled: the plug-in allows only one dependency on the same attribute. Use `BloodType_AUX.sql`.
 - [#535](https://github.com/UnBBayes/unbbayes/issues/535): a person whose parents are unknown gets the first
-  column of the table (B and AB impossible), and impossible evidence gives 0 % everywhere without a message.
+  column of the table (B and AB impossible).
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): the compiled network places its nodes at random.
 
 ## Next steps

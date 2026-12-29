@@ -1137,6 +1137,9 @@ public class Compiler implements ICompiler {
 			}
 			name.append(namings);
 		}
+		if (node.getCombinations() != null) {
+			name.append('|').append(node.getCombinations());
+		}
 		return name.toString();
 	}
 
@@ -2802,6 +2805,9 @@ public class Compiler implements ICompiler {
 			boolean expressionWasEvaluated = false;
 			// verdicts of isSameOVsameEntity on single states and pairs of states, valid until this evaluation ends (issue 2670)
 			SameOVMemo sameOVMemo = obtainSameOVMemo();
+			if (isOverSeveralVariables()) {
+				return evaluateCombinations(sameOVMemo);
+			}
 			while (hasMoreCombination) {
 				// TODO the test below might be dangerous in multithread application...?
 				if (isSameOVsameEntity(sameOVMemo)) { // only evaluates same entities for same OVs
@@ -2863,6 +2869,76 @@ public class Compiler implements ICompiler {
 //			Debug.println("   It happens when the parents expected by the pseudocode was never linked by the SSBN Algorithm");
 //			Debug.println("   or all connected parents was not expected by the pseudocode (invalidated by the boolean expression)");
 			return false;
+		}
+		
+		/** Whether the entities have to belong together (#4192): the set has two variables or more, without the node's own arguments. */
+		private boolean isOverSeveralVariables() {
+			unbbayes.prs.mebn.ssbn.Combinations combinations = this.currentSSBNNode.getCombinations();
+			if (combinations == null) {
+				return false;
+			}
+			int count = 0;
+			for (String name : getVarSetNamesInCurrentIfClause()) {
+				count += combinations.has(name) ? 1 : 0;
+			}
+			return count > 1;
+		}
+		
+		/** Like the walk of {@link #evaluateBooleanExpressionTree(Map)}, only through the states whose entities belong together. */
+		private boolean evaluateCombinations(SameOVMemo memo) {
+			List<TempTableHeader> leaves = this.getParents();
+			boolean ret = !this.isAny();
+			List<int[]> accepted = memo.getAccepted();
+			for (int[] states : accepted) {
+				for (int i = 0; i < states.length; i++) {
+					if (states[i] >= 0) {
+						leaves.get(i).currentEvaluationIndex = states[i];
+					}
+				}
+				boolean holds = this.getBooleanExpressionTree().evaluate();
+				if (holds) {
+					this.increaseValidParentSetCount();
+				}
+				ret = this.isAny() ? ret || holds : ret && holds;
+				if (!ret && !this.isAny()) {
+					break;
+				}
+			}
+			for (TempTableHeader leaf : leaves) {
+				if (!leaf.isKnownValue()) {
+					leaf.resetEvaluationList();
+				}
+			}
+			return ret && !accepted.isEmpty(); // over nothing, "all" is false as well
+		}
+		
+		/** Adds the states of the leaves from a position on that go with those before it. */
+		private void accept(SameOVMemo memo, int pos, int[] states, Map<String, String> entities, List<int[]> accepted) {
+			List<TempTableHeader> leaves = memo.leaves;
+			if (pos == leaves.size()) {
+				accepted.add(states.clone());
+				return;
+			}
+			TempTableHeader leaf = leaves.get(pos);
+			states[pos] = -1;
+			if (leaf.isKnownValue()) {
+				accept(memo, pos + 1, states, entities, accepted);
+				return;
+			}
+			for (int k = 0; k < leaf.evaluationList.size(); k++) {
+				List<OVInstance> arguments = leaf.evaluationList.get(k).arguments;
+				Map<String, String> now = new HashMap<String, String>(entities);
+				boolean fits = arguments.isEmpty() || isLeafStateAccepted(arguments, memo.varSetNames, memo.childArgs);
+				for (OVInstance each : arguments) {
+					String entity = each.getEntity().getInstanceName().toLowerCase(java.util.Locale.ROOT);
+					String before = now.put(each.getOv().getName().toLowerCase(java.util.Locale.ROOT), entity);
+					fits &= before == null || before.equals(entity);
+				}
+				if (fits && this.currentSSBNNode.getCombinations().fit(now)) {
+					states[pos] = k;
+					accept(memo, pos + 1, states, now, accepted);
+				}
+			}
 		}
 		
 		/**
@@ -3090,6 +3166,10 @@ public class Compiler implements ICompiler {
 			final int[] firstPosition;
 			private final byte[][] leafVerdicts;
 			private final byte[][][] pairVerdicts;
+			/** the states of the leaves whose entities belong together (#4192), -1 for a leaf with a known value; null until they are asked for */
+			private List<int[]> accepted;
+			/** which leaves had a known value then */
+			private java.util.BitSet known;
 			
 			SameOVMemo(List<TempTableHeader> leaves, Set<String> varSetNames, Collection<OVInstance> childArgs) {
 				this.leaves = leaves;
@@ -3122,6 +3202,7 @@ public class Compiler implements ICompiler {
 					if (same) {
 						continue;
 					}
+					this.accepted = null;
 					this.leafVerdicts[pos] = null;
 					for (int other = 0; other < leaves.size(); other++) {
 						this.pairVerdicts[pos][other] = null;
@@ -3137,6 +3218,19 @@ public class Compiler implements ICompiler {
 						this.argumentsSeen[pos] = seen;
 					}
 				}
+			}
+			/** @return the same list for each row of the table */
+			List<int[]> getAccepted() {
+				java.util.BitSet now = new java.util.BitSet();
+				for (int i = 0; i < leaves.size(); i++) {
+					now.set(i, leaves.get(i).isKnownValue());
+				}
+				if (accepted == null || !now.equals(known)) {
+					known = now;
+					accepted = new ArrayList<int[]>();
+					accept(this, 0, new int[leaves.size()], new HashMap<String, String>(), accepted);
+				}
+				return accepted;
 			}
 			byte[] leafVerdicts(int pos, TempTableHeader leaf) {
 				if (this.leafVerdicts[pos] == null) {

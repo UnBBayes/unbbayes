@@ -3,7 +3,7 @@
 <!-- This is a stub plugin for new nodes in MEBN.  -->
 <plugin id="edu.gmu.seor.prognos.unbbayesplugin.continuous" version="0.0.2">
     <requires>
-        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.18.15"/>
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.18.15" match="greater-or-equal"/>
         <import plugin-id="edu.gmu.seor.prognos.unbbayesplugin.cps" plugin-version="1.0.0"/>
         <!--<import plugin-id="unbbayes.io.XMLBIFIO" plugin-version="2.0.0"/>-->
         <!--<import plugin-id="unbbayes.io.mebn.UbfIO" plugin-version="2.0.0"/>-->

@@ -258,6 +258,14 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
     
     /**
+     * @return a copy of the marginals, or null if there are none. After a state was added or removed, and until the next calculation,
+     *         they are still those of the states before: then {@link #getStatesSize()} isn't their number (#4342).
+     */
+    public float[] getMarginalProbabilities() {
+    	return marginalList == null ? null : marginalList.clone();
+    }
+
+    /**
      * Sets the marginals of all the states.
      * <p>
      * Plug-ins from before UnBBayes 4.51.1 restore a "not this state" finding with {@link #addFinding(int)} followed by

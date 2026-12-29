@@ -121,8 +121,8 @@ A nova rede tem o nó de Mary fixado em O, e o tipo sanguíneo de George Washing
 | O | 39,06 % | 62,50 % |
 
 Uma mãe do tipo O transmite um gene O, e O passa a ser o tipo mais provável. Digite só A ou O nas células dos
-pais: B ou AB têm probabilidade 0 aqui, e a rede mostra então 0 % em tudo, sem mensagem
-([#535](https://github.com/UnBBayes/unbbayes/issues/535)).
+pais: B ou AB têm probabilidade 0 aqui, e a compilação diz então que as evidências não podem ser todas
+verdadeiras.
 
 ## O outro plug-in de PRM: PRM - RU
 
@@ -215,7 +215,7 @@ qual for o arquivo. Antes do PRM - RU 0.3.0, ele mostrava primeiro o diálogo **
 - [#533](https://github.com/UnBBayes/unbbayes/issues/533): o outro exemplo, `BloodType.sql`, abre, mas não
   compila: o plug-in só aceita uma dependência do mesmo atributo. Use `BloodType_AUX.sql`.
 - [#535](https://github.com/UnBBayes/unbbayes/issues/535): uma pessoa de pais desconhecidos recebe a primeira
-  coluna da tabela (B e AB impossíveis), e uma evidência impossível dá 0 % em tudo, sem mensagem.
+  coluna da tabela (B e AB impossíveis).
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): a rede compilada posiciona os nós ao acaso.
 
 ## Próximos passos
