@@ -538,7 +538,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program. You also
   can't delete a parent of a continuous node or change its states, or add or delete an arc of a continuous node: the
   editor says why, and nothing changes. (Up to 1.2.0, the message is in English and **Undo** can lose the earlier changes.)
-- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
+- **Up to 1.2.0, deleting your account deletes your shared networks too.** You can't hand them over to somebody else there, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
