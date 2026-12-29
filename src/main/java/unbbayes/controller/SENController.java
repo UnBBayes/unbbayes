@@ -1461,7 +1461,9 @@ public class SENController {
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
-		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm(), () -> screen == null ? null : screen.getController());
+		// only a window of a single network has a compiled view and a status line to update; that of a MEBN has neither
+		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm(),
+				() -> screen == null || !(screen.getController().getNetwork() instanceof SingleEntityNetwork) ? null : screen.getController());
 		long start = System.nanoTime();
 		this.getInferenceAlgorithm().run();
 		compilationMillis = (System.nanoTime() - start) / 1000000;
