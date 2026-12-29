@@ -482,7 +482,8 @@ Bom saber:
   você. Cada rede sua é um arquivo `.net` em `networks/`, que o UnBBayes abre. O `.net` não guarda evidências nem a origem dos números das tabelas (fonte,
   referência, intervalo, contagens), por isso o `data.json` traz os dois com a rede. As redes que outras pessoas compartilharam com você aparecem
   na lista, mas não vêm no arquivo, com a data em que você entrou nelas. O `data.json` também traz as suas sessões abertas (quando você
-  entrou e quando as usou pela última vez) e as suas próprias edições, rede por rede, com os horários. Ele não diz quem mais editou nem o que fez.
+  entrou e quando as usou pela última vez). As suas próprias edições ficam em `edits.json`, rede por rede, com os horários. Ele não diz quem mais
+  editou nem o que fez.
 - **Excluir conta** (#3824): veja abaixo.
 
 #### Exclua a sua conta

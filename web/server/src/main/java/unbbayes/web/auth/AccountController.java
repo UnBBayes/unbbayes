@@ -1,5 +1,6 @@
 package unbbayes.web.auth;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +13,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.unit.DataSize;
@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ReadRates;
@@ -173,7 +174,7 @@ class AccountController {
 	 * counts as a read of the account.
 	 */
 	@GetMapping("/api/account/data")
-	ResponseEntity<Object> data(HttpServletRequest request) {
+	ResponseEntity<Object> data(HttpServletRequest request, HttpServletResponse response) throws IOException {
 		Optional<SignedInSession> session = signedIn(request);
 		if (session.isEmpty()) {
 			return signedOut();
@@ -187,10 +188,13 @@ class AccountController {
 			return later(10);
 		}
 		try {
-			return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/zip"))
-					.header(HttpHeaders.CONTENT_DISPOSITION,
-							ContentDisposition.attachment().filename("unbbayes-my-data.zip").build().toString())
-					.cacheControl(CacheControl.noStore()).body(download.zip(user));
+			// written as it is made, so that the server never holds it whole
+			response.setContentType("application/zip");
+			response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+					ContentDisposition.attachment().filename("unbbayes-my-data.zip").build().toString());
+			response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
+			download.write(user, response.getOutputStream());
+			return null; // the response is written
 		} finally {
 			download.finished();
 		}

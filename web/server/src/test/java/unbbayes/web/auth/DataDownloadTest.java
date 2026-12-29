@@ -8,12 +8,16 @@ import static unbbayes.web.auth.ShareLinkTest.redeem;
 import static unbbayes.web.auth.ShareLinkTest.share;
 
 import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -26,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
+import unbbayes.web.network.Ownership;
 
 /** <i>Download my data</i> (#3825). */
 class DataDownloadTest {
@@ -84,7 +89,7 @@ class DataDownloadTest {
 				assertEquals("editor", network.getJSONArray("shareLinks").getJSONObject(0).getString("role"));
 			}
 		}
-		assertEquals(3, files.size(), "two networks of the same name are two files");
+		assertEquals(4, files.size(), "data, edits, and two networks of the same name in two files");
 		String all = files.get("data.json");
 		assertFalse(all.contains(link.getString("token")), "no link secret");
 		assertFalse(all.contains(new JSONObject(token.body()).getString("token")), "no token secret");
@@ -153,7 +158,7 @@ class DataDownloadTest {
 		JSONObject data = new JSONObject(files.get("data.json"));
 		assertEquals(0, data.getJSONArray("networks").length());
 		assertEquals(id, data.getJSONArray("deletedNetworks").getJSONObject(0).getString("id"));
-		assertEquals(1, files.size());
+		assertEquals(Set.of("data.json", "edits.json"), files.keySet());
 	}
 
 	@Test
@@ -167,7 +172,8 @@ class DataDownloadTest {
 		edit(ben, id, "Sun");
 
 		JSONObject data = new JSONObject(download(ben).get("data.json"));
-		JSONArray edits = data.getJSONArray("yourEdits");
+		assertEquals("edits.json", data.getString("yourEdits"));
+		JSONArray edits = new JSONArray(download(ben).get("edits.json"));
 		assertEquals(1, edits.length(), edits.toString());
 		assertEquals(id, edits.getJSONObject(0).getString("networkId"));
 		JSONArray own = edits.getJSONObject(0).getJSONArray("edits");
@@ -187,6 +193,75 @@ class DataDownloadTest {
 		socket.next("ready");
 		socket.op("add_node", new JSONObject().put("name", node).put("states", new JSONArray().put("yes").put("no")).toString());
 		socket.next("accepted");
+	}
+
+	@Test
+	void anEditWithLargeArgumentsIsWhole() throws Exception {
+		TestBrowser ana = signIn("Ana");
+		String bens = create(signIn("Ben"));
+		String file = "x".repeat(100_000);
+		insert(ana, bens, 1000, new JSONObject().put("content", file));
+		insert(ana, bens, 1001, new JSONObject().put("name", "after"));
+
+		JSONArray own = new JSONArray(download(ana).get("edits.json")).getJSONObject(0).getJSONArray("edits");
+
+		assertEquals(file, own.getJSONObject(0).getJSONObject("args").getString("content"));
+		assertEquals("after", own.getJSONObject(1).getJSONObject("args").getString("name"));
+		SERVER.context.getBean(JdbcTemplate.class).update("DELETE FROM op WHERE network_id = ? AND version >= 1000", bens);
+	}
+
+	@Test
+	void theMemoryForADownloadDoesNotGrowWithTheEdits() throws Exception {
+		TestBrowser ana = signIn("Ana");
+		String bens = create(signIn("Ben"));
+		Random random = new Random(1);
+		byte[] bytes = new byte[768 * 1024]; // 1 MB as text, which compresses badly
+		for (int i = 0; i < 64; i++) {
+			random.nextBytes(bytes);
+			insert(ana, bens, 1000 + i, new JSONObject().put("content", Base64.getEncoder().encodeToString(bytes)));
+		}
+		long before = used();
+		long[] written = new long[1];
+		long[] most = new long[1];
+		OutputStream sink = new OutputStream() {
+			private long next;
+
+			@Override
+			public void write(int b) {
+				write(new byte[1], 0, 1);
+			}
+
+			@Override
+			public void write(byte[] b, int off, int len) {
+				written[0] += len;
+				if (written[0] >= next) {
+					next += 4 << 20;
+					most[0] = Math.max(most[0], used() - before);
+				}
+			}
+		};
+
+		SERVER.context.getBean(DataDownload.class).write(userId(ana), sink);
+		SERVER.context.getBean(JdbcTemplate.class).update("DELETE FROM op WHERE network_id = ? AND version >= 1000", bens);
+
+		assertTrue(written[0] > 40 << 20, "the edits are in it: " + written[0]);
+		assertTrue(most[0] < 32 << 20, "heap used on the way: " + most[0]);
+	}
+
+	/** The heap in use once what nothing holds is gone. */
+	private static long used() {
+		System.gc();
+		return Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+	}
+
+	private static UUID userId(TestBrowser browser) throws Exception {
+		return UUID.fromString(new JSONObject(download(browser).get("data.json")).getJSONObject("account").getString("id"));
+	}
+
+	private static void insert(TestBrowser author, String network, long version, JSONObject args) throws Exception {
+		SERVER.context.getBean(JdbcTemplate.class).update("INSERT INTO op (network_id, version, author, client_op_id,"
+				+ " base_version, action, args, created_at) VALUES (?, ?, ?, ?, 0, 'import', ?, now())", network, version,
+				Ownership.authorOf(userId(author)), UUID.randomUUID().toString(), args.toString());
 	}
 
 	@Test

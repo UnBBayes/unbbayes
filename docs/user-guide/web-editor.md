@@ -478,8 +478,8 @@ Good to know:
   secrets), your networks with their share links and people, the deleted networks that can still be restored, and the networks shared with you. Each of
   your networks is a `.net` file under `networks/`, which UnBBayes opens. A `.net` file holds no evidence and not where table numbers came from (source,
   reference, range, counts), so `data.json` lists both with the network. Networks that others shared with you are listed, not included, with the date
-  you joined. `data.json` also has your signed-in sessions (when you signed in and last used them) and your own edits, network by network, with their
-  times. It doesn't say who else edited or what they did.
+  you joined. `data.json` also has your signed-in sessions (when you signed in and last used them). Your own edits are in `edits.json`, network by
+  network, with their times. It doesn't say who else edited or what they did.
 - **Delete account** (#3824): see below.
 
 #### Delete your account

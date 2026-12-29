@@ -1,9 +1,13 @@
 package unbbayes.web.auth;
 
-import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HashSet;
@@ -21,11 +25,12 @@ import java.util.zip.ZipOutputStream;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.json.JSONTokener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.access.ShareLinks;
@@ -38,7 +43,7 @@ import unbbayes.web.network.Ownership;
  * <i>Download my data</i> (#3825, docs/design/web-sign-in-ux.md §9): one ZIP with {@code data.json}, which holds what the
  * server keeps about the account, and each of its live networks as a {@code .net} file under {@code networks/}. A
  * {@code .net} file holds neither evidence nor where table numbers came from, so what the server keeps of both is in
- * {@code data.json}.
+ * {@code data.json}. The account's own edits are in {@code edits.json}, which can be far larger than everything else.
  *
  * <p>The download closes the networks it opened.
  *
@@ -54,10 +59,21 @@ class DataDownload {
 	/** How long one network may take to be written. */
 	private static final long SECONDS_PER_NETWORK = 30;
 
+	/** The entry with the account's own edits. */
+	private static final String EDITS = "edits.json";
+
+	/** The longest arguments, in bytes, that are read with the other rows. */
+	private static final int LARGE = 64 * 1024;
+
+	/** How long a download may take, the sending included. */
+	private static final Duration LONGEST = Duration.ofMinutes(5);
+
 	/** A download opens every network of an account, so the server makes one at a time. */
 	private final Semaphore running = new Semaphore(1);
 
 	private final JdbcTemplate jdbc;
+	private final JdbcTemplate cursor;
+	private final TransactionTemplate reading;
 	private final UserStore users;
 	private final ApiTokens tokens;
 	private final NetworkService networks;
@@ -65,8 +81,12 @@ class DataDownload {
 	private final NetworkMembers members;
 
 	DataDownload(JdbcTemplate jdbc, UserStore users, ApiTokens tokens, NetworkService networks, ShareLinks links,
-			NetworkMembers members) {
+			NetworkMembers members, PlatformTransactionManager transactions) {
 		this.jdbc = jdbc;
+		this.cursor = new JdbcTemplate(jdbc.getDataSource());
+		this.cursor.setFetchSize(100);
+		this.reading = new TransactionTemplate(transactions);
+		this.reading.setReadOnly(true);
 		this.users = users;
 		this.tokens = tokens;
 		this.networks = networks;
@@ -84,24 +104,74 @@ class DataDownload {
 	}
 
 	/**
-	 * The ZIP of one account.
+	 * Writes the ZIP of one account to {@code out} as it is made: the server holds at most one network and one edit of it,
+	 * and no file of it either, which on Cloud Run would be memory too. A failure leaves the ZIP without its end, so that
+	 * it can't be taken for a whole one.
 	 *
 	 * @param user an account that exists and is not deleted
+	 * @param out  left open
+	 * @throws IOException if {@code out} can't be written to, also because it takes longer than {@link #LONGEST}
 	 */
-	byte[] zip(UUID user) {
-		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
-			JSONObject data = account(user);
-			data.put("networks", owned(user, zip));
-			data.put("deletedNetworks", deleted(user));
-			data.put("sharedWithMe", joined(user));
-			data.put("signedInSessions", sessions(user));
-			data.put("yourEdits", edits(user));
-			entry(zip, "data.json", data.toString(2).getBytes(StandardCharsets.UTF_8));
-		} catch (IOException e) {
-			throw new UncheckedIOException(e); // it is all in memory
+	void write(UUID user, OutputStream out) throws IOException {
+		Guarded guarded = new Guarded(out, System.nanoTime() + LONGEST.toNanos());
+		try (ZipOutputStream zip = new ZipOutputStream(guarded, StandardCharsets.UTF_8)) {
+			try {
+				JSONObject data = account(user);
+				data.put("networks", owned(user, zip));
+				data.put("deletedNetworks", deleted(user));
+				data.put("sharedWithMe", joined(user));
+				data.put("signedInSessions", sessions(user));
+				data.put("yourEdits", EDITS);
+				entry(zip, "data.json", data.toString(2).getBytes(StandardCharsets.UTF_8));
+				edits(user, zip);
+				zip.finish();
+				out.flush();
+			} catch (IOException | RuntimeException e) {
+				guarded.dead = true; // closing the ZIP must not write its end
+				throw e;
+			}
 		}
-		return bytes.toByteArray();
+	}
+
+	/** Passes to the response what the ZIP writes, until the download fails or has taken too long; never closes it. */
+	private static final class Guarded extends FilterOutputStream {
+
+		private final long deadline;
+		private boolean dead;
+
+		Guarded(OutputStream out, long deadline) {
+			super(out);
+			this.deadline = deadline;
+		}
+
+		@Override
+		public void write(int b) throws IOException {
+			write(new byte[] { (byte) b }, 0, 1);
+		}
+
+		@Override
+		public void write(byte[] b, int off, int len) throws IOException {
+			if (dead) {
+				return;
+			}
+			// one download is made at a time, so a reader who takes very long must not keep the others out
+			if (System.nanoTime() > deadline) {
+				throw new IOException("the download took too long");
+			}
+			out.write(b, off, len);
+		}
+
+		@Override
+		public void flush() throws IOException {
+			if (!dead) {
+				out.flush();
+			}
+		}
+
+		@Override
+		public void close() {
+			// the response is the container's to close
+		}
 	}
 
 	private JSONObject account(UUID user) {
@@ -140,24 +210,51 @@ class DataDownload {
 	}
 
 	/**
-	 * The account's own edits, network by network, also in networks that are somebody else's. What others did there is their
-	 * data: the file does not say who else edits, or how much.
+	 * Writes {@value #EDITS}: the account's own edits, network by network, also in networks that are somebody else's. What
+	 * others did there is their data: the file does not say who else edits, or how much. The rows are read a few at a time,
+	 * and an edit with large arguments, such as an imported file, is read alone.
 	 */
-	private JSONArray edits(UUID user) {
-		JSONArray list = new JSONArray();
-		Map<String, JSONArray> byNetwork = new HashMap<>();
-		jdbc.query("SELECT network_id, action, args, created_at FROM op WHERE author = ? ORDER BY network_id, version", rs -> {
-			String network = rs.getString("network_id");
-			JSONArray edits = byNetwork.computeIfAbsent(network, id -> {
-				JSONArray made = new JSONArray();
-				list.put(new JSONObject().put("networkId", id).put("edits", made));
-				return made;
-			});
-			String args = rs.getString("args");
-			edits.put(new JSONObject().put("time", text(rs.getTimestamp("created_at").toInstant()))
-					.put("action", rs.getString("action")).putOpt("args", args == null ? null : new JSONTokener(args).nextValue()));
-		}, Ownership.authorOf(user));
-		return list;
+	private void edits(UUID user, ZipOutputStream zip) throws IOException {
+		zip.putNextEntry(new ZipEntry(EDITS));
+		Writer out = new OutputStreamWriter(zip, StandardCharsets.UTF_8);
+		String[] network = new String[1];
+		out.write('[');
+		// PostgreSQL hands over rows a few at a time only inside a transaction
+		reading.executeWithoutResult(status -> cursor.query("SELECT network_id, version, action, created_at,"
+				+ " octet_length(args) > " + LARGE + " AS large, CASE WHEN octet_length(args) <= " + LARGE + " THEN args END AS args"
+				+ " FROM op WHERE author = ? ORDER BY network_id, version", rs -> {
+					String id = rs.getString("network_id");
+					String args = rs.getBoolean("large")
+							? jdbc.queryForObject("SELECT args FROM op WHERE network_id = ? AND version = ?", String.class, id,
+									rs.getLong("version"))
+							: rs.getString("args");
+					JSONObject edit = new JSONObject().put("time", text(rs.getTimestamp("created_at").toInstant()))
+							.put("action", rs.getString("action"));
+					try {
+						if (!id.equals(network[0])) {
+							out.write(network[0] == null ? "" : "]},");
+							out.write("{\"networkId\":" + JSONObject.quote(id) + ",\"edits\":[");
+							network[0] = id;
+						} else {
+							out.write(',');
+						}
+						if (args == null) {
+							out.write(edit.toString());
+						} else {
+							// the stored text is JSON already: parsing it would double what a large one takes
+							String head = edit.toString();
+							out.write(head, 0, head.length() - 1);
+							out.write(",\"args\":");
+							out.write(args);
+							out.write('}');
+						}
+					} catch (IOException e) {
+						throw new UncheckedIOException(e);
+					}
+				}, Ownership.authorOf(user)));
+		out.write(network[0] == null ? "]" : "]}]");
+		out.flush();
+		zip.closeEntry();
 	}
 
 	private JSONArray owned(UUID user, ZipOutputStream zip) throws IOException {
