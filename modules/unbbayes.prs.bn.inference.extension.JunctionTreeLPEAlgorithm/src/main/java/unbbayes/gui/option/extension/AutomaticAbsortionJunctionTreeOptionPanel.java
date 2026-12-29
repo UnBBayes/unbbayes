@@ -48,10 +48,10 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 			/** Backup mediator and disable it temporary, so that we disallow algorithm to access GUI*/
 			public void onBeforeRun(IInferenceAlgorithm algorithm) {}
 			public void onBeforeReset(IInferenceAlgorithm algorithm) {}
-			/** nodes with hard evidences will be deleted; one with "not this state" stays, and its table takes the finding in */
+			/** nodes with hard evidences will be deleted; one with "not this state" stays */
 			public void onBeforePropagate(IInferenceAlgorithm algorithm) {
-				// before anything is absorbed: if the new probabilities don't fit, this throws and the network is as before (#4309)
-				delegator.fitNewProbabilities();
+				// before anything is absorbed: if this throws, the network is as before (#4309, #4306)
+				delegator.prepareAbsorption();
 				if (algorithm instanceof IAssetNetAlgorithm) {
 					IAssetNetAlgorithm assetNetAlgorithm = (IAssetNetAlgorithm) algorithm;
 					Map<INode, List<Float>> evidences = new HashMap<INode, List<Float>>();	// this map will store the evidences
@@ -82,14 +82,9 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 			/** Restore mediator, so that we re-enable GUI access from algorithm */
 			public void onAfterRun(IInferenceAlgorithm algorithm) {}
 			public void onAfterReset(IInferenceAlgorithm algorithm) {}
-			/** Update CPTs regarding current clique potentials */
+			/** the network gets arcs and tables that hold the evidence, so it gives the same numbers when it is compiled again (#4306) */
 			public void onAfterPropagate(IInferenceAlgorithm algorithm) {
-				if (algorithm instanceof AssetAwareInferenceAlgorithm) {
-					IInferenceAlgorithm probabilityDelegator = ((AssetAwareInferenceAlgorithm)algorithm).getProbabilityPropagationDelegator();
-					if (probabilityDelegator instanceof JunctionTreeAlgorithm) {
-						((JunctionTreeAlgorithm)probabilityDelegator).updateCPTBasedOnCliques();
-					}
-				}
+				delegator.writeAbsorbedTables();
 			}
 		});
 		// add listener which will delete all virtual nodes

@@ -31,7 +31,7 @@ class ReleaseCheckStepsTest(unittest.TestCase):
 
     def test_the_checks_job_checks_the_pull_request(self):
         block = step(jobs(self.CHECKS)["checks"], "release-checks")
-        self.assertIn('release_checks.py pull-request --target "$TARGET" --repo "$GITHUB_REPOSITORY" $PR_BASE || status=1', block)
+        self.assertIn('release_checks.py pull-request --target "$TARGET" --repo "$GITHUB_REPOSITORY" $PR_BASE $STEPS_BASE || status=1', block)
         self.assertIn(TARGET, block)
         self.assertIn("PR_BASE: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}", block)
 
