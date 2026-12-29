@@ -86,9 +86,9 @@ public class CiDraftGatingTest {
 						+ "&& github.event_name != 'merge_group' && needs.compat.outputs.release_reuse == '' runs-on:"));
 				continue;
 			}
-			if (name.equals("modules-own-core")) {
+			if (name.equals("modules-released-core")) {
 				// only for the schedule event (#3046): the whole condition, so nothing can be added to it unseen
-				assertTrue("modules-own-core runs at night only", job[1].startsWith("\n    if: github.event_name == 'schedule'\n"));
+				assertTrue("modules-released-core runs at night only", job[1].startsWith("\n    if: github.event_name == 'schedule'\n"));
 				continue;
 			}
 			if (name.equals("save-core")) {
