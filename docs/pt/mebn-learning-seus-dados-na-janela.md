@@ -211,7 +211,7 @@ tabela com um lugar para cada um. A [parte 7](#7-quando-importa-a-maioria-das-li
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/light/07-review-not-tried.png#only-light)
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/dark/07-review-not-tried.png#only-dark)
 
-**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes.
+**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes. A [parte 8](#8-leve-as-suas-linhas-para-o-editor-mebn) mostra como levar as suas linhas junto.
 
 ??? tip "Remover um arco que não faz sentido"
     O teste não sabe dizer se um arco faz sentido. Só você sabe. *humid → hour* recebeu um ✓, porque a noite e a manhã têm umidades diferentes. Mas não é
@@ -287,6 +287,28 @@ As suas próprias tabelas raramente vêm com uma regra conhecida. Então compare
     - **Ele precisa do plug-in MEBN 1.25.0 ou mais novo.** A versão 1.24.0 abre o arquivo, mas uma pergunta termina com *'if' or '[' expected, but found 'l'*. Nesse caso, atualize o plug-in. Se você der o arquivo a outra pessoa, avise também: *Revisar* diz isso ao lado de **Salvar como…**, e o `report.md` também.
     - **Você pode acrescentar casas a uma cidade, até um limite.** Com 3 cores, o aprendiz usa o valor mais comum para até 11 casas numa cidade. Com algumas a mais, o UnBBayes talvez ainda responda, e certo. Com muitas
       a mais, ele diz logo que a tabela teria células demais (*would have … cells*), e não dá resposta.
+
+## 8. Leve as suas linhas para o editor MEBN
+
+*Novidade da versão 0.5.0. Para a maioria das tabelas, o editor precisa do plug-in MEBN 1.26.0 ou mais novo.*
+
+O modelo sozinho não conhece nenhuma das suas linhas. **Salvar como…** pode gravá-las num segundo arquivo, e então você pode perguntar sobre elas no editor MEBN. Continuamos com as cidades da parte 7.
+
+1. Em **Revisar**, clique em **Salvar como…** e marque **Salvar também os dados**. Embaixo aparece o que o arquivo recebe: 907 linhas, 747 de `house` e 160 de `town`. Salve como `towns.ubf`. As linhas ficam em `towns.plm`, ao lado dele.
+2. No UnBBayes, abra `towns.ubf`. Na barra do editor, clique em **Carregar Base de Conhecimento** e escolha `towns.plm`.
+3. Clique em **Evidências** e selecione `town__style`. A lista embaixo tem o estilo de cada cidade. Selecione `town__style(t12 (town))=blue` e clique em **Remover evidência selecionada**. O seu arquivo fica como está.
+4. Clique em **Executar Query**. Selecione `town__style`, clique no botão que segue adiante, escolha `t12` e comece a pergunta.
+
+O editor diz *blue, 99,81%*, o mesmo que **Perguntar** na parte 7. Ele também mostra de onde vem a resposta: as sete casas da cidade, a cor mais comum delas e o clima.
+
+**Por que o passo 3?** O arquivo diz que `t12` é `blue`. Então, sem esse passo, o editor responde *blue, 100%*: para ele, o que foi informado é certo. **Perguntar** deixa o valor de fora sozinho.
+
+!!! warning "São as suas linhas"
+    `towns.plm` é um arquivo de texto com as chaves, as ligações e os valores aprendidos de todas as suas linhas. Olhe o arquivo antes de compartilhá-lo. As primeiras linhas dele dizem, em inglês, o que ele tem, e começam com `;`.
+
+??? note "Os voos são linhas demais"
+    Com os voos deste tutorial, não dá para marcar a opção: são 13.862 linhas, e o editor MEBN fica lento com mais de umas 10.000. Uma única pergunta pode levar minutos. **Perguntar** funciona também com tabelas maiores, porque usa só as linhas que importam.
+    Para gravar o arquivo mesmo assim, use o comando [`save-data`](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/save-data.md) com `--all-rows`.
 
 ## O que levar daqui
 

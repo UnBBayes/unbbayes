@@ -209,7 +209,7 @@ table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows wha
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/light/07-review-not-tried.png#only-light)
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/dark/07-review-not-tried.png#only-dark)
 
-**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor.
+**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor. [Part 8](#8-take-your-rows-to-the-mebn-editor) shows how to take your rows along.
 
 ??? tip "Remove an arc that makes no sense"
     The test can't tell you whether an arc makes sense. Only you can. *humid → hour* got a ✓, because evenings and mornings differ in humidity. But the
@@ -285,6 +285,28 @@ Your own tables rarely come with a known rule. So compare on **Quality**, and ex
     - **It needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with *'if' or '[' expected, but found 'l'*. Update the plug-in then. If you give the file to somebody else, tell them, too: *Review* says it beside **Save as…**, and so does `report.md`.
     - **You can add houses to a town, up to a limit.** With 3 paints, the learner uses the most common value for up to 11 houses in a town. With a few more, UnBBayes may still answer, and rightly. With many
       more, it says at once that the table *would have* too many *cells*, and gives no answer.
+
+## 8. Take your rows to the MEBN editor
+
+*New in version 0.5.0. The editor needs the MEBN plug-in 1.26.0 or later for most tables.*
+
+The model alone knows none of your rows. **Save as…** can write them into a second file, and then you can ask about them in the MEBN editor. We go on with the towns of part 7.
+
+1. On **Review**, click **Save as…** and tick **Also save the data**. Below the tick you see what the file gets: 907 rows, 747 of `house` and 160 of `town`. Save as `towns.ubf`. The rows are then in `towns.plm`, beside it.
+2. In UnBBayes, open `towns.ubf`. In the editor's toolbar, click **Load Knowledge Base** and choose `towns.plm`.
+3. Click **Show findings editing pane** and select `town__style`. The list below has the style of every town. Select `town__style(t12 (town))=blue`, and click **Remove selected finding**. Your file stays as it is.
+4. Click **Execute Query**. Select `town__style`, click the button that goes on, choose `t12`, and start the question.
+
+The editor says *blue, 99.81%*, the same as **Ask** in part 7. It also shows where the answer comes from: the seven houses of the town, their most common paint, and the climate.
+
+**Why step 3?** The file says that `t12` is blue, so without that step the editor answers *blue, 100%*. It takes what it is told as certain. **Ask** leaves the value out by itself.
+
+!!! warning "These are your rows"
+    `towns.plm` is a text file with the keys, the links and the learned values of all your rows. Look through it before you share it. Its first lines say what it has, and `;` marks them as notes.
+
+??? note "The flights are too many"
+    With the flights of this tutorial, the tick is off: they have 13,862 rows, and the MEBN editor gets slow with more than about 10,000. A single question can then take minutes. **Ask** works with larger tables too, because it takes only the rows that matter.
+    To write the file all the same, use the command [`save-data`](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/save-data.md) with `--all-rows`.
 
 ## What to take with you
 
