@@ -1,7 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Font;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -25,7 +24,7 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.StateLink;
 
-/** <b>States › Edit…</b> in the inspector (#2878): what kind of values a resident node has, and its states. */
+/** <b>Values</b> in the inspector (#2878, #4151): what kind of values a resident node has, and its states or its limits. */
 class StatesPage extends PartPanel {
 
 	private static final long serialVersionUID = 1L;
@@ -41,6 +40,7 @@ class StatesPage extends PartPanel {
 	private final Choice<CategoricalStateEntity> others;
 	private final JPanel newState = line();
 	private final NameField field;
+	private final NumberForm number;
 	/** The state that is open, to show <i>Globally exclusive</i>. */
 	private transient Entity opened;
 	/** The user wants the entities of a type, and hasn't said which one yet. */
@@ -68,6 +68,8 @@ class StatesPage extends PartPanel {
 				one -> one == null ? words.get("valuesType") : one.getName());
 		type.onChoice(this::chooseType);
 		add(4, type);
+		number = new NumberForm(node, words, edits.getNumbers(), host);
+		add(0, number);
 
 		existing = Look.link("chooseExisting", words.get("chooseExisting"));
 		others = new Choice<CategoricalStateEntity>("existingState", words.get("chooseExisting"),
@@ -100,25 +102,15 @@ class StatesPage extends PartPanel {
 
 	@Override
 	String getTitleKey() {
-		return "states";
+		return "values";
 	}
 
 	@Override
 	final void refresh() {
-		boolean number = NodeEdits.isNumber(node);
-		kinds.values().forEach(button -> button.setVisible(!number));
-		statesTitle.setVisible(!number);
-		if (number) { // it has no states, and this editor can't give it another type yet
-			for (Component one : new Component[] {type, existing, others, newState}) {
-				one.setVisible(false);
-			}
-			list.removeAll();
-			addTo(list, 0, note("statesNumber", NodeEdits.numberOf(node, words)));
-			addTo(list, 4, note("numberLine", words.get("numberLine")));
-			list.revalidate();
-			list.repaint();
-			return;
-		}
+		boolean isNumber = NodeEdits.isNumber(node);
+		statesTitle.setVisible(!isNumber);
+		number.setVisible(isNumber && !choosingType);
+		number.refresh();
 		Values kind = NodeEdits.valuesOf(node);
 		if (kind == Values.ENTITIES && NodeEdits.entityTypeOf(node) != null) {
 			choosingType = false;
@@ -136,12 +128,12 @@ class StatesPage extends PartPanel {
 		newState.setVisible(own);
 		list.removeAll();
 		if (choosingType) { // the states below aren't the entities of a type
-			addTo(list, 0, note("valuesTypeLine", words.get("valuesTypeLine")));
+			addTo(list, 0, note("valuesTypeLine", words.get(isNumber ? "valuesTypeNumber" : "valuesTypeLine")));
 		}
 		for (StateLink state : node.getPossibleValueLinkList()) {
 			addTo(list, list.getComponentCount() == 0 ? 0 : 5, state(state, own));
 		}
-		if (node.getPossibleValueLinkList().isEmpty()) {
+		if (node.getPossibleValueLinkList().isEmpty() && !isNumber) {
 			addTo(list, 0, note("statesNone", words.get("noStates")));
 		}
 		list.revalidate();
@@ -214,9 +206,21 @@ class StatesPage extends PartPanel {
 	}
 
 	private boolean change(Values kind, ObjectEntity chosen) {
+		if (kind == Values.NUMBER) {
+			return host.editNode(node, words.get("stepValues", node.getName()), edits.getNumbers().questionBeforeNumber(node),
+					() -> edits.setValues(node, kind, null), words.get("numberNow", node.getName()));
+		}
+		if (NodeEdits.isNumber(node)) {
+			return host.editNode(node, words.get("stepValues", node.getName()), edits.getNumbers().questionBeforeStates(node),
+					() -> edits.setValues(node, kind, chosen), nowHas(kind, chosen));
+		}
 		return host.edit(edits.questionBeforeChanging(node), words.get("change"), () -> edits.setValues(node, kind, chosen),
-				kind == Values.ENTITIES ? words.get("valuesNowEntities", node.getName(), chosen.getName())
-						: words.get(kind == Values.LIST ? "valuesNowList" : "valuesNowTrueFalse", node.getName()));
+				nowHas(kind, chosen));
+	}
+
+	private String nowHas(Values kind, ObjectEntity chosen) {
+		return kind == Values.ENTITIES ? words.get("valuesNowEntities", node.getName(), chosen.getName())
+				: words.get(kind == Values.LIST ? "valuesNowList" : "valuesNowTrueFalse", node.getName());
 	}
 
 	private void addExisting() {
