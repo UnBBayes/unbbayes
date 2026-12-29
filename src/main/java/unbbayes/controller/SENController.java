@@ -1710,6 +1710,7 @@ public class SENController {
 			Debug.println(getClass(), "The network was not put back", fault); // the error of the compile is reported below
 		}
 		forgetCopiedEvidence(); // the network can change before it is compiled again
+		copyNotice = null; // the user can pick another algorithm, or other settings, before that
 		if (e instanceof TablesRefusedException) {
 			TablesRefusedException refused = (TablesRefusedException) e;
 			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {

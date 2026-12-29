@@ -10,6 +10,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.controller.SENController;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -93,6 +94,27 @@ public class OpenCopySettingsTest {
 	public void anotherAlgorithm() throws Throwable {
 		String status = statusOfCopy(new NotToBeMade(5), true);
 		assertTrue(status, status.startsWith("This copy uses " + new JunctionTreeAlgorithm().getName() + ", not Sampler. "));
+	}
+
+	/** The user can pick another algorithm after that, and the text would be about one that the copy doesn't use. */
+	@Test
+	public void nothingIsSaidAfterAFailedCompilation() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			NetworkWindow original = window();
+			original.getController().setInferenceAlgorithm(new WithSettings());
+			assertTrue(original.getController().compileNetwork());
+			original.changeToPNCompilationPane();
+			NetworkWindow copy = window();
+			SENController there = copy.getController().getSENController();
+			original.getController().getSENController().copyEvidenceTo(there);
+			there.setErrorReporter((title, message) -> { });
+			there.compilationFailed(new Exception("as if the first compilation failed"));
+			copy.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm());
+			assertTrue(copy.getController().compileNetwork());
+			copy.changeToPNCompilationPane();
+			String status = copy.getStatus().getText();
+			assertFalse(status, status.contains("This copy"));
+		});
 	}
 
 	@Test
