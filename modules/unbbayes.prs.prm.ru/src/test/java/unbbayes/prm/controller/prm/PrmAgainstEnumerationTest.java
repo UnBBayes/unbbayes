@@ -2,6 +2,7 @@ package unbbayes.prm.controller.prm;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.io.IOException;
@@ -31,6 +32,7 @@ import unbbayes.prm.model.AggregateFunctionName;
 import unbbayes.prm.model.Attribute;
 import unbbayes.prm.model.ParentRel;
 import unbbayes.prm.util.PathFinderAlgorithm;
+import unbbayes.prm.view.resources.Texts;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -139,6 +141,86 @@ public class PrmAgainstEnumerationTest {
 		for (int i = 0; i < states.length; i++) {
 			assertEquals(states[i], shares[i], pedro.getMarginalAt(i), 1e-4f);
 		}
+	}
+
+	/** Several rows are parents through one dependency (a mother's children): their columns are averaged (#4648). */
+	@Test
+	public void theMeanOfThreeAndFourParentsIsTheirAverage() throws Exception {
+		for (int parents = 3; parents <= 4; parents++) {
+			// every other row in turn is the child that isn't known
+			for (int unknown = 0; unknown < parents; unknown++) {
+				open(null);
+				List<String> ids = new ArrayList<String>(rows().keySet());
+				String mother = ids.get(0);
+				List<String> children = ids.subList(1, parents + 1);
+				makeChildren(mother, children, children.get(unknown));
+				Map<String, String[]> rows = rows();
+				float[] conditional = conditional(1);
+				int n = states.length;
+				// the sum over every state of the unknown child of its share times the average of the parents' columns
+				double[] expected = new double[n];
+				for (int guess = 0; guess < n; guess++) {
+					for (String child : children) {
+						int state = rows.get(child)[2] == null ? guess : Arrays.asList(states).indexOf(rows.get(child)[2]);
+						for (int i = 0; i < n; i++) {
+							expected[i] += noParent(0)[guess] * conditional[i + n * state] / parents;
+						}
+					}
+				}
+				ProbabilisticNetwork net = compile(childrenModel(AggregateFunctionName.mean, conditional), mother);
+				ProbabilisticNode node = (ProbabilisticNode) net.getNode("PERSON " + mother + " BLOODTYPE");
+				assertEquals(parents, node.getParentNodes().size());
+				for (int i = 0; i < n; i++) {
+					assertEquals(parents + " parents, " + states[i], expected[i], node.getMarginalAt(i), 1e-4f);
+				}
+			}
+		}
+	}
+
+	/** The rows have no order, so there is no difference of several of them. */
+	@Test
+	public void subtractIsRefusedForMoreThanOneParent() throws Exception {
+		for (int parents = 2; parents <= 3; parents++) {
+			open(null);
+			List<String> ids = new ArrayList<String>(rows().keySet());
+			makeChildren(ids.get(0), ids.subList(1, parents + 1), null);
+			try {
+				compile(childrenModel(AggregateFunctionName.subtract, conditional(1)), ids.get(0));
+				fail("subtract of " + parents + " parents");
+			} catch (Exception e) {
+				assertEquals(Texts.get("subtractManyParents"), e.getMessage());
+			}
+		}
+	}
+
+	/** Makes {@code children} the only relatives in the database, and erases the mother's type and the unknown one. */
+	private void makeChildren(String mother, List<String> children, String unknown) throws Exception {
+		try (Connection connection = DriverManager.getConnection(url); Statement statement = connection.createStatement()) {
+			statement.executeUpdate("UPDATE PERSON SET MOTHER = NULL, FATHER = NULL");
+			// every type stays in the database, so that the tables keep their size
+			int person = 0;
+			for (String id : rows().keySet()) {
+				statement.executeUpdate("UPDATE PERSON SET BLOODTYPE = '" + states[person++ % states.length] + "' WHERE ID = " + id);
+			}
+			for (String child : children) {
+				statement.executeUpdate("UPDATE PERSON SET MOTHER = " + mother + " WHERE ID = " + child);
+			}
+			statement.executeUpdate("UPDATE PERSON SET BLOODTYPE = NULL WHERE ID = " + mother);
+			if (unknown != null) {
+				statement.executeUpdate("UPDATE PERSON SET BLOODTYPE = NULL WHERE ID = " + unknown);
+			}
+		}
+	}
+
+	/** The person's type depends on those of their children. */
+	private PrmController childrenModel(AggregateFunctionName function, float[] conditional) {
+		PrmController prm = model(1, noParent(0), conditional);
+		ParentRel rel = prm.parentsOf(bloodType())[0];
+		String id = rel.getIdRelationsShip();
+		rel.setPath(pathNamed("PERSON.BLOODTYPE PERSON.MOTHER PERSON.ID PERSON.BLOODTYPE"));
+		rel.setAggregateFunction(function);
+		assertEquals(id, rel.getIdRelationsShip());
+		return prm;
 	}
 
 	private void askEveryone(int dependencies) throws Exception {
@@ -301,7 +383,10 @@ public class PrmAgainstEnumerationTest {
 	}
 
 	private Attribute[] path(String key) {
-		String wanted = "PERSON.BLOODTYPE PERSON.ID PERSON." + key + " PERSON.BLOODTYPE";
+		return pathNamed("PERSON.BLOODTYPE PERSON.ID PERSON." + key + " PERSON.BLOODTYPE");
+	}
+
+	private Attribute[] pathNamed(String wanted) {
 		for (Attribute[] path : new PathFinderAlgorithm().getPossiblePaths(db.getRelSchema(), bloodType(), bloodType())) {
 			if (wanted.equals(PathFinderAlgorithm.pathToString(path).trim())) {
 				return path;
