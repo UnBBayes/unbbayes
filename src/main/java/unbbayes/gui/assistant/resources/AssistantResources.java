@@ -121,6 +121,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "evidenceNotLine", "{0} is not \"{1}\"" },
 			{ "evidenceRangeLine", "{0}: {1}" },
 			{ "evidenceUncertainLine", "{0}: uncertain evidence" },
+			{ "evidenceNotAndUncertainLine", "{0} is not \"{1}\", and uncertain evidence" },
 			{ "clearedLine", "Cleared {0}" },
 			{ "noEvidence", "No evidence: the bars show the priors" },
 			{ "clearEvidence", "Clear" },

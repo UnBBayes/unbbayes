@@ -1860,7 +1860,9 @@ public class AssistantPanel extends JPanel {
 		try {
 			finding = Finding.parse(node, given);
 		} catch (ActionException e) {
-			return text("evidenceUncertainLine", node); // the forms that only the window has (#4361)
+			// the forms that only the window has (#4361)
+			String not = given instanceof JSONObject ? ((JSONObject) given).optString("not", null) : null;
+			return not != null ? text("evidenceNotAndUncertainLine", node, not) : text("evidenceUncertainLine", node);
 		}
 		if (finding.getKind() == Finding.Kind.NOT_STATE) {
 			return text("evidenceNotLine", node, finding.getState());

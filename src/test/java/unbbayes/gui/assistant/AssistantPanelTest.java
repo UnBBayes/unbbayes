@@ -1795,6 +1795,34 @@ public class AssistantPanelTest {
 		assertTrue(html, card >= 0 && answer > card);
 	}
 
+	/** "Not this state" and uncertain evidence on the same node are both on the card (#4361). */
+	@Test
+	public void shownCardSaysNotAndUncertainEvidence() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final unbbayes.prs.bn.ProbabilisticNetwork net = (unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO()
+				.load(new File(getClass().getResource("/ChestClinic2.net").toURI()));
+		final unbbayes.gui.NetworkWindow[] window = new unbbayes.gui.NetworkWindow[1];
+		SwingUtilities.invokeAndWait(() -> window[0] = new unbbayes.gui.NetworkWindow(net));
+		EditorWorkspace workspace = new EditorWorkspace(window[0], registry);
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		SwingUtilities.invokeAndWait(() -> {
+			unbbayes.prs.bn.TreeVariable smoker = (unbbayes.prs.bn.TreeVariable) net.getNode("Smoker");
+			smoker.addLikeliHood(new float[] { .9f, .5f, .1f });
+			window[0].getController().propagate();
+			smoker.addFinding(0, true);
+			window[0].getController().propagate();
+		});
+		final AssistantPanel.Target target = AssistantWindow.target(workspace);
+		final AssistantPanel[] panel = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> panel[0] = new AssistantPanel(() -> target, settings, model, Locale.ENGLISH));
+		model.calls(null, "show_in_window", "{'evidence': {'Dyspnoea': 'no'}}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel[0].sendForTest("Show me."));
+		settle(panel[0]);
+		String html = panel[0].getConversationHtml().replace("&quot;", "\"");
+		assertTrue(html, html.contains("Smoker is not \"" + net.getNode("Smoker").getStateAt(0) + "\", and uncertain evidence"));
+	}
+
 	/**
 	 * #930: the answer comes after the cards its turn posted, even when another SwingWorker's
 	 * completion is pending. A SwingWorker's {@code done()} is delivered through Swing's shared,
