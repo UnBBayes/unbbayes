@@ -397,6 +397,7 @@ public class GuiResources extends ListResourceBundle {
         {"galleryErrChecksum","The file at the source is not the one UnBBayes expects, so nothing was opened. The source may have changed it."},
         {"galleryErrCopyDown","The download did not answer. Try again later."},
         {"galleryErrCopyChecksum","The downloaded file is not the one UnBBayes expects, so nothing was opened. Try again later."},
+        {"galleryErrGone","This model is no longer offered."},
         {"galleryErrTooLarge","The file is larger than the limit, so nothing was opened."},
         {"galleryErrBadAddress","Only https addresses can be opened."},
         {"galleryErrUnreadable","The file could not be read as a network."},

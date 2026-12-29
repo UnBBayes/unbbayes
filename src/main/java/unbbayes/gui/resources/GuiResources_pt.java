@@ -396,6 +396,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"galleryErrChecksum","O arquivo na fonte não é o que o UnBBayes espera, então nada foi aberto. A fonte pode tê-lo alterado."},
         {"galleryErrCopyDown","O download não respondeu. Tente mais tarde."},
         {"galleryErrCopyChecksum","O arquivo baixado não é o que o UnBBayes espera, então nada foi aberto. Tente mais tarde."},
+        {"galleryErrGone","Este modelo não é mais oferecido."},
         {"galleryErrTooLarge","O arquivo é maior que o limite, então nada foi aberto."},
         {"galleryErrBadAddress","Só endereços https podem ser abertos."},
         {"galleryErrUnreadable","Não foi possível ler o arquivo como uma rede."},

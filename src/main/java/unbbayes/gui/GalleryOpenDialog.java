@@ -369,6 +369,7 @@ public class GalleryOpenDialog extends JDialog {
 			switch (((GalleryException) e).getKind()) {
 			case OFFLINE: return resource.getString("galleryErrOffline");
 			case SOURCE_DOWN: return resource.getString(copy ? "galleryErrCopyDown" : "galleryErrSourceDown");
+			case GONE: return resource.getString("galleryErrGone");
 			case CHECKSUM_MISMATCH: return resource.getString(copy ? "galleryErrCopyChecksum" : "galleryErrChecksum");
 			case TOO_LARGE: return resource.getString("galleryErrTooLarge");
 			case BAD_ADDRESS: return resource.getString("galleryErrBadAddress");

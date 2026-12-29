@@ -244,7 +244,7 @@ class CommittedModels(unittest.TestCase):
     """The files in examples/gallery/bnma/ are complete, unchanged since the import, and the ones that were allowed."""
 
     def test_the_folder_has_the_allowed_models_and_nothing_else(self):
-        want = {"README.md", "gallery.yaml"}
+        want = {"README.md", "gallery.yaml", "published.json"}
         for model_id in catalogue.MODELS:
             want |= {model_id + ".net", model_id + ".net.provenance.json"}
         self.assertEqual(want, set(os.listdir(MODELS)))

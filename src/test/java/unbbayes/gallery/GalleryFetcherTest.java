@@ -141,6 +141,22 @@ public class GalleryFetcherTest {
 		}
 	}
 
+	/** #4141: when we take out one of our own copies, every version says so; a model at its source may only be down. */
+	@Test
+	public void aCopyThatWeTookOutIsReportedAsGone() throws Exception {
+		String address = "http://127.0.0.1:" + server.getAddress().getPort() + "/gone.net.gz";
+		String json = "{\"version\":1,\"models\":[{\"id\":\"m\",\"title\":\"M\",\"url\":\"" + address + "\",\"sha256\":\"" + "a".repeat(64)
+				+ "\",\"nodes\":1,\"arcs\":0,\"changes\":\"Converted.\"}]}";
+		GalleryEntry copy = GalleryCatalogue.parse(new java.io.StringReader(json)).find("m");
+		try {
+			fetcher().fetch(copy, new File(folder.getRoot(), "t.net"), null);
+			fail();
+		} catch (GalleryException e) {
+			assertEquals(Kind.GONE, e.getKind());
+		}
+		assertEquals(0, folder.getRoot().list().length);
+	}
+
 	@Test
 	public void unreachableSourceIsReportedAsDown() throws Exception {
 		int port = server.getAddress().getPort();

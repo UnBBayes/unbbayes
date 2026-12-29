@@ -181,7 +181,7 @@ public class GalleryOpenDialogTest {
 				continue;
 			}
 			copies++;
-			assertTrue(e.getUrl(), e.getUrl().matches("https://raw\\.githubusercontent\\.com/UnBBayes/unbbayes/[0-9a-f]{40}/examples/gallery/bnma/"
+			assertTrue(e.getUrl(), e.getUrl().matches("https://raw\\.githubusercontent\\.com/UnBBayes/unbbayes/main/examples/gallery/bnma/"
 					+ e.getId() + "\\.net"));
 			assertEquals(e.getSha256(), GalleryFetcher.sha256(java.nio.file.Files.readAllBytes(
 					java.nio.file.Paths.get("examples/gallery/bnma", e.getId() + ".net"))));
@@ -213,6 +213,8 @@ public class GalleryOpenDialogTest {
 			IOException e = new unbbayes.gallery.GalleryException(kind, "x");
 			String ours = d[0].messageFor(e, c.find("koalas"));
 			String theirs = d[0].messageFor(e, c.find("alarm"));
+			assertTrue(d[0].messageFor(new unbbayes.gallery.GalleryException(unbbayes.gallery.GalleryException.Kind.GONE, "x"),
+					c.find("koalas")).matches("This model is no longer offered\\.|Este modelo não é mais oferecido\\."));
 			assertFalse(ours, ours.contains("source") || ours.contains("fonte"));
 			assertTrue(theirs, theirs.contains("source") || theirs.contains("fonte"));
 		}
@@ -259,7 +261,7 @@ public class GalleryOpenDialogTest {
 			ResourceBundle b = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", l);
 			for (String key : new String[] { "galleryOpenItem", "galleryTitle", "gallerySearch", "galleryAModel", "galleryAUrl",
 					"galleryUrlWarning", "galleryDownloadNote", "galleryOpen", "galleryCancel", "galleryTryAgain", "galleryErrOffline",
-					"galleryErrSourceDown", "galleryErrChecksum", "galleryErrCopyDown", "galleryErrCopyChecksum", "galleryErrTooLarge", "galleryErrBadAddress", "galleryErrUnreadable",
+					"galleryErrSourceDown", "galleryErrChecksum", "galleryErrCopyDown", "galleryErrCopyChecksum", "galleryErrGone", "galleryErrTooLarge", "galleryErrBadAddress", "galleryErrUnreadable",
 					"galleryErrOther", "galleryDownloading", "galleryOpened", "galleryOneDecision", "galleryDecisions",
 					"galleryOriginalTitle", "galleryConverted", "galleryChanges", "galleryNoModel" }) {
 				assertNotNull(l + " " + key, b.getString(key));
