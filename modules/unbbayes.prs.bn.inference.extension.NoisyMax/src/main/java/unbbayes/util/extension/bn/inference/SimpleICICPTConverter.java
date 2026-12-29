@@ -657,6 +657,8 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		// create leak nodes
 		// leakNodes and originalParents shall correspond by indexes
 		List<INode> leakNodes = new ArrayList<>(originalParents.size());
+		// noted before the nodes are made, so that undo() removes them also when this method fails halfway (#54)
+		getLeakBackup().put(mainNode, leakNodes);
 		for (INode parent : originalParents) {
 			// decide a position to insert node
 			Double x = null;
@@ -704,9 +706,6 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 			leakNodes.add(leak);
 		}
 
-		// keep backup of leak nodes, so that we can delete them later
-		getLeakBackup().put(mainNode, leakNodes);
-
 		// backup original CPT, because we'll change it
 		getTableBackups().put(mainNode, (PotentialTable) table.clone());
 
@@ -720,6 +719,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 
 		// Create divorcing/partition nodes. We need numParents-2 divorcing nodes
 		List<INode> divorcingNodes = new ArrayList<>(leakNodes.size() - 2);
+		getDivorcingNodesBackup().put(mainNode, divorcingNodes); // noted before the nodes are made, as the leak nodes
 		for (int leakIndex = 0; leakIndex < leakNodes.size(); leakIndex++) {
 			// extract the current leak node to be connected
 			Node leak = (Node) leakNodes.get(leakIndex);
@@ -775,9 +775,6 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 			}
 
 		}
-
-		// backup divorcing nodes, because we may need to delete them later
-		getDivorcingNodesBackup().put(mainNode, divorcingNodes);
 
 		// distribution of main node will become deterministic
 		fillModelTable(mainNode);

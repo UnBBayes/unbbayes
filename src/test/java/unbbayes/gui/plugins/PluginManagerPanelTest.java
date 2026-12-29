@@ -291,7 +291,7 @@ public class PluginManagerPanelTest {
 		open(Locale.ENGLISH, false, null);
 		List<String> stops = Arrays.stream(((Container) find("pluginList")).getComponents()).filter(each -> each instanceof PluginTile)
 				.filter(Component::isFocusable).map(Component::getName).collect(Collectors.toList());
-		assertEquals("cards have their buttons", Arrays.asList("row.unbbayes.learning"), stops);
+		assertEquals("a card opens its page, and its button does something else", Arrays.asList("card.unbbayes.metaphor", "card.River.flow", "row.unbbayes.learning"), stops);
 		assertTrue(find("button.unbbayes.metaphor").isFocusable());
 		assertTrue(find("button.unbbayes.learning").isFocusable());
 		assertFalse(find("button.unbbayes.prs.mebn").isFocusable());
@@ -313,7 +313,7 @@ public class PluginManagerPanelTest {
 		open(Locale.ENGLISH, true, null);
 		assertEquals("UnBBayes can't reach the internet. The plug-ins you have keep working. [Try again]", box());
 		assertEquals("Learning 2.0.0 Learns a network from a table of data.", text("row.unbbayes.learning"));
-		assertTrue("nobody knows whether there is a newer one", text("card.unbbayes.metaphor").endsWith("because it was made for UnBBayes 4."));
+		assertTrue("nobody knows whether there is a newer one", text("card.unbbayes.metaphor").endsWith("because it was made for UnBBayes 4. [Details]"));
 		assertFalse(texts(panel).contains("up to date"));
 	}
 
@@ -358,8 +358,10 @@ public class PluginManagerPanelTest {
 	@Test
 	public void changesThatCantBeReadBlockEverything() throws Exception {
 		open(Locale.ENGLISH, false, Blocked.UNREADABLE);
-		assertEquals("The changes that waited can't be read. A plug-in may be missing.", box());
-		assertEquals(5, off(box()).size());
+		String why = "The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted. "
+				+ "A plug-in may be missing until then.";
+		assertEquals(why + " [Put them aside and restart]", box());
+		assertEquals(5, off(why).size());
 	}
 
 	@Test

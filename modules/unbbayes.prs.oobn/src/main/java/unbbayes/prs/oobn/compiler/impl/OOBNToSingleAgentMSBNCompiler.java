@@ -3,11 +3,17 @@
  */
 package unbbayes.prs.oobn.compiler.impl;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import unbbayes.gui.oobn.node.OOBNNodeGraphicalWrapper;
 import unbbayes.prs.Edge;
@@ -24,7 +30,9 @@ import unbbayes.prs.oobn.IObjectOrientedBayesianNetwork;
 import unbbayes.prs.oobn.compiler.IDisconnectedNetworkToMultipleSubnetworkConverter;
 import unbbayes.prs.oobn.compiler.IOOBNCompiler;
 import unbbayes.prs.oobn.impl.DefaultOOBNNode;
+import unbbayes.prs.oobn.resources.Resources;
 import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 
 /**
  * @author Shou Matsumoto
@@ -34,6 +42,12 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 
 	
 	private IDisconnectedNetworkToMultipleSubnetworkConverter multipleSubNetworkConverter = null;
+	/** The instance that each network was made from, as x.y for y inside x; the name of the class for the main one. */
+	private final Map<Network, String> instanceOfNetwork = new IdentityHashMap<Network, String>();
+	/** The names of the instances around the one that is visited now, from the outside, and its own. */
+	private final List<String> path = new ArrayList<String>();
+	/** Which node has its table under each name of the MSBN, for the message. */
+	private final Map<String, String> owners = new HashMap<String, String>();
 	
 	/**
 	 * Default constructor. It is made protected in order to make it easier to extend
@@ -83,7 +97,24 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 	public Network compile(IObjectOrientedBayesianNetwork oobn,
 			IOOBNClass mainClass) {
 				
-		AbstractMSBN msbn = new SingleAgentMSBN(mainClass.getClassName());	// MSBN to be returned
+		// what each section comes from, for messages: SubNetwork has no equals of its own, so these are the objects themselves
+		final Map<SubNetwork, String> instanceOfSection = new IdentityHashMap<SubNetwork, String>();
+		instanceOfNetwork.clear();
+		path.clear();
+		owners.clear();
+		AbstractMSBN msbn = new SingleAgentMSBN(mainClass.getClassName()) {	// MSBN to be returned
+			/** The user of an OOBN made instances, not sections (#4407). */
+			@Override
+			protected String getCircleMessage(Node node, SubNetwork one, SubNetwork other, List<SubNetwork> without) {
+				Set<String> between = new LinkedHashSet<String>();
+				for (SubNetwork each : without) {
+					between.add(instanceOfSection.get(each));
+				}
+				return MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+						.getString("instancesInCircle"), node.getName(), instanceOfSection.get(one), instanceOfSection.get(other),
+						String.join(", ", between));
+			}
+		};
 					
 		// create an instance of mainClass
 		IOOBNNode mainInstance = DefaultOOBNNode.newInstance();
@@ -96,17 +127,23 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 		
 		try {
 			// add each class to MSBN (treating only those referenced by mainClass/mainInstance)
+			// if a network is disconnected, it becomes several sections, each of them connected
+			Map<Network, Collection<SubNetwork>> sectionsOf = new LinkedHashMap<Network, Collection<SubNetwork>>();
+			Set<String> connected = new HashSet<String>();	// the nodes of all sections
 			for (Network newNetwork : generatedNetworks) {
-				// if network is disconnected, create multiple sub-networks in order to make them connected
-				for (SubNetwork subnetwork : this.getMultipleSubNetworkConverter().generateSubnetworks(newNetwork)) {
-					msbn.addNetwork(subnetwork);
-					/*
-					 * Actually, considering only those fragments with more than 1 node
-					 * (I.E. having at least 1 edge) makes the final MSBN more legible, 
-					 * without changing the final joint probability distribution. 
-					 * generateSubnetworks() does that.
-					 */
-				}			
+				Collection<SubNetwork> sections = this.getMultipleSubNetworkConverter().generateSubnetworks(newNetwork);
+				sectionsOf.put(newNetwork, sections);
+				for (SubNetwork section : sections) {
+					connected.addAll(getNames(section));
+				}
+			}
+			for (Network newNetwork : generatedNetworks) {
+				Collection<SubNetwork> sections = new ArrayList<SubNetwork>(sectionsOf.get(newNetwork));
+				sections.addAll(getSharedSingleNodes(newNetwork, sections, connected));
+				for (SubNetwork section : sections) {
+					msbn.addNetwork(section);
+					instanceOfSection.put(section, instanceOfNetwork.get(newNetwork));
+				}
 			}
 		} catch (Exception e) {
 			String message  = "Could not convert " + oobn.getTitle() 
@@ -121,6 +158,77 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 		return msbn;
 	}
 	
+	/**
+	 * An MSBN knows a node only by its name. The node m in the instance x is x_m there, and the class can have a node x_m of its own: they
+	 * would count as one node (#4422). An input that is connected isn't an owner, because it is the same node as its parent on purpose.
+	 * @param name	the name in the MSBN
+	 * @param node	says which node it is
+	 */
+	private void refuseSameName(String name, String node) {
+		String other = owners.put(name, node);
+		if (other != null) {
+			throw new IllegalArgumentException(MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+					.getString("sameFullName"), name, other, node));
+		}
+	}
+
+	/** @return the node and where it is, such as "m" (x.y: Part) */
+	private static String describe(String node, String instance, IOOBNClass type) {
+		String className = type.getClassName();
+		return "\"" + node + "\" (" + (instance.equals(className) ? "" : instance + ": ") + className + ")";
+	}
+
+	private static Set<String> getNames(Network network) {
+		Set<String> ret = new HashSet<String>();
+		for (Node node : network.getNodes()) {
+			ret.add(node.getName());
+		}
+		return ret;
+	}
+
+	/**
+	 * The converter leaves out a node without any arc. That changes nothing if no other section has it. Otherwise it gets a section of its
+	 * own here, so that its table exists exactly once: without it, an output counted as uniform (#4408), and the table of a node that is
+	 * the input of several instances was copied to each of them (#4409).
+	 * @param network	an instance
+	 * @param sections	the sections that the converter made of it
+	 * @param connected	the names of all nodes in the sections of all instances
+	 */
+	private static Collection<SubNetwork> getSharedSingleNodes(Network network, Collection<SubNetwork> sections, Set<String> connected) {
+		Collection<SubNetwork> ret = new ArrayList<SubNetwork>();
+		Set<String> own = new HashSet<String>();
+		for (SubNetwork section : sections) {
+			own.addAll(getNames(section));
+		}
+		for (Node node : network.getNodes()) {
+			// a uniform table says nothing. A node has one if another instance has its table
+			if (!own.contains(node.getName()) && connected.contains(node.getName())
+					&& !isUniform(((ProbabilisticNode) node).getProbabilityFunction())) {
+				int count = sections.size() + ret.size();
+				SubNetwork single = new SubNetwork(count == 0 ? network.getName() : network.getName() + "_" + count);
+				single.addNode(node);
+				ret.add(single);
+			}
+		}
+		return ret;
+	}
+
+	private static boolean isUniform(PotentialTable table) {
+		for (int i = 1; i < table.tableSize(); i++) {
+			if (table.getValue(i) != table.getValue(0)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static void setUniform(ProbabilisticNode node) {
+		PotentialTable cpt = node.getProbabilityFunction();
+		for (int i = 0; i < cpt.tableSize(); i++) {
+			cpt.setValue(i, 1f / node.getStatesSize());
+		}
+	}
+
 	/**
 	 * This method visits in-depth the instances called by thisInstance and generates subnetworks from them, recursively.
 	 * The initial call must set at least thisInstances' name and original class; also set prefix as "" and 
@@ -159,6 +267,9 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 				newNetwork = new SubNetwork("Main");
 			}
 		}
+		
+		String instanceName = path.isEmpty() ? thisInstance.getName() : String.join(".", path);
+		instanceOfNetwork.put(newNetwork, instanceName);
 		
 		// start filling nodes using the class' nodes
 		for (IOOBNNode node : thisInstance.getParentClass().getAllNodes()) {
@@ -199,38 +310,15 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 					// should  be equivalent to set them as equal nodes (only at MSBN)
 					probabilisticNode.setName(parentClone.getName());
 					
-					// if parent clone is actually going to be alive within another subnetwork  after all,
-					// we must set the input node's CPT as uniform
-					try {
-						if ( this.getMultipleSubNetworkConverter().isIgnorableNode( parentClone ) ) {
-							// since the parent is not persistent and will vanish, this node must store its CPT.
-							// Let's copy it
-							PotentialTable parentCpt = parentClone.getProbabilityFunction();
-							PotentialTable cpt = probabilisticNode.getProbabilityFunction();
-							for (int i = 0; i < cpt.tableSize(); i++) {
-								cpt.setValue(i, parentCpt.getValue(i));	
-							}
-						} else {
-							// by setting the CPT as uniform, the UnBBayes MSBN implementation behaves as the node has no potential at all
-							// and thus, it behaves like it's using the CPT from a node defined in another subnetwork (another network section)
-							// which in our case is in the upper instance node. This is what we want.
-							float linearValue = 1f / probabilisticNode.getStatesSize();
-							PotentialTable cpt = probabilisticNode.getProbabilityFunction();
-							for (int i = 0; i < cpt.tableSize(); i++) {
-								cpt.setValue(i, linearValue);	
-							}
-						}
-					} catch (Exception e) {
-						Debug.println(this.getClass(), "Could not determine if " + parentClone.getName() 
-								+ " is not going to become persistent.", e);
-					}
-					
+					// The table is in the instance above. By setting it as uniform here, the MSBN behaves as if this node had none.
+					setUniform(probabilisticNode);
 					
 				} else {
 					// no parent was found for the upper instance of this input node. 
 					// This means that the input node must behave as it is an private node
 					// simply add prefix to its name.
 					probabilisticNode.setName(prefix + probabilisticNode.getName());
+					refuseSameName(probabilisticNode.getName(), describe(node.getName(), instanceName, thisInstance.getParentClass()));
 				}				
 				
 				// since it may be a parent of an instance input node, let's register it
@@ -248,6 +336,11 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 				// this is either output or private node
 				// simply add prefix to its name
 				probabilisticNode.setName(prefix + probabilisticNode.getName());
+				if (node.getType() == IOOBNNode.TYPE_INSTANCE_OUTPUT) {
+					setUniform(probabilisticNode);	// its table is in the instance
+				} else {
+					refuseSameName(probabilisticNode.getName(), describe(node.getName(), instanceName, thisInstance.getParentClass()));
+				}
 				
 				// since it may be a parent of an instance input node, let's register it
 				for (IOOBNNode child : node.getOOBNChildren()) {
@@ -309,8 +402,14 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 			PotentialTable cpt = null;
 			if (cloneNode instanceof ProbabilisticNode) {
 				cpt = ((ProbabilisticNode)cloneNode).getProbabilityFunction();
-				// re-map the node itself before re-mapping parents
-				cpt.setVariableAt(0, cloneNode);	// we assume the node itself was the 1st variable
+				// Each variable is still a node of the class. They are found by their names in the class, which are unique there. Don't
+				// look for them with indexOfVariable(Node): an instance's output is equal to a node with its short name (#4410).
+				for (int i = 0; i < cpt.variableCount(); i++) {
+					ProbabilisticNode clone = originalNameToCloneMap.get(cpt.getVariableAt(i).getName());
+					if (clone != null) {
+						cpt.setVariableAt(i, clone);
+					}
+				}
 			}
 			
 			// fill parents and children using the clones previously mapped by originalToCloneMap
@@ -318,11 +417,6 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 				Node nodeToAdd = originalNameToCloneMap.get(parent.getName());
 				if (nodeToAdd != null) {
 					cloneNode.getParents().add(nodeToAdd);
-					
-					// CPT is still pointing to original nodes, we want to remap them too
-					if (cpt != null) {						
-						cpt.setVariableAt(cpt.indexOfVariable(parent), nodeToAdd);
-					}
 				}
 			}
 			
@@ -352,9 +446,11 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 		
 		// do recursively (and add them to the list of generated network)
 		for (IOOBNNode instance : usedInstances) {
+			path.add(instance.getName());
 			ret.addAll(this.generateNetworksRecursively( instance
 						  							   , prefix + instance.getName() + "_"
 						  							   , newInputInstanceToParentCloneMap ) );
+			path.remove(path.size() - 1);
 		}
 		
 		

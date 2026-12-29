@@ -194,23 +194,23 @@ public final class CoreMockups {
 				big("puzzle", t("Other kinds of model…", "Outros tipos de modelo…"), t("From your plug-ins, such as MEBN", "Dos seus plug-ins, como MEBN"), false), DesignKit.gap(28), DesignKit.section(t("Recent", "Recentes")), DesignKit.gap(8),
 				recent("asia.net", t("Today", "Hoje")), recent("oil-wildcatter.net", t("Today", "Hoje")), recent("alarm.net", t("Yesterday", "Ontem")), recent("car_buyer.net", "Dec 18", "18 dez"), DesignKit.gap(28), DesignKit.section(t("Learn", "Aprender")), DesignKit.gap(8),
 				DesignKit.link(t("Your first network, in 10 minutes", "Sua primeira rede, em 10 minutos")), DesignKit.gap(6), DesignKit.link(t("What's new in this version", "O que há de novo nesta versão")));
-		JPanel grid = DesignKit.panel(new GridLayout(2, 3, 14, 14));
+		JPanel grid = DesignKit.panel(new GridLayout(1, 3, 14, 0)), below = DesignKit.panel(new GridLayout(1, 3, 14, 0));
 		grid.add(example("asia.net", t("Chest clinic", "Clínica torácica"), t("Is it cancer, tuberculosis or bronchitis?", "É câncer, tuberculose ou bronquite?")));
 		grid.add(example("oil-wildcatter.net", t("Oil wildcatter", "Prospecção de petróleo"), t("Pay for a test before drilling?", "Pagar por um teste antes de perfurar?")));
 		grid.add(example("car_buyer.net", t("Car buyer", "Compra de carro"), t("Which tests are worth their price?", "Quais testes valem o preço?")));
-		grid.add(example("alarm.net", "Alarm", t("Watching over a patient in surgery", "Acompanhar um paciente em cirurgia")));
-		grid.add(example("mildew3.net", t("Mildew", "Míldio"), t("When to treat a field of wheat", "Quando tratar um campo de trigo")));
-		grid.add(example("Pathfinder.net", "Pathfinder", t("A large network for a diagnosis", "Uma rede grande para um diagnóstico")));
+		below.add(example("alarm.net", "Alarm", t("What is wrong with a patient under anaesthesia?", "O que há de errado com um paciente anestesiado?")));
+		below.add(example("mildew3.net", t("Mildew", "Míldio"), t("Is it worth treating the crop against mildew?", "Vale a pena tratar a lavoura contra o míldio?")));
+		below.add(example("Pathfinder.net", "Pathfinder", t("Which lymph-node disease explains the findings? A large network.", "Qual doença dos linfonodos explica os achados? Uma rede grande.")));
 		JPanel right = DesignKit.panel(new BorderLayout(0, 12));
 		right.add(DesignKit.row(0, DesignKit.section(t("Try an example", "Experimente um exemplo")), DesignKit.push(), DesignKit.link(t("All examples…", "Todos os exemplos…"))), BorderLayout.NORTH);
-		right.add(grid);
+		right.add(DesignKit.column(grid, DesignKit.gap(14), below));
 		GridBagConstraints c = new GridBagConstraints();
 		c.anchor = GridBagConstraints.NORTH;
 		c.weighty = 1;
 		c.insets = new Insets(36, 0, 0, 44);
 		page.add(DesignKit.fixed(left, 300), c);
 		c.insets = new Insets(36, 0, 0, 0);
-		page.add(DesignKit.pref(right, 780, 540), c);
+		page.add(DesignKit.fixed(right, 780), c);
 		return page;
 	}
 
@@ -231,8 +231,8 @@ public final class CoreMockups {
 		Mini m = new Mini(new File(nets, file));
 		JPanel x = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 9);
 		x.setLayout(new BorderLayout(0, 8));
-		x.add(m);
-		x.add(DesignKit.column(DesignKit.row(0, DesignKit.strong(name), DesignKit.push(), DesignKit.caption(m.at.size() + t(" nodes", " nós"))), DesignKit.gap(3), DesignKit.caption(question)), BorderLayout.SOUTH);
+		x.add(DesignKit.pref(m, 226, 185), BorderLayout.NORTH);
+		x.add(DesignKit.column(DesignKit.row(0, DesignKit.strong(name), DesignKit.push(), DesignKit.caption(m.at.size() + t(" nodes", " nós"))), DesignKit.gap(3), DesignKit.wrapped(question, 172, DesignKit.CAPTION, DesignKit.p.mutedText())));
 		return DesignKit.pad(x, 10, 12, 11, 12);
 	}
 

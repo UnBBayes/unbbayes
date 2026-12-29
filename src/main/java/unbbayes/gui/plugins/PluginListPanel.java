@@ -95,6 +95,8 @@ final class PluginListPanel extends JPanel implements Scrollable {
 	/** above each other; each has the sections of the left and of the right column */
 	private transient List<List<List<Section>>> shownRows = Collections.emptyList();
 	private boolean isEmpty;
+	/** what stays in its place when something comes above it */
+	private transient java.util.function.Supplier<PluginTile> anchors = this::getAnchor;
 	/** the one row that the Tab key reaches */
 	private transient PluginTile current;
 
@@ -158,7 +160,7 @@ final class PluginListPanel extends JPanel implements Scrollable {
 
 	/** Shows what is so now. */
 	void update() {
-		PluginTile anchor = getAnchor();
+		PluginTile anchor = anchors.get();
 		int before = anchor == null ? 0 : anchor.getY();
 		List<Component> next = new ArrayList<Component>();
 		List<PluginEntry> all = new ArrayList<PluginEntry>(shelf.getEntries());
@@ -177,7 +179,9 @@ final class PluginListPanel extends JPanel implements Scrollable {
 		} else if (view == View.INSTALLED) {
 			shownCards = all.stream().filter(PluginEntry::isInstalled).filter(each -> each.getProblem() != null)
 					.sorted((a, b) -> Boolean.compare(a.isByHand(), b.isByHand())).map(each -> getTile(cards, each)).collect(Collectors.toList());
-			Predicate<PluginEntry> inUse = each -> each.isInstalled() && each.getProblem() == null;
+			// one that was just removed stays once, to say so
+			Predicate<PluginEntry> inUse = each -> each.isInstalled() && each.getProblem() == null
+					|| !each.isInstalled() && shelf.getLastChange(each) != null && shelf.getLastChange(each).isRemoved();
 			show(sections(all, inUse, false, Theme.LEARN, Theme.MODELS), sections(all, inUse, true, Theme.CALCULATE, Theme.TOOLS));
 			// before the list is there, a plug-in in the program's folder may still be missing here
 			isEmpty = shownRows.isEmpty() && shownCards.isEmpty() && shelf.getConnection() != Connection.CHECKING;
@@ -218,6 +222,11 @@ final class PluginListPanel extends JPanel implements Scrollable {
 		}
 	}
 
+	/** For tests, which have no pointer: what stays in its place. */
+	void setAnchor(java.util.function.Supplier<PluginTile> anchors) {
+		this.anchors = anchors;
+	}
+
 	/** @return the row or card under the pointer, or else the one with the focus; null if there is none */
 	private PluginTile getAnchor() {
 		Point pointer = isShowing() ? getMousePosition(true) : null;
@@ -234,7 +243,7 @@ final class PluginListPanel extends JPanel implements Scrollable {
 	}
 
 	private static boolean isAllExperimental(List<PluginEntry> all) {
-		return all.stream().filter(each -> !each.isInstalled()).noneMatch(each -> each.getPage().isSupported());
+		return all.stream().filter(each -> !each.isInstalled() && each.getPage() != null).noneMatch(each -> each.getPage().isSupported());
 	}
 
 	/** @return the box on top; under More plug-ins, what is said about experimental ones comes after everything else */
@@ -244,7 +253,8 @@ final class PluginListPanel extends JPanel implements Scrollable {
 		if (view == View.INSTALLED || notice != null && !isAboutUpdates) {
 			return notice;
 		}
-		List<PluginEntry> more = all.stream().filter(each -> !each.isInstalled()).collect(Collectors.toList());
+		// one that was removed and was never published has no page
+		List<PluginEntry> more = all.stream().filter(each -> !each.isInstalled() && each.getPage() != null).collect(Collectors.toList());
 		if (more.stream().allMatch(each -> each.getPage().isSupported())) {
 			return null;
 		}
@@ -382,6 +392,63 @@ final class PluginListPanel extends JPanel implements Scrollable {
 	/** Fired when the part with the focus went away, such as the box on top. */
 	static final String FOCUS_LOST = "pluginFocusLost";
 
+	/** Where somebody was before a page was opened. */
+	static final class Place {
+
+		private final PluginEntry entry;
+		/** what comes below it under the same heading */
+		private final List<PluginEntry> next = new ArrayList<PluginEntry>();
+		private FlowText heading;
+
+		private Place(PluginEntry entry) {
+			this.entry = entry;
+		}
+	}
+
+	/** @return the place of this one, to come back to */
+	Place getPlace(PluginEntry entry) {
+		Place place = new Place(entry);
+		if (shownCards.stream().anyMatch(each -> each.getEntry() == entry)) {
+			place.heading = attention;
+			shownCards.stream().map(PluginTile::getEntry).dropWhile(each -> each != entry).skip(1).forEach(place.next::add);
+		}
+		shownRows.stream().flatMap(List::stream).flatMap(List::stream).filter(each -> each.tiles.stream().anyMatch(tile -> tile.getEntry() == entry)).forEach(each -> {
+			place.heading = each.heading;
+			each.tiles.stream().map(PluginTile::getEntry).dropWhile(one -> one != entry).skip(1).forEach(place.next::add);
+		});
+		return place;
+	}
+
+	/**
+	 * Gives the focus back to the row that was left, or else to the next one that stood below it, or else to its heading.
+	 * @return false if nothing of that is shown any more
+	 */
+	boolean goBackTo(Place place) {
+		List<PluginEntry> wanted = new ArrayList<PluginEntry>(place.next);
+		wanted.add(0, place.entry);
+		for (PluginEntry each : wanted) {
+			for (Map<PluginEntry, PluginTile> tiles : Arrays.asList(cards, rows)) {
+				PluginTile tile = tiles.get(each);
+				if (tile != null && tile.getParent() == this) {
+					if (tiles == rows) {
+						select(tile);
+					} else {
+						tile.requestFocusInWindow();
+					}
+					scrollRectToVisible(tile.getBounds());
+					return true;
+				}
+			}
+		}
+		if (place.heading == null || place.heading.getParent() != this) {
+			return false;
+		}
+		place.heading.setFocusable(true);
+		scrollRectToVisible(place.heading.getBounds());
+		place.heading.requestFocusInWindow();
+		return true;
+	}
+
 	private List<PluginTile> getRows() {
 		return Arrays.stream(getComponents()).filter(each -> rows.containsValue(each)).map(each -> (PluginTile) each).collect(Collectors.toList());
 	}
@@ -397,7 +464,7 @@ final class PluginListPanel extends JPanel implements Scrollable {
 			each.getButton().setFocusable(each == current);
 		}
 		for (PluginTile each : shownCards) {
-			each.setFocusable(!each.canPress()); // otherwise its button is the stop
+			each.setFocusable(true); // it opens the page, and its button does something else
 			each.getButton().setFocusable(true);
 		}
 	}

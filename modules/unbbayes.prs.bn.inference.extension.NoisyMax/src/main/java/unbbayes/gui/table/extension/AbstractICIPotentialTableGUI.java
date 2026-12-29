@@ -1,7 +1,8 @@
 package unbbayes.gui.table.extension;
 
 import java.awt.Color;
-import java.text.NumberFormat;
+import unbbayes.gui.table.CptTableModel;
+import unbbayes.gui.table.TableNumber;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -101,11 +102,6 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		int numVariables = table.variableCount(); // Number of variables
 		Node tableOwner = (Node) table.getVariableAt(0); // node that owns the currently selected CPT
 
-		// this is used to parse the strings at the cells of jtable and convert them to
-		// probabilities.
-		NumberFormat df = NumberFormat.getInstance(Locale.getDefault());
-		df.setMaximumFractionDigits(4); // assume 4 numbers after fractional point
-
 		// the number of combinations of parent's states that we have (i.e. related to
 		// number of columns we'd have in ordinal CPT)
 		// int nCombinationStates = table.tableSize() / tableOwner.getStatesSize();
@@ -142,7 +138,8 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		 * |------------------------------|
 		 * </pre>
 		 */
-		String[][] data = new String[numRows][numColumns];
+		String[] names = new String[numRows];
+		float[][] data = new float[numRows][numColumns];
 
 		/**
 		 * Constructing the 2-line headers
@@ -155,7 +152,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		 * |-------------------------------------------------|
 		 * </pre>
 		 */
-		String[] column = new String[data[0].length];
+		String[] column = new String[numColumns];
 		if (numVariables <= 1) {
 			// If there is no parent, we cannot use noisy-max anyway
 			throw new IllegalArgumentException("Noisy-max can only be used when parents are present.");
@@ -249,8 +246,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 							+ 1; multidimensionalCoord[0]++) {
 						// Note: numRows = number of states of table owner - 1 (because last state's
 						// prob is 1-previous, so we don't need to specify)
-						data[multidimensionalCoord[0] - 1][columnIndex] = ""
-								+ df.format(table.getValue(multidimensionalCoord));
+						data[multidimensionalCoord[0] - 1][columnIndex] = table.getValue(multidimensionalCoord);
 					}
 				}
 				// set index of this variable to 0, so that in the next iteration all indexes
@@ -275,7 +271,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		for (int i = 1; i <= numRows; i++) { // numRows is already number of states - 1
 			// note: we don't need to specify the 1st state, because its probability is
 			// 1-others
-			data[i - 1][0] = tableOwner.getStateAt(i);
+			names[i - 1] = tableOwner.getStateAt(i);
 		}
 
 		/**
@@ -291,8 +287,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		 * |------------------------------------------------------|
 		 * </pre>
 		 */
-		DefaultTableModel model = new DefaultTableModel();
-		model.setDataVector(data, column);
+		DefaultTableModel model = new NumberCellsModel(names, data, column);
 		final JTable jTable = new JTable();
 
 		// This allows headers to be grouped (like merging cells of the header).
@@ -510,8 +505,10 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 
 		INode node = cpt.getVariableAt(0);
 
-		// extracted the user input
-		String valueText = jTable.getValueAt(row, column).toString().replace(',', '.');
+		// extracted the user input: the whole number if the table keeps it (#4474), else the text of the cell
+		Float kept = jTable.getModel() instanceof CptTableModel ? ((CptTableModel) jTable.getModel())
+				.numberAt(jTable.convertRowIndexToModel(row), jTable.convertColumnIndexToModel(column)) : null;
+		String valueText = kept != null ? kept.toString() : jTable.getValueAt(row, column).toString().replace(',', '.');
 
 		// use a vector of indexes for each parent,
 		// because it's going to be easier in this way
@@ -595,7 +592,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 				JOptionPane.showMessageDialog(null, getResource().getString("operationError") + "\n" + message,
 						getResource().getString("error"), JOptionPane.ERROR_MESSAGE);
 				jTable.revalidate();
-				jTable.setValueAt("" + cpt.getValue(coordinateOfCellInCPT), row, column);
+				jTable.setValueAt(TableNumber.exact(cpt.getValue(coordinateOfCellInCPT), Locale.getDefault()), row, column);
 				return;
 			} else {
 				// Note: at this point, sum is consistent, and 1-sum will be also consistent
@@ -630,7 +627,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 						getResource().getString("error"), JOptionPane.ERROR_MESSAGE);
 			}
 			jTable.revalidate();
-			jTable.setValueAt("" + cpt.getValue(coordinateOfCellInCPT), row, column);
+			jTable.setValueAt(TableNumber.exact(cpt.getValue(coordinateOfCellInCPT), Locale.getDefault()), row, column);
 
 			return;
 		}

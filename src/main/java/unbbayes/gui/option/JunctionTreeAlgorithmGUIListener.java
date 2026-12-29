@@ -4,7 +4,9 @@ import java.lang.reflect.InvocationTargetException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Locale;
+import java.util.ResourceBundle;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -12,6 +14,7 @@ import javax.swing.SwingUtilities;
 import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.LongPropagation;
+import unbbayes.controller.resources.ControllerResources;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -26,33 +29,21 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * GUI side effects of {@link JunctionTreeAlgorithm}, moved out of the algorithm
  * so that the inference library does not touch Swing (issue #40).
  * <br/>
- * When the algorithm has a mediator (i.e. it was configured from the GUI through an
- * {@link unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel}), this listener:
- * <ul>
- * <li>after {@link JunctionTreeAlgorithm#run()}: makes sure
- * {@link NetworkWindow#getNetWindowCompilation()} is in the window's content pane/card layout
- * (another algorithm plug-in may have replaced it);</li>
- * <li>after {@link JunctionTreeAlgorithm#reset()}: sets the status label to "ready";</li>
- * <li>after {@link JunctionTreeAlgorithm#propagate()}: sets the status label to the probability of evidence.</li>
- * </ul>
- * When the algorithm has no mediator (e.g. it is used as a library or by a server), it does nothing,
- * exactly like the code it replaces.
- * <br/>
- * The listener is stateless (the mediator is obtained from the algorithm at each event), so a single
- * shared instance is used. Use {@link #install(IInferenceAlgorithm)} to register it: it is inserted as the
- * <b>first</b> listener so that, as before, the GUI is updated before any other listener's
- * "after" method is called.
+ * The listener asks for the window at each event ({@link #install(IInferenceAlgorithm, Supplier)}): an option panel
+ * gives its own, and {@link unbbayes.controller.SENController} that of the network it compiles. The algorithm itself
+ * knows no window (#54), and without one (a library or a server) this does nothing. It is inserted as the
+ * <b>first</b> listener, so that the GUI is updated before any other listener's "after" method is called.
  *
  * @see JunctionTreeOptionPanel
  * @see unbbayes.controller.SENController#compileNetwork()
  */
 public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmListener {
 
-	/** The shared instance. This class has no state, so one instance is enough. */
-	private static final JunctionTreeAlgorithmGUIListener INSTANCE = new JunctionTreeAlgorithmGUIListener();
+	/** Gives the window, which may be null. */
+	private Supplier<INetworkMediator> window;
 
 	/**
-	 * Use {@link #getInstance()} or {@link #install(IInferenceAlgorithm)} instead.
+	 * Use {@link #install(IInferenceAlgorithm, Supplier)} instead.
 	 * Protected in order to allow subclasses.
 	 */
 	protected JunctionTreeAlgorithmGUIListener() {
@@ -60,25 +51,19 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	}
 
 	/**
-	 * @return the shared instance of this listener.
+	 * Registers a listener as the first one of the algorithm, if it is a {@link JunctionTreeAlgorithm} (including
+	 * subclasses) and none is registered yet; one that is there already is given this window. Other algorithms are
+	 * ignored.
+	 * @param algorithm : algorithm which will notify the listener. May be null.
+	 * @param window : gives the mediator of the window, which may be null
+	 * @return true if a listener was added
 	 */
-	public static JunctionTreeAlgorithmGUIListener getInstance() {
-		return INSTANCE;
-	}
-
-	/**
-	 * Registers {@link #getInstance()} as the first listener of the given algorithm,
-	 * if it is a {@link JunctionTreeAlgorithm} (including subclasses) and if no
-	 * instance of this class is registered yet. Calling this more than once is harmless.
-	 * Other algorithms are ignored, because only {@link JunctionTreeAlgorithm} used to have
-	 * these GUI side effects.
-	 * @param algorithm : algorithm which will notify this listener. May be null.
-	 * @return true if the listener was added; false if it was already present or the algorithm is not supported.
-	 */
-	public static boolean install(IInferenceAlgorithm algorithm) {
+	public static boolean install(IInferenceAlgorithm algorithm, Supplier<INetworkMediator> window) {
 		if (!(algorithm instanceof JunctionTreeAlgorithm)) {
 			return false;
 		}
+		JunctionTreeAlgorithmGUIListener added = new JunctionTreeAlgorithmGUIListener();
+		added.window = window;
 		JunctionTreeAlgorithm junctionTreeAlgorithm = (JunctionTreeAlgorithm) algorithm;
 		List<IInferenceAlgorithmListener> listeners = junctionTreeAlgorithm.getInferenceAlgorithmListeners();
 		if (listeners == null) {
@@ -87,16 +72,17 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 		}
 		for (IInferenceAlgorithmListener listener : listeners) {
 			if (listener instanceof JunctionTreeAlgorithmGUIListener) {
+				((JunctionTreeAlgorithmGUIListener) listener).window = window;
 				return false;	// already installed
 			}
 		}
 		// insert at the beginning: the former inline GUI code ran before any onAfter* listener
 		try {
-			listeners.add(0, getInstance());
+			listeners.add(0, added);
 		} catch (UnsupportedOperationException e) {
 			// list is not modifiable: replace it with a modifiable copy
 			List<IInferenceAlgorithmListener> copy = new ArrayList<IInferenceAlgorithmListener>(listeners);
-			copy.add(0, getInstance());
+			copy.add(0, added);
 			junctionTreeAlgorithm.setInferenceAlgorithmListeners(copy);
 		}
 		return true;
@@ -110,11 +96,17 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 		if (algorithm == null) {
 			return null;
 		}
-		INetworkMediator mediator = algorithm.getMediator();
-		if (mediator == null) {
-			return null;
-		}
-		return mediator.getScreen();
+		INetworkMediator mediator = getWindow();
+		return mediator == null ? null : mediator.getScreen();
+	}
+
+	private INetworkMediator getWindow() {
+		return window == null ? null : window.get();
+	}
+
+	/** The texts of the window. */
+	private static ResourceBundle resource() {
+		return ResourceController.newInstance().getBundle(ControllerResources.class.getName());
 	}
 
 	/** Does nothing. */
@@ -132,7 +124,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	 * (same exception {@link JunctionTreeAlgorithm#run()} used to throw).
 	 */
 	public void onAfterRun(final IInferenceAlgorithm algorithm) {
-		if (algorithm == null || algorithm.getMediator() == null) {
+		if (algorithm == null || getWindow() == null) {
 			return;	// not attached to a GUI: nothing to do
 		}
 		runOnEventDispatchThread(new Runnable() {
@@ -149,7 +141,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	 */
 	private void ensureCompilationPaneInContentPane(IInferenceAlgorithm algorithm) {
 		try {
-			NetworkWindow screen = algorithm.getMediator().getScreen();
+			NetworkWindow screen = getWindow().getScreen();
 			JPanel component = screen.getNetWindowCompilation();
 			if (component == null) {
 				throw new NullPointerException("No compilation pane for "
@@ -209,7 +201,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 			NetworkWindow screen = getScreen(algorithm);
 			if (screen != null) {
 				// if we have access to the controller, update status label
-				setStatus(screen, JunctionTreeAlgorithm.getResource().getString("statusReady"));
+				setStatus(screen, resource().getString("statusReady"));
 			}
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
@@ -267,7 +259,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 					setStatus(screen, ResourceController.newInstance().getBundle(BnResources.class.getName()).getString("onlyJustFit"));
 					return;
 				}
-				setStatus(screen, JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")
+				setStatus(screen, resource().getString("statusEvidenceProbabilistic")
 						+ percentText(fit != null ? fit.getProbabilityOfEvidence() : net.PET(),
 								fit != null ? fit.getLogProbabilityOfEvidence() : net.getJunctionTree().getLogN()));
 			}

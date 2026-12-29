@@ -3,6 +3,7 @@ package unbbayes.util.extension.install;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,8 +24,22 @@ import org.json.JSONObject;
 
 import com.sun.net.httpserver.HttpServer;
 
-/** A folder for plug-ins, for the tests of what waits for the restart. */
+/**
+ * A folder for plug-ins, for the tests of what waits for the restart.
+ * <p>
+ * It uses a {@link QuickDisk}: these tests change thousands of files, and forcing each one to the disk took much of their time (#4583).
+ * The tests of the installer and of the kept files use a real {@link Disk}.
+ */
 final class Folder {
+
+	/** Doesn't force files to the disk, which is slow. The power doesn't fail in these tests. */
+	static class QuickDisk extends Disk {
+
+		@Override
+		void flush(FileChannel file) {
+			// the power doesn't fail here
+		}
+	}
 
 	static final Version CORE = Version.parse("5.0.0");
 	static final Map<String, byte[]> SERVED = new ConcurrentHashMap<String, byte[]>();
@@ -152,15 +167,22 @@ final class Folder {
 
 	/** Gets a release ready with the real code, from a server on this computer. */
 	void prepare(PluginRelease release) throws IOException {
-		new PluginInstaller(plugins, new PluginDownload(ADDRESS, ADDRESS), new PluginUnpacker(), new Disk()).prepare(release, null);
+		new PluginInstaller(plugins, new PluginDownload(ADDRESS, ADDRESS), new PluginUnpacker(), new QuickDisk()).prepare(release, null);
 	}
 
 	List<PluginCopy> others() throws IOException {
-		return PluginCopy.readOtherFolder(program);
+		List<PluginCopy> others = new ArrayList<PluginCopy>(PluginCopy.readOtherFolder(program));
+		others.addAll(PluginCopy.readSharedFolder(getShared()));
+		return others;
+	}
+
+	/** @return the folder that UnBBayes 4 uses too. It is only there if a test makes it */
+	File getShared() {
+		return new File(program.getParentFile().getParentFile(), "shared");
 	}
 
 	WaitingChanges waiting() throws IOException {
-		return new WaitingChanges(plugins, others(), CORE);
+		return new WaitingChanges(plugins, others(), CORE, new QuickDisk());
 	}
 
 	/** Adds an update or an installation with all that it brings, ready for the restart. */
@@ -178,7 +200,7 @@ final class Folder {
 	}
 
 	PluginExchange.Result restart() throws IOException {
-		return restart(new Disk());
+		return restart(new QuickDisk());
 	}
 
 	PluginExchange.Result restart(Disk disk) throws IOException {

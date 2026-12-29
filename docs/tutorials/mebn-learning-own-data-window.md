@@ -19,16 +19,16 @@ Did **Help** bring you here from *Check the learner*? That part has a page of it
 
 ## What you need
 
-1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) or later ([Install](../get-started/install.md)). If `plugins`
-   has an older one, such as `unbbayes.prs.mebn-1.24.0`, unzip the new one there and delete the older folder.
-2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.4.0-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
-   Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
+1. **UnBBayes** 4.53.0 or later (but not 5.0), with the MEBN plug-in [1.26.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.26.0) or later ([Install](../get-started/install.md)). If `plugins`
+   has an older one, such as `unbbayes.prs.mebn-1.25.0`, unzip the new one there and delete the older folder.
+2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.5.0-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.5.0).
+   Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If it already has a folder `unbbayes.learning.mebn-…` of an older version, delete it first.
 3. **[uv](https://docs.astral.sh/uv/getting-started/installation/),** a free installer for Python programs. The learning runs in a small separate
    program, which UnBBayes installs with it.
 4. **The example's tables.** Make a folder named `flights` and save these three files in it:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/planes.csv) and
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/planes.csv) and
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/weather.csv).
    If your browser shows the text instead of saving it, use *Save page as*, and keep the name.
 
 The tables are real: flights that left New York's three airports in 2013.
@@ -56,7 +56,7 @@ Choose **Tools > MEBN Learning...**.
 ![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/dark/01-start.png#only-dark)
 
 The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
-If you have an older program, such as 0.3.1, the card says *mebn-learning can be updated*, and the button is **Update to 0.4.0**.
+If you have an older program, such as 0.3.1, the card says *mebn-learning can be updated*, and the button is **Update to 0.5.0**.
 
 **Do you only want to look around?** Click **Try example tables**. It copies a small set of tables to the folder `.unbbayes/mebn-learning-examples/vehicles` in
 your home folder, and opens them: 400 objects, with the regions they are in and the reports about them. A program made them up from the *Vehicle
@@ -128,6 +128,20 @@ At the bottom it now says *20 columns to learn, from 3 tables*. If your number d
   groups, and a category with many values keeps the five most frequent. The rest become *other*.
 - **A column of a key starts unticked.** Scroll to the first rows of `weather`. Under `origin`, the airport, it says *Part of the key. flights.origin points here.*
   A tick there would also let the flights depend on the airport. We leave it unticked here, so that your numbers match this page.
+
+### A column of numbers
+
+*New in version 0.5.0. The MEBN editor needs the MEBN plug-in 1.26.0 or later for it.*
+
+Click the row `seats`. It is a number of seats, from 2 to 400:
+
+![Columns: the seats, in three groups, and the note that the model can be given any number](../assets/tutorials/mebn-learning-own-data/light/11-number.png#only-light)
+![Columns: the seats, in three groups, and the note that the model can be given any number](../assets/tutorials/mebn-learning-own-data/dark/11-number.png#only-dark)
+
+- **Which columns become numbers:** those of kind *Number* that have no empty cell. A column with few different numbers, such as `engines`, is a *Category*. A number with empty cells, such as `year`, keeps only its groups, because no number stands for *missing*.
+- **The groups:** up to three, cut so that each has about a third of the rows: up to 140, 140 to 179 and over 179.
+- **In the saved model, such a column is a numeric node.** `planes__seats` takes the number itself, such as 149. A second node, `planes__seats_group`, holds its group, and the rest of the model reads that one. If you know only the group, enter it there.
+- **The answers are those of the groups.** 149 and 170 give the same answer, because the learner looked only at groups. So the model gives no average number of seats, and a number beyond everything in your tables counts as the first or the last group.
 
 Click **Learn**.
 
@@ -209,7 +223,7 @@ table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows wha
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/light/07-review-not-tried.png#only-light)
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/dark/07-review-not-tried.png#only-dark)
 
-**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor.
+**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor. [Part 9](#9-take-your-rows-to-the-mebn-editor) shows how to take your rows along.
 
 ??? tip "Remove an arc that makes no sense"
     The test can't tell you whether an arc makes sense. Only you can. *humid → hour* got a ✓, because evenings and mornings differ in humidity. But the
@@ -245,14 +259,21 @@ Now ask the same about flight `287351`. It was due to leave JFK at 18:00 on a da
 Both flights were in fact late. A 33.5% chance doesn't mean *on time*: it means one in three. And *Calculated exactly* is about the arithmetic, not about the model. The
 card at the top repeats what Quality said about `late`.
 
+**Type any number.** *New in version 0.5.0.* For a column of numbers, you can write a number of your own in **Value**. The model finds its group and answers for it. Here, flight `1` got a temperature of 120:
+
+![Ask: a temperature of 120, more than any the model learned from, counts as over 66.92](../assets/tutorials/mebn-learning-own-data/light/13-ask-number.png#only-light)
+![Ask: a temperature of 120, more than any the model learned from, counts as over 66.92](../assets/tutorials/mebn-learning-own-data/dark/13-ask-number.png#only-dark)
+
+The window says that 120 is more than any temperature the model learned from (10.94 to 100.04), and counts it as *over 66.92*. **Use my tables again** takes back what you changed. The answer stays at 86.1% here: the value of `temp` is in grey, so this column can't change this answer.
+
 ## 7. When most of the rows matter
 
 *New in version 0.4.0.*
 
 One plane has one maker. But one town has many houses, and then "the paint of its houses" isn't one value. The learner has two ways to look at them: whether **at least one**
 house is blue, and what the **most common** paint is. A small example shows the difference. Make a folder named `towns` and save these two files in it:
-[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/town.csv) and
-[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/house.csv). They are made up, so we know the rule: in a cold climate, a town has the style
+[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/towns/town.csv) and
+[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/towns/house.csv). They are made up, so we know the rule: in a cold climate, a town has the style
 of the paint that most of its houses have. In a hot one, it is white.
 
 1. Click **Start page**, and open the folder `towns` under **Learn from your data**. Two tables need a key. Click **Use this key** for both: `id` is right, and so is the link from `house` to `town`.
@@ -316,6 +337,34 @@ the people looks good. Look on **Quality** under *Tested on*, at the line of the
 Where the answer is *No*, the comparison can't tell you which one is better for new people. Keep `BDeu1`.
 
 The start page and **Quality** name `CELL1` when a run used it. If you remove an arc from such a run and learn again, the new run uses `CELL1` too. A model that you learned before stays as it is.
+
+## 9. Take your rows to the MEBN editor
+
+*New in version 0.5.0. The editor needs the MEBN plug-in 1.26.0 or later for most tables.*
+
+The model alone knows none of your rows. **Save as…** can write them into a second file, and then you can ask about them in the MEBN editor. We go on with the towns of part 7.
+
+**Did you try *at least one* at the end of part 7?** That model gives another answer. Go back to **Columns**, tick *Also try the most common value of linked rows* again under **Learning settings…**, and click **Learn**.
+
+1. On **Review**, click **Save as…** and tick **Also save the data**. Below the tick you see what the file gets: 907 rows, 160 of `town` and 747 of `house`. Save as `towns.ubf`. The rows are then in `towns.plm`, beside it.
+
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/light/12-save-data.png#only-light)
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/dark/12-save-data.png#only-dark)
+
+2. In UnBBayes, open `towns.ubf`. In the editor's toolbar, click **Load Knowledge Base** and choose `towns.plm`.
+3. Click **Show findings editing pane** and select `town__style`. The list below has the style of every town. Select `town__style(t12 (town))=blue`, and click **Remove selected finding**. Your file stays as it is.
+4. Click **Execute Query**. Select `town__style`, click the button that goes on, choose `t12`, and start the question.
+
+The editor says *blue, 99.81%*, the same as **Ask** in part 7. It also shows where the answer comes from: the seven houses of the town, their most common paint, and the climate.
+
+**Why step 3?** The file says that `t12` is blue, so without that step the editor answers *blue, 100%*. It takes what it is told as certain. **Ask** leaves the value out by itself.
+
+!!! warning "These are your rows"
+    `towns.plm` is a text file with the keys, the links and the learned values of all your rows. Look through it before you share it. Its first lines say what it has, and `;` marks them as notes.
+
+??? note "The flights are too many"
+    With the flights of this tutorial, the tick is off: they have 13,862 rows, and the MEBN editor gets slow with more than about 10,000. A single question can then take minutes. **Ask** works with larger tables too, because it takes only the rows that matter.
+    To write the file all the same, use the command [`save-data`](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/save-data.md) with `--all-rows`.
 
 ## What to take with you
 

@@ -418,19 +418,22 @@ def test_a_row_is_found_by_its_own_key_also_when_rows_were_left_out(tmp_path, mo
     )
 
 
-def test_a_group_of_numbers_is_named_in_words_with_its_exact_limits():
+def test_a_group_of_numbers_is_named_in_words_with_its_limits():
     tables = ask.Tables.__new__(ask.Tables)  # only the words of the columns
     tables.labels = {
         "T.Size": ["(-inf, 711.123]", "(711.123, 1076]", "(1076, +inf]", "missing"],
         "T.Year": ["(-inf, 1999]", "(1999, +inf]"],
         "T.Kind": ["(1, 2]"],  # a category can be called that
     }
-    tables.groups = {"T.Size": {"cuts": [711.12345678, 1076.0]}, "T.Year": {"cuts": [1999.0], "years": True}}
-    states, limits = tables.names("T.Size")
-    assert states == ["up to 711.123", "711.123 to 1,076", "over 1,076", "missing"]
+    tables.groups = {
+        "T.Size": {"cuts": [711.12345678, 1076.0], "limits": [711.124, 1076.0]},
+        "T.Year": {"cuts": [1999.0], "years": True},
+    }
+    states, limits = tables.names("T.Size")  # as in the report, so a new number is compared with what is shown (#4392)
+    assert states == ["up to 711.124", "711.124 to 1,076", "over 1,076", "missing"]
     assert limits == [
-        {"over": None, "up_to": 711.12345678},
-        {"over": 711.12345678, "up_to": 1076.0},
+        {"over": None, "up_to": 711.124},
+        {"over": 711.124, "up_to": 1076.0},
         {"over": 1076.0, "up_to": None},
         None,
     ]
@@ -441,7 +444,9 @@ def test_a_group_of_numbers_is_named_in_words_with_its_exact_limits():
     ]
     answer = {"node": "T.Size", "states": states, "probabilities": [0.1, 0.2, 0.3, 0.4], "key": {"id": "1"}}
     answer["rows"] = {"left_out": 0}
-    assert "711.123 to 1,076: 0.2000, over 1,076: 0.3000" in ask.line(answer)
+    assert "711.124 to 1,076: 0.2000, over 1,076: 0.3000" in ask.line(answer)
+    del tables.groups["T.Size"]["limits"]  # a folder of an older version
+    assert tables.names("T.Size")[1][0] == {"over": None, "up_to": 711.12345678}
 
 
 # --- compare ------------------------------------------------------------------------------------------------------

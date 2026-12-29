@@ -10,7 +10,11 @@ import java.awt.Graphics;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 import javax.swing.AbstractAction;
@@ -33,8 +37,11 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.plugins.PluginListPanel.View;
 import unbbayes.gui.plugins.PluginWords.Action;
 import unbbayes.gui.plugins.PluginWords.Question;
+import unbbayes.util.DocsLinks;
 import unbbayes.util.extension.install.PluginEntry;
+import unbbayes.util.extension.install.PluginEntry.State;
 import unbbayes.util.extension.install.PluginShelf;
+import unbbayes.util.extension.install.WaitingChange;
 
 /**
  * The plug-in manager without its window, so that tests can use all of it: the two views and the search on top, the list, and the foot.
@@ -52,19 +59,34 @@ final class PluginManagerPanel extends JPanel {
 
 		void close();
 
-		/** Closes UnBBayes, after the question about unsaved work, and starts it again if it can. */
-		void restart();
+		/**
+		 * Closes UnBBayes, after the question about unsaved work, and starts it again if it can.
+		 * @param before done after that question; null if there is nothing to do
+		 */
+		void restart(Step before);
 
 		/** @return whether UnBBayes can start itself again */
 		boolean canStartAgain();
 
 		void openFolder(File folder);
+
+		/** Shows a page in the browser. */
+		void browse(URI page);
+	}
+
+	/** Something with files that is done just before the restart. */
+	interface Step {
+
+		void run() throws IOException;
 	}
 
 	private final transient PluginShelf shelf;
 	private final transient PluginWords words;
 	private final transient Host host;
 	private final PluginListPanel list;
+	private final PluginPagePanel page;
+	/** back to the list; only shown on a page */
+	private final JButton back = PluginLook.link("");
 	private final JScrollPane scroll;
 	private final JTextField search = new JTextField(18);
 	private final JToggleButton installed;
@@ -75,18 +97,29 @@ final class PluginManagerPanel extends JPanel {
 	private final JButton later;
 	private final JButton last = PluginLook.button("");
 	private boolean waits;
+	/** where the user was in the list; null while the list is shown */
+	private transient PluginListPanel.Place left;
+	private java.awt.Point leftAt;
 
 	PluginManagerPanel(PluginShelf shelf, Locale language, Host host) {
 		super(new BorderLayout());
 		this.shelf = shelf;
 		this.words = new PluginWords(language);
 		this.host = host;
+		words.setCanStartAgain(host.canStartAgain());
 		setOpaque(false);
 		list = new PluginListPanel(shelf, words, this::press, () -> {
 			search.setText("");
 			search.requestFocusInWindow();
 		});
-		list.addPropertyChangeListener(PluginListPanel.FOCUS_LOST, e -> (waits ? last : search).requestFocusInWindow());
+		list.addPropertyChangeListener(PluginListPanel.FOCUS_LOST, e -> (waits && last.isEnabled() ? last : search).requestFocusInWindow());
+		page = new PluginPagePanel(shelf, words, this::press, host::openFolder);
+		back.setName("back");
+		back.setIcon(new PluginLook.Back());
+		back.setIconTextGap(PluginSizes.px(5));
+		back.putClientProperty("FlatLaf.style", back.getClientProperty("FlatLaf.style") + ";font:bold");
+		back.setVisible(false);
+		back.addActionListener(e -> goBack());
 		installed = view(View.INSTALLED, "installed");
 		more = view(View.MORE, "more");
 		ButtonGroup views = new ButtonGroup();
@@ -110,7 +143,7 @@ final class PluginManagerPanel extends JPanel {
 		last.setName("last");
 		last.addActionListener(e -> {
 			if (waits) {
-				host.restart();
+				host.restart(null);
 			} else {
 				host.close();
 			}
@@ -138,9 +171,49 @@ final class PluginManagerPanel extends JPanel {
 		show(View.INSTALLED);
 	}
 
-	/** The search clears first, then the window closes; nothing happens while something is downloaded. */
+	/** Shows the page of a plug-in in the place of the list. */
+	void open(PluginEntry entry) {
+		if (left == null) {
+			leftAt = scroll.getViewport().getViewPosition();
+			left = list.getPlace(entry);
+		}
+		page.open(entry);
+		back.setText(words.get(list.getView() == View.INSTALLED ? "installed" : "more"));
+		showList(false);
+		scroll.setViewportView(page);
+		scroll.getViewport().setViewPosition(new java.awt.Point());
+		update();
+		page.focusTitle();
+	}
+
+	/** Back to the same row, at the same place, with the same search. */
+	private void goBack() {
+		PluginListPanel.Place place = left;
+		left = null;
+		showList(true);
+		scroll.setViewportView(list);
+		update();
+		scroll.validate();
+		scroll.getViewport().setViewPosition(leftAt);
+		if (!list.goBackTo(place)) {
+			search.requestFocusInWindow();
+		}
+	}
+
+	private void showList(boolean isList) {
+		for (JComponent each : new JComponent[] { installed, more, search }) {
+			each.setVisible(isList);
+		}
+		back.setVisible(!isList);
+		back.getParent().revalidate();
+		back.getParent().repaint();
+	}
+
+	/** A page goes back to the list. There, the search clears first, then the window closes; nothing happens while something is downloaded. */
 	private void escape() {
-		if (!search.getText().isEmpty()) {
+		if (left != null) {
+			goBack();
+		} else if (!search.getText().isEmpty()) {
 			search.setText("");
 		} else if (shelf.getBatch().isEmpty()) {
 			host.close();
@@ -234,21 +307,35 @@ final class PluginManagerPanel extends JPanel {
 	/** Shows what is so now. */
 	void update() {
 		list.update();
-		String waiting = shelf.getBatch().isEmpty() ? words.waiting(shelf) : null;
+		if (left != null) {
+			page.update();
+		}
+		// then the box has the button for the restart, and says why
+		boolean hasBox = left == null && shelf.getBlocked() == PluginShelf.Blocked.UNFINISHED || shelf.getBlocked() == PluginShelf.Blocked.UNREADABLE;
+		String waiting = shelf.getBatch().isEmpty() && !hasBox ? words.waiting(shelf) : null;
 		waits = waiting != null;
 		said.clear();
 		if (waits) {
-			said.add(waiting + (host.canStartAgain() ? "" : " " + words.get("startAgain")), 13, false, CanvasPalette::text, 0);
+			boolean hasToWait = shelf.isAnotherOpen();
+			said.add(waiting + (hasToWait ? " " + words.get("closeOther") : host.canStartAgain() ? "" : " " + words.get("startAgain")), 13, false,
+					CanvasPalette::text, 0);
+			if (hasToWait && last.isFocusOwner()) {
+				later.requestFocusInWindow();
+			}
+			last.setEnabled(!hasToWait); // the next start couldn't change anything either
+			last.setToolTipText(hasToWait ? words.get("closeOther") : null);
 			last.setText(words.get(host.canStartAgain() ? "restart" : "quit"));
 			PluginLook.main(last);
 		} else {
-			said.add(words.foot(shelf), 12, false, CanvasPalette::mutedText, 0);
+			said.add(left == null ? words.foot(shelf) : words.footOfPage(shelf), 12, false, CanvasPalette::mutedText, 0);
 			last.setText(words.get("close"));
+			last.setEnabled(true);
+			last.setToolTipText(null);
 			PluginLook.plain(last);
 		}
 		later.setVisible(waits);
 		if (waits && folder.isFocusOwner()) {
-			last.requestFocusInWindow();
+			(last.isEnabled() ? last : later).requestFocusInWindow();
 		}
 		folder.setVisible(!waits); // the strip needs the room
 		last.getParent().revalidate();
@@ -260,14 +347,19 @@ final class PluginManagerPanel extends JPanel {
 		switch (action) {
 		case UPDATE:
 		case INSTALL:
+		case REPLACE:
 		case TRY_AGAIN: // something that it stops can have come since
 			Question question = words.ask(entry);
 			if (question == null || host.ask(question)) {
-				shelf.get(Collections.singletonList(entry));
+				if (action == Action.TRY_AGAIN) {
+					shelf.getAgain(Collections.singletonList(entry));
+				} else {
+					shelf.get(Collections.singletonList(entry));
+				}
 			}
 			break;
 		case UPDATE_ALL:
-			shelf.get(shelf.getUpdatable());
+			shelf.getAll();
 			break;
 		case REMOVE:
 			Question others = words.ask(shelf.getRemovedWith(entry));
@@ -285,7 +377,56 @@ final class PluginManagerPanel extends JPanel {
 			shelf.check();
 			break;
 		case TRY_ALL_AGAIN:
-			shelf.get(shelf.getFailed());
+			List<PluginEntry> again = new ArrayList<PluginEntry>(shelf.getFailed());
+			if (again.isEmpty()) { // then the box is about the last start
+				shelf.in(State.NOT_CHANGED).stream().filter(each -> each.getNotChanged() == WaitingChange.Failure.NOT_READY).forEach(again::add);
+			}
+			shelf.getAgain(again);
+			break;
+		case GIVE_UP:
+			shelf.giveUp(Collections.singletonList(entry));
+			break;
+		case GIVE_UP_ALL:
+			shelf.giveUp(shelf.in(State.NOT_CHANGED));
+			break;
+		case TELL_US:
+			host.browse(PluginReport.getAddress(PluginWords.getWrong(shelf), shelf.getUnBBayes()));
+			break;
+		case RESTART:
+			host.restart(null);
+			break;
+		case PUT_ASIDE:
+			host.restart(shelf::putAside);
+			break;
+		case RETRY:
+			shelf.retry();
+			break;
+		case DOWNLOAD_PAGE:
+			host.browse(DocsLinks.downloads(words.getLanguage()));
+			break;
+		case DETAILS:
+			open(entry);
+			break;
+		case GO_BACK:
+			shelf.remove(entry);
+			break;
+		case TUTORIAL:
+			host.browse(DocsLinks.page(entry.getPage().getTutorial(words.getLanguage())));
+			break;
+		case HOW_TO:
+			host.browse(DocsLinks.page(entry.getPage().getHowTo(words.getLanguage())));
+			break;
+		case ALL_CHANGES:
+			host.browse(shelf.getFacts(entry).getAllChanges());
+			break;
+		case SHOW_FOLDER:
+			host.openFolder(shelf.getFacts(entry).getFolder());
+			break;
+		case SHOW_KEPT:
+			host.openFolder(new File(shelf.getLastChange(entry).kept()));
+			break;
+		case OPEN_FOLDER:
+			host.openFolder(shelf.getFolder());
 			break;
 		default:
 			throw new IllegalArgumentException(String.valueOf(action));
@@ -321,6 +462,7 @@ final class PluginManagerPanel extends JPanel {
 			add(installed);
 			add(more);
 			add(search);
+			add(back);
 			add(cross);
 		}
 
@@ -345,14 +487,18 @@ final class PluginManagerPanel extends JPanel {
 			int width = Math.min(PluginSizes.px(216), right - x - PluginSizes.px(16));
 			PluginLook.placeRight(cross, right + PluginSizes.px(8), PluginSizes.px(26));
 			search.setBounds(right - width, PluginSizes.px(61) - height / 2, width, height);
+			Dimension link = back.getPreferredSize();
+			back.setBounds(left - back.getInsets().left, PluginSizes.px(61) - link.height / 2, link.width, link.height);
 		}
 
 		@Override
 		protected void paintComponent(Graphics g) {
 			CanvasPalette palette = CanvasPalette.current();
 			int gap = PluginSizes.px(3);
-			PluginLook.box(g, installed.getX() - gap, installed.getY() - gap, installed.getWidth() + more.getWidth() + 2 * gap, installed.getHeight() + 2 * gap,
-					palette.canvas(), palette.nodeBorder(), 10);
+			if (left == null) {
+				PluginLook.box(g, installed.getX() - gap, installed.getY() - gap, installed.getWidth() + more.getWidth() + 2 * gap, installed.getHeight() + 2 * gap,
+						palette.canvas(), palette.nodeBorder(), 10);
+			}
 			g.setColor(palette.divider());
 			g.fillRect(0, getHeight() - 1, getWidth(), 1);
 		}
@@ -446,13 +592,13 @@ final class PluginManagerPanel extends JPanel {
 
 		@Override
 		public Component getDefaultComponent(Container root) {
-			return search;
+			return left == null ? search : back;
 		}
 
 		/** After the foot comes the cross, although it stands on top. */
 		@Override
 		public Component getComponentAfter(Container root, Component from) {
-			if (from == search) {
+			if (from == search || from == back) {
 				Component next = super.getComponentAfter(root, cross);
 				return next == null ? cross : next;
 			}
@@ -468,7 +614,7 @@ final class PluginManagerPanel extends JPanel {
 				return last;
 			}
 			Component before = super.getComponentBefore(root, from);
-			return before == cross ? search : before == last ? cross : before;
+			return before == cross ? left == null ? search : back : before == last ? cross : before;
 		}
 	}
 }

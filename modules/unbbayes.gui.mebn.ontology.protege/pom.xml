@@ -6,7 +6,7 @@
 	<name>Protégé Based Ontology Editor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.17-SNAPSHOT</version>
+	<version>1.2.18-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -82,6 +82,9 @@
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
 		<unbbayes.core.release>4.53.0</unbbayes.core.release>
+		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
+		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
+		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
 		<!-- Felix 2.0 (embedded Protégé 4.1) needs these on Java 9+, as the core jar's manifest gives them to
 			users (Add-Opens, issue #585). Surefire passes argLine to the forked test JVM. -->
 		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
@@ -133,7 +136,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>${unbbayes.core.release}</version>
+				<version>${unbbayes.core.version}</version>
 				<scope>provided</scope>
 			</dependency>
 			
@@ -440,6 +443,8 @@
 			<id>release</id>
 			<properties>
 				<release.allowSnapshots>false</release.allowSnapshots>
+				<!-- a release is built on the released core only (see unbbayes.core.version above) -->
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 			</properties>
 			<build>
 				<plugins>

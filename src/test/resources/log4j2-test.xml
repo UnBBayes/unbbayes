@@ -13,6 +13,8 @@
     </RollingFile>
   </Appenders>
   <Loggers>
+    <!-- The plug-in loader writes some 700,000 debug lines in the tests of the plug-in folders, which made them slow (#4583). -->
+    <Logger name="org.java.plugin" level="warn"/>
     <Root level="debug">
       <AppenderRef ref="console"/>
       <AppenderRef ref="R"/>

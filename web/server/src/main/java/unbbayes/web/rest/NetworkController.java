@@ -58,6 +58,7 @@ import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.GuestCookies;
 import unbbayes.web.editing.EditRates;
+import unbbayes.web.limits.ReadRates;
 import unbbayes.web.network.GuestLimit;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
@@ -119,12 +120,17 @@ public class NetworkController {
 	/** What the document says about {@link #checkRate}. */
 	static final String TOO_FAST = "On a server with sign-in: too many calls from this account or address, "
 			+ "its open editors included (code rate_limited); see Retry-After";
+	/** What the document says about the calls that take from {@link ReadRates}. */
+	static final String TOO_MANY_READS = "Too many reads from this account or address (code rate_limited); see Retry-After";
+	/** How fast each account and address may read (#3778). */
+	private final ReadRates reads;
 
 	public NetworkController(NetworkService networks, Authorizer authorizer, GuestCookies guests,
 			ObjectProvider<NetworkMembers> members,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
-			ObjectProvider<BuildProperties> build, EditRates rates) {
+			ObjectProvider<BuildProperties> build, EditRates rates, ReadRates reads) {
 		this.rates = rates;
+		this.reads = reads;
 		this.networks = networks;
 		this.authorizer = authorizer;
 		this.guests = guests;
@@ -434,6 +440,8 @@ public class NetworkController {
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "304", description = "Not modified: If-None-Match named the current version's ETag")
+	@ApiResponse(responseCode = "429", description = TOO_MANY_READS,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> read(@PathVariable String id,
 			@Parameter(description = "An earlier version to read, for people who may edit the network; the current one when omitted")
 			@RequestParam(required = false) Long version,
@@ -448,6 +456,7 @@ public class NetworkController {
 				return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(current).cacheControl(cache).build();
 			}
 		}
+		ActionsController.checkRead(reads, networks, http);
 		NetworkView view = run(id, version, "describe_network", new JSONObject(), null);
 		return ResponseEntity.ok().eTag(networkTag(view.version())).cacheControl(cache).body(view);
 	}
@@ -508,6 +517,8 @@ public class NetworkController {
 	@ApiResponse(responseCode = "200", description = "The file, as an attachment")
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = TOO_MANY_READS,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<byte[]> export(@PathVariable String id,
 			@Parameter(description = "net, net.gz, xml or dne",
 					schema = @Schema(allowableValues = { "net", "net.gz", "xml", "dne" }))
@@ -518,6 +529,7 @@ public class NetworkController {
 			throw ApiException.of(ActionException.UNSUPPORTED_FORMAT, "cannot export as " + format,
 					"Use format=" + String.join(", ", NetworkFiles.EXPORT_FORMATS) + ".");
 		}
+		ActionsController.checkRead(reads, networks, http);
 		NetworkView export = view(id, await(call(() -> networks.exportNetwork(id, lower))));
 		String fileName = (String) export.data().get("fileName");
 		byte[] content = Base64.getDecoder().decode((String) export.data().get("content"));

@@ -163,9 +163,12 @@ class FlowText extends JComponent implements PluginLook.Flowing {
 		return lines(width, new ArrayList<Word>());
 	}
 
-	/** @return the size without wrapping */
+	/** @return the size without wrapping, unless another one was set */
 	@Override
 	public Dimension getPreferredSize() {
+		if (isPreferredSizeSet()) {
+			return super.getPreferredSize();
+		}
 		List<Word> words = new ArrayList<Word>();
 		int height = lines(Integer.MAX_VALUE / 2, words);
 		int width = 0;

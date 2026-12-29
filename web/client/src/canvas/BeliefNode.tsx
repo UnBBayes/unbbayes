@@ -12,7 +12,7 @@ import { onlyExplains } from '../account/ViewOnly';
 import { Icon } from '../shell/Icon';
 import { isSoft, likelihoodText } from '../evidence/softEvidence';
 import { EvidenceContext, noUtility, whatIfText } from './evidence';
-import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from './graph';
+import { mostLikely, stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from './graph';
 
 /** How nodes are drawn: full cards with beliefs, or compact pills for structure work. */
 export type NodeView = 'beliefs' | 'compact';
@@ -48,6 +48,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
     data.bars.map((b) => b.state),
     data.finding,
   );
+  const most = mostLikely(data.bars);
   const clickable = !!evidence && evidence.enabled && takesEvidence(data.type);
   // somebody who may only view reads the state and its number, and hears on a click why it does nothing (#1349)
   const readOnly = evidence?.explain && { ...onlyExplains(evidence.explain), 'aria-label': undefined, title: undefined };
@@ -59,6 +60,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
     selected ? 'selected' : '',
     data.stale ? 'stale' : '',
     observed ? 'observed' : '',
+    soft ? 'soft' : '',
     highlighted ? 'highlighted' : '',
     data.color ? 'coloured' : '',
   ]
@@ -90,10 +92,12 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
               }}
               onDoubleClick={(event) => event.stopPropagation()}
             >
+              <span aria-hidden="true">≈ </span>
               {evidence.messages.softEvidence}
             </button>
           ) : (
             <span className="belief-soft" title={likelihoodText(data.finding) ?? undefined}>
+              <span aria-hidden="true">≈ </span>
               {evidence.messages.softEvidence}
             </span>
           ))}
@@ -117,7 +121,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
                 {/* an empty track would look like 0 (#3490), and a full one like advice (#3528) */}
                 {!none && !whatIf && (
                   <span className="belief-track">
-                    <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
+                    <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%` }} />
                   </span>
                 )}
               </>
@@ -132,7 +136,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
             return (
               <li
                 key={bar.state}
-                className={`belief-bar${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}${none ? ' no-utility' : ''}${whatIf ? ' no-bar' : ''}`}
+                className={`belief-bar${most[i] ? ' most' : ''}${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}${none ? ' no-utility' : ''}${whatIf ? ' no-bar' : ''}`}
                 title={none ? none.why : whatIf ? whatIf : bar.utility !== undefined && evidence ? evidence.messages.expectedUtilityOf(data.name, bar.state, utilityText(bar.utility)) + (bar.best ? ` (${evidence.messages.bestOption})` : '') : undefined}
               >
                 {clickable ? (

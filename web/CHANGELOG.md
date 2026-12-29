@@ -8,13 +8,23 @@ CI or docs are not listed.
 
 ## Unreleased
 
-The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
+The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core repairs the
 [known limits of 1.2.0](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 3892 | On web.unbbayes.org you must be at least 17 to make an account; it was 16. The sign-in dialog, the terms of use and the privacy notice say so. Accounts that exist already stay. |
 
 ### Bugs
 
 | Issue | Summary |
 |---|---|
+| 3783 | Adding the first node to an empty network no longer makes the view jump: the node stays where you put it, at the same zoom. |
+| 3778 | Opening and exporting a network through the REST API now have a rate limit, the same as the other reads: 20 a second after 100 in a row, per account or else per address. Past it: `429` with `Retry-After`. |
+| 4185 | Netica files: evidence saved in the file is entered when the file is opened, so the answers count it, and a message names its nodes. Evidence that is impossible is left out, with a message. Networks opened before this version stay as they are. Needs Core 4.54.0. |
+| 4185 | What the reader says about a file is shown when it is opened, in English or Portuguese, for example that a node has no probability table. The page used to drop these messages. |
 | 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |
 | 3886 | Soft evidence on a large network: if it can't be calculated in 20 seconds, the server stops, keeps your evidence as it was and says so. Other people's changes to the network no longer wait behind it. |
 | 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.2.0. |
@@ -26,14 +36,25 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
 | 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
 | 3809 | A large network also opens over a slow connection, at the first attempt, and the changes that others make while it loads are there afterwards. The page used to connect again and again without getting further. |
+| 3809 | A connection that hangs is noticed. After at most a minute the page connects again by itself, and at once when the computer is online again, and sends the changes that waited. It used to say *Connected* and wait. When the Wi-Fi of a whole class fails, every page gets its own place back, also when no other is free. |
+| 3791 | An *Undo* that the server refuses as too large is told as an *Undo*, also when you edit right after it. *Undo* then offers that edit and nothing older. Before, the notice spoke of a change, and *Undo* could skip to an older step. |
 | 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
 | 4378 | The canvas no longer goes on scrolling by itself after a drag at its edge that a second finger ended, or whose node somebody else deleted meanwhile. |
+| 3742 | In a network with continuous nodes, an edit that such a node doesn't allow, such as deleting it or one of its parents, is no longer sent: the page says why, in English or Portuguese, and nothing leaves the canvas. An edit that the server refuses no longer empties **Undo** and **Redo**. When **Undo** brings back a deleted node, its colour, explanation and finding come back too. |
+| 3777 | In Portuguese, **Salvar evidências** in the evidence panel is no longer cut at the panel's edge: it stands below **Carregar evidências…** where the two don't fit side by side. |
+| 3848 | A tab that was offline while you deleted your account in the same browser says, when it is back, that the account was deleted and how many changes weren't saved, and keeps none. It used to promise to keep them until you sign in with the same account, which is gone. |
+| 3609 | Influence diagrams: once you have made a decision, the option you chose is no longer marked as the best one, on its card or in the evidence panel. It was, also when another option had a higher expected utility. It still shows its expected utility and that it is observed. |
 
 ### Features
 
 | Issue | Summary |
 |---|---|
+| 3034 | The belief bars have one colour, with the most likely state in blue, so that green means only that you observed something. Uncertain evidence has a dashed green outline and *≈ soft evidence*. In *Evidence impact*, rises and falls are both in the normal text colour, told apart by their sign. |
 | 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
+| 4039 | A deleted account is confirmed at the top of the start page, in colour, until you close the message. And no message lies over an open window any more: what went wrong shows in the window, and the rest waits until you close it. After signing in, *Keep the networks you made here?* says who signed in, and *Link copied* stands in the **Share** window. |
+| 4042 | **Browse the gallery** on the start page is always there and opens the *Gallery* tab, which is now the second one and says how many models it has. Below the models, a line leads to nine more. **From a URL…** has a place of its own below the cards. |
+| 3658 | On a phone, or in any window narrower than 600 pixels, the evidence panel starts closed, so you see the network first. Opening or closing it there isn't remembered: your choice on a wide screen stays. |
+| 3745 | On a phone, choosing a node no longer hides the network. The node's panel, the evidence panel and the analysis open under the network, or beside it on a phone held sideways and on a tablet, one at a time, and the chosen node stays in sight. The others wait and come back as you left them, with what you typed. The node's panel has a **Close** button there. In a window of any width, what you typed in a node's panel is still there after a look at the analysis, the analysis panel no longer makes the page wider than the window, and a button of the tool rail that is on stays blue under the pointer. |
 
 ## 1.2.0 (2026-12-25)
 

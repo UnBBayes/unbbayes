@@ -54,6 +54,10 @@ public class ControllerResources extends ListResourceBundle {
 		{"stateUtilityName","Utility "},
 		{"firstStateProbabilisticName","false"},
 		{"secondStateProbabilisticName","true"},
+		{"newNodeName","Node_"},
+		{"newNodeFullName","Node "},
+		{"newNodeFirstState","yes"},
+		{"newNodeSecondState","no"},
 		{"firstStateDecisionName","Action 0"},
 		{"nodeName","Node: "},
 		
@@ -68,6 +72,7 @@ public class ControllerResources extends ListResourceBundle {
 		
 		//MainController
 		{"NewPNName","New BN"},
+		{"newNetworkName","New network"},
 		{"NewMSBNName","New MSBN"},
 		
 		{"probabilisticNodeName","C"},

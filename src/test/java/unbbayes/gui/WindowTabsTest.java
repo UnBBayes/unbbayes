@@ -126,6 +126,155 @@ public class WindowTabsTest {
 		return frame;
 	}
 
+	private final JLabel page = new JLabel("page");
+
+	private void openWithStart() throws Exception {
+		step(() -> tabs.setStart(page, "Start"));
+		step(() -> resize(800, 600));
+	}
+
+	private void assertStart() {
+		assertTrue(tabs.isStartShown());
+		assertTrue(page.isVisible());
+		assertNull(desktop.getSelectedFrame());
+	}
+
+	private void assertShown(JInternalFrame frame) {
+		assertFalse(tabs.isStartShown());
+		assertFalse(page.isVisible());
+		assertSame(frame, desktop.getSelectedFrame());
+	}
+
+	@Test
+	public void theStartPageHasTheFirstTabAndNoFrameIsSelectedWhileItShows() throws Exception {
+		openWithStart();
+		assertStart();
+		assertEquals(tabs.getHeight(), page.getHeight() + page.getParent().getY());
+		JInternalFrame a = open("a"), b = open("b");
+		assertShown(b);
+		assertFills(b);
+		step(() -> clickStart());
+		assertStart();
+		step(() -> a.setSelected(true)); // a plug-in shows its window
+		assertShown(a);
+		step(() -> clickStart());
+		JInternalFrame c = open("c");
+		assertShown(c);
+	}
+
+	private void clickStart() {
+		for (Component part : ((Container) tabs.getComponent(0)).getComponents()) {
+			if (part instanceof PartButton && "Start".equals(((PartButton) part).getText())) {
+				((PartButton) part).doClick(0);
+			}
+		}
+	}
+
+	@Test
+	public void theStartPageComesBackWithTheLastFrameAndTheKeysReachItButDoNotCloseIt() throws Exception {
+		openWithStart();
+		JInternalFrame a = open("a"), b = open("b");
+		KeyEvent next = new KeyEvent(tabs, KeyEvent.KEY_PRESSED, 0, KeyEvent.CTRL_MASK, KeyEvent.VK_TAB, '\t');
+		KeyEvent close = new KeyEvent(tabs, KeyEvent.KEY_PRESSED, 0, KeyEvent.CTRL_MASK, KeyEvent.VK_W, 'w');
+		step(() -> assertTrue(tabs.isKey(next, KeyEvent.CTRL_MASK)));
+		assertStart(); // after the last one
+		step(() -> assertTrue(tabs.isKey(close, KeyEvent.CTRL_MASK)));
+		assertStart();
+		assertEquals(Arrays.asList("a", "b"), tabs.names());
+		step(() -> tabs.isKey(next, KeyEvent.CTRL_MASK));
+		assertShown(a);
+		step(() -> a.setClosed(true));
+		step(() -> b.setClosed(true));
+		assertStart();
+	}
+
+	@Test
+	public void aFrameThatDoesNotStayAndADialogGiveTheStartPageBack() throws Exception {
+		openWithStart();
+		JInternalFrame a = open("a");
+		step(() -> clickStart());
+		JInternalFrame short1 = new JInternalFrame("short") {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isShowing() {
+				return getParent() != null;
+			}
+		};
+		step(() -> {
+			desktop.add(short1);
+			desktop.remove(short1);
+		});
+		assertStart();
+		step(() -> { // MEBN Learning has one window: a second one goes, and the open one comes to the front
+			desktop.add(short1);
+			desktop.remove(short1);
+			a.moveToFront();
+			a.setSelected(true);
+		});
+		assertShown(a);
+		step(() -> clickStart());
+		JInternalFrame dialog = new JInternalFrame("question", false, true);
+		dialog.setSize(100, 100);
+		dialog.setVisible(true);
+		step(() -> {
+			JLayeredPane.putLayer(dialog, JLayeredPane.MODAL_LAYER);
+			dialog.setLayer(JLayeredPane.MODAL_LAYER);
+			desktop.add((Component) dialog);
+		});
+		assertFalse("a question has to be seen", page.isVisible());
+		step(() -> dialog.setClosed(true));
+		assertStart();
+	}
+
+	@Test
+	public void theThemeAndTheSizeLeaveTheStartPageAndTilingShowsTheFrames() throws Exception {
+		openWithStart();
+		JInternalFrame a = open("a"), b = open("b");
+		step(() -> clickStart());
+		step(() -> {
+			UIManager.setLookAndFeel(new FlatDarkLaf());
+			SwingUtilities.updateComponentTreeUI(tabs);
+			resize(900, 500);
+		});
+		assertStart();
+		assertFills(a);
+		step(() -> tabs.arrange(WindowTabs.Arrangement.TILE));
+		assertFalse(tabs.isStartShown());
+		assertNotNull(desktop.getSelectedFrame());
+		step(() -> clickStart());
+		assertStart();
+		assertEquals(WindowTabs.Arrangement.TILE, tabs.getArrangement());
+		assertFalse(b.isMaximum());
+	}
+
+	@Test
+	public void aFrameThatRefusesToLeaveKeepsTheFront() throws Exception {
+		openWithStart();
+		JInternalFrame a = open("a");
+		a.addVetoableChangeListener(e -> {
+			if (JInternalFrame.IS_SELECTED_PROPERTY.equals(e.getPropertyName())) {
+				throw new PropertyVetoException("no", e);
+			}
+		});
+		step(() -> clickStart());
+		assertShown(a);
+	}
+
+	/** Neither a screen reader nor the Tab key goes to what lies below the page. */
+	@Test
+	public void onlyThePageIsThereForScreenReaders() throws Exception {
+		openWithStart();
+		open("a");
+		Container sides = page.getParent();
+		assertSame(desktop, sides.getAccessibleContext().getAccessibleChild(0));
+		assertFalse(sides.isFocusTraversalPolicyProvider());
+		step(() -> clickStart());
+		assertEquals(1, sides.getAccessibleContext().getAccessibleChildrenCount());
+		assertSame(page, sides.getAccessibleContext().getAccessibleChild(0));
+		assertTrue(sides.isFocusTraversalPolicyProvider());
+	}
+
 	private void assertFills(JInternalFrame frame) {
 		assertTrue(frame.isMaximum());
 		assertEquals(new Rectangle(desktop.getSize()), frame.getBounds());

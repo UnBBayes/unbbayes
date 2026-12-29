@@ -36,7 +36,9 @@ public final class PluginInstallException extends IOException {
 		 */
 		RESTART_FIRST,
 		/** The disk is full, or the folder can't be written. */
-		NOT_SAVED
+		NOT_SAVED,
+		/** What was downloaded isn't there any more, or was changed. */
+		NOT_READY
 	}
 
 	private final Kind kind;

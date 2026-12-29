@@ -3,7 +3,6 @@ package unbbayes.util.extension.bn.inference;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -108,13 +107,8 @@ public class CPTMutualInformationAlgorithm
 	}
 
 	@Override
-	public void setMediator(INetworkMediator mediator) {
-		getWrappedObject().setMediator(mediator);
-	}
-
-	@Override
-	public INetworkMediator getMediator() {
-		return getWrappedObject().getMediator();
+	public void returnToEditing() {
+		getWrappedObject().returnToEditing();
 	}
 
 	/**
@@ -146,8 +140,8 @@ public class CPTMutualInformationAlgorithm
 		// return the mutual information:
 		// expected log(P(X,Y) / P(X)P(Y)).
 		return jointTable.getMutualInformation(
-				jointTable.getVariableIndex((Node) x),
-				jointTable.getVariableIndex((Node) y));
+				jointTable.requireVariableIndex((Node) x),
+				jointTable.requireVariableIndex((Node) y));
 	}
 
 	/**
@@ -660,6 +654,12 @@ public class CPTMutualInformationAlgorithm
 	@Override
 	public boolean propagationChangesNetwork() {
 		return getWrappedObject().propagationChangesNetwork();
+	}
+
+	/** @return the answer of the algorithm that gets the evidence (#2989) */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		return getWrappedObject().getNodesToBeRemoved();
 	}
 
 	/** Passes it on to the algorithm that gets the evidence (#4294). */

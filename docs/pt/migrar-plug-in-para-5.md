@@ -111,8 +111,9 @@ e inicie o UnBBayes por um terminal.
 
 ## O que mudou no núcleo
 
-**Até agora, nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura.** Comparamos todos os públicos e
-protegidos com o núcleo da `main` em 28 de dezembro de 2026. Estes funcionam de outro modo, e um plug-in que os usa talvez
+**A 5.0 retira os caminhos pelos quais o modelo e os algoritmos chegavam à janela, e alguns nomes antigos que tinham
+substituto,** todos listados [abaixo](#retirados-na-50). Fora isso, até agora nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura. Comparamos todos os públicos e
+protegidos com o núcleo da `main` em 29 de dezembro de 2026. Estes funcionam de outro modo, e um plug-in que os usa talvez
 precise mudar:
 
 | O quê | Até a 4.54 | Na 5.0 | O que fazer |
@@ -124,6 +125,11 @@ precise mudar:
 | `NetworkController.setNodeName(Node, String)` | mudava só o nome | muda também uma descrição que era o nome antigo ([#2985](https://github.com/UnBBayes/unbbayes/issues/2985)) | Nada, a não ser que você contasse com a descrição antiga |
 | `SENController.setInferenceAlgorithm` | mantinha os números do algoritmo anterior numa rede compilada | compila de novo e informa as evidências de novo ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)) | Retire a sua segunda compilação, se tinha uma |
 | `EvidenceTree.setLikelihoodEvidenceDialogBuilder` | escolhia a janela para evidências incertas e, com isso, se as pessoas digitam verossimilhanças ou novas probabilidades | quem escolhe é o `takesNewProbabilities()` do algoritmo. O método só troca a janela do tipo que você passa ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)) | Se você define um `SoftEvidenceDialogBuilder`, sobrescreva `takesNewProbabilities()` e `getNewProbabilities(INode)` no seu algoritmo. Senão, as pessoas têm de digitar verossimilhanças, sem nenhuma mensagem |
+| `PotentialTable.opTab(table, operator)` | com uma variável que falta na sua tabela, usava só os números do primeiro estado dela, sem nenhuma mensagem | lança `IllegalArgumentException` ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Se falta de propósito uma variável na sua tabela, como nas utilidades de um clique, chame `opTab(table, operator, leftOut)` |
+| `ProbabilisticTable.removeVariable(INode)` | não conferia se a variável está na tabela | lança `IllegalArgumentException` se não está ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Se isso pode acontecer no seu plug-in, pergunte antes: `if (table.getVariableIndex((Node) variable) >= 0) table.removeVariable(variable);` |
+| `Network.removeNode`, com o nó de outra rede, como uma cópia | deixava os arcos do nó desta rede | retira os arcos também ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nada, a não ser que você retirasse os arcos depois |
+| `BestPlan`, o melhor plano de um diagrama de influência | com achados que não podem ser todos verdadeiros, dava zeros, e todas as opções eram as melhores | recusa esses achados com uma exceção ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e avise o usuário |
+| `FastLWApproximateEvaluation.evaluate(…)`, *Avaliar rede probabilística* | com achados que não podem ser todos verdadeiros, devolvia um resultado feito de zeros | lança `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e mostre a mensagem dela |
 
 **Se o seu plug-in é um algoritmo de inferência,** `IInferenceAlgorithm` tem métodos novos. Cada um tem um valor padrão, e por
 isso a sua classe ainda compila. Confira se o padrão vale para o seu:
@@ -131,9 +137,60 @@ isso a sua classe ainda compila. Confira se o padrão vale para o seu:
 | Método novo | Padrão | Sobrescreva se |
 |---|---|---|
 | `takesNewProbabilities()` | `false`: os números da evidência incerta são verossimilhanças | seu algoritmo os toma como novas probabilidades, ou passa a evidência a um que faz isso |
+| `evidenceRemoved(INode)` | não faz nada | seu algoritmo guarda algo sobre a evidência fora do nó, ou passa a evidência a outro algoritmo: repasse a chamada ([#4294](https://github.com/UnBBayes/unbbayes/issues/4294)) |
+| `returnToEditing()` | não faz nada | seu algoritmo muda a rede quando compila (cria estados ou nós, inverte arcos): desfaça isso aqui, também depois de uma compilação que falhou no meio. Ou passa o trabalho a outro algoritmo: repasse a chamada ([#54](https://github.com/UnBBayes/unbbayes/issues/54)) |
 | `getNewProbabilities(INode)` | `null` | você sobrescreve `takesNewProbabilities()` |
 | `propagationChangesNetwork()` | `false` | propagar apaga nós ou muda a rede de vez |
+| `getNodesToBeRemoved()` | `null`: não sabe dizer | você sobrescreve `propagationChangesNetwork()`: devolva os nós que o próximo `propagate()` vai apagar, ou uma lista vazia se nenhum sai. A consulta deve ser rápida e não mudar nada. Ou seu algoritmo passa a evidência a outro: repasse a resposta dele ([#2989](https://github.com/UnBBayes/unbbayes/issues/2989)) |
 | `getStatusNotice()` | `null` | as pessoas devem saber algo sobre o último cálculo, por exemplo que ele parou antes do fim |
+
+### Retirados na 5.0
+
+O modelo e os algoritmos não conhecem mais nenhuma janela ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
+
+| Retirado | No lugar |
+|---|---|
+| `IInferenceAlgorithm.setMediator`, `getMediator` | o painel de opções tem a janela: `InferenceAlgorithmOptionPanel.getMediator()`. Para saber que o usuário voltou à edição, sobrescreva `returnToEditing()` |
+| `JunctionTreeAlgorithm.getOptionPanel`, `setOptionPanel` | o painel guarda o seu algoritmo, e não o contrário |
+| `JunctionTreeAlgorithm.getResource`, `setResource` | um arquivo de textos seu |
+| `SingleEntityNetwork.getHierarchicTree`, `setHierarchicTree`, e o campo `hierarchicTree` | `getNodeHierarchy()` e `setNodeHierarchy`; numa janela, `HierarchicTree.createView(hierarchy)` |
+| `NetIO.loadHierarchicTree`, `saveHierarchicTree`, `processTreeNode` (protected) | `loadNodeHierarchy` e `saveNodeHierarchy` |
+| `JunctionTreeAlgorithmGUIListener.getInstance`, `install(algorithm)` | `install(algorithm, this::getMediator)`; um painel de opções já faz isso em `setMediator` |
+| `AbstractEdgeStrengthAlgorithm.getMediator`, `setMediator` | `setNetworkRestoredAction`, chamado pelo seu painel de opções: desenhe a rede de novo ali |
+
+**Um `setMediator` seu num algoritmo não é mais chamado,** e sem `@Override` ele ainda compila, por isso nada avisa você.
+Leve o que ele fazia para o painel de opções:
+
+```java
+// in your option panel (it extends InferenceAlgorithmOptionPanel)
+@Override
+public void setMediator(INetworkMediator mediator) {
+    super.setMediator(mediator);
+    // your algorithm no longer asks for the window: give it what it did with it
+    algorithm.setStatusListener(text -> mediator.getScreen().setStatus(text));
+}
+```
+
+(`setStatusListener` representa um método do seu próprio algoritmo.)
+
+Nomes antigos que tinham substituto também saem. Nenhum plug-in daqui os usava; a última versão com eles é a 4.54.1:
+
+| Retirado | No lugar |
+|---|---|
+| `NodeList` | `java.util.List<Node>` |
+| `unbbayes.gui.undo.NodeEdit`, `NodeGroupEdit` | as classes de mesmo nome em `unbbayes.prs.undo` |
+| `UShapeState.getStandardDeviation`, `setStandardDeviation` (deixaram de ser públicos) | `getStateStatistics()` e `setStateStatistics(..)` |
+| `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, o campo `strTextOutputMode` e os dois `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
+| `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` e `update()` |
+| `GraphPane.updateAllNodesName` | `setLabelUpdaterChain(..)` |
+| o campo `GraphPane.net` (deixou de ser público) | `getGraph()` |
+| `GlobalOptionsDialog.getPluginManager`, `getPluginDirectory`, `setPluginDirectory`, `getPluginCoreID`, `setPluginCoreID`, `getAlgorithmExtensionPoint`, `setAlgorithmExtensionPoint` | `getAlgorithmOptionPanelPluginManager()` |
+| `GlobalOptionsDialog.getDefaultAlgorithms` | nada: os algoritmos padrão são carregados como plug-ins |
+| `HierarchicDefinitionPane.release` | nada a chamar |
+| `UnBBayesFrame.showPluginDependencyError` | `PluginProblemsNotice` diz o nome dos plug-ins |
+| `JunctionTree.distributeEvidences(Clique)` | `distributeEvidences(Clique, boolean)` com `true` |
+| `JunctionTreeAlgorithm.isDecisionLinksLeftOut` | nada: nenhum arco é deixado de fora |
+| `DebuggingObjectOutputStream` | sem substituto: não carregava no Java 17 ou mais novo |
 
 **Se a sua classe estende `LikelihoodWeightingSampling`** e tem o seu próprio `simulate(int)`: chame `sampleWithEvidence` para
 um nó com evidência incerta ou com o achado *não é este estado*, e `weighDependentEvidence` no fim de cada tentativa

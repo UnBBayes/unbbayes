@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -12,6 +13,7 @@ import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.io.File;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -20,10 +22,12 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
+import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -32,7 +36,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.MainController;
+import unbbayes.controller.NetworkController;
 import unbbayes.gui.resources.GuiResources;
 import unbbayes.gui.resources.GuiResources_pt;
 import unbbayes.io.BaseIO;
@@ -301,6 +307,107 @@ public class SaveFileChooserTest {
 				return io == null ? super.getIO() : io;
 			}
 		};
+	}
+
+	/** What saves a picture: each of the ways that the menus have. */
+	private interface Pictures {
+		void save(NetworkController controller) throws Exception;
+	}
+
+	private NetworkController asia() throws Exception {
+		ProbabilisticNetwork network = (ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/asia.net"));
+		NetworkController[] controller = new NetworkController[1];
+		SwingUtilities.invokeAndWait(() -> {
+			frame = new MainController().getScreen();
+			NetworkWindow window = new NetworkWindow(network);
+			frame.addWindow(window);
+			controller[0] = window.getController();
+		});
+		return controller[0];
+	}
+
+	/** Waits for a message other than this one, and closes it. @return its text */
+	private static String nextMessage(JOptionPane before) throws Exception {
+		for (int i = 0; i < 200; i++) {
+			JOptionPane found = showing(JOptionPane.class);
+			if (found != null && found != before) {
+				SwingUtilities.invokeAndWait(() -> SwingUtilities.getWindowAncestor(found).dispose());
+				return found.getMessage().toString();
+			}
+			Thread.sleep(50);
+		}
+		throw new AssertionError("no message appeared");
+	}
+
+	/** A picture asks too, and names the file that is written: a name without an ending gets one (#4581). */
+	@Test(timeout = 180000)
+	public void aPictureAsksBeforeReplacing() throws Exception {
+		NetworkController controller = asia();
+		JPanel cards = new JPanel();
+		cards.setSize(40, 30);
+		Pictures[] ways = { NetworkController::saveNetImage, each -> each.saveNetImage(cards),
+				each -> each.saveTableImage(each.getSingleEntityNetwork().getNode("D")) };
+		File folderBefore = FileHistoryController.getInstance().getCurrentDirectory();
+		try {
+			for (Pictures way : ways) {
+				File in = folder.newFolder(), there = new File(in, "asia.png");
+				byte[] old = { 1, 2, 3 };
+				Files.write(there.toPath(), old);
+				FutureTask<Void> saved = new FutureTask<Void>(() -> {
+					way.save(controller);
+					return null;
+				});
+				SwingUtilities.invokeLater(saved);
+				JFileChooser chooser = waitFor(JFileChooser.class);
+
+				choose(chooser, new File(in, "asia"));
+				JOptionPane question = waitFor(JOptionPane.class);
+				assertTrue("names the file: " + question.getMessage(), question.getMessage().toString().startsWith("asia.png "));
+				answer(question, (String) question.getOptions()[1]);
+				assertEquals("back in the file window", chooser, waitFor(JFileChooser.class));
+				assertFalse(saved.isDone());
+				assertArrayEquals("Cancel leaves it", old, Files.readAllBytes(there.toPath()));
+
+				File odd = new File(in, "asia.xpng"); // a picture is written to it too
+				assertTrue(odd.createNewFile());
+				choose(chooser, odd);
+				question = waitFor(JOptionPane.class);
+				answer(question, (String) question.getOptions()[1]);
+				assertTrue(odd.delete());
+
+				choose(chooser, there);
+				question = waitFor(JOptionPane.class);
+				answer(question, (String) question.getOptions()[0]);
+				nextMessage(question); // File saved.
+				saved.get(20, TimeUnit.SECONDS);
+				assertNotNull("Replace writes it", ImageIO.read(there));
+				assertArrayEquals(new String[] { "asia.png" }, in.list());
+			}
+		} finally {
+			FileHistoryController.getInstance().setCurrentDirectory(folderBefore);
+		}
+	}
+
+	/** Without a file in the way there is no question; nor for an ending that isn't a picture's, because nothing is written. */
+	@Test(timeout = 90000)
+	public void aPictureWithANewNameIsNotAsked() throws Exception {
+		NetworkController controller = asia();
+		File notes = folder.newFile("notes.txt");
+		File folderBefore = FileHistoryController.getInstance().getCurrentDirectory();
+		try {
+			ResourceBundle words = unbbayes.util.ResourceController.newInstance()
+					.getBundle(unbbayes.controller.resources.ControllerResources.class.getName());
+			for (String name : new String[] { "notes.txt", "notes" }) {
+				SwingUtilities.invokeLater(controller::saveNetImage);
+				choose(waitFor(JFileChooser.class), new File(folder.getRoot(), name));
+				assertEquals(words.getString(name.equals("notes") ? "saveSucess" : "wrongImageFormat"), nextMessage(null));
+				SwingUtilities.invokeAndWait(() -> { });
+			}
+			assertEquals(0, notes.length());
+			assertNotNull(ImageIO.read(new File(folder.getRoot(), "notes.png")));
+		} finally {
+			FileHistoryController.getInstance().setCurrentDirectory(folderBefore);
+		}
 	}
 
 	/** Several files are named in one question. */

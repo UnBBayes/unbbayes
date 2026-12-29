@@ -3,7 +3,6 @@ package unbbayes.prs.bn;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -86,8 +85,8 @@ public class ApproximateMutualInformationAlgorithmWrapper
 
 			// extract the states of nodes X and Y
 			int[] coord = jointTable.getMultidimensionalCoord(cell);
-			int stateNode1 = coord[jointTable.getVariableIndex((Node) node1)];
-			int stateNode2 = coord[jointTable.getVariableIndex((Node) node2)];
+			int stateNode1 = coord[jointTable.requireVariableIndex((Node) node1)];
+			int stateNode2 = coord[jointTable.requireVariableIndex((Node) node2)];
 
 			// P(X,Y)log(P(X,Y) / P(X)P(Y))
 			float probNode1 = ((ProbabilisticNode) node1)
@@ -449,23 +448,6 @@ public class ApproximateMutualInformationAlgorithmWrapper
 		}
 	}
 
-	@Override
-	public void setMediator(INetworkMediator mediator) {
-		if (wrappedAlgorithm == null) {
-			throw new UnsupportedOperationException(
-					"Wrapped object must be initialized first.");
-		}
-		wrappedAlgorithm.setMediator(mediator);
-	}
-
-	@Override
-	public INetworkMediator getMediator() {
-		if (wrappedAlgorithm != null) {
-			return wrappedAlgorithm.getMediator();
-		}
-		return null;
-	}
-
 	/**
 	 * @return the value to be added to zero probabilities in
 	 *         {@link #calculateNewStrength(Edge)} to avoid singular points that
@@ -506,9 +488,20 @@ public class ApproximateMutualInformationAlgorithmWrapper
 		return getWrappedAlgorithm().propagationChangesNetwork();
 	}
 
+	/** @return the answer of the algorithm that gets the evidence (#2989) */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		return getWrappedAlgorithm().getNodesToBeRemoved();
+	}
+
 	/** Passes it on to the algorithm that gets the evidence (#4294). */
 	@Override
 	public void evidenceRemoved(INode node) {
 		getWrappedAlgorithm().evidenceRemoved(node);
+	}
+
+	@Override
+	public void returnToEditing() {
+		wrappedAlgorithm.returnToEditing();
 	}
 }

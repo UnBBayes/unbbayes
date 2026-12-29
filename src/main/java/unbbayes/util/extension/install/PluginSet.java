@@ -119,8 +119,17 @@ final class PluginSet {
 
 	/** @return the copies that UnBBayes can use now, by the id of each plug-in in them */
 	Map<String, PluginCopy> getUsed() {
+		return getUsed(Collections.<WaitingChange>emptyList());
+	}
+
+	/** @return the copies that UnBBayes can use after these changes. A plug-in that a new release brings isn't in it */
+	Map<String, PluginCopy> getUsed(Collection<WaitingChange> changes) {
 		Map<String, PluginCopy> used = new LinkedHashMap<String, PluginCopy>();
-		new State(Collections.<WaitingChange>emptyList()).used.forEach((id, unit) -> used.put(id, unit.copy));
+		new State(changes).used.forEach((id, unit) -> {
+			if (unit.copy != null) {
+				used.put(id, unit.copy);
+			}
+		});
 		return used;
 	}
 

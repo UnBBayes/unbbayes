@@ -366,12 +366,12 @@ execução** (Cancel run) interrompe e volta para a janela, sem nada aprendido. 
 linha tantas vezes quanto diz sua coluna de contagem, então dá a mesma rede que os mesmos dados escritos por
 extenso. A média bootstrap precisa de dados completos: com valores ausentes (`?`), desmarque-a.
 
-No benchmark de aprendizagem de 12 de dezembro de 2026
-([resultados](../developer/learning-benchmark-results.md), em inglês;
-[#1080](https://github.com/UnBBayes/unbbayes/issues/1080)), a busca tabu com BIC e média bootstrap sobre 50
-reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verdadeira na Insurance, uma rede de
-27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
-com BIC (cada um, média de 3 sementes). Levou 23 segundos em vez de meio segundo.
+No [benchmark de aprendizagem](../developer/learning-benchmark.md) de 28 de dezembro de 2026 (em inglês), com 10.000 casos, a busca tabu
+com BIC e média bootstrap sobre 50 reamostras (limiar 0,5, os padrões daqui) chegou um pouco mais perto da rede verdadeira do que a
+busca tabu rodada uma vez na maior rede, a Alarm (37 variáveis): a 20,7 mudanças de arco, contra 23,0. Na Insurance (27 variáveis) as
+duas ficaram iguais (28,3 e 28,7), e na Sachs (11 variáveis) a média ficou mais longe (17,3 contra 6,3). O GES com BIC, o algoritmo
+padrão, ficou mais perto do que as duas na Alarm (9,0) e na Insurance (27,3). Cada número é a média de 3 sementes
+([resultados](../developer/learning-benchmark-results.md), em inglês). Na Alarm, a média levou 6,5 segundos em vez de 0,1.
 
 ## Treinar uma rede com pistas incertas
 
@@ -390,7 +390,18 @@ Cada registro é um caso próprio. Para um estado da classe com *n* registros, a
 é (1 + a soma dos seus números) / (2 + *n*); aqui, P(Rapido é verdadeiro | Tipo = carro) = (1 + 0,9 + 0,7) / (2 + 2) = 0,65. As
 tabelas que a rede tinha antes não contam.
 
-**Treine de novo as redes treinadas antes da versão 1.18.1.** Até então, os números de todos os registros de uma classe eram
+**Qual estado conta como verdadeiro.** O estado cujo nome inteiro é *true*, *t*, *yes*, *1*, *verdadeiro*, *sim*, *present*
+ou *presente*, se a pista tiver exatamente um estado assim; maiúsculas não importam. *1* só conta ao lado de *0*, e *t* só ao
+lado de *f*, quando a pista tem apenas esses dois estados. Caso contrário, por exemplo com *baixo* e
+*alto*, a janela pergunta uma vez, antes de mudar qualquer tabela, e cita cada pista nessa situação com o estado para o qual os
+seus números vão contar: um estado com *true* no nome, senão o último. Se esse não for o estado certo, escolha *Cancelar* e
+mude o nome do certo para *true* ([#4532](https://github.com/UnBBayes/unbbayes/issues/4532)). Um programa em Java recebe um
+aviso no lugar da pergunta, e pode indicar o estado com `setTrueState`. Uma célula vazia, ou um valor que não é um número de 0 a
+1, é ignorada e listada em uma mensagem.
+
+**O item do menu funciona a partir da versão 1.18.1.** Em todas as versões anteriores, ele parava com um erro logo depois da
+escolha da rede ([#4521](https://github.com/UnBBayes/unbbayes/issues/4521)). **Se você treinou uma rede a partir de um programa
+em Java** com uma versão anterior à 1.18.1, treine-a de novo: os números de todos os registros de uma classe eram
 multiplicados, o que dava tabelas erradas sem nenhum aviso ([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
 
 ## Aprender a partir de um programa ou de um assistente

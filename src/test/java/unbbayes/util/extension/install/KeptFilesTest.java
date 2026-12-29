@@ -192,6 +192,18 @@ public class KeptFilesTest {
 		assertNothingIsLeft();
 	}
 
+	/** A model of two files directly in examples opens from kept only with both (#4072). */
+	@Test
+	public void theOtherFileOfAModelGoesWithIt() throws Exception {
+		folder.install(list(), "models 1.0.0");
+		write(folder.plugins, "models/examples/single.owl", "mine");
+		remove("models");
+		folder.restart();
+		assertEquals("[models-1.0.0 [models/examples/single.owl] in models-1.0.0]", keep().toString());
+		assertEquals("{examples/single.net=single 1.0.0, examples/single.owl=mine}", files(new File(kept, "models-1.0.0/models")).toString());
+		assertNothingIsLeft();
+	}
+
 	/** With only one plug-in in the ZIP, its folder's name isn't repeated. */
 	@Test
 	public void aZipWithOnePlugin() throws Exception {

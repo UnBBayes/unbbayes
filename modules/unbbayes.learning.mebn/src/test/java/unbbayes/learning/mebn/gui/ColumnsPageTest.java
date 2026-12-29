@@ -148,11 +148,20 @@ public class ColumnsPageTest extends OwnTablesCase {
 		select("Crew");
 		assertEquals("Few different numbers, so each is a state.", text("note"));
 		select("Delay");
-		assertEquals("3 groups: up to 15.1667, 15.1667 to 30.0833, over 30.0833.", text("note"));
+		assertNull("the bars say the groups", text("note"));
+		on(() -> {
+			assertEquals("and the list", "Delay. 3 groups: up to 15.1667, 15.1667 to 30.0834, over 30.0834.",
+					list().prepareRenderer(list().getCellRenderer(row("Delay"), 1), row("Delay"), 1).getAccessibleContext().getAccessibleName());
+			return null;
+		});
+		assertEquals("Flight \u00b7 180 rows \u00b7 0.25 to 45", text("inspectedLine"));
+		assertEquals("You can give the model any number", text("anyNumber"));
+		assertEquals("It finds the number's group and answers for that group. The first and the last group have no end.", text("anyNumberText"));
 		assertEquals("up to 15.1667", text("state0"));
 		assertHas("33.3%");
 		select("Size");
 		assertHas("Plane \u00b7 12 rows", "66.7%", "missing", "8.3%");
+		assertNull("few numbers are categories", text("anyNumber"));
 		select("Code");
 		assertEquals("Looks like an identifier: every row has a different value.", text("note"));
 		select("Fleet");
@@ -869,11 +878,39 @@ public class ColumnsPageTest extends OwnTablesCase {
 	public void groupsAreNamedAsTheProgramNamesThem() throws Exception {
 		ColumnWords say = new ColumnWords(new DataWords(words, Locale.ENGLISH), Locale.ENGLISH), diga = new ColumnWords(new DataWords(new Resources_pt(), new Locale("pt")), new Locale("pt", "BR"));
 		assertEquals("3 groups: up to 1, 1 to 2, over 2, and \u201cmissing\u201d.", say.note(number("[1.0, 2.0]").put("states", new org.json.JSONArray("[{\"state\": \"missing\", \"is\": \"missing\"}]"))));
-		assertEquals("3 groups: up to 1,500,000, 1,500,000 to 2,000,000, over 2,000,000.", say.note(number("[1500000.0, 2000000.5]")));
+		assertEquals("3 groups: up to 1,500,000, 1,500,000 to 2,000,000.5, over 2,000,000.5.", say.note(number("[1500000.0, 2000000.5]")));
 		assertEquals("3 groups: up to 1999, 1999 to 2005, over 2005.", say.note(number("[1999.0, 2005.0]").put("years", true)));
 		assertEquals("3 groups: up to 0.1234567, 0.1234567 to 0.1234568, over 0.1234568.", say.note(number("[0.1234567, 0.1234568]")));
+		assertEquals("the limits of the report, where the program says them", "2 groups: up to 86.8414, over 86.8414.",
+				say.note(number("[86.84132]").put("limits", new org.json.JSONArray("[86.8414]"))));
+		assertEquals("a long quantile is rounded", "2 groups: up to 71.0007, over 71.0007.", say.note(number("[71.00065333333333]")));
 		assertEquals("2 grupos: até 28,67, acima de 28,67.", diga.note(number("[28.67]")));
 		assertEquals("1 group: any number.", say.note(number("[]")));
+	}
+
+	/** #3400: what the model has for a column of numbers, as TheoryExporter decides it. */
+	@Test
+	public void aColumnIsANumberInTheModelUnlessAnEmptyCellIsAState() throws Exception {
+		ColumnWords say = new ColumnWords(new DataWords(words, Locale.ENGLISH), Locale.ENGLISH), diga = new ColumnWords(new DataWords(new Resources_pt(), new Locale("pt")), new Locale("pt", "BR"));
+		JSONObject load = number("[1500.5]").put("edges", new org.json.JSONArray("[1500.6]")).put("smallest", 5).put("largest", 12000.75);
+		assertTrue(ColumnWords.isNumberInModel(load));
+		assertNull(say.staysCategory(load));
+		assertEquals("5 to 12,000.75", say.range(load));
+		assertEquals("5 a 12.000,75", diga.range(load));
+		assertEquals("years have no comma", "1999 to 2005", say.range(number("[2001]").put("smallest", 1999.0).put("largest", 2005.0).put("years", true)));
+		assertEquals("all digits", "0.1 to 71.00065333333333", say.range(number("[1]").put("smallest", 0.1).put("largest", 71.00065333333333)));
+
+		JSONObject empty = new JSONObject(load.toString()).put("states", new org.json.JSONArray("[{\"state\": \"missing\", \"is\": \"missing\"}]"));
+		assertTrue(!ColumnWords.isNumberInModel(empty));
+		assertEquals("It stays a category in the model, because \u201cmissing\u201d is one of its values.", say.staysCategory(empty));
+		assertEquals("its range is still said", "5 to 12,000.75", say.range(empty));
+		assertTrue("a limit without end", !ColumnWords.isNumberInModel(new JSONObject(load.toString()).put("edges", new org.json.JSONArray("[null]"))));
+
+		JSONObject old = number("[1500.5]"); // the check of 0.4.0
+		assertTrue(!ColumnWords.isNumberInModel(old));
+		assertNull(say.staysCategory(old));
+		assertNull(say.range(old));
+		assertNull("left out", say.range(new JSONObject(load.toString()).put("learn", false)));
 	}
 
 	private static JSONObject number(String cuts) {

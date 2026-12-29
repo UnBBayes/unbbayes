@@ -55,6 +55,10 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"firstStateDecisionName","Ação 0"},
 		{"firstStateProbabilisticName","false"},
 		{"secondStateProbabilisticName","true"},
+		{"newNodeName","No_"},
+		{"newNodeFullName","Nó "},
+		{"newNodeFirstState","sim"},
+		{"newNodeSecondState","não"},
 		{"nodeName","Nó: "},
 		
 		// Error message
@@ -68,6 +72,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		
 		//MainController
 		{"NewPNName","Nova BN"},
+		{"newNetworkName","Nova rede"},
 		{"NewMSBNName","Nova MSBN"},
 		
 		{"probabilisticNodeName","C"},

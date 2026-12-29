@@ -1,6 +1,6 @@
 # Core 5.0 windows: UX spec
 
-**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-29 (the table for every kind of node, typing and pasting, *Beliefs* before any evidence, a long compile; Core reviewer 2 checks them) — **Owner:** Org · Product designer
+**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-29 (the start page's examples and their small pictures, [#4513](https://github.com/UnBBayes/unbbayes/issues/4513)) — **Owner:** Org · Product designer
 
 **Context.** Core is the main window of UnBBayes and its editor for *Bayesian networks*: nodes, the arcs between them,
 and a probability table for each node (*conditional probability table*, CPT). Compiling a network calculates what to
@@ -38,7 +38,7 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | | In Core 5.0 | What ships in 5.0 |
 |---|---|---|
 | 1 | **Main window:** menus, one tool bar, tabs, status line | All of it, without *Search commands…* |
-| 2 | **Start page:** new, open, recent files, examples | Without the small pictures of the networks |
+| 2 | **Start page:** new, open, recent files, examples | All of it, with the small pictures of the networks if they are ready in time: see below |
 | 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight, and every node keeps its words at any zoom |
 | 4 | **Probability table** under the network, also for decisions and utilities | All of it, without *Open large* |
 | 5 | **Network, Beliefs:** evidence, node list, cards, what the evidence changed | All of it. This is the reason for the release |
@@ -47,8 +47,11 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | 8 | **Options** | Today's options, regrouped, with one line that explains each method |
 | 9 | **The menus** *File*, *More* and *List* | All of it: this is where the old buttons went |
 
-**The only optional extra:** arcs that curve around nodes join 5.0 if phases 1 to 4 of the [plan](#plan) are merged and the tests in
-[D5](#how-it-is-built) pass before the release candidate is cut. Otherwise they come in 5.1. They never hold 5.0.
+**Two optional extras.** They never hold 5.0. What isn't ready when the first release candidate is cut comes in 5.1.
+
+- **The small pictures of the networks** on the [start page](#start-page). Rommel added them on 28 December 2026
+  ([decision](https://github.com/UnBBayes/unbbayes/issues/2992#issuecomment-8177144499)); it is [#4513](https://github.com/UnBBayes/unbbayes/issues/4513).
+- **Arcs that curve around nodes,** if phases 1 to 4 of the [plan](#plan) are merged and the tests in [D5](#how-it-is-built) pass.
 
 | In Core 5.1 | In 5.0 |
 |---|---|
@@ -56,7 +59,7 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | *Show only its neighbours* | *Show only some nodes…* opens today's filter |
 | *Print…* and *Save as picture…* as one window each, with a preview | The choice of network or table comes first, then today's windows |
 | *Search commands…* | Not there |
-| Arcs that curve around nodes (the optional extra above) | Straight arcs, and the selected node's arcs in blue |
+| Arcs that curve around nodes (an optional extra, above) | Straight arcs, and the selected node's arcs in blue |
 | Marks and chosen names below 40% zoom | The whole network at a size that fits. The filter brings a node into view |
 | Uncertain evidence as a grid, with its effect before you apply it | Today's dialog, opened from the panel, and the word *uncertain* on the node |
 | *Compare*: the differences between two tabs | *Open a copy*, then *Tile* |
@@ -123,15 +126,38 @@ is one step, so one undo brings all of it back.
 
 - It is the first tab and stays there. It has no ×, and ⌘W doesn't close it.
 - *Other kinds of model…* lists what the plug-ins can create. Its last line, *More plug-ins…*, opens [the plug-in manager](plugin-manager.md), so it is there also when no plug-in is.
-- Recent files show their folder as a tooltip. A file that no longer exists stays in grey, with *Remove from the list*.
+- Recent files show their whole path as a tooltip, because a long name is cut in the middle. A file that no longer exists stays in grey, with *Remove from the list*.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
+
+**The six examples,** in this order. They are the first six of UnBBayes' own list of examples (`release-examples/examples.json`), so *Open example* has the same order. The others follow as they are today.
+
+| Example | Why it is here |
+|---|---|
+| Chest clinic | The one to start with: small, and one observation changes a lot |
+| Oil wildcatter | The smallest one with decisions |
+| Car buyer | Three decisions, one after the other |
+| Alarm | A medical network of medium size |
+| Mildew | Two decisions, and a cost and a gain that are apart |
+| Pathfinder | Shows how large a network can be. It is the last, because its names can't be read before you zoom in |
+
+*Machine temperature* and *Wet grass* have four nodes each, so their pictures would say little. They stay in *All examples…*. The names and the sentences come from the list. Alarm's loses *37 nodes*, because the card already says it: *What is wrong with a patient under anaesthesia?* · *O que há de errado com um paciente anestesiado?*
+
+**The small picture** is the network itself: every node where its file puts it, in the shape and colour of its kind, and the arcs as thin lines without arrowheads.
+
+- It fills the card's width, is 185 px high at any size of text, and has the canvas' colour behind it. The network is stretched to fill it, with a margin, so no node is cut.
+- The more nodes, the smaller they are: 18 px wide up to 20 nodes, 10 px up to 60, and 6 px above that.
+- The places are those written in the file, not those after opening it. Some nodes of *Car buyer* have a coordinate of 0. UnBBayes moves such nodes when it opens the file, and then two of them stand almost on each other.
+- It has no names and no tooltip, and nothing in it can be clicked: the whole card is one button, as without it. A screen reader reads the card's name, sentence and number of nodes, and not the picture.
+- **Opening the window takes no longer than before.** No example file is read for it: *Pathfinder*'s alone has 1 MB. The places, the kinds and the arcs stand in `examples.json`, so the pictures are there at once.
+- It changes with the theme at once.
 
 | State | What it shows |
 |---|---|
 | First use | No *Recent* part |
 | No examples installed | The right side shows *No examples are installed* and *Open from gallery…* |
-| The small picture can't be drawn (and always in 5.0) | The card without it |
+| An example without a small picture, or with one that can't be read | Only the words, and no error. Beside cards with pictures, its place stays empty in the canvas' colour, so the names stand in one line. A row without any picture is low, as it is built now |
+| Narrow window | Two cards beside each other, then one. The page scrolls |
 
 ## A new network
 
@@ -154,7 +180,7 @@ is one step, so one undo brings all of it back.
 | **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
 | **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter, which looks in names and short names. Choosing a node brings it into view. The order is *As on the canvas*: top to bottom, and left to right in each row |
-| **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
+| **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. It is the same after one arc. Space on a chosen tool keeps it on too, and Esc puts it down. A plug-in's nodes come after *Utility* |
 | **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100%. Scroll bars show only when there is more to see. A network that is narrower than the window stands at the left, also after *Fit* |
 | **Node panel**, right | 284 px, can be resized or closed. It can't be made narrower than 240 px. With nothing selected: the network's name, its size and its notes |
 
@@ -352,11 +378,11 @@ paged tables.
 - **Update:** beliefs change at once. *More › Update while I work* turns that off. It starts off when compiling took more than 2 seconds, and with any algorithm but Core's junction tree, and the status line says so.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
-- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed *and counted*. In the list *Evidence*, an observation that waits for **Update** has an empty grey circle instead, with the tooltip *Waits for Update*, and *not counted*. When all of them wait, the list's title says it once: *not counted yet*. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
+- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed *and counted*. In the list *Evidence*, an observation that waits for **Update** has an empty grey circle instead, with the tooltip *Waits for Update*, and *not counted*. When the node's name needs that room, *not counted* is only in the tooltip. When all of them wait, the list's title says it once: *not counted yet*. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. A state that is ruled out has its name struck through, and the card has the green outline and the check mark. Its bars stay blue and neutral, because no state was observed. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
 - **A long name gives way.** *uncertain* and the check mark keep their room in the title line. The card gets wider for a long name, up to its limit, and then the name is cut in the middle: *Tem cân…pulmão*. The tooltip has the whole name.
 - **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
-- **What the evidence changed:** each state's bar, with a line where it was before any evidence.
+- **What the evidence changed:** each state's bar, with a line where it was before any evidence. For a node with ruled-out states, the sentence names the state that changed most among the others.
 - **Edit in Model** goes to the same node in *Model*. The evidence follows its node and its state, also when they get another name (#3814). If an edit removes one, the status line says which observation was dropped.
 
 | State | What it shows |
@@ -389,14 +415,18 @@ This is the first thing that people see after **See beliefs**. The list and the 
 | A node, no evidence | Its states with their bars, under *How probable each state is*. No line, because nothing changed. Then *What do you know about it?* and *Depends on* |
 | A node, with evidence | *What the evidence changed*, as in the picture above |
 | An observed node | The same, and its state is chosen under *What do you know about it?* |
-| Several nodes | *3 nodes selected*, and a list of them with their most likely state. A click on one selects only that one |
+| Several nodes | *3 nodes selected*, and a list of them with their most likely state. A click on one selects only that one. The first 20 show, then *Show all* |
 
+- ***Observed nodes on top* is on at first.** An observed node then stands only in *Evidence*. While the filter has a text, *Nodes* shows it too, so that a name is always found.
+- **The keyboard in *What do you know about it?*** The arrows only move the focus, and Space or Enter chooses. Otherwise each arrow would change the evidence and calculate again.
+- **Below 1000 px a click on a card doesn't open the panel,** because it would cover the canvas. **Details** opens it, and an open panel follows the selection.
 - **The whole row of a state takes the click,** from its name to its percentage, and has a tint under the pointer.
 - **When two states are equally likely,** both bars are blue. A list that has room for one shows the first in the order of the file.
 - **A right-click on a state** has *Observe “yes”*, or *Take back “yes”* on the observed one, then *Not this state* and *Uncertain evidence…*. The menu key and ⇧F10 open it for the state with the focus. After a line come [the node's own entries](#one-node-as-a-shape).
 - ***Not this state*, more than once.** A node with more than two states can have several. The list then says *not low, not high*, and from three on *3 states ruled out*, with their names in the tooltip. *Observe* on another state takes their place. On an observed state, *Not this state* takes the place of the observation. When only one state is left, it isn't marked as observed: the list still says what the user entered.
+    - **Evidence with only 0 and one other number,** from a file or another part of UnBBayes, says the same thing: the states with 0 are ruled out. It shows as *not low, not high*, not as uncertain.
 
-**The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)).
+**The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)). On a Mac a screen reader [may not say it by itself](#screen-readers-on-a-mac).
 
 ### A long compile
 
@@ -404,6 +434,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 ![After: the network is compiling for some seconds, and Model stays until it is done](../assets/design/core-5/dark/36-compiling.png#only-dark)
 
 - ***Model* stays, faded, until the beliefs are there.** So a network that can't be compiled never shows an empty *Beliefs*, and the [line above the canvas](#the-probability-table) comes where the user already is.
+- **What is faded:** the canvas from the moment the status line says *Compiling…*, and in *Beliefs* also the list and the panel, because they have numbers too.
 - The seconds count from 1 on. How long it will take isn't known, so the bar never shows a share.
 - **When it compiles for another algorithm,** or for an edit made while *Beliefs* was open, *Beliefs* stays in the place of *Model*, faded in the same way.
 - An update after an observation looks the same, with *Updating…*. The old numbers are faded, so nobody reads them as new.
@@ -440,8 +471,15 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
 - **Moving a card** works as today: drag it, or use *Align* and *Distribute*. It changes only this view. Today it also moves the node in the file; in 5.0, *Model* is the place for that, because in rows a card's place says nothing about the node's.
     - **Decided:** [Rommel decided it](https://github.com/UnBBayes/unbbayes/issues/2989#issuecomment-8037969546) on 2026-12-24: *Only the view*. The release notes of 5.0 name the change.
     - **The user is told when it happens.** The first time cards are moved in an open network, by dragging, *Align* or *Distribute*, the status line says *This move is only for Beliefs. To move nodes in the network, use Model.* A screen reader reads it too. It goes away like the line about an impossible observation: with the next observation, when another node is selected, or with Esc. It comes once for each network, until that is closed.
+    - **Several cards at once:** drag a frame around them, which takes only the cards that are entirely inside it, ⌘A for all, or ⇧ and a click to add one or take it out. Dragging one of them moves them all. A right-click on one of them has *Align* (left, right, top, bottom) and *Distribute* (equal gaps, from three cards on; the first and the last stay).
     - The arcs of a card that was moved in rows are straight.
+    - A card can be dragged by its name and by its states. A drag starts after 5 px, and then no state is observed. A moved card can cover
+      another one: the one that was selected last is on top.
+    - A click on a card opens the panel when the button is let go. A drag doesn't open it.
+    - No other card moves with it. A card stops at the edge of a canvas that shows whole. A canvas that scrolls gets larger instead, to the
+      right and below.
     - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
+    - After a visit to *Model* without an edit, the cards stand where the user left them.
 - **The file stays the same.** The positions in *Model* stay too, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
 - **The zoom buttons never hide a state:** a network larger than the view has free space below it, so that its last card can be scrolled clear of them.
 
@@ -896,6 +934,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Evidence · 3 observations · observe | Evidências · 3 observações · observar |
 | Ask… · question (MEBN and Learning) | Perguntar… · pergunta |
 | Select · Chance · Decision · Utility · Arc · Delete | Seleção · Probabilidade · Decisão · Utilidade · Arco · Excluir |
+| Click the canvas to add a node. Double-click here to add several. (tooltip of a node tool) | Clique na área da rede para adicionar um nó. Clique duas vezes aqui para adicionar vários. |
+| Drag from a cause to its effect. Double-click here to draw several arcs. (tooltip of *Arc*) | Arraste de uma causa até seu efeito. Clique duas vezes aqui para desenhar vários arcos. |
 | Edit table · Fill · Open large | Editar tabela · Preencher · Abrir grande |
 | Every column adds up to 1 | Todas as colunas somam 1 |
 | What the evidence changed | O que as evidências mudaram |
@@ -903,6 +943,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Uncertain evidence | Evidência incerta |
 | How probable each state should be in the answer | A probabilidade que cada estado deve ter na resposta |
 | Not this state | Não é este estado |
+| 3 states ruled out · It is not low or high | 3 estados excluídos · Não é “low” nem “high” |
 | Show as a shape · Show with bars | Mostrar como forma · Mostrar com barras |
 | Size to the name · Colour… · Align · Distribute | Ajustar ao nome · Cor… · Alinhar · Distribuir |
 | best choice · only choice left · expected value | melhor escolha · única opção possível · valor esperado |
@@ -968,14 +1009,21 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | This network is a section of a larger one. All sections are calculated together. | Esta rede é uma seção de uma rede maior. Todas as seções são calculadas juntas. |
 | Observed: {0} = “{1}” · Observed: {0} is not “{1}” · Uncertain evidence: {0} | Observado: {0} = “{1}” · Observado: {0} não é “{1}” · Evidência incerta: {0} |
 | Taken back: {0} · All evidence was cleared | Desfeito: {0} · Todas as evidências foram retiradas |
+| Observed: {0} is not “{1}” or “{2}” · Observed: {1} states of {0} ruled out | Observado: {0} não é “{1}” nem “{2}” · Observado: {1} estados de {0} excluídos |
+| The evidence was changed · Undone: {0} | As evidências foram alteradas · Desfeito: {0} |
+| junction tree, 0.02 s | árvore de junção, 0,02 s |
 | Undo: observe {0} = “{1}” · observe that {0} is not “{1}” | Desfazer: observar {0} = “{1}” · observar que {0} não é “{1}” |
 | Observe “{0}” · Take back “{0}” | Observar “{0}” · Desfazer “{0}” |
-| not low, not high · 3 states ruled out | não é baixo, não é alto · 3 estados excluídos |
+| not low, not high · 3 states ruled out | não é “baixo”, não é “alto” · 3 estados excluídos |
+| Every node is observed. | Todos os nós foram observados. |
+| The 3 observations didn't change this node. · The 3 observations changed this node by less than 0.1%. | As 3 observações não mudaram este nó. · As 3 observações mudaram este nó em menos de 0,1%. |
 | How probable each state is | A probabilidade de cada estado |
 | Nothing is observed yet. Observe something, and every number here changes to fit it. | Nada foi observado ainda. Observe algo, e todos os números mudam de acordo. |
 | Click a node's name to see more about it. · These numbers count your 3 observations. | Clique no nome de um nó para saber mais sobre ele. · Estes números contam com as suas 3 observações. |
 | 3 nodes selected | 3 nós selecionados |
-| Compiling… · Updating… · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 8 segundos até agora. Crenças abre quando terminar. |
+| Align: Left · Right · Top · Bottom | Alinhar: À esquerda · À direita · Em cima · Embaixo |
+| Distribute: Horizontally · Vertically | Distribuir: Na horizontal · Na vertical |
+| Compiling… · Updating… · 1 second so far. · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 1 segundo até agora. · 8 segundos até agora. Crenças abre quando terminar. |
 | The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |
@@ -1020,9 +1068,9 @@ keyboard. *View › Keys* hides it.
 |---|---|
 | F6, ⇧F6 | Next part, previous part: tool bar, tabs, list, canvas, table, panel |
 | Tab | Next control inside a part. On the canvas and in the lists, Tab leaves them |
-| ↑ ↓ on a card | Next state |
-| ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction |
-| Space | Observes the state, or takes it back, when the key is let go. Held while dragging, it moves the canvas, as today, and changes no evidence |
+| ↑ ↓ on a card | Next state, previous state. A screen reader says its name and its probability ([maybe not on a Mac](#screen-readers-on-a-mac)) |
+| ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction. On a card, ← and → do it without ⌥ too |
+| Space | Observes the state, or takes it back, when the key is let go. A press of the mouse on the canvas takes the focus off the state, and Space does nothing then. Held while dragging, it moves the canvas, as today, and changes no evidence |
 | Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
 | Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
 
@@ -1047,6 +1095,20 @@ on the selected row, or on the first row when none is selected.
 - **Never colour alone:** observed has a check mark, *best choice* is written, and the most likely state comes first or has the highest number.
 - **Screen readers:** a card reads *Has lung cancer: yes 44.4%, no 55.6%*, and *observed* when it is. A cell of a table reads its state, its number and its case, in this order: *yes, 0.8. Has bronchitis = yes, Tuberculosis or cancer = no*. In a marked column it adds *This column adds up to 0.9*.
 
+### Screen readers on a Mac
+
+Java 21 tells macOS when the keyboard goes to another control, but not when the words of the same control change. So VoiceOver may not read
+two things by itself: the card or the state that the keys go to on the canvas, and a new message in the status line. This comes from
+reading Java's code; nobody has listened yet. Before 5.0 somebody listens to three steps:
+
+| Step | In 5.0 |
+|---|---|
+| ↑ ↓ and ⌥ with an arrow on the cards: the card or the state is spoken | May be a known limit |
+| Space on a state: the message in the status line is spoken | May be a known limit |
+| Observing a state and hearing the new probability with only the list and the panel | Has to work |
+
+What stays silent goes into the known limits, with what to do instead: use the list and the panel, which have the same numbers.
+
 ## Risks
 
 - **Plug-ins that depend on a frame's title bar or size** may look wrong with D1. The plug-in checks of the release cover each one.
@@ -1070,6 +1132,7 @@ runs out, the cards of decisions keep today's look in the new colours, without n
 | 3 | Model and the table (3, 4) | The first-network tutorial works from start to end with the new tools |
 | 4 | Beliefs, uncertain evidence, options (5, 7, 8) | #2923 is fixed. *asia.net* with three observations shows the numbers of 4.50.0, and an impossible one changes nothing. A state that shows 0 after 23 agreeing reports, but is possible, can still be observed. A double-click on a state observes it and doesn't take it back, also with *Observed nodes on top*. ⌘ and one click change nothing |
 | 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows no number that ignores an open decision. #3531, #3528, #3491 and #3488 are fixed |
+| Extra | The small pictures of the start page | The six cards show their networks, light and dark, and the window opens as fast as before |
 | Extra | Curved arcs, after phase 4, and only once phase 5's work is safe | The conditions of D5 are met before the release candidate is cut. Otherwise they come in 5.1 |
 
 **Done when, for the release:** every row of the tables in [Where every function goes](#where-every-function-goes) works

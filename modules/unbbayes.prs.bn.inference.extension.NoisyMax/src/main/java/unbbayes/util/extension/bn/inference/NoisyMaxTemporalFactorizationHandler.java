@@ -118,6 +118,8 @@ public class NoisyMaxTemporalFactorizationHandler implements ICINodeFactorizatio
 		// create leak nodes
 		List<INode> leakNodes = new ArrayList<INode>(originalParents.size());	// leakNodes and originalParents shall correspond by indexes
 		
+		// noted before the nodes are made, so that undo() removes them also when this method fails halfway (#54)
+		getLeakBackup().put(mainNode, leakNodes);
 		for (INode parent : originalParents) {
 			// decide a position to insert node
 			Double x = null;
@@ -171,10 +173,7 @@ public class NoisyMaxTemporalFactorizationHandler implements ICINodeFactorizatio
 			
 			leakNodes.add(leak);
 		}
-		
-		// keep backup of leak nodes, so that we can delete them later
-		getLeakBackup().put(mainNode, leakNodes);
-		
+				
 		// backup original CPT, because we'll change it
 		getTableBackups().put(mainNode, (PotentialTable) table.clone());
 		
@@ -188,6 +187,7 @@ public class NoisyMaxTemporalFactorizationHandler implements ICINodeFactorizatio
 		
 		// Create divorcing nodes. We need numParents-2 divorcing nodes
 		List<INode> divorcingNodes = new ArrayList<INode>(leakNodes.size()-2);
+		getDivorcingNodesBackup().put(mainNode, divorcingNodes); // noted before the nodes are made, as the leak nodes
 		for (int leakIndex = 0; leakIndex < leakNodes.size(); leakIndex++) {
 			// extract the current leak node to be connected
 			Node leak = (Node) leakNodes.get(leakIndex);
@@ -245,10 +245,7 @@ public class NoisyMaxTemporalFactorizationHandler implements ICINodeFactorizatio
 			}
 			
 		}
-		
-		// backup divorcing nodes, because we may need to delete them later
-		getDivorcingNodesBackup().put(mainNode, divorcingNodes);
-		
+				
 		// make sure the cpt of the main node is 0% for all cells. 
 		for (int i = 0; i < table.tableSize(); i++) {
 			// This will facilitate a lot, because we'll only need to set a few cells to 100% and keep all others to 0%.

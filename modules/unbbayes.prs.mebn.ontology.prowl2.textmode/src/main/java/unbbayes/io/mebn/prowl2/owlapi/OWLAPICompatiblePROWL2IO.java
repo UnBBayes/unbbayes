@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -249,6 +250,12 @@ public class OWLAPICompatiblePROWL2IO
 	private ResourceBundle resource;
 
 	private INonPROWLClassExtractor nonPROWLClassExtractor;
+
+	/**
+	 * The individuals whose name differs only in upper and lower case from that of an individual read before, by name. Entities
+	 * with such names are one and the same, but states are not (#3869).
+	 */
+	private Map<String, OWLNamedIndividual> namesInAnotherCase = new LinkedHashMap<String, OWLNamedIndividual>();
 
 	/** What the last call of {@link #loadMebn(File)} left out or read in another way (#3333). */
 	private ReadingWarnings readingWarnings = new ReadingWarnings();
@@ -489,6 +496,7 @@ public class OWLAPICompatiblePROWL2IO
 		}
 
 		this.readingWarnings = new ReadingWarnings();
+		this.namesInAnotherCase.clear();
 
 		if (ontology.getOntologyID() == null
 				|| !ontology.getOntologyID().getOntologyIRI().isPresent()) {
@@ -1679,6 +1687,38 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 	/**
+	 * Remembers an individual that {@link ObjectEntity#addInstance(String)} took for another one, because their names differ only in
+	 * upper and lower case. {@link #addStatesInAnotherCase} makes a state of it.
+	 *
+	 * @param instance what {@link ObjectEntity#addInstance(String)} returned for the name
+	 */
+	private void noteNameInAnotherCase(String name, ObjectEntityInstance instance, OWLNamedIndividual individual) {
+		if (!name.equals(instance.getName())) {
+			this.namesInAnotherCase.put(name, individual);
+		}
+	}
+
+	/**
+	 * Makes the states that have no instance of their own, because their name differs only in upper and lower case from another one.
+	 *
+	 * @param states gets them, by name
+	 */
+	private void addStatesInAnotherCase(OWLOntology ontology, MultiEntityBayesianNetwork mebn, Map<String, CategoricalStateEntity> states) {
+		for (Map.Entry<String, OWLNamedIndividual> name : this.namesInAnotherCase.entrySet()) {
+			CategoricalStateEntity state = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(name.getKey());
+			state.setDescription(getComment(ontology, (OWLEntity) name.getValue()));
+			state.setLabel(getLabel(ontology, (OWLEntity) name.getValue()));
+			try {
+				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, state, name.getValue().getIRI());
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
+			mebn.getNamesUsed().add(name.getKey());
+			states.put(name.getKey(), state);
+		}
+	}
+
+	/**
 	 * This method overwrites the superclass just to add individuals of owl:Thing
 	 * (nothing else) as an object entity's individual.
 	 * 
@@ -1816,6 +1856,7 @@ public class OWLAPICompatiblePROWL2IO
 						}
 
 						ObjectEntityInstance addedInstance = mebnEntity.addInstance(individualName);
+						noteNameInAnotherCase(individualName, addedInstance, individual.asOWLNamedIndividual());
 						mebn.getObjectEntityContainer().addEntityInstance(addedInstance);
 						ret.put(individualName, addedInstance);
 
@@ -1900,6 +1941,7 @@ public class OWLAPICompatiblePROWL2IO
 			try {
 				String individualName = this.extractName(individualOfThing.asOWLNamedIndividual());
 				ObjectEntityInstance addedInstance = owlThingAsMEBNEntity.addInstance(individualName);
+				noteNameInAnotherCase(individualName, addedInstance, individualOfThing.asOWLNamedIndividual());
 				mebn.getObjectEntityContainer().addEntityInstance(addedInstance);
 				ret.put(individualName, addedInstance);
 
@@ -2644,6 +2686,7 @@ public class OWLAPICompatiblePROWL2IO
 							} catch (Exception e) {
 								System.err.println("There was a problem extracting possible values of "
 										+ domainResidentNode + ", but we'll keep loading other values.");
+								this.readingWarnings.addLostState(domainResidentNode, symbolicLink.getLiteral());
 								e.printStackTrace();
 								continue;// ignore and continue
 							}
@@ -6983,6 +7026,7 @@ public class OWLAPICompatiblePROWL2IO
 				t.printStackTrace();
 			}
 		}
+		addStatesInAnotherCase(ontology, mebn, ret);
 		return ret;
 	}
 

@@ -2,18 +2,21 @@
 // and bars, where a click observes a state and Alt-click rules it out, with P(evidence) and Clear
 // all; and a Nodes outline with a filter that finds a node on the canvas.
 
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { onlyExplains } from '../account/ViewOnly';
-import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
+import { mostLikely, stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
 import { noUtility, whatIfText, type EvidenceHandler } from '../canvas/evidence';
 import type { Messages } from '../i18n';
 import { isFolder } from '../protocol/hierarchy';
 import type { HierarchyItem } from '../protocol/types';
 import { Icon } from '../shell/Icon';
 import { Tip } from '../shell/Tip';
+import { waits } from '../shell/waiting';
 import { EVIDENCE_ORDERS, loadEvidenceOrder, orderNodes, saveEvidenceOrder, type EvidenceOrder } from './order';
 import './evidence-panel.css';
+import type { Finding } from '../protocol/types';
+import { isSoft } from './softEvidence';
 import './soft-evidence.css';
 
 type Tab = 'evidence' | 'nodes';
@@ -35,6 +38,8 @@ export interface EvidencePanelProps {
   /** Selects a node and brings it into view. */
   onFind: (node: string) => void;
   onClose: () => void;
+  /** Another panel has its place (#3745). */
+  waiting?: boolean;
 }
 
 function percent(p: number | null): string {
@@ -95,7 +100,7 @@ function Tree({ level, render }: { level: Level; render: (node: BeliefFlowNode) 
   );
 }
 
-export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose }: EvidencePanelProps) {
+export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose, waiting = false }: EvidencePanelProps) {
   const blocked = evidence.explain && onlyExplains(evidence.explain);
   const picker = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('evidence');
@@ -113,7 +118,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
   };
 
   return (
-    <aside className="evidence-panel" aria-label={messages.leftPanelLabel}>
+    <aside className="evidence-panel" aria-label={messages.leftPanelLabel} {...waits(waiting)}>
       <div className="evidence-tabs" role="tablist" aria-label={messages.leftPanelLabel}>
         <button type="button" role="tab" aria-selected={tab === 'evidence'} onClick={() => setTab('evidence')}>
           {messages.evidenceTab}
@@ -123,7 +128,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
         </button>
         <span className="ub-spacer" />
         <Tip label={messages.hideLeftPanel}>
-          <button type="button" className="ub-icon-button" aria-label={messages.hideLeftPanel} onClick={onClose}>
+          <button type="button" className="ub-icon-button panel-close" aria-label={messages.hideLeftPanel} onClick={onClose}>
           <Icon name="columns-2" />
         </button>
         </Tip>
@@ -197,10 +202,10 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
             level={tree}
             render={(n) => (
               <li key={n.id}>
-                <button type="button" className={`kind-${n.data.type}`} onClick={() => onFind(n.data.name)}>
+                <button type="button" className={`kind-${n.data.type}`} data-node={n.data.name} onClick={() => onFind(n.data.name)}>
                   <span className="belief-dot" aria-hidden="true" />
                   <span>{n.data.name}</span>
-                  {n.data.finding !== null && <Icon name="check" size={10} />}
+                  <FindingMark finding={n.data.finding} />
                 </button>
               </li>
             )}
@@ -212,12 +217,27 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
   );
 }
 
+/** Beside a node's name: a green check mark once observed, ≈ for uncertain evidence, which is never green (#3034). */
+function FindingMark({ finding }: { finding: Finding | null }) {
+  if (finding === null) {
+    return null;
+  }
+  return isSoft(finding) ? (
+    <span className="finding-soft" aria-hidden="true">
+      ≈
+    </span>
+  ) : (
+    <Icon name="check" size={10} className="finding-check" />
+  );
+}
+
 function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: EvidenceHandler }) {
   const { data } = node;
   const marks = stateMarks(
     data.bars.map((b) => b.state),
     data.finding,
   );
+  const most = mostLikely(data.bars);
   const clickable = evidence.enabled && takesEvidence(data.type);
   const readOnly = evidence.explain && { ...onlyExplains(evidence.explain), 'aria-label': undefined, title: undefined };
   return (
@@ -225,6 +245,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
       <div className="evidence-node-name">
         <span className="belief-dot" aria-hidden="true" />
         <span>{data.name}</span>
+        <FindingMark finding={data.finding} />
         {clickable && evidence.onSoft && (
           <Tip label={evidence.messages.softEvidenceFor(data.name)}>
             <button
@@ -255,7 +276,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
               {/* an empty track would look like 0 (#3490), and a full one like advice (#3528) */}
               {!none && !whatIf && (
                 <span className="belief-track">
-                  <span className="belief-fill" style={{ width: `${(bar.probability ?? 0) * 100}%`, '--p': bar.probability ?? 0 } as CSSProperties} />
+                  <span className="belief-fill" style={{ width: `${(bar.probability ?? 0) * 100}%` }} />
                 </span>
               )}
               {/* a decision's option shows its expected utility, not a probability (#908) */}
@@ -263,7 +284,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
             </>
           );
           return (
-            <li key={bar.state} className={`evidence-row${mark ? ` ${mark}` : ''}${data.stale ? ' stale' : ''}`} title={whatIf ?? none?.why}>
+            <li key={bar.state} className={`evidence-row${most[i] ? ' most' : ''}${mark ? ` ${mark}` : ''}${data.stale ? ' stale' : ''}`} title={whatIf ?? none?.why}>
               {clickable ? (
                 <button
                   type="button"

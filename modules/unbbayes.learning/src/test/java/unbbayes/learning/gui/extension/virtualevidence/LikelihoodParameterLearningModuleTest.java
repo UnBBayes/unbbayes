@@ -18,8 +18,12 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.controller.FileHistoryController;
 import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
@@ -58,6 +62,56 @@ public class LikelihoodParameterLearningModuleTest {
 			module.dispose();
 		}
 	}
+
+	/**
+	 * The way of the Tools menu (#4521): the wizard loads the network through {@code getNetworkIO()}, then the CSV
+	 * file, and trains. Only the two file choosers are left out. The data is the example of the tutorial.
+	 */
+	@Test
+	public void theMenuTrainsTheTutorialsExample() throws Exception {
+		File net = folder.newFile("vehicle.net");
+		Files.write(net.toPath(), TUTORIAL_NET.getBytes(StandardCharsets.UTF_8));
+		final File csv = folder.newFile("vehicle.csv");
+		Files.write(csv.toPath(), "Kind,Fast,Large\ncar,0.9,0.2\ncar,0.7,0.1\ntruck,0.2,0.95\n".getBytes(StandardCharsets.UTF_8));
+		LikelihoodParameterLearningModule module = new LikelihoodParameterLearningModule() {
+			@Override
+			protected File chooseTrainingData(FileHistoryController history) {
+				return csv;
+			}
+		};
+		try {
+			ProbabilisticNetwork trained = (ProbabilisticNetwork) module.runWizard(net);
+			PotentialTable fast = (PotentialTable) ((ProbabilisticNode) trained.getNode("Fast")).getProbabilityFunction();
+			// car, true: (1 + 0.9 + 0.7) / (2 + 2)
+			assertEquals(0.65f, fast.getValue(1), 1e-5f);
+		} finally {
+			module.dispose();
+		}
+	}
+
+	/** A program that gives the data first still gets a trained network from load (#4521). */
+	@Test
+	public void loadTrainsWhenTheDataWasGivenFirst() throws Exception {
+		File net = folder.newFile("vehicle.net");
+		Files.write(net.toPath(), TUTORIAL_NET.getBytes(StandardCharsets.UTF_8));
+		CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) CSVLikelihoodEvidenceParameterLearning
+				.getInstance(null, new ByteArrayInputStream("Kind,Fast,Large\ncar,0.9,0.2\ncar,0.7,0.1\ntruck,0.2,0.95\n"
+						.getBytes(StandardCharsets.UTF_8)));
+		ProbabilisticNetwork trained = (ProbabilisticNetwork) learner.load(net);
+		PotentialTable fast = (PotentialTable) ((ProbabilisticNode) trained.getNode("Fast")).getProbabilityFunction();
+		assertEquals(0.65f, fast.getValue(1), 1e-5f);
+	}
+
+	private static final String TUTORIAL_NET = "net\n{\n}\n"
+			+ "node Kind\n{\n  states = (\"car\" \"truck\");\n}\n"
+			+ "node Fast\n{\n  states = (\"false\" \"true\");\n}\n"
+			+ "node Large\n{\n  states = (\"false\" \"true\");\n}\n"
+			+ "potential (Kind)\n{\n  data = (0.5 0.5);\n}\n"
+			+ "potential (Fast | Kind)\n{\n  data = ((0.5 0.5)(0.5 0.5));\n}\n"
+			+ "potential (Large | Kind)\n{\n  data = ((0.5 0.5)(0.5 0.5));\n}\n";
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	/** After training, the window names the class states without a record and the skipped cells (#4238, #374). */
 	@Test
@@ -147,5 +201,70 @@ public class LikelihoodParameterLearningModuleTest {
 		} finally {
 			controller.setDefaultLocale(original);
 		}
+	}
+
+	/** The menu asks nothing when the true state is clear, and once, before any table changes, when it isn't (#4532). */
+	@Test
+	public void theMenuAsksOnlyWhenTheTrueStateIsNotClear() throws Exception {
+		assertEquals(Collections.emptyList(), menu("\"present\" \"absent\"", true).asked);
+		Menu continued = menu("\"low\" \"high\"", true);
+		assertEquals(Collections.singletonList("{Fast=high}"), continued.asked);
+		assertEquals(0.65f, continued.fastIsTheLastState(), 1e-5f);
+
+		Menu cancelled = menu("\"low\" \"high\"", false);
+		assertEquals(Collections.singletonList("{Fast=high}"), cancelled.asked);
+		assertEquals("nothing opens", null, cancelled.trained);
+		assertEquals("no table changes", 0.5f, cancelled.fastIsTheLastState(), 1e-5f);
+	}
+
+	/** The question names each clue with its state. */
+	@Test
+	public void theQuestionNamesTheCluesAndTheirStates() {
+		String question = LikelihoodParameterLearningModule.guessedStatesQuestion(Collections.singletonMap("Fast", "high"));
+		assertTrue(question, question.contains("Fast: high"));
+	}
+
+	private static class Menu {
+		final java.util.List<String> asked = new java.util.ArrayList<String>();
+		Object trained;
+		ProbabilisticNetwork net;
+
+		float fastIsTheLastState() {
+			PotentialTable table = (PotentialTable) ((ProbabilisticNode) net.getNode("Fast")).getProbabilityFunction();
+			return table.getValue(1); // car, last state
+		}
+	}
+
+	/** The wizard on the tutorial's example with other states for Fast, the answer to the question given. */
+	private Menu menu(String fastStates, final boolean answer) throws Exception {
+		File net = folder.newFile();
+		File renamed = new File(net.getPath() + ".net");
+		Files.write(renamed.toPath(), TUTORIAL_NET.replaceFirst("(node Fast\\n\\{\\n  states = \\()\"false\" \"true\"", "$1" + fastStates)
+				.getBytes(StandardCharsets.UTF_8));
+		final File csv = folder.newFile();
+		Files.write(csv.toPath(), "Kind,Fast,Large\ncar,0.9,0.2\ncar,0.7,0.1\ntruck,0.2,0.95\n".getBytes(StandardCharsets.UTF_8));
+		final Menu result = new Menu();
+		final CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) CSVLikelihoodEvidenceParameterLearning
+				.getInstance();
+		LikelihoodParameterLearningModule module = new LikelihoodParameterLearningModule() {
+			@Override
+			protected File chooseTrainingData(FileHistoryController history) {
+				return csv;
+			}
+
+			@Override
+			protected boolean confirmGuessedStates(java.util.Map<String, String> guesses) {
+				result.asked.add(guesses.toString());
+				return answer;
+			}
+		};
+		module.setLearningComponent(learner);
+		try {
+			result.trained = module.runWizard(renamed);
+			result.net = learner.getNet();
+		} finally {
+			module.dispose();
+		}
+		return result;
 	}
 }

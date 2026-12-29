@@ -7,12 +7,20 @@ package unbbayes.gallery;
 public final class GalleryEntry {
 
 	private final String id, title, url, sha256, citation, doi, modelBy, source, sourcePage, licence, licenceEvidence,
-			licencePages, note;
-	private final int nodes, arcs;
+			licencePages, note, originalTitle, authors, about, aboutPt, notePt, changes, terms;
+	private final int nodes, arcs, decisions;
 
 	public GalleryEntry(String id, String title, String url, String sha256, int nodes, int arcs, String citation,
 			String doi, String modelBy, String source, String sourcePage, String licence, String licenceEvidence,
 			String licencePages, String note) {
+		this(id, title, url, sha256, nodes, arcs, citation, doi, modelBy, source, sourcePage, licence, licenceEvidence,
+				licencePages, note, null, null, 0, null, null, null, null, null);
+	}
+
+	GalleryEntry(String id, String title, String url, String sha256, int nodes, int arcs, String citation,
+			String doi, String modelBy, String source, String sourcePage, String licence, String licenceEvidence,
+			String licencePages, String note, String originalTitle, String authors, int decisions, String about,
+			String aboutPt, String notePt, String changes, String terms) {
 		this.id = id;
 		this.title = title;
 		this.url = url;
@@ -28,6 +36,14 @@ public final class GalleryEntry {
 		this.licenceEvidence = licenceEvidence;
 		this.licencePages = licencePages;
 		this.note = note;
+		this.originalTitle = originalTitle;
+		this.authors = authors;
+		this.decisions = decisions;
+		this.about = about;
+		this.aboutPt = aboutPt;
+		this.notePt = notePt;
+		this.changes = changes;
+		this.terms = terms;
 	}
 
 	/** @return the short id, such as {@code asia}. */
@@ -60,6 +76,21 @@ public final class GalleryEntry {
 	public String getLicencePages() { return licencePages; }
 	/** @return an extra note to show with the model (for example a copy that differs from the original), or null. */
 	public String getNote() { return note; }
+
+	/** @return the note in this language ({@code pt}, else English), or null. */
+	public String getNote(String language) { return "pt".equals(language) && notePt != null ? notePt : note; }
+	/** @return the title that the authors gave the model, when the list shows another name; else null. */
+	public String getOriginalTitle() { return originalTitle; }
+	/** @return the authors of the model, for the search, or null. */
+	public String getAuthors() { return authors; }
+	/** @return the number of decisions among the nodes. */
+	public int getDecisions() { return decisions; }
+	/** @return one line on what the model is about, in this language ({@code pt}, else English), or null. */
+	public String getAbout(String language) { return "pt".equals(language) && aboutPt != null ? aboutPt : about; }
+	/** @return what UnBBayes changed in its copy, or null when the file is as its source has it. */
+	public String getChanges() { return changes; }
+	/** @return what the licence asks to say with every copy (no warranty, no endorsement), or null. */
+	public String getTerms() { return terms; }
 
 	@Override
 	public String toString() {

@@ -56,6 +56,8 @@ class NetworkControllerTest {
 	@BeforeEach
 	void theNetworkExists() {
 		when(networks.ownership(ID)).thenReturn(Optional.of(Ownership.LEGACY));
+		// reads count against an address's rate (#3778); the real service always names one
+		when(networks.clientOf(any(), any())).thenReturn("127.0.0.1");
 	}
 
 	private final HttpClient http = HttpClient.newHttpClient();

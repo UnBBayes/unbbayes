@@ -30,6 +30,14 @@ interface PartHost extends Appearance.Commands {
 	 */
 	boolean edit(String question, String action, Runnable change, String said);
 
+	/**
+	 * Changes one resident node as {@link #edit} does, and as a step of <i>Undo</i> (#4151). The change may touch only the node's states or
+	 * number, its table and its observations.
+	 *
+	 * @param step what the change is called in the menu, after <i>Undo</i>
+	 */
+	boolean editNode(ResidentNode node, String step, String question, String action, Runnable change, String said);
+
 	/** The description was changed while it was being typed; the model has it. */
 	void described();
 

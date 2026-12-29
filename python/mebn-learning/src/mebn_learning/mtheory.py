@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from mebn_learning import bridge
-from mebn_learning.importer import MERGED_FILE
+from mebn_learning.importer import GROUPS_FILE, MERGED_FILE
 from mebn_learning.progress import run_program
 
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
@@ -57,7 +57,7 @@ SET_UP = (
 # a bridge jar older than this package (a --classpath or $MEBN_LEARNING_CLASSPATH that names the last release's, #3015)
 OLD_JAVA_SIDE = f"the Java side is older than this mebn-learning and can't do all it needs: {SET_UP}"
 # What an older Java side doesn't know, that of 0.2.0 or, for the last one, 0.3.1. Its --help names all its options, so an old one can be told before any work (#3546)
-NEW_OPTIONS = ("--labels", "--mapping", "--check", "--mode-as")
+NEW_OPTIONS = ("--labels", "--mapping", "--check", "--mode-as", "--numbers")
 
 
 class JavaNotFoundError(JavaSideError):
@@ -175,7 +175,7 @@ def export_args(
     mode_as: str | None = None,
 ) -> list[str]:
     """``data`` and ``mapping`` go together (#3013): the states get the names of the values in the data folder, and the
-    mapping file gets the original of each one."""
+    mapping file gets the original of each one. The columns of numbers are written as numbers when the folder has their cuts (#3398)."""
     if (data is None) != (mapping is None):
         raise ValueError("--data and --mapping go together")
     args = ["export", str(theory), str(out)]
@@ -192,6 +192,8 @@ def export_args(
         if not labels.is_file():
             raise ValueError(f"{data} has no labels.json, which says what each state is called: 'import' writes it")
         args += ["--labels", str(labels), "--mapping", str(mapping)]
+        if (data / GROUPS_FILE).is_file():  # check-data writes it, import doesn't (#3398)
+            args += ["--numbers", str(data / GROUPS_FILE)]
     return args
 
 

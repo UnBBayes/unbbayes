@@ -3,6 +3,7 @@ package unbbayes.util.extension.bn.inference;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,6 +109,55 @@ public class ICIFactorizationEditModeTest {
 			text.append('\n');
 		}
 		return text.toString();
+	}
+
+	/** The window's way back to editing (#54), also a second time. */
+	@Test
+	public void returnToEditingPutsTheNetworkBack() throws Exception {
+		for (ICIFactorizationJunctionTreeAlgorithm algorithm : algorithms()) {
+			ProbabilisticNetwork net = fever(.3f, .1f, .01f);
+			String entered = entered(net);
+			algorithm.setNetwork(net);
+			algorithm.run();
+			assertTrue("the table must be taken apart", net.getNodeCount() > 4);
+			algorithm.returnToEditing();
+			assertEquals(entered, entered(net));
+			algorithm.returnToEditing();
+			assertEquals(entered, entered(net));
+		}
+	}
+
+	/** A compile that fails after any number of new nodes leaves nothing of them behind (#54). */
+	@Test
+	public void aCompileThatFailsHalfwayIsUndone() throws Exception {
+		for (int allowed = 0; allowed < 4; allowed++) { // three leak nodes and one divorcing node
+			final int made = allowed;
+			NoisyMaxTemporalFactorizationHandler failing = new NoisyMaxTemporalFactorizationHandler() {
+				private int nodes = 0;
+				@Override
+				protected ProbabilisticNode addNewNodeToNet(String name, Double x, Double y, ProbabilisticNode main,
+						ProbabilisticNetwork network) {
+					if (nodes++ == made) {
+						throw new IllegalStateException("stop here");
+					}
+					return super.addNewNodeToNet(name, x, y, main, network);
+				}
+			};
+			ICIFactorizationJunctionTreeAlgorithm algorithm = new ICIFactorizationJunctionTreeAlgorithm();
+			algorithm.setFactorizationHandlerList(new ArrayList<ICINodeFactorizationHandler>(
+					Collections.singletonList(failing)));
+			ProbabilisticNetwork net = fever(.3f, .1f, .01f);
+			String entered = entered(net);
+			algorithm.setNetwork(net);
+			try {
+				algorithm.run();
+				fail("the compile must fail after " + made + " nodes");
+			} catch (IllegalStateException expected) {
+				assertEquals("stop here", expected.getMessage());
+			}
+			algorithm.returnToEditing();
+			assertEquals("after " + made + " nodes", entered, entered(net));
+		}
 	}
 
 	/** The first example of #4359. */

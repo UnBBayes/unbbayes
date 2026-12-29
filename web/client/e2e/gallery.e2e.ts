@@ -34,6 +34,14 @@ test('the start page loads no model: a file is read only when somebody opens it'
   const files: string[] = [];
   page.on('request', (r) => /\.net(\.gz)?(\?|$)/.test(r.url()) && files.push(r.url()));
   await page.goto('/');
+  // without sign-in there are no tabs: by keyboard to the examples, and from there to the window (#4042)
+  await page.getByRole('button', { name: 'Browse the gallery' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Examples' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Examples' })).toBeInViewport();
+  await page.getByRole('button', { name: 'From a URL…' }).click();
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'From a URL…' })).toBeFocused();
   await page.getByRole('button', { name: 'From the gallery or a URL…' }).click();
   await dialog(page).getByRole('button', { name: /Asia/ }).click();
   await expect(dialog(page)).toContainText('LGPL');

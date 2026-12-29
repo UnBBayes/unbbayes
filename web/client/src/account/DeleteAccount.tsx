@@ -5,7 +5,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { fetchInfo } from '../api';
 import { forgetOtherAccounts } from '../home/recent';
 import type { Messages } from '../i18n';
-import { forgetAccount } from '../protocol/unsent';
+import { accountWasDeleted } from '../protocol/unsent';
 import { AccountError, START_PAGE, deleteAccount, fetchDeletion, type Account, type Deletion } from './account';
 import { leaveNotice, useAccount } from './AccountProvider';
 import { useDialogKeys } from './useDialogKeys';
@@ -64,10 +64,10 @@ export function DeleteAccount({ account, messages, fetcher, leave }: DeleteAccou
       return false;
     }
     if (account.id !== undefined) {
-      forgetAccount(account.id);
+      accountWasDeleted(account.id); // the server has said so
     }
     forgetOtherAccounts(null);
-    leaveNotice({ text: words.accountDeleted });
+    leaveNotice({ text: words.accountDeleted, accountDeleted: true });
     leave(START_PAGE);
     return true;
   };

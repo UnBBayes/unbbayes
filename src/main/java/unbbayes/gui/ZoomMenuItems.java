@@ -125,11 +125,11 @@ public final class ZoomMenuItems {
 
 	/**
 	 * @param window an internal window, may be null
-	 * @return its network canvas, or null if it is not a network window
+	 * @return the canvas that it shows, or null if it is not a network window
 	 */
 	static UCanvas canvasOf(JInternalFrame window) {
 		if (window instanceof NetworkWindow) {
-			return ((NetworkWindow) window).getGraphPane();
+			return ((NetworkWindow) window).getShownCanvas();
 		}
 		return null;
 	}

@@ -31,6 +31,10 @@
       "upTo": "1.0.8"
     },
     {
+      "en": "Set up the server before or after you install: only Infer needs it.",
+      "pt": "Configure o servidor antes ou depois de instalar: só Inferir precisa dele."
+    },
+    {
       "en": "Without the server you can read a model, but not calculate.",
       "pt": "Sem o servidor, você pode ler um modelo, mas não calcular."
     }

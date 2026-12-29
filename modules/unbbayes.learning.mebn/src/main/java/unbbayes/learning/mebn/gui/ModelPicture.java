@@ -105,6 +105,8 @@ class ModelPicture extends JPanel {
 	private static final class Group {
 		final String table;
 		final int layer;
+		/** The height of a column's card. */
+		final int card;
 		final List<String> columns = new ArrayList<String>();
 		final Set<Group> beside = new LinkedHashSet<Group>();
 		final Rectangle2D box = new Rectangle2D.Double();
@@ -112,31 +114,36 @@ class ModelPicture extends JPanel {
 		final Set<String> loops = new LinkedHashSet<String>();
 		final Map<String, Integer> straight = new HashMap<String, Integer>();
 
-		Group(String table, int layer) {
+		Group(String table, int layer, int card) {
+			this.card = card;
 			this.table = table;
 			this.layer = layer;
 		}
 
 		double height() {
-			return table == null ? LANE : TITLE + down(columns.size() - 1) + CARD + (loops.contains(columns.get(columns.size() - 1)) ? LOOP - 6 : 0) + PAD;
+			return table == null ? LANE : TITLE + down(columns.size() - 1) + card + (loops.contains(columns.get(columns.size() - 1)) ? LOOP - 6 : 0) + PAD;
 		}
 
 		/** @return how far a column is below the first one */
 		double down(int column) {
 			double y = 0;
 			for (String above : columns.subList(0, column)) {
-				y += CARD + Math.max(straight.containsKey(above) ? straight.get(above) : BETWEEN, loops.contains(above) ? LOOP : 0);
+				y += card + Math.max(straight.containsKey(above) ? straight.get(above) : BETWEEN, loops.contains(above) ? LOOP : 0);
 			}
 			return y;
 		}
 	}
 
-	private static final int EDGE = 12, PAD = 10, TITLE = 30, CARD = 36, BETWEEN = 14, DOWN = 22, LANE = 20, MIN = 84, MAX = 168, SIGN = 20, APART = 4, LOOP = 40;
+	private static final int EDGE = 12, PAD = 10, TITLE = 30, CARD = 36, CARD_OF_TWO = 44, BETWEEN = 14, DOWN = 22, LANE = 20, MIN = 84, MAX = 168, SIGN = 20, APART = 4, LOOP = 40;
 
 	private final Map<String, Group> groups = new LinkedHashMap<String, Group>();
 	private final Map<String, Rectangle2D> cards = new LinkedHashMap<String, Rectangle2D>();
 	private final Map<String, Rectangle2D> titles = new LinkedHashMap<String, Rectangle2D>();
 	private final List<Arc> arcs;
+	/** The second line of some cards, by their column. */
+	private final Map<String, String> lines;
+	/** The height of every card: more when one has a second line. */
+	private final int card;
 	private final List<List<Group>> layers = new ArrayList<List<Group>>();
 	private Dimension size = new Dimension();
 	/** Whether these are the arcs of a check: their signs have one letter, and lines of several kinds run side by side. */
@@ -148,7 +155,14 @@ class ModelPicture extends JPanel {
 
 	/** @param columns the learned columns as {@code Table.Column}, in their order */
 	ModelPicture(List<String> columns, List<Arc> arcs, final Picked picked) {
+		this(columns, Collections.<String, String>emptyMap(), arcs, picked);
+	}
+
+	/** @param lines a second line for the cards of some columns */
+	ModelPicture(List<String> columns, Map<String, String> lines, List<Arc> arcs, final Picked picked) {
 		super(null);
+		this.lines = lines;
+		card = lines.isEmpty() ? CARD : CARD_OF_TWO;
 		this.arcs = arcs;
 		setOpaque(true);
 		setBackground(Ui.palette().canvas());
@@ -275,7 +289,7 @@ class ModelPicture extends JPanel {
 	@Override
 	public String getToolTipText(MouseEvent e) {
 		String card = cardAt(e.getPoint());
-		return card == null ? null : Ui.escaped(card);
+		return card == null ? null : Ui.escaped(lines.containsKey(card) ? card + ", " + lines.get(card) : card);
 	}
 
 	// ---- layout
@@ -318,7 +332,7 @@ class ModelPicture extends JPanel {
 				}
 				titles.put(g.table, new Rectangle2D.Double(x + PAD, g.box.getY() + 7, Math.min(width, getFontMetrics(getFont()).stringWidth(g.table) + 1), 17));
 				for (int c = 0; c < g.columns.size(); c++) {
-					cards.put(g.columns.get(c), new Rectangle2D.Double(x + PAD, g.box.getY() + TITLE + g.down(c), width, CARD));
+					cards.put(g.columns.get(c), new Rectangle2D.Double(x + PAD, g.box.getY() + TITLE + g.down(c), width, card));
 				}
 			}
 			boolean last = i == layers.size() - 1;
@@ -341,9 +355,14 @@ class ModelPicture extends JPanel {
 			width = Math.max(width, g.table == null ? 0 : getFontMetrics(getFont()).stringWidth(g.table) + 1);
 			for (String c : g.columns) {
 				width = Math.max(width, getFontMetrics(getFont()).stringWidth(alone(c)) + 20);
+				width = Math.max(width, lines.containsKey(c) ? getFontMetrics(secondFont()).stringWidth(lines.get(c)) + 20 : 0);
 			}
 		}
 		return Math.min(MAX, width);
+	}
+
+	private static Font secondFont() {
+		return Ui.font(Font.PLAIN, Ui.CAPTION);
 	}
 
 	/** Each table is one layer to the right of every earlier table that an arc joins it to. */
@@ -363,7 +382,7 @@ class ModelPicture extends JPanel {
 					layer = Math.max(layer, groups.get(other).layer + 1);
 				}
 			}
-			Group g = new Group(t, layer);
+			Group g = new Group(t, layer, card);
 			groups.put(t, g);
 			while (layers.size() <= layer) {
 				layers.add(new ArrayList<Group>());
@@ -408,7 +427,7 @@ class ModelPicture extends JPanel {
 			for (int layer = from.layer + step; from != to && layer != to.layer; layer += step) {
 				String key = layer + " " + (a.look.ofCheck() ? a.look : "") + " " + a.parent;
 				if (!lanes.containsKey(key)) {
-					lanes.put(key, new Group(null, layer));
+					lanes.put(key, new Group(null, layer, card));
 					layers.get(layer).add(lanes.get(key));
 				}
 				way.add(lanes.get(key));
@@ -685,7 +704,7 @@ class ModelPicture extends JPanel {
 			line(g, arcs.get(selected), true);
 		}
 		for (Map.Entry<String, Rectangle2D> c : cards.entrySet()) {
-			card(g, c.getValue(), alone(c.getKey()), c.getKey().equals(chosenCard));
+			card(g, c.getValue(), alone(c.getKey()), lines.get(c.getKey()), c.getKey().equals(chosenCard));
 		}
 		for (int i = 0; i < arcs.size(); i++) {
 			if (i != selected) {
@@ -704,7 +723,7 @@ class ModelPicture extends JPanel {
 	}
 
 	/** A node card of Core's canvas, with the colour of a chance node at its left. */
-	private static void card(Graphics2D g, Rectangle2D r, String name, boolean chosen) {
+	private static void card(Graphics2D g, Rectangle2D r, String name, String second, boolean chosen) {
 		CanvasPalette p = Ui.palette();
 		RoundRectangle2D card = new RoundRectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight(), 14, 14);
 		g.setColor(p.nodeFill());
@@ -719,7 +738,15 @@ class ModelPicture extends JPanel {
 		g.draw(card);
 		g.setColor(p.text());
 		String said = fit(name, g.getFontMetrics(), r.getWidth() - 16);
-		g.drawString(said, (float) (r.getCenterX() + 2 - g.getFontMetrics().stringWidth(said) / 2.0), (float) r.getCenterY() + 4.5f);
+		g.drawString(said, (float) (r.getCenterX() + 2 - g.getFontMetrics().stringWidth(said) / 2.0), (float) r.getCenterY() + (second == null ? 4.5f : -2.5f));
+		if (second != null) {
+			Font first = g.getFont();
+			g.setFont(secondFont());
+			g.setColor(p.mutedText());
+			String cut = fit(second, g.getFontMetrics(), r.getWidth() - 12);
+			g.drawString(cut, (float) (r.getCenterX() + 2 - g.getFontMetrics().stringWidth(cut) / 2.0), (float) r.getCenterY() + 13);
+			g.setFont(first);
+		}
 	}
 
 	private static void line(Graphics2D g, Arc a, boolean chosen) {

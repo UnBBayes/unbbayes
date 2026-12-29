@@ -15,6 +15,13 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.MessageFormat;
+import unbbayes.gui.HierarchicTree;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
+import unbbayes.io.NetIO;
+import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm;
+import java.util.function.Supplier;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -33,16 +40,21 @@ import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.LikelihoodEvidenceDialogBuilder;
 import unbbayes.gui.SoftEvidenceDialogBuilder;
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
+import unbbayes.controller.INetworkMediator;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
@@ -107,7 +119,32 @@ public class PluginMigrationPageTest {
 		assertTrue(IInferenceAlgorithm.class.getMethod("takesNewProbabilities").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("getNewProbabilities", INode.class).isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("propagationChangesNetwork").isDefault());
+		assertTrue(IInferenceAlgorithm.class.getMethod("getNodesToBeRemoved").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("getStatusNotice").isDefault());
+		assertTrue(IInferenceAlgorithm.class.getMethod("evidenceRemoved", INode.class).isDefault());
+		assertTrue(IInferenceAlgorithm.class.getMethod("returnToEditing").isDefault());
+		// the page says these are gone (#54)
+		for (String name : new String[] {"setMediator", "getMediator"}) {
+			assertFalse(name, hasMethod(IInferenceAlgorithm.class, name));
+			assertFalse(name, hasMethod(AbstractEdgeStrengthAlgorithm.class, name));
+		}
+		for (String name : new String[] {"getOptionPanel", "setOptionPanel", "getResource", "setResource"}) {
+			assertFalse(name, hasMethod(JunctionTreeAlgorithm.class, name));
+		}
+		for (String name : new String[] {"getHierarchicTree", "setHierarchicTree"}) {
+			assertFalse(name, hasMethod(SingleEntityNetwork.class, name));
+		}
+		for (String name : new String[] {"loadHierarchicTree", "saveHierarchicTree", "processTreeNode"}) {
+			assertFalse(name, hasMethod(NetIO.class, name));
+		}
+		assertFalse(hasMethod(JunctionTreeAlgorithmGUIListener.class, "getInstance"));
+		// and what it says to use instead is there
+		assertNotNull(JunctionTreeAlgorithmGUIListener.class.getMethod("install", IInferenceAlgorithm.class, Supplier.class));
+		assertNotNull(AbstractEdgeStrengthAlgorithm.class.getMethod("setNetworkRestoredAction", Runnable.class));
+		assertNotNull(SingleEntityNetwork.class.getMethod("getNodeHierarchy"));
+		assertNotNull(HierarchicTree.class.getMethod("createView", NodeHierarchy.class));
+		assertNotNull(InferenceAlgorithmOptionPanel.class.getMethod("getMediator"));
+		assertNotNull(PotentialTable.class.getMethod("opTab", PotentialTable.class, int.class, INode.class));
 		for (String name : new String[] {"simulate", "sampleWithEvidence", "weighDependentEvidence", "getSampledStatesMatrix"}) {
 			assertTrue(name, hasMethod(LikelihoodWeightingSampling.class, name));
 		}
@@ -136,6 +173,46 @@ public class PluginMigrationPageTest {
 		new NormalizeTableFunction().applyFunction(((ProbabilisticNode) repaired.getNode("x")).getProbabilityFunction());
 		new JunctionTreeAlgorithm(repaired).run();
 		assertEquals(0.25, ((ProbabilisticNode) repaired.getNode("x")).getMarginalAt(0), 1e-6);
+	}
+
+	/** What the rows of issue #37 say about a variable that a table lacks, and about removing the node of a copy. */
+	@Test
+	public void tablesAndCopiesBehaveAsThePageSays() {
+		ProbabilisticNetwork one = network(0.5f, 0.5f);
+		ProbabilisticNetwork other = network(0.5f, 0.5f);
+		PotentialTable table = ((ProbabilisticNode) one.getNode("x")).getProbabilityFunction();
+		ProbabilisticNode stranger = new ProbabilisticNode();
+		stranger.setName("y");
+		stranger.appendState("s0");
+		ProbabilisticTable larger = new ProbabilisticTable();
+		larger.addVariable(one.getNode("x"));
+		larger.addVariable(stranger);
+		try {
+			table.opTab(larger, PotentialTable.PRODUCT_OPERATOR);
+			fail("opTab should refuse a variable that the table lacks");
+		} catch (IllegalArgumentException expected) {
+			// as the page says
+		}
+		table.opTab(larger, PotentialTable.PRODUCT_OPERATOR, stranger);
+		try {
+			table.removeVariable(stranger);
+			fail("removeVariable should refuse a variable that isn't in the table");
+		} catch (IllegalArgumentException expected) {
+			// as the page says
+		}
+		assertEquals("the page says to ask this first", -1, table.getVariableIndex((Node) stranger));
+
+		ProbabilisticNode child = new ProbabilisticNode();
+		child.setName("y");
+		child.appendState("s0");
+		one.addNode(child);
+		try {
+			one.addEdge(new Edge(one.getNode("x"), child));
+		} catch (InvalidParentException e) {
+			throw new IllegalStateException(e);
+		}
+		one.removeNode(other.getNode("x"));
+		assertTrue(one.getEdges().isEmpty());
 	}
 
 	/** Without an algorithm that takes new probabilities, setting the window for them changes nothing, as the page warns. */
@@ -170,7 +247,7 @@ public class PluginMigrationPageTest {
 	/** The fenced blocks except the message, which is in the page's language. */
 	private static List<String> code(String page) throws IOException {
 		List<String> blocks = TutorialPagesTest.fencedBlocks(TutorialPage.read(page));
-		assertEquals(page + ": blocks of code", 5, blocks.size());
+		assertEquals(page + ": blocks of code", 6, blocks.size());
 		return blocks.stream().filter(block -> !block.contains("- unbbayes.plugin.module.stub 1.0.0:")).collect(Collectors.toList());
 	}
 

@@ -330,6 +330,7 @@ export function ToolRail({ messages, groups }: { messages: Messages; groups: Rai
               <button
                 type="button"
                 className={`ub-tool${tool.active ? ' active' : ''}`}
+                data-tool={tool.id}
                 aria-label={tool.label}
                 aria-pressed={tool.active === undefined ? undefined : tool.active}
                 disabled={tool.disabled}

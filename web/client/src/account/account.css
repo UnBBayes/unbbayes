@@ -282,6 +282,12 @@
   color: var(--ub-accent);
 }
 
+.guest-banner.account-deleted {
+  padding-block: 12px;
+  border-color: var(--ub-accent);
+  background: var(--ub-selection);
+}
+
 .guest-banner p {
   flex: 1;
   min-width: 0;
@@ -648,6 +654,10 @@
   margin: 0 0 8px;
 }
 
+.share-once [role] p {
+  margin: 8px 0 0;
+}
+
 .share-once > div {
   display: flex;
   gap: 8px;
@@ -736,4 +746,9 @@
 
 .delete-account label {
   margin-bottom: 6px;
+}
+
+/* who signed in, right below the title (#4039) */
+.sign-in > .keep-who {
+  margin: 0 0 12px;
 }

@@ -9,6 +9,8 @@ import type { Touched } from './kept';
 import type { PendingOp } from './store';
 
 const PREFIX = 'unbbayes.unsent.';
+/** The notes of the accounts that were deleted in this browser: each has the account's id at the end, and when it was. */
+const DELETED = 'unbbayes.deleted-account.';
 /** Edits nobody came back for are forgotten after this long. */
 export const UNSENT_KEPT_MS = 30 * 24 * 3600 * 1000;
 /** Whose the edits are that somebody made without an account; no account's id looks like this. */
@@ -50,6 +52,29 @@ function write(storage: Storage, key: string, kept: Kept[]): void {
   }
 }
 
+/**
+ * Notes that the account was deleted, for tabs that were offline and heard nothing of it, and forgets what is kept for it
+ * (#3848). Only for an account that the server has said is deleted: a wrong note would lose a living account's edits.
+ */
+export function accountWasDeleted(account: string): void {
+  try {
+    // before clearing, or another tab could keep an edit between the two
+    localStorage.setItem(`${DELETED}${account}`, String(Date.now()));
+  } catch {
+    // storage off or full: such a tab takes it for a sign-in that ended
+  }
+  forgetAccount(account);
+}
+
+/** Whether this browser has a note that the account was deleted (#3848). */
+export function isDeletedHere(account: string): boolean {
+  try {
+    return localStorage.getItem(`${DELETED}${account}`) !== null;
+  } catch {
+    return false; // storage off: nobody could note it
+  }
+}
+
 /** Forgets everything kept for an account that was deleted (#3824). */
 export function forgetAccount(account: string, storage: Storage = localStorage): void {
   try {
@@ -59,9 +84,19 @@ export function forgetAccount(account: string, storage: Storage = localStorage):
   }
 }
 
-/** Deletes everybody's edits that are too old. The page does it whenever it starts, whoever is signed in. */
+/**
+ * Deletes everybody's edits that are too old, all those of accounts that were deleted here, and the notes of these accounts
+ * once they are as old (#3848). The page does it whenever it starts, whoever is signed in.
+ */
 export function forgetExpired(storage: Storage = localStorage, now = Date.now()): void {
   try {
+    Object.keys(storage).filter((k) => k.startsWith(DELETED)).forEach((note) => {
+      // a tab that looked just before the note was written may have kept some since
+      forgetAccount(note.slice(DELETED.length), storage);
+      if (!(now - Number(storage.getItem(note)) < UNSENT_KEPT_MS)) {
+        storage.removeItem(note);
+      }
+    });
     Object.keys(storage).filter((k) => k.startsWith(PREFIX)).forEach((key) => {
       const all = storage.getItem(key);
       const left = read(storage, key, now);
@@ -152,11 +187,19 @@ export class KeptEdits {
     return `${PREFIX}${owner}.${this.networkId}.${this.page}`;
   }
 
-  /** Keeps these edits of the page itself, in place of those it kept before. False if the browser does not store them. */
+  /**
+   * Keeps these edits of the page itself, in place of those it kept before. False if the browser does not store them, or if
+   * their account was deleted (#3848).
+   */
   put(owner: string, ops: UnsentEdit[], now = Date.now()): boolean {
     const key = this.ownKey(owner);
     if (ops.length === 0 && !this.places.has(key)) {
       return true;
+    }
+    if (ops.length > 0 && isDeletedHere(owner)) {
+      this.store(key, []);
+      this.places.delete(key);
+      return false;
     }
     const kept = ops.map((op) => ({ at: now, op }));
     try {
@@ -189,7 +232,7 @@ export class KeptEdits {
   private others(owners: string[]): { key: string; owner: string; lock: string }[] {
     try {
       const keys = Object.keys(localStorage).filter((key) => !this.places.has(key));
-      return owners.flatMap((owner) => {
+      return owners.filter((owner) => !isDeletedHere(owner)).flatMap((owner) => {
         // the page's name comes last; versions before Web 1.3.0 had one place for all pages, without it
         const all = `${PREFIX}${owner}.${this.networkId}`;
         return keys.filter((key) => key === all || key.startsWith(`${all}.`))
@@ -238,10 +281,15 @@ export class KeptEdits {
     }
   }
 
+  /** Writes what is left in a place this page looks after; nothing for an account that was deleted (#3848). */
   private store(key: string, kept: Kept[]): void {
+    const place = this.places.get(key);
+    if (!place) {
+      return;
+    }
     try {
-      write(localStorage, key, kept);
-      this.places.get(key)!.kept = kept;
+      write(localStorage, key, isDeletedHere(place.owner) ? [] : kept);
+      place.kept = kept;
     } catch {
       // storage off: it goes after 30 days
     }
@@ -260,19 +308,26 @@ export class KeptEdits {
     this.places.clear();
   }
 
-  /** The page is back after {@link release}: tells {@code lost} which of its edits another page has taken meanwhile. */
+  /**
+   * The page is back after {@link release}: tells {@code lost} which of its edits another page has taken meanwhile. Those of an
+   * account that was deleted were cleared, not taken: the page still has them, to say how many weren't saved (#3848).
+   */
   comeBack(lost: (ids: Set<string>) => void): void {
     const before = this.all([...this.places.keys()]).map((k) => k.op.clientOpId);
+    const cleared = new Set<string>();
     const readAgain = (mine: (place: Place) => boolean) => {
       for (const [key, place] of this.places) {
-        if (mine(place)) {
+        if (mine(place) && isDeletedHere(place.owner)) {
+          place.kept.forEach((k) => cleared.add(k.op.clientOpId));
+          this.places.delete(key);
+        } else if (mine(place)) {
           place.kept = read(localStorage, key, Date.now());
         } else {
           this.places.delete(key);
         }
       }
       const still = new Set(this.all([...this.places.keys()]).map((k) => k.op.clientOpId));
-      lost(new Set(before.filter((id) => !still.has(id))));
+      lost(new Set(before.filter((id) => !still.has(id) && !cleared.has(id))));
     };
     if (!this.locks) {
       readAgain(() => true);

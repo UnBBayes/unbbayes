@@ -3,7 +3,6 @@ package unbbayes.util.extension.bn.inference;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.util.Debug;
@@ -222,6 +221,13 @@ public class ChainOfResponsibilityInferenceDelegator
 		return algorithm != null && algorithm.propagationChangesNetwork();
 	}
 
+	/** @return the answer of the algorithm that gets the evidence (#2989) */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm == null ? null : algorithm.getNodesToBeRemoved();
+	}
+
 	/** Passes it on to the algorithm that gets the evidence (#4294). */
 	@Override
 	public void evidenceRemoved(INode node) {
@@ -265,43 +271,15 @@ public class ChainOfResponsibilityInferenceDelegator
 		getInferencceAlgorithmListeners().remove(listener);
 	}
 
-	/**
-	 * Delegate to all entries in {@link #getChainOfResponsibility()}
-	 */
-	public void setMediator(INetworkMediator mediator) {
+	/** Every algorithm of the chain is told: each one does nothing if it did not compile. */
+	@Override
+	public void returnToEditing() {
 		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
 			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
 			if (alg != null) {
-				alg.setMediator(mediator);
+				alg.returnToEditing();
 			}
 		}
-	}
-
-	/**
-	 * Delegate to {@link #getCompatibleAlgorithm()}. If not found, delegate to
-	 * first entry in {@link #getChainOfResponsibility()}
-	 */
-	public INetworkMediator getMediator() {
-
-		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
-		if (algorithm != null) {
-			return algorithm.getMediator();
-		}
-
-		// did not find compatible algorithm. Just return from 1st non-null
-		// entry.
-		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
-			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
-			if (alg != null) {
-				INetworkMediator mediator = alg.getMediator();
-				if (mediator != null) {
-					return mediator;
-				}
-			}
-		}
-
-		// none was found... return nothing
-		return null;
 	}
 
 	/**

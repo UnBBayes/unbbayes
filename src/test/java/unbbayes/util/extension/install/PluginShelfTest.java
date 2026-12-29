@@ -72,7 +72,7 @@ public class PluginShelfTest {
 		assertState("org.river", State.NOTHING);
 		assertTrue(shelf.get("org.river").isByHand());
 
-		shelf.run(() -> shelf.shelf.get(shelf.shelf.getUpdatable()));
+		shelf.run(() -> shelf.shelf.getAll());
 		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
 		for (String each : new String[] { "alone", "base", "user" }) {
 			assertState(each, State.UPDATED);
@@ -88,6 +88,27 @@ public class PluginShelfTest {
 			assertEquals(each.equals("base") ? "2.1.0" : "2.0.0", shelf.get(each).getVersion());
 		}
 		assertEquals("no version for UnBBayes 5 is known", Problem.MADE_FOR_OLDER, shelf.get("org.river").getProblem());
+	}
+
+	/** A plug-in that the loader couldn't start needs attention, and one that did start doesn't (#4558). */
+	@Test
+	public void aPluginThatDidNotStartNeedsAttention() throws Exception {
+		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
+		open("alone, 2.0.0");
+		assertNull(shelf.get("alone").getProblem());
+		shelf.run(() -> shelf.shelf.setNotStarted(Collections.singleton("alone"), Collections.<String, String> emptyMap()));
+		assertEquals(Problem.DIDNT_START, shelf.get("alone").getProblem());
+		assertTrue("it can be removed, which is what the sentence says to do", shelf.get("alone").isRemovable());
+	}
+
+	/** One that needs a plug-in that didn't start needs attention too, and says which (#4558). */
+	@Test
+	public void aPluginThatNeedsOneThatDidNotStartNeedsAttention() throws Exception {
+		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
+		open("alone, 2.0.0");
+		shelf.run(() -> shelf.shelf.setNotStarted(Collections.<String> emptySet(), Collections.singletonMap("alone", "base")));
+		assertEquals(Problem.NEEDS_UNUSABLE, shelf.get("alone").getProblem());
+		assertEquals("base", shelf.get("alone").getProblemName());
 	}
 
 	@Test
@@ -385,5 +406,17 @@ public class PluginShelfTest {
 		assertEquals("Learning", PluginPage.readAll().get("unbbayes.learning").getName(Locale.ENGLISH));
 		assertEquals("the same folders as in the repository", new java.io.File("plugin-pages").list((dir, name) -> new java.io.File(dir, name + "/page.json").isFile()).length,
 				PluginPage.readAll().size());
+	}
+
+	/** The plan for two together takes a version that isn't the newest one. Update all has to ask for that plan (review of #4468). */
+	@Test
+	public void updateAllMakesThePlanThatItShowed() throws Exception {
+		String[] releases = { "base, 1.0.0", "base, 2.0.0", "base, 3.0.0", "user, 1.0.0, base 2.0.0", "user, 2.0.0", "user, 3.0.0, base 1.0.0" };
+		folder.install(Folder.list(releases), "base 2.0.0", "user 1.0.0");
+		open(releases);
+		assertEquals("base, user", names(shelf.shelf.getUpdatable()));
+		shelf.run(shelf.shelf::getAll);
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertEquals("base 3.0.0, user 2.0.0", shelf.restart());
 	}
 }

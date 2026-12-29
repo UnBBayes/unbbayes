@@ -102,17 +102,7 @@ public class GalleryGetAllDialogTest {
 			assertTrue(row, row.contains("waiting"));
 		}
 		SwingUtilities.invokeAndWait(d[0]::clickDownload);
-		// done() writes the summary after the last row update, so wait for it (the worker finishing is not enough:
-		// the row updates are still queued on the event thread)
-		for (int i = 0; i < 200; i++) {
-			String[] text = new String[1];
-			SwingUtilities.invokeAndWait(() -> text[0] = d[0].summaryText());
-			if (!text[0].trim().isEmpty()) {
-				break;
-			}
-			Thread.sleep(50);
-		}
-		SwingUtilities.invokeAndWait(() -> { });
+		waitForTheSummary(d[0]);
 		List<String> rows = d[0].rowsShown();
 		assertTrue(rows.get(0), rows.get(0).contains("saved"));
 		assertTrue(rows.get(1), rows.get(1).contains("skipped") && rows.get(1).contains("503"));
@@ -120,6 +110,40 @@ public class GalleryGetAllDialogTest {
 		assertEquals("2 of 3 saved - 1 skipped", d[0].summaryText());
 		assertTrue(new File(folder.getRoot(), "a/CREDITS.txt").isFile());
 		assertTrue(new File(folder.getRoot(), "c/c.net").isFile());
+		SwingUtilities.invokeAndWait(d[0]::dispose);
+	}
+
+	private static void waitForTheSummary(GalleryGetAllDialog dialog) throws Exception {
+		// done() writes the summary after the last row update, so wait for it (the worker finishing is not enough:
+		// the row updates are still queued on the event thread)
+		for (int i = 0; i < 200; i++) {
+			String[] text = new String[1];
+			SwingUtilities.invokeAndWait(() -> text[0] = dialog.summaryText());
+			if (!text[0].trim().isEmpty()) {
+				break;
+			}
+			Thread.sleep(50);
+		}
+		SwingUtilities.invokeAndWait(() -> { });
+	}
+
+	/** #4141: one of our copies that we took out is skipped with its own words; a server error never says that. */
+	@Test
+	public void aCopyThatWeTookOutIsSkippedAndTheOthersGoOn() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		String base = "http://127.0.0.1:" + server.getAddress().getPort(); // it answers 404 to an address it doesn't know
+		String m = "{\"id\":\"%s\",\"title\":\"%s\",\"url\":\"" + base + "/%s.net.gz\",\"sha256\":\"" + GalleryFetcher.sha256(gz)
+				+ "\",\"nodes\":1,\"arcs\":0,\"changes\":\"Converted.\"}";
+		GalleryCatalogue ours = GalleryCatalogue.parse(new StringReader("{\"version\":1,\"models\":[" + String.format(m, "a", "Alpha", "taken-out")
+				+ "," + String.format(m, "b", "Beta", "down") + "," + String.format(m, "c", "Gamma", "ok") + "]}"));
+		GalleryGetAllDialog[] d = new GalleryGetAllDialog[1];
+		SwingUtilities.invokeAndWait(() -> d[0] = new GalleryGetAllDialog(null, ours, new GalleryFetcher(true, 3000), folder.getRoot()));
+		SwingUtilities.invokeAndWait(d[0]::clickDownload);
+		waitForTheSummary(d[0]);
+		List<String> rows = d[0].rowsShown();
+		assertTrue(rows.get(0), rows.get(0).contains("skipped: This model is no longer offered."));
+		assertTrue(rows.get(1), rows.get(1).contains("503") && !rows.get(1).contains("no longer offered"));
+		assertTrue(rows.get(2), rows.get(2).contains("saved"));
 		SwingUtilities.invokeAndWait(d[0]::dispose);
 	}
 }

@@ -1,5 +1,5 @@
 // Opening gallery models and files at any address (#1800). The sources are mocked; e2e/gallery.e2e.ts uses the real server.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -301,7 +301,7 @@ describe('the dialog', () => {
   });
 
   it('shows the reader’s warnings before going on', async () => {
-    const w = web(() => new Response('net {}'), () => Response.json({ id: 'n1', version: 1, data: { warnings: ['table of B is empty'] } }));
+    const w = web(() => new Response('net {}'), () => Response.json({ id: 'n1', version: 1, data: { warnings: [{ message: 'table of B is empty' }] } }));
     const { onOpened } = show(w);
     fireEvent.change(screen.getByRole('textbox', { name: 'URL' }), { target: { value: 'https://x.org/a.net' } });
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
@@ -347,9 +347,13 @@ describe('the page', () => {
     expect(await screen.findByText(/differs from the original model in 269 of 574/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    // the button then opens the list
-    fireEvent.click(screen.getByRole('button', { name: 'From the gallery or a URL…' }));
-    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(11);
+    // both places on the start page then open the list (#4042)
+    for (const name of ['From the gallery or a URL…', 'From a URL…']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(within(screen.getByRole('dialog')).getAllByRole('listitem').length).toBeGreaterThanOrEqual(11);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
   });
 
   it('a link to a model we do not have says so and offers the list', async () => {

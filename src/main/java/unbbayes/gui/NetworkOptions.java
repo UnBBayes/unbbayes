@@ -27,7 +27,7 @@ import unbbayes.util.extension.manager.CoreInferenceAlgorithmOptionPanelPluginMa
  * What a network's window keeps for its options in Core 5.0 (#3000): the algorithms with their settings, what
  * <i>Restore defaults</i> brings back, and the decimals. {@link OptionsDialog} shows it, and is made anew each time.
  */
-final class NetworkOptions {
+class NetworkOptions {
 
 	/** An algorithm that can be chosen. */
 	static final class Algorithm {
@@ -95,6 +95,19 @@ final class NetworkOptions {
 		defaultGrouped = controller.getSENController().isToGroupCPTHeaders();
 		defaultFirstColumn = controller.getScreen().getNetWindowEdition().isUseFloatingColumn();
 		defaultPaged = isPaged();
+	}
+
+	/** The networks of the MSBN plug-in, by name, because Core doesn't have the class. */
+	private static final String SECTION = "unbbayes.prs.msbn.SubNetwork";
+
+	/** @return whether the network is a section of a larger one. Only all sections together give right numbers, so it has no choice of algorithm */
+	boolean isSection() {
+		for (Class<?> each = controller.getSingleEntityNetwork().getClass(); each != null; each = each.getSuperclass()) {
+			if (each.getName().equals(SECTION)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	boolean isPaged() {

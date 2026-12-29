@@ -16,8 +16,10 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Novidades da 1.3.0
 
-Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120), menos o último.
+Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
+- **Arquivos do Netica:** a evidência salva no arquivo conta nas respostas, e a página mostra os avisos da leitura do arquivo, por exemplo
+  que um nó não tem tabela de probabilidades. Até a 1.2.0, ela abria esses arquivos sem dizer nada (#4185).
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
   decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
   Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
@@ -28,6 +30,9 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 - **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
 - **Mostre uma rede a uma turma** (#3888): o dono pode deixar os outros só assistirem e, depois, trabalharem na mesma rede.
   [Com uma turma](#com-uma-turma) tem os passos.
+- **Ver a galeria** (#4042), na página inicial, está sempre lá, também quando você já tem redes suas. **De uma URL…**, abaixo dos cartões, abre um arquivo de qualquer endereço.
+- **No celular, a rede vem primeiro** (#3658): o painel de evidências começa fechado. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel.
+- **No celular ou no tablet, escolher um nó não esconde mais a rede** (#3745): [um painel por vez](#no-celular-ou-no-tablet) abre embaixo da rede ou ao lado dela.
 - **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
@@ -60,7 +65,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 
 ### Limites conhecidos da 1.2.0
 
-A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige, menos o último.
+A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige.
 
 - **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
 - **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
@@ -152,9 +157,14 @@ rede, 1000 por padrão).
 
 - **Nova rede** começa uma rede vazia.
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
-  ou um arquivo XMLBIF `.xml`.
-- **Da galeria ou de uma URL…** abre um de 11 modelos clássicos, com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o
-  seu navegador, nunca o servidor. O menu **Arquivo** do editor também tem essa opção.
+  ou um arquivo XMLBIF `.xml`. Se um arquivo do Netica foi salvo com evidência, ela é inserida e conta nas respostas. Uma
+  mensagem diz quais são os nós, e **Limpar evidências** a retira.
+
+  ![A mensagem depois de abrir um arquivo do Netica com evidência](../assets/user-guide/web-pt/netica-evidence.png)
+
+- **Ver a galeria** mostra redes prontas: um clique abre uma cópia só sua. Abaixo delas, **Da galeria ou de uma URL…** abre um de 11 modelos clássicos,
+  com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o seu navegador, nunca o servidor. **De uma URL…**, abaixo dos
+  cartões, e o menu **Arquivo** do editor abrem a mesma janela. Até a 1.2.0, o próprio cartão se chama **Da galeria ou de uma URL…**.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
   que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você
@@ -188,7 +198,11 @@ rede, 1000 por padrão).
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
-- **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
+  O navegador lembra se o painel de evidências estava aberto. No celular ele sempre começa fechado, para você ver primeiro a
+  rede toda, e o que você faz ali não muda o que encontra em uma tela larga.
+- **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop. As barras têm uma
+  cor só, com o estado mais provável em azul. Verde quer dizer apenas que você observou algo, e a evidência
+  incerta tem contorno verde tracejado e *≈ evidência suave*. (Até a versão 1.2.0, as barras vão do azul ao verde.)
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
 
@@ -212,6 +226,19 @@ Em uma rede muito grande, uma edição pode ser grande demais para desfazer de u
 tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
 tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
 faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
+
+Se o servidor recusar uma edição, só ela se perde: **Desfazer** ainda desfaz as anteriores.
+
+### No celular ou no tablet
+
+Em uma janela com menos de 960 pixels de largura, o painel de evidências, a análise e o painel do nó escolhido aparecem um por vez, para a
+rede manter o seu espaço: ao lado dela, ou embaixo dela em uma janela com menos de 600 pixels.
+
+- **Escolha um nó** pelo nome no canvas, no painel de evidências ou com **Buscar**: o painel dele abre, e o nó continua à vista.
+  No canvas, aproxime com dois dedos até conseguir ler os nomes antes de tocar em um.
+- **O último painel que você abriu fica à vista.** Os outros esperam: **Fechar**, ou um toque no canvas vazio, traz de volta o painel de evidências como você o
+  deixou, com a mesma aba, o mesmo lugar na lista e o que você digitou.
+- **Os botões da barra de ferramentas** trazem um painel de volta ou ocultam o que está à vista.
 
 ### Quando uma alteração ainda não foi salva
 
@@ -274,6 +301,7 @@ outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que esco
 
 Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 Depois de observar uma das opções, as outras mostram **–**: nada é calculado para uma opção que não foi escolhida.
+A opção que você escolheu fica então marcada como observada, como um estado de qualquer outro nó. Ela não é mais marcada como a melhor, porque nada mais é comparado.
 Opções que mostram **?** ainda não têm número, porque parte das evidências depende de outra decisão ainda em aberto. A barra
 de status diz o que fazer.
 
@@ -347,6 +375,7 @@ Os nós de que um resultado trata ficam destacados no canvas.
 Esta parte trata dos servidores em que é possível entrar em uma conta: a barra superior tem o botão **Entrar** na ponta direita. O caminho passo a passo está no
 [passo 11 do tutorial](tutorial-web.md#11-entre-na-sua-conta-e-compartilhe-a-rede). Um servidor que você mesmo roda só tem contas se você
 [ligar o login](web-hosting.md#login-no-seu-próprio-servidor).
+Em web.unbbayes.org, é preciso ter pelo menos 17 anos para criar uma conta.
 
 ### Usar como visitante
 
@@ -416,7 +445,8 @@ Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evid
 
 #### Com uma turma
 
-Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). Um link basta:
+Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). O tutorial
+[Mostre uma rede à sua turma](tutorial-web-turma.md) passa por isso com imagens. Um link basta:
 
 1. Clique em **Compartilhar** e ligue **Os outros só assistem**. Agora só você pode mudar a rede.
 2. Crie um link com **Pode editar** que termine depois da aula e mande-o para todos. Eles veem na hora o que você faz, inclusive as evidências, e não precisam de conta.
@@ -458,6 +488,8 @@ entrou há mais de 10 minutos, ela pede que você entre de novo.
   outras pessoas compartilharam com você; o que você mudou nelas continua lá.
 - **As suas redes** fecham na hora e não podem ser restauradas. O servidor as exclui de vez depois do número de dias que a janela diz, 7 na cópia pública.
 - **Você pode entrar de novo** depois com a mesma conta do Google ou do GitHub. Aí você recebe uma conta nova, vazia.
+- **Outro navegador** que estava sem conexão nesse momento pode ainda ter alterações que não foram salvas. Não é mais possível salvá-las, e esse navegador as esquece
+  depois de 30 dias, quando o UnBBayes for aberto ali de novo. Para removê-las na hora, exclua os dados deste site nesse navegador.
 
 
 ### Tokens de API
@@ -494,7 +526,9 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 ## Limitações conhecidas
 
 - **Nós contínuos são só para leitura:** uma rede com nós contínuos abre e mostra a distribuição de cada nó, mas o
-  editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop.
+  editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop. Também não dá
+  para remover um pai de um nó contínuo nem mudar os estados dele, nem criar ou remover um arco de um nó contínuo: o
+  editor diz por quê, e nada muda. (Até a 1.2.0, a mensagem vem em inglês e **Desfazer** pode perder as alterações anteriores.)
 - **Excluir a sua conta exclui também as redes que você compartilhou.** Ainda não dá para passá-las a outra pessoa nem para baixar tudo de uma vez (#3825).
 - **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
   login, todo chamador REST é o mesmo autor anônimo, `rest`.

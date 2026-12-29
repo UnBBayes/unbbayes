@@ -1,6 +1,5 @@
 package unbbayes.simulation.sampling;
 
-import java.awt.GraphicsEnvironment;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -11,9 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 
-import javax.swing.JOptionPane;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -93,7 +90,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	/** Load resource file from util */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.util.resources.UtilResources.class.getName());
-	private INetworkMediator mediator;
 
 	/** Listeners notified by {@link #run()}, {@link #reset()} and {@link #propagate()} (issue #326). */
 	private final List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
@@ -113,7 +109,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	/** The chains of the last run; null after a one-chain run. */
 	private GibbsChains lastChains;
 
-	/** Whether the editor shows a warning after an unreliable run (when it has a mediator). */
+	/** Whether the editor shows a warning after an unreliable run; its option panel does that. */
 	private boolean warningShown = true;
 
 	/** Cached queue indexes of the one-chain sampler, rebuilt for every run. */
@@ -587,7 +583,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterRun(this);
 		}
-		showWarningIfUnreliable();
 	}
 
 	/**
@@ -603,21 +598,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			runChains(pn, sampleSize, getElapsedTimeMillis(), true, false);
 		} else {
 			startOneChain(pn, sampleSize, getElapsedTimeMillis());
-		}
-	}
-
-	/**
-	 * Shows {@link #getReliabilityWarning()} in a dialog over the network window, if the last run is not
-	 * reliable, the algorithm has a mediator (it runs in the editor) and there is a display.
-	 */
-	protected void showWarningIfUnreliable() {
-		if (!warningShown || mediator == null || GraphicsEnvironment.isHeadless()) {
-			return;
-		}
-		String warning = getReliabilityWarning();
-		if (warning != null) {
-			JOptionPane.showMessageDialog(mediator.getScreen(), warning,
-					resources().getString("gibbsUnreliableTitle"), JOptionPane.WARNING_MESSAGE);
 		}
 	}
 
@@ -856,7 +836,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
 		}
-		showWarningIfUnreliable();
 	}
 
 	/*
@@ -885,22 +864,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 */
 	public List<IInferenceAlgorithmListener> getInferenceAlgorithmListeners() {
 		return new ArrayList<IInferenceAlgorithmListener>(inferenceAlgorithmListeners);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return mediator;
 	}
 
 }

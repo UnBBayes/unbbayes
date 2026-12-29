@@ -73,6 +73,10 @@ storage:
     kind: local
     purpose: edits the server hadn't confirmed when the page was left or hidden, or when the sign-in ended, with how the nodes they change looked before and after, per account (or for the browser, without an account), network and page, until they are made; after 30 days the app deletes them when it next starts in this browser (#3075, #3809)
     conditional: true
+  - key: "unbbayes.deleted-account.*"
+    kind: local
+    purpose: the random id of an account that was deleted in this browser, and when, so that a tab that was offline then keeps no edits for it; nothing else about the account; after 30 days the app deletes it when it next starts in this browser (#3848)
+    conditional: true
   - key: unbbayes.guest-banner
     kind: session
     purpose: the guest's banner was closed (#1348)
@@ -89,6 +93,9 @@ storage:
     kind: session
     purpose: the id of the network whose Share dialog opens after signing in and keeping the network; deleted when it opens, or when the sign-in or the keeping is called off (#1349)
     conditional: true
+# Not stored in the browser, but sent: every page makes a random id when it loads and keeps it only in its memory. It is in the
+# address of the editor's connection (page=...), so the hosting's request log can keep it. It says that a new connection belongs to
+# the same page as a silent one, and is gone when the page is closed or loaded again (#3809).
 files: []
 hosts:
   - host: unbbayes-web.goatcounter.com

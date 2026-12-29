@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -52,7 +51,6 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 	private INode mainVariable = null;
 
-	private INetworkMediator mediator = null;
 
 	private IProbabilityFunctionFactory cptFactory;
 
@@ -268,6 +266,14 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		}
 	}
 
+	/** Passes it on to the wrapped algorithm: that one may have changed the network when it compiled. */
+	@Override
+	public void returnToEditing() {
+		if (wrappedObject != null) {
+			wrappedObject.returnToEditing();
+		}
+	}
+
 	/**
 	 * Calculates the probabilities, then the strength of each arc.
 	 * 
@@ -304,15 +310,6 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		}
 	}
 
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-		// do not delegate mediators (GUI controllers) to wrapped object
-	}
-
-	public INetworkMediator getMediator() {
-		return this.mediator;
-	}
-
 	/**
 	 * If this is set to null, the 1st node in {@link #getNetwork()} will be used by
 	 * {@link #getMainVariable()}.
@@ -330,12 +327,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				// use the 1st node of the net by default
 				mainVariable = getNetwork().getNodes().stream().findFirst().get();
 			} catch (Exception e) {
-				try {
-					mainVariable = getMediator().getGraph().getNodes().stream().findFirst().get();
-				} catch (Exception e2) {
-					Debug.println(getClass(), "Could not initialize main variable at getMainVariable()", e);
-					Debug.println(getClass(), "The second attempt failed too...", e2);
-				}
+				Debug.println(getClass(), "Could not initialize main variable at getMainVariable()", e);
 			}
 		}
 		return mainVariable;

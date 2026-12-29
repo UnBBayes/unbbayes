@@ -67,10 +67,50 @@ final class PluginLook {
 
 	static JButton link(String text) {
 		JButton link = new JButton(text);
-		link.putClientProperty("JButton.buttonType", "borderless");
-		link.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:2,0,2,0");
-		link.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+		asLink(link, true);
 		return link;
+	}
+
+	/** The arrow of the way back, in the colour of a link. */
+	static final class Back implements Icon {
+
+		@Override
+		public int getIconWidth() {
+			return PluginSizes.px(9);
+		}
+
+		@Override
+		public int getIconHeight() {
+			return PluginSizes.px(12);
+		}
+
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y) {
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			g2.translate(x, y);
+			double one = PluginSizes.px(100) / 100.0;
+			g2.scale(one, one);
+			g2.setColor(c.getForeground());
+			g2.setStroke(new java.awt.BasicStroke(1.8f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+			g2.drawPolyline(new int[] { 6, 2, 6 }, new int[] { 2, 6, 10 }, 3);
+			g2.dispose();
+		}
+	}
+
+	/** Gives a button the look of a link, or the usual look again. */
+	static void asLink(JButton button, boolean isLink) {
+		if (isLink == "borderless".equals(button.getClientProperty("JButton.buttonType"))) {
+			return;
+		}
+		button.putClientProperty("JButton.buttonType", isLink ? "borderless" : null);
+		if (isLink) {
+			button.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:2,0,2,0");
+		} else {
+			plain(button);
+		}
+		button.setCursor(isLink ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR) : null);
 	}
 
 	/** Fills and outlines a box with round corners, over a whole component. */

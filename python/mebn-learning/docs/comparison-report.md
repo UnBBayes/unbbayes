@@ -193,6 +193,7 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
     `reason`, and the reason's `code`, for a program that chooses its own words (`REASONS` in `coverage.py`). It is empty on the `theory` route.
   - A relation that the population left out was drawn, so it is a column of the data and an attribute in `mapping.json`. It links nothing, and the
     arcs that need it are among the ones that can't be stated. `structure.not_given` names it. [`describe`](e2e.md#before-a-run) says the same before the run.
+    See [below](#a-link-that-the-population-left-out) for the questions.
 - **The learned side:** `usefulness.theory_from_families` of `learned/theory.json`.
 - **Statuses:**
   - `in_both` and `missing` are exact.
@@ -261,6 +262,14 @@ than `exact`) is flagged `export_fidelity` in its row.
   in that row. The error code is `HeadlessMebn.ErrorCode`.
 - **States:** the learned model's states are put in the original's order through `mapping.json` before the
   difference.
+- **An answer that can be wrong:** the model's entry has `left_out`, with MEBN's message, if MEBN couldn't count some links that nobody knows (#4178). The numbers
+  and the difference stay, and `report.md` has the message in the row's note.
+
+#### A link that the population left out
+
+The questions don't tell the original model what was drawn for such a link. So nobody knows it there, and MEBN counts every entity that it could be, each as much
+as it explains the findings. If the original model has a table for the link, that table counts too. This needs MEBN 1.26.0 or later, which the bridge jar holds from 0.5.0 on.
+Before, the original's answer could be wrong without a message ([#4178](https://github.com/UnBBayes/unbbayes/issues/4178)).
 
 ### `report.md`
 

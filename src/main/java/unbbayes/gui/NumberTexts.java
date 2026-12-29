@@ -86,6 +86,11 @@ public final class NumberTexts {
 		return between ? word("observedFrom", observed(finding, type)) : observed(finding, type);
 	}
 
+	/** @return for a screen reader, what the picture on a card shows */
+	static String spoken(NumberAnswer answer, NumericFinding observed, NumericType type) {
+		return String.join(", ", observed == null ? rows(answer) : new String[] { word("observedNumber") + ": " + observed(observed, type) });
+	}
+
 	/** @param answer null for a value, which leaves nothing to believe */
 	static String[] observedRows(NumericFinding finding, NumericType type, NumberAnswer answer) {
 		String first = word("observedNumber") + ": " + observed(finding, type);
@@ -142,6 +147,21 @@ public final class NumberTexts {
 	/** @return for the title of the card, that nearly all of the answer is in one wide step; null if it isn't */
 	public static String wideStep(NumberAnswer answer) {
 		return answer == null || answer.getWideStep() == null ? null : word("numberWideStep");
+	}
+
+	/** @return the longest sign that the title of a card can have */
+	public static String wideStep() {
+		return word("numberWideStep");
+	}
+
+	/** @return for a list, what stands beside the name of a number: what was observed, or the average, or the most likely step, with its sign */
+	static String beside(NumberAnswer answer, NumericFinding observed, NumericType type) {
+		if (observed != null) {
+			return observed(observed, type);
+		}
+		return answer != null && answer.getLikelyStep() != null
+				? close(answer.isExact()) + word("numberLikelyRow", step(answer), chance(answer))
+				: answer == null ? LATER : close(answer, answer.isExact()) + average(answer);
 	}
 
 	/** @return which step that is, and what helps, with the step in bold */

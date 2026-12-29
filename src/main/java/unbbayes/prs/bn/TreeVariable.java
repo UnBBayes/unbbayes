@@ -93,7 +93,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     	List<List<Node>> removed = new ArrayList<List<Node>>();
     	for (PotentialTable table : tables) {
     		List<Node> variables = table.cloneVariables();
-    		List<Node> after = variables.subList(table.indexOfVariable(this), variables.size());
+    		List<Node> after = variables.subList(table.requireVariableIndex(this), variables.size());
     		for (int i = after.size() - 1; i >= 0; i--) {
     			table.removeVariable(after.get(i), true);
     		}
@@ -111,7 +111,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     /** Writes the numbers that the table had when this node had that many states. See {@link #changeStates(int, Runnable)}. */
     private void writeBack(PotentialTable table, float[] old, int oldSize) {
     	int step = 1; // so many cells lie between a state of this node and the next one
-    	for (int i = 0; i < table.indexOfVariable(this); i++) {
+    	for (int i = 0; i < table.requireVariableIndex(this); i++) {
     		step *= table.getVariableAt(i).getStatesSize();
     	}
     	int size = getStatesSize();
@@ -545,7 +545,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 	protected void updateEvidences() {
 		if (evidence != -1) {
 			PotentialTable auxTab = (PotentialTable)getCliqueForEvidence().getProbabilityFunction();
-			int index = auxTab.indexOfVariable(this);
+			int index = auxTab.requireVariableIndex(this);
 			// the following 2 lines were migrated to PotentialTable.updateEvidences
 //			auxTab.computeFactors();
 //			updateRecursive(auxTab, 0, 0, index, 0);			

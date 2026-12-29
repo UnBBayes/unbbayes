@@ -204,6 +204,7 @@
 				<includes>
 					<include>*/page.json</include>
 					<include>*/icon-*.svg</include>
+					<include>*/whats-new/*.json</include>
 				</includes>
 			</resource>
 		</resources>
@@ -300,6 +301,9 @@
 						<parity.dir>${project.basedir}/testdata/parity</parity.dir>
 						<parity.root>${project.basedir}</parity.root>
 						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
+						<!-- The test servers (com.sun.net.httpserver) wait for Nagle's algorithm by default: about 40 ms for each
+						     download on Linux, which was most of the time of some tests (#4583). -->
+						<sun.net.httpserver.nodelay>true</sun.net.httpserver.nodelay>
 					</systemPropertyVariables>
 					<properties>
 						<property>

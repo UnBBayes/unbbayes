@@ -15,6 +15,8 @@ export interface KeepDialogProps {
   networks: Claimable[];
   /** The network this page has open, if any: it comes first. */
   openNow: string | null;
+  /** The name of the account they would move to. */
+  who: string;
   fetcher: typeof fetch;
   /** Some moved to the account; `all` is false while the dialog stays open for those that did not. */
   onKept: (ids: string[], all: boolean) => void;
@@ -23,7 +25,7 @@ export interface KeepDialogProps {
   onClose: () => void;
 }
 
-export function KeepDialog({ messages, networks: offered, openNow, fetcher, onKept, onSignedOut, onClose }: KeepDialogProps) {
+export function KeepDialog({ messages, networks: offered, openNow, who, fetcher, onKept, onSignedOut, onClose }: KeepDialogProps) {
   const words = messages.account;
   const networks = [...offered].sort((a, b) => Number(b.id === openNow) - Number(a.id === openNow));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
@@ -72,8 +74,11 @@ export function KeepDialog({ messages, networks: offered, openNow, fetcher, onKe
 
   return (
     <div className="ub-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="keep-title" aria-describedby="keep-about" onKeyDown={onKeyDown}>
+      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="keep-title" aria-describedby="keep-who keep-about" onKeyDown={onKeyDown}>
         <h2 id="keep-title">{words.keepTitle}</h2>
+        <p id="keep-who" className="account-hint keep-who">
+          {words.signedInAs(who)}
+        </p>
         {/* there before its text, so that a screen reader reads the text when it comes */}
         <div role="alert">{problem && <p className="sign-in-problem">{problem}</p>}</div>
         <ul className="keep-list">
