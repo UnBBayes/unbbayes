@@ -208,6 +208,11 @@ second line in the muted colour:
 - **Names first:** every node gets the box its name needs, and only then do boxes grow for the second line, in the order of
   the file, up to 190 px, on the screen only and never onto another node. The name may take two lines; then the states are left out if there is no room.
 - **Bold never costs a name:** where only the bold name would be cut, it stays plain.
+- **In a diamond the name stays inside the outline that is drawn:** bold where the box has the room for it, else plain.
+- **Room beside the second line:** boxes grow for 8 px on each side; 4 px only where a neighbour or the 190 px leave no more.
+  All of the states with 4 px go before their number with 8.
+- **With *Full names* off,** the short name has the same second line.
+- **A plug-in's own kind of node** shows its states if it has any, else nothing.
 - **While a node is dragged,** no box changes its size.
 - **A colour that the user chose,** any other than the default of the node's kind, fills the box. The outline keeps the colour of the kind, and both lines take the readable text colour.
 - The selected node has a blue outline and a ring.

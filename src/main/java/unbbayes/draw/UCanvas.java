@@ -779,8 +779,17 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			for (int i = 0; i < shapes.size(); i++) {
 				UShape shape = shapes.get(i);
 				Rectangle own = shape.getOwnBounds();
+				boolean sizeOfUser = own.getSize().equals(sizesOfUser.get(shape.getNode()));
+				Rectangle bold = shape.getBoundsForBoldName(narrow); // a diamond's name is bold only where it stays inside
+				if (bold != null && (bold.equals(own) || !sizeOfUser && isFree(bold, places, i))) {
+					places.set(i, bold);
+					continue;
+				}
+				if (bold != null && !places.get(i).equals(own) && shape.holdsBoldName(places.get(i))) {
+					continue; // the narrow box has the bold name already
+				}
 				Rectangle wanted = shape.getBoundsForName(narrow);
-				if (!wanted.equals(own) && !own.getSize().equals(sizesOfUser.get(shape.getNode())) && isFree(wanted, places, i)) {
+				if (!wanted.equals(own) && !sizeOfUser && isFree(wanted, places, i)) {
 					places.set(i, wanted);
 				}
 			}
@@ -801,10 +810,18 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			if (shape.getOwnBounds().getSize().equals(sizesOfUser.get(shape.getNode()))) {
 				continue;
 			}
+			Rectangle grown = null;
 			for (String line : secondLines(shape.getNode())) {
-				Rectangle wanted = shape.getBoundsForSecondLine(line, places.get(i));
-				if (wanted != null && (wanted.equals(places.get(i)) || isFree(wanted, places, i))) {
-					places.set(i, wanted);
+				// all of the states with little room beside them go before their number with more
+				for (int inset : new int[] {UShape.ROOMY_INSET, UShape.MODEL_INSET}) {
+					Rectangle wanted = shape.getBoundsForSecondLine(line, places.get(i), inset);
+					if (wanted != null && (wanted.equals(places.get(i)) || isFree(wanted, places, i))) {
+						grown = wanted;
+						break;
+					}
+				}
+				if (grown != null) {
+					places.set(i, grown);
 					break;
 				}
 			}

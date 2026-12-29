@@ -665,8 +665,11 @@ public class UShape extends JComponent implements ActionListener,
 		rectText = new Rectangle(x, baseline - fm.getAscent(), textWidth, fm.getAscent());
 	}
 
-	/** Room on each side of the text in a box of <i>Model</i>'s look, which has no badge. */
-	private static final int MODEL_INSET = 4; // "yes · no" fits a node of the default size, also with the wider fonts of Linux
+	/** The least room on each side of the text in a box of <i>Model</i>'s look, which has no badge. */
+	static final int MODEL_INSET = 4;
+
+	/** The room beside the second line that a box grows for, where it can. */
+	static final int ROOMY_INSET = 8;
 
 	private boolean isModelStyle() {
 		return getCanvas() != null && getCanvas().isModelStyle();
@@ -767,7 +770,56 @@ public class UShape extends JComponent implements ActionListener,
 	/** @return the bold font for the name, or the plain one if only bold letters would cut it */
 	private Font nameFont(String name, NodeStyle.Kind kind, java.awt.geom.Rectangle2D.Double body) {
 		Font bold = getLabelFont().deriveFont(Font.BOLD);
+		if (kind == NodeStyle.Kind.UTILITY) {
+			return isInDiamond(getFontMetrics(bold), name, body) ? bold : getLabelFont();
+		}
 		return isCut(getFontMetrics(bold), name, kind) && !isCut(getFontMetrics(getLabelFont()), name, kind) ? getLabelFont() : bold;
+	}
+
+	/** @return whether every line of the whole name, in these letters, lies inside the diamond that a body of this size holds */
+	private boolean isInDiamond(FontMetrics fm, String name, java.awt.geom.Rectangle2D.Double body) {
+		String[] lines = NameBox.lines(fm, name, NameBox.lineWidth(NodeStyle.Kind.UTILITY, body.width),
+				NameBox.mostLines(fm, body.height));
+		if (lines[lines.length - 1].endsWith("\u2026") && !name.endsWith(lines[lines.length - 1])) {
+			return false;
+		}
+		// the diamond narrows away from its middle: this is its width at the top and the bottom of the lines
+		double free = body.width * (1 - lines.length * fm.getHeight() / body.height);
+		for (String line : lines) {
+			if (fm.stringWidth(line) > free) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @param narrow as in {@link #getBoundsForName(boolean)}
+	 * @return where a utility node's box of <i>Model</i>'s look has to be for its name in bold letters inside the diamond; null
+	 *         for any other shape, and where no box can do it
+	 */
+	Rectangle getBoundsForBoldName(boolean narrow) {
+		String name = getShownName();
+		if (!isModelStyle() || kindOfNode() != NodeStyle.Kind.UTILITY || UShapeProbabilisticNode.STYPE_BAR.equals(getShapeType())
+				|| name == null || name.isEmpty()) {
+			return null;
+		}
+		Rectangle own = getOwnBounds();
+		if (holdsBoldName(own)) {
+			return own;
+		}
+		Dimension wanted = NameBox.sizeFor(getFontMetrics(getLabelFont().deriveFont(Font.BOLD)), name, NodeStyle.Kind.UTILITY, narrow);
+		int width = Math.max(own.width, wanted.width);
+		int height = Math.max(own.height, wanted.height);
+		Rectangle grown = new Rectangle(Math.max(0, own.x - (width - own.width) / 2), Math.max(0, own.y - (height - own.height) / 2),
+				width, height);
+		return holdsBoldName(grown) ? grown : null;
+	}
+
+	/** @return whether a box of this size has the whole name in bold letters inside its diamond */
+	boolean holdsBoldName(Rectangle box) {
+		return isInDiamond(getFontMetrics(getLabelFont().deriveFont(Font.BOLD)), getShownName(),
+				NodeStyle.body(box.width, box.height));
 	}
 
 	private boolean isCut(FontMetrics fm, String name, NodeStyle.Kind kind) {
@@ -797,10 +849,11 @@ public class UShape extends JComponent implements ActionListener,
 	/**
 	 * @param line    what should stand under the name
 	 * @param current where the box is drawn so far
+	 * @param inset   the room to leave on each side of the line
 	 * @return where it has to be drawn for the line, around the middle of the node, which is {@code current} if the line fits
 	 *         there; null if no box can show it
 	 */
-	Rectangle getBoundsForSecondLine(String line, Rectangle current) {
+	Rectangle getBoundsForSecondLine(String line, Rectangle current, int inset) {
 		NodeStyle.Kind kind = kindOfNode();
 		String name = getShownName();
 		if (kind == null || kind == NodeStyle.Kind.UTILITY || UShapeProbabilisticNode.STYPE_BAR.equals(getShapeType())
@@ -810,7 +863,7 @@ public class UShape extends JComponent implements ActionListener,
 		FontMetrics fm = getFontMetrics(getLabelFont());
 		FontMetrics bold = getFontMetrics(getLabelFont().deriveFont(Font.BOLD));
 		int margin = 2 * GAP + 1;
-		int width = Math.max(current.width, fm.stringWidth(line) + 2 * MODEL_INSET + margin);
+		int width = Math.max(current.width, fm.stringWidth(line) + 2 * inset + margin);
 		if (width > Math.max(current.width, NameBox.LARGEST_WIDTH)) {
 			return null;
 		}

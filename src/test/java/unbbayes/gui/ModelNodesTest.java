@@ -16,6 +16,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -37,6 +38,10 @@ import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -253,4 +258,41 @@ public class ModelNodesTest {
 		});
 		assertNotNull(window);
 	}
+	@Test
+	public void theNamesOfUtilityNodesLieInTheirDiamonds() throws Throwable {
+		open("new", load("oil-wildcatter"));
+		EdtTestSupport.runOnEdt(() -> {
+			int utilities = 0;
+			for (Node node : nodes()) {
+				if (node instanceof UtilityNode) {
+					utilities++;
+					assertTrue(node.getName(), ModelNodeTestSupport.isBold(shape(node)));
+					assertTrue(node.getName(), ModelNodeTestSupport.isNameInDiamond(shape(node)));
+				}
+			}
+			assertEquals(2, utilities);
+		});
+	}
+
+	/** A number shows its scale, and nothing where the scale has no ends. */
+	@Test
+	public void aNumberShowsItsScale() throws Exception {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName("Temperature");
+		node.appendState("not computed");
+		node.getProbabilityFunction().addVariable(node);
+		for (NumericType type : new NumericType[] {NumericType.real(0, 200).withUnit("\u00b0C"), NumericType.REAL}) {
+			node.setNumericPart(NumericPart.numeric(type,
+					NumericParser.numeric("normal(60, 15)", type, ParentTypes.of(Collections.emptyMap(), Collections.emptyMap())),
+					Collections.<Double>emptyList(), 32));
+			List<String> lines = ModelNodeLines.of(node);
+			if (type == NumericType.REAL) {
+				assertEquals(Collections.emptyList(), lines);
+			} else {
+				assertEquals(1, lines.size());
+				assertTrue(lines.get(0), lines.get(0).contains("0") && lines.get(0).contains("200 \u00b0C"));
+			}
+		}
+	}
+
 }
