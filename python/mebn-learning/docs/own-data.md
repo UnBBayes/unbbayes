@@ -255,6 +255,11 @@ group can end up with no row in it. Such a group is merged into its neighbour, s
 half of the rows have the largest value, 40, there are two groups: *up to 28.67* and *over 28.67*. When most rows have the largest value, there is one cut,
 just below it. Only the rows learned from count: a row kept back for a test gets the group that its value belongs to. *missing* is always a state of its own.
 
+**Which numbers become numeric nodes.** In the model that `learn-data` saves, a column treated as a `number` that has no empty cell is a numeric node,
+and beside it a second node holds its group, which the rest of the model reads. A column with empty cells keeps only its groups, with *missing* as
+a state. The answers are approximate inside a group: the learner sees only which group a number is in, so two numbers of one group give the same
+answer, and a number beyond all your data counts in the first or last group. More: [columns of numbers in the exported model](export-mtheory.md#columns-of-numbers).
+
 **Years are shown without a comma:** *up to 1999*, and not *up to 1,999*. A column holds years when its name has *year* in it, or the word *ano* or
 *anos* (also at the end, as in *NascAno*), and all its numbers are whole and from 1000 to 2999. Any other number keeps its comma, such as 1,250 seats. Only the text changes: the groups and
 the saved files are the same.
