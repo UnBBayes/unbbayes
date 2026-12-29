@@ -443,8 +443,10 @@ public class NodeValueList extends JPanel {
 		}
 
 		private int nameWidth() {
-			int value = isNoteShown() ? valueWidth(withNote()) : Math.min(valueWidth(row.value), getWidth() / 2);
-			return getWidth() - nameLeft() - value - UIScale.scale(SIDE);
+			int all = getWidth() - nameLeft() - UIScale.scale(SIDE);
+			int besideTheName = all - getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name);
+			int value = isNoteShown() ? valueWidth(withNote()) : Math.min(valueWidth(row.value), Math.max(getWidth() / 2, besideTheName));
+			return all - value;
 		}
 
 		@Override

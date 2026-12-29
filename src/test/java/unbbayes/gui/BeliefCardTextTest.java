@@ -125,6 +125,17 @@ public class BeliefCardTextTest {
 				card.getStatesShown(node(0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125)));
 	}
 
+	/** The row <i>1 more</i> has room, also when there are as many rows as states. */
+	@Test
+	public void sixStatesHaveRoomForTheirLastRow() {
+		for (ResourceBundle words : LANGUAGES) {
+			Node six = node(0.3, 0.2, 0.2, 0.1, 0.1, 0.1), seven = node(0.3, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1);
+			six.setName("S");
+			seven.setName("S");
+			assertEquals(card(words).getSize(seven), card(words).getSize(six));
+		}
+	}
+
 	/** An update leaves noise in the last digits, which must not change which state comes first. */
 	@Test
 	public void statesThatDifferOnlyByRoundingKeepTheOrderOfTheFile() {

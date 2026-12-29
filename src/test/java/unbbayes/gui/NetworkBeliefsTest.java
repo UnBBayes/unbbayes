@@ -1199,6 +1199,7 @@ public class NetworkBeliefsTest {
 			assertTrue(choice.getText(), choice.getText().contains(MessageFormat.format(GuiWords.of("evidenceRuledOut"), 3)));
 			AbstractButton row = all(beliefs().getList().getEvidence(), "nodeValue").get(0);
 			assertTrue(tip(row, 230), tip(row, 230).contains(MessageFormat.format(not, "s" + third)));
+			assertTrue("a short name leaves its room to the value", Arrays.equals(rightOf(row, 230), rightOf(row, 500)));
 			assertTrue(named(beliefs().menu(node("Season"), third), "stateNot").isSelected());
 			window.changeToPNEditionPane();
 		});
@@ -1211,6 +1212,16 @@ public class NetworkBeliefsTest {
 		assertEquals("undone", 3, observed().get(node("Season")).getExcluded().size());
 		click("Season", 0);
 		assertFalse("another observation takes their place", observed().get(node("Season")).isNot());
+	}
+
+	/** @return the last 130 pixels of a row with that width, where its value stands */
+	private static int[] rightOf(JComponent row, int width) {
+		row.setSize(width, 24);
+		BufferedImage image = new BufferedImage(width, 24, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = image.createGraphics();
+		row.paint(g);
+		g.dispose();
+		return image.getRGB(width - 130, 0, 130, 24, null, 0, 130);
 	}
 
 	private void sayNot(int state) throws Throwable {
