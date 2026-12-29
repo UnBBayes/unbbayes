@@ -129,6 +129,20 @@ At the bottom it now says *20 columns to learn, from 3 tables*. If your number d
 - **A column of a key starts unticked.** Scroll to the first rows of `weather`. Under `origin`, the airport, it says *Part of the key. flights.origin points here.*
   A tick there would also let the flights depend on the airport. We leave it unticked here, so that your numbers match this page.
 
+### A column of numbers
+
+*New in version 0.5.0. The MEBN editor needs the MEBN plug-in 1.26.0 or later for it.*
+
+Click the row `seats`. It is a number of seats, from 2 to 400:
+
+![Columns: the seats, in three groups, and the note that the model can be given any number](../assets/tutorials/mebn-learning-own-data/light/11-number.png#only-light)
+![Columns: the seats, in three groups, and the note that the model can be given any number](../assets/tutorials/mebn-learning-own-data/dark/11-number.png#only-dark)
+
+- **Which columns become numbers:** those of kind *Number* that have no empty cell. A column with few different numbers, such as `engines`, is a *Category*. A number with empty cells, such as `year`, keeps only its groups, because no number stands for *missing*.
+- **The groups:** up to three, cut so that each has about a third of the rows: up to 140, 140 to 179 and over 179.
+- **In the saved model, such a column is a numeric node.** `planes__seats` takes the number itself, such as 149. A second node, `planes__seats_group`, holds its group, and the rest of the model reads that one. If you know only the group, enter it there.
+- **The answers are those of the groups.** 149 and 170 give the same answer, because the learner looked only at groups. So the model gives no average number of seats, and a number beyond everything in your tables counts as the first or the last group.
+
 Click **Learn**.
 
 ## 3. Learn: wait a little

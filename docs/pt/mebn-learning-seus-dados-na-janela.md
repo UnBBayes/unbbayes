@@ -131,6 +131,20 @@ Embaixo agora aparece *20 colunas a aprender, de 3 tabelas*. Se o seu número fo
   flights.origin aponta para cá.* Com uma marca ali, os voos também poderiam depender do aeroporto. Aqui a deixamos desmarcada, para que os seus números batam com
   os desta página.
 
+### Uma coluna de números
+
+*Novo na versão 0.5.0. O editor MEBN precisa do plug-in MEBN 1.26.0 ou mais novo para ela.*
+
+Clique na linha `seats`. É um número de assentos, de 2 a 400:
+
+![Colunas: os assentos, em três grupos, e a nota de que o modelo aceita qualquer número](../assets/tutorials/mebn-learning-own-data-pt/light/11-number.png#only-light)
+![Colunas: os assentos, em três grupos, e a nota de que o modelo aceita qualquer número](../assets/tutorials/mebn-learning-own-data-pt/dark/11-number.png#only-dark)
+
+- **Quais colunas viram números:** as do tipo *Número* que não têm célula vazia. Uma coluna com poucos números diferentes, como `engines`, é uma *Categoria*. Um número com células vazias, como `year`, fica só com os grupos, porque nenhum número representa *missing*.
+- **Os grupos:** até três, cortados para que cada um tenha cerca de um terço das linhas: até 140, 140 a 179 e acima de 179.
+- **No modelo salvo, uma coluna assim é um nó numérico.** `planes__seats` recebe o próprio número, como 149. Um segundo nó, `planes__seats_group`, guarda o grupo dele, e o resto do modelo lê esse. Se você só sabe o grupo, informe-o ali.
+- **As respostas são as dos grupos.** 149 e 170 dão a mesma resposta, porque o aprendiz olhou só os grupos. Assim o modelo não dá um número médio de assentos, e um número além de tudo o que há nas suas tabelas conta no primeiro ou no último grupo.
+
 Clique em **Aprender**.
 
 ## 3. Aprender: espere um pouco
