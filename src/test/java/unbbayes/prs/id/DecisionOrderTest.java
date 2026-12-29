@@ -9,14 +9,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.json.JSONObject;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestRule;
+import org.junit.runners.model.Statement;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
@@ -39,6 +44,33 @@ import javax.swing.undo.UndoManager;
 public class DecisionOrderTest {
 
 	private static final double DELTA = .01;
+
+	private static final int SHORT = 4;
+
+	/**
+	 * A Build runs one round in {@value #SHORT}, the nightly Build all of them (#3624): GitHub names the event that started a Build. To run
+	 * them all here: <code>mvn test -Dtest=DecisionOrderTest -Dunbbayes.allRounds=true</code>.
+	 */
+	private static final int PART = "schedule".equals(System.getenv("GITHUB_EVENT_NAME")) || Boolean.getBoolean("unbbayes.allRounds") ? 1 : SHORT;
+
+	/** the seed of the round that runs, or null */
+	private Integer seed;
+
+	/** A failure names the seed, also when a calculation throws something. */
+	@Rule
+	public final TestRule namesTheSeed = (test, description) -> new Statement() {
+		@Override
+		public void evaluate() throws Throwable {
+			try {
+				test.evaluate();
+			} catch (Throwable failure) {
+				if (seed == null) {
+					throw failure;
+				}
+				throw new AssertionError("new Random(" + seed + "): " + failure, failure);
+			}
+		}
+	};
 
 	// ---- the rule ----
 
@@ -130,7 +162,7 @@ public class DecisionOrderTest {
 		int separate = 0;
 		int passed = 0;
 		int different = 0;
-		for (int run = 0; run < 12000; run++) {
+		for (int run : seeds(12000)) {
 			Diagram diagram = new Diagram(new Random(run));
 			DecisionOrder order = DecisionOrder.of(diagram.build().getNodes());
 			if (order.isFound() && !order.isChosen()) {
@@ -161,7 +193,7 @@ public class DecisionOrderTest {
 			}
 		}
 		assertTrue("passed " + passed + ", with separate parts " + separate + ", failed and different " + different,
-				passed > 3000 && separate > 500 && different > 300);
+				passed > 3000 / PART && separate > 500 / PART && different > 300 / PART);
 	}
 
 	/** Options chosen and evidence entered. With evidence after an open decision, what is shown has the meaning in {@link MissingUtilities}. */
@@ -171,7 +203,7 @@ public class DecisionOrderTest {
 		int late = 0;
 		int lateApart = 0;
 		int hidden = 0;
-		for (int run = 0; run < 20000; run++) {
+		for (int run : seeds(20000)) {
 			Random random = new Random(run);
 			Diagram diagram = new Diagram(random);
 			DecisionOrder order = DecisionOrder.of(diagram.build().getNodes());
@@ -208,7 +240,7 @@ public class DecisionOrderTest {
 			}
 		}
 		assertTrue("before " + before + ", late " + late + ", in separate parts " + lateApart + ", hidden " + hidden,
-				before > 2000 && late > 2000 && lateApart > 100 && hidden > 100);
+				before > 2000 / PART && late > 2000 / PART && lateApart > 100 / PART && hidden > 100 / PART);
 	}
 
 	/** The plan is compared for the chosen order only: it shows a later decision for the best choice at the earlier one. */
@@ -217,7 +249,7 @@ public class DecisionOrderTest {
 		int first = 0;
 		int next = 0;
 		int results = 0;
-		for (int run = 0; run < 12000; run++) {
+		for (int run : seeds(12000)) {
 			Diagram diagram = new Diagram(new Random(run));
 			ProbabilisticNetwork net = diagram.build();
 			DecisionOrder order = DecisionOrder.of(net.getNodes());
@@ -252,7 +284,7 @@ public class DecisionOrderTest {
 				}
 			}
 		}
-		assertTrue("first " + first + ", next " + next + ", results " + results, first > 1000 && next > 1000 && results > 500);
+		assertTrue("first " + first + ", next " + next + ", results " + results, first > 1000 / PART && next > 1000 / PART && results > 500 / PART);
 	}
 
 	/**
@@ -418,7 +450,7 @@ public class DecisionOrderTest {
 	public void theOlderWayToCompile() throws Exception {
 		int ordered = 0;
 		int chosen = 0;
-		for (int run = 0; run < 3000; run++) {
+		for (int run : seeds(3000)) {
 			Random random = new Random(run);
 			Diagram diagram = new Diagram(random);
 			ProbabilisticNetwork net = diagram.build();
@@ -451,7 +483,7 @@ public class DecisionOrderTest {
 			ordered += order.isChosen() ? 0 : 1;
 			chosen += order.isChosen() ? 1 : 0;
 		}
-		assertTrue("ordered " + ordered + ", chosen " + chosen, ordered > 300 && chosen > 300);
+		assertTrue("ordered " + ordered + ", chosen " + chosen, ordered > 300 / PART && chosen > 300 / PART);
 	}
 
 	/** Where the order matters and is missing, the older way refuses with the same text and no name of a Java class before it. */
@@ -487,6 +519,24 @@ public class DecisionOrderTest {
 	private static String describe(DecisionOrder order) {
 		return order.isFound() ? order.isChosen() + " " + order.getDecisions().stream().map(Node::getName).collect(Collectors.toList())
 				: "missing " + order.getFirst().getName() + " " + order.getSecond().getName();
+	}
+
+	/** @return the seeds of the rounds: 0 to rounds - 1 at night, and the first part of them in every other Build */
+	private Iterable<Integer> seeds(int rounds) {
+		Iterator<Integer> seeds = IntStream.range(0, rounds / PART).iterator();
+		return () -> new Iterator<Integer>() {
+			@Override
+			public boolean hasNext() {
+				seed = null; // what fails after the last round has no seed
+				return seeds.hasNext();
+			}
+
+			@Override
+			public Integer next() {
+				seed = seeds.next();
+				return seed;
+			}
+		};
 	}
 
 	private static void assertOrder(Diagram diagram, boolean isChosen, String... names) throws Exception {
