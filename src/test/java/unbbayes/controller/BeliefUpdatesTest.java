@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
 
@@ -28,12 +29,15 @@ import org.junit.Test;
 import unbbayes.gui.util.SwingThreads;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericEvidence;
+import unbbayes.prs.bn.numeric.NumericFinding;
 
 /**
  * Updates of the beliefs in the background (#2988), with the asia network: E ("tuberculosis or cancer") is yes whenever L
@@ -100,6 +104,12 @@ public class BeliefUpdatesTest {
 		public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 			refused.add(new Object[] { node, observation });
 			add("refused " + node.getName() + " " + observation + (why.isTooImprobable() ? " too improbable" : ""));
+		}
+
+		@Override
+		public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+			refused.add(new Object[] { node, observation });
+			add("refused " + node.getName() + " " + observation + " " + BeliefUpdates.getReason(node, observation, why));
 		}
 
 		public void failed(Throwable why) {
@@ -833,6 +843,145 @@ public class BeliefUpdatesTest {
 	}
 
 	/** What is given out is a copy. */
+	// ---- numbers
+
+	private WindowAnswer answer;
+
+	/** The machine of the tutorial: Load and Temperature are numbers. */
+	private void machine() throws Exception {
+		net = (ProbabilisticNetwork) new NetIO().load(new File("release-examples/bn/net/machine.net"));
+		algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		answer = new WindowAnswer();
+		answer.compiled(net);
+		updates = new BeliefUpdates(net, () -> algorithm, log, answer);
+		compiled(10);
+		log.take();
+	}
+
+	private static Observation value(double value) {
+		return Observation.ofNumber(NumericFinding.value(value));
+	}
+
+	private static Observation range(double low, double high) {
+		return Observation.ofNumber(NumericFinding.range(low, high));
+	}
+
+	/** The beliefs and the average are those of a calculation apart from this one. */
+	private void assertNumbers(Map<ProbabilisticNode, NumericFinding> findings, Consumer<NumericEvidence> others) throws Exception {
+		NumericEvidence right = NumericEvidence.of(net, findings);
+		JunctionTreeAlgorithm apart = new JunctionTreeAlgorithm(right.getNetwork());
+		apart.run();
+		right.enter();
+		others.accept(right);
+		apart.propagate();
+		for (Node each : net.getNodes()) {
+			double[] beliefs = right.beliefs(each);
+			for (int i = 0; i < beliefs.length; i++) {
+				assertEquals(each + " " + i, beliefs[i], updates.getBeliefs((TreeVariable) each)[i], 1e-5);
+			}
+		}
+		ProbabilisticNode load = (ProbabilisticNode) node("Load");
+		assertEquals(right.summary(load).average(), answer.getNumber(load).getAverage(), 1e-4);
+	}
+
+	@Test
+	public void aNumberIsObservedLikeAnyOther() throws Exception {
+		machine();
+		ProbabilisticNode heat = (ProbabilisticNode) node("Temperature");
+		double before = answer.getNumber(node("Load")).getAverage();
+
+		assertTrue(observe("Temperature", range(80, 92)));
+		waitUntilOver();
+		assertNumbers(Collections.singletonMap(heat, NumericFinding.range(80, 92)), others -> { });
+		assertTrue(updates.isCounted(heat));
+
+		assertTrue(observe("Faulty", Observation.is(0)));
+		waitUntilOver();
+		assertNumbers(Collections.singletonMap(heat, NumericFinding.range(80, 92)),
+				others -> ((TreeVariable) others.copyOf(net.getNode("Faulty"))).addFinding(0));
+
+		assertTrue("a value takes the place of the range", observe("Temperature", value(88)));
+		waitUntilOver();
+		assertFalse("the same again", observe("Temperature", value(88)));
+		assertEquals(88, answer.getObserved(heat).getLow(), 0);
+
+		assertTrue(onEdt(updates::clear));
+		waitUntilOver();
+		assertNull(answer.getObserved(heat));
+		assertEquals(before, answer.getNumber(node("Load")).getAverage(), 1e-9);
+	}
+
+	@Test
+	public void aNumberThatCannotBeUsedIsNotAdded() throws Exception {
+		machine();
+		observe("Temperature", range(80, 92));
+		waitUntilOver();
+		float[] stops = updates.getBeliefs(node("Stops"));
+		log.take();
+
+		observe("Temperature", value(5000)); // outside the scale
+		waitUntilOver();
+		assertEquals(log.events.toString(), 1, log.refusals().size());
+		assertEquals("the old one stays", range(80, 92), updates.getObservations().get(node("Temperature")));
+		assertArrayEquals(stops, updates.getBeliefs(node("Stops")), 0);
+		assertEquals(80, answer.getObserved(node("Temperature")).getLow(), 0);
+
+		log.take();
+		observe("Alarm", Observation.is(0)); // on, from 90 on
+		waitUntilOver();
+		assertEquals("[]", log.refusals().toString());
+		observe("Temperature", range(20, 60));
+		waitUntilOver();
+		assertEquals("[refused Temperature 20..60]", log.refusals().toString());
+		assertEquals(range(80, 92), updates.getObservations().get(node("Temperature")));
+	}
+
+	@Test
+	public void aNumberWaitsForUpdateToo() throws Exception {
+		machine();
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		double before = answer.getNumber(node("Load")).getAverage();
+		observe("Temperature", value(88));
+		assertTrue(updates.isOutOfDate());
+		assertNull("not counted yet", answer.getObserved(node("Temperature")));
+		assertEquals(before, answer.getNumber(node("Load")).getAverage(), 0);
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		assertEquals(88, answer.getObserved(node("Temperature")).getLow(), 0);
+
+		observe("Temperature", null);
+		assertEquals("counted until the next update", 88, answer.getObserved(node("Temperature")).getLow(), 0);
+	}
+
+	/** The Assistant or the tree calculates by itself. With updates that wait, the window goes back to what is counted. */
+	@Test
+	public void aNumberThatAnotherObservesIsNoticed() throws Exception {
+		machine();
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		observe("Temperature", value(88));
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		double counted = answer.getNumber(node("Load")).getAverage();
+		assertFalse(updates.isPropagatedAgain(node("Temperature")));
+		assertFalse("nothing changed", onEdt(updates::enterCountedAgain));
+
+		SwingThreads.runAndWait(() -> {
+			answer.observe(Collections.singletonMap((ProbabilisticNode) node("Temperature"), NumericFinding.value(88)));
+			answer.calculate(net, algorithm, () -> false);
+			answer.renew(net, true);
+		});
+		assertTrue("the same value, but entered again", updates.isPropagatedAgain(node("Temperature")));
+		SwingThreads.runAndWait(() -> {
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+			answer.renew(net, true);
+		});
+		assertTrue(onEdt(updates::enterCountedAgain));
+		assertEquals(88, answer.getObserved(node("Temperature")).getLow(), 0);
+		assertEquals(counted, answer.getNumber(node("Load")).getAverage(), 0);
+		assertFalse(updates.isPropagatedAgain(node("Temperature")));
+	}
+
 	@Test
 	public void nobodyElseCanChangeTheBeliefs() {
 		updates.getBeliefs(node("L"))[0] = 7;

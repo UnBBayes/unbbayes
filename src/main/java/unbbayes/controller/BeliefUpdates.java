@@ -22,9 +22,14 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.TableTooLargeException;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.DistributionRefusedException;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -40,6 +45,8 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * {@link JunctionTreeAlgorithm#checkEvidence(IInferenceAlgorithm)} decides that (#2923), never a comparison with 0.</li>
  * <li>{@link #getBeliefs(TreeVariable)} is a copy from the end of the last update. The nodes themselves can hold unfinished
  * numbers while one runs.</li>
+ * <li>What is observed of a number is an observation like any other. No node can hold it: after the others are propagated, the beliefs come
+ * from a copy of the network ({@link ObservedNumbers}). The {@link WindowAnswer} then has the averages and curves for the same evidence.</li>
  * </ul>
  * Findings must come only through this class while it is used. Call it on the interface thread. Not yet public API: it can
  * still change until Core 5.0.
@@ -70,10 +77,18 @@ public class BeliefUpdates {
 		/**
 		 * There is no answer for an observation together with the others, so it wasn't added. The one it should replace stays.
 		 * If that one doesn't fit any more either, because of others that were new, it is refused with a call of its own.
-		 * @param why {@link ImpossibleEvidenceException#isTooImprobable()} tells <i>can't be true</i> from <i>too unlikely
-		 *            to calculate</i>
+		 * @param why its {@link ImpossibleEvidenceException#isTooImprobable()} tells <i>can't be true</i> from <i>too unlikely to calculate</i>
 		 */
 		void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why);
+
+		/**
+		 * What was observed of a number can't be used, so it wasn't added. As in {@link #refused}, the one it should replace stays.
+		 * Only a window that gave its {@link WindowAnswer} can observe numbers, so others need not have this method.
+		 * @param why a {@link NumericModelException}, or a {@link TableTooLargeException} if its ends would make a table too large;
+		 *            {@link BeliefUpdates#getReason} has the words
+		 */
+		default void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+		}
 
 		/** The update failed. The beliefs stay as they were, and out of date. */
 		void failed(Throwable why);
@@ -87,6 +102,8 @@ public class BeliefUpdates {
 	private final SingleEntityNetwork network;
 	private final Supplier<? extends IInferenceAlgorithm> algorithm;
 	private final Window window;
+	/** What the window shows of numbers; null if it shows none. */
+	private final WindowAnswer answer;
 
 	/** What the user observed, in that order; and what of it the beliefs count. */
 	private Map<TreeVariable, Observation> wanted = new LinkedHashMap<TreeVariable, Observation>();
@@ -117,6 +134,12 @@ public class BeliefUpdates {
 	 * @param window    shows the beliefs
 	 */
 	public BeliefUpdates(SingleEntityNetwork network, Supplier<? extends IInferenceAlgorithm> algorithm, Window window) {
+		this(network, algorithm, window, null);
+	}
+
+	/** @param answer is kept up to date with each update, so that numbers can be observed: that of the window's {@link SENController} */
+	public BeliefUpdates(SingleEntityNetwork network, Supplier<? extends IInferenceAlgorithm> algorithm, Window window, WindowAnswer answer) {
+		this.answer = answer;
 		this.network = network;
 		this.algorithm = algorithm;
 		this.window = window;
@@ -162,7 +185,25 @@ public class BeliefUpdates {
 		opening = withEvidence;
 		slow = milliseconds > AT_ONCE_UP_TO;
 		updateNanos = -1;
+		keepAnswer();
 		changed();
+	}
+
+	private void keepAnswer() {
+		if (answer != null) {
+			answer.keep();
+		}
+	}
+
+	/** @return the observations of numbers, in their order */
+	private static Map<ProbabilisticNode, NumericFinding> numbersOf(Map<TreeVariable, Observation> observations) {
+		Map<ProbabilisticNode, NumericFinding> numbers = new LinkedHashMap<ProbabilisticNode, NumericFinding>();
+		observations.forEach((node, observation) -> {
+			if (observation.getNumber() != null) {
+				numbers.put((ProbabilisticNode) node, observation.getNumber());
+			}
+		});
+		return numbers;
 	}
 
 	/**
@@ -249,9 +290,14 @@ public class BeliefUpdates {
 
 	/**
 	 * @return whether somebody else propagated uncertain evidence about this node since. It may have the same numbers as the one that is still
-	 *         counted and that the user has taken back, but the algorithm has added another node for it
+	 *         counted and that the user has taken back, but the algorithm has added another node for it. The same for a number that somebody
+	 *         else observed
 	 */
 	public boolean isPropagatedAgain(TreeVariable node) {
+		if (answer != null && answer.getObserved((Node) node) != null) {
+			Observation ours = held.get(node);
+			return ours == null || ours.getNumber() != answer.getObserved((Node) node); // the same object, not only the same value
+		}
 		for (INode each : EnteredEvidence.addedNodes(network)) {
 			if (each.getParentNodes().get(0) == node && addedThen.stream().noneMatch(then -> then == each)) {
 				return true;
@@ -274,7 +320,7 @@ public class BeliefUpdates {
 		boolean found = false;
 		Set<TreeVariable> uncertain = new HashSet<TreeVariable>();
 		held.forEach((node, observation) -> {
-			if (!observation.isFinding()) {
+			if (!observation.isFinding() && observation.getNumber() == null) {
 				uncertain.add(node);
 			}
 		});
@@ -293,7 +339,7 @@ public class BeliefUpdates {
 		addedThen = new ArrayList<INode>(added);
 		found |= !still.containsAll(uncertain); // somebody took it out
 		held = new LinkedHashMap<TreeVariable, Observation>(counted);
-		held.entrySet().removeIf(each -> each.getValue().isFinding() ? !each.getValue().equals(wanted.get(each.getKey()))
+		held.entrySet().removeIf(each -> each.getValue().getNumber() != null ? false : each.getValue().isFinding() ? !each.getValue().equals(wanted.get(each.getKey()))
 				: !still.contains(each.getKey()));
 		for (Node each : network.getNodesCopy()) {
 			if (!(each instanceof TreeVariable) || added.contains(each)) {
@@ -312,6 +358,7 @@ public class BeliefUpdates {
 				found = true;
 			}
 		}
+		found |= answer != null && answer.showKept();
 		if (found) { // of all nodes, because somebody else may have propagated too
 			beliefs.forEach((node, belief) -> {
 				if (!added.contains(node)) {
@@ -473,6 +520,7 @@ public class BeliefUpdates {
 				beforeEvidence = result.beforeEvidence;
 				beforeMissing = false;
 			}
+			showAnswer(result.numbers);
 			updateNanos = result.nanos;
 			addedThen = new ArrayList<INode>(EnteredEvidence.addedNodes(network));
 		} else {
@@ -490,7 +538,26 @@ public class BeliefUpdates {
 			window.failed(result.failure);
 		}
 		for (Refusal refusal : result.refusals) {
-			window.refused(refusal.node, refusal.observation, refusal.why);
+			if (refusal.why instanceof ImpossibleEvidenceException) {
+				window.refused(refusal.node, refusal.observation, (ImpossibleEvidenceException) refusal.why);
+			} else {
+				window.unusable(refusal.node, refusal.observation, refusal.why);
+			}
+		}
+	}
+
+	/** @return why an observation was refused, in words for the user, as {@link Window#unusable} needs them */
+	public static String getReason(TreeVariable node, Observation observation, RuntimeException why) {
+		return observation.getNumber() == null ? NumberRefusals.textOf(why)
+				: NumberRefusals.textOf(why, (ProbabilisticNode) node, observation.getNumber());
+	}
+
+	/** The numbers of the window say what these beliefs say. */
+	private void showAnswer(ObservedNumbers calculation) {
+		if (answer != null) {
+			answer.goBack(numbersOf(counted), calculation);
+			answer.renew(network, !counted.isEmpty());
+			answer.keep();
 		}
 	}
 
@@ -517,6 +584,8 @@ public class BeliefUpdates {
 		private Map<TreeVariable, float[]> beliefs;
 		/** Without any observation; null if they were known. */
 		private Map<TreeVariable, float[]> beforeEvidence;
+		/** The calculation on a copy that the beliefs come from; null if no number was observed. */
+		private ObservedNumbers numbers;
 		private final List<Refusal> refusals = new ArrayList<Refusal>();
 		private Throwable failure;
 		private long nanos;
@@ -525,9 +594,9 @@ public class BeliefUpdates {
 	private static final class Refusal {
 		private final TreeVariable node;
 		private final Observation observation;
-		private final ImpossibleEvidenceException why;
+		private final RuntimeException why;
 
-		private Refusal(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
+		private Refusal(TreeVariable node, Observation observation, RuntimeException why) {
 			this.node = node;
 			this.observation = observation;
 			this.why = why;
@@ -546,17 +615,17 @@ public class BeliefUpdates {
 		try {
 			DistributionRefusedException.check(network, algorithm);
 			if (first) {
-				ImpossibleEvidenceException broken = propagate(algorithm, Collections.<TreeVariable, Observation>emptyMap());
+				RuntimeException broken = propagate(algorithm, Collections.<TreeVariable, Observation>emptyMap(), result);
 				if (broken != null) {
 					throw broken; // the engine has no answer for anything
 				}
 				result.beforeEvidence = readBeliefs();
 				start = System.nanoTime();
 			}
-			ImpossibleEvidenceException why = first && after.isEmpty() ? null : propagate(algorithm, after);
-			result.counted = why == null ? after : addOneByOne(algorithm, before, after, result.refusals);
+			RuntimeException why = first && after.isEmpty() ? null : propagate(algorithm, after, result);
+			result.counted = why == null ? after : addOneByOne(algorithm, before, after, result);
 			if (why != null) { // the last try may have been one that was left out
-				why = propagate(algorithm, result.counted);
+				why = propagate(algorithm, result.counted, result);
 				if (why != null) {
 					throw why; // never take the numbers of an engine that has no answer for beliefs
 				}
@@ -572,13 +641,13 @@ public class BeliefUpdates {
 
 	/** @return the observations that have an answer together */
 	private Map<TreeVariable, Observation> addOneByOne(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
-			Map<TreeVariable, Observation> after, List<Refusal> refusals) {
+			Map<TreeVariable, Observation> after, Result result) {
 		final Map<TreeVariable, Observation> kept = new LinkedHashMap<TreeVariable, Observation>(before);
 		kept.entrySet().removeIf(each -> !each.getValue().equals(after.get(each.getKey()))); // taken back or replaced
 		for (Map.Entry<TreeVariable, Observation> each : after.entrySet()) {
 			TreeVariable node = each.getKey();
-			if (!kept.containsKey(node) && !add(algorithm, node, each.getValue(), kept, refusals) && before.containsKey(node)) {
-				add(algorithm, node, before.get(node), kept, refusals); // it no longer replaces the old one
+			if (!kept.containsKey(node) && !add(algorithm, node, each.getValue(), kept, result) && before.containsKey(node)) {
+				add(algorithm, node, before.get(node), kept, result); // it no longer replaces the old one
 			}
 		}
 		Map<TreeVariable, Observation> ordered = new LinkedHashMap<TreeVariable, Observation>(before);
@@ -589,22 +658,24 @@ public class BeliefUpdates {
 
 	/** Adds an observation to those kept if there is an answer for all together, else to those refused. */
 	private boolean add(IInferenceAlgorithm algorithm, TreeVariable node, Observation observation,
-			Map<TreeVariable, Observation> kept, List<Refusal> refusals) {
+			Map<TreeVariable, Observation> kept, Result result) {
 		kept.put(node, observation);
-		ImpossibleEvidenceException why = propagate(algorithm, kept);
+		RuntimeException why = propagate(algorithm, kept, result);
 		if (why != null) {
 			kept.remove(node);
-			refusals.add(new Refusal(node, observation, why));
+			result.refusals.add(new Refusal(node, observation, why));
 		}
 		return why == null;
 	}
 
 	/**
 	 * Takes everything out of the engine, enters the observations and propagates. Entering only what changed is not enough:
-	 * the engine then loses uncertain evidence of other nodes without a message (#3686).
+	 * the engine then loses uncertain evidence of other nodes without a message (#3686). Numbers come last, on a copy.
+	 * @param result gets that calculation
 	 * @return why there is no answer for the observations, or null if there is one
 	 */
-	private ImpossibleEvidenceException propagate(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> observations) {
+	private RuntimeException propagate(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> observations, Result result) {
+		result.numbers = null;
 		for (Node node : new ArrayList<Node>(network.getNodesCopy())) { // removing virtual nodes changes that list
 			if (node instanceof TreeVariable) {
 				((TreeVariable) node).resetEvidence();
@@ -620,8 +691,23 @@ public class BeliefUpdates {
 			if (observations.isEmpty() && algorithm instanceof JunctionTreeAlgorithm && algorithm.getClass() != JunctionTreeAlgorithm.class) {
 				algorithm.reset(); // the most probable explanation of a plug-in marks its states also without evidence, compiling doesn't
 			}
-			return null;
+			return calculateNumbers(algorithm, numbersOf(observations), result);
 		} catch (ImpossibleEvidenceException e) {
+			return e;
+		}
+	}
+
+	/** @return why a number can't be used; null if all can, or none is observed. @throws ImpossibleEvidenceException if there is no answer */
+	private RuntimeException calculateNumbers(IInferenceAlgorithm algorithm, Map<ProbabilisticNode, NumericFinding> numbers, Result result) {
+		if (numbers.isEmpty()) {
+			return null;
+		}
+		try {
+			numbers.keySet().forEach(NumberRefusals::checkDecided);
+			result.numbers = ObservedNumbers.calculate((ProbabilisticNetwork) network, (JunctionTreeAlgorithm) algorithm, numbers, () -> false);
+			result.numbers.showIn();
+			return null;
+		} catch (NumericModelException | TableTooLargeException e) {
 			return e;
 		}
 	}

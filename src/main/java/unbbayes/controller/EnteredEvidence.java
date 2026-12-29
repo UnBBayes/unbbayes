@@ -206,7 +206,9 @@ public final class EnteredEvidence {
 		EnteredEvidence all = this;
 		for (Map.Entry<TreeVariable, Observation> each : observations.entrySet()) {
 			TreeVariable node = each.getKey();
-			if (each.getValue().isFinding()) {
+			if (each.getValue().getNumber() != null) {
+				all = all.with((ProbabilisticNode) node, each.getValue().getNumber());
+			} else if (each.getValue().isFinding()) {
 				all = all.with(node, each.getValue());
 			} else {
 				all = all.without(node);

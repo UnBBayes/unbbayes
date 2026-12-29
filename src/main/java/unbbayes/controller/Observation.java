@@ -5,14 +5,16 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericFinding;
 
 /**
- * What the user observed about one node: it is in a state, it is in none of one or more states, or how likely each state is (Core 5.0,
- * #2988). It doesn't change, so it can be kept and entered again. The node can't give this back, because uncertain evidence
+ * What the user observed about one node: it is in a state, it is in none of one or more states, or how likely each state is; and about a
+ * number, its value or a range (Core 5.0, #2988). It doesn't change, so it can be kept and entered again. The node can't give this back, because uncertain evidence
  * is no longer in it after an update.
  * <p>
  * Not yet public API: it can still change until Core 5.0.
@@ -24,12 +26,15 @@ public final class Observation {
 	private final float[] likelihood;
 	/** Two or more states that the node isn't in, in their order; else null. */
 	private final int[] several;
+	/** What was observed of a number, as it was typed; else null. */
+	private final NumericFinding number;
 
 	private Observation(int state, boolean not, float[] likelihood) {
-		this(state, not, likelihood, null);
+		this(state, not, likelihood, null, null);
 	}
 
-	private Observation(int state, boolean not, float[] likelihood, int[] several) {
+	private Observation(int state, boolean not, float[] likelihood, int[] several, NumericFinding number) {
+		this.number = number;
 		this.state = state;
 		this.not = not;
 		this.likelihood = likelihood;
@@ -55,7 +60,12 @@ public final class Observation {
 		if (sorted.length == 0) {
 			throw new IllegalArgumentException("No state");
 		}
-		return sorted.length == 1 ? isNot(sorted[0]) : new Observation(-1, true, null, sorted);
+		return sorted.length == 1 ? isNot(sorted[0]) : new Observation(-1, true, null, sorted, null);
+	}
+
+	/** @return the number has this value, or is in this range. No node can hold that, so it is calculated on a copy ({@link ObservedNumbers}) */
+	public static Observation ofNumber(NumericFinding finding) {
+		return new Observation(-1, false, null, null, Objects.requireNonNull(finding));
 	}
 
 	/**
@@ -83,9 +93,14 @@ public final class Observation {
 		return new Observation(-1, false, likelihood.clone());
 	}
 
-	/** @return the index of the state; -1 for uncertain evidence, and for more than one state in {@link #getExcluded()} */
+	/** @return the index of the state; -1 for uncertain evidence, for a number, and for more than one state in {@link #getExcluded()} */
 	public int getState() {
 		return state;
+	}
+
+	/** @return the value or the range that was observed of a number; null for a node with states */
+	public NumericFinding getNumber() {
+		return number;
 	}
 
 	/** @return whether it says that the node is <b>not</b> in {@link #getExcluded()} */
@@ -101,10 +116,10 @@ public final class Observation {
 
 	/**
 	 * @return whether the node itself holds it, as a finding. A finding has one state, so uncertain evidence and more than one excluded state are
-	 *         entered as weights, for which the algorithm adds a node
+	 *         entered as weights, for which the algorithm adds a node; and what was observed of a number is in no node at all
 	 */
 	boolean isFinding() {
-		return likelihood == null && several == null;
+		return likelihood == null && several == null && number == null;
 	}
 
 	/** @return the weight of each state. @param size how many states the node has */
@@ -132,7 +147,7 @@ public final class Observation {
 
 	/** @return whether it is entered as weights that say the same as these numbers: only their proportions count */
 	public boolean hasProportionsOf(float[] numbers) {
-		if (isFinding() || numbers == null || likelihood != null && likelihood.length != numbers.length) {
+		if (isFinding() || number != null || numbers == null || likelihood != null && likelihood.length != numbers.length) {
 			return false;
 		}
 		float[] weights = getWeights(numbers.length);
@@ -149,8 +164,11 @@ public final class Observation {
 		return true;
 	}
 
-	/** Enters it into a node without a finding. The beliefs change with the next propagation. */
+	/** Enters it into a node without a finding. The beliefs change with the next propagation. A number's node stays as it is. */
 	void enterInto(TreeVariable node) {
+		if (number != null) {
+			return;
+		}
 		if (!isFinding()) {
 			node.addLikeliHood(getWeights(node.getStatesSize()).clone());
 		} else {
@@ -161,16 +179,22 @@ public final class Observation {
 	@Override
 	public boolean equals(Object other) {
 		return other instanceof Observation && state == ((Observation) other).state && not == ((Observation) other).not
-				&& Arrays.equals(likelihood, ((Observation) other).likelihood) && Arrays.equals(several, ((Observation) other).several);
+				&& Arrays.equals(likelihood, ((Observation) other).likelihood) && Arrays.equals(several, ((Observation) other).several)
+				&& written(number).equals(written(((Observation) other).number));
 	}
 
 	@Override
 	public int hashCode() {
-		return 31 * (31 * state + (not ? 1 : 0)) + Arrays.hashCode(likelihood) + Arrays.hashCode(several);
+		return 31 * (31 * state + (not ? 1 : 0)) + Arrays.hashCode(likelihood) + Arrays.hashCode(several) + written(number).hashCode();
+	}
+
+	/** A finding has no equality of its own. */
+	private static String written(NumericFinding finding) {
+		return finding == null ? "" : finding.isValue() + " " + finding.getLow() + " " + finding.getHigh();
 	}
 
 	@Override
 	public String toString() {
-		return likelihood != null ? "uncertain " + Arrays.toString(likelihood) : (not ? "not " : "") + (several != null ? Arrays.toString(several) : state);
+		return number != null ? number.toString() : likelihood != null ? "uncertain " + Arrays.toString(likelihood) : (not ? "not " : "") + (several != null ? Arrays.toString(several) : state);
 	}
 }
