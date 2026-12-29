@@ -552,7 +552,7 @@ public class AskPageTest {
 		assertEquals(Arrays.asList("1,200 is more than any Temp the model learned from (41.5 to 1,099.7). It counts as over 74.4433."), say.beyondData());
 		assertEquals(Arrays.asList("1.200 é mais do que qualquer Temp com que o modelo aprendeu (41,5 a 1.099,7). Conta como acima de 74,4433."), diga.beyondData());
 		Cases c = m.getAnswer().cases.get(0);
-		assertEquals("None of them has a Temp over 1,099.7.", say.noCaseLikeIt(c));
+		assertEquals("None of them has Temp over 1,099.7.", say.noCaseLikeIt(c));
 		assertEquals("Nenhum deles tem Temp acima de 1.099,7.", diga.noCaseLikeIt(c));
 		assertEquals("the answer comes all the same", "yes, 75.0%", say.headline());
 		String copy = say.copy("x");
@@ -562,7 +562,7 @@ public class AskPageTest {
 		m = aboutStopped("-3", 0, "up to 64.4554");
 		say = words(m, Locale.US);
 		assertEquals(Arrays.asList("-3 is less than any Temp the model learned from (41.5 to 1,099.7). It counts as up to 64.4554."), say.beyondData());
-		assertEquals("None of them has a Temp under 41.5.", say.noCaseLikeIt(m.getAnswer().cases.get(0)));
+		assertEquals("None of them has Temp under 41.5.", say.noCaseLikeIt(m.getAnswer().cases.get(0)));
 	}
 
 	@Test

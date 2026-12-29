@@ -459,7 +459,7 @@ its group, such as `Temperature_group`. Every other table reads the group. So th
 
 - **The user types a number or picks a group,** as today. A picked group is known as a group: the model isn't told any number.
 - **A number beyond the data** gets a line with an **i**, not a warning: *120 is more than any Load the model learned from (5 to 100). It counts as over 65.97.* Below the data it says *less than*. The answer comes all the same.
-  If the asked column depends on it directly, *Cases behind it* adds *None of them has a Load over 100.*
+  If the asked column depends on it directly, *Cases behind it* adds *None of them has Load over 100.*
 - **The same line** comes for a value from the tables, when its row wasn't used for learning. So it says *the model learned from*, and not *in your data*.
 - **A column of whole numbers takes 12.5 too,** as today. It has a group like any other number.
 - **The status line stays** *Calculated exactly from the learned model*. The answer names groups, never one number.
@@ -722,7 +722,7 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | It stays a category in the model, because “missing” is one of its values. | Ela continua uma categoria no modelo, porque “missing” é um dos seus valores. | Unsupported |
 | learned from 32 to 99.7 | aprendido de 32 a 99,7 | Min, max, range |
 | In the MEBN editor, each number has a second node with its groups, such as Temperature_group. It needs the MEBN plug-in 1.26.0 or later. | No editor MEBN, cada número tem um segundo nó com os grupos, como Temperature_group. É preciso o plug-in MEBN 1.26.0 ou mais novo. | Discretization node |
-| 120 is more than any Load the model learned from (5 to 100). It counts as over 65.97. · 2 is less than any Load the model learned from (5 to 100). It counts as up to 50.7. · None of them has a Load over 100. | 120 é mais do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como acima de 65,97. · 2 é menos do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como até 50,7. · Nenhum deles tem Load acima de 100. | Out of range, extrapolation, invalid |
+| 120 is more than any Load the model learned from (5 to 100). It counts as over 65.97. · 2 is less than any Load the model learned from (5 to 100). It counts as up to 50.7. · None of them has Load over 100. | 120 é mais do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como acima de 65,97. · 2 é menos do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como até 50,7. · Nenhum deles tem Load acima de 100. | Out of range, extrapolation, invalid |
 | Also save the data · factory-tables.plm gets 3,393 rows: 400 of Machine, 2,210 of Reading and 783 of Alarm, with their keys and the 5 columns you learned. | Salvar também os dados · factory-tables.plm recebe 3.393 linhas: 400 de Machine, 2.210 de Reading e 783 de Alarm, com as chaves e as 5 colunas que você aprendeu. | Export findings, evidence |
 | These are your rows. Look through the file before you share it. | São as suas linhas. Olhe o arquivo antes de compartilhá-lo. | Sensitive data, privacy risk |
 | 12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later. | 12 nomes, como ST 5 e São Paulo, precisam do plug-in MEBN 1.26.0 ou mais novo. | Identifiers, escaping |

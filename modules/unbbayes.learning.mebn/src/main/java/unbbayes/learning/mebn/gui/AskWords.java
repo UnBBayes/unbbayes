@@ -236,7 +236,7 @@ final class AskWords extends PageWords {
 	}
 
 	/**
-	 * @return that none of the cases behind the answer has a number like the one that is known, for example <i>None of them has a Load over 100.</i> Only
+	 * @return that none of the cases behind the answer has a number like the one that is known, for example <i>None of them has Load over 100.</i> Only
 	 *         where the asked column depends on that number itself: null when it doesn't, or when it could be the number of another row
 	 */
 	String noCaseLikeIt(Cases c) {
