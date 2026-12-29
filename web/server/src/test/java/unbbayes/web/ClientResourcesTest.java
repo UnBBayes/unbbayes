@@ -84,12 +84,12 @@ class ClientResourcesTest {
 	}
 
 	@Test
-	void indexHtmlAlwaysRevalidatesAndAssetsDoNot() throws Exception {
+	void indexHtmlIsNeverStoredAndAssetsMayBe() throws Exception {
 		for (String path : new String[] { "/", "/index.html", "/networks/abc" }) {
-			assertEquals("no-cache", get(path).headers().firstValue("Cache-Control").orElse(null), path);
+			assertEquals("no-store", get(path).headers().firstValue("Cache-Control").orElse(null), path);
 		}
-		assertFalse("no-cache".equals(get("/assets/app.js").headers().firstValue("Cache-Control").orElse(null)));
-		assertFalse("no-cache".equals(get("/api/info").headers().firstValue("Cache-Control").orElse(null)));
+		assertFalse("no-store".equals(get("/assets/app.js").headers().firstValue("Cache-Control").orElse(null)));
+		assertFalse("no-store".equals(get("/api/info").headers().firstValue("Cache-Control").orElse(null)));
 	}
 
 	@Test

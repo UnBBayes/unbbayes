@@ -1,5 +1,12 @@
 package unbbayes.datamining.classifiers;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Enumeration;
@@ -11,6 +18,7 @@ import unbbayes.datamining.classifiers.cnmentities.OutputNeuron;
 import unbbayes.datamining.datamanipulation.Attribute;
 import unbbayes.datamining.datamanipulation.Instance;
 import unbbayes.datamining.datamanipulation.InstanceSet;
+import unbbayes.datamining.utils.ModelObjectInput;
 
 /**
  *  Class that implements the Combinatorial Neural Model (CNM).
@@ -282,6 +290,31 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 	int arraySize = keysArray.size();
 	for(int i=0; i<arraySize; i++){
 	  model.remove((String)keysArray.get(i));
+	}
+  }
+
+  /**
+   * Saves a pruned copy of the model, leaving this one as it was (#3110): the two filters of the window only
+   * choose what the file holds, so lowering them afterwards still brings the other rules back.
+   *
+   * @param file where to save the copy
+   * @param minSupport the minimum support that the saved arcs must have
+   * @param minConfidence the minimum confidence that the saved arcs must have
+   * @throws IOException if the file can't be written
+   * @throws ClassNotFoundException never in practice: the copy is read back from this model's own bytes
+   */
+  public void savePruned(File file, int minSupport, int minConfidence) throws IOException, ClassNotFoundException {
+	ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+	try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+	  out.writeObject(this);
+	}
+	CombinatorialNeuralModel copy;
+	try (ObjectInputStream in = ModelObjectInput.wrap(new ByteArrayInputStream(bytes.toByteArray()))) {
+	  copy = (CombinatorialNeuralModel) in.readObject();
+	}
+	copy.prunning(minSupport, minConfidence);
+	try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(file))) {
+	  out.writeObject(copy);
 	}
   }
 

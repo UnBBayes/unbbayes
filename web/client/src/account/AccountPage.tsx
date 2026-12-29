@@ -1,12 +1,13 @@
-// The account page, /account (docs/design/web-sign-in-ux.md §9): name, sign-in methods, sessions and deleting
-// the account. Downloading its data comes with #3825.
+// The account page, /account (docs/design/web-sign-in-ux.md §9): name, sign-in methods, sessions, downloading
+// one's data and deleting the account.
 
 import { useEffect, useState, type FormEvent } from 'react';
 
 import type { Messages } from '../i18n';
 import { SiteFooter } from '../privacy/SiteFooter';
 import { TopBar } from '../shell/Shell';
-import { START_PAGE, rename, signOutEverywhere, unlink, waysIn, AccountError, type Account } from './account';
+import { download } from '../canvas/exportImage';
+import { START_PAGE, fetchData, rename, signOutEverywhere, unlink, waysIn, AccountError, type Account } from './account';
 import { useAccount } from './AccountProvider';
 import { DeleteAccount } from './DeleteAccount';
 import { ProviderForm, ProviderMark, useLeaving } from './ProviderForm';
@@ -42,6 +43,7 @@ export function AccountPage({ messages, fetcher = fetch, leave = (url) => locati
               <Name account={account} messages={messages} fetcher={fetcher} />
               <Methods account={account} messages={messages} fetcher={fetcher} />
               <Sessions messages={messages} fetcher={fetcher} leave={leave} />
+              <YourData messages={messages} fetcher={fetcher} />
               <DeleteAccount account={account} messages={messages} fetcher={fetcher} leave={leave} />
             </>
           ) : (
@@ -190,6 +192,30 @@ function Methods({ account, messages, fetcher }: SectionProps) {
           {words.link(p.name)}
         </ProviderForm>
       ))}
+    </section>
+  );
+}
+
+function YourData({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
+  const words = messages.account;
+  const { explain } = useAccount();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      download(await fetchData(fetcher), 'unbbayes-my-data.zip');
+    } catch (error) {
+      explain(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-labelledby="account-data">
+      <h2 id="account-data">{words.yourData}</h2>
+      <button type="button" className="ub-button" disabled={busy} onClick={() => void save()}>
+        {words.downloadData}
+      </button>
     </section>
   );
 }

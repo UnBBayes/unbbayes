@@ -21,6 +21,7 @@ public class LPEResources extends ListResourceBundle {
 		{"lpeComplementAlgorithmName", "Junction Tree Least PE, Compl"},
 		{"lpeComplementAlgorithmDescription", "Least Probable Explanation with Junction Tree using MPE with complementar value"},
 		{"mapAlgorithmName", "Maximum a Posteriori"},
+		{"mapTooLarge", "Maximum a Posteriori over these nodes is too large to compute. Select more nodes or all of them."},
 		{"mapAlgorithmDescription", "Most Probable Explanation with Junction Tree"},
 		{"entropyArcExplanationName", "Entropy-based arc explanation ({0})"},
 		{"bayesFactorArcExplanationName", "Bayes factor arc explanation ({0})"},

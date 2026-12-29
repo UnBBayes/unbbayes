@@ -52,6 +52,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	};
 
 
+	/** See {@link #getJunctionTreeBuilder()}. No initial value: the superclass' constructor may set it. */
+	private IJunctionTreeBuilder ownJunctionTreeBuilder;
+
 	/** {@link #run()} will use dynamic junction tree compilation if number of nodes is above this value */
 	private int dynamicJunctionTreeNetSizeThreshold = 100;//Integer.MAX_VALUE;	// setting to large values will disable dynamic junction tree compilation
 	
@@ -329,6 +332,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				
 				this.runDynamicJunctionTreeCompilation();
 				
+				// a caller that keeps the clique potentials itself (MarkovEngine) sets this to false
+				if (isToCompileNormallyWhenTablesChange()) {
+					this.initBeliefsOfTree();
+				}
+				
 
 				for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 					listener.onAfterRun(this);
@@ -601,6 +609,31 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Gives the tables of the tree the numbers of the network as it is now. The dynamic compilation only changes the parts of
+	 * the tree whose nodes or arcs changed: the other ones kept the last evidence, and a node that was added or removed left
+	 * the copy used by {@link #reset()} as it was before (issue #3923).
+	 */
+	private void initBeliefsOfTree() throws Exception {
+		IJunctionTree tree = getJunctionTree();
+		getNet().resetNodesCopy(); // a new node gets its clique only if it is in this list
+		getNet().resetEvidences(); // as after a normal compilation
+		associateCliques(getNet(), tree);
+		if (tree instanceof JunctionTree) {
+			((JunctionTree) tree).setInitialized(false); // don't start from the copy of the previous compilation
+		}
+		tree.initBeliefs();
+		updateMarginals(getNet());
+		List<IRandomVariable> parts = new ArrayList<IRandomVariable>(tree.getCliques());
+		parts.addAll(tree.getSeparators());
+		for (IRandomVariable part : parts) {
+			((PotentialTable) part.getProbabilityFunction()).copyData(); // what reset() goes back to
+		}
+		for (Node node : getNet().getNodes()) {
+			((TreeVariable) node).copyMarginal();
+		}
 	}
 
 	/**
@@ -3663,12 +3696,41 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		
 	}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setNet(unbbayes.prs.bn.ProbabilisticNetwork)
+	/**
+	 * This algorithm brings its own tree. It doesn't set it on the network, so that another algorithm doesn't go on with
+	 * it (#4434).
+	 *
+	 * @return the builder of this algorithm: {@link #DEFAULT_LOOPY_JT_BUILDER}, unless another one was set
 	 */
-	public void setNet(ProbabilisticNetwork net) {
-		super.setNet(net);
-		net.setJunctionTreeBuilder(DEFAULT_LOOPY_JT_BUILDER);
+	@Override
+	public IJunctionTreeBuilder getJunctionTreeBuilder() {
+		return ownJunctionTreeBuilder == null ? DEFAULT_LOOPY_JT_BUILDER : ownJunctionTreeBuilder;
+	}
+
+	/**
+	 * @param junctionTreeBuilder the builder of this algorithm only. The network's builder stays as it is (#4434).
+	 */
+	@Override
+	public void setJunctionTreeBuilder(IJunctionTreeBuilder junctionTreeBuilder) {
+		this.ownJunctionTreeBuilder = junctionTreeBuilder;
+	}
+
+	/**
+	 * The copy gets a tree of the same class as the one of this algorithm, but its builder is that of the original network
+	 * (#4434).
+	 */
+	@Override
+	public ProbabilisticNetwork cloneProbabilisticNetwork(ProbabilisticNetwork originalProbabilisticNetwork) {
+		IJunctionTreeBuilder ofNetwork = originalProbabilisticNetwork.getJunctionTreeBuilder();
+		// the core copies the tree with the builder of the network
+		originalProbabilisticNetwork.setJunctionTreeBuilder(getJunctionTreeBuilder());
+		try {
+			ProbabilisticNetwork copy = super.cloneProbabilisticNetwork(originalProbabilisticNetwork);
+			copy.setJunctionTreeBuilder(ofNetwork);
+			return copy;
+		} finally {
+			originalProbabilisticNetwork.setJunctionTreeBuilder(ofNetwork);
+		}
 	}
 
 	/**

@@ -15,6 +15,7 @@ The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core rep
 
 | Issue | Summary |
 |---|---|
+| 3825 | *Download my data* on the account page saves a ZIP file with what the account holds and each of its networks as a `.net` file. |
 | 3892 | On web.unbbayes.org you must be at least 17 to make an account; it was 16. The sign-in dialog, the terms of use and the privacy notice say so. Accounts that exist already stay. |
 
 ### Bugs
@@ -44,6 +45,7 @@ The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core rep
 | 3777 | In Portuguese, **Salvar evidências** in the evidence panel is no longer cut at the panel's edge: it stands below **Carregar evidências…** where the two don't fit side by side. |
 | 3848 | A tab that was offline while you deleted your account in the same browser says, when it is back, that the account was deleted and how many changes weren't saved, and keeps none. It used to promise to keep them until you sign in with the same account, which is gone. |
 | 3609 | Influence diagrams: once you have made a decision, the option you chose is no longer marked as the best one, on its card or in the evidence panel. It was, also when another option had a higher expected utility. It still shows its expected utility and that it is observed. |
+| 4622 | If a server goes back to an earlier release, a browser now loads that release's editor with a normal reload. Before, it could show a blank page until a hard reload, because it had kept the start page of the newer release. |
 
 ### Features
 
