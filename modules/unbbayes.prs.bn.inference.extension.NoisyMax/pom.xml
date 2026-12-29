@@ -76,8 +76,9 @@
 	<properties>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the released core that a release of this plug-in is built with, from Maven Central (#2059, as metaphor in #2040);
-		     check-tag.sh plugins checks it equals the team tag's core -->
-		<unbbayes.core.release>4.53.0</unbbayes.core.release>
+		     check-tag.sh plugins checks it equals the team tag's core. 4.55.0, the next core: the tables need TableNumber (4.54.2) and
+		     Graph's returnToEditing() (#4574, on main only). Until it is on Central, the dry run skips this plug-in. -->
+		<unbbayes.core.release>4.55.0</unbbayes.core.release>
 		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
 		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
 		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
