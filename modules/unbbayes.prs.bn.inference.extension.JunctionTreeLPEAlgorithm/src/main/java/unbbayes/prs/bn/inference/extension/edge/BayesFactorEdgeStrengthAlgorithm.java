@@ -588,7 +588,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 //				cptValue = getVirtualZeroProb();
 //			}
 			// P(not X)
-			float marginal = Math.abs(1f - originInBackup.getMarginalAt(originState));
+			float marginal = sumOfOtherStates(originInBackup, originState);
 //			if (marginal <= 0f) {
 //				// again, avoid the singular point 0
 //				marginal = getVirtualZeroProb();
@@ -624,7 +624,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 			// (i.e., origin node was a child in original network)
 			// calculate denominator of P(X| Y)P(not X) / P(not X | Y)P(X)
 			// P(not X | Y)
-			float conditional = Math.abs(1f - cpt.getValue(mainStatesCoord));
+			float conditional = sumOfOtherStates(cpt, mainStatesCoord, varIndexOrigin);
 //			if (conditional <= 0f) {
 //				// again, avoid the singular point 0
 //				conditional = getVirtualZeroProb();
@@ -676,7 +676,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 //					marginalS = getVirtualZeroProb();
 //				}
 				// P(not X)
-				float marginal = (1f - originInBackup.getMarginalAt(originState));
+				float marginal = sumOfOtherStates(originInBackup, originState);
 //				if (marginal <= 0f) {
 //					// again, avoid the singular point 0
 //					marginal = getVirtualZeroProb();
@@ -714,6 +714,33 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 		// Return the log of Bayes factor.
 		return (float) (Math.log(bayesFactor) / Math.log(2));
+	}
+
+	/**
+	 * @return the probability that the node is in any other state. It adds them up: in float, 1 minus a probability near 1
+	 *         has few digits left (#4372).
+	 */
+	private static float sumOfOtherStates(TreeVariable node, int state) {
+		double sum = 0;
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			sum += i == state ? 0 : node.getMarginalAt(i);
+		}
+		return (float) sum;
+	}
+
+	/**
+	 * @param states a cell of the table: the state of each variable
+	 * @param index the place of the variable whose other states are added up
+	 * @return the sum of the cells that differ only in that variable, see {@link #sumOfOtherStates(TreeVariable, int)}
+	 */
+	private static float sumOfOtherStates(PotentialTable table, int[] states, int index) {
+		int[] cell = states.clone();
+		double sum = 0;
+		for (int i = 0; i < table.getVariableAt(index).getStatesSize(); i++) {
+			cell[index] = i;
+			sum += i == states[index] ? 0 : table.getValue(cell);
+		}
+		return (float) sum;
 	}
 
 
@@ -1277,4 +1304,9 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		this.globalQualitativeInfluenceDirectionCache = cache;
 	}
 
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		wrappedObject.evidenceRemoved(node);
+	}
 }
