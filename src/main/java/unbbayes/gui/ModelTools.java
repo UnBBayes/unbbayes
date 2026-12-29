@@ -18,6 +18,7 @@ import javax.swing.AbstractButton;
 import javax.swing.Action;
 import javax.swing.ButtonGroup;
 import javax.swing.Icon;
+import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -127,6 +128,9 @@ final class ModelTools extends WordToolBar {
 	void addPlugInPart(Component part) {
 		if (part instanceof AbstractButton && ((AbstractButton) part).getClientProperty("JButton.buttonType") == null) {
 			((AbstractButton) part).putClientProperty("JButton.buttonType", "toolBarButton"); // the look it had there
+		}
+		if (part instanceof JComponent && part.getAccessibleContext() != null && part.getAccessibleContext().getAccessibleName() == null) {
+			part.getAccessibleContext().setAccessibleName(((JComponent) part).getToolTipText()); // an icon alone says nothing
 		}
 		JPanel place = new JPanel(new BorderLayout());
 		place.setOpaque(false);

@@ -24,6 +24,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -67,15 +69,16 @@ final class ModelHeader extends JPanel {
 		more.setName("modelMore");
 		more.setHorizontalTextPosition(SwingConstants.LEADING);
 		more.setIconTextGap(UIScale.scale(8));
-		more.addActionListener(e -> {
+		MenuClicks.open(more, () -> {
 			JPopupMenu menu = menu(pane, window, words);
+			menu.addPopupMenuListener(new Outline());
 			Dimension size = menu.getPreferredSize();
 			menu.show(more, more.getWidth() - size.width, more.getHeight()); // its right side under the button's
+			return menu;
 		});
 
 		seeBeliefs = new JButton(words.getString("seeBeliefs"));
 		seeBeliefs.setName("seeBeliefs");
-		seeBeliefs.setToolTipText(words.getString("seeBeliefsHint"));
 		// the look of a default button, for the main choice; not made the real one, which would take Enter from the window
 		seeBeliefs.putClientProperty("FlatLaf.style", "background:$Button.default.background;"
 				+ "foreground:$Button.default.foreground;borderColor:$Button.default.borderColor;"
@@ -87,23 +90,26 @@ final class ModelHeader extends JPanel {
 		add(more);
 		add(Box.createHorizontalStrut(UIScale.scale(10)));
 		add(seeBeliefs);
-		compile.addPropertyChangeListener("enabled", e -> followCompile(compile));
+		Runnable follow = () -> followCompile(compile, window, words);
+		compile.addPropertyChangeListener("enabled", e -> follow.run());
 		compile.addComponentListener(new ComponentAdapter() {
 			@Override
 			public void componentShown(ComponentEvent e) {
-				followCompile(compile);
+				follow.run();
 			}
 
 			@Override
 			public void componentHidden(ComponentEvent e) {
-				followCompile(compile);
+				follow.run();
 			}
 		});
-		followCompile(compile);
+		follow.run();
 	}
 
 	/** OOBN and MSBN hide the button in their windows, where a network alone has no beliefs; then nothing here leads to them. */
-	private void followCompile(AbstractButton compile) {
+	private void followCompile(AbstractButton compile, NetworkWindow window, ResourceBundle words) {
+		boolean empty = !compile.isEnabled() && window.getSingleEntityNetwork().getNodeCount() == 0;
+		seeBeliefs.setToolTipText(words.getString(empty ? "seeBeliefsEmpty" : "seeBeliefsHint"));
 		seeBeliefs.setVisible(compile.isVisible());
 		views.setVisible(compile.isVisible());
 		seeBeliefs.setEnabled(compile.isEnabled());
@@ -154,6 +160,26 @@ final class ModelHeader extends JPanel {
 		item.addActionListener(e -> action.run());
 		menu.add(item);
 		return item;
+	}
+
+	/** Outlines <i>More</i> in blue while its menu is open: the rule of the design for every button with a menu. */
+	private final class Outline implements PopupMenuListener {
+
+		@Override
+		public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+			more.putClientProperty("FlatLaf.style", "borderColor:$Component.focusedBorderColor;"
+					+ "hoverBorderColor:$Component.focusedBorderColor;focusedBorderColor:$Component.focusedBorderColor");
+		}
+
+		@Override
+		public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+			more.putClientProperty("FlatLaf.style", null);
+		}
+
+		@Override
+		public void popupMenuCanceled(PopupMenuEvent e) {
+			// popupMenuWillBecomeInvisible comes too
+		}
 	}
 
 	/** An arrow that points down, in the colour of the text. */
