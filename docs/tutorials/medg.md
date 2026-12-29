@@ -98,8 +98,8 @@ Click **Open MEBN Options** (the gear of the tool bar), open the **SSBN Algorith
 **SSID generator** and click **Confirm**. The default algorithm builds Bayesian networks only; the SSID generator
 keeps the decisions and utilities and builds an influence diagram.
 
-![MEBN Options, SSBN Algorithm tab: SSID generator chosen, next to Default Algorithm and Bayes-Ball Algorithm; below, the SSID options, Automatically connect decision node instances unticked](../assets/tutorials/medg/light/03-options.png#only-light)
-![MEBN Options, SSBN Algorithm tab: SSID generator chosen, next to Default Algorithm and Bayes-Ball Algorithm; below, the SSID options, Automatically connect decision node instances unticked](../assets/tutorials/medg/dark/03-options.png#only-dark)
+![MEBN Options, SSBN Algorithm tab: SSID generator chosen, next to Default Algorithm; below, the SSID options, Automatically connect decision node instances unticked](../assets/tutorials/medg/light/03-options.png#only-light)
+![MEBN Options, SSBN Algorithm tab: SSID generator chosen, next to Default Algorithm; below, the SSID options, Automatically connect decision node instances unticked](../assets/tutorials/medg/dark/03-options.png#only-dark)
 
 ## 4. Ask about the 2015 decision
 
