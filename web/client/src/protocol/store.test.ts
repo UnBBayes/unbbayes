@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_DELETED, NETWORK_DELETED, NO_ACCESS, NetworkStore, SERVER_FULL, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
 import { judge } from './kept';
-import { UNSENT_KEPT_MS, accountWasDeleted, forgetExpired } from './unsent';
+import { BROWSER, UNSENT_KEPT_MS, accountWasDeleted, forgetExpired } from './unsent';
 import type { NetworkDoc } from './types';
 import { keepAs, keptIn } from '../test/unsent';
 
@@ -642,6 +642,71 @@ describe('when the sign-in or the access ends (#3075)', () => {
       expect(store.ended).toBe('no-access');
       expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1']);
       expect(Object.keys(localStorage)).toEqual([NOTE]);
+    });
+
+    describe.each([['hidden first', true], ['not hidden', false]])('when the network that went on without the account closes too, %s', (_name, hide) => {
+      /** Ana's tab after the network opened without her account, which was deleted; her own edit was answered or not. */
+      function wentOn(answered: boolean): NetworkStore {
+        const store = offline();
+        close(SIGN_IN_NEEDED);
+        ready();
+        if (answered) {
+          last().push({ type: 'accepted', networkId: 'n1', version: 3, clientOpId: 'a1', logged: true, duplicate: false, result: { ok: true } });
+        }
+        void store.edit('add_node', { name: 'B', states: ['x', 'y'] });
+        if (hide) {
+          store.hidden();
+        }
+        return store;
+      }
+
+      it.each([
+        ['closes for good', () => close(SIGN_IN_NEEDED)],
+        ['may only be looked at', () => ready({ shared: { role: 'viewer' } })],
+      ])('keeps an edit made without it for the browser, where the network %s', (_how, closes) => {
+        const store = wentOn(true);
+        close(SIGN_IN_NEEDED);
+        closes();
+        expect([store.ended, store.keptCount, store.lostCount]).toEqual(['signed-out', 1, 0]);
+        expect(keptIn(BROWSER, 'n1').map((o) => o.clientOpId)).toEqual(['a2']);
+        expect(store.view()!.nodes.map((n) => n.name)).toEqual(['Rain', 'B']);
+        expect(store.keepToLeave()).toBe(false); // it is kept, so the browser needn't ask
+      });
+
+      it.each([
+        ['closes for good', () => close(SIGN_IN_NEEDED)],
+        ['may only be looked at', () => ready({ shared: { role: 'viewer' } })],
+      ])('loses only the account\'s edit if both kinds wait, where the network %s', (_how, closes) => {
+        const store = wentOn(false);
+        close(SIGN_IN_NEEDED);
+        closes();
+        expect([store.ended, store.keptCount, store.lostCount]).toEqual(['account-deleted', 1, 1]);
+        expect(keptIn(BROWSER, 'n1').map((o) => o.clientOpId)).toEqual(['a2']);
+        expect(keptIn('ana', 'n1')).toEqual([]);
+        // the lost one isn't shown as made any more, and the kept one is
+        expect([store.view()!.nodes.map((n) => n.name), store.view()!.nodes[0].x]).toEqual([['Rain', 'B'], garden.nodes[0].x]);
+        expect(store.keepToLeave()).toBe(false);
+        // the next page here makes the kept one, whoever opens it
+        const next = page('b');
+        next.signedInAs(null);
+        state();
+        ready();
+        expect(last().ops().map((o) => o.clientOpId)).toEqual(['a2']);
+      });
+    });
+
+    it('counts an edit made without the account as lost too if the browser can\'t keep it', () => {
+      const store = offline();
+      close(SIGN_IN_NEEDED);
+      ready();
+      void store.edit('add_node', { name: 'B', states: ['x', 'y'] });
+      const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('storage full');
+      });
+      close(SIGN_IN_NEEDED);
+      close(SIGN_IN_NEEDED);
+      full.mockRestore();
+      expect([store.ended, store.keptCount, store.lostCount]).toEqual(['account-deleted', 0, 2]);
     });
 
     it('leaves the edits of another account alone, whose sign-in only ended', () => {

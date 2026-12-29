@@ -551,6 +551,9 @@ If the network opens without an account as well, it does so, as after any sign-i
   nothing else about the account. If the server's answer is lost, nothing is noted: a wrong note would throw away a living account's edits.
     - **When a tab's sign-in turns out to have ended,** it looks for the note first. If its account is noted, it behaves as if the server had
       said that the account was deleted, with the words above, and keeps no edits.
+    - **If the network had opened again without the account,** edits made since then aren't the account's. They are kept for the browser, as
+      after any sign-in that ends (§12). If only such edits wait when the network closes too, the tab has the words of a sign-in that ended.
+      If edits from the account wait as well, it says that the account was deleted, and counts only those as not saved.
     - **When a tab of a noted account is left or hidden,** it keeps nothing, and the browser asks before leaving.
     - **Each start of the page** also clears what is kept for a noted account. The note is deleted after 30 days, as kept edits are.
     - **Signed in again with a new account,** the tab connects with that one. If it has no access, the tab says
