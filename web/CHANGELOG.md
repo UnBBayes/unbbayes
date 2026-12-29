@@ -8,7 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased
 
-The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
+The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core repairs the
 [known limits of 1.2.0](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
 
 ### Bugs
@@ -16,6 +16,8 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | Issue | Summary |
 |---|---|
 | 3783 | Adding the first node to an empty network no longer makes the view jump: the node stays where you put it, at the same zoom. |
+| 4185 | Netica files: evidence saved in the file is entered when the file is opened, so the answers count it, and a message names its nodes. Evidence that is impossible is left out, with a message. Networks opened before this version stay as they are. Needs Core 4.54.0. |
+| 4185 | What the reader says about a file is shown when it is opened, in English or Portuguese, for example that a node has no probability table. The page used to drop these messages. |
 | 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |
 | 3886 | Soft evidence on a large network: if it can't be calculated in 20 seconds, the server stops, keeps your evidence as it was and says so. Other people's changes to the network no longer wait behind it. |
 | 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.2.0. |

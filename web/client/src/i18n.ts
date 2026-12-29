@@ -8,6 +8,9 @@ import { galleryMessages, type GalleryMessages } from './gallery/messages';
 
 export type Locale = 'en' | 'pt';
 
+/** What the reader of a file says about it, as the server sends it. */
+export type FileWarning = { message: string; messagePt?: string };
+
 /** Every text the UI shows; each locale must have all of them. */
 export interface Messages {
   /** The sign-in screens and the account page (#1347). */
@@ -394,6 +397,7 @@ export interface Messages {
   creatingTooFast: (seconds: number | null) => string;
   serviceRefused: (message: string, hint: string | null) => string;
   importWarnings: (fileName: string) => string;
+  fileWarning: (warning: FileWarning) => string;
   openNetwork: string;
   /** The home page (#904). */
   homeHeading: string;
@@ -877,6 +881,7 @@ const messages: Record<Locale, Messages> = {
       `Too many networks started from here in the last minute. Try again ${seconds ? `in ${seconds} s` : 'in a moment'}.`,
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
+    fileWarning: (warning) => warning.message,
     openNetwork: 'Open the network',
     homeHeading: 'Bayesian networks, in the browser',
     homeLead: 'Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.',
@@ -1332,6 +1337,7 @@ const messages: Record<Locale, Messages> = {
       `Muitas redes iniciadas daqui no último minuto. Tente de novo ${seconds ? `em ${seconds} s` : 'daqui a pouco'}.`,
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
+    fileWarning: (warning) => warning.messagePt ?? warning.message,
     openNetwork: 'Abrir a rede',
     homeHeading: 'Redes bayesianas, no navegador',
     homeLead: 'Monte uma rede, informe evidências e leia as crenças. O mesmo motor e os mesmos arquivos do UnBBayes para desktop.',

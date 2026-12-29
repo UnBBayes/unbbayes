@@ -7,10 +7,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -19,14 +19,17 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import unbbayes.actions.ActionException;
+import unbbayes.actions.Finding;
 import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.io.DneIO;
+import unbbayes.io.FileEvidence;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Graph;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
@@ -36,8 +39,14 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public final class NetworkFiles {
 
-	/** A network read from bytes, with the reader's warnings. */
-	public record Loaded(ProbabilisticNetwork network, JSONArray warnings) {
+	/**
+	 * A network read from bytes.
+	 *
+	 * @param warnings the reader's, for a caller that enters the evidence
+	 * @param evidence the evidence the file was saved with (#4119), each {@code {node, finding}} with the finding in
+	 *                 {@code set_evidence}'s form, as in a snapshot; empty for a file without any
+	 */
+	public record Loaded(ProbabilisticNetwork network, JSONArray warnings, JSONArray evidence) {
 	}
 
 	/** The formats {@link #write} makes (#961): Hugin, Hugin gzipped, XMLBIF and Netica. */
@@ -45,6 +54,8 @@ public final class NetworkFiles {
 
 	/** The most bytes a gzipped upload may unpack to, so a small file can't fill the disk or memory. */
 	static final int MAX_UNPACKED_BYTES = 32 * 1024 * 1024;
+
+	private static final Locale PORTUGUESE = Locale.forLanguageTag("pt");
 
 	private NetworkFiles() {
 	}
@@ -105,18 +116,30 @@ public final class NetworkFiles {
 						fileName + " has " + net.getNodeCount() + " nodes; the limit here is " + maxNodes);
 			}
 			JSONArray warnings = new JSONArray();
-			List<LoadWarning> loaded = io.getLoadWarnings();
-			for (LoadWarning warning : loaded == null ? Collections.<LoadWarning>emptyList() : loaded) {
+			for (LoadWarning warning : FileEvidence.whenEntered(io.getLoadWarnings())) {
 				warnings.put(new JSONObject().put("code", warning.getCode()).put("node", warning.getNodeName())
-						.put("line", warning.getLine()).put("message", warning.getMessage(Locale.ENGLISH)));
+						.put("line", warning.getLine()).put("message", warning.getMessage(Locale.ENGLISH))
+						.put("messagePt", warning.getMessage(PORTUGUESE)));
 			}
-			return new Loaded(net, warnings);
+			return new Loaded(net, warnings, findings(io.getEvidence()));
 		} catch (IOException e) {
 			throw new ActionException(ActionException.IO_ERROR, "could not store the upload: " + e.getMessage(), null,
 					e);
 		} finally {
 			deleteQuietly(folder);
 		}
+	}
+
+	private static JSONArray findings(FileEvidence evidence) {
+		JSONArray ret = new JSONArray();
+		for (Node node : evidence.getNodes()) {
+			int state = evidence.getState(node);
+			float[] weights = evidence.getLikelihoods(node);
+			Finding finding = state >= 0 ? Finding.state(node.getStateAt(state)) : Finding.likelihood(IntStream
+					.range(0, weights.length).mapToDouble(i -> Double.parseDouble(Float.toString(weights[i]))).toArray()); // 0.1, not 0.10000000149
+			ret.put(new JSONObject().put("node", node.getName()).put("finding", finding.toJSON()));
+		}
+		return ret;
 	}
 
 	/**
