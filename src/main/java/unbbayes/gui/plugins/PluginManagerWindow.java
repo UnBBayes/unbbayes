@@ -97,7 +97,7 @@ public final class PluginManagerWindow extends JDialog {
 			return;
 		}
 		PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), isMore ? View.MORE : View.INSTALLED, quit);
-		shelf.setNotStarted(holder.getNotStarted());
+		shelf.setNotStarted(holder.getNotStarted(), holder.getNotStartedNeeding());
 		shelf.check();
 		window.setVisible(true);
 	}
@@ -144,7 +144,7 @@ public final class PluginManagerWindow extends JDialog {
 			loader.accept(refused, problems);
 			return;
 		}
-		shelf.setNotStarted(holder.getNotStarted());
+		shelf.setNotStarted(holder.getNotStarted(), holder.getNotStartedNeeding());
 		StartMemory memory = StartMemory.read(shelf.getFolder());
 		StartNotice.Plan plan = StartNotice.plan(shelf, memory, refused, problems);
 		count.accept(plan.count());

@@ -110,6 +110,9 @@ public class OnePluginProblemWindowTest {
 	public void theNoticeNamesEveryPluginTheOldWindowNamed() throws IOException {
 		holder.publishPlugins();
 		holder.activateConnectedPlugins();
+		// the plug-in manager says both in the user's language (#4558)
+		assertEquals("[test.broken]", holder.getNotStarted().toString());
+		assertEquals("{test.needs.broken=test.broken}", holder.getNotStartedNeeding().toString());
 		String notice = PluginProblemsNotice.takeNotice(holder);
 		Map<String, Set<String>> old = holder.getErroneousPluginIDDependencyMap();
 		assertEquals("the old window named four", 4, old.size());

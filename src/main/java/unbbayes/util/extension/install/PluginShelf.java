@@ -187,6 +187,7 @@ public final class PluginShelf {
 	private boolean unsaved;
 	/** the ids of the plug-ins that the loader couldn't start */
 	private Set<String> notStarted = Collections.emptySet();
+	private Map<String, String> notStartedNeeding = Collections.emptyMap();
 
 	/** what the last start changed, by the name of the plug-in */
 	private Map<String, StartMemory.Change> changed = Collections.emptyMap();
@@ -458,6 +459,13 @@ public final class PluginShelf {
 				entry.problem = Problem.DIDNT_START;
 				return;
 			}
+			for (String id : entry.used.getContains().keySet()) {
+				if (notStartedNeeding.containsKey(id)) {
+					entry.problem = Problem.NEEDS_UNUSABLE;
+					entry.problemName = notStartedNeeding.get(id);
+					return;
+				}
+			}
 			explainNewer(entry, used);
 			return;
 		}
@@ -539,9 +547,11 @@ public final class PluginShelf {
 	/**
 	 * Says which plug-ins the loader couldn't start, so that they need attention (#4558). Entries are explained again at once.
 	 * @param ids ids of plug-ins, not names of ZIPs
+	 * @param needing those that didn't start because of one that they need, each with the id of that one
 	 */
-	public void setNotStarted(Set<String> ids) {
+	public void setNotStarted(Set<String> ids, Map<String, String> needing) {
 		notStarted = new HashSet<String>(ids);
+		notStartedNeeding = new HashMap<String, String>(needing);
 		addCopies();
 		refresh();
 	}
