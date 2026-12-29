@@ -2984,6 +2984,35 @@ public class NetworkBeliefsTest {
 		}
 	}
 
+	/** The light test for the dark pictures that only the nightly Build makes, see {@link #looks()}: cards, list and panel are painted, and dark. */
+	@Test
+	public void aDarkWindow() throws Throwable {
+		FlatLaf look = new FlatDarkLaf();
+		open("new", look, load(ASIA));
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(1280, 800);
+			frame.validate();
+		});
+		seeBeliefs();
+		click("X", 0);
+		click("L", -1);
+		picture(look, "");
+		EdtTestSupport.runOnEdt(() -> {
+			for (JComponent part : new JComponent[] {beliefs().getCanvas(), nodeList(), beliefs().getDetails()}) {
+				assertTrue(part.getClass() + " shows", part.isShowing() && part.getWidth() > 0 && part.getHeight() > 0);
+				BufferedImage image = paint(part);
+				int dark = 0, light = 0;
+				for (int pixel : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) {
+					int brightness = (pixel >> 16 & 0xff) + (pixel >> 8 & 0xff) + (pixel & 0xff);
+					dark += brightness < 3 * 80 ? 1 : 0;
+					light += brightness > 3 * 150 ? 1 : 0;
+				}
+				assertTrue(part.getClass() + " is dark: " + dark, dark > 0.7 * image.getWidth() * image.getHeight());
+				assertTrue(part.getClass() + " has light text", light > 50);
+			}
+		});
+	}
+
 	/** The first move, and a card that was moved in rows, for the pull request. */
 	@Test
 	public void picturesOfAMove() throws Throwable {
@@ -3105,8 +3134,8 @@ public class NetworkBeliefsTest {
 	}
 
 	/**
-	 * The looks of the pictures: light in a Build, light and dark in the nightly one (#4583, as in #3624). Nothing here compares pictures, and tests
-	 * of their own look at colours. For the pictures of a pull request: <code>mvn test -Dtest=NetworkBeliefsTest -Dunbbayes.test.full=true</code>.
+	 * The looks of the pictures: light in a Build, light and dark in the nightly one (#4583, as in #3624). {@link #aDarkWindow()} is dark in each
+	 * Build. For the pictures of a pull request: <code>mvn test -Dtest=NetworkBeliefsTest -Dunbbayes.test.full=true</code>.
 	 */
 	private static FlatLaf[] looks() {
 		boolean all = "schedule".equals(System.getenv("GITHUB_EVENT_NAME")) || Boolean.getBoolean("unbbayes.test.full");
