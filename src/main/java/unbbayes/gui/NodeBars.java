@@ -6,6 +6,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
@@ -33,6 +34,7 @@ import unbbayes.draw.BeliefCard;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.Node;
 import unbbayes.util.PercentText;
 
@@ -59,6 +61,7 @@ public class NodeBars extends JComponent {
 	private final transient NodeBeliefs beliefs;
 	private transient PercentText percent;
 	private transient BeliefCanvas.Observer observer;
+	private transient BeliefCanvas.StateMenu menu;
 	private transient Node node;
 	private int current;
 	private int pressed = -1;
@@ -107,19 +110,55 @@ public class NodeBars extends JComponent {
 
 			@Override
 			public void mousePressed(MouseEvent e) {
+				if (opensMenu(e)) {
+					pressed = -1;
+					return;
+				}
+				if (observer instanceof BeliefCanvas.ExcludingObserver && SwingUtilities.isLeftMouseButton(e) && Shortcuts.isMenuShortcutDown(e)) {
+					pressed = -1;
+					int row = rowAt(e.getY());
+					if (e.getClickCount() == 2 && isLive() && row >= 0) {
+						((BeliefCanvas.ExcludingObserver) observer).stateExcluded(node, states().get(row));
+					}
+					return;
+				}
 				// a double-click counts as one click
 				pressed = SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 1 ? rowAt(e.getY()) : -1;
 			}
 
 			@Override
 			public void mouseReleased(MouseEvent e) {
-				if (pressed >= 0 && contains(e.getPoint()) && rowAt(e.getY()) == pressed) {
+				if (opensMenu(e)) {
+					pressed = -1;
+				} else if (pressed >= 0 && contains(e.getPoint()) && rowAt(e.getY()) == pressed) {
 					click(pressed);
 				}
 			}
 		};
 		addMouseListener(mouse);
 		addMouseMotionListener(mouse);
+	}
+
+	/** @param menu opens with a right-click on a state, and with the menu key for the one with the focus */
+	void setMenu(BeliefCanvas.StateMenu menu) {
+		this.menu = menu;
+		BeliefCanvas.StateMenu.onKeys(this, () -> {
+			if (isLive() && current < states().size()) {
+				Rectangle row = rowBounds(current);
+				menu.open(this, new Point(UIScale.scale(12), row.y + row.height), node, states().get(current));
+			}
+		});
+	}
+
+	private boolean opensMenu(MouseEvent e) {
+		if (menu == null || !e.isPopupTrigger()) {
+			return false;
+		}
+		int row = rowAt(e.getY());
+		if (isLive() && row >= 0) {
+			menu.open(this, e.getPoint(), node, states().get(row));
+		}
+		return true;
 	}
 
 	private void hover(int row) {

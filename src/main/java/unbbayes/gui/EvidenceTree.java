@@ -430,7 +430,7 @@ public class EvidenceTree extends JTree {
 		}
 		// rows without a network node (none in practice) stay at the end, as they are
 		List<DefaultMutableTreeNode> sorted = new ArrayList<DefaultMutableTreeNode>();
-		for (Node node : getOrder().sort(nodes, this::hasEvidence)) {
+		for (Node node : inOrder(nodes)) {
 			sorted.add(rows.get(nodes.indexOf(node)));
 		}
 		for (int i = 0; i < root.getChildCount(); i++) {
@@ -460,6 +460,15 @@ public class EvidenceTree extends JTree {
 			setSelectionPaths(selection);
 		}
 		keepInView(lead);
+	}
+
+	/** @return whether the user's choice in the window of Core 5.0 counts, which has <i>Observed nodes on top</i> beside the order */
+	private boolean isOrderOfList() {
+		return order == null && WindowStyle.current() == WindowStyle.NEW;
+	}
+
+	private List<Node> inOrder(List<Node> nodes) {
+		return isOrderOfList() ? EvidenceTreeOrder.sortForList(nodes, this::hasEvidence) : getOrder().sort(nodes, this::hasEvidence);
 	}
 
 	/** The row of a network node among the children of root, or null. */
@@ -542,7 +551,7 @@ public class EvidenceTree extends JTree {
 		root.removeAllChildren();
 		
 		// node rows in the order chosen by the user (issue #57); file order before that
-		List<Node> nodes = getOrder().sort(net.getNodesCopy(), this::hasEvidence);
+		List<Node> nodes = inOrder(net.getNodesCopy());
 		int size = nodes.size();
 		for (int i = 0; i < size; i++) {
 			Node node = (Node) nodes.get(i);
@@ -1081,7 +1090,7 @@ public class EvidenceTree extends JTree {
 	 * after evidence was entered without rebuilding the tree.
 	 */
 	private void applyOrderIfEvidenceMatters() {
-		if (getOrder().dependsOnEvidence()) {
+		if (isOrderOfList() ? EvidenceTreeOrder.isObservedOnTop() : getOrder().dependsOnEvidence()) {
 			applyOrder();
 		}
 	}

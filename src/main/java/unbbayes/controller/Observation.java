@@ -53,6 +53,27 @@ public final class Observation {
 		return likelihood == null ? null : likelihood.clone();
 	}
 
+	/** Two numbers of uncertain evidence that differ by less are the same: the engine keeps them as rounded weights. */
+	private static final float SAME = 1e-5f;
+
+	/** @return whether it is uncertain evidence that says the same as these numbers: only their proportions count */
+	public boolean hasProportionsOf(float[] numbers) {
+		if (likelihood == null || numbers == null || likelihood.length != numbers.length) {
+			return false;
+		}
+		float most = 0, othersMost = 0;
+		for (int i = 0; i < numbers.length; i++) {
+			most = Math.max(most, likelihood[i]);
+			othersMost = Math.max(othersMost, numbers[i]);
+		}
+		for (int i = 0; i < numbers.length; i++) {
+			if (Math.abs(likelihood[i] / most - numbers[i] / othersMost) > SAME) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** Enters it into a node without a finding. The beliefs change with the next propagation. */
 	void enterInto(TreeVariable node) {
 		if (likelihood != null) {

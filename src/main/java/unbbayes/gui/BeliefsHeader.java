@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.event.KeyEvent;
 import java.util.ResourceBundle;
@@ -11,6 +12,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 
 import com.formdev.flatlaf.util.UIScale;
@@ -64,11 +66,38 @@ final class BeliefsHeader extends JPanel {
 		clear.addActionListener(e -> pane.getReset().doClick(0));
 		beliefs.addListener(() -> clear.setEnabled(!beliefs.getUpdates().getObservations().isEmpty()));
 
+		JToggleButton list = toggle("modelList", "modelListHint", words), details = toggle("columnsDetails", "columnsDetailsHint", words);
+		EditorColumns columns = beliefs.getColumns();
+		list.addActionListener(e -> columns.setListOpen(list.isSelected()));
+		details.addActionListener(e -> columns.setPanelOpen(details.isSelected()));
+		Component afterList = Box.createHorizontalStrut(UIScale.scale(10)), afterDetails = Box.createHorizontalStrut(UIScale.scale(10));
+		Runnable follow = () -> { // they show only while the window is too narrow for the list and the panel
+			list.setVisible(columns.isListFolded());
+			afterList.setVisible(columns.isListFolded());
+			list.setSelected(columns.isListOpen());
+			details.setVisible(columns.isPanelFolded());
+			afterDetails.setVisible(columns.isPanelFolded());
+			details.setSelected(columns.isPanelOpen());
+		};
+		columns.addChangeListener(e -> follow.run());
+		follow.run();
+
+		add(list);
+		add(afterList);
 		add(views);
 		add(Box.createHorizontalGlue());
+		add(details);
+		add(afterDetails);
 		add(more);
 		add(Box.createHorizontalStrut(UIScale.scale(10)));
 		add(clear);
+	}
+
+	private static JToggleButton toggle(String key, String hint, ResourceBundle words) {
+		JToggleButton button = new JToggleButton(words.getString(key));
+		button.setName(key.equals("modelList") ? "beliefsList" : "beliefsDetails");
+		button.setToolTipText(words.getString(hint));
+		return button;
 	}
 
 	/** @return a new menu <i>More</i>, whose entries are on or off as fits now */

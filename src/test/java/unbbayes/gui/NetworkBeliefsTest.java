@@ -20,16 +20,25 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.prefs.Preferences;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JPopupMenu;
+import javax.swing.JTextPane;
 import javax.swing.LookAndFeel;
+import javax.swing.MenuSelectionManager;
 import javax.swing.UIManager;
 
 import org.junit.After;
@@ -63,12 +72,15 @@ public class NetworkBeliefsTest {
 	private NetworkWindow window;
 	private String styleBefore;
 	private LookAndFeel lookBefore;
+	private Preferences scratch;
 
 	@Before
 	public void setUp() {
 		assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		styleBefore = System.getProperty(WindowStyle.PROPERTY);
 		lookBefore = UIManager.getLookAndFeel();
+		scratch = Preferences.userRoot().node("unbbayes-tests/beliefs-" + System.nanoTime());
+		EvidenceTreeOrder.usePreferencesForTests(scratch); // the order of the list is the user's choice
 	}
 
 	@After
@@ -76,6 +88,8 @@ public class NetworkBeliefsTest {
 		if (GraphicsEnvironment.isHeadless()) {
 			return;
 		}
+		EvidenceTreeOrder.usePreferencesForTests(null);
+		scratch.removeNode();
 		if (styleBefore == null) {
 			System.clearProperty(WindowStyle.PROPERTY);
 		} else {
@@ -207,7 +221,8 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(beliefs().isOpen());
-			assertSame(beliefs(), window.getNetWindowCompilation().getCenterPanel().getRightComponent());
+			assertTrue(beliefs().isShowing());
+			assertFalse("the tree has made room for the new list", window.getNetWindowCompilation().getCenterPanel().isShowing());
 			for (Node node : window.getSingleEntityNetwork().getNodes()) {
 				assertTrue(node.getName(), beliefs().getCanvas().shows(node));
 			}
@@ -764,6 +779,486 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	// ---- the list at the left
+
+	private NodeListPanel nodeList() {
+		return beliefs().getList().getNodeList();
+	}
+
+	/** @return the names of the nodes in the list, from the top */
+	private String listed() {
+		StringBuilder names = new StringBuilder();
+		for (int i = 0; i < nodeList().getList().getModel().getSize(); i++) {
+			names.append(nodeList().getList().getModel().getElementAt(i).getName());
+		}
+		return names.toString();
+	}
+
+	private static List<AbstractButton> all(Container in, String name) {
+		List<AbstractButton> found = new ArrayList<AbstractButton>();
+		for (Component each : in.getComponents()) {
+			if (name.equals(each.getName())) {
+				found.add((AbstractButton) each);
+			} else if (each instanceof Container) {
+				found.addAll(all((Container) each, name));
+			}
+		}
+		return found;
+	}
+
+	/** @return what a screen reader hears about the rows of <i>Evidence</i> */
+	private List<String> evidence() {
+		List<String> rows = new ArrayList<String>();
+		for (AbstractButton each : all(beliefs().getList().getEvidence(), "nodeValue")) {
+			rows.add(each.getAccessibleContext().getAccessibleName());
+		}
+		return rows;
+	}
+
+	private static void mouse(Component on, int id, Point at, int count, int modifiers, boolean popup) {
+		boolean right = popup;
+		int down = id != MouseEvent.MOUSE_PRESSED ? 0 : right ? InputEvent.BUTTON3_DOWN_MASK : InputEvent.BUTTON1_DOWN_MASK;
+		on.dispatchEvent(new MouseEvent(on, id, System.currentTimeMillis(), modifiers | down, at.x, at.y, count, popup,
+				right ? MouseEvent.BUTTON3 : MouseEvent.BUTTON1));
+	}
+
+	/** Clicks so many times at the same place of the list. @param row 0 for the node's name, from 1 for its states */
+	private void clickInList(String node, int row, int times, int modifiers) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			Point at = placeInList(node, row);
+			for (int count = 1; count <= times; count++) {
+				mouse(nodeList().getList(), MouseEvent.MOUSE_PRESSED, at, count, modifiers, false);
+				mouse(nodeList().getList(), MouseEvent.MOUSE_RELEASED, at, count, modifiers, false);
+				mouse(nodeList().getList(), MouseEvent.MOUSE_CLICKED, at, count, modifiers, false);
+			}
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+	}
+
+	private Point placeInList(String node, int row) {
+		int at = listed().indexOf(node);
+		Rectangle cell = nodeList().getList().getCellBounds(at, at);
+		return new Point(cell.x + 60, cell.y + 12 + 25 * row);
+	}
+
+	@Test
+	public void theListShowsWhatIsObserved() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("as on the canvas", "ASTLBEXD", listed());
+			assertEquals("[]", evidence().toString());
+			assertEquals("0", text("evidenceCount"));
+		});
+		click("X", 0);
+		click("A", 0);
+		String notNo = MessageFormat.format(GuiWords.of("evidenceNot"), "no");
+		click("S", 1, 2, Shortcuts.menuMask());
+		EdtTestSupport.runOnEdt(() -> {
+			String x = nameOf("X"), a = nameOf("A"), s = nameOf("S");
+			assertEquals("in the order of the user", Arrays.asList(x + ", yes", a + ", yes", s + ", " + notNo), evidence());
+			assertEquals("3", text("evidenceCount"));
+			assertEquals("the others", "TLBED", listed());
+			nodeList().getFilterField().setText(nameOf("X").substring(0, 6));
+			assertEquals("but the filter finds every node", "X", listed());
+			nodeList().getFilterField().setText("");
+			all(beliefs().getList().getEvidence(), "nodeValue").get(1).doClick(0);
+			assertSame("a click on a row selects the node", node("A"), beliefs().getCanvas().getSelectedNode());
+		});
+		EdtTestSupport.runOnEdt(() -> all(beliefs().getList().getEvidence(), "takeBack").get(0).doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(new java.util.HashSet<TreeVariable>(Arrays.asList(node("A"), node("S"))), observed().keySet());
+	}
+
+	private String nameOf(String node) {
+		return nodeList().getNameOf(node(node));
+	}
+
+	private String text(String name) {
+		return ((javax.swing.JLabel) find(beliefs(), name)).getText();
+	}
+
+	/** After the first click the next row's cross is under the pointer. */
+	@Test
+	public void aDoubleClickOnACrossTakesBackOne() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		click("A", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getList().getEvidence().validate());
+		for (int count = 1; count <= 2; count++) {
+			int now = count;
+			EdtTestSupport.runOnEdt(() -> {
+				AbstractButton cross = all(beliefs().getList().getEvidence(), "takeBack").get(0);
+				mouse(cross, MouseEvent.MOUSE_PRESSED, new Point(3, 3), now, 0, false);
+				mouse(cross, MouseEvent.MOUSE_RELEASED, new Point(3, 3), now, 0, false);
+			});
+			await(() -> !beliefs().getUpdates().isRunning());
+		}
+		assertEquals(Collections.singleton(node("A")), observed().keySet());
+	}
+
+	@Test
+	public void theMenuListOrdersTheNodes() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("D", 0);
+		click("T", 0);
+		String[][] orders = {{"listOrderCanvas", "ASLBEX", "ASTLBEXD"}, {"listOrderFile", null, null}, {"evidenceTreeOrderAlphabetical", null, null}};
+		for (String[] order : orders) {
+			EdtTestSupport.runOnEdt(() -> {
+				((AbstractButton) find(beliefs().getList().menu(), order[0])).doClick(0);
+				String top = listed();
+				assertEquals("with every order, what is observed stands only above", 6, top.length());
+				assertEquals(-1, top.indexOf('D'));
+				assertEquals("the tree goes along", "T".length() + "D".length(), observedOnTopOfTree());
+				((AbstractButton) find(beliefs().getList().menu(), "listObservedOnTop")).doClick(0);
+				String whole = listed();
+				assertEquals(8, whole.length());
+				assertEquals("the others keep their order", top, whole.replace("D", "").replace("T", ""));
+				if (order[1] != null) {
+					assertEquals(order[1], top);
+					assertEquals(order[2], whole);
+				}
+				((AbstractButton) find(beliefs().getList().menu(), "listObservedOnTop")).doClick(0);
+				assertEquals(top, listed());
+			});
+		}
+		assertSame(EvidenceTreeOrder.ALPHABETICAL, EvidenceTreeOrder.getPreferred());
+	}
+
+	/** @return how many observed nodes the tree has before the first one that isn't */
+	private int observedOnTopOfTree() {
+		EvidenceTree tree = window.getEvidenceTree();
+		int count = 0;
+		for (int row = 0; row < tree.getRowCount(); row++) {
+			if (tree.getPathForRow(row).getPathCount() == 2) {
+				if (!tree.hasEvidence(tree.nodeOfPath(tree.getPathForRow(row)))) {
+					break;
+				}
+				count++;
+			}
+		}
+		return count;
+	}
+
+	@Test
+	public void anOpenNodeCanBeObservedInTheList() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		clickInList("L", 0, 2, 0);
+		assertTrue("a double-click on the name opens it", nodeList().isOpen(node("L")));
+		assertSame("and selects it", node("L"), beliefs().getCanvas().getSelectedNode());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("its two states are below its name", 75, nodeList().getList().getCellBounds(3, 3).height);
+			assertEquals(25, nodeList().getList().getCellBounds(4, 4).height);
+			((AbstractButton) find(beliefs().getList().menu(), "listOpenAll")).doClick(0);
+			assertTrue(nodeList().isOpen(node("A")));
+		});
+		clickInList("A", 1, 2, 0);
+		assertEquals("a double-click is one click, also when the list has moved", Collections.singletonMap(node("A"), Observation.is(0)), observed());
+		assertSame("and selects nothing", node("L"), beliefs().getCanvas().getSelectedNode());
+		clickInList("X", 2, 1, Shortcuts.menuMask());
+		assertEquals("one click with the key does nothing", 1, observed().size());
+		clickInList("X", 2, 2, Shortcuts.menuMask());
+		assertEquals(Observation.isNot(1), observed().get(node("X")));
+		EdtTestSupport.runOnEdt(() -> {
+			((AbstractButton) find(beliefs().getList().menu(), "listCloseAll")).doClick(0);
+			assertEquals(25, nodeList().getList().getCellBounds(0, 0).height);
+			key(nodeList().getList(), KeyEvent.VK_RIGHT, 0);
+			assertTrue("the arrows do it too", nodeList().isOpen(node("L")));
+			key(nodeList().getList(), KeyEvent.VK_LEFT, 0);
+			assertFalse(nodeList().isOpen(node("L")));
+		});
+	}
+
+	private static void key(JComponent on, int key, int modifiers) {
+		on.getActionMap().get(on.getInputMap().get(javax.swing.KeyStroke.getKeyStroke(key, modifiers))).actionPerformed(null);
+	}
+
+	@Test
+	public void whatWaitsHasAnEmptyCircle() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("A", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Arrays.asList(nameOf("A") + ", yes", nameOf("X") + ", " + GuiWords.of("evidenceNotCounted") + "  yes"), evidence());
+			assertEquals("2", text("evidenceCount"));
+			AbstractButton waits = all(beliefs().getList().getEvidence(), "nodeValue").get(1);
+			assertTrue(waits.getToolTipText(new MouseEvent(waits, MouseEvent.MOUSE_MOVED, 0, 0, 5, 5, 0, false)).endsWith(GuiWords.of("evidenceWaits")));
+			assertTrue("the panel says it too", details().contains(GuiWords.of("detailsOld")));
+		});
+		click("A", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("when all wait, the title says it once", Collections.singletonList(nameOf("X") + ", yes"), evidence());
+			assertEquals(MessageFormat.format(GuiWords.of("evidenceNoneCounted"), 1), text("evidenceCount"));
+		});
+	}
+
+	// ---- the panel
+
+	/** @return the texts that the panel shows, each on a line */
+	private String details() {
+		return texts(beliefs().getDetails());
+	}
+
+	private static String texts(Container in) {
+		StringBuilder all = new StringBuilder();
+		for (Component each : in.getComponents()) {
+			if (each.isVisible()) {
+				if (each instanceof JTextPane) {
+					all.append(((JTextPane) each).getText()).append('\n');
+				} else if (each instanceof javax.swing.JLabel) {
+					all.append(((javax.swing.JLabel) each).getText()).append('\n');
+				} else if (each instanceof Container) {
+					all.append(texts((Container) each));
+				}
+			}
+		}
+		return all.toString();
+	}
+
+	private String chosen() {
+		StringBuilder names = new StringBuilder();
+		for (Component each : ((Container) find(beliefs().getDetails(), "beliefChoices")).getComponents()) {
+			names.append(((AbstractButton) each).isSelected() ? each.getName() : "");
+		}
+		return names.toString();
+	}
+
+	@Test
+	public void thePanelSaysWhatTheEvidenceChanged() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("it is there before anything is selected", beliefs().getPanel().isShowing());
+			assertTrue(details().contains(GuiWords.of("detailsNothing")));
+			assertTrue(details().contains(MessageFormat.format(GuiWords.of("networkSize"), 8, 8)));
+			assertFalse(find(beliefs().getDetails(), "beliefBars").isShowing());
+		});
+		click("L", -1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(details().contains(GuiWords.of("detailsProbable")));
+			assertFalse("nothing changed yet", details().contains(GuiWords.of("detailsBefore")));
+			assertSame("the list goes along", node("L"), nodeList().getSelectedNode());
+		});
+		click("A", 0);
+		click("X", 0);
+		click("D", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(details().contains(GuiWords.of("detailsChanged")));
+			assertTrue(details().contains(GuiWords.of("detailsBefore")));
+			assertTrue(details(), details().contains(MessageFormat.format(GuiWords.of("detailsRaised"), 3, "yes",
+					window.getPercentText().format(0.055), window.getPercentText().format(0.4443))));
+			all((Container) find(beliefs().getDetails(), "dependsOn"), "nodeValue").get(0).doClick(0);
+			assertSame("what it depends on is one click away", node("S"), beliefs().getCanvas().getSelectedNode());
+			assertTrue(details().contains(GuiWords.of("dependsNone")));
+			Point free = new Point(3, 3);
+			mouse(beliefs().getCanvas(), MouseEvent.MOUSE_PRESSED, free, 1, 0, false);
+			mouse(beliefs().getCanvas(), MouseEvent.MOUSE_RELEASED, free, 1, 0, false);
+			assertNull("a click beside the cards selects none", beliefs().getCanvas().getSelectedNode());
+			assertTrue(details().contains(MessageFormat.format(GuiWords.of("detailsCounts"), 3)));
+			beliefs().getPanel().getCloseButton().doClick(0);
+			assertFalse(beliefs().getPanel().isShowing());
+		});
+		click("T", -1);
+		assertTrue("the next selection opens it", beliefs().getPanel().isShowing());
+	}
+
+	@Test
+	public void thePanelObserves() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("L", -1);
+		EdtTestSupport.runOnEdt(() -> assertEquals("knowNothing", chosen()));
+		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowState1").doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(Collections.singletonMap(node("L"), Observation.is(1)), observed());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("knowState1", chosen());
+			assertNull(find(beliefs().getDetails(), "knowNot"));
+			named(beliefs().getDetails(), "knowState1").doClick(0);
+			assertEquals("the same answer again changes nothing", "knowState1", chosen());
+		});
+		click("L", 1, 2, Shortcuts.menuMask());
+		EdtTestSupport.runOnEdt(() -> assertEquals("knowNot", chosen()));
+		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowNothing").doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("knowNothing", chosen());
+			named(beliefs().getDetails(), "editInModel").doClick(0);
+		});
+		EdtTestSupport.settle();
+		assertFalse(beliefs().isOpen());
+		assertEquals(Collections.singletonList(node("L")), window.getGraphPane().getSelectedGroup());
+	}
+
+	@Test
+	public void uncertainEvidenceFromThePanel() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		boolean[] cancels = {true};
+		EdtTestSupport.runOnEdt(() -> window.getEvidenceTree().setLikelihoodEvidenceDialogBuilder((graph, node, owner) -> {
+			if (!cancels[0]) { // what the dialog does with OK
+				((TreeVariable) node).addLikeliHood(new float[] {0.8f, 0.4f});
+			}
+			return new JDialog() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void setVisible(boolean visible) {
+					// the real one waits for the user here
+				}
+			};
+		}));
+		click("X", -1);
+		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowUncertain").doClick(0));
+		EdtTestSupport.settle();
+		assertTrue(observed().isEmpty());
+		assertEquals("knowNothing", chosen());
+		cancels[0] = false;
+		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowUncertain").doClick(0));
+		EdtTestSupport.settle();
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertNotNull(observed().get(node("X")).getLikelihood());
+		assertEquals("knowUncertain", chosen());
+		assertEquals(Collections.singletonList(nameOf("X") + ", " + GuiWords.of("beliefCardUncertain")), evidence());
+		assertEquals(0.198, belief("X", 0), 0.001);
+	}
+
+	@Test
+	public void aRightClickOffersWhatCanBeSaid() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			JPopupMenu menu = beliefs().menu(node("X"), 0);
+			assertEquals(MessageFormat.format(GuiWords.of("stateObserve"), "yes"), named(menu, "stateObserve").getText());
+			named(menu, "stateObserve").doClick(0);
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(Observation.is(0), observed().get(node("X")));
+		EdtTestSupport.runOnEdt(() -> {
+			assertNotNull(find(beliefs().menu(node("X"), 0), "stateTakeBack"));
+			assertNotNull(find(beliefs().menu(node("X"), 1), "stateObserve"));
+			assertNull("a name has no state", find(beliefs().menu(node("X"), -1), "stateObserve"));
+			named(beliefs().menu(node("X"), 1), "stateNot").doClick(0);
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals("in the place of the other one", Observation.isNot(1), observed().get(node("X")));
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(named(beliefs().menu(node("X"), 1), "stateNot").isSelected());
+			nodeList().setOpen(node("L"), true);
+			beliefs().choose(node("L"));
+			frame.validate();
+			Rectangle box = beliefs().getCanvas().boxOf(node("L"));
+			Point2D card = beliefs().getCanvas().toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT + 10));
+			opensMenu(beliefs().getCanvas(), new Point((int) card.getX(), (int) card.getY()));
+			opensMenu(nodeList().getList(), placeInList("L", 1));
+			opensMenu(beliefs().getBars(), new Point(20, 20));
+			for (JComponent each : new JComponent[] {beliefs().getCanvas(), nodeList().getList(), beliefs().getBars()}) {
+				key(each, KeyEvent.VK_F10, InputEvent.SHIFT_DOWN_MASK);
+				assertMenuIsOpen();
+			}
+		});
+	}
+
+	private void opensMenu(JComponent on, Point at) {
+		int before = observed().size();
+		mouse(on, MouseEvent.MOUSE_PRESSED, at, 1, 0, true);
+		mouse(on, MouseEvent.MOUSE_RELEASED, at, 1, 0, false);
+		assertMenuIsOpen();
+		assertEquals("a right-click observes nothing", before, observed().size());
+	}
+
+	private static void assertMenuIsOpen() {
+		assertEquals("a menu is open", 1, MenuSelectionManager.defaultManager().getSelectedPath().length);
+		MenuSelectionManager.defaultManager().clearSelectedPath();
+	}
+
+	/** Below 1000 px the panel, and below 800 px the list, wait behind a button. */
+	@Test
+	public void inANarrowWindowButtonsOpenTheListAndThePanel() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			AbstractButton list = named(window, "beliefsList"), details = named(window, "beliefsDetails");
+			assertFalse(list.isVisible() || details.isVisible());
+			EditorColumns columns = beliefs().getColumns();
+			columns.setSize(900, 500);
+			assertTrue(details.isVisible() && !list.isVisible() && !columns.isPanelOpen());
+			columns.setSize(700, 500);
+			assertTrue(list.isVisible() && !columns.isListOpen());
+			list.doClick(0);
+			assertTrue(columns.isListOpen());
+			details.doClick(0);
+			assertTrue(columns.isPanelOpen() && !columns.isListOpen());
+			assertTrue(details.isSelected() && !list.isSelected());
+		});
+	}
+
+	/** What a plug-in or a test asks today's view for stays there. */
+	@Test
+	public void theBoundsGoToWhereTheirViewIs() throws Throwable {
+		open(load(ASIA));
+		Component bounds = window.getNetWindowCompilation().getBoundsPanel();
+		assertFalse(javax.swing.SwingUtilities.isDescendingFrom(bounds, beliefs()));
+		seeBeliefs();
+		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, beliefs().getPanel()));
+		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() { }));
+		EdtTestSupport.settle();
+		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, window.getNetWindowCompilation().getCenterPanel()));
+	}
+
+	// ---- while the updates wait
+
+	/** The node held the old state, so the new one looked like nothing new. */
+	@Test
+	public void whatWasTakenBackCanBeEnteredAgainInTheTree() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		click("X", 0);
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.settle();
+		assertFalse("its node doesn't hold it any more", node("X").hasEvidence());
+		EdtTestSupport.runOnEdt(() -> {
+			node("X").addFinding(0);
+			window.evidenceEntered();
+		});
+		EdtTestSupport.settle();
+		assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
+	}
+
+	/** The algorithm had made a node for it, which stayed. */
+	@Test
+	public void clearEvidenceAlsoClearsUncertainEvidenceThatAnotherPropagated() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		int nodes = window.getSingleEntityNetwork().getNodeCount();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().getUpdates().setAtOnce(false);
+			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
+			window.getController().getSENController().propagate();
+		});
+		EdtTestSupport.settle();
+		assertEquals("it waits, like the others", Collections.singleton(node("X")), observed().keySet());
+		assertEquals(0.11, belief("X", 0), 0.001);
+		EdtTestSupport.runOnEdt(() -> named(window, "clearEvidence").doClick(0));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> window.getEvidenceTree().updateTree(false)); // looks again
+		EdtTestSupport.settle();
+		assertTrue(observed().isEmpty());
+		assertEquals(nodes, window.getSingleEntityNetwork().getNodeCount());
+		click("A", 0);
+		press(KeyEvent.VK_ENTER, 0);
+		assertEquals(Collections.singleton(node("A")), observed().keySet());
+		assertEquals("without the uncertain evidence", 0.1450, belief("X", 0), 0.0005);
+	}
+
 	// ---- pictures
 
 	/** For the pull request, next to the page's picture 04. */
@@ -780,24 +1275,35 @@ public class NetworkBeliefsTest {
 				frame.validate();
 			});
 			seeBeliefs();
+			picture(look, "35-");
 			click("A", 0);
 			click("X", 0);
 			click("D", 0);
 			click("L", -1);
-			EdtTestSupport.runOnEdt(() -> {
-				frame.validate();
-				beliefs().getCanvas().zoomToFit(1);
-				BufferedImage image = new BufferedImage(2 * window.getWidth(), 2 * window.getHeight(), BufferedImage.TYPE_INT_RGB);
-				Graphics2D g = image.createGraphics();
-				g.scale(2, 2);
-				window.printAll(g);
-				g.dispose();
-				File folder = new File("target/screenshots");
-				folder.mkdirs();
-				ImageIO.write(image, "png", new File(folder, "beliefs-" + (look.isDark() ? "dark-" : "light-")
-						+ Locale.getDefault().getLanguage() + ".png"));
-			});
+			picture(look, "");
+			EdtTestSupport.runOnEdt(() -> nodeList().setAllOpen(true));
+			picture(look, "14-");
+			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+			click("D", 0);
+			click("B", 0);
+			picture(look, "waiting-");
 		}
+	}
+
+	private void picture(FlatLaf look, String name) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			frame.validate();
+			beliefs().getCanvas().zoomToFit(1);
+			BufferedImage image = new BufferedImage(2 * window.getWidth(), 2 * window.getHeight(), BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			window.printAll(g);
+			g.dispose();
+			File folder = new File("target/screenshots");
+			folder.mkdirs();
+			ImageIO.write(image, "png", new File(folder, "beliefs-" + name + (look.isDark() ? "dark-" : "light-")
+					+ Locale.getDefault().getLanguage() + ".png"));
+		});
 	}
 
 	private static final class GuiWords {

@@ -123,6 +123,12 @@ public final class EnteredEvidence {
 				: Collections.<INode>emptySet();
 	}
 
+	/** @return the numbers of the evidence that this added node stands for, as they were given */
+	static float[] numbersOf(INode added, IInferenceAlgorithm algorithm) {
+		float[] given = algorithm.getNewProbabilities(added);
+		return given != null ? given : weights((ProbabilisticNode) added);
+	}
+
 	/** @return this evidence for the nodes of a copy of its network, by name (#2991). The copy has the same states in the same order */
 	EnteredEvidence forCopy(SingleEntityNetwork copy) {
 		Map<ProbabilisticNode, NumericFinding> numbersThere = new LinkedHashMap<ProbabilisticNode, NumericFinding>();

@@ -89,6 +89,8 @@ public class BeliefUpdates {
 	/** What the user observed, in that order; and what of it the beliefs count. */
 	private Map<TreeVariable, Observation> wanted = new LinkedHashMap<TreeVariable, Observation>();
 	private Map<TreeVariable, Observation> counted = new LinkedHashMap<TreeVariable, Observation>();
+	/** What of {@link #counted} is still in the network. */
+	private Map<TreeVariable, Observation> held = new LinkedHashMap<TreeVariable, Observation>();
 	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
 	/** The beliefs right after compiling. */
 	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
@@ -132,6 +134,7 @@ public class BeliefUpdates {
 		}
 		wanted = new LinkedHashMap<TreeVariable, Observation>(observations);
 		counted = new LinkedHashMap<TreeVariable, Observation>();
+		held = new LinkedHashMap<TreeVariable, Observation>();
 		beliefs = readBeliefs();
 		beforeEvidence = beliefs; // an update makes new arrays, so nobody writes to these
 		slow = milliseconds > AT_ONCE_UP_TO;
@@ -170,29 +173,50 @@ public class BeliefUpdates {
 		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(wanted));
 	}
 
-	/** @return the observations that the beliefs count, as of the last update; the nodes hold these */
+	/** @return the observations that the beliefs count, as of the last update */
 	public Map<TreeVariable, Observation> getCounted() {
 		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(counted));
 	}
 
 	/**
-	 * Puts into the nodes again what the beliefs count. Somebody else, such as the evidence tree, enters a finding right into its node.
+	 * @return what the network holds, if nobody else entered anything: the observations that the beliefs count, without a state that the user has
+	 *         taken back or replaced since the last update. So when somebody enters that state again, it can be told from the old one
+	 */
+	public Map<TreeVariable, Observation> getHeld() {
+		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(held));
+	}
+
+	/**
+	 * Puts into the nodes again what {@link #getHeld()} says. Somebody else, such as the evidence tree, enters a finding right into its node.
 	 * Once that is an observation here, which may wait for the next update, the node must not hold it too: it would come back after the
-	 * user takes it back, and a saved network would have it. Does nothing while an update runs.
-	 * @return whether a node held something else
+	 * user takes it back, and a saved network would have it. The same goes for uncertain evidence that somebody else propagated, for
+	 * which the algorithm has added a node. Does nothing while an update runs.
+	 * @return whether the network held something else
 	 */
 	public boolean enterCountedAgain() {
 		if (isRunning()) {
 			return false;
 		}
 		boolean found = false;
+		held = new LinkedHashMap<TreeVariable, Observation>(counted);
+		held.entrySet().removeIf(each -> each.getValue().getLikelihood() == null && !each.getValue().equals(wanted.get(each.getKey())));
+		IInferenceAlgorithm now = algorithm.get();
+		for (INode each : new ArrayList<INode>(EnteredEvidence.addedNodes(network))) {
+			INode about = each.getParentNodes().get(0);
+			Observation observation = counted.get(about);
+			if (observation == null || !observation.hasProportionsOf(EnteredEvidence.numbersOf(each, now))) {
+				now.evidenceRemoved(about); // the next update enters everything again
+				held.remove(about);
+				found = true;
+			}
+		}
 		Collection<INode> added = EnteredEvidence.addedNodes(network); // the uncertain evidence that is counted
 		for (Node each : network.getNodesCopy()) {
 			if (!(each instanceof TreeVariable) || added.contains(each)) {
 				continue;
 			}
 			TreeVariable node = (TreeVariable) each;
-			Observation observation = counted.get(node);
+			Observation observation = held.get(node);
 			boolean isState = observation != null && observation.getLikelihood() == null;
 			boolean same = !node.hasLikelihood() && (isState ? node.hasEvidence() && node.getEvidence() == observation.getState()
 					&& node.isNegativeFinding() == observation.isNot() : !node.hasEvidence());
@@ -241,6 +265,7 @@ public class BeliefUpdates {
 			return false;
 		}
 		wanted = new LinkedHashMap<TreeVariable, Observation>(observations);
+		letGo();
 		changed();
 		return true;
 	}
@@ -258,6 +283,7 @@ public class BeliefUpdates {
 		if (observation != null) {
 			wanted.put(node, observation);
 		}
+		letGo();
 		changed();
 		return true;
 	}
@@ -271,8 +297,16 @@ public class BeliefUpdates {
 			return false;
 		}
 		wanted.clear();
+		letGo();
 		changed();
 		return true;
+	}
+
+	/** Takes a state that was taken back out of its node, if no update does it now. */
+	private void letGo() {
+		if (!isAtOnce()) {
+			enterCountedAgain();
+		}
 	}
 
 	private void changed() {
@@ -329,6 +363,7 @@ public class BeliefUpdates {
 		running = null;
 		if (result.failure == null) {
 			counted = result.counted;
+			held = new LinkedHashMap<TreeVariable, Observation>(counted);
 			wanted = new LinkedHashMap<TreeVariable, Observation>(counted);
 			beliefs = result.beliefs;
 		}

@@ -428,6 +428,43 @@ public class EvidenceTreeOrderTest {
 		assertEquals("Ordem da Árvore de Evidências", box.getToolTipText());
 	}
 
+	/** The window of Core 5.0 has <i>Observed nodes on top</i> beside the order (#2989). */
+	@Test
+	public void theNewWindowHasThreeOrdersAndObservedOnTop() {
+		String before = System.getProperty(WindowStyle.PROPERTY);
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			EvidenceTreeOrder.setPreferred(EvidenceTreeOrder.EVIDENCE_FIRST); // chosen in today's window
+			assertSame(EvidenceTreeOrder.GRAPH_POSITION, EvidenceTreeOrder.getListOrder());
+			assertTrue(EvidenceTreeOrder.isObservedOnTop());
+			ResourceBundle words = ResourceBundle.getBundle(BUNDLE);
+			JMenu menu = EvidenceTreeOrderControls.createMenu(words);
+			assertEquals(5, menu.getItemCount());
+			assertEquals(words.getString("listOrderCanvas"), menu.getItem(0).getText());
+			assertEquals(words.getString("listOrderFile"), menu.getItem(2).getText());
+			assertEquals(words.getString("listObservedOnTop"), menu.getItem(4).getText());
+			assertTrue(menu.getItem(0).isSelected() && menu.getItem(4).isSelected());
+
+			menu.getItem(1).doClick();
+			assertSame(EvidenceTreeOrder.ALPHABETICAL, EvidenceTreeOrder.getPreferred());
+			assertTrue("one doesn't change the other", EvidenceTreeOrder.isObservedOnTop());
+			menu.getItem(4).doClick();
+			assertFalse(EvidenceTreeOrder.isObservedOnTop());
+			assertSame(EvidenceTreeOrder.ALPHABETICAL, EvidenceTreeOrder.getPreferred());
+
+			EvidenceTreeOrder.setPreferred(EvidenceTreeOrder.EVIDENCE_FIRST);
+			EvidenceTreeOrder.setObservedOnTop(false);
+			assertSame("today's window follows too", EvidenceTreeOrder.GRAPH_POSITION, EvidenceTreeOrder.getPreferred());
+			assertEquals(3, EvidenceTreeOrderControls.createComboBox(words).getItemCount());
+		} finally {
+			if (before == null) {
+				System.clearProperty(WindowStyle.PROPERTY);
+			} else {
+				System.setProperty(WindowStyle.PROPERTY, before);
+			}
+		}
+	}
+
 	@Test
 	public void menuTicksTheChoiceAndSavesAClick() {
 		JMenu menu = EvidenceTreeOrderControls.createMenu(ResourceBundle.getBundle(BUNDLE, Locale.ENGLISH));

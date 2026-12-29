@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -10,6 +11,7 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Line2D;
@@ -24,6 +26,7 @@ import java.util.ResourceBundle;
 import java.util.function.Function;
 
 import javax.swing.AbstractAction;
+import javax.swing.JComponent;
 import javax.swing.JToolTip;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
@@ -73,6 +76,32 @@ public class BeliefCanvas extends UCanvas {
 		void stateExcluded(Node node, int state);
 	}
 
+	/** Opens the menu of a state, or of a node. */
+	interface StateMenu {
+
+		/**
+		 * @param on    what was clicked, or has the focus
+		 * @param at    the place in it
+		 * @param state -1 for the node itself
+		 */
+		void open(Component on, Point at, Node node, int state);
+
+		/** Opens it with the menu key and with shift and F10. @param open opens it for what has the focus */
+		static void onKeys(JComponent on, Runnable open) {
+			on.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_CONTEXT_MENU, 0), "stateMenu");
+			on.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_F10, InputEvent.SHIFT_DOWN_MASK), "stateMenu");
+			on.getActionMap().put("stateMenu", new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					open.run();
+				}
+			});
+		}
+	}
+
+	private transient StateMenu menu;
 	private final transient NodeBeliefs beliefs;
 	private final transient ResourceBundle words;
 	private transient BeliefCard card;
@@ -264,7 +293,32 @@ public class BeliefCanvas extends UCanvas {
 		this.observer = observer;
 	}
 
-	/** @param listener is told when the user selects a node */
+	/** @param menu opens with a right-click, and with the menu key for the selected node */
+	void setMenu(StateMenu menu) {
+		this.menu = menu;
+		StateMenu.onKeys(this, () -> {
+			if (selected != null) {
+				Rectangle box = boxOf(selected);
+				Point2D at = toView(new Point2D.Double(box.x + 12, box.y + 26));
+				menu.open(this, new Point((int) at.getX(), (int) at.getY()), selected, -1);
+			}
+		});
+	}
+
+	/** @return whether the event asks for a menu, which is open then if there is something under the pointer */
+	private boolean opensMenu(MouseEvent e) {
+		if (menu == null || !e.isPopupTrigger()) {
+			return false;
+		}
+		Node node = nodeAt(e.getPoint());
+		if (node != null) {
+			Point2D at = toView(e.getPoint());
+			menu.open(this, new Point((int) at.getX(), (int) at.getY()), node, stateAt(node, e.getPoint()));
+		}
+		return true;
+	}
+
+	/** @param listener is told when the user selects a node, or none with a click beside the cards of Core 5.0 */
 	public void addChangeListener(ChangeListener listener) {
 		listenerList.add(ChangeListener.class, listener);
 	}
@@ -334,6 +388,9 @@ public class BeliefCanvas extends UCanvas {
 		repaint();
 		requestFocusInWindow(FocusEvent.Cause.MOUSE_EVENT);
 		pressed = null;
+		if (opensMenu(e)) {
+			return;
+		}
 		if (excludes(e)) {
 			if (e.getClickCount() == 2) {
 				Node node = nodeAt(e.getPoint());
@@ -352,6 +409,8 @@ public class BeliefCanvas extends UCanvas {
 		pressed = node;
 		if (node != null && pressedState < 0) {
 			select(node);
+		} else if (node == null && words != null && selected != null) {
+			select(null);
 		}
 	}
 
@@ -363,6 +422,10 @@ public class BeliefCanvas extends UCanvas {
 	@Override
 	public void mouseReleased(MouseEvent e) {
 		clicking = false;
+		if (opensMenu(e)) {
+			pressed = null;
+			return;
+		}
 		Node node = pressed;
 		pressed = null;
 		if (node != null && pressedState >= 0 && boxOf(node).contains(e.getPoint()) && stateAt(node, e.getPoint()) == pressedState) {
