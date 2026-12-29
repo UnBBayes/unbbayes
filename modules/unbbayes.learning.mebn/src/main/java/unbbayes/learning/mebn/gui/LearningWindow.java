@@ -25,6 +25,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -80,6 +81,8 @@ public final class LearningWindow extends JPanel {
 	private CheckReviewPage.Open checkReviewOpen = new CheckReviewPage.Open();
 	/** Asks where to save the model. */
 	ModelSaver modelSaver = ModelSaver.FILES;
+	/** What saves the rows, or null for the program itself. */
+	DataProgram dataProgram;
 	/** Shows a column's whole table. */
 	RowsWindow rowsWindow = new RowsWindow() {
 		public void show(RowsPanel rows, String title) {
@@ -1476,17 +1479,48 @@ public final class LearningWindow extends JPanel {
 	}
 
 	private void saveModel() {
-		File file = modelSaver.ask(this, words, new File(System.getProperty("user.home"), model.getSource().replaceAll("[\\\\/:*?\"<>|]", "-") + ".ubf"));
-		if (file == null) {
+		final RunFolder of = folder;
+		final DataProgram program = !of.data().isDirectory() ? null : dataProgram != null ? dataProgram : new AskCommand(of, locator, run);
+		SaveDataPanel data = new SaveDataPanel(new SaveDataWords(words, Locale.getDefault()), program, question != null && question.hasEverLeftOut());
+		final ModelSaver.Choice chosen = modelSaver.ask(this, words, new File(System.getProperty("user.home"), model.getSource().replaceAll("[\\\\/:*?\"<>|]", "-") + ".ubf"), data);
+		data.close();
+		if (chosen == null) {
 			return;
 		}
+		if (!chosen.data) {
+			saveModel(of, chosen.ubf, null);
+			return;
+		}
+		saved(false, review.say("save.data.saving"));
+		final AbstractButton save = (AbstractButton) Ui.named(this, "save");
+		save.setEnabled(false);
+		program.write(ModelSaver.dataOf(chosen.ubf).getName(), chosen.ubf.getName(), new AskProgram.Asker() {
+			public void answered(AskProgram.Reply reply) {
+				save.setEnabled(true);
+				if (reply.file != null) {
+					saveModel(of, chosen.ubf, reply.file);
+				} else {
+					saved(true, PageWords.join(review.say("save.data.nothing"), new SaveDataWords(words, Locale.getDefault()).failed(reply)));
+				}
+			}
+		});
+	}
+
+	private void saveModel(RunFolder of, File ubf, byte[] data) {
 		try {
-			ModelSaver.write(folder.learned(), file);
-			status.setForeground(Ui.palette().mutedText());
-			status.setText(review.say("save.done", file.getPath()));
+			ModelSaver.write(of.learned(), ubf, data);
+			String as = ubf.getPath();
+			saved(false, data == null ? review.say("save.done", as) : review.say("save.data.done", as, ModelSaver.dataOf(ubf).getName()));
 		} catch (IOException e) {
-			status.setForeground(Ui.palette().warning());
-			status.setText(review.say("save.failed", file.getPath(), e.toString()));
+			saved(true, PageWords.join(review.say("save.data.nothing"), review.say("save.failed", ubf.getPath(), e.toString())));
+		}
+	}
+
+	/** Says what became of <i>Save as…</i>, which can end when the user is on another page: there, only that it failed matters. */
+	private void saved(boolean failed, String what) {
+		if (failed || Ui.named(this, "reviewPage") != null) {
+			status.setForeground(failed ? Ui.palette().warning() : Ui.palette().mutedText());
+			status.setText(what);
 		}
 	}
 

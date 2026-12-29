@@ -130,13 +130,17 @@ final class ColumnWords {
 
 	/** As the program names them (owndata.group_names), in the user's language. */
 	private List<String> groups(JSONObject column) {
-		JSONArray cuts = column.getJSONArray("cuts");
+		JSONArray cuts = column.getJSONArray(column.has("limits") ? "limits" : "cuts"); // rounded as in the report, or an older program's
 		List<String> groups = new ArrayList<String>(), edges = new ArrayList<String>();
 		if (cuts.length() == 0) {
 			groups.add(say.get("groupAny"));
 			return groups;
 		}
-		for (int digits = 6; digits < 18; digits++) { // as many as it takes to tell two limits apart
+		List<Double> limits = new ArrayList<Double>();
+		for (int i = 0; i < cuts.length(); i++) {
+			limits.add(cuts.isNull(i) ? null : cuts.getDouble(i));
+		}
+		for (int digits = PageWords.digits(limits); digits < 18; digits++) { // as many as it takes to tell two limits apart
 			edges.clear();
 			for (int i = 0; i < cuts.length(); i++) {
 				edges.add(cuts.isNull(i) ? "\u221e" : limit(cuts.getDouble(i), column.optBoolean("years"), digits));

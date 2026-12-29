@@ -47,7 +47,10 @@ public class WordTool extends PartButton {
 		getAccessibleContext().setAccessibleName(word);
 		setToolTipText(null);
 		if (menu != null) {
-			addActionListener(e -> menu.show(this, 0, getHeight()));
+			MenuClicks.open(this, () -> {
+				menu.show(this, 0, getHeight());
+				return menu;
+			});
 		}
 	}
 

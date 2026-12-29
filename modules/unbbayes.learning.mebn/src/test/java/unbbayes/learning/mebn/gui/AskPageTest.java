@@ -101,6 +101,21 @@ public class AskPageTest {
 		}
 	}
 
+	/** A new number between the cut and the limit that the page shows is in the group that the words say (#4392). */
+	@Test
+	public void aNewNumberIsComparedWithTheLimitThatIsShown() throws Exception {
+		JSONObject known = json("known");
+		JSONArray limits = known.getJSONObject("columns").getJSONObject("Reading.Temp").getJSONArray("limits");
+		limits.getJSONObject(0).put("up_to", 64.4554);
+		limits.getJSONObject(1).put("over", 64.4554);
+		AskModel m = answered(known, json("answer"));
+		assertEquals("up to 64.4554", words(m, Locale.US).stateNames("Reading.Temp").get(0));
+		AskResult.States temp = m.getKnown().states.get("Reading.Temp");
+		assertEquals("the cut is 64.45538", 0, temp.of(64.45539));
+		assertEquals(0, temp.of(64.4554));
+		assertEquals(1, temp.of(64.45541));
+	}
+
 	private static JSONObject json(String name) throws Exception {
 		return new JSONObject(resource(name + ".json"));
 	}
@@ -741,15 +756,51 @@ public class AskPageTest {
 		assertFalse(AskCommand.isAnyGoing());
 	}
 
-	/** Asks the fake program as the page does, and waits for what it says. */
+	/** <i>Also save the data</i> (#4121) runs the same way. */
+	@Test
+	public void theRowsAreSavedByTheProgramToo() throws Exception {
+		RunFolder folder = new RunFolder(dir);
+		Reply r = run(folder, "saves", new Asking() {
+			public void ask(AskCommand command, AskProgram.Asker asker) {
+				command.facts(asker);
+			}
+		});
+		List<String> args = AskTables.strings(r.written.getJSONArray("arguments"));
+		assertEquals(Arrays.asList("save-data", dir.getPath(), "--facts"), args.subList(0, 3));
+		r = run(folder, "saves", new Asking() {
+			public void ask(AskCommand command, AskProgram.Asker asker) {
+				command.write("Fábrica 1.plm", "Fábrica 1.ubf", asker);
+			}
+		});
+		assertNull(r.error, r.error);
+		args = AskTables.strings(new JSONObject(new String(r.file, StandardCharsets.UTF_8)).getJSONArray("arguments"));
+		File made = new File(args.get(2));
+		assertEquals("Fábrica 1.plm", made.getName());
+		assertEquals(Arrays.asList("--model-name", "Fábrica 1.ubf"), args.subList(3, 5));
+		assertFalse("it had the user's rows", made.getParentFile().exists());
+	}
+
+	private interface Asking {
+		void ask(AskCommand command, AskProgram.Asker asker);
+	}
+
 	private Reply run(RunFolder folder, String mode, final Question question) throws Exception {
+		return run(folder, mode, new Asking() {
+			public void ask(AskCommand command, AskProgram.Asker asker) {
+				command.ask(question, asker);
+			}
+		});
+	}
+
+	/** Asks the fake program as the page does, and waits for what it says. */
+	private Reply run(RunFolder folder, String mode, final Asking question) throws Exception {
 		LearnRun run = new LearnRun(null, null, null, null, null);
 		run.fake = LearnMTheoryTest.fake(mode);
 		final AskCommand command = new AskCommand(folder, locator(), run, new File(tmp.getRoot(), "questions"));
 		final Reply[] said = new Reply[1];
 		onSwing(new Callable<Void>() {
 			public Void call() {
-				command.ask(question, new AskProgram.Asker() {
+				question.ask(command, new AskProgram.Asker() {
 					public void answered(Reply reply) {
 						assertTrue(SwingUtilities.isEventDispatchThread());
 						said[0] = reply;

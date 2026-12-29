@@ -67,7 +67,7 @@ export function DeleteAccount({ account, messages, fetcher, leave }: DeleteAccou
       forgetAccount(account.id);
     }
     forgetOtherAccounts(null);
-    leaveNotice({ text: words.accountDeleted });
+    leaveNotice({ text: words.accountDeleted, accountDeleted: true });
     leave(START_PAGE);
     return true;
   };

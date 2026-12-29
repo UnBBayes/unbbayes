@@ -3,8 +3,8 @@
 
 # The release that the plug-in API is compared with, and the checksum of its unbbayes-<release>.zip (in its SHA256SUMS.txt).
 # Raise both after each release of the core, and empty `accepted` when a new major release becomes the baseline.
-baseline = "4.54.0"
-sha256 = "c65450e7b0053cf7f4a7699a784bc8f3016778dddb226b5180871b000cb5967d"
+baseline = "4.54.1"
+sha256 = "b5381a6b0092ea7c51240d87b295d2bffd197540035679b442cfcb03164d7064"
 
 # The release that brings the accepted breaks. In the baseline's own major no break can be accepted.
 next = "5.0.0"

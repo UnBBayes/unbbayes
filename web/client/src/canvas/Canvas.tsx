@@ -52,6 +52,7 @@ import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
 import { Ask } from '../account/Ask';
 import { changeName } from '../account/messages';
 import { DroppedEdits, EndedStrip, FullStrip } from '../account/SessionStrips';
+import { onPhone } from '../shell/MoreMenu';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
@@ -146,8 +147,14 @@ const MIN_ZOOM = 0.02;
 
 const LEFT_PANEL_KEY = 'unbbayes.leftPanel';
 
-/** The evidence panel is open unless it was closed (kept per browser). */
+/**
+ * The evidence panel is open unless it was closed (kept per browser). On a phone it would leave a strip of the network, so there
+ * it starts closed, whatever was kept (#3658).
+ */
 function loadLeftPanel(): boolean {
+  if (onPhone()) {
+    return false;
+  }
   try {
     return localStorage.getItem(LEFT_PANEL_KEY) !== 'closed';
   } catch {
@@ -155,7 +162,11 @@ function loadLeftPanel(): boolean {
   }
 }
 
+/** Keeps the choice for the next time, but not one made on a phone: it would change what a wide window starts with (#3658). */
 function saveLeftPanel(open: boolean) {
+  if (onPhone()) {
+    return;
+  }
   try {
     localStorage.setItem(LEFT_PANEL_KEY, open ? 'open' : 'closed');
   } catch {
@@ -205,7 +216,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     if (before && now && now !== before) {
       const { nowViewer, nowWatching, editsAgain, nowEditor } = messages.account;
       if (now === 'edit') {
-        notify({ text: before === 'watch' ? editsAgain : nowEditor, window: 'after' });
+        notify({ text: before === 'watch' ? editsAgain : nowEditor });
       } else if (now === 'view' || before === 'edit') {
         notify({ text: now === 'view' ? nowViewer : nowWatching, window: 'now' });
       }

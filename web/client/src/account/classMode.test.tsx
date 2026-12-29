@@ -174,7 +174,7 @@ describe("the owner's switch", () => {
       path.startsWith('/api/networks?') ? Response.json(path.includes('mine') ? [{ id: 'n1', name: 'Asia', version: 3, lastChange: new Date().toISOString() }] : []) : fetcher(path, init)) as typeof fetch;
     render(
       <AccountProvider messages={messagesFor('en')} fetcher={listed}>
-        <AccountNetworks messages={messagesFor('en')} fetcher={listed} gallery={null} onBrowse={() => undefined} />
+        <AccountNetworks messages={messagesFor('en')} fetcher={listed} gallery={null} models={4} browsed={0} onBrowse={() => undefined} />
       </AccountProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Share: Asia' }));
@@ -355,6 +355,22 @@ describe('with a window open', () => {
     expect(toast()).toContain(AGAIN);
     act(() => void vi.advanceTimersByTime(NOTICE_MS));
     expect(toast()).toBe('');
+  });
+
+  it('says so too when the owner gives another role, view and then edit (#4039)', async () => {
+    const { ready, dialog, field, apply } = await weights();
+    ready({ shared: VIEWER });
+    expect(within(dialog).getByText('You can now only view this network.')).toBeTruthy();
+    expect(apply.getAttribute('aria-disabled')).toBe('true');
+    ready({ shared: EDITOR });
+    expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+    expect(field.value).toBe('0.4');
+    expect(apply.getAttribute('aria-disabled')).toBe('false');
+    expect(document.body.textContent).not.toMatch(/You can now/);
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toast()).toContain('You can now edit this network.');
+    expect(toast()).not.toContain('only view');
   });
 
   it('goes on below when the window is closed first, and leaves the focus in the window when it is dismissed', async () => {

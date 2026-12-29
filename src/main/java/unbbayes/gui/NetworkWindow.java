@@ -1409,7 +1409,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	private NetworkOptions getOptions() {
 		if (options == null) {
-			options = new NetworkOptions(controller);
+			options = new NetworkOptions(getController()); // OOBN's window has its own
 		}
 		return options;
 	}
@@ -1420,7 +1420,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 */
 	void showOptions() {
 		if (OptionsDialog.canOpen(this)) {
-			new OptionsDialog(SwingUtilities.getWindowAncestor(this), this, getOptions()).setVisible(true);
+			// a plug-in such as MSBN shows only the content of this window, in a window of its own
+			new OptionsDialog(SwingUtilities.getWindowAncestor(getContentPane()), this, getOptions()).setVisible(true);
 		}
 	}
 

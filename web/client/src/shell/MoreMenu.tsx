@@ -16,6 +16,14 @@ export const NARROW = '(max-width: 1100px)';
 /** From this width on, the short bar has room for Undo and Redo, and the menu for the shortcuts: a tablet, or half a laptop's screen. */
 export const ROOMY = '(min-width: 600px)';
 
+/**
+ * Whether the window is a phone's at this moment, below {@link ROOMY}. Where the browser can't tell, it isn't: what a phone gets
+ * is the exception. A component that has to follow the window uses {@link useWindow}.
+ */
+export function onPhone(): boolean {
+  return typeof window.matchMedia === 'function' && !window.matchMedia(ROOMY).matches;
+}
+
 /** One command of the bar: it does something, or it is a link. */
 export interface BarCommand {
   label: string;

@@ -1132,6 +1132,14 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	}
 
 	@Override
+	public void opTab(PotentialTable tab, int operator, INode leftOut) {
+		if (!isInitialized()) {
+			this.initializeProxy();
+		}
+		getProxySubject().opTab(tab, operator, leftOut);
+	}
+
+	@Override
 	public void fillTable(float value) {
 		this.fillTable(value, 0, tableSize());
 	}
@@ -1255,6 +1263,16 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		// just remove the variable
 		// (no need to reallocate floatcollection if this is a stub)
 		this.removeVariable(variable, normalize);
+	}
+
+	@Override
+	void purgeVariableAndCopy(INode variable) {
+		if (isInitialized()) {
+			getProxySubject().purgeVariableAndCopy(variable);
+			return;
+		}
+		// a stub has no numbers yet, and so no copy of them
+		this.purgeVariable(variable, false);
 	}
 
 	@Override

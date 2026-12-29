@@ -42,10 +42,17 @@ class EqualByNameTest(unittest.TestCase):
         self.assertIn("PotentialTable#opTab:978 (ArrayList.indexOf)", out)
 
     def test_a_test_may_compare_but_not_what_it_calls(self):
-        test = "equals\tunbbayes.prs.NodeEqualityContractTest#a:36\nequals\tunbbayes.gui.ATest$1#run:3 < x.Y#z:1\n"
+        test = "equals\tunbbayes.prs.NodeEqualityContractTest#a:36\nequals\tunbbayes.prs.SameNameTest$1#run:3 < x.Y#z:1\n"
         self.assertEqual(0, self.run_on({"1.loaded": "", "1.txt": test})[0])
         called = "equals\tunbbayes.prs.Edge#equals:289 < unbbayes.prs.EdgeTest#a:3\n"
         self.assertEqual(1, self.run_on({"1.loaded": "", "1.txt": called})[0])
+
+    def test_a_program_class_with_the_name_of_a_test_counts(self):
+        name = "unbbayes.learning.constraint.ContingencyTest"
+        self.assertTrue((equal_by_name.ROOT / "modules/unbbayes.learning/src/main/java" / (name.replace(".", "/") + ".java")).is_file())
+        code, out = self.run_on({"1.loaded": "", "1.txt": f"equals\t{name}#a:1\n"})
+        self.assertEqual(1, code)
+        self.assertIn(name, out)
 
 
 if __name__ == "__main__":

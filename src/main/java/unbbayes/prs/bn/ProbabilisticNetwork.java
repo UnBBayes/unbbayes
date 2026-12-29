@@ -9,6 +9,7 @@ import java.util.Map;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.SetToolkit;
 
 /**
@@ -203,7 +204,13 @@ public class ProbabilisticNetwork
 	}
 
 
-	/* (non-Javadoc)
+	/**
+	 * Removes a node, in a compiled network from the junction tree too.
+	 * <p>
+	 * Without compiling again, findings and <code>reset()</code> are exact when the node has no children: the answer is that
+	 * of the network with the node in it and no finding on it (#4464). <b>Compile again after removing a node that has
+	 * children.</b> Its children's tables change, and the tree has only an approximation then.
+	 *
 	 * @see unbbayes.prs.Network#removeNode(unbbayes.prs.Node)
 	 */
 	public void removeNode(Node nodeToRemove) {
@@ -212,7 +219,7 @@ public class ProbabilisticNetwork
 	
 	/**
 	 * Removes a node from network.
-	 * @param nodeToRemove
+	 * @param nodeToRemove : the node, or one of another network: then the node with its name goes
 	 * @param isToDeleteCliqueAndSeparator : if true, it will remove the node from cliques and separators too
 	 */
 	public void removeNode(Node nodeToRemove, boolean isToDeleteCliqueAndSeparator) {
@@ -222,6 +229,10 @@ public class ProbabilisticNetwork
 		 * a link between cliques, but such link is used only for accessing cliques in a 
 		 * hierarchic ordering, and it is not supposed to propagate evidences - e.g. absorb will do nothing).
 		 */
+		Node own = SameName.find(getNodes(), nodeToRemove);
+		if (own != null) {
+			nodeToRemove = own;
+		}
 		if (isToDeleteCliqueAndSeparator && !this.isID() && !this.isHybridBN()) {
 			// attempt to remove probabilistic nodes from junction tree as well
 			// this only makes sense if we are attempting to remove nodes from a compiled BN
@@ -232,7 +243,7 @@ public class ProbabilisticNetwork
 					for (Separator separator : getJunctionTree().getSeparatorsContainingAllNodes(Collections.singletonList((INode)nodeToRemove), Integer.MAX_VALUE)) {
 						if (separator.getNodes().contains(nodeToRemove)) {
 							PotentialTable sepTable = separator.getProbabilityFunction();
-							sepTable.purgeVariable(nodeToRemove, false);
+							sepTable.purgeVariableAndCopy(nodeToRemove);
 							sepTable.normalize();
 							separator.getNodes().remove(nodeToRemove);
 						}
@@ -242,7 +253,7 @@ public class ProbabilisticNetwork
 				if (getJunctionTree().getCliques() != null) {
 					for (Clique clique : getJunctionTree().getCliquesContainingAllNodes(Collections.singletonList((INode)nodeToRemove), Integer.MAX_VALUE)) {
 						PotentialTable cliqueTable = clique.getProbabilityFunction();
-						cliqueTable.purgeVariable(nodeToRemove, false);
+						cliqueTable.purgeVariableAndCopy(nodeToRemove);
 						cliqueTable.normalize();
 						clique.getAssociatedProbabilisticNodesList().remove(nodeToRemove);
 						clique.getNodesList().remove(nodeToRemove);
