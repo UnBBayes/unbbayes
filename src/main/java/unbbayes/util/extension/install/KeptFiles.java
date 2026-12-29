@@ -362,6 +362,30 @@ public final class KeptFiles {
 		return to;
 	}
 
+	/**
+	 * Moves a whole folder to <code>kept</code>, also if that is on another disk. Nothing there is written over.
+	 * @param name what it is called there; with <code>-2</code> after it if that is taken, then <code>-3</code>
+	 * @return where it is now
+	 */
+	static Path bring(Path folder, Path kept, String name, Disk disk) throws IOException {
+		Files.createDirectories(kept);
+		Path to = kept.resolve(name);
+		for (int i = 2; Files.exists(to, LinkOption.NOFOLLOW_LINKS); i++) {
+			to = kept.resolve(name + "-" + i);
+		}
+		try {
+			disk.move(folder, to);
+		} catch (AtomicMoveNotSupportedException e) {
+			KeptFiles files = new KeptFiles(folder.toFile(), kept.toFile(), disk);
+			Path part = kept.resolve(PART + name);
+			files.deleteAll(part); // from one that was stopped
+			files.copyAll(folder, part);
+			disk.move(part, to);
+			files.deleteAll(folder);
+		}
+		return to;
+	}
+
 	/** Copies a folder, and compares the copy with it. */
 	private void copyAll(Path from, Path to) throws IOException {
 		Files.walkFileTree(from, new SimpleFileVisitor<Path>() {
