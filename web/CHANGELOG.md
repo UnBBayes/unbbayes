@@ -23,6 +23,7 @@ account was deleted doesn't say so (#3848). The limits of 1.2.0 stay.
 |---|---|
 | 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
 | 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
+| 4622 | If a server goes back to an earlier release, a browser now loads that release's editor with a normal reload. Before, it could show a blank page until a hard reload, because it had kept the start page of the newer release. |
 
 ## 1.2.0 (2026-12-26)
 
