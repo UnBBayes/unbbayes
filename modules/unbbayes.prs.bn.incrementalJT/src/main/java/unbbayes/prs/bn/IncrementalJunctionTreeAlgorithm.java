@@ -329,6 +329,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				
 				this.runDynamicJunctionTreeCompilation();
 				
+				// a caller that keeps the clique potentials itself (MarkovEngine) sets this to false
+				if (isToCompileNormallyWhenTablesChange()) {
+					this.initBeliefsOfTree();
+				}
+				
 
 				for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 					listener.onAfterRun(this);
@@ -601,6 +606,31 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Gives the tables of the tree the numbers of the network as it is now. The dynamic compilation only changes the parts of
+	 * the tree whose nodes or arcs changed: the other ones kept the last evidence, and a node that was added or removed left
+	 * the copy used by {@link #reset()} as it was before (issue #3923).
+	 */
+	private void initBeliefsOfTree() throws Exception {
+		IJunctionTree tree = getJunctionTree();
+		getNet().resetNodesCopy(); // a new node gets its clique only if it is in this list
+		getNet().resetEvidences(); // as after a normal compilation
+		associateCliques(getNet(), tree);
+		if (tree instanceof JunctionTree) {
+			((JunctionTree) tree).setInitialized(false); // don't start from the copy of the previous compilation
+		}
+		tree.initBeliefs();
+		updateMarginals(getNet());
+		List<IRandomVariable> parts = new ArrayList<IRandomVariable>(tree.getCliques());
+		parts.addAll(tree.getSeparators());
+		for (IRandomVariable part : parts) {
+			((PotentialTable) part.getProbabilityFunction()).copyData(); // what reset() goes back to
+		}
+		for (Node node : getNet().getNodes()) {
+			((TreeVariable) node).copyMarginal();
+		}
 	}
 
 	/**
