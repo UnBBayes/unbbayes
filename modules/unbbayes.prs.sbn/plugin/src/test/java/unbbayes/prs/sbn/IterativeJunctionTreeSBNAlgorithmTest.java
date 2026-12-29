@@ -57,6 +57,53 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 	public void tearDown() throws Exception {
 	}
 
+	/**
+	 * What Compile shows for a root node is its opinion, calculated here by hand from the counts (#562): the
+	 * example has 7 nights without an intruder and 3 with one, so with K = 2 states and 10 nights the beliefs
+	 * are 7/12 and 3/12 and the uncertainty 2/12. The algorithm samples, so the average of 30 seeded runs is compared.
+	 */
+	@Test
+	final void compileShowsTheOpinionOfTheCounts() throws Exception {
+		double[] expected = { 7.0 / 12, 3.0 / 12, 2.0 / 12 };
+		double[] sum = new double[expected.length];
+		int runs = 30;
+		for (int run = 0; run < runs; run++) {
+			ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO()
+					.load(new File("examples/intruder.net"));
+			IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+			algorithm.setSeed(run);
+			algorithm.setNet(net);
+			algorithm.run();
+			for (int state = 0; state < sum.length; state++) {
+				sum[state] += ((TreeVariable) net.getNode("Intruder")).getMarginalAt(state);
+			}
+		}
+		for (int state = 0; state < sum.length; state++) {
+			assertEquals(expected[state], sum[state] / runs, 0.02, "state " + state);
+		}
+	}
+
+	/** Compile and reset show the opinions, without a propagation by hand (#562). */
+	@Test
+	final void compileAndResetShowTheOpinions() throws Exception {
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO()
+				.load(new File(getClass().getResource("/DEF.net").toURI()));
+		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+		algorithm.setNet(net);
+		algorithm.run();
+		assertSomeUncertainty(net);
+		((TreeVariable) net.getNode("E")).addFinding(1);
+		algorithm.propagate();
+		algorithm.reset();
+		assertSomeUncertainty(net);
+	}
+
+	private static void assertSomeUncertainty(ProbabilisticNetwork net) {
+		for (Node node : net.getNodes()) {
+			assertTrue(((TreeVariable) node).getMarginalAt(node.getStateIndex("uncertainty")) > 0, node.toString());
+		}
+	}
+
 	@Test
 	final void test() throws Exception {
 

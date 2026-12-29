@@ -1,5 +1,6 @@
 package unbbayes.prs.sbn;
 
+import java.util.HashMap;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -89,6 +90,9 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 	// Error = 1/2 precision = 0.0001/2 = 0.00005
 	private float probErrorMargin = 5E-5f;
+
+	/** The opinions that the nodes showed after the last {@link #run()}, for {@link #reset()}. */
+	private Map<TreeVariable, float[]> opinionsAtCompile = new HashMap<TreeVariable, float[]>();
 
 	public static final IInferenceAlgorithmListener DEFAULT_SBN_ALGORITHM_LISTENER = new IInferenceAlgorithmListener() {
 
@@ -655,6 +659,25 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 			listener.onAfterRun(this);
 		}
+
+		// The opinions come from sampling, which only a propagation does: without one, every node shows no uncertainty (#562)
+		this.propagate();
+		opinionsAtCompile = opinionsOnScreen();
+	}
+
+	/** @return what each node of the network shows now */
+	private Map<TreeVariable, float[]> opinionsOnScreen() {
+		Map<TreeVariable, float[]> ret = new HashMap<TreeVariable, float[]>();
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof TreeVariable) {
+				float[] values = new float[node.getStatesSize()];
+				for (int state = 0; state < values.length; state++) {
+					values[state] = ((TreeVariable) node).getMarginalAt(state);
+				}
+				ret.put((TreeVariable) node, values);
+			}
+		}
+		return ret;
 	}
 
 	/**
@@ -671,6 +694,13 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 			listener.onAfterReset(this);
+		}
+
+		// Back to what Compile showed (#562). Sampling again would give other numbers each time.
+		for (Map.Entry<TreeVariable, float[]> each : opinionsAtCompile.entrySet()) {
+			for (int state = 0; state < each.getValue().length; state++) {
+				each.getKey().setMarginalAt(state, each.getValue()[state]);
+			}
 		}
 	}
 
