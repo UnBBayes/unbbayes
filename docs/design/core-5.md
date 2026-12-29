@@ -426,7 +426,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 - ***Not this state*, more than once.** A node with more than two states can have several. The list then says *not low, not high*, and from three on *3 states ruled out*, with their names in the tooltip. *Observe* on another state takes their place. On an observed state, *Not this state* takes the place of the observation. When only one state is left, it isn't marked as observed: the list still says what the user entered.
     - **Evidence with only 0 and one other number,** from a file or another part of UnBBayes, says the same thing: the states with 0 are ruled out. It shows as *not low, not high*, not as uncertain.
 
-**The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)).
+**The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)). On a Mac a screen reader [may not say it by itself](#screen-readers-on-a-mac).
 
 ### A long compile
 
@@ -1068,7 +1068,7 @@ keyboard. *View › Keys* hides it.
 |---|---|
 | F6, ⇧F6 | Next part, previous part: tool bar, tabs, list, canvas, table, panel |
 | Tab | Next control inside a part. On the canvas and in the lists, Tab leaves them |
-| ↑ ↓ on a card | Next state, previous state. A screen reader says its name and its probability |
+| ↑ ↓ on a card | Next state, previous state. A screen reader says its name and its probability ([maybe not on a Mac](#screen-readers-on-a-mac)) |
 | ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction. On a card, ← and → do it without ⌥ too |
 | Space | Observes the state, or takes it back, when the key is let go. A press of the mouse on the canvas takes the focus off the state, and Space does nothing then. Held while dragging, it moves the canvas, as today, and changes no evidence |
 | Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
@@ -1094,6 +1094,20 @@ on the selected row, or on the first row when none is selected.
 - **Two colours of today are too weak** and aren't used for controls: the node border (1.5:1 in light, 1.4:1 in dark) and the dot of a chance node in light (2.97:1). The border stays only for lines inside tables.
 - **Never colour alone:** observed has a check mark, *best choice* is written, and the most likely state comes first or has the highest number.
 - **Screen readers:** a card reads *Has lung cancer: yes 44.4%, no 55.6%*, and *observed* when it is. A cell of a table reads its state, its number and its case, in this order: *yes, 0.8. Has bronchitis = yes, Tuberculosis or cancer = no*. In a marked column it adds *This column adds up to 0.9*.
+
+### Screen readers on a Mac
+
+Java 21 tells macOS when the keyboard goes to another control, but not when the words of the same control change. So VoiceOver may not read
+two things by itself: the card or the state that the keys go to on the canvas, and a new message in the status line. This comes from
+reading Java's code; nobody has listened yet. Before 5.0 somebody listens to three steps:
+
+| Step | In 5.0 |
+|---|---|
+| ↑ ↓ and ⌥ with an arrow on the cards: the card or the state is spoken | May be a known limit |
+| Space on a state: the message in the status line is spoken | May be a known limit |
+| Observing a state and hearing the new probability with only the list and the panel | Has to work |
+
+What stays silent goes into the known limits, with what to do instead: use the list and the panel, which have the same numbers.
 
 ## Risks
 
