@@ -1,16 +1,21 @@
 package unbbayes.gui;
 
-import javax.swing.SwingUtilities;
-import java.awt.KeyboardFocusManager;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -18,14 +23,23 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.event.TableModelListener;
+import javax.swing.table.TableModel;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NamesPreference;
+import unbbayes.gui.table.ColumnTotals;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TableCheck;
 
 /**
  * The middle of <i>Model</i> in the window of Core 5.0 (#2987): the canvas, and under it the table of the node that is selected.
@@ -42,6 +56,16 @@ class ModelTableDock extends JPanel {
 	private final Component canvas;
 	private final JPanel place = new JPanel(new BorderLayout());
 	private final JLabel title = new JLabel();
+	/** what is wrong with the table, on the title line */
+	private final JLabel problem = new JLabel();
+	/** repairs the columns that can be repaired */
+	private final JButton repair = new JButton();
+	/** the table of a chance node that is shown, or null */
+	private PotentialTable numbers;
+	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
+	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
+	/** the models that {@link #changed} listens to */
+	private final List<TableModel> listened = new ArrayList<TableModel>();
 	private final ResourceBundle words;
 	private final JSplitPane split;
 	private Component content;
@@ -90,7 +114,17 @@ class ModelTableDock extends JPanel {
 		close.addActionListener(e -> close());
 		JPanel head = new JPanel(new BorderLayout(UIScale.scale(8), 0));
 		head.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
-		head.add(title, BorderLayout.CENTER);
+		problem.setName("modelTableProblem");
+		problem.setVisible(false);
+		repair.setName("modelTableRepair");
+		repair.putClientProperty("JButton.buttonType", "borderless");
+		repair.setVisible(false);
+		repair.addActionListener(e -> repairing.accept(TableCheck.wrongColumnsOf(numbers)));
+		JPanel line = new JPanel(new FlowLayout(FlowLayout.LEADING, UIScale.scale(12), 0));
+		line.add(title);
+		line.add(problem);
+		line.add(repair);
+		head.add(line, BorderLayout.CENTER);
 		head.add(close, BorderLayout.EAST);
 		place.add(head, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
@@ -124,6 +158,54 @@ class ModelTableDock extends JPanel {
 		whenClosed = action;
 	}
 
+	/** @param action what the button that repairs the columns does with those that are wrong */
+	void setRepair(Consumer<List<TableCheck.Column>> action) {
+		repairing = action;
+	}
+
+	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
+	private void check() {
+		List<TableCheck.Column> wrong = numbers == null ? Collections.emptyList() : TableCheck.wrongColumnsOf(numbers);
+		problem.setVisible(!wrong.isEmpty());
+		repair.setVisible(!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled()));
+		if (!wrong.isEmpty()) {
+			problem.setText("! " + problemText(wrong));
+			problem.setForeground(CanvasPalette.current().warning());
+			repair.setForeground(CanvasPalette.current().accent()); // it reads as a link
+			repair.setText(words.getString(wrong.size() == 1 ? "modelTableRepairOne" : "modelTableRepairMany"));
+		}
+		place.repaint();
+	}
+
+	private String problemText(List<TableCheck.Column> wrong) {
+		TableCheck.Column first = wrong.get(0);
+		if (wrong.size() > 1) {
+			boolean sums = wrong.stream().allMatch(column -> column.getKind().canBeScaled());
+			return MessageFormat.format(words.getString(sums ? "modelTableWrongSums" : "modelTableWrongMany"), wrong.size());
+		}
+		String key = first.getKind() == TableCheck.Kind.NEGATIVE ? "modelTableNegative"
+				: first.getKind() == TableCheck.Kind.NOT_A_NUMBER ? "modelTableNoNumber" : "modelTableSum";
+		NumberFormat format = NumberFormat.getInstance();
+		format.setMaximumFractionDigits(4);
+		return MessageFormat.format(words.getString(key), first.getIndex() + 1, format.format(first.getSum()));
+	}
+
+	/** Listens to the tables in there, and puts the row of totals under the one that has columns of probabilities. */
+	private void follow(Component in) {
+		if (in instanceof JScrollPane && ((JScrollPane) in).getViewport().getView() instanceof JTable) {
+			JTable table = (JTable) ((JScrollPane) in).getViewport().getView();
+			table.getModel().addTableModelListener(changed);
+			listened.add(table.getModel());
+			if (numbers != null) {
+				place.add(new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal")), BorderLayout.SOUTH);
+			}
+		} else if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				follow(child);
+			}
+		}
+	}
+
 	/** @return whether the table shows */
 	boolean isOpen() {
 		return open;
@@ -140,11 +222,21 @@ class ModelTableDock extends JPanel {
 			endEditing(content);
 			place.remove(content);
 		}
+		Component totals = ((BorderLayout) place.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+		if (totals != null) {
+			place.remove(totals);
+		}
+		listened.forEach(model -> model.removeTableModelListener(changed));
+		listened.clear();
 		content = table;
+		numbers = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode
+				? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
 		if (content != null) {
 			askForItsRows(content);
 			place.add(content, BorderLayout.CENTER);
+			follow(content);
 		}
+		check();
 		title.setText(owner == null ? "" : titleOf(owner));
 		if (content == null || owner == null) {
 			close();

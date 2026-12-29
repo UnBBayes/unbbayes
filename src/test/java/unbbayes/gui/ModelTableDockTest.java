@@ -11,6 +11,7 @@ import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.text.DecimalFormatSymbols;
 
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
@@ -31,6 +32,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import unbbayes.controller.MainController;
 import unbbayes.draw.NamesPreference;
 import unbbayes.draw.UShape;
+import unbbayes.gui.table.ColumnTotals;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
@@ -287,6 +289,72 @@ public class ModelTableDockTest {
 		});
 	}
 
+	private PotentialTable tableOf(String name) {
+		return ((ProbabilisticNode) node(name)).getProbabilityFunction();
+	}
+
+	private JLabel problem() {
+		return (JLabel) named(dock().getPlace(), "modelTableProblem");
+	}
+
+	private AbstractButton repair() {
+		return (AbstractButton) named(dock().getPlace(), "modelTableRepair");
+	}
+
+	private ColumnTotals totals() {
+		return (ColumnTotals) named(dock().getPlace(), "modelTableTotals");
+	}
+
+	@Test
+	public void aColumnThatDoesNotAddUpIsSaidAndRepaired() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("D").setValue(0, 0.8f); // the first column is 0.9, 0.1
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(problem().isVisible());
+			assertTrue(problem().getText(), problem().getText().startsWith("! "));
+			assertTrue(problem().getText(), problem().getText().contains("0"));
+			assertTrue(repair().isVisible());
+			assertEquals("the total stands under its column", "0.9".replace('.', DecimalFormatSymbols.getInstance().getDecimalSeparator()),
+					totals().totalOf(1));
+			assertEquals("1", totals().totalOf(2));
+			repair().doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1f, tableOf("D").getValue(0) + tableOf("D").getValue(1), 1e-6f);
+			assertFalse(problem().isVisible());
+			assertFalse(repair().isVisible());
+			assertEquals("1", totals().totalOf(1));
+		});
+	}
+
+	@Test
+	public void seeBeliefsOpensTheWrongTableWithoutAsking() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("B").setValue(0, -0.5f);
+			window.getRefusedTables().setQuestion((parent, title, message, text, buttons) -> {
+				throw new AssertionError("asked: " + text);
+			});
+			window.getNetWindowEdition().getBtnCompile().doClick(0);
+		});
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(window.isCompiled());
+			assertTrue(showsTable());
+			assertEquals(node("B"), window.getTableOwner());
+			assertTrue(problem().isVisible());
+			assertFalse("a number below 0 can't be divided away", repair().isVisible());
+		});
+	}
+
 	@Test
 	public void aNumberThatIsBeingTypedStaysWithItsNode() throws Throwable {
 		open("new", new FlatLightLaf(), asia());
@@ -423,10 +491,6 @@ public class ModelTableDockTest {
 		table.changeSelection(0, 1, false, false);
 		assertTrue(table.editCellAt(0, 1));
 		((JTextField) table.getEditorComponent()).setText(text);
-	}
-
-	private PotentialTable tableOf(String name) {
-		return ((ProbabilisticNode) node(name)).getProbabilityFunction();
 	}
 
 	@Test

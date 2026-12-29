@@ -57,7 +57,7 @@ class RefusedTables {
 
 	/** Shows the message, and does what the user chooses. */
 	void ask(TablesRefusedException refused) {
-		if (window.isClosed()) {
+		if (window.isClosed() || openWrongTable(refused)) {
 			return;
 		}
 		String text = firstParagraph(refused) + "\n\n" + secondParagraph(refused);
@@ -73,6 +73,21 @@ class RefusedTables {
 			window.getGraphPane().makeColumnsAddUpTo1(refused.getColumns());
 			window.getNetWindowEdition().getBtnCompile().doClick();
 		}
+	}
+
+	/**
+	 * In the new window there is no message: the table with the first wrong column opens under the canvas, and marks what is wrong
+	 * (#2987).
+	 *
+	 * @return false in today's window, which asks
+	 */
+	private boolean openWrongTable(TablesRefusedException refused) {
+		window.getGraphPane().selectAndShow(refused.getNamed().getNode());
+		if (!window.openTable(refused.getNamed().getNode())) {
+			return false;
+		}
+		window.getNetWindowEdition().showColumn(refused.getNamed().getIndex());
+		return true;
 	}
 
 	private String firstParagraph(TablesRefusedException refused) {

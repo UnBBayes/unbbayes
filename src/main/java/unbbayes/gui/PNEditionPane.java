@@ -2130,6 +2130,7 @@ public class PNEditionPane extends JPanel {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
 			tableDock = new ModelTableDock(canvasPlace, resource);
+			tableDock.setRepair(columns -> netWindow.getGraphPane().makeColumnsAddUpTo1(columns));
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
 			Component above = centerPanel.getTopComponent();
