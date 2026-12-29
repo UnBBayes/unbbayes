@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.NoRouteToHostException;
+import java.net.URI;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -146,6 +147,16 @@ public final class PluginDownload {
 			throw new PluginInstallException(Kind.WRONG_FILE, release + ": the SHA-256 is " + found + ", and the published one is "
 					+ release.getSha256());
 		}
+	}
+
+	/** @return the page of the release that has this file, for the browser; null if the file isn't in our releases */
+	URI getPage(PluginRelease release) {
+		String file = release.getFile();
+		int end = file.lastIndexOf('/');
+		if (!file.startsWith(releases) || end <= releases.length()) {
+			return null;
+		}
+		return URI.create(RELEASES.replace("/download/", "/tag/") + file.substring(releases.length(), end));
 	}
 
 	/**

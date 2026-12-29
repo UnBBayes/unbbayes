@@ -512,6 +512,8 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Page | Up to date · Go back to {0} | Atualizado · Voltar para a {0} |
 | Page | {0} is for UnBBayes 4. This UnBBayes doesn't use it. If you remove it, UnBBayes 4 can't use it any more. · Remove {0} | A {0} é para o UnBBayes 4. Este UnBBayes não a usa. Se você a remover, o UnBBayes 4 não poderá mais usá-la. · Remover a {0} |
 | Page | An older copy, {0}, is in your folder. It isn't used. | Há uma cópia mais antiga, a {0}, na sua pasta. Ela não é usada. |
+| Page, after a click on *Remove 1.15.0* | {0}: goes away at the restart. Your files stay. | {0}: sai ao reiniciar. Seus arquivos ficam. |
+| Page, foot | No internet: updates weren't checked | Sem internet: as atualizações não foram verificadas |
 | Page | It is installed twice. One is enough. | Está instalado duas vezes. Uma basta. |
 | Page | It is in the program's folder: {0} | Está na pasta do programa: {0} |
 | Page, added by hand | Not in use, because it was made for UnBBayes 4. It doesn't name its author. If you know who made it, ask for a version for UnBBayes 5. Until then, leave it here or remove it. | Fora de uso, porque foi feito para o UnBBayes 4. Ele não diz quem é o autor. Se você souber, peça uma versão para o UnBBayes 5. Até lá, deixe-o aqui ou remova-o. |

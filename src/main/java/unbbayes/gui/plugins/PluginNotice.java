@@ -62,7 +62,7 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 		boolean isOther = notice == null || !(notice.title + notice.text).equals(next.title + next.text) && (next.title == null || !next.title.equals(notice.title));
 		notice = next;
 		text.clear();
-		boolean isQuiet = next.kind == Notice.Kind.QUIET;
+		boolean isQuiet = next.kind == Notice.Kind.QUIET || next.kind == Notice.Kind.REASON;
 		text.add(next.title, isQuiet ? 13 : 14, true, CanvasPalette::text, 0);
 		if (next.title != null && !isQuiet) {
 			text.newLine();
@@ -168,10 +168,10 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 		CanvasPalette palette = CanvasPalette.current();
 		if (notice.kind == Notice.Kind.NEWS) {
 			PluginLook.box(g, this, PluginLook.news(), palette.accent(), 10);
-		} else if (notice.kind == Notice.Kind.PROBLEM) {
+		} else if (notice.kind == Notice.Kind.PROBLEM || notice.kind == Notice.Kind.REASON) {
 			PluginLook.box(g, this, palette.warningFill(), palette.warning(), 10);
 		} else {
-			PluginLook.box(g, this, null, palette.nodeBorder(), 8);
+			PluginLook.box(g, this, palette.canvas(), palette.nodeBorder(), 8);
 		}
 	}
 

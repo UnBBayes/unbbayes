@@ -101,7 +101,7 @@ public final class PluginManagerWindow extends JDialog {
 		List<PluginCopy> others = new ArrayList<PluginCopy>(PluginCopy.readOtherFolder(ApplicationDirectory.resolve(holder.getPluginsDirectoryName())));
 		File shared = holder.getUserPluginsDirectory();
 		if (shared != null && !shared.getAbsoluteFile().equals(folder.getAbsoluteFile())) {
-			others.addAll(PluginCopy.readOtherFolder(shared));
+			others.addAll(PluginCopy.readSharedFolder(shared));
 		}
 		return others;
 	}

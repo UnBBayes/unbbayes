@@ -389,6 +389,63 @@ final class PluginListPanel extends JPanel implements Scrollable {
 	/** Fired when the part with the focus went away, such as the box on top. */
 	static final String FOCUS_LOST = "pluginFocusLost";
 
+	/** Where somebody was before a page was opened. */
+	static final class Place {
+
+		private final PluginEntry entry;
+		/** what comes below it under the same heading */
+		private final List<PluginEntry> next = new ArrayList<PluginEntry>();
+		private FlowText heading;
+
+		private Place(PluginEntry entry) {
+			this.entry = entry;
+		}
+	}
+
+	/** @return the place of this one, to come back to */
+	Place getPlace(PluginEntry entry) {
+		Place place = new Place(entry);
+		if (shownCards.stream().anyMatch(each -> each.getEntry() == entry)) {
+			place.heading = attention;
+			shownCards.stream().map(PluginTile::getEntry).dropWhile(each -> each != entry).skip(1).forEach(place.next::add);
+		}
+		shownRows.stream().flatMap(List::stream).flatMap(List::stream).filter(each -> each.tiles.stream().anyMatch(tile -> tile.getEntry() == entry)).forEach(each -> {
+			place.heading = each.heading;
+			each.tiles.stream().map(PluginTile::getEntry).dropWhile(one -> one != entry).skip(1).forEach(place.next::add);
+		});
+		return place;
+	}
+
+	/**
+	 * Gives the focus back to the row that was left, or else to the next one that stood below it, or else to its heading.
+	 * @return false if nothing of that is shown any more
+	 */
+	boolean goBackTo(Place place) {
+		List<PluginEntry> wanted = new ArrayList<PluginEntry>(place.next);
+		wanted.add(0, place.entry);
+		for (PluginEntry each : wanted) {
+			for (Map<PluginEntry, PluginTile> tiles : Arrays.asList(cards, rows)) {
+				PluginTile tile = tiles.get(each);
+				if (tile != null && tile.getParent() == this) {
+					if (tiles == rows) {
+						select(tile);
+					} else {
+						tile.requestFocusInWindow();
+					}
+					scrollRectToVisible(tile.getBounds());
+					return true;
+				}
+			}
+		}
+		if (place.heading == null || place.heading.getParent() != this) {
+			return false;
+		}
+		place.heading.setFocusable(true);
+		scrollRectToVisible(place.heading.getBounds());
+		place.heading.requestFocusInWindow();
+		return true;
+	}
+
 	private List<PluginTile> getRows() {
 		return Arrays.stream(getComponents()).filter(each -> rows.containsValue(each)).map(each -> (PluginTile) each).collect(Collectors.toList());
 	}
@@ -404,7 +461,7 @@ final class PluginListPanel extends JPanel implements Scrollable {
 			each.getButton().setFocusable(each == current);
 		}
 		for (PluginTile each : shownCards) {
-			each.setFocusable(!each.canPress()); // otherwise its button is the stop
+			each.setFocusable(true); // it opens the page, and its button does something else
 			each.getButton().setFocusable(true);
 		}
 	}

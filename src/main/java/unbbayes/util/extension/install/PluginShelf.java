@@ -1,8 +1,13 @@
 package unbbayes.util.extension.install;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -14,12 +19,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.java.plugin.registry.Version;
 
@@ -69,6 +76,34 @@ public final class PluginShelf {
 
 		/** @return whether another UnBBayes is open, so that a restart changes nothing */
 		boolean isAnotherOpen();
+	}
+
+	/** One screenshot, as far as it is there. */
+	public static final class Picture {
+
+		/** What there is to show. */
+		public enum Kind {
+			LOADING, READY, NEEDS_INTERNET,
+			/** It isn't what the list says, so the page is shown without it. */
+			UNUSABLE
+		}
+
+		private final Kind kind;
+		private final BufferedImage image;
+
+		private Picture(Kind kind, BufferedImage image) {
+			this.kind = kind;
+			this.image = image;
+		}
+
+		public Kind getKind() {
+			return kind;
+		}
+
+		/** @return null if it isn't {@link Kind#READY} */
+		public BufferedImage getImage() {
+			return image;
+		}
 	}
 
 	/** One removal, before anything is changed. */
@@ -127,6 +162,17 @@ public final class PluginShelf {
 	private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(work -> daemon(work, "plug-in clock"));
 	private final ScheduledExecutorService downloads = Executors.newSingleThreadScheduledExecutor(work -> daemon(work, "plug-in download"));
 
+	/** reads files for the page of a plug-in: how large it is, and its pictures */
+	private final ExecutorService pages = Executors.newFixedThreadPool(3, work -> daemon(work, "plug-in page"));
+	private final Map<String, PluginPage> inside;
+	private final PluginPictures pictures;
+	/** how large a folder is, by path; null while it is counted */
+	private final Map<File, Long> sizes = new HashMap<File, Long>();
+	/** by what names the file */
+	private final Map<String, Picture> shown = new HashMap<String, Picture>();
+	/** the ids of the plug-ins that are parts of UnBBayes */
+	private final Set<String> parts = new LinkedHashSet<String>();
+
 	private final Collection<PluginCopy> others;
 	private final Around around;
 	private PluginSet set;
@@ -168,7 +214,7 @@ public final class PluginShelf {
 	 * @param ui runs something on the interface thread, later
 	 */
 	public static PluginShelf open(File folder, Collection<PluginCopy> others, Version core, Executor ui) throws IOException {
-		return new PluginShelf(folder, others, core, new PluginDownload(), PluginPage.readAll(), new Around() {
+		return new PluginShelf(folder, others, core, new PluginDownload(), PluginPage.readAll(), PluginPictures.getFolder(), new Around() {
 			@Override
 			public Blocked getBlocked() {
 				try {
@@ -204,8 +250,8 @@ public final class PluginShelf {
 		return lock;
 	}
 
-	/** For tests: with a server on this computer and other texts. */
-	PluginShelf(File folder, Collection<PluginCopy> others, Version core, PluginDownload download, Map<String, PluginPage> pages, Around around,
+	/** For tests: with a server on this computer and other texts. @param kept the folder for the screenshots */
+	PluginShelf(File folder, Collection<PluginCopy> others, Version core, PluginDownload download, Map<String, PluginPage> texts, File kept, Around around,
 			Executor ui) throws IOException {
 		this.folder = folder;
 		this.others = new ArrayList<PluginCopy>(others);
@@ -214,7 +260,9 @@ public final class PluginShelf {
 		this.download = download;
 		this.installer = new PluginInstaller(folder, download, new PluginUnpacker(), new Disk());
 		this.ui = ui;
-		pages.forEach((name, page) -> entry(name).page = page);
+		this.inside = texts;
+		this.pictures = new PluginPictures(download, kept, texts.values());
+		texts.forEach((name, page) -> entry(name).page = page);
 		read(around.getBlocked());
 		anotherOpen = blocked == Blocked.ANOTHER_OPEN || around.isAnotherOpen();
 		refresh();
@@ -331,7 +379,7 @@ public final class PluginShelf {
 
 	/** Finds the entry of each copy. Called again when the list is there, because only the list knows the ids inside each ZIP. */
 	private void addCopies() {
-		Set<String> parts = new LinkedHashSet<String>();
+		parts.clear();
 		for (PluginCopy copy : set.getCopies()) {
 			if (isPartOfUnBBayes(copy)) {
 				parts.addAll(copy.getContains().keySet()); // UnBBayes' own, such as unbbayes.io.NetIO
@@ -553,6 +601,9 @@ public final class PluginShelf {
 				if (now != null) {
 					use(now);
 				}
+				if (state != Connection.OFFLINE) { // those that needed the internet are tried again when they are shown
+					shown.values().removeIf(each -> each.kind == Picture.Kind.NEEDS_INTERNET);
+				}
 				refresh();
 			});
 		});
@@ -589,8 +640,8 @@ public final class PluginShelf {
 		return false;
 	}
 
-	/** @return the copy that <i>Remove</i> takes: the one that the list shows, or else another one in the user's folder; null if there is none */
-	private static PluginCopy getRemovable(PluginEntry entry) {
+	/** @return the copy that <i>Remove</i> takes in the list: the one that the list shows, or else another one in the user's folder; null if there is none */
+	static PluginCopy getRemovable(PluginEntry entry) {
 		PluginCopy shown = entry.unused != null ? entry.unused : entry.getCopy(); // the one with the problem
 		return shown != null && shown.isChangeable() ? shown : entry.copies.stream().filter(PluginCopy::isChangeable).findFirst().orElse(null);
 	}
@@ -606,17 +657,22 @@ public final class PluginShelf {
 			each.notChanged = null;
 			each.other = null;
 			each.replacement = null;
+			each.leaving = 0;
+			PluginCopy main = each.problem == null ? each.getCopy() : getRemovable(each);
 			Offer before = each.offer;
 			each.offer = null;
 			WaitingChange waits = waiting == null ? null : waiting.get(each.getId());
 			String key = each.getId();
 			if (waits == null && waiting != null) {
 				for (PluginCopy copy : each.copies) {
-					if (waiting.get(copy.getKey()) != null) {
+					if (waiting.get(copy.getKey()) != null && copy == main) {
 						waits = waiting.get(copy.getKey());
 						key = copy.getKey();
 					}
 				}
+			}
+			for (PluginCopy copy : each.copies) { // the plug-in itself stays when an unused copy of it goes
+				each.leaving += waiting != null && copy != main && !copy.getKey().equals(each.getId()) && waiting.get(copy.getKey()) != null ? 1 : 0;
 			}
 			if (waits != null) {
 				each.coming = waits.getRelease();
@@ -636,7 +692,8 @@ public final class PluginShelf {
 				waiting.getTakenBackWith(key).stream().filter(one -> !one.getKey().equals(own)).map(this::getEntryOf).forEach(each.takenBackWith::add);
 				continue;
 			}
-			each.removable = getRemovable(each);
+			PluginCopy removable = getRemovable(each);
+			each.removable = removable != null && waiting != null && waiting.get(removable.getKey()) != null ? null : removable;
 			each.replacement = list == null || each.failure != null ? null : getReplacement(each);
 			if (each.replacement != null) {
 				each.state = State.CAN_REPLACE;
@@ -1110,7 +1167,7 @@ public final class PluginShelf {
 				removal.getStopping().stream().map(this::getEntryOf).filter(each -> each != null).distinct().collect(Collectors.toList()));
 	}
 
-	private PluginEntry getEntryOf(PluginCopy copy) {
+	PluginEntry getEntryOf(PluginCopy copy) {
 		return entries.values().stream().filter(each -> each.copies.contains(copy)).findFirst().orElse(null);
 	}
 
@@ -1124,6 +1181,134 @@ public final class PluginShelf {
 		entry.failure = null;
 		save();
 		refresh();
+	}
+
+	/** Removes a copy that isn't used, at the restart. The plug-in itself stays as it is. */
+	public void remove(PluginFacts.Leftover leftover) {
+		if (blocked != null || !leftover.isRemovable() || waiting.get(leftover.copy.getKey()) != null) {
+			return;
+		}
+		waiting.remove(leftover.copy);
+		save();
+		refresh();
+	}
+
+	/** Takes back {@link #remove(PluginFacts.Leftover)}. */
+	public void undo(PluginFacts.Leftover leftover) {
+		if (blocked == null) {
+			takeBack(leftover.copy.getKey());
+			save();
+			refresh();
+		}
+	}
+
+	/** @return how many copies that aren't used go away at the restart, besides those in {@link State#REMOVED} */
+	public int getLeaving() {
+		return entries.values().stream().mapToInt(each -> each.leaving).sum();
+	}
+
+	/** @return what the page of a plug-in says about it, as things are now */
+	public PluginFacts getFacts(PluginEntry entry) {
+		return new PluginFacts(this, entry);
+	}
+
+	/**
+	 * Counts the bytes of a plug-in on the disk. The listener hears when that is done.
+	 * @return the bytes of what is installed, or of what waits for the restart if it is new; -1 while they are counted
+	 */
+	public long getSizeOnDisk(PluginEntry entry) {
+		List<File> files = entry.getCopy() != null ? entry.getCopy().getFiles()
+				: Collections.singletonList(folder.toPath().resolve(PluginInstaller.ARRIVING).resolve(PluginInstaller.READY).resolve(entry.getId() + "-" + entry.getNewVersion()).toFile());
+		long all = 0;
+		for (File each : files) {
+			if (!sizes.containsKey(each)) {
+				sizes.put(each, null);
+				later(() -> {
+					long size = count(each);
+					ui.execute(() -> {
+						sizes.put(each, size);
+						listener.run();
+					});
+				});
+			}
+			all = all < 0 || sizes.get(each) == null ? -1 : all + sizes.get(each);
+		}
+		return all;
+	}
+
+	private static long count(File root) {
+		try (Stream<Path> all = Files.walk(root.toPath())) {
+			return all.map(Path::toFile).filter(File::isFile).mapToLong(File::length).sum();
+		} catch (IOException | UncheckedIOException e) {
+			Debug.println(PluginShelf.class, "Can't count " + root, e);
+			return 0;
+		}
+	}
+
+	/**
+	 * Gets a screenshot, from this computer or from the internet. Call it only when it is shown: nothing is loaded before. The listener hears
+	 * when there is something else to show.
+	 */
+	public Picture getPicture(PluginScreenshot wanted) {
+		String key = wanted.toString();
+		Picture now = shown.get(key);
+		if (now == null) {
+			now = new Picture(Picture.Kind.LOADING, null);
+			shown.put(key, now);
+			boolean canLoad = connection != Connection.OFFLINE && wanted.getPath() == null; // only the list knows the address
+			later(() -> {
+				Picture arrived = load(wanted, canLoad);
+				ui.execute(() -> {
+					shown.put(key, arrived);
+					listener.run();
+				});
+			});
+		}
+		// until the list is there, nobody knows whether it can be loaded
+		return now.kind == Picture.Kind.NEEDS_INTERNET && connection == Connection.CHECKING ? new Picture(Picture.Kind.LOADING, null) : now;
+	}
+
+	private Picture load(PluginScreenshot wanted, boolean canLoad) {
+		try {
+			BufferedImage image = canLoad ? pictures.get(wanted) : pictures.find(wanted);
+			return new Picture(image == null ? Picture.Kind.NEEDS_INTERNET : Picture.Kind.READY, image);
+		} catch (PluginInstallException e) {
+			Debug.println(getClass(), "Can't get the picture " + wanted, e);
+			return new Picture(e.getKind() == Kind.OFFLINE || e.getKind() == Kind.DOWNLOAD_STOPPED ? Picture.Kind.NEEDS_INTERNET : Picture.Kind.UNUSABLE, null);
+		}
+	}
+
+	private void later(Runnable work) {
+		if (!closed) {
+			pages.execute(work);
+		}
+	}
+
+	/** @return null if the list couldn't be read yet */
+	PluginList getList() {
+		return list;
+	}
+
+	/** @return null if what waits can't be read */
+	WaitingChanges getWaiting() {
+		return waiting;
+	}
+
+	Version getCore() {
+		return core;
+	}
+
+	boolean isPart(String id) {
+		return parts.contains(id);
+	}
+
+	/** @return the texts that UnBBayes came with; null if it has none for this one */
+	PluginPage getPageInside(String name) {
+		return inside.get(name);
+	}
+
+	URI getPageOf(PluginRelease release) {
+		return download.getPage(release);
 	}
 
 	/** For tests: a list that can't be used. */
@@ -1149,5 +1334,6 @@ public final class PluginShelf {
 		thinking.shutdown();
 		clock.shutdown(); // not at once: an interrupted thread would close the file with the locks
 		downloads.shutdown();
+		pages.shutdownNow();
 	}
 }

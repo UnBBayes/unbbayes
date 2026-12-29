@@ -65,12 +65,22 @@ public final class Shelf {
 
 	/** @param texts for each plug-in; null for simple ones */
 	Shelf(Folder folder, Blocked blocked, boolean offline, Map<String, PluginPage> texts, Executor ui, String... releases) throws IOException {
+		this(folder, blocked, offline, texts, new HashMap<String, JSONObject>(), ui, releases);
+	}
+
+	/** @param news what is new in each version, by name of the plug-in, for the list */
+	private Shelf(Folder folder, Blocked blocked, boolean offline, Map<String, PluginPage> texts, Map<String, JSONObject> news, Executor ui, String... releases)
+			throws IOException {
 		this.ui = ui;
 		this.folder = folder;
 		setAround(blocked, blocked == Blocked.ANOTHER_OPEN);
 		Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
 		JSONObject list = Folder.listText(releases);
 		list.getJSONObject("plugins").keySet().forEach(name -> pages.put(name, page(name)));
+		news.forEach((name, versions) -> list.getJSONObject("plugins").getJSONObject(name).getJSONArray("versions").forEach(each -> {
+			JSONObject version = (JSONObject) each;
+			version.put("whatsNew", versions.optJSONObject(version.getString("version")));
+		}));
 		if (texts != null) {
 			pages.putAll(texts);
 		}
@@ -98,7 +108,7 @@ public final class Shelf {
 		});
 		server.start();
 		String listAddress = offline ? "http://plugins.invalid/plugins.json" : address + "list";
-		shelf = new PluginShelf(folder.plugins, folder.others(), Folder.CORE, new PluginDownload(listAddress, address), pages, around, ui);
+		shelf = new PluginShelf(folder.plugins, folder.others(), Folder.CORE, new PluginDownload(listAddress, address), pages, new File(folder.plugins.getParentFile(), "plugin-pictures"), around, ui);
 	}
 
 	private static Executor daemon() {
@@ -116,6 +126,15 @@ public final class Shelf {
 	 *            language the name and the sentence. There is one for each plug-in; if it is a text more, that one is what it also needs
 	 */
 	public static Shelf drawn(File root, Map<String, String[]> texts, boolean offline, Blocked blocked) throws IOException {
+		return drawn(root, texts, new HashMap<String, JSONObject>(), offline, blocked);
+	}
+
+	/**
+	 * The same with pages.
+	 * @param more what else is in <code>page.json</code>, by name of the plug-in. What is new stands in <code>whatsNew</code>, by version
+	 */
+	public static Shelf drawn(File root, Map<String, String[]> texts, Map<String, JSONObject> more, boolean offline, Blocked blocked) throws IOException {
+		Map<String, JSONObject> news = new HashMap<String, JSONObject>();
 		Folder folder = new Folder(root);
 		Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
 		List<String> releases = new ArrayList<String>();
@@ -124,6 +143,11 @@ public final class Shelf {
 					.put("name", new JSONObject().put("en", text[2]).put("pt", text[4])).put("sentence", new JSONObject().put("en", text[3]).put("pt", text[5]));
 			if (text.length > 6) {
 				page.put("alsoNeeds", new JSONObject().put("beforeInstall", new JSONObject().put("en", text[6]).put("pt", text[7])));
+			}
+			JSONObject others = more.getOrDefault(name, new JSONObject());
+			others.keySet().stream().filter(key -> !key.equals("whatsNew")).forEach(key -> page.put(key, others.get(key)));
+			if (others.has("whatsNew")) {
+				news.put(name, others.getJSONObject("whatsNew"));
 			}
 			pages.put(name, PluginPage.read(page));
 			String needs = name.equals("unbbayes.datamining") ? ", unbbayes.learning 2.1.0" : "";
@@ -142,7 +166,22 @@ public final class Shelf {
 		Folder.unzip(folder.program, "unbbayes.metaphor-1.3.2", Folder.manifest("unbbayes.metaphor", "1.3.2", "4.0.0"));
 		Folder.unzip(folder.plugins, "River flow-1.0.2", Folder.manifest("River.flow", "1.0.2", "4.0.0"));
 		Folder.unzip(folder.plugins, "Soil moisture-1.4.0", Folder.manifest("Soil.moisture", "1.4.0", "5.0.0"));
-		return new Shelf(folder, blocked, offline, pages, java.awt.EventQueue::invokeLater, releases.toArray(new String[0]));
+		return new Shelf(folder, blocked, offline, pages, news, java.awt.EventQueue::invokeLater, releases.toArray(new String[0]));
+	}
+
+	/** Puts a picture on the server. @return what the list says about it */
+	public static JSONObject picture(java.awt.image.BufferedImage image) throws IOException {
+		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(image, "png", bytes);
+		String sha256 = Zips.sha256(bytes.toByteArray());
+		Folder.SERVED.put("/pictures/" + sha256 + ".png", bytes.toByteArray());
+		return new JSONObject().put("sha256", sha256).put("size", bytes.size()).put("width", image.getWidth()).put("height", image.getHeight());
+	}
+
+	/** Unzips a plug-in into the user's folder before the window opens. @param author null for one that names nobody */
+	public static void unzip(File root, String id, String version, String core, String author) throws IOException {
+		String manifest = Folder.manifest(id, version, core);
+		Folder.unzip(new Folder(root).plugins, id + "-" + version, author == null ? manifest : manifest.replace("<plugin id=", "<plugin vendor=\"" + author + "\" id="));
 	}
 
 	/**

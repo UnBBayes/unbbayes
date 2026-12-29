@@ -234,6 +234,20 @@ public final class PluginPage {
 		return all;
 	}
 
+	/** @return what is new in a version, from the texts inside UnBBayes; empty if there is nothing */
+	List<String> getWhatsNew(String version, Locale language) {
+		if (folder == null || version == null || !version.matches("[0-9.]+")) {
+			return Collections.emptyList();
+		}
+		try (InputStream in = PluginPage.class.getClassLoader().getResourceAsStream(folder + "whats-new/" + version + ".json")) {
+			return in == null ? Collections.<String>emptyList()
+					: paragraphs(new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8)), language);
+		} catch (IOException | JSONException e) {
+			Debug.println(PluginPage.class, "Can't read what is new in " + folder + version, e);
+			return Collections.emptyList();
+		}
+	}
+
 	/** @return the texts of one language, or the English ones; empty if there are none. Also for {@link PluginRelease#getWhatsNew} */
 	static List<String> paragraphs(JSONObject languages, Locale language) {
 		if (languages == null) {
