@@ -600,9 +600,17 @@ final class EvalGrader {
 	 * Portuguese "pesou mais" is in {@link #MOST}.
 	 */
 	private static final Pattern MORE = Pattern.compile(
-			"(?<!not )(?<!n't )(?<!n\u2019t )\\b(matter(s|ed)?|count(s|ed)?|weigh(s|ed)?)\\s+((much|far|a lot|even|clearly|significantly)\\s+)?more\\b"
+			"\\b(matter(s|ed)?|count(s|ed)?|weigh(s|ed)?)\\s+((much|far|a lot|even|clearly|significantly)\\s+)?more\\b"
 					+ "|\\bmore\\s+(influence|influential|important|impact|weight)\\b"
 					+ "|\\b(bigger|larger|greater|stronger)\\s+(mover|effect|influence|impact|factor|driver|role|weight)\\b",
+			Pattern.CASE_INSENSITIVE);
+
+	/** A "not" before such words, in the same clause: "didn't have more influence", "isn't the bigger factor". */
+	private static final Pattern NOT_MORE = Pattern.compile("(\\bnot|\\bnever|n['\u2019]t)\\b[^,:]{0,24}$", Pattern.CASE_INSENSITIVE);
+
+	/** What follows a finding that mattered less: "mattered less", "had a much smaller effect"; not past a "more" or a new clause. */
+	private static final Pattern LESS = Pattern.compile(
+			"^((?!\\b(more|bigger|larger|greater|stronger|and|but|while|whereas)\\b)[^,:]){0,50}\\b(less|lesser|smaller|weaker)\\b",
 			Pattern.CASE_INSENSITIVE);
 
 	/** Where a sentence ends: also when it is in bold, {@code **It raised it most.** Without it} (#4386). */
@@ -616,11 +624,41 @@ final class EvalGrader {
 	static String biggestNamed(String text, JSONObject names) {
 		for (String sentence : SENTENCE_END.split(text == null ? "" : text)) {
 			String named = nearest(MOST.matcher(sentence), sentence, names);
-			if (named == null && names.length() == 2 && !sentence.contains("?")) {
-				named = nearest(MORE.matcher(sentence), sentence, names);
+			if (named == null && names.length() == 2) {
+				named = moreNamed(sentence, names);
 			}
 			if (named != null) {
 				return named;
+			}
+		}
+		return null;
+	}
+
+	/** The one of two findings that the sentence says mattered more, clause by clause; null if it says that of none. */
+	private static String moreNamed(String sentence, JSONObject names) {
+		if (sentence.contains("?") || sentence.toLowerCase(Locale.ROOT).contains("neither")) {
+			return null;
+		}
+		for (String clause : sentence.split(";")) {
+			Matcher cue = MORE.matcher(clause);
+			String best = null;
+			int bestDistance = Integer.MAX_VALUE;
+			while (cue.find()) {
+				if (NOT_MORE.matcher(clause.substring(0, cue.start())).find()) {
+					continue;
+				}
+				for (String node : names.keySet()) {
+					for (int at : mentions(clause, node, names.getJSONArray(node))) {
+						int distance = Math.abs(at - cue.start());
+						if (distance < bestDistance && !negated(clause, at) && !LESS.matcher(clause.substring(at)).find()) {
+							bestDistance = distance;
+							best = node;
+						}
+					}
+				}
+			}
+			if (best != null) {
+				return best;
 			}
 		}
 		return null;

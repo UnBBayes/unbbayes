@@ -357,8 +357,18 @@ public class EvalHarnessTest {
 				"Which mattered more, CVP or BP? The CVP had the stronger effect." }) {
 			assertEquals(answer, "CVP", EvalGrader.biggestNamed(answer, two));
 		}
-		assertEquals("BP", EvalGrader.biggestNamed("The blood pressure mattered more than the CVP.", two));
-		for (String answer : new String[] { "The CVP mattered less.", "The CVP didn't matter more.", "With a high CVP it is more likely.",
+		assertEquals("CVP", EvalGrader.biggestNamed("The CVP had a bigger effect; the blood pressure mattered less.", two));
+		for (String answer : new String[] { "The blood pressure mattered more than the CVP.",
+				"The blood pressure had a bigger effect; the CVP mattered less.",
+				"The blood pressure had a bigger effect, while the CVP mattered less.",
+				"The CVP mattered less, and the blood pressure had more influence." }) {
+			assertEquals(answer, "BP", EvalGrader.biggestNamed(answer, two));
+		}
+		for (String answer : new String[] { "The CVP mattered less.", "The CVP didn't matter more.",
+				"The CVP mattered less than the blood pressure, which mattered more.",
+				"The CVP mattered less than the blood pressure, which had the bigger effect.",
+				"The CVP didn't have more influence than the blood pressure.", "The CVP isn't the bigger factor.",
+				"Neither the CVP nor the blood pressure mattered more.", "With a high CVP it is more likely.",
 				"Which mattered more, CVP or BP?" }) {
 			assertNull(answer, EvalGrader.biggestNamed(answer, two));
 		}
