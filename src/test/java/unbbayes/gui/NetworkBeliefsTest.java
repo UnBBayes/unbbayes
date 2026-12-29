@@ -42,6 +42,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.controller.MainController;
 import unbbayes.controller.Observation;
+import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.NodeStyle;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.NetIO;
@@ -561,6 +562,54 @@ public class NetworkBeliefsTest {
 		await(() -> window.isCompiled() && !window.isCompiling());
 		assertTrue("undone from Model, it shows Beliefs", beliefs().isOpen());
 		assertTrue(observed().isEmpty());
+	}
+
+	private String zoomInTheStatusLine() {
+		return statusLine(window.getNetWindowCompilation()).getValue();
+	}
+
+	private static StatusLine statusLine(Container in) {
+		for (Component each : in.getComponents()) {
+			StatusLine found = each instanceof StatusLine ? (StatusLine) each : each instanceof Container ? statusLine((Container) each) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void theStatusLineGivesTheZoomOfTheCards() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().getCanvas().setZoom(0.5);
+			assertEquals(CanvasZoom.format(0.5), zoomInTheStatusLine());
+			window.getGraphPane().setZoom(2);
+			assertEquals("that of Model doesn't show", CanvasZoom.format(0.5), zoomInTheStatusLine());
+			window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() { });
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("without cards", CanvasZoom.format(2), zoomInTheStatusLine()));
+	}
+
+	@Test
+	public void theZoomCommandsChangeTheCanvasThatShows() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			double model = window.getGraphPane().getZoom();
+			beliefs().getCanvas().setZoom(0.5);
+			ZoomMenuItems.perform(ZoomMenuItems.Command.ZOOM_IN, ZoomMenuItems.canvasOf(window));
+			assertTrue(beliefs().getCanvas().getZoom() > 0.5);
+			assertEquals(model, window.getGraphPane().getZoom(), 0);
+			window.changeToPNEditionPane();
+			double cards = beliefs().getCanvas().getZoom();
+			window.getGraphPane().setZoom(0.5);
+			ZoomMenuItems.perform(ZoomMenuItems.Command.ACTUAL_SIZE, ZoomMenuItems.canvasOf(window));
+			assertEquals(1, window.getGraphPane().getZoom(), 0);
+			assertEquals(cards, beliefs().getCanvas().getZoom(), 0);
+		});
 	}
 
 	// ---- pictures

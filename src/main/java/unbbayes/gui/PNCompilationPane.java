@@ -385,6 +385,9 @@ public class PNCompilationPane extends JPanel {
     		topPanel.revalidate();
     		topPanel.repaint();
     	}
+    	if (statusLine != null) {
+    		statusLine.showZoomOf(cards ? beliefs.getCanvas() : netWindow.getGraphPane());
+    	}
     	if (cards) {
     		showCanvas(beliefs);
     	}

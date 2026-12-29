@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.beans.PropertyChangeListener;
 import java.text.MessageFormat;
 import java.util.Collection;
 import java.util.ResourceBundle;
@@ -28,6 +29,9 @@ final class NetworkStatusLine extends StatusLine {
 
 	private final ResourceBundle words;
 	private final GraphPane canvas;
+	/** The canvas that shows, whose zoom the line gives. */
+	private UCanvas zoomed;
+	private final transient PropertyChangeListener zoomListener = e -> showZoom();
 	private final Timer look = new Timer(LOOK_EVERY_MS, e -> refresh());
 	/** Whether there is no message, so that the line gives the size of the network. */
 	private boolean ready = true;
@@ -38,8 +42,7 @@ final class NetworkStatusLine extends StatusLine {
 		super(words);
 		this.canvas = canvas;
 		this.words = words;
-		canvas.addPropertyChangeListener(UCanvas.ZOOM_PROPERTY, e -> showZoom());
-		showZoom();
+		showZoomOf(canvas);
 		refresh();
 	}
 
@@ -72,8 +75,18 @@ final class NetworkStatusLine extends StatusLine {
 		return offering;
 	}
 
+	/** @param shown the canvas that shows now, such as the cards of <i>Beliefs</i>: the line gives its zoom */
+	void showZoomOf(UCanvas shown) {
+		if (zoomed != null) {
+			zoomed.removePropertyChangeListener(UCanvas.ZOOM_PROPERTY, zoomListener);
+		}
+		zoomed = shown;
+		zoomed.addPropertyChangeListener(UCanvas.ZOOM_PROPERTY, zoomListener);
+		showZoom();
+	}
+
 	private void showZoom() {
-		setValue(CanvasZoom.format(canvas.getZoom()));
+		setValue(CanvasZoom.format(zoomed.getZoom()));
 	}
 
 	/**

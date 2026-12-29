@@ -48,6 +48,7 @@ import javax.swing.JViewport;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.draw.UCanvas;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
@@ -550,6 +551,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** @return the cards of <i>Beliefs</i> in Core 5.0 (#2989); null if this window has none */
 	NetworkBeliefs getBeliefs() {
 		return pnCompilationPane == null ? null : pnCompilationPane.getBeliefs();
+	}
+
+	/** @return the canvas that shows now: the cards of <i>Beliefs</i>, or the network's own */
+	UCanvas getShownCanvas() {
+		return getBeliefs() != null && getBeliefs().isOpen() ? getBeliefs().getCanvas() : graphPane;
 	}
 
 	/**
