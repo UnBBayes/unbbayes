@@ -34,8 +34,7 @@ Before you start, [install and run UnBBayes](../get-started/install.md).
 
 From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
 `unbbayes.prs.mln-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
-UnBBayes from its folder (`cd` into it, then `./unbbayes.sh`, or `unbbayes.bat` on Windows; see
-[Known issues](#known-issues)). The **Tools** menu now has **MLN**.
+UnBBayes. The **Tools** menu now has **MLN**.
 
 ## The example
 

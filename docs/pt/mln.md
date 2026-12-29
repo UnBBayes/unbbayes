@@ -37,8 +37,7 @@ UnBBayes.
 
 Na [página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases), baixe
 `unbbayes.prs.mln-<versão>-dist.zip` e descompacte-o na pasta `plugins/` da sua pasta do UnBBayes. Abra o
-UnBBayes a partir da pasta dele (entre nela com `cd` e execute o UnBBayes; veja
-[Problemas conhecidos](#problemas-conhecidos)). O menu **Ferramentas** (*Tools*) passa a ter **MLN**.
+UnBBayes. O menu **Ferramentas** (*Tools*) passa a ter **MLN**.
 
 ## O exemplo
 
