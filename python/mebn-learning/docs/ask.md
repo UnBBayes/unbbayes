@@ -72,8 +72,8 @@ It never leaves a row out, so there `--row 0` is the first row of your file.
 The answer to the question with `--key` above. `import` gives the same one with every `key` as `null`.
 
 - `key` is the row's own key, column by column, and `null` when the data folder doesn't have it. `entity` is the row's name in UnBBayes, and `row` its number.
-- **A group of numbers** is named in words, such as `711 to 1,076`. When the node has numbers, `limits` has the exact limits of each of its `states`, more than `over` and not more than
-  `up_to`: `{"over": 711.0, "up_to": 1076.0}`. An open side is `null`, and so is the entry of `missing`. A known value has its own `limits`.
+- **A group of numbers** is named in words, such as `711 to 1,076`. When the node has numbers, `limits` has the limits of each of its `states`, more than `over` and not more than
+  `up_to`: `{"over": 711.0, "up_to": 1076.0}`. An open side is `null`, and so is the entry of `missing`. A known value has its own `limits`. They are rounded as in the report, and a new number is compared with these.
 - **The words and the number of a state.** `state` is what the tables call it, and `state_number` its place among the states of its column, from 0. Two states can have the same
   words, for example a value called *other* beside the state for rare values, so `--known` takes the number.
 - **The cell itself.** A number is only known by its group, and a rare value only as *other*. For such a column, `cell` has what your table says (`null`: it's empty). Only `check-data` and

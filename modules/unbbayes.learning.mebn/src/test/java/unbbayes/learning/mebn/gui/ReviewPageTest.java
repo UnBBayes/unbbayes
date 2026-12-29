@@ -1042,6 +1042,19 @@ public class ReviewPageTest {
 		return names;
 	}
 
+	/** The page names a group as the report does. A run of an older program has the exact cuts only (#4392). */
+	@Test
+	public void groupsHaveTheRoundedLimits() throws Exception {
+		File dir = copy("factory");
+		JSONObject groups = json(dir, "check/data/groups.json");
+		groups.getJSONObject("Reading.Load").put("cuts", new JSONArray("[50.71234, 65.98765]"));
+		write(dir, "check/data/groups.json", groups);
+		assertEquals(Arrays.asList(50.71234, 65.98765), new ReviewModel(new RunFolder(dir)).states("Reading.Load").limits);
+		groups.getJSONObject("Reading.Load").put("limits", new JSONArray("[50.7124, 65.9877]"));
+		write(dir, "check/data/groups.json", groups);
+		assertEquals(Arrays.asList(50.7124, 65.9877), new ReviewModel(new RunFolder(dir)).states("Reading.Load").limits);
+	}
+
 	// ---- help
 
 	/** The place of <i>no row</i> among the values of a parent, after its states. */

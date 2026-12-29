@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -15,7 +18,9 @@ import javax.swing.AbstractButton;
 import javax.swing.Action;
 import javax.swing.ButtonGroup;
 import javax.swing.Icon;
+import javax.swing.JComponent;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -37,6 +42,7 @@ final class ModelTools extends WordToolBar {
 	private final ButtonGroup group = new ButtonGroup();
 	private final Map<GraphAction, WordTool> tools = new EnumMap<GraphAction, WordTool>(GraphAction.class);
 	private final WordTool select;
+	private final WordTool delete;
 
 	/** The tool that the user has chosen; the canvas puts it down whenever it draws the network again. */
 	private GraphAction chosen = GraphAction.NONE;
@@ -61,7 +67,7 @@ final class ModelTools extends WordToolBar {
 		plugInNodes(today, words);
 		mode(GraphAction.CREATE_EDGE, icons.getEdgeIcon(), words.getString("toolArc"), today.getBtnAddEdge());
 		addSpace();
-		WordTool delete = addTool(WordTool.action(icons.getEditDelete(), words.getString("deleteItem")));
+		delete = addTool(WordTool.action(icons.getEditDelete(), words.getString("deleteItem")));
 		delete.setName("toolDelete");
 		delete.setLosesWordFirst(true);
 		delete.addActionListener(e -> {
@@ -113,6 +119,38 @@ final class ModelTools extends WordToolBar {
 			return true;
 		}
 		return super.processKeyBinding(stroke, e, condition, pressed);
+	}
+
+	/**
+	 * Shows what a plug-in added to today's tool bar, such as OOBN's button for the type of a node: itself, before the space. It
+	 * gets a panel of its own, because OOBN opens a menu as far from the button as the button is from the start of its parent.
+	 */
+	void addPlugInPart(Component part) {
+		if (part instanceof AbstractButton && ((AbstractButton) part).getClientProperty("JButton.buttonType") == null) {
+			((AbstractButton) part).putClientProperty("JButton.buttonType", "toolBarButton"); // the look it had there
+		}
+		if (part instanceof JComponent && part.getAccessibleContext() != null && part.getAccessibleContext().getAccessibleName() == null) {
+			part.getAccessibleContext().setAccessibleName(((JComponent) part).getToolTipText()); // an icon alone says nothing
+		}
+		JPanel place = new JPanel(new BorderLayout());
+		place.setOpaque(false);
+		place.add(part);
+		add(place, getComponentZOrder(delete) - 1);
+		revalidate();
+		repaint();
+	}
+
+	/** @return false if this isn't something that a plug-in added */
+	boolean removePlugInPart(Component part) {
+		Container place = part.getParent();
+		if (place == null || place.getParent() != this) {
+			return false;
+		}
+		place.remove(part);
+		remove(place);
+		revalidate();
+		repaint();
+		return true;
 	}
 
 	private WordTool mode(GraphAction action, Icon shape, String word, AbstractButton today) {

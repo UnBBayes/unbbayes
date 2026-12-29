@@ -16,12 +16,18 @@ const ALL = 200;
 /** How many rows a list shows at first, and how many more each time. */
 const STEP = 50;
 
-const TABS = ['networks', 'shared', 'gallery'] as const;
+// the gallery is second, so that it is on the first line on a phone (#4042)
+const TABS = ['networks', 'gallery', 'shared'] as const;
 type Tab = (typeof TABS)[number];
 
 /** The tab that the address names, `#home-networks` and so on; links to the page use it. */
 function namedTab(): Tab | null {
   return TABS.find((tab) => location.hash === `#home-${tab}`) ?? null;
+}
+
+/** So that loading the page again keeps the tab, and that it opens when the tabs come. */
+export function rememberTab(tab: Tab) {
+  history.replaceState(history.state, '', `#home-${tab}`);
 }
 
 /** For comparing what is typed with a name: neither capitals nor accents count. */
@@ -30,9 +36,11 @@ const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').to
 export interface AccountNetworksProps {
   messages: Messages;
   fetcher: typeof fetch;
-  /** The examples, for the last tab. */
+  /** The examples, for their tab, and how many there are. */
   gallery: ReactNode;
-  /** Opens the gallery's dialog. */
+  models: number;
+  /** Goes up each time the person asks for the gallery (#4042). It may have happened before the tabs were there. */
+  browsed: number;
   onBrowse: () => void;
 }
 
@@ -41,7 +49,7 @@ type Lists = { mine: ListedNetwork[]; shared: ListedNetwork[]; recent: RecentNet
 /** What the person is asked, or the dialog that is open, for one network. */
 type Open = { kind: 'delete'; id: string; name: string; shared: boolean } | { kind: 'claim' | 'share'; id: string; name: string } | { kind: 'clear' };
 
-export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: AccountNetworksProps) {
+export function AccountNetworks({ messages, fetcher, gallery, models, browsed, onBrowse }: AccountNetworksProps) {
   const { account, claimable, claimed, keptTimes, notify, openSignIn, refresh, refused } = useAccount();
   const words = messages.account;
   const accountId = account?.signedIn ? account.id : undefined;
@@ -132,6 +140,22 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
     }
   }, [lists, failed]);
 
+  const wasThere = useRef(false);
+  useEffect(() => {
+    const late = !wasThere.current; // the tabs come only now
+    wasThere.current = true;
+    if (browsed === 0) {
+      return;
+    }
+    if (late && document.activeElement !== document.body) {
+      arriving.current = false; // the person has gone on to something else
+      return;
+    }
+    setChosen('gallery');
+    frame.current?.scrollIntoView?.();
+    document.getElementById('home-tab-gallery')?.focus({ preventScroll: true });
+  }, [browsed]);
+
   const live = lists?.mine.filter((n) => !n.deletedAt) ?? [];
   const deleted = lists?.mine.filter((n) => n.deletedAt) ?? [];
   const known = new Set([...(lists?.mine ?? []), ...(lists?.shared ?? [])].map((n) => n.id));
@@ -148,11 +172,11 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
   const tabs = TABS.filter((t) => t !== 'shared' || signedIn);
   const label = (t: Tab) =>
     t === 'gallery'
-      ? words.galleryTab
+      ? `${words.galleryTab} (${models})`
       : `${t === 'shared' ? words.sharedWithMe : signedIn ? words.myNetworks : words.guestNetworksHeading}${lists ? ` (${t === 'shared' ? lists.shared.length : count})` : ''}`;
   const choose = (t: Tab) => {
     setChosen(t);
-    history.replaceState(history.state, '', `#home-${t}`); // so that loading the page again keeps the tab
+    rememberTab(t);
   };
   const onTabKey = (event: KeyboardEvent) => {
     const at = tabs.indexOf(tab);

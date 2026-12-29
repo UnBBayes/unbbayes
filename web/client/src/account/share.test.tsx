@@ -139,14 +139,20 @@ describe('the owner\'s Share dialog (#1349)', () => {
     expect(role).toBe('editor');
     expect(Math.round((Date.parse(expiresAt) - Date.now()) / 86_400_000)).toBe(7);
     fireEvent.click(copy);
-    expect(await screen.findByText('Link copied. Anyone with it can edit the network.')).toBeTruthy();
+    // in the window, below the button, until the next action there (#4039)
+    expect((await inside.findByText('Link copied. Anyone with it can edit the network.')).closest('.share-once [role=status]')).toBeTruthy();
+    expect(document.querySelector('.ub-toasts')!.textContent).toBe('');
     expect(copied).toHaveBeenCalledWith(field.value);
     expect(inside.queryByText(/Lost a link/)).toBeNull(); // the only link is the one shown
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('tok-1_');
     copied.mockRejectedValue(new Error('denied'));
     fireEvent.click(copy);
-    expect(await screen.findByText("The browser didn't allow copying. Select the link and copy it yourself.")).toBeTruthy();
+    expect(inside.queryByText(/^Link copied/)).toBeNull(); // gone at once, so that the same answer is read again
+    expect((await inside.findByText("The browser didn't allow copying. Select the link and copy it yourself.")).closest('.share-once [role=alert]')).toBeTruthy();
+    expect(inside.queryByText(/^Link copied/)).toBeNull();
     expect(field.selectionEnd).toBe(field.value.length);
+    fireEvent.click(inside.getByRole('switch'));
+    expect(inside.queryByText(/allow copying/)).toBeNull();
   });
 
   it('asks for the day before it makes a link that ends on one', async () => {

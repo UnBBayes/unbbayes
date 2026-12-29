@@ -1,8 +1,11 @@
 package unbbayes.prs.bn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.util.Collection;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -78,17 +81,69 @@ public class IncrementalJunctionTreeEditTest {
 	public void aNewChildIsRight() throws Exception {
 		compileEditAndCompare(new Edit() {
 			public void apply(ProbabilisticNetwork net) throws Exception {
-				ProbabilisticNode node = node("New");
-				net.addNode(node);
-				net.addEdge(new Edge(net.getNode("D"), node));
-				// P(New = yes) is 0.9 if D = yes, 0.2 if D = no
-				PotentialTable table = node.getProbabilityFunction();
-				float[] values = { 0.9f, 0.1f, 0.2f, 0.8f };
-				for (int i = 0; i < table.tableSize(); i++) {
-					table.setValue(i, values[i]);
-				}
+				addChildOfD(net);
 			}
 		});
+	}
+
+	private static void addChildOfD(ProbabilisticNetwork net) throws Exception {
+		ProbabilisticNode node = node("New");
+		net.addNode(node);
+		net.addEdge(new Edge(net.getNode("D"), node));
+		// P(New = yes) is 0.9 if D = yes, 0.2 if D = no
+		PotentialTable table = node.getProbabilityFunction();
+		float[] values = { 0.9f, 0.1f, 0.2f, 0.8f };
+		for (int i = 0; i < table.tableSize(); i++) {
+			table.setValue(i, values[i]);
+		}
+	}
+
+	/**
+	 * The same without the protection of #578, as the Markov Engine sets it. The clique that the dynamic compilation makes for a
+	 * new node has no place for the node's parents, so the whole network is compiled (issue #37).
+	 */
+	@Test
+	public void aNewChildIsRightWithoutTheProtection() throws Exception {
+		ProbabilisticNetwork net = asia();
+		PartsJunctionTree algorithm = new PartsJunctionTree();
+		compile(algorithm, net);
+		addChildOfD(net);
+		compile(algorithm, net);
+		assertSameAsFullCompile(net);
+		assertEquals("parts compiled", 0, algorithm.parts + algorithm.refused);
+	}
+
+	/**
+	 * A part of the network whose nodes have parents outside of it isn't compiled alone, because its tables would lose those
+	 * parents (issue #37). Each arc that can be added to asia is tried, without the protection of #578.
+	 */
+	@Test
+	public void aPartWithParentsOutsideIsNotCompiledAlone() throws Exception {
+		int refused = 0;
+		int size = asia().getNodeCount();
+		for (int from = 0; from < size; from++) {
+			for (int to = 0; to < size; to++) {
+				ProbabilisticNetwork net = asia();
+				Node parent = net.getNodeAt(from);
+				Node child = net.getNodeAt(to);
+				if (from == to || net.hasEdge(parent, child) >= 0) {
+					continue;
+				}
+				PartsJunctionTree algorithm = new PartsJunctionTree();
+				compile(algorithm, net);
+				net.addEdge(new Edge(parent, child));
+				if (net.hasCycle()) {
+					continue;
+				}
+				fill(((ProbabilisticNode) child).getProbabilityFunction(), 0.5f);
+				compile(algorithm, net);
+				if (algorithm.refused > 0) {
+					refused++;
+					assertSameAsFullCompile(net);
+				}
+			}
+		}
+		assertTrue("no arc made such a part, so this test shows nothing", refused > 0);
 	}
 
 	/** A new node without parents still reuses the previous junction tree, and its probabilities are right. */
@@ -132,6 +187,50 @@ public class IncrementalJunctionTreeEditTest {
 			}
 		}
 		return algorithm;
+	}
+
+	/** Compiles incrementally whatever changed, stops on any error, and counts the parts it compiled or refused to compile. */
+	private static class PartsJunctionTree extends IncrementalJunctionTreeAlgorithm {
+		int parts;
+		int refused;
+
+		PartsJunctionTree() {
+			setToHaltOnDynamicJunctionTreeFailure(true);
+			setDynamicJunctionTreeNetSizeThreshold(2);
+			setToCompileNormallyWhenTablesChange(false);
+		}
+
+		@Override
+		protected Map<IJunctionTree, Collection<Clique>> getCompiledPrimeDecompositionSubnets(Collection<Clique> clusters,
+				IJunctionTree decompositionTree, Map<Clique, Clique> cliqueToCluster) throws InvalidParentException {
+			Map<IJunctionTree, Collection<Clique>> compiled =
+					super.getCompiledPrimeDecompositionSubnets(clusters, decompositionTree, cliqueToCluster);
+			if (compiled == null) {
+				refused++;
+			} else {
+				parts += compiled.size();
+			}
+			return compiled;
+		}
+	}
+
+	/** Compares every probability of the compiled network with a full compile of a copy of it. */
+	private static void assertSameAsFullCompile(ProbabilisticNetwork net) throws Exception {
+		float[][] found = new float[net.getNodeCount()][];
+		for (int i = 0; i < found.length; i++) {
+			ProbabilisticNode node = (ProbabilisticNode) net.getNodeAt(i);
+			found[i] = new float[node.getStatesSize()];
+			for (int state = 0; state < found[i].length; state++) {
+				found[i][state] = node.getMarginalAt(state);
+			}
+		}
+		new JunctionTreeAlgorithm(net).run();
+		for (int i = 0; i < found.length; i++) {
+			ProbabilisticNode node = (ProbabilisticNode) net.getNodeAt(i);
+			for (int state = 0; state < found[i].length; state++) {
+				assertEquals(node.getName() + " = " + node.getStateAt(state), node.getMarginalAt(state), found[i][state], TOLERANCE);
+			}
+		}
 	}
 
 	/** What the editor's compile does: reset the evidence, set the network, run. */

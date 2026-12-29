@@ -137,6 +137,29 @@
   color: var(--ub-muted);
 }
 
+.home-more {
+  margin: 0.75rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--ub-muted);
+}
+
+/* looks like a link, high enough for a finger */
+.home-link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ub-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.home-link:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .home-warnings {
   margin-top: 1rem;
   padding: 12px 16px;

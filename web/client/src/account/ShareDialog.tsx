@@ -63,6 +63,8 @@ export function ShareDialog({ messages, networkId, name, account, onlyOwnerEdits
   const onlyWatch = wanted ?? onlyOwnerEdits;
   /** What the switch did, or why not, until the next action. `spoken` is only for a screen reader: the text above it says the same. */
   const [switched, setSwitched] = useState<{ text: string; problem?: boolean; spoken?: boolean } | null>(null);
+  /** Whether the new link could be copied, until the next action (#4039). */
+  const [copied, setCopied] = useState<{ text: string; problem?: boolean } | null>(null);
   /** Who may only view since this dialog changed it: an edit link that still works would let them edit again. */
   const [lowered, setLowered] = useState<ReadonlySet<string>>(new Set());
   const { frame, onKeyDown } = useDialogKeys('.share-new', () => !busy && onClose());
@@ -106,6 +108,7 @@ export function ShareDialog({ messages, networkId, name, account, onlyOwnerEdits
     setBusy(true);
     setProblem(null);
     setSwitched(null);
+    setCopied(null);
     try {
       await run();
       return true;
@@ -237,7 +240,7 @@ export function ShareDialog({ messages, networkId, name, account, onlyOwnerEdits
               {words.links}
             </h3>
             <NewLink messages={messages} busy={busy || links === null} onMake={(role, end) => void make(role, end)} />
-            {made && <Once key={made.id} link={made} networkId={networkId} later={onlyWatch} messages={messages} />}
+            {made && <Once key={made.id} link={made} networkId={networkId} later={onlyWatch} messages={messages} copied={copied} onCopied={setCopied} />}
             {working.length > 0 && (
               <ul className="share-rows">
                 {[...working].reverse().map((link) => (
@@ -341,18 +344,29 @@ function today(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+interface OnceProps {
+  link: NewShareLink;
+  networkId: string;
+  /** Nobody but the owner may edit now. */
+  later: boolean;
+  messages: Messages;
+  /** What came of copying it. */
+  copied: { text: string; problem?: boolean } | null;
+  onCopied: (copied: { text: string; problem?: boolean } | null) => void;
+}
+
 /** The new link, which is only here: the server keeps a fingerprint of it, and no list has it. */
-function Once({ link, networkId, later, messages }: { link: NewShareLink; networkId: string; /** Nobody but the owner may edit now. */ later: boolean; messages: Messages }) {
+function Once({ link, networkId, later, messages, copied, onCopied }: OnceProps) {
   const words = messages.account;
-  const { notify } = useAccount();
   const field = useRef<HTMLInputElement>(null);
   const said = useId();
   const copy = async () => {
+    onCopied(null); // so that the same answer is read again
     if (await copyText(field.current!.value)) {
-      notify({ text: later && link.role === 'editor' ? words.linkCopiedForLater : words.linkCopied(link.role === 'editor') });
+      onCopied({ text: later && link.role === 'editor' ? words.linkCopiedForLater : words.linkCopied(link.role === 'editor') });
     } else {
       field.current!.select();
-      notify({ text: words.copyRefused, problem: true });
+      onCopied({ text: words.copyRefused, problem: true });
     }
   };
   return (
@@ -365,6 +379,9 @@ function Once({ link, networkId, later, messages }: { link: NewShareLink; networ
           {words.copy}
         </button>
       </div>
+      {/* there before their text, so that a screen reader reads the text when it comes */}
+      <div role="status">{copied && !copied.problem && <p>{copied.text}</p>}</div>
+      <div role="alert">{copied?.problem && <p className="sign-in-problem">{copied.text}</p>}</div>
     </div>
   );
 }
