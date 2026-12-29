@@ -260,6 +260,11 @@ public class MFragInstance {
 				ovSearchArray); 
 	}
 	
+	/** @return the combinations of entities that meet the conditions, each with the entity of every variable (#4192) */
+	List<java.util.Map<OrdinaryVariable, String>> getCombinations() {
+		return entityTree.getPaths();
+	}
+	
 	public List<String[]> recoverAllCombinationsEntitiesPossibles(){
 		
 		return entityTree.recoverCombinationsEntitiesPossibles(); 

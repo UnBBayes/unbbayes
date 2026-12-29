@@ -701,6 +701,9 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				}
 			}
 		}
+		for (LinkCases.Case each : done) {
+			each.combinations = Combinations.of(node, each.instance);
+		}
 		done = LinkCases.reduced(done);
 		if (done.size() == 1 && done.get(0).links.isEmpty()) {
 			node.setMFragInstance(done.get(0).instance);

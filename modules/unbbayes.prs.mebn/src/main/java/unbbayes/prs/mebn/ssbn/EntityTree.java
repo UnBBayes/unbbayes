@@ -481,6 +481,19 @@ public class EntityTree{
 		
 	}
 	
+	/** @return the entities of each path: a combination that meets the conditions evaluated so far (#4192) */
+	List<java.util.Map<OrdinaryVariable, String>> getPaths() {
+		List<java.util.Map<OrdinaryVariable, String>> paths = new ArrayList<java.util.Map<OrdinaryVariable, String>>();
+		for (EntityNode last : getNodesOfLastLevel()) {
+			java.util.Map<OrdinaryVariable, String> path = new java.util.HashMap<OrdinaryVariable, String>();
+			for (EntityNode node = last; node != null && node != root; node = node.getParent()) {
+				path.put(node.getOv(), node.getEntityName());
+			}
+			paths.add(path);
+		}
+		return paths;
+	}
+	
 	/**
 	 * Return all ov instances 
 	 */

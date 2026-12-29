@@ -24,7 +24,7 @@ public final class NumberTexts {
 	private NumberTexts() {
 	}
 
-	private static String word(String key, Object... values) {
+	static String word(String key, Object... values) {
 		return MessageFormat.format(ResourceController.RS_GUI.getString(key), values);
 	}
 

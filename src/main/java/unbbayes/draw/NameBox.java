@@ -13,7 +13,7 @@ final class NameBox {
 	static final int LARGEST_WIDTH = 190;
 
 	/** Above and below the lines together, inside the box. */
-	private static final int ROOM = 8;
+	static final int ROOM = 8;
 
 	/** The part of a diamond's width that is free at the height of its lines, when it is {@link #DIAMOND_HEIGHT} times as high. */
 	private static final double DIAMOND_WIDTH = 0.6;
