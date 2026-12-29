@@ -487,6 +487,31 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @see unbbayes.prs.bn.IProbabilityFunction#purgeVariable(unbbayes.prs.INode, boolean)
 	 */
 	public abstract void purgeVariable(INode variable, boolean normalize); 
+
+	/**
+	 * Like {@link #purgeVariable(INode, boolean)} without normalizing, and takes the variable out of the copy that
+	 * {@link #copyData()} made too, by the same operation. The next propagation starts from that copy. If it kept the
+	 * variable, the smaller table would take the first cells of the old one: those of the variable's first state (#4464).
+	 * The copy has no findings in it, so none stays for good.
+	 * @param variable the variable to remove. A table without it stays as it is.
+	 */
+	void purgeVariableAndCopy(INode variable) {
+		PotentialTable copy = null;
+		// a table that was never copied, or whose copy belongs to other variables, has nothing to keep in step
+		if (dataPT.size > 0 && dataCopy.size == dataPT.size) {
+			copy = newInstance();
+			copy.setSumOperation(getSumOperation());
+			copy.variableList.addAll(variableList);
+			copy.dataPT.data = java.util.Arrays.copyOf(dataCopy.data, dataCopy.size);
+			copy.dataPT.size = dataCopy.size;
+			copy.notifyModification();
+		}
+		purgeVariable(variable, false);
+		if (copy != null) {
+			copy.purgeVariable(variable, false);
+			dataCopy = copy.dataPT;
+		}
+	}
 	
 	/*
 	 * (non-Javadoc)
