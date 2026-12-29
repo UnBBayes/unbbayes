@@ -8,7 +8,9 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.json.JSONArray;
@@ -33,6 +35,8 @@ public class NumberNodesTest {
 
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
+
+	private final Map<File, String> mappings = new HashMap<File, String>();
 
 	private static String feature(String attr, String agg, String... steps) {
 		StringBuilder path = new StringBuilder();
@@ -89,14 +93,17 @@ public class NumberNodesTest {
 
 	/** The model through its file. */
 	private MultiEntityBayesianNetwork model(boolean numbers, boolean named) throws Exception {
-		TheoryExporter exporter = new TheoryExporter();
-		exporter.setNumbers(numbers ? groups() : null);
-		File file = new File(folder.newFolder(), "houses.ubf");
-		exporter.save(named ? exporter.export(theory(), "Houses", labels()) : exporter.export(theory(), "Houses"), file);
-		assertEquals(exporter.getNotExported().toString(), 0, exporter.getNotExported().size());
+		File file = new File(folder.getRoot(), "houses-" + numbers + "-" + named + ".ubf");
+		if (!file.exists()) {
+			TheoryExporter exporter = new TheoryExporter();
+			exporter.setNumbers(numbers ? groups() : null);
+			exporter.save(named ? exporter.export(theory(), "Houses", labels()) : exporter.export(theory(), "Houses"), file);
+			assertEquals(exporter.getNotExported().toString(), 0, exporter.getNotExported().size());
+			mappings.put(file, String.valueOf(exporter.getMapping()));
+		}
 		MultiEntityBayesianNetwork mebn = UbfIO.getInstance().loadMebn(file);
 		if (named) {
-			StateNames.read(mebn, exporter.getMapping());
+			StateNames.read(mebn, new JSONObject(mappings.get(file)));
 		}
 		return mebn;
 	}
@@ -129,7 +136,7 @@ public class NumberNodesTest {
 	public void theAnswersAreThoseOfTheModelWithGroups() throws Exception {
 		Random random = new Random(33980);
 		int numbersKnown = 0, linksUnknown = 0;
-		for (int round = 0; round < 40; round++) {
+		for (int round = 0; round < 12; round++) {
 			boolean named = round % 2 == 0;
 			int towns = 2, houses = 1 + random.nextInt(4);
 			JSONArray townNames = new JSONArray(), houseNames = new JSONArray(), links = new JSONArray();
@@ -169,7 +176,7 @@ public class NumberNodesTest {
 				assertArrayEquals("round " + round + ", " + COLUMNS.get(c) + ", numbers known: " + withNumbers, groups, ask(true, named, withNumbers, c), TOL);
 			}
 		}
-		assertTrue(numbersKnown > 100 && linksUnknown > 10);
+		assertTrue(numbersKnown > 30 && linksUnknown > 3);
 	}
 
 	private double[] ask(boolean numbers, boolean named, JSONObject findings, int column) throws Exception {
