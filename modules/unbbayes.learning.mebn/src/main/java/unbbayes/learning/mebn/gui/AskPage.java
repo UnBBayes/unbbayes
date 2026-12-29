@@ -136,7 +136,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			}
 		});
 		data.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4));
-		reset.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4));
+		reset.setBorder(BorderFactory.createEmptyBorder(8, 0, 3, 4)); // air under the note above it
 
 		column = Ui.combo("askColumn", say.say("column"));
 		for (String c : model.tables.columns) {

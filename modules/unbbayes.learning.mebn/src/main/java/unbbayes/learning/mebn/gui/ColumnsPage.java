@@ -699,7 +699,7 @@ final class ColumnsPage extends JPanel {
 			if (ColumnWords.isNumberInModel(c)) { // the bars above have its groups, and the list says them too
 				JLabel any = Ui.text(say.get("anyNumberTitle"), Font.BOLD, Ui.BODY, p.text());
 				any.setName("anyNumber");
-				parts.addAll(Arrays.<JComponent>asList(any, Ui.gap(3), text("anyNumberText", Ui.escape(say.get("anyNumberText")), p.mutedText()), Ui.gap(10)));
+				parts.addAll(Arrays.<JComponent>asList(Ui.gap(8), any, Ui.gap(3), text("anyNumberText", Ui.escape(say.get("anyNumberText")), p.mutedText()), Ui.gap(10)));
 			} else if (category != null) {
 				parts.add(text("staysCategory", Ui.escape(category), p.mutedText()));
 				parts.add(Ui.gap(8));
