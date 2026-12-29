@@ -24,6 +24,7 @@ import unbbayes.prs.bn.TreeVariable;
 import unbbayes.web.network.NetworkFiles;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.InMemoryOpLog;
+import unbbayes.web.network.Ownership;
 import unbbayes.web.CoreSetup;
 
 /** The models that the server ships (#1339): each is what its version says, and answers as the desktop does. */
@@ -38,7 +39,7 @@ class GalleryModelsTest {
 	@Test
 	void noPublishedVersionHasChanged() throws Exception {
 		List<String> lines = new ArrayList<>();
-		for (GalleryModel model : gallery.list()) {
+		for (GalleryModel model : gallery.versions()) {
 			JSONArray evidence = new JSONArray();
 			model.evidence().forEach(f -> evidence.put(new JSONArray().put(f.node()).put(f.finding())));
 			String all = String.join("\n", model.sha256(), evidence.toString(), model.licence(), model.source());
@@ -46,7 +47,9 @@ class GalleryModelsTest {
 					.formatHex(MessageDigest.getInstance("SHA-256").digest(all.getBytes(StandardCharsets.UTF_8))));
 		}
 		try (InputStream pinned = getClass().getResourceAsStream("/gallery/released.txt")) {
-			assertEquals(new String(pinned.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), lines);
+			// in any order: a new version's line goes wherever it is easiest to read
+			assertEquals(new String(pinned.readAllBytes(), StandardCharsets.UTF_8).lines().sorted().toList(),
+					lines.stream().sorted().toList());
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		}
@@ -62,6 +65,29 @@ class GalleryModelsTest {
 		}
 		assertTrue(gallery.find("asia@01").isEmpty());
 		assertTrue(gallery.find(null).isEmpty());
+	}
+
+	/** A restart, or a network dropped from memory, loads a copy from its log: it keeps the model's name and findings. */
+	@Test
+	void aCopyLoadedFromItsLogKeepsTheModelsNameAndFindings() {
+		GalleryModel model = gallery.find("base-rate@1").orElseThrow();
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService before = new NetworkService(log, new CoreSetup(), 10);
+		String id;
+		try {
+			id = before.copy("someone", model.file(), model.content(), gallery.asCopied(model), "client",
+					Ownership.ofGuest("someone"), false).result().networkId();
+		} finally {
+			before.shutdown();
+		}
+		NetworkService after = new NetworkService(log, new CoreSetup(), 10);
+		try {
+			JSONObject data = after.state(id).join().result();
+			assertEquals(model.title(), data.getString("name"));
+			assertEquals("positive", data.getJSONObject("evidence").getString("Test"));
+		} finally {
+			after.shutdown();
+		}
 	}
 
 	/** Each model compiles, and its beliefs with the starting evidence are those of the desktop's junction tree. */

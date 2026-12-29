@@ -76,6 +76,30 @@ class GalleryCopiesTest {
 		assertEquals(2, copies(editor, "*").length());
 	}
 
+	/** A shared cache may keep these answers, so none may carry anybody's cookie. */
+	@Test
+	void theGallerysPublicAnswersSetNoCookie() throws Exception {
+		TestBrowser guest = visitor();
+		id(copy(guest, "{\"from\":\"asia@1\"}"), 201);
+		// this guest's other calls do renew the cookie
+		assertTrue(guest.send("GET", "/api/networks?scope=mine&from=*", null).headers().firstValue("set-cookie").isPresent());
+		TestBrowser member = visitor();
+		SERVER.provider.deny = false;
+		SERVER.provider.person = new MockProvider.Person("gallery-" + UUID.randomUUID(), "Cora", null, null);
+		member.signIn("mock", "/");
+		assertTrue(member.account().getBoolean("signedIn"));
+		for (TestBrowser browser : List.of(guest, member)) {
+			for (String path : List.of("/api/gallery", "/api/gallery/asia@1", "/api/gallery/asia@1/actions/query",
+					"/api/v1/gallery/asia@1", "/g/asia")) {
+				HttpResponse<String> response = browser.send("GET", path, null);
+				assertTrue(response.statusCode() < 400, path + " " + response.statusCode());
+				assertEquals(List.of(), response.headers().allValues("set-cookie"), path);
+			}
+		}
+		String kept = id(copy(member, "{\"from\":\"asia@1\"}"), 201);
+		assertEquals(kept, id(copy(member, "{\"from\":\"asia@1\"}"), 200));
+	}
+
 	@Test
 	void nobodyGetsSomebodyElsesCopyAndADeletedOneIsNotReused() throws Exception {
 		TestBrowser one = visitor();

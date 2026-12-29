@@ -36,7 +36,9 @@ public class Gallery {
 
 	public Gallery() {
 		for (GalleryModel model : read()) {
-			models.put(model.ref(), model);
+			if (models.put(model.ref(), model) != null) {
+				throw new IllegalStateException("gallery model " + model.ref() + " is listed twice");
+			}
 		}
 	}
 
@@ -49,6 +51,11 @@ public class Gallery {
 	public Optional<GalleryModel> newest(String id) {
 		return models.values().stream().filter(model -> model.id().equals(id))
 				.max(Comparator.comparingInt(GalleryModel::version));
+	}
+
+	/** Every version of every model, in the manifest's order. */
+	public List<GalleryModel> versions() {
+		return List.copyOf(models.values());
 	}
 
 	/** The newest version of every model, in the manifest's order. */
