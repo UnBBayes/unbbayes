@@ -971,8 +971,11 @@ public class SENController {
 		if (copyNotice == null) {
 			return;
 		}
-		compiledStatus = screen.getStatus().getText();
-		enteredStatus = copyNotice + " " + compiledStatus;
+		String status = screen.getStatus().getText();
+		if (!status.equals(enteredStatus)) {
+			compiledStatus = status;
+		} // else it says that the evidence waits, and goes with this notice at the next change of the evidence
+		enteredStatus = copyNotice + " " + status;
 		copyNotice = null;
 		screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
 	}

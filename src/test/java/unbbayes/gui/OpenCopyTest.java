@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -495,7 +496,14 @@ public class OpenCopyTest {
 			in(window, "Last").addFinding(0);
 		});
 		NetworkWindow copy = copy(window);
-		EdtTestSupport.runOnEdt(() -> assertEquals(waits, copy.getStatus().getText()));
+		String settings = MessageFormat.format(ResourceController.newInstance().getBundle(ControllerResources.class.getName())
+				.getString("copyUsualSettings"), new Changing().getName());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(settings + " " + waits, copy.getStatus().getText());
+			copy.getController().getSENController().showFindings(false); // as at any change of the evidence
+			assertFalse(copy.getStatus().getText(), copy.getStatus().getText().contains(waits));
+			assertFalse(copy.getStatus().getText(), copy.getStatus().getText().contains(settings));
+		});
 	}
 
 	/** A Netica file's findings wait for the first compilation, in the copy too. */
