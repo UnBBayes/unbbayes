@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { messagesFor, type Locale } from '../i18n';
 import { rememberNetwork, recentNetworks } from '../home/recent';
-import { keepUnsent } from '../protocol/unsent';
+import { keepAs } from '../test/unsent';
 import type { Account, Deletion } from './account';
 import { AccountPage } from './AccountPage';
 import { AccountProvider } from './AccountProvider';
@@ -109,8 +109,8 @@ describe('the dialog that deletes the account', () => {
   });
 
   it('deletes only once the name fits, then forgets the account in this browser and says so on the start page', async () => {
-    keepUnsent('ana', 'n1', [OP]);
-    keepUnsent('anabel', 'n1', [OP]);
+    keepAs('ana', 'n1', [OP]);
+    const gone = keepAs('anabel', 'n1', [OP]);
     rememberNetwork('n1', 'Asia', new Date(), 'ana');
     const { deletes, leave } = page(NOTHING);
     const dialog = await open();
@@ -125,7 +125,7 @@ describe('the dialog that deletes the account', () => {
     fireEvent.click(danger(dialog)); // a double-click deletes once
     await waitFor(() => expect(leave).toHaveBeenCalledWith('/'));
     expect(deletes).toHaveLength(1);
-    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual(['unbbayes.unsent.anabel.n1']);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual([`unbbayes.unsent.anabel.n1.${gone}`]);
     expect(recentNetworks()).toEqual([]);
 
     cleanup();

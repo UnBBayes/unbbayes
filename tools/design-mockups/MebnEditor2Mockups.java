@@ -18,7 +18,7 @@ import unbbayes.gui.Theme;
  *
  * <pre>
  * export JAVA_TOOL_OPTIONS="-javaagent:.../window-placement.jar -Dapple.awt.UIElement=true"
- * javac -d out -cp unbbayes.jar:lib/* DesignKit.java MebnEditor2Mockups.java
+ * javac -d out -cp unbbayes.jar:lib/* *.java
  * java -Dunbbayes.theme=light -cp out:unbbayes.jar:lib/* MebnEditor2Mockups docs/assets/design/mebn-editor-2/light [screen]
  * java -Dunbbayes.theme=dark -cp out:unbbayes.jar:lib/* MebnEditor2Mockups - contrast
  * </pre>
@@ -68,6 +68,13 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("20-load-clash", MebnEditor2Mockups::clash);
 			s.put("21-new-language", () -> editor(star(), 0, modelTab(), withNewTable(), residentInspector(), t("DangerToSelf(s, t): translated. Apply puts it in the model.", "DangerToSelf(s, t): traduzido. Aplicar põe no modelo.")));
 			s.put("22-number", MebnEditor2Mockups::number);
+			s.put("23-number-values", MebnNumberMockups::values);
+			s.put("24-number-question", MebnNumberMockups::question);
+			s.put("25-number-accuracy", MebnNumberMockups::accuracy);
+			s.put("26-number-observation", MebnNumberMockups::finding);
+			s.put("27-number-answer", MebnNumberMockups::beliefs);
+			s.put("28-number-too-large", MebnNumberMockups::tooLarge);
+			s.put("29-number-limits", MebnNumberMockups::limits);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -915,10 +922,10 @@ public class MebnEditor2Mockups extends JComponent {
 				}
 				for (int i = 0; i < 4; i++) {
 					double x = x0 + i * (w + gap);
-					DesignKit.beliefCard(g, x, 86, w, "OperatorSpecies(ST" + (i + 1) + ")", species[i], false);
-					DesignKit.beliefCard(g, x, 300, w, "HarmPotential(ST" + (i + 1) + ", T0)", new Object[][] { { "true", harm[i][0] }, { "false", harm[i][1] } }, false);
+					DesignKit.beliefCard(g, x, 86, w, "OperatorSpecies(ST" + (i + 1) + ")", species[i], false, false);
+					DesignKit.beliefCard(g, x, 300, w, "HarmPotential(ST" + (i + 1) + ", T0)", new Object[][] { { "true", harm[i][0] }, { "false", harm[i][1] } }, false, false);
 				}
-				DesignKit.beliefCard(g, qx, qy, 220, "DangerToSelf(ST0, T0)", java.util.Arrays.stream(ANSWER).map(r -> new Object[] { r[0], r[now] }).toArray(Object[][]::new), true);
+				DesignKit.beliefCard(g, qx, qy, 220, "DangerToSelf(ST0, T0)", java.util.Arrays.stream(ANSWER).map(r -> new Object[] { r[0], r[now] }).toArray(Object[][]::new), true, false);
 				if (added) {
 					double x = x0 + 2 * (w + gap);
 					g.setColor(DesignKit.p.evidence());

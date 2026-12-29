@@ -1,0 +1,187 @@
+{
+  "nodes": {
+    "A1": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.944446,
+        0.05555411
+      ]]
+    },
+    "B2": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.2853669,
+          0.7146331
+        ],
+        [
+          0.5067734,
+          0.4932266
+        ]
+      ]
+    },
+    "C3": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.9303219,
+          0.06967809
+        ],
+        [
+          0.5960141,
+          0.4039859
+        ]
+      ]
+    },
+    "A": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.944446,
+        0.05555411
+      ]]
+    },
+    "A2": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.944446,
+        0.05555411
+      ]]
+    },
+    "B3": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.2853669,
+          0.7146331
+        ],
+        [
+          0.5067734,
+          0.4932266
+        ]
+      ]
+    },
+    "B": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.2853669,
+          0.7146331
+        ],
+        [
+          0.5067734,
+          0.4932266
+        ]
+      ]
+    },
+    "A3": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.944446,
+        0.05555411
+      ]]
+    },
+    "C": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.9303219,
+          0.06967809
+        ],
+        [
+          0.5960141,
+          0.4039859
+        ]
+      ]
+    },
+    "C1": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.9303219,
+          0.06967809
+        ],
+        [
+          0.5960141,
+          0.4039859
+        ]
+      ]
+    },
+    "B1": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.2853669,
+          0.7146331
+        ],
+        [
+          0.5067734,
+          0.4932266
+        ]
+      ]
+    },
+    "C2": {
+      "provenance": {
+        "reference": "Popperian Language Patterns, by Bayesian Intelligence: https://bnma.co/bn/111 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.9303219,
+          0.06967809
+        ],
+        [
+          0.5960141,
+          0.4039859
+        ]
+      ]
+    }
+  },
+  "format": "unbbayes-provenance",
+  "version": 1,
+  "network": "patterns"
+}

@@ -1,0 +1,86 @@
+net
+{
+     UnBBayes_gallery_title = "Cancer";
+     UnBBayes_gallery_model_by = "K.B. Korb and A.E. Nicholson";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/99";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. Netica's user-defined fields are left out.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "Sub0";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Pollution
+{
+     label = "Pollution";
+     position = (40 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("low" "high");
+}
+
+node Smoker
+{
+     label = "Smoker";
+     position = (330 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node Cancer
+{
+     label = "Cancer";
+     position = (185 194);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node Xray
+{
+     label = "Xray";
+     position = (330 348);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("positive" "negative");
+}
+
+node Dyspnoea
+{
+     label = "Dyspnoea";
+     position = (40 348);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+potential (Pollution)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (Smoker)
+{
+ data = ( 0.3 0.7 );
+}
+
+potential (Cancer | Pollution Smoker)
+{
+ data = ((( 0.03 0.97 )
+( 0.001 0.999 ))
+(( 0.05 0.95 )
+( 0.02 0.98 )));
+}
+
+potential (Xray | Cancer)
+{
+ data = (( 0.9 0.1 )
+( 0.2 0.8 ));
+}
+
+potential (Dyspnoea | Cancer)
+{
+ data = (( 0.65 0.35 )
+( 0.3 0.7 ));
+}
+

@@ -11,9 +11,9 @@ import java.util.Map;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.inference.extension.AbsorptionJunctionTreeAlgorithm;
 import unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm;
 import unbbayes.prs.bn.inference.extension.IAssetNetAlgorithm;
 import unbbayes.prs.bn.inference.extension.LPEText;
@@ -37,7 +37,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 	public AutomaticAbsortionJunctionTreeOptionPanel() {
 		super();
 		// Instantiate an AssetAwareInferenceAlgorithm which works like a JunctionTreeAlgorithm
-		JunctionTreeAlgorithm delegator = new IncrementalJunctionTreeAlgorithm();
+		final AbsorptionJunctionTreeAlgorithm delegator = new AbsorptionJunctionTreeAlgorithm();
 		delegator.setLikelihoodExtractor(AssetAwareInferenceAlgorithm.DEFAULT_JEFFREYRULE_LIKELIHOOD_EXTRACTOR);
 		delegator.setOptionPanel(this);
 		AssetAwareInferenceAlgorithm alg = (AssetAwareInferenceAlgorithm)AssetAwareInferenceAlgorithm.getInstance(delegator);
@@ -50,6 +50,8 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 			public void onBeforeReset(IInferenceAlgorithm algorithm) {}
 			/** nodes with hard evidences will be deleted; one with "not this state" stays, and its table takes the finding in */
 			public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+				// before anything is absorbed: if the new probabilities don't fit, this throws and the network is as before (#4309)
+				delegator.fitNewProbabilities();
 				if (algorithm instanceof IAssetNetAlgorithm) {
 					IAssetNetAlgorithm assetNetAlgorithm = (IAssetNetAlgorithm) algorithm;
 					Map<INode, List<Float>> evidences = new HashMap<INode, List<Float>>();	// this map will store the evidences
@@ -108,6 +110,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 		// the plug-in's own EN and PT bundles (#2330); the algorithm takes the panel's name, which Global Options shows
 		this.setName(LPEText.get("absorptionJunctionTreeName"));
 		alg.setName(this.getName());
+		alg.setDescription(LPEText.get("absorptionJunctionTreeDescription")); // the tooltip there (#4309)
 		
 		this.removeAll();
 		this.initComponents();

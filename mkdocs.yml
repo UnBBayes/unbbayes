@@ -366,6 +366,7 @@ nav:
       - Web login: design/web-login.md
       - Web sign-in screens: design/web-sign-in-ux.md
       - Gallery and its models: design/web-gallery.md
+      - Homework: design/web-homework.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
@@ -388,6 +389,7 @@ nav:
           - The action layer: research/design/action-layer.md
           - Numbers in a MEBN model: research/design/mebn-numeric-nodes.md
           - Unknown links in a MEBN model: research/design/mebn-unknown-links.md
+          - Conditions over two variables in a MEBN table: research/design/mebn-connected-variables.md
       - "Template: design deep dive": research/template-design.md
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:

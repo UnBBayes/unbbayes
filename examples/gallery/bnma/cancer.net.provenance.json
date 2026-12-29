@@ -1,0 +1,88 @@
+{
+  "nodes": {
+    "Pollution": {
+      "provenance": {
+        "reference": "Cancer, by K.B. Korb and A.E. Nicholson: https://bnma.co/bn/99 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.9,
+        0.1
+      ]]
+    },
+    "Dyspnoea": {
+      "provenance": {
+        "reference": "Cancer, by K.B. Korb and A.E. Nicholson: https://bnma.co/bn/99 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.65,
+          0.35
+        ],
+        [
+          0.3,
+          0.7
+        ]
+      ]
+    },
+    "Smoker": {
+      "provenance": {
+        "reference": "Cancer, by K.B. Korb and A.E. Nicholson: https://bnma.co/bn/99 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.3,
+        0.7
+      ]]
+    },
+    "Xray": {
+      "provenance": {
+        "reference": "Cancer, by K.B. Korb and A.E. Nicholson: https://bnma.co/bn/99 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.9,
+          0.1
+        ],
+        [
+          0.2,
+          0.8
+        ]
+      ]
+    },
+    "Cancer": {
+      "provenance": {
+        "reference": "Cancer, by K.B. Korb and A.E. Nicholson: https://bnma.co/bn/99 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.03,
+          0.97
+        ],
+        [
+          0.001,
+          0.999
+        ],
+        [
+          0.05,
+          0.95
+        ],
+        [
+          0.02,
+          0.98
+        ]
+      ]
+    }
+  },
+  "format": "unbbayes-provenance",
+  "version": 1,
+  "network": "Sub0"
+}
