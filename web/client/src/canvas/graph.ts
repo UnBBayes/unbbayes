@@ -154,6 +154,15 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
   });
 }
 
+/**
+ * Which states have the longest bar, drawn in blue (#3034): all of those that share it. The lengths are compared before
+ * rounding. A decision's length is where its option stands from the worst to the best, so the best options are these.
+ */
+export function mostLikely(bars: Bar[]): boolean[] {
+  const max = Math.max(0, ...bars.map((b) => b.probability ?? 0));
+  return bars.map((b) => b.probability !== null && max > 0 && b.probability >= max - 1e-6);
+}
+
 /** The expected_utilities result as decisions by name; null if it isn't one. */
 export function utilitiesOf(data: unknown): Map<string, DecisionUtilities> | null {
   const decisions = (data as { decisions?: unknown } | null)?.decisions;

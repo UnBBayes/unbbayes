@@ -193,7 +193,9 @@ may have, 1000 by default).
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
   The browser remembers whether the evidence panel was open. On a phone it always starts closed, so that you see all of
   the network first, and what you do there doesn't change what you find on a wide screen.
-- **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
+- **Canvas:** each node is a card with its states and belief bars, in the desktop's colours. The bars have one
+  colour, with the most likely state in blue. Green only means that you observed something, and uncertain evidence
+  has a dashed green outline and *≈ soft evidence*. (Up to 1.2.0 the bars go from blue to green.)
   **Beliefs** and **Compact** switch between full cards and names only.
 - **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
 

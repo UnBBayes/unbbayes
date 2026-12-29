@@ -98,14 +98,6 @@
   font-size: 12px;
 }
 
-.analysis-change.up {
-  color: var(--ub-evidence);
-}
-
-.analysis-change.down {
-  color: var(--ub-warning);
-}
-
 .analysis-node {
   padding: 0;
   border: none;
