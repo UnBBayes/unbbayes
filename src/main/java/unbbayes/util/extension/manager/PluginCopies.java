@@ -236,6 +236,12 @@ final class PluginCopies {
 		return copies.containsKey(id);
 	}
 
+	/** @return the version of the copy that was added first; null if there is none */
+	Version versionOf(String id) {
+		List<Copy> all = copies.get(id);
+		return all == null ? null : all.get(0).getVersion();
+	}
+
 	/** Adds a copy. Of two with the same version, the one that was added first counts. */
 	void add(String id, Copy copy) {
 		copies.computeIfAbsent(id, key -> new ArrayList<Copy>()).add(copy);

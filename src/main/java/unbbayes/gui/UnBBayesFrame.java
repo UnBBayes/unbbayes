@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
 import unbbayes.gui.plugins.PluginManagerWindow;
+import unbbayes.util.extension.manager.RefusedPlugin;
 import unbbayes.gui.util.DocsBrowser;
 import unbbayes.util.DocsLinks;
 import unbbayes.gui.util.Shortcuts;
@@ -1764,18 +1765,50 @@ public class UnBBayesFrame extends JFrame {
 		System.exit(0);
 	}
 
+	private JMenuItem managePluginsMenuItem;
+
 	/** Shows the plug-in manager: with true at <i>More plug-ins</i>, with false at <i>Installed</i>. Tests put another in its place. */
 	java.util.function.Consumer<Boolean> pluginManager = this::managePlugins;
 
+	/** Whether the message at the start was looked for. A reload of the plug-ins isn't a start. */
+	private boolean askedAtStart;
+
+	/**
+	 * With the new window style, the first start says in one message which plug-ins need attention, from the plug-in manager (#4072); in any other case,
+	 * the notice of the loader says what the console said.
+	 */
+	private void showPluginProblems() {
+		if (askedAtStart || WindowStyle.current() != WindowStyle.NEW || java.awt.GraphicsEnvironment.isHeadless()) {
+			PluginProblemsNotice.showIfNew(this, this.getUnbbayesPluginContextHolder());
+			return;
+		}
+		askedAtStart = true;
+		// taken now, so that the window shows each once: what the message names isn't repeated, and the rest still reaches the user
+		List<String> problems = getUnbbayesPluginContextHolder().takeUnshownPluginProblems();
+		List<RefusedPlugin> refused = getUnbbayesPluginContextHolder().takeUnshownRefusals();
+		javax.swing.SwingUtilities.invokeLater(() -> PluginManagerWindow.atStart(this, getUnbbayesPluginContextHolder(), this::restartWith,
+				this::countPluginProblems, refused, problems, (leftRefused, leftProblems) -> PluginProblemsNotice.show(this, leftRefused, leftProblems)));
+	}
+
+	/** <i>Manage plug-ins… (5)</i>: how many need attention. */
+	private void countPluginProblems(int count) {
+		if (managePluginsMenuItem != null && count > 0) {
+			managePluginsMenuItem.setText(resource.getString("managePlugins") + " (" + count + ")");
+		}
+	}
+
+	/** Restarts after asking about unsaved work (#4069). */
+	private void restartWith(Runnable again) {
+		if (confirmQuit()) {
+			saveSettings(); // before the new UnBBayes starts and reads them, and not after that
+			again.run();
+			end();
+		}
+	}
+
 	/** Shows the plug-in manager (#4069). */
 	private void managePlugins(boolean isMore) {
-		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), isMore, again -> {
-			if (confirmQuit()) {
-				saveSettings(); // before the new UnBBayes starts and reads them, and not after that
-				again.run();
-				end();
-			}
-		});
+		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), isMore, this::restartWith);
 	}
 
 	/**
@@ -2361,10 +2394,10 @@ public class UnBBayesFrame extends JFrame {
 				.getString("reloadPluginToolTip"));
 
 		if (WindowStyle.current() == WindowStyle.NEW) {
-			JMenuItem manage = new JMenuItem(resource.getString("managePlugins"));
-			manage.setName("managePlugins");
-			manage.addActionListener(e -> pluginManager.accept(false));
-			pluginMenu.add(manage);
+			managePluginsMenuItem = new JMenuItem(resource.getString("managePlugins"));
+			managePluginsMenuItem.setName("managePlugins");
+			managePluginsMenuItem.addActionListener(e -> pluginManager.accept(false));
+			pluginMenu.add(managePluginsMenuItem);
 		}
 		pluginMenu.add(reloadPluginsMenuItem);
 
@@ -2557,7 +2590,7 @@ public class UnBBayesFrame extends JFrame {
 		}
 
 		// #2377: plug-ins that cannot be used, in one window, once per session (also after a reload)
-		PluginProblemsNotice.showIfNew(this, this.getUnbbayesPluginContextHolder());
+		showPluginProblems();
 	}
 
 	/**

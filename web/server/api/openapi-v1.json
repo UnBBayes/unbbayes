@@ -786,6 +786,16 @@
             },
             "description": "No network with this id (code unknown_network)"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many reads from this account or address (code rate_limited); see Retry-After"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -1416,6 +1426,31 @@
               }
             },
             "description": "No network with this id (code unknown_network)"
+          },
+          "429": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many reads from this account or address (code rate_limited); see Retry-After"
           },
           "503": {
             "content": {

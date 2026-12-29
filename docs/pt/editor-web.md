@@ -18,6 +18,8 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
+- **Arquivos do Netica:** a evidência salva no arquivo conta nas respostas, e a página mostra os avisos da leitura do arquivo, por exemplo
+  que um nó não tem tabela de probabilidades. Até a 1.2.0, ela abria esses arquivos sem dizer nada (#4185).
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
   decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
   Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
@@ -155,7 +157,11 @@ rede, 1000 por padrão).
 
 - **Nova rede** começa uma rede vazia.
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
-  ou um arquivo XMLBIF `.xml`.
+  ou um arquivo XMLBIF `.xml`. Se um arquivo do Netica foi salvo com evidência, ela é inserida e conta nas respostas. Uma
+  mensagem diz quais são os nós, e **Limpar evidências** a retira.
+
+  ![A mensagem depois de abrir um arquivo do Netica com evidência](../assets/user-guide/web-pt/netica-evidence.png)
+
 - **Ver a galeria** mostra redes prontas: um clique abre uma cópia só sua. Abaixo delas, **Da galeria ou de uma URL…** abre um de 11 modelos clássicos,
   com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o seu navegador, nunca o servidor. **De uma URL…**, abaixo dos
   cartões, e o menu **Arquivo** do editor abrem a mesma janela. Até a 1.2.0, o próprio cartão se chama **Da galeria ou de uma URL…**.
@@ -438,7 +444,8 @@ Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evid
 
 #### Com uma turma
 
-Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). Um link basta:
+Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). O tutorial
+[Mostre uma rede à sua turma](tutorial-web-turma.md) passa por isso com imagens. Um link basta:
 
 1. Clique em **Compartilhar** e ligue **Os outros só assistem**. Agora só você pode mudar a rede.
 2. Crie um link com **Pode editar** que termine depois da aula e mande-o para todos. Eles veem na hora o que você faz, inclusive as evidências, e não precisam de conta.

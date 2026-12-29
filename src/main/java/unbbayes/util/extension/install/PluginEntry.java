@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * One plug-in in the plug-in manager: what is known about it, what happens to it, and what can be done. One ZIP is one entry, also when it
@@ -163,6 +165,11 @@ public final class PluginEntry {
 	/** @return the name of its ZIP, or the id of one that was added by hand. It names the entry in {@link PluginShelf} */
 	public String getId() {
 		return name;
+	}
+
+	/** @return the ids of the plug-ins that its copies have, one ZIP can bring several */
+	public Set<String> getPluginIds() {
+		return copies.stream().flatMap(each -> each.getContains().keySet().stream()).collect(Collectors.toSet());
 	}
 
 	/** @return its name in the lists; for one without texts, its id */

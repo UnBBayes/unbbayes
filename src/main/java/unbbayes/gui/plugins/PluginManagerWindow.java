@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.Graphics;
 import java.awt.Point;
+import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
@@ -17,7 +18,9 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -33,8 +36,10 @@ import unbbayes.util.ApplicationDirectory;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.install.PluginCopy;
-import unbbayes.util.extension.install.PluginInstaller;
+import unbbayes.util.extension.install.PluginEntry;
 import unbbayes.util.extension.install.PluginShelf;
+import unbbayes.util.extension.install.StartMemory;
+import unbbayes.util.extension.manager.RefusedPlugin;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
@@ -83,11 +88,9 @@ public final class PluginManagerWindow extends JDialog {
 	 * @param quit asks about unsaved work, and if the user doesn't cancel, runs what it gets and ends the program
 	 */
 	public static void open(JFrame owner, UnBBayesPluginContextHolder holder, boolean isMore, Consumer<Runnable> quit) {
-		PluginDescriptor core = holder.getPluginManager().getRegistry().getPluginDescriptor(holder.getPluginCoreID());
-		File folder = PluginInstaller.getFolder(core.getVersion().getMajor());
 		PluginShelf shelf;
 		try {
-			shelf = PluginShelf.open(folder, readOthers(holder, folder), core.getVersion(), ScreenshotReader::read, EventQueue::invokeLater);
+			shelf = openShelf(holder);
 		} catch (IOException e) {
 			Debug.println(PluginManagerWindow.class, "Can't read the plug-ins", e);
 			JOptionPane.showMessageDialog(owner, e.getLocalizedMessage(), new PluginWords(getLanguage()).get("title"), JOptionPane.ERROR_MESSAGE);
@@ -96,6 +99,68 @@ public final class PluginManagerWindow extends JDialog {
 		PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), isMore ? View.MORE : View.INSTALLED, quit);
 		shelf.check();
 		window.setVisible(true);
+	}
+
+	/**
+	 * Shows the message at the start of UnBBayes (#4072) if it has something new to say, and the manager if the user asks for it there. It returns at
+	 * once: the message opens when the published list has arrived, or can't.
+	 * @param quit as for {@link #open}
+	 * @param count hears the number of plug-ins that the message names, for the menu
+	 * @param refused the loader's refusals that no window has shown yet
+	 * @param problems the loader's problems that no window has shown yet
+	 * @param loader shows those of the two that the message doesn't cover, when the message itself isn't shown; both can be empty
+	 */
+	public static void atStart(JFrame owner, UnBBayesPluginContextHolder holder, Consumer<Runnable> quit, IntConsumer count, List<RefusedPlugin> refused,
+			List<String> problems, BiConsumer<List<RefusedPlugin>, List<String>> loader) {
+		PluginShelf shelf;
+		try {
+			shelf = openShelf(holder);
+		} catch (IOException e) {
+			Debug.println(PluginManagerWindow.class, "Can't read the plug-ins", e);
+			loader.accept(refused, problems);
+			return;
+		}
+		StartMemory memory = StartMemory.read(shelf.getFolder());
+		StartNotice.Plan plan = StartNotice.plan(shelf, memory, refused, problems);
+		count.accept(plan.named.size());
+		if (!plan.isNews) {
+			shelf.close();
+			loader.accept(plan.refused, plan.problems);
+			return;
+		}
+		Runnable show = () -> {
+			for (Window each : owner.getOwnedWindows()) {
+				if (each instanceof PluginManagerWindow && each.isShowing()) { // the list came late, and the user is there already
+					shelf.close();
+					return;
+				}
+			}
+			memory.tell(plan.named);
+			StartNotice.Choice choice = StartNotice.ask(owner, shelf, plan, getLanguage());
+			if (choice == StartNotice.Choice.LATER) {
+				shelf.close();
+				return;
+			}
+			PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), View.INSTALLED, quit);
+			if (choice == StartNotice.Choice.UPDATE_ALL) {
+				shelf.getAll();
+			}
+			window.setVisible(true); // closes the shelf
+		};
+		boolean[] shown = new boolean[1];
+		shelf.setListener(() -> {
+			if (!shown[0] && StartNotice.isReady(shelf)) {
+				shown[0] = true;
+				EventQueue.invokeLater(show); // outside of the shelf's own call
+			}
+		});
+		shelf.check();
+	}
+
+	private static PluginShelf openShelf(UnBBayesPluginContextHolder holder) throws IOException {
+		PluginDescriptor core = holder.getPluginManager().getRegistry().getPluginDescriptor(holder.getPluginCoreID());
+		File folder = holder.getOwnPluginsDirectory(core.getVersion());
+		return PluginShelf.open(folder, readOthers(holder, folder), core.getVersion(), ScreenshotReader::read, EventQueue::invokeLater);
 	}
 
 	/** @return what is in the other folders that UnBBayes loads: its own, and the one that it shares with UnBBayes 4 */

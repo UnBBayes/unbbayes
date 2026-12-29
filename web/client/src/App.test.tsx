@@ -206,7 +206,7 @@ describe('Home', () => {
 
   it('shows the warnings of an import before opening it', async () => {
     const { fetcher } = service(() =>
-      Response.json({ id: 'pf', version: 1, data: { warnings: ['row 3 of FOLLICLE sums to 0.9999'] } }, { status: 201 }),
+      Response.json({ id: 'pf', version: 1, data: { warnings: [{ message: 'row 3 of FOLLICLE sums to 0.9999' }] } }, { status: 201 }),
     );
     const open = vi.fn();
     render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);

@@ -96,7 +96,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
         if (signal.aborted) {
           return;
         }
-        const warnings = importWarnings(network);
+        const warnings = importWarnings(network, messages);
         if (warnings.length > 0) {
           setStep({ at: 'warned', target, networkId: network.id, fileName: name, warnings });
         } else {

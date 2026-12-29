@@ -26,7 +26,7 @@ describe('start actions (#1256)', () => {
   });
 
   it('startFromFile shows the reader\'s warnings, then goes to the network', async () => {
-    const warned = deps(() => json(201, { id: 'n4', version: 1, data: { warnings: ['a node was skipped'] } }));
+    const warned = deps(() => json(201, { id: 'n4', version: 1, data: { warnings: [{ message: 'a node was skipped' }] } }));
     expect(await startFromFile(new File(['x'], 'a.xml'), en, warned.deps)).toBeNull();
     expect(warned.warn.mock.calls[0][0]).toContain('a node was skipped');
     expect(warned.go).toHaveBeenCalledWith('n4');
