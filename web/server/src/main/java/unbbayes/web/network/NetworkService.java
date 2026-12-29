@@ -1712,11 +1712,15 @@ public class NetworkService {
 			return true;
 		}
 		actions.run(session, "clear_evidence", new JSONObject());
-		boolean impossible = ActionException.IMPOSSIBLE_EVIDENCE.equals(result.getError().getCode());
+		// the core's own sentence is in English only; in Portuguese the two reasons we know are named, and no other is guessed
+		String why = switch (result.getError().getCode()) {
+			case ActionException.IMPOSSIBLE_EVIDENCE -> "ela é impossível nesta rede.";
+			case ActionException.TOO_LARGE -> "a rede é grande demais para ser calculada aqui.";
+			default -> "a rede não pôde ser calculada.";
+		};
 		sayOfEvidence(loaded, LoadWarning.DNE_EVIDENCE_LEFT_OUT,
 				"The evidence of the file was not entered, so the answers do not count it: " + result.getError().getMessage() + ".",
-				"A evidência do arquivo não foi inserida, então as respostas não a contam: "
-						+ (impossible ? "ela é impossível nesta rede." : "a rede é grande demais para ser calculada aqui."));
+				"A evidência do arquivo não foi inserida, então as respostas não a contam: " + why);
 		return false;
 	}
 

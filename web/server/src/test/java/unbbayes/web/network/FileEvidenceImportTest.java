@@ -168,6 +168,24 @@ class FileEvidenceImportTest {
 		assertTrue(opened.result().getJSONObject("data").getJSONObject("evidence").isEmpty());
 	}
 
+	/** A table that isn't a distribution is neither impossible evidence nor a large network, in either language. */
+	@Test
+	void aBrokenTableIsNotCalledTooLarge() throws Exception {
+		String broken = FILE.replace("probs = (0.01, 0.99)", "probs = (0.01, 0.69)").formatted("evidence = positive;", "");
+		OpResult opened = service().importNetwork("ana", "clinic.dne", broken.getBytes(StandardCharsets.UTF_8), null)
+				.get(30, TimeUnit.SECONDS);
+		assertTrue(opened.isAccepted(), opened.toJSON().toString());
+		JSONObject said = null;
+		for (Object each : opened.result().getJSONObject("data").getJSONArray("warnings")) {
+			if ("dne.evidence.leftOut".equals(((JSONObject) each).getString("code"))) {
+				said = (JSONObject) each;
+			}
+		}
+		assertTrue(said != null, opened.toJSON().toString());
+		assertTrue(said.getString("message").contains("not a distribution"), said.toString());
+		assertTrue(said.getString("messagePt").endsWith("a rede não pôde ser calculada."), said.toString());
+	}
+
 	/** A shipped example that has evidence (seven findings): the numbers are those of the desktop app, which compiles first. */
 	@Test
 	void theShippedExampleGivesTheDesktopsNumbers() throws Exception {
