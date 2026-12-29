@@ -352,8 +352,10 @@ Each record is a case of its own. For a class state with *n* records, the learne
 (1 + the sum of its numbers) / (2 + *n*); here P(Fast is true | Kind = car) = (1 + 0.9 + 0.7) / (2 + 2) = 0.65. The tables that the
 network had before don't count.
 
-**Train networks from before version 1.18.1 again.** Until then the numbers of all records of a class were multiplied, which gave
-wrong tables without a message ([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
+**The menu command works from version 1.18.1.** In every version before, it stopped with an error right after the network was
+chosen ([#4521](https://github.com/UnBBayes/unbbayes/issues/4521)). **If you trained a network from a Java program** with a version
+before 1.18.1, train it again: the numbers of all records of a class were multiplied, which gave wrong tables without a message
+([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
 
 ## Learn from a program or an assistant
 

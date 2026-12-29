@@ -18,8 +18,11 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4426">
 				Numbers of 1,000 or more in a table no longer become a thousandth when they are copied and pasted, or typed the way they are shown. Copying takes all decimals. (4426)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4521">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning from the Tools menu no longer stops with an error after the network is chosen; it now asks for the data and trains the network. (4521)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="4238">
-				Plug-in Learning 1.18.1: Virtual Evidence Learning takes each record as a case of its own, instead of multiplying the numbers of all records of a class. Networks trained with it before should be trained again. (4238)
+				Plug-in Learning 1.18.1: Virtual Evidence Learning takes each record as a case of its own, instead of multiplying the numbers of all records of a class. Networks that a Java program trained with it should be trained again. (4238)
 			</action>
 		</release>
 
