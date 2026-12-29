@@ -484,6 +484,8 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Reason, after the restart | It needs {0}. · It can only change together with {0}. · It needs another plug-in that wasn't changed. | Ele precisa de {0}. · Ele só pode mudar junto com {0}. · Ele precisa de outro plug-in que não foi alterado. |
 | Reason, after the restart, a new plug-in | A file was in use. UnBBayes tries again at the next start. | Um arquivo estava em uso. O UnBBayes tenta de novo quando for aberto. |
 | Box, after the restart, one | The other change is made. | A outra mudança foi feita. |
+| Box, two or more | {0} may be missing until then. (several names) | {0} podem faltar até lá. |
+| Card, two versions | Version {0} needs {1}, so {2} is in use. ({1} is another plug-in) | A versão {0} precisa de {1}, por isso a {2} está em uso. |
 | Link, when UnBBayes is too old | Open the download page | Abrir a página de download |
 | Card | Not in use, because it was made for UnBBayes 4. A version for UnBBayes 5 is ready. | Não está em uso, porque foi feito para o UnBBayes 4. Há uma versão para o UnBBayes 5. |
 | Card | Not in use, because it was made for UnBBayes 4. You can leave it here or remove it. | Não está em uso, porque foi feito para o UnBBayes 4. Você pode deixá-lo aqui ou removê-lo. |
