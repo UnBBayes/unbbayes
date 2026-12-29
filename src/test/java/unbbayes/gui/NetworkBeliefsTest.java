@@ -24,11 +24,14 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.prefs.Preferences;
 
@@ -37,6 +40,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextPane;
 import javax.swing.LookAndFeel;
@@ -1354,17 +1358,191 @@ public class NetworkBeliefsTest {
 			BeliefCanvas canvas = beliefs().getCanvas();
 			Rectangle box = canvas.boxOf(node(node));
 			Point2D place = canvas.toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT));
-			Point from = new Point((int) place.getX(), (int) place.getY());
-			mouse(canvas, MouseEvent.MOUSE_PRESSED, from, 1, InputEvent.BUTTON1_DOWN_MASK, false);
-			for (int step = 1; step <= 4; step++) {
-				Point at = new Point(from.x + right * step / 4, from.y + down * step / 4);
-				canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
-						at.x, at.y, 0, false, MouseEvent.NOBUTTON));
+			drag(new Point((int) place.getX(), (int) place.getY()), right, down);
+		});
+		EdtTestSupport.settle();
+	}
+
+	/** Drags from a place on the screen, on the interface thread. */
+	private void drag(Point from, int right, int down) {
+		BeliefCanvas canvas = beliefs().getCanvas();
+		mouse(canvas, MouseEvent.MOUSE_PRESSED, from, 1, InputEvent.BUTTON1_DOWN_MASK, false);
+		for (int step = 1; step <= 4; step++) {
+			Point at = new Point(from.x + right * step / 4, from.y + down * step / 4);
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
+					at.x, at.y, 0, false, MouseEvent.NOBUTTON));
+		}
+		mouse(canvas, MouseEvent.MOUSE_RELEASED, new Point(from.x + right, from.y + down), 1, 0, false);
+		frame.validate();
+	}
+
+	private List<String> selected() {
+		List<String> names = new ArrayList<String>();
+		beliefs().getCanvas().getSelectedNodes().forEach(node -> names.add(node.getName()));
+		return names;
+	}
+
+	/** &#8679; and a click adds a card or takes it out, also on a state, which isn't observed then. */
+	@Test
+	public void severalCardsCanBeSelected() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		click("X", -1);
+		click("S", 0, 1, InputEvent.SHIFT_DOWN_MASK);
+		click("D", -1, 1, InputEvent.SHIFT_DOWN_MASK);
+		assertEquals(Arrays.asList("X", "S", "D"), selected());
+		assertTrue("nothing is observed", observed().isEmpty());
+		assertNull("no single node", beliefs().getCanvas().getSelectedNode());
+		String title = MessageFormat.format(GuiWords.of("nodesSelected"), 3);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(title, beliefs().getCanvas().getAccessibleContext().getAccessibleDescription());
+			assertEquals(3, rowsOfPanel().size());
+			assertFalse("no question about several", find(beliefs().getDetails(), "beliefChoices").isShowing());
+			assertFalse(beliefs().getBars().isShowing());
+		});
+		click("S", -1, 1, InputEvent.SHIFT_DOWN_MASK);
+		assertEquals("taken out", Arrays.asList("X", "D"), selected());
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("S"), Observation.is(0)));
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Arrays.asList("X", "D"), selected());
+			AbstractButton second = rowsOfPanel().get(1);
+			assertTrue(second.getAccessibleContext().getAccessibleName().contains(beliefs().getMostLikelyText(node("D"))));
+			second.doClick(0);
+			assertEquals("only that one", Arrays.asList("D"), selected());
+			assertTrue(beliefs().getBars().isShowing());
+			key(beliefs().getCanvas(), Shortcuts.menuKey(KeyEvent.VK_A).getKeyCode(), Shortcuts.menuKey(KeyEvent.VK_A).getModifiers());
+			assertEquals(8, selected().size());
+			window.changeToPNEditionPane();
+		});
+		seeBeliefs();
+		assertEquals("after a visit to Model", 8, selected().size());
+		click("D", -1);
+		assertEquals("a click without a drag", Arrays.asList("D"), selected());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectAllNodes()); // Edit > Select All, with the focus elsewhere
+		assertEquals(8, selected().size());
+		EdtTestSupport.runOnEdt(() -> key(beliefs().getCanvas(), KeyEvent.VK_DOWN, 0));
+		assertEquals("the keyboard goes to the states of one node", 1, selected().size());
+	}
+
+	private List<AbstractButton> rowsOfPanel() {
+		return all((Container) find(beliefs().getDetails(), "dependsOn"), "nodeValue");
+	}
+
+	/** A frame selects the cards that are inside it, and they move together. */
+	@Test
+	public void cardsInAFrameMoveTogether() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		BeliefCanvas canvas = beliefs().getCanvas();
+		EdtTestSupport.runOnEdt(() -> {
+			Rectangle top = canvas.boxOf(node("A")).union(canvas.boxOf(node("S")));
+			Point2D from = canvas.toView(new Point2D.Double(top.x - 4, top.y - 4)), to = canvas.toView(new Point2D.Double(top.getMaxX() + 4, top.getMaxY() + 4));
+			drag(new Point((int) from.getX(), (int) from.getY()), (int) (to.getX() - from.getX()) + 1, (int) (to.getY() - from.getY()) + 1);
+			assertTrue("beside the cards", canvas.getSelectedNodes().size() > 1);
+		});
+		List<String> inside = selected();
+		assertTrue(inside.toString(), inside.contains("A") && inside.contains("S") && inside.size() < 8);
+		assertFalse("only selected", canvas.hasMovedCards());
+		Map<String, Rectangle> before = cards();
+		drag("A", 0, 24, 16);
+		Map<String, Rectangle> after = cards();
+		Set<Point> ways = new HashSet<Point>();
+		for (String name : before.keySet()) {
+			Point way = new Point(after.get(name).x - before.get(name).x, after.get(name).y - before.get(name).y);
+			if (inside.contains(name)) {
+				ways.add(way);
+			} else {
+				assertEquals(name, new Point(), way);
 			}
-			mouse(canvas, MouseEvent.MOUSE_RELEASED, new Point(from.x + right, from.y + down), 1, 0, false);
+		}
+		assertEquals("all go the same way", 1, ways.size());
+		assertFalse(ways.contains(new Point()));
+		assertTrue("the state under the pointer isn't observed", observed().isEmpty());
+		assertEquals("still selected", inside, selected());
+		assertEquals(GuiWords.of("cardsMoved"), window.getStatus().getText());
+		drag("A", -1, -5000, -5000);
+		for (String name : inside) {
+			assertTrue("the first one at the edge stops all", cards().get(name).x >= 8 && cards().get(name).y >= 8);
+			assertEquals(cards().get("A").x - before.get("A").x, cards().get(name).x - before.get(name).x);
+		}
+	}
+
+	@Test
+	public void cardsCanBeAlignedAndDistributed() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		double x = node("X").getPosition().getX(), y = node("X").getPosition().getY();
+		click("X", -1);
+		EdtTestSupport.runOnEdt(() -> assertNull("one card", named(beliefs().menu(node("X"), -1), "cardsAlign")));
+		click("S", -1, 1, InputEvent.SHIFT_DOWN_MASK);
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("two have one gap", named(beliefs().menu(node("X"), -1), "cardsDistribute").isEnabled());
+			assertNull("not one of them", named(beliefs().menu(node("D"), -1), "cardsAlign"));
+		});
+		click("D", -1, 1, InputEvent.SHIFT_DOWN_MASK);
+		String[] names = {"X", "S", "D"};
+		Map<String, Rectangle> before = cards();
+		arrange("cardsAlign", "cardsLeft");
+		int left = Math.min(before.get("X").x, Math.min(before.get("S").x, before.get("D").x));
+		for (String name : names) {
+			assertEquals(left, cards().get(name).x);
+			assertEquals(before.get(name).y, cards().get(name).y);
+		}
+		assertEquals(GuiWords.of("cardsMoved"), window.getStatus().getText());
+		arrange("cardsAlign", "cardsBottom");
+		assertEquals(cards().get("X").getMaxY(), cards().get("S").getMaxY(), 0);
+		assertEquals(cards().get("X").getMaxY(), cards().get("D").getMaxY(), 0);
+		EdtTestSupport.runOnEdt(beliefs()::putCardsBack);
+		assertEquals(before, cards());
+		arrange("cardsAlign", "cardsRight");
+		assertEquals(cards().get("X").getMaxX(), cards().get("D").getMaxX(), 0);
+		arrange("cardsAlign", "cardsTop");
+		assertEquals(cards().get("X").y, cards().get("D").y);
+		EdtTestSupport.runOnEdt(beliefs()::putCardsBack);
+		for (boolean across : new boolean[] {true, false}) {
+			arrange("cardsDistribute", across ? "cardsAcross" : "cardsDown");
+			List<Rectangle> boxes = new ArrayList<Rectangle>();
+			for (String name : names) {
+				boxes.add(cards().get(name));
+			}
+			boxes.sort(Comparator.comparingDouble(box -> across ? box.getCenterX() : box.getCenterY()));
+			Rectangle one = boxes.get(0), two = boxes.get(1), three = boxes.get(2);
+			assertEquals(across ? two.x - one.getMaxX() : two.y - one.getMaxY(), across ? three.x - two.getMaxX() : three.y - two.getMaxY(), 1);
+		}
+		assertEquals("Model isn't touched", x, node("X").getPosition().getX(), 0);
+		assertEquals(y, node("X").getPosition().getY(), 0);
+	}
+
+	private void arrange(String menu, String how) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			JMenu open = (JMenu) named(beliefs().menu(node("X"), -1), menu);
+			((AbstractButton) find(open.getPopupMenu(), how)).doClick(0);
 			frame.validate();
 		});
 		EdtTestSupport.settle();
+	}
+
+	/** Three cards selected, and the menu of one of them, for the pull request. */
+	@Test
+	public void picturesOfSeveralCards() throws Throwable {
+		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
+			if (frame != null) {
+				EdtTestSupport.runOnEdt(() -> frame.dispose());
+				EdtTestSupport.settle();
+			}
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			click("X", 0);
+			click("S", -1);
+			click("X", -1, 1, InputEvent.SHIFT_DOWN_MASK);
+			click("D", -1, 1, InputEvent.SHIFT_DOWN_MASK);
+			picture(look, "several-");
+		}
 	}
 
 	private Map<String, Rectangle> cards() {

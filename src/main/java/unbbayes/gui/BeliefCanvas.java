@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.BasicStroke;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -16,9 +17,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +33,7 @@ import javax.swing.JComponent;
 import javax.swing.JToolTip;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -127,11 +131,18 @@ public class BeliefCanvas extends UCanvas {
 	/** The nodes from the lowest card to the top one: a card that was moved can cover others. */
 	private transient List<Node> stack = new ArrayList<Node>();
 	private transient Runnable moveListener, clickListener;
-	/** Where the button went down, on the canvas at 100%, and how far from the corner of the card that is. */
-	private transient Point pressedAt, grip;
+	/** Where the button went down, on the canvas at 100%. */
+	private transient Point pressedAt;
 	private boolean dragging;
 	private transient Observer observer;
+	/** Of several selected nodes, the one that the keyboard goes on from. */
 	private transient Node selected;
+	/** Every selected node; in the MEBN editor, no more than one. */
+	private final transient List<Node> selection = new ArrayList<Node>();
+	/** Where the cards that are dragged stood before, on the canvas at 100%. */
+	private final transient Map<Node, Point> dragged = new IdentityHashMap<Node, Point>();
+	/** The frame that selects the cards inside it; null while none is drawn. */
+	private transient Rectangle band;
 	private transient Node pressed;
 	private int pressedState = -1;
 	private transient Node hovered;
@@ -166,6 +177,15 @@ public class BeliefCanvas extends UCanvas {
 				@Override
 				public void actionPerformed(ActionEvent e) {
 					spaceTapped();
+				}
+			});
+			getInputMap().put(Shortcuts.menuKey(KeyEvent.VK_A), "selectAll"); // Edit > Select All finds it here too
+			getActionMap().put("selectAll", new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					selectAll();
 				}
 			});
 		}
@@ -239,6 +259,9 @@ public class BeliefCanvas extends UCanvas {
 		List<Integer> states = card.getStatesShown(selected);
 		int next = Math.max(0, Math.min(states.indexOf(focusedState) + step, states.size() - 1)); // from the card itself to the first one
 		focusShown = true;
+		if (selection.size() > 1) { // a state belongs to one node
+			select(selected);
+		}
 		if (!states.isEmpty()) {
 			focusedState = states.get(next);
 		}
@@ -258,9 +281,14 @@ public class BeliefCanvas extends UCanvas {
 
 	/** A screen reader hears the selected node, and the state that has the focus. */
 	private void describe() {
-		getAccessibleContext().setAccessibleDescription(selected == null ? null : focusedState < 0 ? beliefs.getName(selected)
+		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText() : focusedState < 0 ? beliefs.getName(selected)
 				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " "
 						+ percent.format(beliefs.getBelief(selected, focusedState)));
+	}
+
+	/** @return for example <i>3 nodes selected</i> */
+	String getSelectionText() {
+		return MessageFormat.format(words.getString("nodesSelected"), selection.size());
 	}
 
 	/**
@@ -287,8 +315,9 @@ public class BeliefCanvas extends UCanvas {
 		stopDragging();
 		hovered = pressed = null;
 		arrange();
+		selection.removeIf(node -> !shows(node));
 		if (!shows(selected)) {
-			selected = null;
+			selected = selection.isEmpty() ? null : selection.get(selection.size() - 1);
 		}
 		focusedState = -1; // its states may be others now
 	}
@@ -394,29 +423,91 @@ public class BeliefCanvas extends UCanvas {
 		return box;
 	}
 
-	/**
-	 * Moves a card, and no other one: neither does the drawing slide while a card is dragged, nor when it is let go.
-	 *
-	 * @param x where its left side should be on the canvas. The card stops at the left and the upper edge, and at the others too as
-	 *          long as the whole canvas can be seen. A canvas that scrolls gets larger instead
-	 */
-	private void move(Node node, int x, int y) {
-		Rectangle box = layout.boxes.get(node);
+	/** Drags every selected card, or the one under the pointer, as far as the pointer went since the button went down. */
+	private void drag(Point to) {
+		int x = to.x - pressedAt.x, y = to.y - pressedAt.y;
 		Dimension room = getModelSize();
-		Point shift = shift();
 		JViewport viewport = getScrollViewport();
 		Dimension seen = viewport == null ? getSize() : viewport.getExtentSize();
-		if (getWidth() <= seen.width) {
-			x = Math.min(x, room.width - EDGE - box.width);
+		for (Map.Entry<Node, Point> each : dragged.entrySet()) {
+			Rectangle box = layout.boxes.get(each.getKey());
+			if (getWidth() <= seen.width) {
+				x = Math.min(x, room.width - EDGE - box.width - each.getValue().x);
+			}
+			if (getHeight() <= seen.height) {
+				y = Math.min(y, room.height - EDGE - box.height - each.getValue().y);
+			}
 		}
-		if (getHeight() <= seen.height) {
-			y = Math.min(y, room.height - EDGE - box.height);
+		for (Point from : dragged.values()) { // after the other edges: these two always hold
+			x = Math.max(x, EDGE - from.x);
+			y = Math.max(y, EDGE - from.y);
 		}
-		moves.put(node, new Point(Math.max(EDGE, x) - shift.x - box.x, Math.max(EDGE, y) - shift.y - box.y));
+		Map<Node, Point> places = new IdentityHashMap<Node, Point>();
+		for (Map.Entry<Node, Point> each : dragged.entrySet()) {
+			places.put(each.getKey(), new Point(each.getValue().x + x, each.getValue().y + y));
+		}
+		move(places);
+	}
+
+	/**
+	 * Moves cards, and no other ones: neither does the drawing slide while cards are dragged, nor when they are let go. They stop at the left and the
+	 * upper edge, and at the others too as long as the whole canvas can be seen. A canvas that scrolls gets larger instead.
+	 *
+	 * @param places where the upper left corner of each card should be on the canvas
+	 */
+	private void move(Map<Node, Point> places) {
+		Point shift = shift();
+		places.forEach((node, place) -> {
+			Rectangle box = layout.boxes.get(node);
+			moves.put(node, new Point(place.x - shift.x - box.x, place.y - shift.y - box.y));
+		});
 		reach = reach.union(getReach()); // it only grows: with less room, the other cards would slide
 		setModelPreferredSize(layout.size);
 		revalidate();
 		repaint();
+	}
+
+	/** Moves the selected cards to one line. @param side {@link SwingConstants#LEFT}, <code>RIGHT</code>, <code>TOP</code> or <code>BOTTOM</code> */
+	void align(int side) {
+		Rectangle all = null;
+		for (Node node : selection) {
+			all = all == null ? boxOf(node) : all.union(boxOf(node));
+		}
+		Map<Node, Point> places = new IdentityHashMap<Node, Point>();
+		for (Node node : selection) {
+			Rectangle box = boxOf(node);
+			places.put(node, new Point(side == SwingConstants.LEFT ? all.x : side == SwingConstants.RIGHT ? all.x + all.width - box.width : box.x,
+					side == SwingConstants.TOP ? all.y : side == SwingConstants.BOTTOM ? all.y + all.height - box.height : box.y));
+		}
+		moveSelected(places);
+	}
+
+	/** Makes the gaps between the selected cards equal. The first and the last one stay. @param across from left to right, otherwise from the top down */
+	void distribute(boolean across) {
+		List<Node> inOrder = new ArrayList<Node>(selection);
+		inOrder.sort(Comparator.comparingDouble(node -> across ? boxOf(node).getCenterX() : boxOf(node).getCenterY()));
+		Rectangle first = boxOf(inOrder.get(0)), last = boxOf(inOrder.get(inOrder.size() - 1));
+		double gap = across ? last.getMaxX() - first.x : last.getMaxY() - first.y;
+		for (Node node : inOrder) {
+			gap -= across ? boxOf(node).width : boxOf(node).height;
+		}
+		gap /= inOrder.size() - 1;
+		Map<Node, Point> places = new IdentityHashMap<Node, Point>();
+		double next = across ? first.x : first.y;
+		for (Node node : inOrder) {
+			Rectangle box = boxOf(node);
+			places.put(node, across ? new Point((int) Math.round(next), box.y) : new Point(box.x, (int) Math.round(next)));
+			next += gap + (across ? box.width : box.height);
+		}
+		moveSelected(places);
+	}
+
+	private void moveSelected(Map<Node, Point> places) {
+		places.entrySet().removeIf(each -> boxOf(each.getKey()).getLocation().equals(each.getValue()));
+		if (!places.isEmpty() && moveListener != null) {
+			move(places);
+			moveListener.run();
+		}
 	}
 
 	private void stopDragging() {
@@ -424,6 +515,11 @@ public class BeliefCanvas extends UCanvas {
 			dragging = false;
 			setAutoscrolls(false);
 			setCursor(null);
+		}
+		if (band != null) {
+			band = null;
+			setAutoscrolls(false);
+			repaint();
 		}
 	}
 
@@ -454,21 +550,49 @@ public class BeliefCanvas extends UCanvas {
 		return node != null && layout.boxes.containsKey(node);
 	}
 
-	/** @return the selected node, or null */
+	/** @return the selected node; null if there is none, or more than one */
 	public Node getSelectedNode() {
-		return selected;
+		return selection.size() == 1 ? selected : null;
+	}
+
+	/** @return every selected node, in the order in which they were selected */
+	List<Node> getSelectedNodes() {
+		return new ArrayList<Node>(selection);
 	}
 
 	/** Selects a node without telling the change listeners. @param node one that isn't on the canvas selects none */
 	public void setSelectedNode(Node node) {
+		setSelectedNodes(Collections.singletonList(node));
+	}
+
+	/** Selects these nodes, and no others, without telling the change listeners. Those that aren't on the canvas are left out. */
+	void setSelectedNodes(Collection<Node> nodes) {
 		Node before = selected;
-		selected = shows(node) ? node : null;
-		if (selected != before) {
+		List<Node> next = new ArrayList<Node>(nodes);
+		next.removeIf(node -> !shows(node));
+		selection.clear();
+		selection.addAll(next);
+		selected = next.isEmpty() ? null : next.get(next.size() - 1);
+		if (selected != before || next.size() > 1) {
 			focusedState = -1;
 		}
-		raise(selected);
+		next.forEach(this::raise);
 		describe();
 		repaint();
+	}
+
+	private boolean isSelected(Node node) {
+		for (Node each : selection) {
+			if (each == node) { // two nodes with the same name are equal
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** <i>Select All</i>. */
+	void selectAll() {
+		select(new ArrayList<Node>(nodes));
 	}
 
 	/** Brings a node to the middle of what can be seen, also right after {@link #setNodes(Collection, Function)}. */
@@ -530,7 +654,11 @@ public class BeliefCanvas extends UCanvas {
 	}
 
 	private void select(Node node) {
-		setSelectedNode(node);
+		select(Collections.singletonList(node));
+	}
+
+	private void select(Collection<Node> nodes) {
+		setSelectedNodes(nodes);
 		ChangeEvent event = new ChangeEvent(this);
 		for (ChangeListener listener : listenerList.getListeners(ChangeListener.class)) {
 			listener.stateChanged(event);
@@ -602,6 +730,7 @@ public class BeliefCanvas extends UCanvas {
 		requestFocusInWindow(FocusEvent.Cause.MOUSE_EVENT);
 		stopDragging();
 		pressed = null;
+		pressedAt = null; // only what follows can begin a drag
 		if (opensMenu(e)) {
 			return;
 		}
@@ -619,17 +748,25 @@ public class BeliefCanvas extends UCanvas {
 			return;
 		}
 		Node node = nodeAt(e.getPoint());
+		if (words != null && e.isShiftDown()) { // adds a card to the others, or takes it out; also on a state, which isn't observed then
+			if (node != null) {
+				List<Node> changed = getSelectedNodes();
+				if (!changed.removeIf(other -> other == node)) {
+					changed.add(node);
+				}
+				select(changed);
+			}
+			return;
+		}
 		pressedState = stateAt(node, e.getPoint());
 		pressed = node;
-		if (node != null) {
-			Rectangle box = boxOf(node);
-			pressedAt = e.getPoint();
-			grip = new Point(e.getX() - box.x, e.getY() - box.y);
-		}
+		pressedAt = e.getPoint();
 		if (node != null && pressedState < 0) {
-			select(node);
+			if (selection.size() < 2 || !isSelected(node)) { // otherwise they may be dragged together
+				select(node);
+			}
 		} else if (node == null && words != null && selected != null) {
-			select(null);
+			select(Collections.<Node>emptyList());
 		}
 	}
 
@@ -642,11 +779,23 @@ public class BeliefCanvas extends UCanvas {
 	public void mouseReleased(MouseEvent e) {
 		clicking = false;
 		if (dragging) {
-			move(pressed, e.getX() - grip.x, e.getY() - grip.y); // while Swing scrolls by itself, it leaves out the last drags
+			drag(e.getPoint()); // while Swing scrolls by itself, it leaves out the last drags
 			stopDragging();
 			pressed = null;
 			mouseMoved(e); // the pointer may be on a state now
 			moveListener.run();
+			return;
+		}
+		if (band != null) {
+			stretch(e.getPoint());
+			Rectangle frame = band;
+			stopDragging();
+			List<Node> inside = new ArrayList<Node>(nodes);
+			inside.removeIf(node -> !frame.contains(boxOf(node)));
+			if (!inside.isEmpty()) {
+				select(inside);
+			}
+			mouseMoved(e);
 			return;
 		}
 		if (opensMenu(e)) {
@@ -655,6 +804,9 @@ public class BeliefCanvas extends UCanvas {
 		}
 		Node node = pressed;
 		pressed = null;
+		if (node != null && pressedState < 0 && selection.size() > 1) { // it wasn't dragged with the others, so it was only clicked
+			select(node);
+		}
 		if (node != null && pressedState < 0 && clickListener != null) {
 			clickListener.run();
 		}
@@ -663,25 +815,46 @@ public class BeliefCanvas extends UCanvas {
 		}
 	}
 
-	/** Drags a card, also by one of its states, which then isn't observed. There is no rubber band: one node is selected at a time. */
+	/** Drags a card, also by one of its states, which then isn't observed, and with it the others if it is one of several selected ones. Beside the cards, it draws a frame. */
 	@Override
 	public void mouseDragged(MouseEvent e) {
-		if (moveListener == null || pressed == null || !SwingUtilities.isLeftMouseButton(e)) {
+		if (!SwingUtilities.isLeftMouseButton(e) || pressedAt == null) {
+			return;
+		}
+		boolean far = e.getPoint().distance(pressedAt) * getZoom() >= DRAG_FROM; // a hand that isn't quite still clicks
+		if (pressed == null) {
+			if (band != null || far && words != null) {
+				setAutoscrolls(true);
+				stretch(e.getPoint());
+			}
+			return;
+		}
+		if (moveListener == null) {
 			return;
 		}
 		if (!dragging) {
-			if (e.getPoint().distance(pressedAt) * getZoom() < DRAG_FROM) {
-				return; // a hand that isn't quite still clicks
+			if (!far) {
+				return;
 			}
 			dragging = true;
 			hover(null, -1);
 			setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
 			setAutoscrolls(true);
-			if (pressed != selected) {
+			if (!isSelected(pressed)) {
 				select(pressed);
 			}
+			dragged.clear();
+			for (Node node : selection) {
+				dragged.put(node, boxOf(node).getLocation());
+			}
 		}
-		move(pressed, e.getX() - grip.x, e.getY() - grip.y);
+		drag(e.getPoint());
+	}
+
+	private void stretch(Point to) {
+		band = new Rectangle(pressedAt);
+		band.add(to);
+		repaint();
 	}
 
 	@Override
@@ -778,7 +951,7 @@ public class BeliefCanvas extends UCanvas {
 					BeliefLayout.Arc arc = each.straight || moves.containsKey(each.parent) || moves.containsKey(each.child)
 							// to the cards as they are now, which can be lower than their room
 							? BeliefLayout.Arc.straight(each.parent, each.child, getCard(each.parent), getCard(each.child)) : each;
-					boolean marked = arc.child == selected || arc.parent == selected;
+					boolean marked = isSelected(arc.child) || isSelected(arc.parent);
 					if (marked == (pass == 1)) {
 						g.setColor(marked ? palette.accent() : palette.arc());
 						g.setStroke(NodeStyle.ARC_STROKE);
@@ -794,11 +967,19 @@ public class BeliefCanvas extends UCanvas {
 			for (Node node : stack) {
 				Rectangle box = getCard(node);
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
-					card.paint(g, node, box, node == selected, node == hovered ? hoveredState : -1);
+					card.paint(g, node, box, isSelected(node), node == hovered ? hoveredState : -1);
 					if (focusShown && node == selected) {
 						card.paintFocus(g, node, box, focusedState); // without words, its states have the focus in NodeBars
 					}
 				}
+			}
+			if (band != null) {
+				g.translate(-shift.x, -shift.y);
+				g.setColor(palette.selectionFill());
+				g.fill(band);
+				g.setColor(palette.accent());
+				g.setStroke(new BasicStroke(1));
+				g.draw(band);
 			}
 		} finally {
 			g.dispose();

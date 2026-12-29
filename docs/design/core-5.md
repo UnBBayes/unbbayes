@@ -415,7 +415,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 | A node, no evidence | Its states with their bars, under *How probable each state is*. No line, because nothing changed. Then *What do you know about it?* and *Depends on* |
 | A node, with evidence | *What the evidence changed*, as in the picture above |
 | An observed node | The same, and its state is chosen under *What do you know about it?* |
-| Several nodes | *3 nodes selected*, and a list of them with their most likely state. A click on one selects only that one |
+| Several nodes | *3 nodes selected*, and a list of them with their most likely state. A click on one selects only that one. The first 20 show, then *Show all* |
 
 - ***Observed nodes on top* is on at first.** An observed node then stands only in *Evidence*. While the filter has a text, *Nodes* shows it too, so that a name is always found.
 - **The keyboard in *What do you know about it?*** The arrows only move the focus, and Space or Enter chooses. Otherwise each arrow would change the evidence and calculate again.
@@ -470,6 +470,7 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
 - **Moving a card** works as today: drag it, or use *Align* and *Distribute*. It changes only this view. Today it also moves the node in the file; in 5.0, *Model* is the place for that, because in rows a card's place says nothing about the node's.
     - **Decided:** [Rommel decided it](https://github.com/UnBBayes/unbbayes/issues/2989#issuecomment-8037969546) on 2026-12-24: *Only the view*. The release notes of 5.0 name the change.
     - **The user is told when it happens.** The first time cards are moved in an open network, by dragging, *Align* or *Distribute*, the status line says *This move is only for Beliefs. To move nodes in the network, use Model.* A screen reader reads it too. It goes away like the line about an impossible observation: with the next observation, when another node is selected, or with Esc. It comes once for each network, until that is closed.
+    - **Several cards at once:** drag a frame around them, ⌘A for all, or ⇧ and a click to add one or take it out. Dragging one of them moves them all. A right-click on one of them has *Align* (left, right, top, bottom) and *Distribute* (equal gaps, from three cards on; the first and the last stay).
     - The arcs of a card that was moved in rows are straight.
     - A card can be dragged by its name and by its states. A drag starts after 5 px, and then no state is observed. A moved card can cover
       another one: the one that was selected last is on top.
@@ -1016,6 +1017,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Nothing is observed yet. Observe something, and every number here changes to fit it. | Nada foi observado ainda. Observe algo, e todos os números mudam de acordo. |
 | Click a node's name to see more about it. · These numbers count your 3 observations. | Clique no nome de um nó para saber mais sobre ele. · Estes números contam com as suas 3 observações. |
 | 3 nodes selected | 3 nós selecionados |
+| Align: Left · Right · Top · Bottom | Alinhar: À esquerda · À direita · Em cima · Embaixo |
+| Distribute: Horizontally · Vertically | Distribuir: Na horizontal · Na vertical |
 | Compiling… · Updating… · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 8 segundos até agora. Crenças abre quando terminar. |
 | The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |

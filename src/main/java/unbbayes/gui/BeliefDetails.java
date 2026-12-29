@@ -160,6 +160,17 @@ final class BeliefDetails extends JPanel {
 		}
 	}
 
+	/** Shows a list of nodes, each with its most likely state. A click on one selects only that one. */
+	void setNodes(List<Node> nodes) {
+		setNode(null);
+		for (JComponent part : new JComponent[] {size, statesTitle, clickName}) {
+			show(part, false);
+		}
+		show(sentence, beliefs.getUpdates().isOutOfDate()); // the numbers are the old ones then
+		show(parents, true);
+		showRows(nodes, 20);
+	}
+
 	/** Shows a node with its new numbers. @param node null for the network */
 	void setNode(Node node) {
 		this.node = node;
@@ -167,6 +178,7 @@ final class BeliefDetails extends JPanel {
 		int observed = beliefs.getUpdates().getCounted().size();
 		statesTitle.setText(words.getString(one && counts ? "detailsChanged" : "detailsProbable"));
 		show(size, !one);
+		show(statesTitle, true);
 		((Line) statesTitle.getParent()).setSpaceAbove(one ? 8 : 20);
 		show(bars, one);
 		show(legend, one && counts);
@@ -328,17 +340,22 @@ final class BeliefDetails extends JPanel {
 	}
 
 	private void showParents() {
+		showRows(node.getParentNodes(), 8);
+		show(parents, !node.getParentNodes().isEmpty());
+		show(noParents, node.getParentNodes().isEmpty());
+	}
+
+	/** @param first how many are there before the user asks for all */
+	private void showRows(List<? extends INode> nodes, int first) {
 		List<NodeValueList.Row> rows = new ArrayList<NodeValueList.Row>();
 		BeliefUpdates updates = beliefs.getUpdates();
-		for (INode each : node.getParentNodes()) {
-			Node parent = (Node) each;
-			boolean observed = updates.getObservations().containsKey(parent) && updates.isCounted((TreeVariable) parent);
-			rows.add(new NodeValueList.Row(parent, shown.getName(parent), beliefs.getMostLikelyText(parent), null,
-					observed ? NodeValueList.Mark.TICK : NodeValueList.Mark.NONE, false, NodeShape.of(parent)));
+		for (INode each : nodes) {
+			Node one = (Node) each;
+			boolean observed = updates.getObservations().containsKey(one) && updates.isCounted((TreeVariable) one);
+			rows.add(new NodeValueList.Row(one, shown.getName(one), beliefs.getMostLikelyText(one), null,
+					observed ? NodeValueList.Mark.TICK : NodeValueList.Mark.NONE, false, NodeShape.of(one)));
 		}
-		parents.setGroups(Collections.singletonList(new NodeValueList.Group(null, 8, rows)));
-		show(parents, !rows.isEmpty());
-		show(noParents, rows.isEmpty());
+		parents.setGroups(Collections.singletonList(new NodeValueList.Group(null, first, rows)));
 	}
 
 	// ---- the look
