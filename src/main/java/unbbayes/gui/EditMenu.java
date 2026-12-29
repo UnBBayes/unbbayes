@@ -204,7 +204,7 @@ public class EditMenu extends JMenu {
 		GraphPane shown = ((NetworkWindow) window).getGraphPane();
 		ViewSteps steps = shown == null ? null : shown.stepsOfBothViews();
 		if (steps != null) {
-			return command == Command.UNDO && steps.canUndo() || command == Command.REDO && steps.canRedo() ? shown : null;
+			return command == Command.SELECT_ALL || command == Command.UNDO && steps.canUndo() || command == Command.REDO && steps.canRedo() ? shown : null;
 		}
 		NetworkController controller = ((NetworkWindow) window).getController();
 		SENController evidence = controller == null ? null : controller.getSENController();

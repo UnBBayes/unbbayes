@@ -33,6 +33,11 @@ public interface NodeBeliefs {
 		return false;
 	}
 
+	/** @return whether the user said that the node isn't in this state */
+	default boolean isRuledOut(Node node, int state) {
+		return false;
+	}
+
 	/** @return whether a click on a state means anything; without, the numbers can only be read */
 	default boolean isObservable(Node node) {
 		return true;
@@ -77,6 +82,16 @@ public interface NodeBeliefs {
 		List<Integer> ranked = new ArrayList<Integer>(states);
 		ranked.sort(Comparator.comparingDouble(state -> -Math.rint(belief.applyAsDouble(state) * 1e6)));
 		return ranked;
+	}
+
+	/** @return whether one of the node's states was ruled out */
+	default boolean isRuledOut(Node node) {
+		for (int state : getStates(node)) {
+			if (isRuledOut(node, state)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** @return whether one of the node's states was observed */

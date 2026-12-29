@@ -66,7 +66,7 @@ public class NodeBars extends JComponent {
 	private int current;
 	private int pressed = -1;
 	private int hovered = -1;
-	private final String observedWord;
+	private final String observedWord, ruledOutWord;
 	private boolean focused;
 
 	/** @param percent writes the numbers */
@@ -77,6 +77,7 @@ public class NodeBars extends JComponent {
 	/** @param resource the words, from {@code unbbayes.gui.resources.GuiResources} */
 	NodeBars(NodeBeliefs beliefs, PercentText percent, ResourceBundle resource) {
 		observedWord = resource.getString("nodeObserved");
+		ruledOutWord = resource.getString("nodeRuledOut");
 		this.beliefs = beliefs;
 		this.percent = percent;
 		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
@@ -235,7 +236,7 @@ public class NodeBars extends JComponent {
 
 	private String textOf(int state) {
 		return node.getStateAt(state) + " " + percent.format(beliefs.getBelief(node, state))
-				+ (beliefs.isObserved(node, state) ? ", " + observedWord : "");
+				+ (beliefs.isObserved(node, state) ? ", " + observedWord : beliefs.isRuledOut(node, state) ? ", " + ruledOutWord : "");
 	}
 
 	private void click(int row) {

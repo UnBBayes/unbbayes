@@ -22,11 +22,13 @@ import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JDialog;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 import unbbayes.controller.BeliefUpdates;
@@ -86,7 +88,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private boolean moveExplained;
 	/** What the status line says about the first move, and what it said before; null when it doesn't. */
 	private String notice, beforeNotice;
-	private transient Node selectedAtNotice;
+	private transient List<Node> selectedAtNotice;
 
 	/** @return the cards for this window, or null if it always shows the compiled network as today: a plug-in's own window does */
 	static NetworkBeliefs of(NetworkWindow window, ResourceBundle words) {
@@ -300,7 +302,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		compilation = evidence.getCompilations();
 		shown.forget();
 		canvas.setNodes(getNodes(), Node::getParentNodes, NetworkBeliefs::middle);
-		canvas.setSelectedNode(canvas.getSelectedNode());
+		canvas.setSelectedNodes(canvas.getSelectedNodes());
 		updates.compiled(evidence.getCompilationMillis(), steps.getObservations());
 		if (fromNodes || !there.isEmpty()) {
 			observeOnly(there);
@@ -453,7 +455,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		moveExplained = true;
 		beforeNotice = window.getStatus().getText();
 		notice = words.getString("cardsMoved");
-		selectedAtNotice = canvas.getSelectedNode();
+		selectedAtNotice = canvas.getSelectedNodes();
 		window.setStatus(notice);
 	}
 
@@ -501,12 +503,28 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			menu.add(not);
 		}
 		ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
+		List<Node> selected = canvas.getSelectedNodes();
+		if (selected.size() > 1 && selected.contains(node)) {
+			menu.addSeparator();
+			JMenu align = new JMenu(words.getString("cardsAlign")), distribute = new JMenu(words.getString("cardsDistribute"));
+			align.setName("cardsAlign");
+			distribute.setName("cardsDistribute");
+			ModelHeader.item(align.getPopupMenu(), "cardsLeft", words, null, () -> canvas.align(SwingConstants.LEFT));
+			ModelHeader.item(align.getPopupMenu(), "cardsRight", words, null, () -> canvas.align(SwingConstants.RIGHT));
+			ModelHeader.item(align.getPopupMenu(), "cardsTop", words, null, () -> canvas.align(SwingConstants.TOP));
+			ModelHeader.item(align.getPopupMenu(), "cardsBottom", words, null, () -> canvas.align(SwingConstants.BOTTOM));
+			ModelHeader.item(distribute.getPopupMenu(), "cardsAcross", words, null, () -> canvas.distribute(true));
+			ModelHeader.item(distribute.getPopupMenu(), "cardsDown", words, null, () -> canvas.distribute(false));
+			distribute.setEnabled(selected.size() > 2); // with two, there is only one gap
+			menu.add(align);
+			menu.add(distribute);
+		}
 		return menu;
 	}
 
 	/** The user selected a node, or none. In a narrow window the panel waits for the button <i>Details</i>, because it would cover the canvas. */
 	private void selected() {
-		if (canvas.getSelectedNode() != selectedAtNotice) {
+		if (!canvas.getSelectedNodes().equals(selectedAtNotice)) {
 			hideNotice();
 		}
 		if (!canvas.isPressed()) { // otherwise it opens with a click: a drag leaves the panel as it is, so that the canvas keeps its width
@@ -516,13 +534,20 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	private void openPanel() {
-		if (canvas.getSelectedNode() != null && !columns.isPanelFolded()) {
+		if (!canvas.getSelectedNodes().isEmpty() && !columns.isPanelFolded()) {
 			columns.setPanelOpen(true);
 		}
 	}
 
 	private void showSelected() {
 		Node node = canvas.getSelectedNode();
+		List<Node> several = canvas.getSelectedNodes();
+		if (several.size() > 1) {
+			details.setNodes(several);
+			panel.setTitle(null, canvas.getSelectionText());
+			list.getNodeList().setSelectedNode(null);
+			return;
+		}
 		details.setNode(node);
 		if (node != null) {
 			panel.setTitle(NodeShape.of(node), shown.getName(node));
@@ -755,6 +780,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		@Override
 		public boolean isObserved(Node node, int state) {
 			return Observation.is(state).equals(observations.get(node)) && updates.isCounted((TreeVariable) node);
+		}
+
+		/** Like green, only when it is counted. */
+		@Override
+		public boolean isRuledOut(Node node, int state) {
+			Observation observation = observations.get(node);
+			return observation != null && observation.getExcluded().contains(state) && updates.isCounted((TreeVariable) node);
 		}
 
 		@Override

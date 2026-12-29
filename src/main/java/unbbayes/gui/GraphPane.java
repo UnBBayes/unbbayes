@@ -2096,6 +2096,10 @@ public class GraphPane extends UCanvas {
 	 * does, so the rest of the window (e.g. the evidence tree) follows (CORE-26).
 	 */
 	public void selectAllNodes() {
+		if (isCompiled() && stepsOfBothViews() != null) { // Beliefs of Core 5.0 shows them as cards
+			controller.getScreen().getBeliefs().getCanvas().selectAll();
+			return;
+		}
 		for (Node node : controller.getGraph().getNodes()) {
 			UShape shape = getNodeUShape(node);
 			if (shape != null) {

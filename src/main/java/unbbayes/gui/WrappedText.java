@@ -3,7 +3,12 @@ package unbbayes.gui;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 
 import javax.swing.BorderFactory;
 import javax.swing.JTextPane;
@@ -72,6 +77,33 @@ final class WrappedText extends JTextPane {
 			getStyledDocument().insertString(getStyledDocument().getLength(), part, look);
 		} catch (javax.swing.text.BadLocationException e) {
 			throw new IllegalStateException(e); // the end of a document is a place in it
+		}
+	}
+
+	/**
+	 * The true widths of the letters. Swing measures in whole pixels at 100%, but on Linux a screen at 150% or 200% gets letters that are
+	 * wider or narrower than that, and then the bold part covers the space before it.
+	 */
+	@Override
+	public FontMetrics getFontMetrics(Font font) {
+		Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+		try {
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+			return g.getFontMetrics(font);
+		} finally {
+			g.dispose();
+		}
+	}
+
+	@Override
+	protected void paintComponent(Graphics g) {
+		Graphics2D own = (Graphics2D) g.create();
+		try {
+			own.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+			super.paintComponent(own);
+		} finally {
+			own.dispose();
 		}
 	}
 
