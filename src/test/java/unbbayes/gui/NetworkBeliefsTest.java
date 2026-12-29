@@ -321,6 +321,7 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+<<<<<<< HEAD
 	/** Chooses these rows in the filter's window, as the user does with the keyboard. */
 	private void filter(String... names) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
@@ -528,6 +529,19 @@ public class NetworkBeliefsTest {
 			frame.validate();
 			assertTrue("a small zoom", same(plain, paint(canvas.getPicture())));
 		});
+=======
+	/** An update that fails says why. */
+	@Test
+	public void aFailedUpdateSaysWhy() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		List<String> messages = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(title + ": " + message));
+			beliefs().failed(new IllegalStateException("too large"));
+		});
+		assertEquals(Arrays.asList((isPortuguese() ? "Erro" : "Error") + ": too large"), messages);
+>>>>>>> core/2989-more
 	}
 
 	/** Another algorithm compiles on a thread of its own. What was counted counts again, and what waited waits. */
