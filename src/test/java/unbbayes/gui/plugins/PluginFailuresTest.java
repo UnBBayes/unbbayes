@@ -301,6 +301,8 @@ public class PluginFailuresTest {
 		show(start.open(RELEASES));
 		assertEquals("Restart UnBBayes first. The last start couldn't finish its changes. Name of base may be missing until then. [Restart UnBBayes]", box());
 		assertFalse("downloading again doesn't help", texts(panel).contains("Try again"));
+		assertEquals("one button for the restart is enough", "Close", ((JButton) find("last")).getText());
+		assertEquals("Checked for updates just now", ((FlowText) find("said")).getText());
 		click("noticeButton");
 		assertEquals(1, host.restarted);
 		assertNull(host.before);
@@ -485,6 +487,17 @@ public class PluginFailuresTest {
 		click("button.alone");
 		shelf.run(() -> shelf.shelf.undo(shelf.get("fresh")));
 		assertEquals("Undo of the new one keeps the old one", "alone 1.0.0", shelf.restart());
+	}
+
+	/** Names can be long. The text wraps, so that the question isn't as wide as the screen. */
+	@Test
+	public void aQuestionIsNotTooWide() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			String text = "Name of strict 1.0.0 doesn't work with Name of base 2.0.0. It stops working until there is a new version of it. Your models don't change.";
+			java.awt.Dimension size = PluginManagerWindow.getText(new PluginWords.Question("Update it?", text, "Update")).getPreferredSize();
+			assertEquals(PluginSizes.px(420), size.width);
+			assertTrue("more than two lines: " + size.height, size.height > PluginSizes.px(40));
+		});
 	}
 
 	// ---- loading

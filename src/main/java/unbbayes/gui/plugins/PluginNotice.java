@@ -37,6 +37,7 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 		second.addActionListener(e -> press.accept(notice.second.action));
 		link.setName("noticeLink");
 		link.setMargin(new java.awt.Insets(0, 0, 0, 0));
+		link.setHorizontalAlignment(JButton.LEADING);
 		link.addActionListener(e -> press.accept(notice.link.action));
 		add(text);
 		add(link);
@@ -115,7 +116,8 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 		if (link.isVisible()) {
 			Dimension size = link.getPreferredSize();
 			if (apply) { // a long path is cut, and its tooltip has all of it
-				link.setBounds(x, y + height + gap, Math.min(size.width, width), size.height);
+				int edge = link.getInsets().left; // its letters stand below those of the text
+				link.setBounds(x - edge, y + height + gap, Math.min(size.width, width + edge), size.height);
 				link.setToolTipText(link.isEnabled() && size.width > width ? link.getText() : link.isEnabled() ? null : link.getToolTipText());
 			}
 			height += gap + size.height;

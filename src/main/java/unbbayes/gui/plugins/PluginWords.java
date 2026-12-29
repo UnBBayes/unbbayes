@@ -534,7 +534,7 @@ final class PluginWords {
 		if (shelf.getConnection() != Connection.READY) {
 			return "";
 		}
-		if (!shelf.getUpdatable().isEmpty() || !shelf.getFailed().isEmpty() || !shelf.getBatch().isEmpty() || !shelf.in(State.NOT_CHANGED).isEmpty()
+		if (shelf.getBlocked() != null || !shelf.getUpdatable().isEmpty() || !shelf.getFailed().isEmpty() || !shelf.getBatch().isEmpty() || !shelf.in(State.NOT_CHANGED).isEmpty()
 				|| !shelf.in(State.CAN_REPLACE).isEmpty()) {
 			return get("checked");
 		}

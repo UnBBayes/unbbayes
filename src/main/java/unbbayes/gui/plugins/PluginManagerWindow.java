@@ -174,13 +174,8 @@ public final class PluginManagerWindow extends JDialog {
 		@Override
 		public boolean ask(Question question) {
 			String cancel = words.get("cancel");
-			FlowText text = new FlowText().add(question.title, 14, true, palette -> palette.text(), 0);
-			text.newLine();
-			text.add(question.text, 13, false, palette -> palette.text(), 0);
-			int width = PluginSizes.px(420);
-			text.setPreferredSize(new Dimension(width, text.getHeightFor(width)));
 			Object[] choices = { question.yes, cancel };
-			return JOptionPane.showOptionDialog(PluginManagerWindow.this, text, words.get("title"), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
+			return JOptionPane.showOptionDialog(PluginManagerWindow.this, getText(question), words.get("title"), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
 					choices, cancel) == 0;
 		}
 
@@ -233,5 +228,15 @@ public final class PluginManagerWindow extends JDialog {
 			}
 			JOptionPane.showMessageDialog(PluginManagerWindow.this, words.get("folderNotOpened", folder), words.get("title"), JOptionPane.PLAIN_MESSAGE);
 		}
+	}
+
+	/** @return what a question shows above its buttons */
+	static JComponent getText(Question question) {
+		FlowText text = new FlowText().add(question.title, 14, true, palette -> palette.text(), 0);
+		text.newLine();
+		text.add(question.text, 13, false, palette -> palette.text(), 0);
+		int width = PluginSizes.px(420);
+		text.setPreferredSize(new Dimension(width, text.getHeightFor(width)));
+		return text;
 	}
 }

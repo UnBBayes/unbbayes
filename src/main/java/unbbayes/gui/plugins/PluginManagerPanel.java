@@ -254,7 +254,9 @@ final class PluginManagerPanel extends JPanel {
 	/** Shows what is so now. */
 	void update() {
 		list.update();
-		String waiting = shelf.getBatch().isEmpty() ? words.waiting(shelf) : null;
+		// then the box has the button for the restart, and says why
+		boolean hasBox = shelf.getBlocked() == PluginShelf.Blocked.UNFINISHED || shelf.getBlocked() == PluginShelf.Blocked.UNREADABLE;
+		String waiting = shelf.getBatch().isEmpty() && !hasBox ? words.waiting(shelf) : null;
 		waits = waiting != null;
 		said.clear();
 		if (waits) {
