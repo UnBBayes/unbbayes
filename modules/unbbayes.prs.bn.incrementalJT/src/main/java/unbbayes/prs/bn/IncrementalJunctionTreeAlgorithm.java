@@ -366,6 +366,60 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			this.fillNetPreviousRun();
 		}
 		
+		checkNumbers();
+	}
+
+	/**
+	 * With {@link #setToSplitVirtualNodeClique(boolean)} and {@link #setToUseAgressiveLoopyBP(boolean)}, likelihood evidence
+	 * whose clique would be split is refused before anything changes (issue #3881).
+	 *
+	 * @throws IllegalStateException for such evidence, or if the experimental mode of
+	 * {@link #setToUseAgressiveLoopyBP(boolean)} ends without numbers
+	 */
+	public void propagate() {
+		if (isToSplitVirtualNodeClique() && isToUseAgressiveLoopyBP() && getNet() != null) {
+			for (Node node : getNet().getNodes()) {
+				if (node instanceof TreeVariable && isSplitNeeded((TreeVariable) node)) { // not a utility node
+					throw new IllegalStateException("Evidence on " + node.getName() + " depends on other nodes, and its clique "
+							+ "would be split. setToSplitVirtualNodeClique(true) can't do that in the experimental aggressive "
+							+ "loopy mode (issue #3881). Switch one of the two off.");
+				}
+			}
+		}
+		super.propagate();
+		checkNumbers();
+	}
+
+	/** @return true if the node has likelihood evidence with conditions, and a clique of it and them is above the limit */
+	private boolean isSplitNeeded(TreeVariable node) {
+		if (!node.hasLikelihood() || node.getLikelihoodParents() == null || node.getLikelihoodParents().isEmpty()) {
+			return false;
+		}
+		long size = node.getStatesSize();
+		for (INode condition : node.getLikelihoodParents()) {
+			size *= condition.getStatesSize();
+		}
+		return size > getLoopyBPCliqueSizeThreshold();
+	}
+
+	/** The experimental aggressive mode can end in <i>not a number</i>: that must not pass as an answer (issue #3881). */
+	private void checkNumbers() {
+		if (!isToUseAgressiveLoopyBP()) {
+			return;
+		}
+		for (Node node : getNet().getNodes()) {
+			if (!(node instanceof TreeVariable)) {
+				continue;
+			}
+			TreeVariable variable = (TreeVariable) node;
+			for (int state = 0; state < variable.getStatesSize(); state++) {
+				if (Float.isNaN(variable.getMarginalAt(state))) {
+					throw new IllegalStateException("No probability could be computed for " + node.getName()
+							+ ": setToUseAgressiveLoopyBP(true) is experimental and doesn't work in this network (issue #3881). "
+							+ "Switch it off.");
+				}
+			}
+		}
 	}
 	
 
@@ -4128,8 +4182,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * If true, {@link #createCliqueAndSeparatorForVirtualNode(ProbabilisticNode, List, SingleEntityNetwork)} will
 	 * also attempt to split cliques that were temporary created for soft evidence.
 	 * <p>
-	 * <b>Known fault:</b> together with {@link #setToUseAgressiveLoopyBP(boolean)}, likelihood evidence with two conditions or
-	 * more stops with an exception (#3881).
+	 * <b>Experimental</b>, and it does something only together with {@link #setToUseAgressiveLoopyBP(boolean)}. Then likelihood
+	 * evidence whose clique would be split (with conditions, above {@link #getLoopyBPCliqueSizeThreshold()}) can't be
+	 * propagated: {@link #propagate()} stops with a message (issue #3881).
 	 */
 	public void setToSplitVirtualNodeClique(boolean isToSplitVirtualNodeClique) {
 		this.isToSplitVirtualNodeClique = isToSplitVirtualNodeClique;
@@ -4259,6 +4314,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	/**
 	 * @param isToUseAgressiveLoopyBP : If true, the loopy BP algorithm and JT compilation does not guarantee that a node and all its parents will be in the same clique.
 	 * If false, then only cliques resulting from new chords added during triangulation will be potentially split.
+	 * <p>
+	 * <b>Experimental: don't rely on it (issue #3881).</b> Some networks get <i>not a number</i>, even before any evidence,
+	 * and then {@link #run()} or {@link #propagate()} stops with a message. After evidence, some answers differ from those of
+	 * a new network with the same evidence.
+	 *
 	 * @see #splitCliqueAndAddToJT(Clique, LoopyJunctionTree, int)
 	 * @see #addChordAndEliminateNode(Node, List, ProbabilisticNetwork)
 	 * @see #run()

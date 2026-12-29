@@ -174,6 +174,11 @@ public class PrintChoiceTest {
 			public void saveTableImage() {
 				done.add("save table");
 			}
+
+			@Override
+			public void saveTableImage(Node node) {
+				done.add("save table of " + node.getName());
+			}
 		};
 	}
 
@@ -217,6 +222,11 @@ public class PrintChoiceTest {
 		addAsia();
 		select("D");
 		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.openTable(window.getSingleEntityNetwork().getNode("D")));
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
 			answer(choice(false), "network", "print");
 			answer(choice(false), "network", "preview");
 			answer(choice(false), "table", "print");
@@ -228,6 +238,12 @@ public class PrintChoiceTest {
 			answer(choice(false), "table", "cancel");
 			answer(choice(true), "cancel");
 			assertEquals("Cancel does nothing", 6, done.size());
+		});
+		// with the table closed, a picture of it is made from the node (#2987)
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().getTableDock().close();
+			answer(choice(true), "table", "save");
+			assertEquals("save table of D", done.get(6));
 		});
 	}
 

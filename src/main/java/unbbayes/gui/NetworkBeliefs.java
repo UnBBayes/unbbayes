@@ -298,7 +298,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * @return whether the cards can show the compiled network: its nodes are chances, decisions and utilities, and the algorithm calculated this
 	 *         whole network. Numbers need the junction tree of the core (#4031). A part of the design that comes later has uncertain evidence as new
 	 *         probabilities, unless an update changes the network: then it only waits here. A section of an MSBN is calculated together with the others, and a plug-in with a panel of its own keeps it,
-	 *         as the strengths of arcs keep the view that draws them. A number that follows a decision waits too: its card can't say yet that the decision is open.
+	 *         as the strengths of arcs keep the view that draws them. A number that follows a decision waits too: its card can't say yet that the decision is open. The most and the least probable
+	 *         explanation keep it too.
 	 */
 	boolean fits() {
 		SingleEntityNetwork network = window.getSingleEntityNetwork();
@@ -306,6 +307,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (network.getClass() != ProbabilisticNetwork.class || algorithm == null || algorithm.getNetwork() != network
 				|| algorithm.takesNewProbabilities() && !algorithm.propagationChangesNetwork()
 				|| algorithm instanceof IEdgeStrengthAlgorithm // it draws its result on the arcs of today's view
+				|| isExplanation(algorithm) // its numbers are no probabilities, see ExplanationLine
 				|| algorithm.getClass() != JunctionTreeAlgorithm.class && isInPlugInPanel()) { // it may still be there from before
 			return false;
 		}
@@ -320,6 +322,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 		}
 		return readEvidence() != null;
+	}
+
+	/** @return whether the algorithm looks for an explanation: 100% then marks states */
+	static boolean isExplanation(IInferenceAlgorithm algorithm) {
+		return algorithm instanceof JunctionTreeAlgorithm && !((JunctionTreeAlgorithm) algorithm).isAlgorithmWithNormalization();
 	}
 
 	/** @return whether a plug-in has put the view of the compiled network into a panel of its own, as LPE does with its tabs */

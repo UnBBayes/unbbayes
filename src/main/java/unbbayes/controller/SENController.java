@@ -1997,8 +1997,8 @@ public class SENController {
 		
 		// Create the distribution pane
 		final ContinuousNormalDistributionPane distributionPane = new ContinuousNormalDistributionPane(discreteNodeNameList, continuousNodeNameList);
+		screen.setTableOwner(node); // first: the window titles the panel with its node
 		screen.setDistributionPane(distributionPane);
-		screen.setTableOwner(node);
 		
 		// Fill discrete parent node states
 		for (Node n : discreteNodeList) {

@@ -9,6 +9,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.awt.BorderLayout;
+import javax.swing.JPanel;
+import java.util.ResourceBundle;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -701,6 +704,92 @@ public class NetworkBeliefsTest {
 			assertFalse(beliefs().isOpen());
 			assertTrue(window.getJspGraph().isShowing());
 		});
+	}
+
+	/** Says that it looks for an explanation, as the two of the plug-in do. */
+	private static final class Explaining extends JunctionTreeAlgorithm {
+		private final boolean least;
+
+		private Explaining(boolean least) {
+			this.least = least;
+		}
+
+		@Override
+		public boolean isAlgorithmWithNormalization() {
+			return false;
+		}
+
+		@Override
+		public boolean isLeastProbableExplanation() {
+			return least;
+		}
+	}
+
+	@Test
+	public void anExplanationKeepsTodaysViewUnderALineThatSaysWhatItIs() throws Throwable {
+		open(load(ASIA));
+		ResourceBundle words = ResourceController.newInstance().getBundle(GuiResources.class.getName());
+		for (boolean least : new boolean[] { false, true }) {
+			EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new Explaining(least)));
+			if (!least) {
+				seeBeliefs();
+			} else {
+				EdtTestSupport.runOnEdt(() -> assertTrue(window.getController().compileNetwork()));
+				await(() -> window.isCompiled() && !window.isCompiling());
+			}
+			EdtTestSupport.runOnEdt(() -> {
+				frame.validate();
+				assertFalse(beliefs().isOpen());
+				JTextPane line = (JTextPane) find(window, "explanationLine");
+				assertTrue(line.isShowing());
+				String key = least ? "explanationLeast" : "explanationMost";
+				assertEquals(words.getString(key + "Name") + " " + words.getString(key + "Text"), line.getText());
+				assertTrue(find(window, "todayBeliefs").isShowing());
+				assertTrue(find(window, "todayOptions").isShowing());
+			});
+		}
+		// in a narrow window the line gets more lines; the window of the program stays maximized here
+		JFrame narrow = new JFrame();
+		ExplanationLine[] alone = new ExplanationLine[1];
+		EdtTestSupport.runOnEdt(() -> {
+			alone[0] = new ExplanationLine(UIManager.getIcon("OptionPane.informationIcon"), words);
+			alone[0].explain(false);
+			alone[0].setVisible(true);
+			narrow.add(alone[0], BorderLayout.NORTH);
+			narrow.setSize(420, 300);
+			narrow.setVisible(true);
+		});
+		EdtTestSupport.settle();
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> {
+			JTextPane line = (JTextPane) find(alone[0], "explanationLine");
+			assertTrue("it wraps " + line.getSize(), line.getHeight() > 1.5 * line.getFontMetrics(line.getFont()).getHeight());
+			assertTrue("and is not cut " + line.getSize() + " " + line.getPreferredSize(), line.getHeight() >= line.getPreferredSize().height);
+			narrow.dispose();
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().setInferenceAlgorithm(new JunctionTreeAlgorithm());
+		});
+		await(() -> window.isCompiled() && !window.isCompiling() && beliefs().isOpen());
+		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "explanationLine").isShowing()));
+	}
+
+	/** What <i>MSBNController</i> does with a section, which leaves the compiled network only with the MSBN's own button. */
+	@Test
+	public void noModelChoiceWhereTheButtonForEditModeIsHidden() throws Throwable {
+		open(load(ASIA));
+		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new Explaining(false)));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(window, "todayBeliefs").isShowing()));
+		EdtTestSupport.runOnEdt(() -> window.getNetWindowCompilation().getEditMode().setVisible(false));
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(find(window, "todayBeliefs").isShowing());
+			assertFalse(find(window, "todayToModel").isShowing());
+			window.getNetWindowCompilation().getEditMode().setVisible(true);
+		});
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(window, "todayToModel").isShowing()));
 	}
 
 	/** After a switch of algorithm the evidence is entered again: a sampler draws all its samples for that, so not on the event thread. */

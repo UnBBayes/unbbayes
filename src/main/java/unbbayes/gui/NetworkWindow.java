@@ -613,6 +613,38 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		return numberWindow.open(node);
 	}
 
+	/**
+	 * Opens the table of a node under the canvas of Core 5.0 (#2987), while the network is edited.
+	 *
+	 * @return false if nothing opened: in today's window, in a compiled network, and without a node
+	 */
+	boolean openTable(Node node) {
+		if (node == null || isCompiled() || pnEditionPane == null || pnEditionPane.getTableDock() == null) {
+			return false;
+		}
+		if (getTableOwner() != node && !graphPane.showPanelOf(node)) {
+			return false;
+		}
+		return pnEditionPane.openTable();
+	}
+
+	/**
+	 * Ends the editing of a cell of the table under the canvas, so that what was typed goes into the table that shows. In today's
+	 * window it does nothing.
+	 */
+	public void endTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().endEditing();
+		}
+	}
+
+	/** Ends the editing of a cell of the table under the canvas without what was typed, as before an <i>Undo</i>. */
+	void dropTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().dropEditing();
+		}
+	}
+
 	/** If the small window is open and this is a number, the window shows this one. */
 	void followNumber(Node node) {
 		numberWindow.follow(node);
@@ -1429,11 +1461,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void showProbabilityDistributionPanel(
 			IProbabilityFunctionPanelBuilder builder) {
 		
+		// the owner first: the window titles the panel with its node
+		this.setTableOwner(builder.getProbabilityFunctionOwner());
+		
 		// building the panel using associated node
 		this.setDistributionPane(builder.buildProbabilityFunctionEditionPanel());
-		
-		// the below line is a requisite from inherited code, so, it is not very important for plugin context
-		this.setTableOwner(builder.getProbabilityFunctionOwner());
 		
 		// update the name/description text fields at tool box
 		this.getTxtDescription().setText(builder.getProbabilityFunctionOwner().getDescription());

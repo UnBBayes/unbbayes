@@ -198,15 +198,16 @@ public class StartPageTest {
 	public void theLineAtTheBottomSaysWhatWasChanged() throws Throwable {
 		show(examples(2));
 		EdtTestSupport.runOnEdt(() -> {
-			assertNull("nothing to say", named(page, "startNews"));
-			page.setNews("6 plug-ins were changed.", "Show", () -> done.add("show"));
 			StatusLine line = (StatusLine) named(page, "startNews");
+			assertEquals("nothing to say", WORDS.getString("statusReadyLabel"), line.getText());
+			page.setNews("6 plug-ins were changed.", "Show", () -> done.add("show"));
 			assertEquals("6 plug-ins were changed.", line.getText());
 			((javax.swing.JButton) named(line, "statusAction")).doClick(0);
-			assertNull(named(page, "startNews"));
+			assertEquals(WORDS.getString("statusReadyLabel"), line.getText());
 			page.setNews("1 plug-in was changed.", "Show", () -> done.add("show"));
 			page.setNews(null, "Show", () -> done.add("show"));
-			assertNull(named(page, "startNews"));
+			assertEquals(WORDS.getString("statusReadyLabel"), line.getText());
+			assertFalse(named(line, "statusAction").isVisible());
 		});
 		assertEquals(java.util.Collections.singletonList("show"), done);
 	}
@@ -625,4 +626,35 @@ public class StartPageTest {
 		assertNotNull(find(StartArea.class));
 		assertNull(frame.getDropTarget());
 	}
+
+	/** A card keeps room for a picture if its row has one (#4513), and says the same to a screen reader. */
+	@Test
+	public void aPictureMakesItsRowHigher() throws Throwable {
+		ExamplePicture picture = ExamplePicture.of(new org.json.JSONObject("{\"nodes\": [[1, 1, \"c\"]], \"arcs\": []}"));
+		List<Example> examples = examples(6);
+		examples.set(1, new Example(new File("2.net"), "Example 2", "What is it?", 2, picture));
+		EdtTestSupport.runOnEdt(() -> {
+			page = new StartPage(examples, actions, WORDS, Locale.ENGLISH);
+			page.setSize(1200, 900);
+			for (java.awt.Component part : new java.awt.Component[] {page, page.getComponent(0)}) {
+				part.doLayout();
+				part.validate();
+			}
+			javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) page.getComponent(0);
+			scroll.doLayout();
+			scroll.getViewport().doLayout();
+			((java.awt.Container) scroll.getViewport().getView()).doLayout();
+			Component first = null, second = null, fourth = null;
+			for (Component part : ((java.awt.Container) scroll.getViewport().getView()).getComponents()) {
+				String name = part.getAccessibleContext().getAccessibleName();
+				first = "Example 1".equals(name) ? part : first;
+				second = "Example 2".equals(name) ? part : second;
+				fourth = "Example 4".equals(name) ? part : fourth;
+			}
+			assertEquals(first.getHeight(), second.getHeight());
+			assertTrue("the row without a picture stays low", first.getHeight() > fourth.getHeight() + 150);
+			assertEquals("What is it? 2 nodes", second.getAccessibleContext().getAccessibleDescription());
+		});
+	}
+
 }

@@ -84,8 +84,14 @@ public class PluginFailuresTest {
 		assertNotNull(name, find(name));
 		assertTrue(name + " can be clicked", find(name).isVisible() && find(name).isEnabled());
 		shelf.run(() -> ((AbstractButton) find(name)).doClick(0));
-		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		awaitChange();
 		layOut();
+	}
+
+	/** Waits for the change, and for the check that follows it: until that is over, a row can have no button. */
+	private void awaitChange() throws Exception {
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty() && shelf.shelf.getConnection() != Connection.CHECKING
+				&& shelf.shelf.in(State.CHECKING).isEmpty());
 	}
 
 	private static String texts(Container part) {
@@ -611,7 +617,7 @@ public class PluginFailuresTest {
 			shelf.failWith("newer", "1.0.0");
 			shelf.shelf.getAgain(java.util.Arrays.asList(shelf.get("older"), shelf.get("newer")));
 		});
-		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		awaitChange();
 		assertEquals(State.INSTALLED, shelf.get("older").getState());
 		assertEquals("base 1.0.0, older 1.0.0", shelf.restart());
 	}

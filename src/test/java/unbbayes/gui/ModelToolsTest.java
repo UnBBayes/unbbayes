@@ -299,6 +299,10 @@ public class ModelToolsTest {
 			int before = i;
 			EdtTestSupport.runOnEdt(() -> {
 				window.getGraphPane().setZoom(zoom);
+				// out of the middle, which stays where it is now that the table takes no height from the canvas (#2987)
+				for (int node = 0; node < before; node++) {
+					window.getSingleEntityNetwork().getNodeAt(node).setPosition(40, 40);
+				}
 				press(GraphAction.CREATE_DECISION_NODE, 1);
 				java.awt.Rectangle seen = window.getGraphPane().getVisibleRect();
 				enter(window.getGraphPane());
