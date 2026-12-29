@@ -36,9 +36,10 @@ public class FillUniformTableFunctionTest {
 
 	@Test
 	public void columnThatAddsUpToOneIsLeftAlone() {
+		// as floats these add up to slightly more than 1
 		check(new float[] { 0.6f, 0.4f, 0f }, new float[] { 0.6f, 0.4f, 0f });
-		// as floats these two add up to slightly less than 1
-		check(new float[] { 0.7f, 0.3f, 0f }, new float[] { 0.7f, 0.3f, 0f });
+		// and these to about 2.2e-8 less than 1, which is within the tolerance
+		check(new float[] { 0.9f, 0.1f, 0f }, new float[] { 0.9f, 0.1f, 0f });
 	}
 
 	@Test
