@@ -145,9 +145,12 @@ public interface IInferenceAlgorithm {
 	/**
 	 * The user goes back to editing the network, or another algorithm takes it over. An algorithm that changes the network
 	 * when it compiles (adds states or nodes, turns arcs) puts it back here. The window calls this before the editing shows,
-	 * and before it gives the network to another algorithm; a program without a window can call it too. A second call, or
-	 * one without a compile before it, must do nothing. An algorithm that hands the work to another one passes it on. The
-	 * network of {@link #getNetwork()} stays the same.
+	 * and before it gives the network to another algorithm; a program without a window can call it too.
+	 * <p>
+	 * It is also called after a compile that failed, so it must put back whatever was changed until then: don't depend on a
+	 * note that is written only at the end of {@link #run()}. A second call, or one when nothing was changed, must do
+	 * nothing. An algorithm that hands the work to another one passes it on. The network of {@link #getNetwork()} stays the
+	 * same.
 	 */
 	public default void returnToEditing() {
 	}

@@ -265,9 +265,6 @@ public class ChainOfResponsibilityInferenceDelegator
 		getInferencceAlgorithmListeners().remove(listener);
 	}
 
-	/**
-	 * Delegate to all entries in {@link #getChainOfResponsibility()}
-	 */
 	/** Every algorithm of the chain is told: each one does nothing if it did not compile. */
 	@Override
 	public void returnToEditing() {
