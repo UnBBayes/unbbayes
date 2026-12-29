@@ -165,8 +165,39 @@ public class BeliefUpdates {
 		changed();
 	}
 
+	/**
+	 * @return whether an update changes the user's network for good (#2989). Then nothing here updates: an update here propagates more than
+	 *         once, and each time would change the network. What is observed waits for {@link SENController#updateNetwork}
+	 */
+	public boolean isNetworkChanging() {
+		IInferenceAlgorithm now = algorithm.get();
+		return now != null && now.propagationChangesNetwork();
+	}
+
+	/**
+	 * Asks the algorithm, with everything that is observed in the nodes for that moment. Only if {@link #isNetworkChanging()}.
+	 * @return the nodes that the next update removes; empty if none goes; null if the algorithm can't say
+	 */
+	public List<INode> getNodesToBeRemoved() {
+		if (isRunning()) {
+			return null;
+		}
+		try {
+			wanted.forEach((node, observation) -> observation.enterInto(node));
+			return algorithm.get().getNodesToBeRemoved();
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "The algorithm can't say which nodes go", e);
+			return null;
+		} finally {
+			enterCountedAgain();
+		}
+	}
+
 	/** @return whether an observation changes the beliefs at once: as the user chose, else as fits the network */
 	public boolean isAtOnce() {
+		if (isNetworkChanging()) {
+			return false;
+		}
 		if (chosen != null) {
 			return chosen;
 		}
@@ -384,9 +415,12 @@ public class BeliefUpdates {
 		return !isOutOfDate() && !held.equals(counted);
 	}
 
-	/** Brings the beliefs up to date with the observations. Does nothing if they are, or while an update runs. */
+	/**
+	 * Brings the beliefs up to date with the observations. Does nothing if they are, or while an update runs, or if it would change the
+	 * network ({@link #isNetworkChanging()}).
+	 */
 	public void update() {
-		if (isRunning() || !isOutOfDate() && !isMissing() && !beforeMissing) {
+		if (isRunning() || isNetworkChanging() || !isOutOfDate() && !isMissing() && !beforeMissing) {
 			return;
 		}
 		final boolean first = beforeMissing;

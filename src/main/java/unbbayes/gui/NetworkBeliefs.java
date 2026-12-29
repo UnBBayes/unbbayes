@@ -41,15 +41,18 @@ import unbbayes.draw.NamesPreference;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.TableTooLargeException;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.actions.NumericNodes;
+import unbbayes.util.Debug;
 import unbbayes.util.PercentText;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
@@ -79,6 +82,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private final BeliefDetails details;
 	private final BeliefsList list;
 	private final EditorColumns columns;
+	private final UpdateLine updateLine;
 
 	/** Whether <i>Beliefs</i> shows, with the cards. */
 	private boolean open;
@@ -91,6 +95,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private boolean waiting;
 	/** Whether the user was told that a move is only for this view. It is said once for each network. */
 	private boolean moveExplained;
+	/** Whether the algorithm of the last time took new probabilities for uncertain evidence, and not likelihoods. */
+	private boolean newProbabilities;
 	/** What the status line says about the first move, and what it said before; null when it doesn't. */
 	private String notice, beforeNotice;
 	/** What the status line will say in a moment; null for nothing new. */
@@ -156,7 +162,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		panel = new SidePanel(words);
 		panel.setContent(details);
 		list = new BeliefsList(this, shown, observer, this::openMenu, words);
-		columns = new EditorColumns(list, scroll, panel, words);
+		updateLine = new UpdateLine(words, this::updateHere);
+		columns = new EditorColumns(list, updateLine.above(scroll), panel, words);
 		panel.addCloseListener(e -> {
 			canvas.setSelectedNode(null);
 			showSelected();
@@ -266,15 +273,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/**
 	 * @return whether the cards can show the compiled network: its nodes are chances with states, and the algorithm calculated this
-	 *         whole network. Decisions, numbers, and algorithms whose update changes the network have parts of the design that come
-	 *         later. A section of an MSBN is calculated together with the others, and a plug-in with a panel of its own keeps it,
+	 *         whole network. Decisions and numbers have parts of the design that come later, and so has uncertain evidence as new
+	 *         probabilities, unless an update changes the network: then it only waits here. A section of an MSBN is calculated together with the others, and a plug-in with a panel of its own keeps it,
 	 *         as the strengths of arcs keep the view that draws them.
 	 */
 	boolean fits() {
 		SingleEntityNetwork network = window.getSingleEntityNetwork();
 		IInferenceAlgorithm algorithm = window.getController().getInferenceAlgorithm();
 		if (network.getClass() != ProbabilisticNetwork.class || algorithm == null || algorithm.getNetwork() != network
-				|| algorithm.takesNewProbabilities() || algorithm.propagationChangesNetwork()
+				|| algorithm.takesNewProbabilities() && !algorithm.propagationChangesNetwork()
 				|| algorithm instanceof IEdgeStrengthAlgorithm // it draws its result on the arcs of today's view
 				|| algorithm.getClass() != JunctionTreeAlgorithm.class && isInPlugInPanel()) { // it may still be there from before
 			return false;
@@ -317,9 +324,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return null;
 			}
 			all.put((TreeVariable) node, state != null ? state
-					: given != null && given.hasProportionsOf(uncertain) ? given : Observation.ofWeights(uncertain));
+					: given != null && given.hasProportionsOf(uncertain) ? given
+					: takesNewProbabilities() ? Observation.uncertain(uncertain) : Observation.ofWeights(uncertain));
 		}
 		return all;
+	}
+
+	private boolean takesNewProbabilities() {
+		IInferenceAlgorithm algorithm = window.getController().getInferenceAlgorithm();
+		return algorithm != null && algorithm.takesNewProbabilities();
 	}
 
 	// ---- opening and closing
@@ -333,13 +346,18 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		SENController evidence = window.getController().getSENController();
 		Map<TreeVariable, Observation> there = readEvidence();
 		String status = window.getStatus().getText();
+		boolean changing = updates.isNetworkChanging(), numbersGone = newProbabilities != takesNewProbabilities() && steps.forgetNumbers();
+		newProbabilities = takesNewProbabilities();
+		if (changing) {
+			evidence.takeWaitingEvidenceOut(); // it only waits, and the cards show the beliefs without it
+		}
 		open = true;
 		compilation = evidence.getCompilations();
 		shown.forget();
 		canvas.setNodes(getNodes(), Node::getParentNodes, NetworkBeliefs::middle);
 		canvas.setSelectedNodes(canvas.getSelectedNodes());
 		// with evidence there, the update below first calculates the beliefs without it, to compare with
-		updates.compiled(evidence.getCompilationMillis(), steps.getObservations(), !there.isEmpty());
+		updates.compiled(evidence.getCompilationMillis(), steps.getObservations(), !there.isEmpty() && !changing);
 		if (fromNodes || !there.isEmpty()) {
 			observeOnly(there);
 		}
@@ -349,6 +367,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			say(MessageFormat.format(words.getString("observationsDropped"), String.join(", ", dropped.keySet())));
 		} else if (!there.isEmpty() && (updates.isRunning() || window.getController().getInferenceAlgorithm().getStatusNotice() == null)) {
 			say(status); // it says how many findings the file had
+		}
+		if (numbersGone) {
+			say(words.getString("uncertainTakenBack"));
 		}
 		if (!fitted) {
 			fitted = true;
@@ -444,12 +465,68 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		Observation now = updates.getObservations().get(node);
 		Set<Integer> excluded = now == null ? new TreeSet<Integer>() : new TreeSet<Integer>(now.getExcluded());
 		if (!excluded.remove(state)) {
-			if (node.getStatesSize() <= 2) {
+			if (node.getStatesSize() <= 2 || takesNewProbabilities()) { // several are entered as numbers, and these would be probabilities
 				excluded.clear();
 			}
 			excluded.add(state);
 		}
 		steps.observe((TreeVariable) node, excluded.isEmpty() ? null : Observation.isNoneOf(excluded));
+	}
+
+	/**
+	 * <i>Update here</i>, for an algorithm whose update changes the network for good: once, in the background. Afterwards the evidence is in the
+	 * network, and nothing is observed.
+	 */
+	void updateHere() {
+		if (window.isCompiling() || !updates.isNetworkChanging() || !updates.isOutOfDate()) {
+			return;
+		}
+		Map<Node, String> before = new LinkedHashMap<Node, String>();
+		getNodes().forEach(node -> before.put(node, shown.getName(node)));
+		window.getController().getSENController().updateNetwork(updates.getObservations(), why -> {
+			if (why != null) {
+				notUpdated(why);
+				return;
+			}
+			steps.networkUpdated();
+			Set<Node> still = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+			still.addAll(getNodes());
+			before.keySet().removeIf(still::contains);
+			window.getController().unselectAll(); // one of them may have been selected in Model
+			window.showCompiledNetwork(true);
+			say(before.isEmpty() ? words.getString("updateChanged")
+					: MessageFormat.format(words.getString(before.size() == 1 ? "updateRemovedOne" : "updateRemoved"), String.join(", ", before.values())));
+		});
+	}
+
+	/** Nothing was changed, and the evidence still waits. */
+	private void notUpdated(Exception why) {
+		Debug.println(getClass(), "The network wasn't updated", why);
+		updates.enterCountedAgain();
+		beliefsChanged();
+		if (why instanceof ImpossibleEvidenceException && !((ImpossibleEvidenceException) why).isTooImprobable()) {
+			say(words.getString("updateImpossible"));
+		} else if (why instanceof TableTooLargeException) {
+			say(words.getString("updateTooLarge"));
+		} else {
+			failed(why);
+		}
+	}
+
+	/** The line above the cards that says what an update does to the network, while evidence waits for it. */
+	private void showUpdateLine() {
+		boolean waits = open && updates.isNetworkChanging() && updates.isOutOfDate();
+		if (waits) {
+			List<INode> gone = updates.getNodesToBeRemoved();
+			updateLine.setText(words.getString("beliefsNotCounted"), gone == null ? words.getString("updateChanges")
+					: gone.isEmpty() ? words.getString("updateWrites")
+					: gone.size() == 1 ? words.getString("updateRemovesOne") : MessageFormat.format(words.getString("updateRemoves"), gone.size()));
+		}
+		updateLine.setVisible(waits);
+	}
+
+	UpdateLine getUpdateLine() {
+		return updateLine;
 	}
 
 	/** <i>Clear evidence</i>. */
@@ -784,6 +861,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	private void refresh() {
+		showUpdateLine();
 		list.refresh();
 		showSelected();
 	}

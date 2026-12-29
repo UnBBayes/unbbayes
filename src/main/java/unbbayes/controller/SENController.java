@@ -20,6 +20,7 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import java.util.stream.Collectors;
 
@@ -928,7 +929,10 @@ public class SENController {
 		if (!unclear.isEmpty()) {
 			problems.add(MessageFormat.format(resource.getString("fileEvidenceUnclear"), names(unclear), new JunctionTreeAlgorithm().getName()));
 		}
-		if (entered > 0) {
+		if (entered > 0 && getInferenceAlgorithm().propagationChangesNetwork()) {
+			showFindings(false); // it waits, as in enterCopiedEvidence: opening a file never changes the network (#2989)
+			screen.getEvidenceTree().updateTree(false);
+		} else if (entered > 0) {
 			String problem = calculateFileEvidence(entered);
 			if (problem != null) {
 				problems.add(problem);
@@ -1377,6 +1381,70 @@ public class SENController {
 		propagationEnded(problem);
 	}
 
+	/**
+	 * Updates once with an algorithm whose update changes the network for good, on a thread of its own, while the window takes no input
+	 * (#2989). The evidence is then in the network, and no node holds any. If there is no answer, the algorithm has changed nothing,
+	 * and what was observed still has to be taken out of the nodes. Call on the event dispatch thread.
+	 * @param observations everything that is observed; the nodes hold nothing yet
+	 * @param done is told on the event dispatch thread, when the window takes input again: why there is no answer, or null if there is one
+	 */
+	public void updateNetwork(Map<TreeVariable, Observation> observations, Consumer<Exception> done) {
+		Map<TreeVariable, Observation> all = new LinkedHashMap<TreeVariable, Observation>(observations);
+		screen.setCompiling(true);
+		propagationStarts();
+		Thread thread = new Thread(() -> {
+			Exception problem;
+			try {
+				problem = calculateInBackground(() -> all.forEach((node, observation) -> observation.enterInto(node)));
+			} catch (StackOverflowError | OutOfMemoryError e) {
+				problem = new IllegalStateException(e.toString(), e);
+			}
+			Exception why = problem;
+			SwingThreads.runAndWait(() -> {
+				try {
+					if (why == null) {
+						networkUpdated();
+					}
+				} finally {
+					screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+					screen.setCompiling(false);
+					done.accept(why);
+				}
+			});
+		}, "progress");
+		CompilationThread.t = thread;
+		thread.start();
+	}
+
+	/** The beliefs of now are those without evidence, since the network holds it, and there is no way back. */
+	private void networkUpdated() {
+		clearEvidenceNodes();
+		singleEntityNetwork.resetNodesCopy();
+		for (Node node : singleEntityNetwork.getNodes()) {
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).resetEvidence();
+				((TreeVariable) node).copyMarginal();
+			}
+		}
+		forgetSteps();
+		showFindings(false);
+		remember();
+		screen.getEvidenceTree().updateTree(true);
+	}
+
+	/**
+	 * Takes the evidence out of the nodes, which then have the beliefs from before it, for an algorithm that only waits with it: entering a
+	 * finding writes 100% into its node.
+	 */
+	public void takeWaitingEvidenceOut() {
+		for (Node node : getOwnNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()) {
+				((TreeVariable) node).resetEvidence();
+				((TreeVariable) node).restoreMarginal();
+			}
+		}
+	}
+
 	/** Like {@link #propagate(Runnable)}, on another thread than the event dispatch thread, while the window takes no input. */
 	private void propagateInBackground(Runnable enter) {
 		boolean[] refused = new boolean[1];
@@ -1389,6 +1457,12 @@ public class SENController {
 		if (refused[0]) {
 			return;
 		}
+		Exception problem = calculateInBackground(enter);
+		SwingThreads.runAndWait(() -> propagationEnded(problem));
+	}
+
+	/** @return why there is no answer; null if there is one */
+	private Exception calculateInBackground(Runnable enter) {
 		Exception[] problem = new Exception[1];
 		try {
 			enter.run();
@@ -1406,7 +1480,7 @@ public class SENController {
 		} catch (Exception e) {
 			problem[0] = e;
 		}
-		SwingThreads.runAndWait(() -> propagationEnded(problem[0]));
+		return problem[0];
 	}
 
 	/** @return whether {@link #calculate()} writes to the window, or has a dialog with <i>Cancel</i>: that has to be on the event thread */

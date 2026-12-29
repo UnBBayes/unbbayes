@@ -321,6 +321,14 @@ public class EditMenu extends JMenu {
 		return labels.get(command);
 	}
 
+	/** @return whether there is nothing to undo because an update has just changed the network of the window for good (#2989) */
+	boolean isNetworkUpdated() {
+		JInternalFrame window = windows.getSelectedWindow();
+		GraphPane canvas = window instanceof NetworkWindow ? ((NetworkWindow) window).getGraphPane() : null;
+		ViewSteps steps = canvas == null ? null : canvas.stepsOfBothViews();
+		return steps != null && steps.isNetworkUpdated();
+	}
+
 	private static Component focusOwner() {
 		return KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
 	}
