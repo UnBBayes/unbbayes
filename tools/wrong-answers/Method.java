@@ -27,7 +27,8 @@ interface Method {
 	}
 
 	/**
-	 * Stands for a number that the method has, but whose right value isn't defined, or isn't known here: it isn't compared. No calculation
+	 * Stands for a number that the method has, but whose right value isn't defined, or isn't known here: it isn't compared. A
+	 * method can also show it, if it only knows after the calculation what would be right. No calculation
 	 * gives this number or {@link #LEFT_OUT}, also not a wrong one: UnBBayes shows floats, and both are too large for a float.
 	 */
 	double NOT_JUDGED = -Double.MAX_VALUE;
@@ -69,6 +70,16 @@ interface Method {
 	/** @return the network whose answers are right for this method; most methods return the case itself */
 	default RandomCase expected(RandomCase of) {
 		return of;
+	}
+
+	/** @return the network to try in place of this random one, for a method that can't take just any network */
+	default RandomCase suited(RandomCase of, Random random) throws Exception {
+		return of;
+	}
+
+	/** @return the network with another table or another arc, before {@link #change(RandomCase)} makes UnBBayes's network the same; null if none fits */
+	default RandomCase another(Situation situation, RandomCase now, Random random) throws Exception {
+		return situation == Situation.TABLE ? now.withAnotherTable(random) : now.withAnotherArc(random);
 	}
 
 	/** Builds the network and compiles it. */
