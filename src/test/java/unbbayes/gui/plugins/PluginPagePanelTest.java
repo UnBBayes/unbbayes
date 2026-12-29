@@ -477,4 +477,55 @@ public class PluginPagePanelTest {
 		openPage("hand");
 		assertTrue(page(), page().contains("Est\u00e1 na pasta que o UnBBayes 4 tamb\u00e9m usa: "));
 	}
+
+	private void openOne(File one, Locale language) throws Exception {
+		if (shelf != null) {
+			shelf.close();
+		}
+		shelf = new Shelf.Start(one, new String[0], "alone, 2.0.0").open("alone, 2.0.0");
+		show(language);
+		openPage("alone");
+	}
+
+	/** Update, restart, remove, restart: the old one is still there for UnBBayes 4, and UnBBayes 5 uses it again. The page says so before. */
+	@Test
+	public void removingTheUpdateOfOneInTheFolderOfUnBBayes4() throws Exception {
+		File one = new File(root.getRoot(), "one");
+		Shelf.unzipShared(one, "alone", "1.0.0", "5.0.0");
+		openOne(one, Locale.ENGLISH);
+		click("pageMain");
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertTrue(shelf.restart().contains("alone 2.0.0"));
+		openOne(one, Locale.ENGLISH);
+		assertEquals("Go back to 1.0.0", button(find("pageOther")));
+		assertEquals("An older copy, 1.0.0, is in the folder that UnBBayes 4 uses too. It isn't used here.", text("copy0"));
+		click("pageOther");
+		assertTrue(page(), page().contains("1.0.0 after the restart, from the folder that UnBBayes 4 uses too."));
+		assertFalse(page(), page().contains("Goes away"));
+		press("escape");
+		assertTrue(text(panel), text(panel).contains("1.0.0 after the restart, from the folder that UnBBayes 4 uses too."));
+		shelf.restart();
+		openOne(one, Locale.ENGLISH);
+		assertEquals("1.0.0", shelf.get("alone").getVersion());
+		assertTrue(shelf.get("alone").isInstalled());
+		assertNull(shelf.get("alone").getProblem());
+	}
+
+	/** The same with one that only UnBBayes 4 can use: it stays there, and UnBBayes 5 doesn't use it. */
+	@Test
+	public void removingTheUpdateOfOneForUnBBayes4() throws Exception {
+		File one = new File(root.getRoot(), "one");
+		Shelf.unzipShared(one, "alone", "1.0.0", "4.0.0");
+		openOne(one, PORTUGUESE);
+		click("pageMain");
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		shelf.restart();
+		openOne(one, PORTUGUESE);
+		assertEquals("Remover", button(find("pageOther")));
+		click("pageOther");
+		assertTrue(page(), page().contains("Sai ao reiniciar. A 1.0.0 fica na pasta que o UnBBayes 4 tamb\u00e9m usa, mas n\u00e3o \u00e9 usada aqui."));
+		shelf.restart();
+		openOne(one, Locale.ENGLISH);
+		assertEquals("it is there, with the reason", unbbayes.util.extension.install.PluginEntry.Problem.MADE_FOR_OLDER, shelf.get("alone").getProblem());
+	}
 }

@@ -188,6 +188,8 @@ final class PluginPagePanel extends JPanel implements Scrollable {
 	private final transient List<Rectangle> lines = new ArrayList<Rectangle>();
 	/** whether the main button had the focus when it went away, so that the next one gets it */
 	private boolean wasOnMain;
+	/** whether the title was asked to take the focus and doesn't have it yet. Until then the focus can be anywhere, and nobody put it there */
+	private boolean isTitleNext;
 
 	PluginPagePanel(PluginShelf shelf, PluginWords words, BiConsumer<Action, PluginEntry> press, Consumer<File> openFolder) {
 		super(null);
@@ -198,6 +200,12 @@ final class PluginPagePanel extends JPanel implements Scrollable {
 		setName("pluginPage");
 		title.setName("pageTitle");
 		title.setFocusable(true);
+		title.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				isTitleNext = false;
+			}
+		});
 		does.setName("pageDoes");
 		about.setName("pageAbout");
 		status.setName("pageStatus");
@@ -240,6 +248,7 @@ final class PluginPagePanel extends JPanel implements Scrollable {
 		entry = next;
 		picture = new PluginPicture(next.getId(), LARGER);
 		wasOnMain = false;
+		isTitleNext = false;
 		removeAll();
 	}
 
@@ -475,11 +484,11 @@ final class PluginPagePanel extends JPanel implements Scrollable {
 				main.requestFocusInWindow();
 			} else {
 				wasOnMain = true;
-				title.requestFocusInWindow();
+				isTitleNext = title.requestFocusInWindow();
 			}
 		} else if (wasOnMain && canPress) {
 			wasOnMain = false;
-			if (focused == null || focused == title) {
+			if (focused == null || focused == title || isTitleNext) { // after a quick update the title gets it only now, so the button asks after it
 				main.requestFocusInWindow();
 			}
 		}

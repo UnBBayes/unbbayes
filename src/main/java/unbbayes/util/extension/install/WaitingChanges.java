@@ -211,9 +211,13 @@ public final class WaitingChanges {
 		if (!copy.isChangeable()) {
 			throw new IllegalArgumentException(copy + " isn't in the user's folder");
 		}
-		Removal removal = getRemovedWith(copy);
+		replaceAll(getChangesAfter(getRemovedWith(copy)));
+	}
+
+	/** @return what would wait after this removal. Nothing is changed yet */
+	List<WaitingChange> getChangesAfter(Removal removal) {
 		Set<String> back = removal.getTakenBack().stream().map(WaitingChange::getKey).collect(Collectors.toSet());
-		replaceAll(after(removal.getRemoved(), back, removal.getStopping()));
+		return after(removal.getRemoved(), back, removal.getStopping());
 	}
 
 	/**

@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import unbbayes.gui.plugins.resources.PluginManagerResources;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.install.PluginEntry;
+import unbbayes.util.extension.install.PluginFacts;
 import unbbayes.util.extension.install.PluginEntry.Blame;
 import unbbayes.util.extension.install.PluginEntry.NotSaved;
 import unbbayes.util.extension.install.PluginEntry.Offer;
@@ -235,8 +236,7 @@ final class PluginWords {
 		case INSTALLED:
 			return new Line(null, get("isInstalled"), takenBack(entry), undo(entry, off));
 		case REMOVED:
-			String back = shelf.getFacts(entry).getBackTo();
-			return new Line(null, back != null ? get("afterRestart", back) + "." : get(entry.isByHand() ? "goesByHand" : "goes"), takenBack(entry), undo(entry, off));
+			return new Line(null, goes(entry, shelf.getFacts(entry)), takenBack(entry), undo(entry, off));
 		case FAILED:
 			Button again = new Button(Action.TRY_AGAIN, get("tryAgain"), get("hearTryAgain", name(entry)), off != null ? off : needsList(shelf));
 			PluginEntry first = entry.getFailedWith();
@@ -252,6 +252,19 @@ final class PluginWords {
 			boolean canGo = entry.getProblem() != null && entry.isRemovable();
 			return new Line(null, does, null, canGo ? new Button(Action.REMOVE, get("remove"), get("hearRemove", name(entry)), off) : null);
 		}
+	}
+
+	/** @return what happens to one that is removed. If another copy is there after the restart, it says which one, and from which folder */
+	private String goes(PluginEntry entry, PluginFacts known) {
+		PluginFacts.Place place = known.getNextPlace();
+		if (known.getNext() != null) {
+			return place == PluginFacts.Place.PROGRAM ? get("afterRestart", known.getNext()) + "."
+					: get(place == PluginFacts.Place.SHARED ? "nextShared" : "nextOwn", known.getNext());
+		}
+		if (known.getStaying() != null && place != PluginFacts.Place.PROGRAM) {
+			return get(place == PluginFacts.Place.SHARED ? "staysShared" : "staysOwn", known.getStaying());
+		}
+		return get(entry.isByHand() ? "goesByHand" : "goes");
 	}
 
 	private String partOf(PluginEntry entry) {

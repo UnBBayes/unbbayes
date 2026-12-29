@@ -173,7 +173,12 @@ final class PluginPageWords {
 				whyOff = words.get("backNeeded", words.names(known.getKeeping().subList(0, 1)), entry.getVersion());
 			}
 			below = below == null ? whyOff : below;
-			other = new Button(Action.GO_BACK, words.get("goBack", known.getBackTo()), words.get("hearGoBack", name, known.getBackTo()), off != null ? off : whyOff);
+			Button back = new Button(Action.GO_BACK, words.get("goBack", known.getBackTo()), words.get("hearGoBack", name, known.getBackTo()), off != null ? off : whyOff);
+			if (main == null && status == null) {
+				main = back;
+			} else {
+				other = back;
+			}
 		} else if (known.isRemovable() || getPlace() != null) {
 			// neither folder is ours to change
 			Button remove = new Button(Action.REMOVE, words.get("remove"), words.get("hearRemove", name),
@@ -262,7 +267,7 @@ final class PluginPageWords {
 				continue;
 			}
 			String text = each.getKind() == Leftover.Kind.FOR_OLDER ? words.get("copyForOlder", version, each.getUnBBayes())
-					: each.getKind() == Leftover.Kind.TWICE ? words.get("copyTwice") : words.get("copyOlder", version);
+					: each.getKind() == Leftover.Kind.TWICE ? words.get("copyTwice") : words.get(each.isShared() ? "olderShared" : "copyOlder", version);
 			Button remove = each.isRemovable() || off != null ? new Button(Action.REMOVE, words.get("removeCopy", version), words.get("hearRemove", name + " " + version), off)
 					: link(Action.SHOW_FOLDER, "showFolder", false); // the folder that UnBBayes 4 uses too, where nothing is changed from here
 			copies.add(new Copy(each, text, remove));

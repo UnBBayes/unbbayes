@@ -138,9 +138,11 @@ UnBBayes, because the program's folder can't be written to. A copy for UnBBayes 
 
 **Remove.** No question, because *Undo* is there until the restart. There is one exception: when other plug-ins need it, see below. The row, or the card, then says *Goes away at the restart. Your files stay.*
 For a plug-in added by hand it says *Goes away at the restart. Its folder is kept, so no file is lost.*
+If an older copy is there after the restart, the row says which one and from which folder: *1.0.0 after the restart, from the folder that UnBBayes 4 uses too.* If UnBBayes 5 can't use that copy: *Goes away at the restart. 1.0.0 stays in the folder that
+UnBBayes 4 uses too, but isn't used here.*
 
 **Go back to 2.0.0.** For a plug-in that came with UnBBayes and was updated. It removes the newer copy, so the one that came with
-UnBBayes is used again. It is off while another plug-in needs the newer version, and the reason stands beside it.
+UnBBayes is used again. It is off while another plug-in needs the newer version, and the reason stands beside it. The button is also there when another older copy is used then, such as one in the folder that UnBBayes 4 uses too.
 
 **Restart.** Nothing changes in the running program. The strip at the bottom says what is waiting, and each row has **Undo**.
 **Restart UnBBayes** asks about unsaved work with the question of *Quit*, and then starts UnBBayes again. **Later** closes the
@@ -496,6 +498,10 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Row | Not updated. You still have {0}. | Não atualizado. Você continua com a {0}. |
 | Row | Goes away at the restart. Your files stay. | Sai ao reiniciar. Seus arquivos ficam. |
 | Row, added by hand | Goes away at the restart. Its folder is kept, so no file is lost. | Sai ao reiniciar. A pasta dele é guardada, e nenhum arquivo se perde. |
+| Row, after *Remove*, with another copy | {0} after the restart, from the folder that UnBBayes 4 uses too. | {0} depois de reiniciar, da pasta que o UnBBayes 4 também usa. |
+| Row, after *Remove*, with another copy | {0} after the restart, from your folder. | {0} depois de reiniciar, da sua pasta. |
+| Row, after *Remove*, with another copy | Goes away at the restart. {0} stays in the folder that UnBBayes 4 uses too, but isn't used here. | Sai ao reiniciar. A {0} fica na pasta que o UnBBayes 4 também usa, mas não é usada aqui. |
+| Row, after *Remove*, with another copy | Goes away at the restart. {0} stays in your folder, but isn't used. | Sai ao reiniciar. A {0} fica na sua pasta, mas não é usada. |
 | Row | {0} would stop {1}. · {0} may stop {1}. | A {0} faria {1} parar de funcionar. · A {0} pode fazer {1} parar de funcionar. |
 | Row | Checking which versions work together… | Verificando quais versões funcionam juntas… |
 | Stopping another | Update {0} and stop {1}? · {1} {2} doesn't work with {0} {3}. It stops working until there is a new version of it. Your models don't change. · Update {0} | Atualizar {0} e parar {1}? · {1} {2} não funciona com {0} {3}. Ele para de funcionar até haver uma versão nova. Seus modelos não mudam. · Atualizar {0} |
@@ -515,6 +521,7 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Page | Up to date · Go back to {0} | Atualizado · Voltar para a {0} |
 | Page | {0} is for UnBBayes 4. This UnBBayes doesn't use it. If you remove it, UnBBayes 4 can't use it any more. · Remove {0} | A {0} é para o UnBBayes 4. Este UnBBayes não a usa. Se você a remover, o UnBBayes 4 não poderá mais usá-la. · Remover a {0} |
 | Page | An older copy, {0}, is in your folder. It isn't used. | Há uma cópia mais antiga, a {0}, na sua pasta. Ela não é usada. |
+| Page | An older copy, {0}, is in the folder that UnBBayes 4 uses too. It isn't used here. | Há uma cópia mais antiga, a {0}, na pasta que o UnBBayes 4 também usa. Ela não é usada aqui. |
 | Page, after a click on *Remove 1.15.0* | {0}: goes away at the restart. Your files stay. | {0}: sai ao reiniciar. Seus arquivos ficam. |
 | Page, foot | No internet: updates weren't checked | Sem internet: as atualizações não foram verificadas |
 | Page | It is installed twice. One is enough. | Está instalado duas vezes. Uma basta. |

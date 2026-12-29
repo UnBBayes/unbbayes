@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.java.plugin.registry.Version;
 
@@ -71,6 +72,11 @@ public final class PluginFacts {
 			return copy.getFiles().get(0);
 		}
 
+		/** @return whether it is in the folder that UnBBayes 4 uses too */
+		public boolean isShared() {
+			return copy.isShared();
+		}
+
 		/** @return whether it goes away at the restart */
 		public boolean isLeaving() {
 			return leaving;
@@ -87,6 +93,10 @@ public final class PluginFacts {
 	private final List<PluginEntry> neededByOthers = new ArrayList<PluginEntry>();
 	private final List<Leftover> leftovers = new ArrayList<Leftover>();
 	private final Set<PluginEntry> keeping = new LinkedHashSet<PluginEntry>();
+	/** the copy that is used after <i>Remove</i>, wherever it is; null if none is */
+	private PluginCopy next;
+	/** the newest copy that is still there after <i>Remove</i>, but isn't used; null if there is none, or if one is used */
+	private PluginCopy staying;
 	/** the version that <i>New in</i> is about; null if the list doesn't have it */
 	private final PluginRelease release;
 
@@ -98,13 +108,38 @@ public final class PluginFacts {
 		this.release = findRelease();
 		findNeeds();
 		findLeftovers();
-		if (getBackTo() != null && entry.removable == copy && shelf.getWaiting() != null) {
-			WaitingChanges.Removal removal = shelf.getWaiting().getRemovedWith(copy);
+		findNext();
+	}
+
+	/** Looks what is there after the removal, by the rules of the loader. */
+	private void findNext() {
+		WaitingChanges waiting = shelf.getWaiting();
+		PluginCopy main = PluginShelf.getMain(entry);
+		if (waiting == null || main == null || entry.copies.size() < 2) {
+			return;
+		}
+		if (entry.getState() == State.REMOVED) {
+			findNext(main, waiting, waiting.getChanges());
+		} else if (entry.removable == main) { // then no change waits for it
+			WaitingChanges.Removal removal = waiting.getRemovedWith(main);
+			findNext(main, waiting, waiting.getChangesAfter(removal));
+			if (getBackTo() == null) {
+				return;
+			}
 			removal.getRemoved().forEach(each -> keeping.add(shelf.getEntryOf(each)));
 			removal.getStopping().forEach(each -> keeping.add(shelf.getEntryOf(each)));
 			keeping.remove(entry);
 			keeping.remove(null);
 		}
+	}
+
+	private void findNext(PluginCopy main, WaitingChanges waiting, List<WaitingChange> changes) {
+		Collection<PluginCopy> used = waiting.getSet().getUsed(changes).values();
+		Set<String> gone = changes.stream().map(WaitingChange::getKey).collect(Collectors.toSet());
+		List<PluginCopy> left = entry.copies.stream().filter(each -> each != main && !(each.isChangeable() && gone.contains(each.getKey()))
+				&& !Collections.disjoint(each.getContains().keySet(), main.getContains().keySet())).collect(Collectors.toList());
+		next = left.stream().filter(used::contains).max(PluginFacts::compare).orElse(null);
+		staying = next != null ? null : left.stream().max(PluginFacts::compare).orElse(null);
 	}
 
 	private static int compare(PluginCopy a, PluginCopy b) {
@@ -157,7 +192,7 @@ public final class PluginFacts {
 
 	/** Looks for copies of the same plug-in. The one that came with UnBBayes isn't one, because it is the way back. */
 	private void findLeftovers() {
-		PluginCopy main = entry.problem == null ? copy : PluginShelf.getRemovable(entry);
+		PluginCopy main = PluginShelf.getMain(entry);
 		for (PluginCopy each : entry.copies) {
 			if (each == copy || each == main || each == entry.unused || each.isInProgram()
 					|| Collections.disjoint(each.getContains().keySet(), copy.getContains().keySet())) {
@@ -167,7 +202,10 @@ public final class PluginFacts {
 			boolean isForOlder = from != null && from.getMajor() < shelf.getCore().getMajor();
 			boolean isSame = each.getContains().entrySet().stream().allMatch(one -> one.getValue().equals(copy.getContains().get(one.getKey())));
 			WaitingChanges waiting = shelf.getWaiting();
-			boolean isLeaving = waiting != null && waiting.get(each.getKey()) != null;
+			boolean isLeaving = shelf.isLeaving(each);
+			if (!isLeaving && waiting != null && each.isChangeable() && waiting.get(each.getKey()) != null) {
+				continue; // the update that waits takes its place
+			}
 			boolean canGo = waiting != null && each.isChangeable() && !isLeaving && isAlone(waiting.getRemovedWith(each));
 			leftovers.add(new Leftover(each, isForOlder ? Leftover.Kind.FOR_OLDER : isSame ? Leftover.Kind.TWICE : Leftover.Kind.OLDER, canGo, isLeaving));
 		}
@@ -187,10 +225,35 @@ public final class PluginFacts {
 		return own == null || own == copy ? null : own.getVersion();
 	}
 
-	/** @return the version that came with UnBBayes and that is used when the newer copy is removed; null if there is none */
+	/** @return the older version that is used when the copy in use is removed: the one that came with UnBBayes or another one; null if there is none */
 	public String getBackTo() {
-		return own != null && copy == entry.used && copy != null && copy.isChangeable() && own.getUnBBayes().allows(shelf.getCore()) && compare(own, copy) < 0
-				? own.getVersion() : null;
+		return next != null && copy == entry.used && compare(next, copy) < 0 ? next.getVersion() : null;
+	}
+
+	/** Where a copy is that is there after a removal. */
+	public enum Place {
+		/** It came with UnBBayes. */
+		PROGRAM,
+		/** The folder that UnBBayes 4 uses too. */
+		SHARED,
+		/** The folder that this window changes. */
+		OWN
+	}
+
+	/** @return the version that is used after <i>Remove</i>; null if the plug-in is gone then, or isn't in use */
+	public String getNext() {
+		return next == null ? null : next.getVersion();
+	}
+
+	/** @return the version that is still there after <i>Remove</i> and isn't used; null if there is none */
+	public String getStaying() {
+		return staying == null ? null : staying.getVersion();
+	}
+
+	/** @return where the copy of {@link #getNext()} or {@link #getStaying()} is; null if there is none */
+	public Place getNextPlace() {
+		PluginCopy there = next != null ? next : staying;
+		return there == null ? null : there.isInProgram() ? Place.PROGRAM : there.isShared() ? Place.SHARED : Place.OWN;
 	}
 
 	/** @return the plug-ins that need the newer copy, so that it can't go; empty if none does */

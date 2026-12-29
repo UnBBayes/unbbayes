@@ -650,6 +650,33 @@ public final class PluginShelf {
 		return shown != null && shown.isChangeable() ? shown : entry.copies.stream().filter(PluginCopy::isChangeable).findFirst().orElse(null);
 	}
 
+	/** @return the copy that the row and the page are about: the one in use, or the one with the problem. The others are {@link PluginFacts#getLeftovers()} */
+	static PluginCopy getMain(PluginEntry entry) {
+		return entry.problem == null ? entry.getCopy() : getRemovable(entry);
+	}
+
+	/**
+	 * @return what waits for the plug-in itself; null if nothing does. A removal of an unused copy isn't that, also if this package installed
+	 *         that copy: then its change has the name of the plug-in
+	 */
+	private WaitingChange getChange(PluginEntry entry) {
+		if (waiting == null) {
+			return null;
+		}
+		WaitingChange named = waiting.get(entry.getId());
+		if (named != null && named.getRelease() != null) {
+			return named;
+		}
+		PluginCopy main = getMain(entry);
+		return main == null ? named : main.isChangeable() ? waiting.get(main.getKey()) : null;
+	}
+
+	/** @return whether this copy is removed at the restart. One that a new release takes the place of isn't meant */
+	boolean isLeaving(PluginCopy copy) {
+		WaitingChange waits = waiting == null || !copy.isChangeable() ? null : waiting.get(copy.getKey());
+		return waits != null && waits.getRelease() == null;
+	}
+
 	/** Says for each entry what happens to it now, and starts to look for what a click would do. */
 	private void refresh() {
 		change++;
@@ -662,21 +689,13 @@ public final class PluginShelf {
 			each.other = null;
 			each.replacement = null;
 			each.leaving = 0;
-			PluginCopy main = each.problem == null ? each.getCopy() : getRemovable(each);
+			PluginCopy main = getMain(each);
 			Offer before = each.offer;
 			each.offer = null;
-			WaitingChange waits = waiting == null ? null : waiting.get(each.getId());
-			String key = each.getId();
-			if (waits == null && waiting != null) {
-				for (PluginCopy copy : each.copies) {
-					if (waiting.get(copy.getKey()) != null && copy == main) {
-						waits = waiting.get(copy.getKey());
-						key = copy.getKey();
-					}
-				}
-			}
+			WaitingChange waits = getChange(each);
+			String key = waits == null ? each.getId() : waits.getKey();
 			for (PluginCopy copy : each.copies) { // the plug-in itself stays when an unused copy of it goes
-				each.leaving += waiting != null && copy != main && !copy.getKey().equals(each.getId()) && waiting.get(copy.getKey()) != null ? 1 : 0;
+				each.leaving += copy != main && isLeaving(copy) ? 1 : 0;
 			}
 			if (waits != null) {
 				each.coming = waits.getRelease();
@@ -762,7 +781,7 @@ public final class PluginShelf {
 		if (next == null || waiting == null || entry.removable == null || !next.isInstalled() && next.newest == null) {
 			return null;
 		}
-		WaitingChange waits = waiting.get(name);
+		WaitingChange waits = getChange(next);
 		if (waits != null && waits.getRelease() == null) {
 			return null; // it goes away
 		}
@@ -775,7 +794,7 @@ public final class PluginShelf {
 	/** @return the version of the one that comes in its place; null if that one is there or comes already */
 	private PluginRelease getReplacing(PluginEntry entry) {
 		PluginEntry next = entry.replacement;
-		return next == null || next.isInstalled() && !isNewer(next) || waiting.get(next.getId()) != null ? null : next.newest;
+		return next == null || next.isInstalled() && !isNewer(next) || getChange(next) != null ? null : next.newest;
 	}
 
 	private PluginEntry getEntryOf(WaitingChange waits) {
@@ -1200,10 +1219,9 @@ public final class PluginShelf {
 		if (blocked != null) {
 			return;
 		}
-		String key = waiting.get(entry.getId()) != null ? entry.getId()
-				: entry.copies.stream().map(PluginCopy::getKey).filter(each -> waiting.get(each) != null).findFirst().orElse(null);
-		if (key != null) {
-			takeBack(key);
+		WaitingChange waits = getChange(entry);
+		if (waits != null) {
+			takeBack(waits.getKey());
 			save();
 			refresh();
 		}

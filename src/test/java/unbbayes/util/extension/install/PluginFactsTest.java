@@ -143,6 +143,65 @@ public class PluginFactsTest {
 		assertTrue(after, after.contains("alone 2.0.0") && after.contains("alone 1.9.0") && !after.contains("1.24.0"));
 	}
 
+	/** UnBBayes brings a newer version than the one that the plug-in manager installed. That change has the plug-in's name, but isn't about it. */
+	@Test
+	public void anUnusedCopyThatWasInstalledGoesAlone() throws Exception {
+		came("base", "2.0.0");
+		String[] releases = { "base, 1.0.0", "base, 2.0.0", "base, 2.1.0" };
+		folder.install(Folder.list(releases), "base 1.0.0");
+		open(releases);
+		assertEquals("2.0.0", shelf.get("base").getVersion());
+		assertEquals(State.CAN_UPDATE, shelf.get("base").getState());
+		shelf.run(() -> shelf.shelf.remove(facts("base").getLeftovers().get(0)));
+		shelf.await(() -> shelf.get("base").getState() != State.CHECKING);
+		assertEquals("the update is still offered", State.CAN_UPDATE, shelf.get("base").getState());
+		assertEquals(1, shelf.shelf.getLeaving());
+		assertTrue(facts("base").getLeftovers().get(0).isLeaving());
+		shelf.run(() -> shelf.shelf.undo(shelf.get("base")));
+		assertEquals("nothing waits for the plug-in itself", 1, shelf.shelf.getLeaving());
+		shelf.run(() -> shelf.shelf.undo(facts("base").getLeftovers().get(0)));
+		assertEquals(0, shelf.shelf.getLeaving());
+		shelf.run(() -> shelf.shelf.remove(facts("base").getLeftovers().get(0)));
+		shelf.close();
+		assertEquals("", shelf.restart());
+		open(releases);
+		assertEquals("2.0.0", shelf.get("base").getVersion());
+		assertTrue(facts("base").getLeftovers().isEmpty());
+	}
+
+	/** The update takes the place of the unused copy, so nothing is left to say about that one. */
+	@Test
+	public void anUpdateTakesThePlaceOfTheUnusedCopy() throws Exception {
+		came("base", "2.0.0");
+		String[] releases = { "base, 1.0.0", "base, 2.0.0", "base, 2.1.0" };
+		folder.install(Folder.list(releases), "base 1.0.0");
+		open(releases);
+		shelf.await(() -> shelf.get("base").getOffer() != null);
+		shelf.run(() -> shelf.shelf.get(java.util.Collections.singletonList(shelf.get("base"))));
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertEquals(State.UPDATED, shelf.get("base").getState());
+		assertTrue(facts("base").getLeftovers().isEmpty());
+		assertEquals(0, shelf.shelf.getLeaving());
+	}
+
+	/** After a removal, the next copy in the user's own folder is used. When that one goes too, nothing is left. */
+	@Test
+	public void theNextCopyIsInTheSameFolder() throws Exception {
+		folder.install(Folder.list("alone, 1.0.0"), "alone 1.0.0");
+		Folder.unzip(folder.plugins, "alone-0.9.0", Folder.manifest("alone", "0.9.0", "5.0.0"));
+		open("alone, 1.0.0");
+		assertEquals("0.9.0", facts("alone").getBackTo());
+		assertEquals(PluginFacts.Place.OWN, facts("alone").getNextPlace());
+		shelf.run(() -> shelf.shelf.remove(shelf.get("alone")));
+		assertEquals("0.9.0", facts("alone").getNext());
+		shelf.run(() -> shelf.shelf.remove(facts("alone").getLeftovers().get(0)));
+		assertNull(facts("alone").getNext());
+		assertNull(facts("alone").getStaying());
+		shelf.run(() -> shelf.shelf.undo(facts("alone").getLeftovers().get(0)));
+		shelf.close();
+		assertEquals("alone 0.9.0", shelf.restart().trim());
+	}
+
 	@Test
 	public void theSameVersionTwice() throws Exception {
 		came("solo", "2.0.0");
