@@ -54,19 +54,28 @@ mebn-learning setup-java
 
 ## Known limits
 
-- **A saved model with numbers needs the MEBN plug-in 1.26.0 or later.** If you give the file to somebody else, tell them.
+- **A saved model with numbers needs the MEBN plug-in 1.26.0 or later.** If you give the file to somebody else, tell them: `report.md` doesn't say so, or names 1.25.0 (#4524).
 - **The answers about a number are those of its group.** Two numbers of one group give the same answer, and the model gives no average of a number. A number beyond all your data counts in the first or last group.
 - **A group that has probability zero, given as a group, is answered without a message** in the saved model (#4463).
 - **The knowledge base file (`.plm`) has your rows:** their keys, links and learned values. Look through it before you share it.
 - **The MEBN editor gets slow with large knowledge bases.** `save-data` stops at more than 10,000 rows, and warns from 3,000. There is no way to save a part of the data; **Ask** works with larger tables.
 - **What you share from a run:** `data/` has your rows, with their keys and exact numbers. `check.json`, `left-out.csv` and `import-report.md` can have some of them too. The limits of
-  the groups are rounded, but a number as short as a limit, such as 72.5, can still appear. **Give others only `report.md`, `report.json` and the folder `learned/`,** and keep everything else. See [what it writes](own-data.md#what-it-writes).
+  the groups are rounded, but a number as short as a limit, such as 72.5, or a whole number right beside another one of your table, can still appear. **Give others only `report.md`, `report.json` and the folder `learned/`,** and keep everything else. See [what it writes](own-data.md#what-it-writes).
 - **A good test is not proof of a cause.** *Quality* and the report say which columns not to rely on.
 - **The score is independent only the first time.** The report counts the other uses of the test rows.
 
 ## How it was tried
 
-*To be written from the tries of the release candidate.*
+Programs tried the release candidate from its packages on macOS, with the published UnBBayes 4.54.2 and MEBN plug-in 1.26.0, one window at a time, started and
+pressed from inside UnBBayes. **Nobody has yet tried it by hand, on Windows, or with a screen reader**, and the start page's install and update buttons weren't
+tried: the program and its Java part were installed from a terminal.
+
+- **In the window, in English and Portuguese,** on the flights example: the columns of numbers, a number typed past everything the model has seen, one with a
+  decimal comma in Portuguese, and one in a column of years.
+- **In the MEBN editor, in English and Portuguese:** the towns and houses of part 7 of the tutorial, learned from a terminal, saved with their rows and opened.
+  Asked about a town without its style, the editor and `mebn-learning ask` give the same answer (blue, 99.81%).
+- **With the program of 0.4.0 still installed,** in English: the window learns with `BDeu1`, and with `CELL1` it says that the program is too old for it and what
+  to do.
 
 If something doesn't work for you, please [tell us](https://github.com/UnBBayes/unbbayes/issues).
 
@@ -108,18 +117,27 @@ Para a linha de comando, use as três linhas [acima](#install-or-update).
 
 ### Limitações conhecidas
 
-- **Um modelo salvo com números precisa do plug-in MEBN 1.26.0 ou mais novo.** Se você der o arquivo a outra pessoa, avise.
+- **Um modelo salvo com números precisa do plug-in MEBN 1.26.0 ou mais novo.** Se você der o arquivo a outra pessoa, avise: o `report.md` não diz isso, ou cita a 1.25.0 (#4524).
 - **As respostas sobre um número são as do grupo dele.** Dois números de um grupo dão a mesma resposta, e o modelo não dá a média de um número. Um número além de todos os seus dados conta no primeiro ou no último grupo.
 - **Um grupo com probabilidade zero, informado como grupo, é respondido sem aviso** no modelo salvo (#4463).
 - **O arquivo da base de conhecimento (`.plm`) tem as suas linhas:** chaves, ligações e valores aprendidos. Olhe-o antes de compartilhar.
 - **O editor MEBN fica lento com bases grandes.** O `save-data` para com mais de 10.000 linhas e avisa a partir de 3.000. Não há como salvar uma parte dos dados; **Perguntar** funciona com tabelas maiores.
 - **O que você compartilha de uma execução:** `data/` tem as suas linhas, com chaves e números exatos. `check.json`, `left-out.csv` e `import-report.md` também podem ter alguns. Os limites dos grupos são
-  arredondados, mas um número tão curto quanto um limite, como 72,5, ainda pode aparecer. **Dê a outras pessoas só o `report.md`, o `report.json` e a pasta `learned/`** e guarde todo o resto.
+  arredondados, mas um número tão curto quanto um limite, como 72,5, ou um número inteiro logo ao lado de outro da sua tabela, ainda pode aparecer. **Dê a outras pessoas só o `report.md`, o `report.json` e a pasta `learned/`** e guarde todo o resto.
 - **Um bom teste não prova uma causa.** *Qualidade* e o relatório dizem em quais colunas não confiar.
 - **A nota só é independente na primeira vez.** O relatório conta os outros usos das linhas de teste.
 
 ### Como foi testada
 
-*A escrever a partir dos testes da versão candidata.*
+Programas testaram a versão candidata a partir dos seus pacotes, no macOS, com o UnBBayes 4.54.2 e o plug-in MEBN 1.26.0 publicados, uma janela por vez, aberta e
+acionada de dentro do UnBBayes. **Ninguém a testou ainda à mão, no Windows ou com um leitor de tela**, e os botões de instalar e atualizar da página inicial não
+foram testados: o programa e a parte dele em Java foram instalados pelo terminal.
+
+- **Na janela, em inglês e em português,** no exemplo dos voos: as colunas de números, um número digitado além de tudo o que o modelo viu, um com vírgula decimal
+  em português, e um numa coluna de anos.
+- **No editor MEBN, em inglês e em português:** as cidades e casas da parte 7 do tutorial, aprendidas pelo terminal, salvas com as linhas e abertas. Perguntados
+  sobre uma cidade sem o estilo dela, o editor e o `mebn-learning ask` dão a mesma resposta (blue, 99,81%).
+- **Com o programa da 0.4.0 ainda instalado,** em inglês: a janela aprende com `BDeu1`, e com `CELL1` diz que o programa é antigo demais para isso e o que
+  fazer.
 
 Se algo não funcionar para você, [conte para nós](https://github.com/UnBBayes/unbbayes/issues).

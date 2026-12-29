@@ -4,7 +4,7 @@ The `mebn-learning` package: the reference learner and generator of relational d
 MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository. Release pages:
 [docs/release-0.5.0.md](docs/release-0.5.0.md), [docs/release-0.4.0.md](docs/release-0.4.0.md), [docs/release-0.3.1.md](docs/release-0.3.1.md), [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-29)
 
 - **The learn-back worlds, asked again with an engine that checks its answers: no answer changed** (#2567, amendment 5). The decision-quality numbers still can't be cited: both engines ignore the earlier time step in Vehicle Identification (repaired in MEBN by #3574), so they will be computed once more. See [the report](docs/l-back/report.md#the-same-worlds-with-an-engine-that-checks-its-answers).
   - `lback_run evaluate` keeps every answer and records its engine, and `lback_run compare` shows two engines side by side on the same worlds, with the number of answers that moved. `EVIDENCE_UNDERFLOW` now reads "the engine's check could not run".
