@@ -61,7 +61,8 @@ nós copiados e a tabela. Recortar (⌘X / Ctrl+X) move os nós. Desfazer desfaz
    branco, ajustada à página. **Imprimir tabela…** na busca imprime a tabela de um nó.
 2. Volte à página inicial, clique em **Abrir um arquivo…** (ou solte um arquivo na página) e escolha `asia.net` da pasta
    `examples/bn/net` do repositório. A importação lê os mesmos formatos, e o editor lista os avisos do arquivo.
-3. Na página inicial, clique em **Da galeria ou de uma URL…**. A lista tem 11 modelos clássicos, cada um com o número de nós, a licença e um link para a
+3. Na página inicial, clique em **Ver a galeria** e depois, abaixo dos exemplos, em **Da galeria ou de uma URL…** (até a 1.2.0, o próprio cartão tem esse
+   nome). A lista tem 11 modelos clássicos, cada um com o número de nós, a licença e um link para a
    fonte. Clique em **Asia (chest clinic)**: a página seguinte diz quem fez o modelo e de onde ele vem. **Abrir modelo** abre uma cópia só sua.
    Sete dos modelos vêm com o UnBBayes. Os outros quatro aparecem como **não informada**, porque a fonte não diz a licença: se o seu navegador não conseguir
    baixar o arquivo de lá, a janela pede que você o baixe pela página da fonte e depois o abra. O UnBBayes confere se é o arquivo esperado.

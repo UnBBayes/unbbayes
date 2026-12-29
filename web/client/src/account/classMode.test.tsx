@@ -174,7 +174,7 @@ describe("the owner's switch", () => {
       path.startsWith('/api/networks?') ? Response.json(path.includes('mine') ? [{ id: 'n1', name: 'Asia', version: 3, lastChange: new Date().toISOString() }] : []) : fetcher(path, init)) as typeof fetch;
     render(
       <AccountProvider messages={messagesFor('en')} fetcher={listed}>
-        <AccountNetworks messages={messagesFor('en')} fetcher={listed} gallery={null} onBrowse={() => undefined} />
+        <AccountNetworks messages={messagesFor('en')} fetcher={listed} gallery={null} models={4} browsed={0} onBrowse={() => undefined} />
       </AccountProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Share: Asia' }));
