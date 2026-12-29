@@ -117,9 +117,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.DEPLOY_TAG != '' && format('refs/tags/{0}', env.DEPLOY_TAG) || '' }}
+          # A pull request needs its base commit, to see whether it changes the docs (the composed build below).
           # A docs release needs the branches, to check where its commit is: full history. A string, because 0 is falsy in an
           # expression and `x && 0 || 1` is 1.
-          fetch-depth: ${{ startsWith(env.DEPLOY_TAG, 'docs-v') && '0' || '1' }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && '2' || startsWith(env.DEPLOY_TAG, 'docs-v') && '0' || '1' }}
 
       # A docs release (docs-v<core version>, #1032 step 3) carries the pages of a core release whose own tag
       # was cut before its docs were written. Its commit must be on main or on a release/* branch, so the live
@@ -200,6 +201,25 @@ jobs:
         env:
           NO_MKDOCS_2_WARNING: '1'
         run: mkdocs build --strict --site-dir site
+
+      # The live site is composed from each product's own release (tools/mkdocs/compose_site.py), so a pull request can
+      # pass the build above and still break the site at the next release (#4551). Compose it here with the pull
+      # request's own tree as the `site` tag, and build that too. Only for a change of the docs, into main.
+      - name: The composed site builds with this pull request's pages
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          NO_MKDOCS_2_WARNING: '1'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- docs mkdocs.yml tools/mkdocs; then
+            echo "No change of the docs: nothing to compose."
+            exit 0
+          fi
+          for tag in $(python3 -c "import json; print(*sorted({p['tag'] for p in json.load(open('tools/mkdocs/site-manifest.json'))['products']}))"); do
+            git fetch --no-tags --depth 1 origin "+refs/tags/$tag:refs/tags/$tag"
+          done
+          python3 tools/mkdocs/compose_site.py --out "$RUNNER_TEMP/composed" --site-ref HEAD
+          cd "$RUNNER_TEMP/composed"
+          mkdocs build --strict --site-dir site
 
       # Lets reviewers download and open the built site from the run page.
       # The links job checks this copy.

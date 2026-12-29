@@ -126,25 +126,31 @@ that is new must already be in the `site` tag's nav, or the strict build fails.
 
 What the list says, and how to make it: [`plugin-pages/README.md`](https://github.com/UnBBayes/unbbayes/blob/main/plugin-pages/README.md).
 
-**A product that isn't released yet** (#2722): its pages can be on `main`, and in a core or docs release, before the
-product's tag has them. Give its manifest entry `"unreleased": true`. Its `tag` can be an earlier release of the product.
-For a product that has never had a release, name an older tag that doesn't have its pages, such as an earlier core tag.
-The composed site then leaves out:
+**A page that its product hasn't released yet** (#4551): it can be on `main`, and in a core or docs release, before the
+product's tag has it. Nobody has to mark it. A page that matches a product's `pages` globs, but that the product's tag
+doesn't have, is left out of the composed site, which leaves out:
 
-- the pages its `pages` globs match;
+- the page;
 - their nav entries, and any section that this empties;
 - the table rows that link only to those pages, such as its row in the tutorials index.
 
-Any other link to one of those pages fails the compose, which names the page and the line. Pictures that only those
-pages use stay in the site's files, but no page shows them. In the pull request that sets the `tag` to the release,
-remove `"unreleased"`; the compose fails while both are there. Without the mark, a product whose tag has none of its
-pages fails too, so a typo in a tag or a glob can't take live pages off the site.
+The log of the compose names each page it left out. It shows by itself once the manifest names a tag that has it. Any
+other link to such a page fails the compose, which names the page and the line, so give a new page a table row of its
+own. Pictures that only those pages use stay in the site's files, but no page shows them.
+
+**A product that has never had a release** (#2722) also needs `"unreleased": true` in its manifest entry. Name an older
+tag that doesn't have its pages, such as an earlier core tag. Remove the mark in the pull request that sets the release's
+tag; the compose fails while both are there. Without the mark, a product whose tag has none of its pages fails, so a
+typo in a tag or a glob can't take all of its pages off the site.
+
+**A pull request is checked the same way:** when it changes the docs, the Docs workflow composes the site with the pull
+request's own tree as the `site` tag and builds it with `--strict`, so such a fault doesn't wait for a release. To run it
+yourself: `python3 tools/mkdocs/compose_site.py --out /tmp/composed --site-ref HEAD` (the commit, not uncommitted edits).
 
 **Rolling back:** change the line back through a pull request, then run **Docs site** by hand.
 
-**Renamed or deleted pages:** a product's pages are laid over the site tag's tree; nothing is removed. A page that a
-product renamed or deleted at its newer tag stays on the site as the `site` tag has it, until a core or docs release
-whose tree no longer has it becomes the `site` tag. Remove it from the nav there.
+**Renamed or deleted pages:** a page that a product renamed or deleted at its newer tag goes off the site with its nav
+entry, although the `site` tag still has it. A link to it in running text on another page then fails the compose.
 
 **Checking the live site any time:**
 

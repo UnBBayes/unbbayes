@@ -96,6 +96,18 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
         self.assertIn("refs/tags/", checkout["with"]["ref"])
 
+    def test_a_pull_request_builds_the_composed_site_with_its_own_pages(self):
+        """#4551: the check runs for pull requests into main only, and only when they change the docs."""
+        steps = self.jobs["build"]["steps"]
+        check = [s for s in steps if s.get("name") == "The composed site builds with this pull request's pages"]
+        self.assertEqual(len(check), 1)
+        self.assertEqual(check[0]["if"], "github.event_name == 'pull_request' && github.base_ref == 'main'")
+        self.assertIn("git diff --quiet HEAD^1 HEAD -- docs mkdocs.yml tools/mkdocs", check[0]["run"])
+        self.assertIn("--site-ref HEAD", check[0]["run"])
+        self.assertIn("mkdocs build --strict", check[0]["run"])
+        # HEAD^1 is there: a pull request's checkout has two commits.
+        self.assertIn("'pull_request' && '2'", steps[0]["with"]["fetch-depth"])
+
     def test_docs_release_must_be_on_main_or_a_release_branch(self):
         """#1032: a docs-v* release is built only from a commit on main or release/* (the guard runs before the build)."""
         steps = self.jobs["build"]["steps"]

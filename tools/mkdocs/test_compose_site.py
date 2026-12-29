@@ -2,7 +2,10 @@
 
 Run: python3 -m unittest discover tools/mkdocs
 """
+import contextlib
+import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -231,7 +234,6 @@ class ComposeCase(unittest.TestCase):
         manifest = {"site": {"tag": "docs-v1", "tag_prefixes": ["docs-v"]}, "products": products}
         out = Path(self.tmp.name, "out")
         cwd = Path.cwd()
-        import os
         os.chdir(self.repo)
         try:
             return compose_site.compose(manifest, out, Path(self.repo, ".git")), out
@@ -348,6 +350,90 @@ class UnreleasedProductTest(ComposeCase):
             self.assertIn("docs/tutorials/x.md, line 2, links to docs/tutorials/lab.md", str(e.exception))
         fenced = "```md\n[lab](lab.md)\n```\n[lab](https://example.org/lab.md)\n"
         self.assertEqual(fenced, compose_site.unlink_hidden("docs/tutorials/x.md", fenced, hidden))
+
+
+class UnreleasedPageTest(ComposeCase):
+    """#4551: a page that its released product doesn't have yet stays off the site without any mark."""
+
+    INDEX = ("# Tutorials\n\n| product | tutorial |\n|---|---|\n| Learning | [learn](learning.md) |\n"
+             "| Learning, next | [next](learning-next.md) |\n")
+
+    def setUp(self):
+        super().setUp()
+        # A later site tag with a page that no learning tag has yet, its row and its nav line.
+        self.write("docs/tutorials/learning-next.md", "# Next\n")
+        self.write("docs/tutorials/index.md", self.INDEX)
+        self.write("mkdocs.yml", SITE_YML + "      - Next: tutorials/learning-next.md\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "site with the next page")
+        self.git("tag", "-f", "docs-v1")
+
+    def nav_pages_of(self, out):
+        return [compose_site._entry(i)[1] for _, i in compose_site.nav_pages(
+            compose_site.read_nav((out / "mkdocs.yml").read_text()))]
+
+    def test_it_is_hidden_with_its_nav_entry_and_row(self):
+        sources, out = self.compose([self.LEARNING])
+        self.assertFalse((out / "docs/tutorials/learning-next.md").exists())
+        self.assertNotIn("tutorials/learning-next.md", self.nav_pages_of(out))
+        self.assertEqual(self.INDEX[:self.INDEX.index("| Learning, next")],
+                         (out / "docs/tutorials/index.md").read_text())
+        self.assertEqual({"learning": ["docs/tutorials/learning-next.md"]}, sources["hidden"])
+
+    def test_it_shows_once_the_products_tag_has_it(self):
+        self.git("tag", "learning-v1.16.0")  # the site commit, which has the page
+        self.write("mkdocs.yml", SITE_YML)
+        sources, out = self.compose([dict(self.LEARNING, tag="learning-v1.16.0")])
+        self.assertTrue((out / "docs/tutorials/learning-next.md").is_file())
+        self.assertIn("tutorials/learning-next.md", self.nav_pages_of(out))
+        self.assertEqual(self.INDEX, (out / "docs/tutorials/index.md").read_text())
+        self.assertEqual({}, sources["hidden"])
+
+    def test_a_page_that_the_product_deleted_at_its_newer_tag_goes_away(self):
+        self.write("docs/tutorials/learning.md", "# Learning 1.16.0\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "learning 1.16.0, without learning-more.md")
+        self.git("tag", "learning-v1.16.0")  # this line never had learning-more.md
+        # The site tag still has the page that learning 1.15.0 had.
+        self.write("docs/tutorials/learning-more.md", "# More learning\n")
+        self.write("mkdocs.yml", SITE_YML + "      - More learning: tutorials/learning-more.md\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "site with the old page")
+        self.git("tag", "-f", "docs-v1")
+        sources, out = self.compose([dict(self.LEARNING, tag="learning-v1.16.0")])
+        self.assertFalse((out / "docs/tutorials/learning-more.md").exists())
+        self.assertNotIn("tutorials/learning-more.md", self.nav_pages_of(out))
+        self.assertIn("docs/tutorials/learning-more.md", sources["hidden"]["learning"])
+
+    def test_one_row_may_link_to_hidden_pages_of_two_products(self):
+        self.write("docs/tutorials/lab.md", "# Lab\n")
+        self.write("docs/tutorials/index.md", self.INDEX + "| Both | [a](learning-next.md), [b](lab.md) |\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "one row, two products")
+        self.git("tag", "-f", "docs-v1")
+        lab = dict(UnreleasedProductTest.LAB, pages=["docs/tutorials/lab*.md"])
+        _, out = self.compose([self.LEARNING, lab])
+        self.assertNotIn("| Both", (out / "docs/tutorials/index.md").read_text())
+
+
+class SiteRefTest(ComposeCase):
+    """#4551: ``--site-ref`` composes a pull request's own tree as the site tag."""
+
+    def test_the_refs_tree_is_the_site(self):
+        self.write("docs/index.md", "# Home, pull request\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "a pull request")
+        manifest = Path(self.tmp.name) / "manifest.json"
+        manifest.write_text(json.dumps({"site": {"tag": "docs-v1", "tag_prefixes": ["docs-v"]}, "products": [self.LEARNING]}))
+        out = Path(self.tmp.name) / "composed"
+        cwd = os.getcwd()
+        os.chdir(self.repo)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                compose_site.main(["--manifest", str(manifest), "--out", str(out), "--site-ref", "HEAD"])
+        finally:
+            os.chdir(cwd)
+        self.assertEqual("# Home, pull request\n", (out / "docs/index.md").read_text())
 
 
 class CheckLiveTest(unittest.TestCase):

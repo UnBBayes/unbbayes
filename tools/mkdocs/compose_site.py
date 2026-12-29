@@ -15,14 +15,18 @@ instead:
    entry names a page that isn't in the composed tree;
 4. ``tools/mkdocs/repo_links.py`` from this checkout (main), which stamps every page with the tag it came from and points
    an overlaid page's links to source files at that page's tag;
-5. for a product marked ``"unreleased": true`` (its tag has none of its pages yet, #2722), the opposite of 2 and 3: its
-   pages, its nav entries and the table rows that link only to them are taken out of the tree (``hide_unreleased``);
+5. every page of the ``site`` tag that matches a product's globs but that no product's tag has (a product hasn't released
+   it yet, #4551, or has deleted it), with its nav entries and the table rows that link only to such pages, is taken out
+   of the tree (``hide_unreleased``). A product marked ``"unreleased": true`` has no release at all (#2722);
 6. ``compose-sources.json`` at the root of the tree: the stamp map the hook reads, and what ``check_live.py`` checks.
 
 Then ``mkdocs build --strict`` in the output folder builds the site. Usage (in a full clone, so the tags are there)::
 
     python3 tools/mkdocs/compose_site.py --out /tmp/composed
     (cd /tmp/composed && mkdocs build --strict --site-dir site)
+
+``--site-ref <ref>`` takes that ref's tree instead of the ``site`` tag, to check before a release that the site still
+builds with the pages of a pull request (#4551).
 
 ``--expect-tag <tag>`` fails (exit 3) when a published final release of a product is newer than the tag the manifest
 names for it: the release forgot its manifest line. Without ``--out`` it only does that check. Pure logic (``product_of``,
@@ -294,24 +298,35 @@ def unlink_hidden(page, markdown, hidden):
     return "".join(kept)
 
 
-def hide_unreleased(out, product, nav, pages):
-    """Take an unreleased product's pages out of the composed tree ``out``; return ``(nav, hidden)``.
+def hide_unreleased(out, products, nav, pages):
+    """Take the pages that no release has yet out of the composed tree ``out``; return ``(nav, hidden)``.
 
-    ``pages`` is the map of the pages that released products put in the tree: claiming one of them fails, as it does
-    between two released products. ``hidden`` is the set of repository paths removed."""
+    A page of the tree that matches a product's globs, but that no product's tag has, stays off the site (#4551): it came
+    with the ``site`` tag and its product hasn't released it (or has deleted it at a newer tag). That covers every page of
+    a product marked ``"unreleased"`` too (#2722). ``pages`` is the map of the pages that the product tags put in the
+    tree: an unreleased product that claims one of them fails, as it does between two released products. ``hidden`` maps
+    each product that has such pages, and each unreleased one, to the sorted repository paths removed."""
     tree = {p.relative_to(out).as_posix() for p in (out / "docs").rglob("*.md")}
-    hidden = {p for p in tree if matches(p, product["pages"])}
-    for page in sorted(hidden & set(pages)):
-        raise ComposeError("%s is claimed by two products, %s (%s) and %s (unreleased); narrow their globs in "
-                           "site-manifest.json" % (page, pages[page]["product"], pages[page]["tag"], product["name"]))
-    for page in hidden:
+    hidden = {}
+    for product in products:
+        own = {p for p in tree if matches(p, product["pages"])}
+        if product.get("unreleased"):
+            for page in sorted(own & set(pages)):
+                raise ComposeError("%s is claimed by two products, %s (%s) and %s (unreleased); narrow their globs in "
+                                   "site-manifest.json" % (page, pages[page]["product"], pages[page]["tag"],
+                                                           product["name"]))
+        if own - set(pages) or product.get("unreleased"):
+            hidden[product["name"]] = sorted(own - set(pages))
+    gone = {page for found in hidden.values() for page in found}
+    for page in gone:
         (out / page).unlink()
-    for page in sorted(tree - hidden) if hidden else ():
+    # One pass with every hidden page: a row may link to the pages of two products.
+    for page in sorted(tree - gone) if gone else ():
         old = (out / page).read_bytes().decode("utf-8", "surrogateescape")
-        new = unlink_hidden(page, old, hidden)
+        new = unlink_hidden(page, old, gone)
         if new != old:
             (out / page).write_bytes(new.encode("utf-8", "surrogateescape"))
-    return drop_nav_pages(nav, {p[len("docs/"):] for p in hidden}), hidden
+    return drop_nav_pages(nav, {p[len("docs/"):] for p in gone}), hidden
 
 
 def extract_tree(tag, out):
@@ -343,7 +358,7 @@ def compose(manifest, out, git_dir):
         tag = product["tag"]
         at_tag = set(tag_files(tag))
         chosen = sorted(p for p in at_tag if p.endswith(".md") and matches(p, product["pages"]))
-        if product.get("unreleased"):  # hidden below, once every released product's pages are in the tree
+        if product.get("unreleased"):  # its pages are hidden below, once every released product's pages are in the tree
             if chosen:
                 raise ComposeError('%s: %s has its pages (%s); remove "unreleased" from site-manifest.json'
                                    % (product["name"], tag, chosen[0]))
@@ -368,11 +383,7 @@ def compose(manifest, out, git_dir):
         # The product's own nav entries, from its tag (#2302).
         merge_nav(nav, read_nav(git("show", "%s:mkdocs.yml" % tag)), lambda p, g=product["pages"]: matches(p, g),
                   where="%s (%s)" % (product["name"], tag))
-    hidden = {}
-    for product in manifest["products"]:
-        if product.get("unreleased"):
-            nav, gone = hide_unreleased(out, product, nav, pages)
-            hidden[product["name"]] = sorted(gone)
+    nav, hidden = hide_unreleased(out, manifest["products"], nav, pages)
     missing = sorted({path for _, item in nav_pages(nav) for path in [_entry(item)[1]]
                       if isinstance(path, str) and not _SCHEME.match(path) and not (out / "docs" / path).is_file()})
     if missing:
@@ -391,8 +402,11 @@ def main(argv=None):
     ap.add_argument("--manifest", type=Path, default=MANIFEST)
     ap.add_argument("--out", type=Path, help="folder for the composed tree (replaced); omit to only check --expect-tag")
     ap.add_argument("--expect-tag", default="", help="a just-published release tag the manifest must reflect")
+    ap.add_argument("--site-ref", default="", help="compose with this ref's tree as the site tag (a pull request check)")
     args = ap.parse_args(argv)
     manifest = json.loads(args.manifest.read_text())
+    if args.site_ref:
+        manifest["site"]["tag"] = args.site_ref
     if not args.out and not args.expect_tag:
         ap.error("give --out, --expect-tag or both")
     if args.out:
@@ -401,10 +415,9 @@ def main(argv=None):
         print("site: %s" % sources["site"])
         for name, tag in sources["products"].items():
             n = sum(1 for v in sources["pages"].values() if v["product"] == name)
-            if name in sources["hidden"]:
-                print("%-9s %s, unreleased: %d page(s) kept off the site" % (name, tag, len(sources["hidden"][name])))
-            else:
-                print("%-9s %s, %d page(s)" % (name, tag, n))
+            print("%-9s %s, %d page(s)" % (name, tag, n))
+            for page in sources["hidden"].get(name, ()):
+                print("          not released yet, kept off the site: %s" % page)
     if args.expect_tag:
         stale = stale_product(args.expect_tag, manifest, lambda t: int(git("log", "-1", "--format=%ct", t).strip()))
         if stale:
