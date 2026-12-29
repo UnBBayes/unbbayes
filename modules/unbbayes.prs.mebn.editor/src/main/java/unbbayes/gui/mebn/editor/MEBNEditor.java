@@ -252,6 +252,11 @@ public class MEBNEditor extends JPanel {
 	private QueryPanel queryPanel;
 	/** Whether that panel has the inspector's place, and whether the inspector was open before. */
 	private boolean asking, openBeforeAsking;
+	/**
+	 * The node that the <i>Ask</i> panel has opened the table of, until {@link #inspect} hears that it is selected, which is after the
+	 * click: the question isn't about that node. Else null.
+	 */
+	private ResidentNode openedFromAsk;
 	/** The question that is being answered; null for none. The model must stay as it is until the engine ends. */
 	private transient QueryRun run;
 	/** Moves the panel's seconds on. */
@@ -1628,8 +1633,12 @@ public class MEBNEditor extends JPanel {
 
 	private void inspect(Object selection) {
 		if (asking) {
-			if (selection instanceof ResidentNode) {
-				queryPanel.setNode((ResidentNode) selection);
+			// every edit comes here too, with the selection as it was: that isn't a choice of another node
+			if (selection instanceof ResidentNode && !same(selection, shownSelection)) {
+				if (selection != openedFromAsk) {
+					queryPanel.setNode((ResidentNode) selection);
+				}
+				openedFromAsk = null;
 			}
 			return;
 		}
@@ -1821,6 +1830,15 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void openTable(ResidentNode node) {
+			openedFromAsk = node;
+			MEBNEditor.this.openTable(node);
+			if (controller.getSelection() != node || same(node, shownSelection)) {
+				openedFromAsk = null; // another table stayed open, or the node was selected before
+			}
+		}
+
+		@Override
 		public String busy() {
 			QueryRun other = QueryRun.getCurrent();
 			if (other != null) {
@@ -1901,6 +1919,7 @@ public class MEBNEditor extends JPanel {
 		setEditingPaused(false);
 		queryPanel.showEnded();
 		String title = null, text = "", log = null;
+		ResidentNode table = null;
 		if (result.stopped) {
 			status.setText(words.get("askStopped"));
 		} else if (result.problem != null) {
@@ -1908,6 +1927,7 @@ public class MEBNEditor extends JPanel {
 			title = where == null ? words.get("askFailed") : words.get("askFailedIn", where.getName());
 			text = QueryProblem.reason(result.problem, getModel(), words);
 			log = QueryProblem.log(result.problem);
+			table = QueryProblem.tableOf(result.problem, getModel(), words);
 		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
@@ -1915,7 +1935,7 @@ public class MEBNEditor extends JPanel {
 			showAnswer(question, query, observations, result.answer);
 		}
 		if (title != null) {
-			queryPanel.showFailure(title, text, log);
+			queryPanel.showFailure(title, text, log, table);
 			String said = title + " " + text;
 			if (asking) {
 				status.setText(said);

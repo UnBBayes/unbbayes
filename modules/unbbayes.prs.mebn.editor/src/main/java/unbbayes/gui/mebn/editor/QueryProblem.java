@@ -45,11 +45,22 @@ final class QueryProblem {
 				found = text;
 			}
 		}
-		ResidentNode node = nodeOf(problem, model);
-		if (node != null && TableCheck.isRefused(node, words)) {
+		ResidentNode node = tableOf(problem, model, words);
+		if (node != null) {
 			return words.get("tableFirst", node.getName()); // the engine's own message is in the details
 		}
 		return found == null ? words.get("askNoReason") : found;
+	}
+
+	/** @return the node whose table must be corrected before the question can be answered; null if a table isn't the reason */
+	static ResidentNode tableOf(Throwable problem, MultiEntityBayesianNetwork model, Words words) {
+		for (Throwable e = problem; e != null; e = e.getCause()) {
+			if (e instanceof OutOfMemoryError || e instanceof SSBNTableTooLargeException) {
+				return null; // the network is too large, whatever else is wrong
+			}
+		}
+		ResidentNode node = nodeOf(problem, model);
+		return node != null && TableCheck.isRefused(node, words) ? node : null;
 	}
 
 	/** The engine's own message is about the program's memory and how to start it, so it is only in <i>Show details</i>. */

@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.inference.extension;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -31,6 +32,8 @@ import unbbayes.prs.bn.TreeVariable;
  * <p>
  * So {@link #fitNewProbabilities()} first lets {@link JunctionTreeAlgorithm} fit all of them on a copy. What it finds is one
  * likelihood vector for each node, and these are what is absorbed.
+ * <p>
+ * The nodes' tables get the same evidence, see {@link AbsorbedTables}: compiled again, the network gives the same numbers.
  */
 public class AbsorptionJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgorithm {
 
@@ -61,11 +64,75 @@ public class AbsorptionJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgo
 	/** The likelihood vector of each node with new probabilities that still wait for the propagation. */
 	private final Map<INode, float[]> fittedVectors = new HashMap<INode, float[]>();
 
+	/** What the network gets once the evidence is absorbed; null if there is none. */
+	private AbsorbedTables absorbedTables;
+
 	/** How the last fit went; null if the last propagation needed none. */
 	private SoftEvidenceFit softEvidenceFit;
 
 	/** Asked during a fit; null if it can't be canceled. */
 	private BooleanSupplier fitCanceled;
+
+	/** Leaves the arcs to {@link AbsorbedTables}, which also connects ancestors (#4306). */
+	public AbsorptionJunctionTreeAlgorithm() {
+		setToConnectParentsWhenAbsorbingNode(false);
+	}
+
+	/**
+	 * Call it before a propagation, while all evidence is still in the nodes. It fits new probabilities, see
+	 * {@link #fitNewProbabilities()}, and calculates the arcs and tables that hold all evidence. It changes nothing in the
+	 * network, also if it throws.
+	 *
+	 * @throws IllegalStateException if the evidence can't be absorbed. Its message is for the user
+	 * @throws java.util.concurrent.CancellationException if it was canceled, see {@link #setFitCanceled(BooleanSupplier)}
+	 */
+	public void prepareAbsorption() {
+		absorbedTables = null;
+		fitNewProbabilities();
+		ProbabilisticNetwork network = getNet();
+		if (network == null) {
+			return;
+		}
+		Map<Node, Integer> observed = new LinkedHashMap<Node, Integer>();
+		Map<Node, float[]> likelihoods = new LinkedHashMap<Node, float[]>();
+		Map<Node, List<INode>> conditions = new HashMap<Node, List<INode>>();
+		for (Node node : network.getNodes()) {
+			if (!(node instanceof TreeVariable)) {
+				continue;
+			}
+			TreeVariable variable = (TreeVariable) node;
+			if (variable.hasLikelihood()) {
+				float[] fitted = fittedVectors.get(node);
+				likelihoods.put(node, fitted != null ? fitted : super.getLikelihoodExtractor().extractLikelihoodRatio(network, node));
+				conditions.put(node, new ArrayList<INode>(variable.getLikelihoodParents()));
+			} else if (variable.hasEvidence()) {
+				if (variable.isNegativeFinding()) {
+					float[] others = new float[node.getStatesSize()];
+					Arrays.fill(others, 1);
+					others[variable.getEvidence()] = 0;
+					likelihoods.put(node, others);
+				} else {
+					observed.put(node, variable.getEvidence());
+				}
+			}
+		}
+		if (!observed.isEmpty() || !likelihoods.isEmpty()) {
+			try {
+				absorbedTables = new AbsorbedTables(network, observed, likelihoods, conditions, AbsorbedTables.MAX_CELLS);
+			} catch (RuntimeException e) {
+				fittedVectors.clear();
+				throw e;
+			}
+		}
+	}
+
+	/** Call it after the propagation: the network gets the arcs and tables that {@link #prepareAbsorption()} calculated. */
+	public void writeAbsorbedTables() {
+		if (absorbedTables != null) {
+			absorbedTables.writeTo(getNet());
+			absorbedTables = null;
+		}
+	}
 
 	/**
 	 * Call it before a propagation, while all evidence is still in the nodes. It finds the vectors with which every node with new
