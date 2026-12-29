@@ -683,7 +683,7 @@ public class SENController {
 	private void calculate() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		answer.getObserved().keySet().forEach(NumberRefusals::checkDecided);
-		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes()) {
+		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isPropagationLong()) {
 			LongPropagation.run((JunctionTreeAlgorithm) algorithm, screen, this::calculate); // can take a while (#3494)
 		} else {
 			calculate(() -> false);
@@ -1501,7 +1501,7 @@ public class SENController {
 	private boolean isShowingWhileItCalculates() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		return !answer.getObserved().isEmpty()
-				|| algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes();
+				|| algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isPropagationLong();
 	}
 
 	private void propagationStarts() {
