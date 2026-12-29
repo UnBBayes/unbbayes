@@ -27,6 +27,8 @@ class Cut {
 	final float[][] findings;
 	/** another weight for each state, of a likelihood, or null */
 	final float[][] likelihoods;
+	/** Whether an arc between two shared nodes is only in the section with the table, as in an OOBN (#4406). */
+	boolean isArcInOneSection;
 	private double total;
 
 	Cut(int[][] sections, int[][] parents, int[] owner, int[] states, Random random) {
@@ -74,7 +76,7 @@ class Cut {
 			}
 			for (int number : sections[s]) {
 				for (int parent : parents[number]) {
-					if (nodes.containsKey(parent)) {
+					if (nodes.containsKey(parent) && (owner[number] == s || !isArcInOneSection)) {
 						section.addEdge(new Edge(nodes.get(parent), nodes.get(number)));
 					}
 				}
@@ -194,7 +196,7 @@ class Cut {
 
 	@Override
 	public String toString() {
-		return "sections " + Arrays.deepToString(sections) + ", parents " + Arrays.deepToString(parents);
+		return (isArcInOneSection ? "arcs in one section, " : "") + "sections " + Arrays.deepToString(sections) + ", parents " + Arrays.deepToString(parents);
 	}
 
 	/** @param shape 0 for sections in a row, 1 for all of them around the first, 2 for any tree */

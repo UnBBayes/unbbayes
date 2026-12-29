@@ -50,6 +50,8 @@ class EditorController extends NetworkController implements MFragCommands {
 	private boolean modelSelected;
 	private boolean told = true;
 	private boolean edited;
+	/** Whether something changed that isn't a step of <i>Undo</i>. */
+	private boolean editedForGood;
 	private boolean renamed;
 	private Consumer<ResidentNode> beforeDeleting = node -> { };
 
@@ -104,6 +106,13 @@ class EditorController extends NetworkController implements MFragCommands {
 	void setCurrentMFrag(MFrag mfrag) {
 		getModel().setCurrentMFrag(mfrag);
 		unselectAll();
+	}
+
+	/** @return whether something in the model was edited that <i>Undo</i> can't take back, since the last time this was asked */
+	boolean takeEditedForGood() {
+		boolean was = editedForGood;
+		editedForGood = false;
+		return was;
 	}
 
 	/** @return whether the model was edited since the last time this was asked */
@@ -175,6 +184,7 @@ class EditorController extends NetworkController implements MFragCommands {
 		}
 		commands.removeMFrag(mfrag);
 		edited = true;
+		editedForGood = true;
 		unselectAll();
 	}
 
@@ -223,6 +233,14 @@ class EditorController extends NetworkController implements MFragCommands {
 	 */
 	private void edited() {
 		edited = true;
+		editedForGood = true;
+		changed();
+	}
+
+	/** A resident node was changed, or changed back, by a step of <i>Undo</i>. Its name and its arcs are the same. */
+	void editedByStep() {
+		edited = true;
+		renamed = true; // the canvas shows its states or its limits
 		changed();
 	}
 
@@ -301,6 +319,7 @@ class EditorController extends NetworkController implements MFragCommands {
 	public void insertDomainMFrag() {
 		commands.insertMFrag();
 		edited = true;
+		editedForGood = true;
 		unselectAll();
 	}
 

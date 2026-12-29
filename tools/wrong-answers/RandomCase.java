@@ -51,10 +51,15 @@ final class RandomCase {
 		for (int parent : parents[node]) {
 			size *= states[parent];
 		}
+		return randomTable(states[node], size, random);
+	}
+
+	/** @return a table with this many cells for a node with this many states */
+	static float[] randomTable(int states, int size, Random random) {
 		int kind = random.nextInt(4); // 0 has zeros, 1 has very small numbers
 		float[] table = new float[size];
-		for (int column = 0; column < size; column += states[node]) {
-			double[] numbers = new double[states[node]];
+		for (int column = 0; column < size; column += states) {
+			double[] numbers = new double[states];
 			int kept = random.nextInt(numbers.length); // never 0, so that the column has a sum
 			for (int s = 0; s < numbers.length; s++) {
 				numbers[s] = 0.05 + random.nextDouble();

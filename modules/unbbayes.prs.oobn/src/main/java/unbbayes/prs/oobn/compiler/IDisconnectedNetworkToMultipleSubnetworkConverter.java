@@ -78,8 +78,8 @@ public interface IDisconnectedNetworkToMultipleSubnetworkConverter {
 	/**
 	 * Verifies if a node will become a disconnected single node by
 	 * {@link IDisconnectedNetworkToMultipleSubnetworkConverter#generateSubnetworks(Network)}
-	 * (when generating multiple subnetworks). In that case, the node may be ignored, since
-	 * it will have no influence to the total joint probability function.
+	 * (when generating multiple subnetworks). In that case, the node may be ignored if no
+	 * other section has it. If one has, its table counts, and the compiler gives it a section of its own (#4408, #4409).
 	 * 
 	 * Those ignorable nodes might not be added to the result subnetworks by 
 	 * {@link IDisconnectedNetworkToMultipleSubnetworkConverter#generateSubnetworks(Network)}.
