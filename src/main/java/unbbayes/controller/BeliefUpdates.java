@@ -98,6 +98,8 @@ public class BeliefUpdates {
 	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
 	/** The beliefs right after compiling. */
 	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
+	/** Whether the network was compiled with evidence, so that the beliefs without it are still to be calculated. */
+	private boolean beforeMissing;
 	/** How long the last update took, or -1 if what is observed now didn't need one. */
 	private long updateNanos = -1;
 	private boolean slow = true;
@@ -135,6 +137,16 @@ public class BeliefUpdates {
 	 * @param observations what is still observed, in that order
 	 */
 	public void compiled(long milliseconds, Map<TreeVariable, Observation> observations) {
+		compiled(milliseconds, observations, false);
+	}
+
+	/**
+	 * Like {@link #compiled(long, Map)}, also for a network that holds evidence already. The next {@link #update()} then calculates
+	 * the beliefs without any evidence first, on its own thread: a sampler draws all its samples again for them (#2989).
+	 * Nothing starts before that call, and what is observed until then counts in it.
+	 * @param withEvidence whether the network holds evidence
+	 */
+	public void compiled(long milliseconds, Map<TreeVariable, Observation> observations, boolean withEvidence) {
 		if (isRunning()) {
 			throw new IllegalStateException("An update still runs");
 		}
@@ -144,6 +156,7 @@ public class BeliefUpdates {
 		addedThen = Collections.<INode>emptySet();
 		beliefs = readBeliefs();
 		beforeEvidence = beliefs; // an update makes new arrays, so nobody writes to these
+		beforeMissing = withEvidence;
 		slow = milliseconds > AT_ONCE_UP_TO;
 		updateNanos = -1;
 		changed();
@@ -287,6 +300,11 @@ public class BeliefUpdates {
 		return all == null ? null : all.clone();
 	}
 
+	/** @return whether {@link #getBeliefsBeforeEvidence} has its numbers; not yet after compiling with evidence, until an update ended */
+	public boolean isBeforeEvidenceKnown() {
+		return !beforeMissing;
+	}
+
 	/** @return the belief in each state without any observation, a copy from when the network was compiled; null for a node that has none */
 	public float[] getBeliefsBeforeEvidence(TreeVariable node) {
 		float[] all = beforeEvidence.get(node);
@@ -347,7 +365,7 @@ public class BeliefUpdates {
 	}
 
 	private void changed() {
-		if (isAtOnce() && isOutOfDate() || isMissing()) {
+		if (!beforeMissing && (isAtOnce() && isOutOfDate() || isMissing())) {
 			update();
 		} else {
 			updateNanos = -1;
@@ -365,12 +383,13 @@ public class BeliefUpdates {
 
 	/** Brings the beliefs up to date with the observations. Does nothing if they are, or while an update runs. */
 	public void update() {
-		if (isRunning() || !isOutOfDate() && !isMissing()) {
+		if (isRunning() || !isOutOfDate() && !isMissing() && !beforeMissing) {
 			return;
 		}
+		final boolean first = beforeMissing;
 		final IInferenceAlgorithm now = algorithm.get();
 		final Map<TreeVariable, Observation> before = counted, after = new LinkedHashMap<TreeVariable, Observation>(wanted);
-		final FutureTask<Result> task = new FutureTask<Result>(() -> calculate(now, before, after));
+		final FutureTask<Result> task = new FutureTask<Result>(() -> calculate(now, before, after, first));
 		running = task;
 		Thread thread = new UpdateThread(() -> {
 			task.run();
@@ -412,6 +431,10 @@ public class BeliefUpdates {
 			held = new LinkedHashMap<TreeVariable, Observation>(counted);
 			wanted = new LinkedHashMap<TreeVariable, Observation>(counted);
 			beliefs = result.beliefs;
+			if (result.beforeEvidence != null) {
+				beforeEvidence = result.beforeEvidence;
+				beforeMissing = false;
+			}
 			updateNanos = result.nanos;
 			addedThen = new ArrayList<INode>(EnteredEvidence.addedNodes(network));
 		} else {
@@ -454,6 +477,8 @@ public class BeliefUpdates {
 	private static final class Result {
 		private Map<TreeVariable, Observation> counted;
 		private Map<TreeVariable, float[]> beliefs;
+		/** Without any observation; null if they were known. */
+		private Map<TreeVariable, float[]> beforeEvidence;
 		private final List<Refusal> refusals = new ArrayList<Refusal>();
 		private Throwable failure;
 		private long nanos;
@@ -474,14 +499,20 @@ public class BeliefUpdates {
 	/**
 	 * Goes from one set of observations to another. If there is no answer for all of them, it goes on from those that stay
 	 * and adds the new ones one by one. Each that has no answer together with those before it is left out.
+	 * @param first whether to calculate the beliefs without any observation before that
 	 */
 	private Result calculate(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
-			Map<TreeVariable, Observation> after) {
+			Map<TreeVariable, Observation> after, boolean first) {
 		long start = System.nanoTime();
 		Result result = new Result();
 		try {
 			DistributionRefusedException.check(network, algorithm);
-			ImpossibleEvidenceException why = propagate(algorithm, after);
+			if (first) {
+				propagate(algorithm, Collections.<TreeVariable, Observation>emptyMap());
+				result.beforeEvidence = readBeliefs();
+				start = System.nanoTime();
+			}
+			ImpossibleEvidenceException why = first && after.isEmpty() ? null : propagate(algorithm, after);
 			result.counted = why == null ? after : addOneByOne(algorithm, before, after, result.refusals);
 			if (why != null) { // the last try may have been one that was left out
 				why = propagate(algorithm, result.counted);
@@ -543,7 +574,11 @@ public class BeliefUpdates {
 			each.getValue().enterInto(each.getKey());
 		}
 		try {
-			algorithm.propagate(); // refuses new probabilities that don't fit (#3494)
+			if (observations.isEmpty()) {
+				algorithm.reset(); // not propagate(): the most probable explanation marks its states then, also without evidence
+			} else {
+				algorithm.propagate(); // refuses new probabilities that don't fit (#3494)
+			}
 			JunctionTreeAlgorithm.checkEvidence(algorithm);
 			return null;
 		} catch (ImpossibleEvidenceException e) {
