@@ -905,6 +905,12 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 
 		}
 
+		// The network is as the user entered it again, so forget the backups. Otherwise the next call would put these old
+		// tables and arcs back over what the user changes from now on (#4359).
+		getNetworkBackup().clear();
+		getDivorcingNodesBackup().clear();
+		getLeakBackup().clear();
+		getTableBackups().clear();
 	}
 
 	/**
