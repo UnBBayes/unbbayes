@@ -11,6 +11,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -583,6 +584,78 @@ public class BeliefUpdatesTest {
 			first[i] /= all;
 		}
 		return first;
+	}
+
+	/** As the Assistant or a plug-in does; then Beliefs takes it over. */
+	private void somebodyElsePropagates(String name, float... numbers) {
+		SwingThreads.runAndWait(() -> {
+			node(name).addLikeliHood(numbers);
+			algorithm.propagate();
+			Map<TreeVariable, Observation> all = new LinkedHashMap<TreeVariable, Observation>(updates.getObservations());
+			all.put(node(name), Observation.uncertain(numbers));
+			assertTrue(updates.enterCountedAgain());
+			updates.observeOnly(all);
+		});
+	}
+
+	private int addedNodes() {
+		return EnteredEvidence.addedNodes(net).size();
+	}
+
+	@Test
+	public void replacedUncertainEvidenceIsNotHeldAgain() throws Exception {
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		assertEquals(Collections.singleton(node("X")), updates.getHeld().keySet());
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		somebodyElsePropagates("X", .3f, .7f);
+		assertEquals(Collections.emptyMap(), updates.getHeld());
+		observe("S", Observation.is(0));
+		assertEquals("the network still doesn't have it", Collections.emptyMap(), updates.getHeld());
+		assertEquals(0, addedNodes());
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		assertEquals(updates.getObservations(), updates.getHeld());
+		assertEquals(Observation.uncertain(.3f, .7f), updates.getCounted().get(node("X")));
+		assertEquals(1, addedNodes());
+	}
+
+	/** Nothing is out of date then, but a copy of the network would be without the evidence. */
+	@Test
+	public void goingBackToWhatIsCountedPutsItIntoTheNetworkAgain() throws Exception {
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		float[] before = updates.getBeliefs(node("L"));
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		somebodyElsePropagates("X", .3f, .7f);
+		observe("S", Observation.is(0));
+		observe("S", null);
+		assertEquals("this alone runs no update", 0, addedNodes());
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		assertFalse(updates.isOutOfDate());
+		assertEquals(1, addedNodes());
+		assertEquals(updates.getCounted(), updates.getHeld());
+		assertArrayEquals(before, updates.getBeliefs(node("L")), TOLERANCE);
+	}
+
+	@Test
+	public void aFailedUpdateLeavesNothingInTheNetworkThatIsNotHeld() throws Exception {
+		hold();
+		held.release.countDown();
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		held.failure = new IllegalStateException("on purpose");
+		observe("S", Observation.is(0));
+		waitUntilOver();
+		assertEquals("the update had taken the node out", 0, addedNodes());
+		assertEquals(Collections.emptyMap(), updates.getHeld());
+		assertFalse("it isn't counted", node("S").hasEvidence());
+		assertEquals(2, updates.getObservations().size());
+		observe("S", null);
+		waitUntilOver();
+		assertEquals("back to what is counted", 1, addedNodes());
+		assertEquals(updates.getCounted(), updates.getHeld());
 	}
 
 	/** What is given out is a copy. */

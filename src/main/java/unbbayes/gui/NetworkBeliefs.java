@@ -1,7 +1,10 @@
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
+import java.awt.Component;
+import java.awt.Point;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.geom.Point2D;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -12,11 +15,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JDialog;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
-
-import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.EnteredEvidence;
@@ -24,6 +31,7 @@ import unbbayes.controller.Observation;
 import unbbayes.controller.SENController;
 import unbbayes.draw.NamesPreference;
 import unbbayes.draw.NodeBeliefs;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -32,13 +40,14 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.actions.NumericNodes;
+import unbbayes.util.PercentText;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
- * The cards of <i>Beliefs</i> in the network window of Core 5.0 (#2989), beside the panel of the selected node. It connects the
+ * <i>Beliefs</i> in the network window of Core 5.0 (#2989): the cards between the list of the nodes and the panel of the selected one. It connects the
  * canvas with {@link BeliefUpdates}, which calculates, and with {@link ViewSteps}, which keeps the steps and what is observed.
  * <p>
- * It stands in {@link PNCompilationPane}, in the place of today's canvas. The network's nodes keep their positions: the cards have
+ * It stands in {@link PNCompilationPane}, in the place of today's tree and canvas. The network's nodes keep their positions: the cards have
  * places of their own. Where {@link #fits()} says no, the window shows the compiled network as today.
  * <p>
  * <b>Evidence that comes another way,</b> as from the file, the tree, the Assistant or a plug-in, is entered into the nodes by
@@ -48,10 +57,6 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	private static final long serialVersionUID = 1L;
 
-	private static final int PANEL_WIDTH = 284;
-	/** Two numbers of uncertain evidence that differ by less are the same: the engine keeps them as rounded weights. */
-	private static final float SAME = 1e-5f;
-
 	private final transient NetworkWindow window;
 	private final transient ResourceBundle words;
 	private final transient ViewSteps steps;
@@ -60,7 +65,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private final transient List<Runnable> listeners = new ArrayList<Runnable>();
 	private final BeliefCanvas canvas;
 	private final SidePanel panel;
-	private final NodeBars bars;
+	private final BeliefDetails details;
+	private final BeliefsList list;
+	private final EditorColumns columns;
 
 	/** Whether <i>Beliefs</i> shows, with the cards. */
 	private boolean open;
@@ -87,11 +94,23 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				steps.listenFor(this));
 		steps.connect(this, updates);
 
-		canvas = new BeliefCanvas(shown, window.getPercentText(), words);
+		canvas = new BeliefCanvas(shown, window.getPercentText(), words) {
+			private static final long serialVersionUID = 1L;
+
+			/** View › Names has changed, and with it the names of the nodes. */
+			@Override
+			public void fitBoxesToNames() {
+				super.fitBoxesToNames();
+				if (columns != null && open) {
+					setPercentText(window.getPercentText()); // it measures the cards again
+					refresh();
+				}
+			}
+		};
 		canvas.setName("beliefCards");
 		canvas.getAccessibleContext().setAccessibleName(words.getString("viewBeliefs"));
 		canvas.setFitWithoutScrollBars(true);
-		BeliefCanvas.Observer observer = new BeliefCanvas.ExcludingObserver() {
+		BeliefCanvas.ExcludingObserver observer = new BeliefCanvas.ExcludingObserver() {
 			@Override
 			public void stateClicked(Node node, int state) {
 				toggle(node, Observation.is(state));
@@ -103,30 +122,49 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 		};
 		canvas.setObserver(observer);
+		canvas.setMenu(this::openMenu);
 		JViewport viewport = new JViewport();
 		viewport.setView(canvas);
 		CanvasScrollPane scroll = new CanvasScrollPane(viewport, new ZoomBox(canvas));
+		scroll.setBorder(BorderFactory.createEmptyBorder()); // the columns have a line between them
 		scroll.getHorizontalScrollBar().setUnitIncrement(16);
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
-		add(scroll, BorderLayout.CENTER);
 
-		bars = new NodeBars(shown, window.getPercentText(), words);
-		bars.setName("beliefBars");
-		bars.setObserver(observer);
+		details = new BeliefDetails(this, shown, observer, this::openMenu, words);
 		panel = new SidePanel(words);
-		panel.setPreferredSize(new Dimension(UIScale.scale(PANEL_WIDTH), 0));
-		panel.setContent(bars);
-		panel.setVisible(false);
+		panel.setContent(details);
+		list = new BeliefsList(this, shown, observer, this::openMenu, words);
+		columns = new EditorColumns(list, scroll, panel, words);
 		panel.addCloseListener(e -> {
 			canvas.setSelectedNode(null);
-			showPanel();
+			showSelected();
 			canvas.requestFocusInWindow(); // the keyboard was in the panel
 		});
-		add(panel, BorderLayout.EAST);
-		canvas.addChangeListener(e -> showPanel());
+		list.getNodeList().setWhenDone(() -> {
+			if (columns.isListFolded()) { // it lies over the canvas, where it may cover the card
+				columns.setListOpen(false);
+				canvas.requestFocusInWindow(); // the keyboard was in the list
+			}
+		});
+		add(columns, BorderLayout.CENTER);
+		canvas.addChangeListener(e -> selected());
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(Shortcuts.menuKey(KeyEvent.VK_F), "findNode");
+		getActionMap().put("findNode", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				columns.setListOpen(true);
+				list.getNodeList().focusFilter();
+			}
+		});
 		window.addPropertyChangeListener(NetworkWindow.PERCENT_TEXT, e -> {
 			canvas.setPercentText(window.getPercentText());
-			bars.setPercentText(window.getPercentText());
+			details.setPercentText(window.getPercentText());
+			list.getNodeList().setPercentText(window.getPercentText());
+			if (open) {
+				refresh();
+			}
 		});
 	}
 
@@ -139,7 +177,19 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	NodeBars getBars() {
-		return bars;
+		return details.getBars();
+	}
+
+	BeliefDetails getDetails() {
+		return details;
+	}
+
+	BeliefsList getList() {
+		return list;
+	}
+
+	EditorColumns getColumns() {
+		return columns;
 	}
 
 	BeliefUpdates getUpdates() {
@@ -184,7 +234,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	/** @return the user's nodes, without those that the algorithm added for uncertain evidence */
-	private List<Node> getNodes() {
+	List<Node> getNodes() {
 		return window.getController().getSENController().getOwnNodes();
 	}
 
@@ -196,34 +246,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			Observation state = evidence.getState(node);
 			float[] uncertain = evidence.getUncertain(node);
 			Observation given = updates.getCounted().get(node);
-			if (state != null && uncertain != null && given != null && isSame(given.getLikelihood(), uncertain)) {
+			if (state != null && uncertain != null && given != null && given.hasProportionsOf(uncertain)) {
 				uncertain = null; // the state is new, and takes its place
 			}
 			if (!(node instanceof TreeVariable) || (state == null) == (uncertain == null) || !evidence.getConditions(node).isEmpty()) {
 				return null;
 			}
 			all.put((TreeVariable) node, state != null ? state
-					: given != null && isSame(given.getLikelihood(), uncertain) ? given : Observation.uncertain(uncertain));
+					: given != null && given.hasProportionsOf(uncertain) ? given : Observation.uncertain(uncertain));
 		}
 		return all;
-	}
-
-	/** @return whether these weights say the same: only their proportions count */
-	private static boolean isSame(float[] some, float[] others) {
-		if (some == null || some.length != others.length) {
-			return false;
-		}
-		float most = 0, othersMost = 0;
-		for (int i = 0; i < some.length; i++) {
-			most = Math.max(most, some[i]);
-			othersMost = Math.max(othersMost, others[i]);
-		}
-		for (int i = 0; i < some.length; i++) {
-			if (Math.abs(some[i] / most - others[i] / othersMost) > SAME) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	// ---- opening and closing
@@ -298,14 +330,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** @return what is observed here, with what somebody else changed in the nodes since the last update; the rest may still wait for one */
 	private Map<TreeVariable, Observation> withChanges(Map<TreeVariable, Observation> there) {
 		Map<TreeVariable, Observation> all = new LinkedHashMap<TreeVariable, Observation>(updates.getObservations());
-		Map<TreeVariable, Observation> counted = updates.getCounted();
-		for (TreeVariable node : counted.keySet()) {
+		Map<TreeVariable, Observation> held = updates.getHeld();
+		for (TreeVariable node : held.keySet()) {
 			if (!there.containsKey(node)) {
 				all.remove(node);
 			}
 		}
 		there.forEach((node, observation) -> {
-			if (!observation.equals(counted.get(node))) {
+			if (!observation.equals(held.get(node)) || node.hasLikelihood()) { // uncertain evidence that is counted is no longer in its node
 				all.remove(node); // a new one comes last
 				all.put(node, observation);
 			}
@@ -349,16 +381,109 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 	}
 
-	private void showPanel() {
+	/** What the user says about a node; null takes it back. */
+	void observe(TreeVariable node, Observation observation) {
+		steps.observe(node, observation);
+	}
+
+	/** Asks for uncertain evidence with the dialog of the tree, which a plug-in can replace. */
+	void askUncertain(TreeVariable node) {
+		JDialog dialog = window.getEvidenceTree().getLikelihoodEvidenceDialogBuilder()
+				.buildDialog(window.getSingleEntityNetwork(), node, window.getGraphPane());
+		dialog.pack();
+		dialog.setLocationRelativeTo(this);
+		dialog.setVisible(true);
+		window.evidenceEntered();
+	}
+
+	/** Goes to the same node in <i>Model</i>. */
+	void editInModel(Node node) {
+		window.changeToPNEditionPane();
+		select(Collections.singletonList(node));
+	}
+
+	/** Selects a node that was chosen beside the canvas, and brings its card into view. */
+	void choose(Node node) {
+		canvas.setSelectedNode(node);
+		canvas.showNode(node);
+		selected();
+	}
+
+	private void openMenu(Component on, Point at, Node node, int state) {
+		if (!updates.isRunning()) {
+			menu(node, state).show(on, at.x, at.y);
+		}
+	}
+
+	/** @return the menu of a right-click on a state, or on a node's name. @param state -1 for the name */
+	JPopupMenu menu(Node node, int state) {
+		JPopupMenu menu = new JPopupMenu();
+		TreeVariable variable = (TreeVariable) node;
+		if (state >= 0) {
+			Observation is = Observation.is(state), isNot = Observation.isNot(state), now = updates.getObservations().get(variable);
+			String key = is.equals(now) ? "stateTakeBack" : "stateObserve";
+			JMenuItem observe = new JMenuItem(MessageFormat.format(words.getString(key), node.getStateAt(state)));
+			observe.setName(key);
+			observe.addActionListener(e -> toggle(node, is));
+			menu.add(observe);
+			JMenuItem not = new JCheckBoxMenuItem(words.getString("stateNot"), isNot.equals(now));
+			not.setName("stateNot");
+			not.addActionListener(e -> toggle(node, isNot));
+			menu.add(not);
+		}
+		ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
+		return menu;
+	}
+
+	/** The user selected a node, or none. In a narrow window the panel waits for the button <i>Details</i>, because it would cover the canvas. */
+	private void selected() {
+		if (canvas.getSelectedNode() != null && !columns.isPanelFolded()) {
+			columns.setPanelOpen(true);
+		}
+		showSelected();
+	}
+
+	private void showSelected() {
 		Node node = canvas.getSelectedNode();
-		bars.setNode(node);
+		details.setNode(node);
 		if (node != null) {
-			panel.setTitle(null, shown.getName(node));
+			panel.setTitle(NodeShape.of(node), shown.getName(node));
+		} else {
+			panel.setTitle(null, window.getSingleEntityNetwork().getName());
 		}
-		if (panel.isVisible() != (node != null)) {
-			panel.setVisible(node != null);
-			revalidate();
+		if (list.getNodeList().getSelectedNode() != node) {
+			list.getNodeList().setSelectedNode(node);
 		}
+	}
+
+	// ---- texts
+
+	PercentText getPercentText() {
+		return window.getPercentText();
+	}
+
+	/** @return the most likely state and its number, as <i>yes 70.2%</i> */
+	String getMostLikelyText(Node node) {
+		int state = shown.getMostLikely(node);
+		return state < 0 ? "" : node.getStateAt(state) + "  " + getPercentText().format(shown.getBelief(node, state));
+	}
+
+	/** @return <i>yes</i>, <i>not yes</i> or <i>uncertain</i> */
+	String getObservationText(Node node, Observation observation) {
+		if (observation.getLikelihood() != null) {
+			return words.getString("beliefCardUncertain");
+		}
+		String state = node.getStateAt(observation.getState());
+		return observation.isNot() ? MessageFormat.format(words.getString("evidenceNot"), state) : state;
+	}
+
+	/** @return the number of nodes and arcs, without those that the algorithm added */
+	String getSizeText() {
+		int arcs = 0;
+		for (Node node : getNodes()) {
+			arcs += node.getParentNodes().size();
+		}
+		return MessageFormat.format(words.getString("networkSize"), getNodes().size(), arcs);
 	}
 
 	// ---- for the steps
@@ -408,7 +533,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		shown.read();
 		canvas.beliefsChanged();
-		showPanel();
+		refresh();
 		own = true;
 		try {
 			window.getEvidenceTree().updateTree(false);
@@ -421,6 +546,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (updates.isOutOfDate()) {
 			say(words.getString("beliefsNotCounted"));
 		}
+	}
+
+	private void refresh() {
+		list.refresh();
+		showSelected();
 	}
 
 	@Override
@@ -518,6 +648,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		public double getBelief(Node node, int state) {
 			float[] all = beliefs.get(node);
 			return all == null ? Double.NaN : all[state];
+		}
+
+		/** Only when there is evidence that changed something. */
+		@Override
+		public double getBeliefBefore(Node node, int state) {
+			float[] before = updates.getCounted().isEmpty() ? null : updates.getBeliefsBeforeEvidence((TreeVariable) node);
+			return before == null ? Double.NaN : before[state];
 		}
 
 		/** Green means observed <i>and counted</i>. */

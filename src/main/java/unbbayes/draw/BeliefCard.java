@@ -123,7 +123,7 @@ public final class BeliefCard {
 		}
 		int rows = Math.min(names, LONGEST) + GAP + numberWidth(state) + GAP + BAR_WIDTH;
 		// the check, or the word, has its place from the start, so that evidence doesn't move the card
-		int head = (int) NodeStyle.BADGE_SIZE + 7 + Math.min(title.stringWidth(beliefs.getName(node)), LONGEST) + 6 + signWidth();
+		int head = Math.min(title.stringWidth(beliefs.getName(node)), LONGEST) + 6 + signWidth();
 		int width = Math.max(NARROWEST, 2 * PAD + Math.max(rows, head) + 2);
 		return new Dimension(width, NodeStyle.HEADER_HEIGHT + rowsShown * NodeStyle.STATE_ROW_HEIGHT
 				+ NodeStyle.CARD_BOTTOM_PADDING);
@@ -134,7 +134,7 @@ public final class BeliefCard {
 	}
 
 	private int titleRoom(int cardWidth) {
-		return cardWidth - 1 - 2 * PAD - (int) NodeStyle.BADGE_SIZE - 7 - signWidth() - 6;
+		return cardWidth - 1 - 2 * PAD - signWidth() - 6;
 	}
 
 	/** @return whether the card can't show the node's whole name, so that a tooltip has to */
@@ -174,14 +174,13 @@ public final class BeliefCard {
 
 		double middle = card.y + NodeStyle.HEADER_HEIGHT / 2.0;
 		int left = card.x + PAD, right = card.x + card.width - 1 - PAD;
-		NodeStyle.paintBadge(g, left + NodeStyle.BADGE_SIZE / 2, middle, palette.badge(NodeStyle.Kind.CHANCE));
 		if (observed) {
 			NodeStyle.paintCheck(g, right - CHECK, middle - CHECK / 2.0, CHECK, palette.observed(), palette.nodeFill());
 		} else if (unsure) {
 			Font font = NodeStyle.stateFont();
 			write(g, uncertain, font, palette.mutedText(), right - g.getFontMetrics(font).stringWidth(uncertain), middle, Integer.MAX_VALUE);
 		}
-		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), left + (int) NodeStyle.BADGE_SIZE + 7, middle, titleRoom(card.width));
+		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), left, middle, titleRoom(card.width));
 		g.setColor(palette.divider());
 		g.fillRect(card.x + 1, card.y + NodeStyle.HEADER_HEIGHT - 1, card.width - 3, 1);
 
@@ -189,8 +188,7 @@ public final class BeliefCard {
 		int top = card.y + NodeStyle.HEADER_HEIGHT;
 		List<Integer> all = beliefs.getStates(node), shown = getStatesShown(node);
 		for (int state : shown) {
-			boolean likely = state == mostLikely
-					|| more != null && beliefs.getBelief(node, mostLikely) - beliefs.getBelief(node, state) < SAME;
+			boolean likely = more == null ? state == mostLikely : isMostLikely(beliefs, node, state);
 			paintState(g, palette, node, state, new Rectangle(card.x, top, card.width - 1, NodeStyle.STATE_ROW_HEIGHT),
 					likely, state == hoveredState);
 			top += NodeStyle.STATE_ROW_HEIGHT;
@@ -247,12 +245,23 @@ public final class BeliefCard {
 				barColor(palette, observed, mostLikely));
 		Font font = NodeStyle.stateFont().deriveFont(observed ? Font.BOLD : Font.PLAIN);
 		boolean warning = beliefs.isWarning(node, state);
+		Color color = warning ? palette.warning() : textColor(palette, beliefs, node, state);
 		String number = percent.format(belief);
 		int numberLeft = barLeft - GAP - g.getFontMetrics(font).stringWidth(number);
-		write(g, number, font, warning ? palette.warning() : observed ? palette.text() : palette.mutedText(), numberLeft, middle,
-				Integer.MAX_VALUE);
-		write(g, node.getStateAt(state), font, warning ? palette.warning() : palette.text(), row.x + PAD, middle,
+		write(g, number, font, color, numberLeft, middle, Integer.MAX_VALUE);
+		write(g, node.getStateAt(state), font, color, row.x + PAD, middle,
 				numberLeft - GAP - row.x - PAD);
+	}
+
+	/** @return the colour of a state's name and number: muted for the other states of an observed node, which nobody has to read */
+	public static Color textColor(CanvasPalette palette, NodeBeliefs beliefs, Node node, int state) {
+		return beliefs.isObserved(node) && !beliefs.isObserved(node, state) ? palette.mutedText() : palette.text();
+	}
+
+	/** @return whether no other state is more likely; several can be equally likely */
+	public static boolean isMostLikely(NodeBeliefs beliefs, Node node, int state) {
+		int first = beliefs.getMostLikely(node);
+		return state == first || first >= 0 && beliefs.getBelief(node, first) - beliefs.getBelief(node, state) < SAME;
 	}
 
 	/** @return the colour of a bar */
