@@ -160,15 +160,12 @@ public interface IInferenceAlgorithm {
 	 * {@link #returnToEditing()}.
 	 */
 	@Deprecated
-	public default void setMediator(INetworkMediator mediator) {
-	}
+	public void setMediator(INetworkMediator mediator);
 
 	/**
 	 * @return the window of the network, or null
 	 * @deprecated goes in 5.0 (#54), like {@link #setMediator(INetworkMediator)}.
 	 */
 	@Deprecated
-	public default INetworkMediator getMediator() {
-		return null;
-	}
+	public INetworkMediator getMediator();
 }
