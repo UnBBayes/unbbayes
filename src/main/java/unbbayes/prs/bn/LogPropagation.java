@@ -253,7 +253,7 @@ final class LogPropagation {
 		int[] step = new int[count]; // how far one more state of this variable moves in the smaller table
 		int size = 1;
 		for (INode variable : variables) {
-			step[cells.getVariableIndex((Node) variable)] = size;
+			step[cells.requireVariableIndex((Node) variable)] = size;
 			size *= variable.getStatesSize();
 		}
 		int[] ret = new int[cells.tableSize()];

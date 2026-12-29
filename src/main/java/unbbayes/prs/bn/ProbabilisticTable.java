@@ -64,10 +64,11 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	 *  Remove variable from table. This method can also be used for general marginalization.
 	 *
 	 *@param  variavel : variable to be removed from table.
+	 *@throws IllegalArgumentException if it isn't in the table. {@link #removeVariable(INode, boolean)} ignores such a variable.
 	 */
 	public void removeVariable(unbbayes.prs.INode variavel) {
 		computeFactors();
-		int index = SameName.indexOf(variableList, variavel);
+		int index = requireVariableIndex(variavel);
 		if (variavel.getType() == Node.DECISION_NODE_TYPE) {
 			DecisionNode decision = (DecisionNode) variavel;
 			int statesSize = keepOpenOptions(decision, index);
