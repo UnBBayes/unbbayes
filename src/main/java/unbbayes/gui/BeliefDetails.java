@@ -71,6 +71,8 @@ final class BeliefDetails extends JPanel {
 	private final JLabel dependsTitle = new JLabel();
 	private final JPanel dependsLine = new JPanel(new BorderLayout());
 	private final JButton edit;
+	/** The same link below the list of a decision: between its longer heading and the list it would look like a node of it. */
+	private final JButton editBelow;
 	private final NodeValueList parents;
 	private final WrappedText noParents = new WrappedText(true);
 	private final JPanel below = new JPanel(new BorderLayout());
@@ -115,6 +117,10 @@ final class BeliefDetails extends JPanel {
 		edit = NodeValueList.link(words.getString("editInModel"));
 		edit.setName("editInModel");
 		edit.addActionListener(e -> beliefs.editInModel(node));
+		editBelow = NodeValueList.link(words.getString("editInModel"));
+		editBelow.setName("editInModelBelow");
+		editBelow.addActionListener(e -> beliefs.editInModel(node));
+		editBelow.setHorizontalAlignment(SwingConstants.LEADING);
 		dependsLine.setOpaque(false);
 		dependsLine.add(dependsTitle, BorderLayout.CENTER);
 		dependsLine.add(edit, BorderLayout.EAST);
@@ -122,6 +128,7 @@ final class BeliefDetails extends JPanel {
 		parents.setName("dependsOn");
 		parents.getAccessibleContext().setAccessibleName(dependsTitle.getText());
 		parents.setChooser(beliefs::choose);
+		noParents.setName("dependsNone");
 		noParents.setWords(words.getString("dependsNone"));
 		below.setOpaque(false);
 		numberPart.setOpaque(false);
@@ -135,7 +142,7 @@ final class BeliefDetails extends JPanel {
 		closeLine.add(closeTitle, BorderLayout.CENTER);
 		closeLine.add(accuracy, BorderLayout.EAST);
 		for (JComponent each : new JComponent[] {size, statesTitle, bars, legend, sentence, clickName, numberPart, knowTitle, choices, knowHint, dependsLine,
-				parents, noParents, closeLine, closeWhy, below}) {
+				parents, noParents, editBelow, closeLine, closeWhy, below}) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			JPanel line = new Line(each);
 			add(line);
@@ -230,8 +237,8 @@ final class BeliefDetails extends JPanel {
 			show(knowHint, false); // its card has a row for each result, and a click on one decides nothing
 		}
 		dependsTitle.setText(words.getString(decision ? "knownWhenDeciding" : "dependsOn"));
-		dependsLine.add(edit, decision ? BorderLayout.SOUTH : BorderLayout.EAST); // the longer title of a decision takes the whole line
-		edit.setHorizontalAlignment(decision ? SwingConstants.LEADING : SwingConstants.CENTER);
+		show(edit, !decision);
+		show(editBelow, one && decision);
 		parents.getAccessibleContext().setAccessibleName(dependsTitle.getText());
 		show(dependsLine, one);
 		bars.setNode(number || !probable ? null : node);
@@ -474,6 +481,7 @@ final class BeliefDetails extends JPanel {
 	private void showParents() {
 		showRows(node.getParentNodes(), 8);
 		show(parents, !node.getParentNodes().isEmpty());
+		noParents.setWords(words.getString(node instanceof DecisionNode ? "dependsNothing" : "dependsNone"));
 		show(noParents, node.getParentNodes().isEmpty());
 	}
 
@@ -519,9 +527,9 @@ final class BeliefDetails extends JPanel {
 		for (Choice each : all) {
 			each.setFont(PartButton.font(Font.PLAIN, 13));
 		}
-		JComponent[] parts = {statesTitle, bars, legend, sentence, clickName, numberPart, knowTitle, choices, knowHint, dependsLine, parents, noParents, closeLine,
-				closeWhy, below};
-		int[] spaces = {8, 4, 6, 8, 10, 4, 22, 4, 8, 22, 4, 4, 22, 4, 22};
+		JComponent[] parts = {statesTitle, bars, legend, sentence, clickName, numberPart, knowTitle, choices, knowHint, dependsLine, parents, noParents, editBelow,
+				closeLine, closeWhy, below};
+		int[] spaces = {8, 4, 6, 8, 10, 4, 22, 4, 8, 22, 4, 4, 4, 22, 4, 22};
 		for (int i = 0; i < parts.length; i++) {
 			((Line) parts[i].getParent()).setSpaceAbove(spaces[i]);
 		}

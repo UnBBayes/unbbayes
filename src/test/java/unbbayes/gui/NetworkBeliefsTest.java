@@ -9,7 +9,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.util.stream.Collectors;
 import java.awt.BorderLayout;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import java.util.ResourceBundle;
 import java.awt.Color;
@@ -350,7 +352,12 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
 	}
 
-		/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
+		private static String menuTexts(JPopupMenu menu) {
+		return Arrays.stream(menu.getComponents()).filter(each -> each instanceof JMenuItem).map(each -> ((JMenuItem) each).getText())
+				.collect(Collectors.joining(", "));
+	}
+
+	/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
 	@Test
 	public void aClickOnAnOptionDecidesIt() throws Throwable {
 		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
@@ -365,6 +372,10 @@ public class NetworkBeliefsTest {
 			assertEquals("Decided: Seismic test? = \u201cyes\u201d", window.getStatus().getText().split(" \u00b7 ")[0]);
 			beliefs().choose(test);
 			assertEquals("What did you decide?", ((JLabel) find(beliefs().getDetails(), "knowTitle")).getText());
+			assertEquals("Nothing", ((WrappedText) find(beliefs().getDetails(), "dependsNone")).getText());
+			assertTrue(find(beliefs().getDetails(), "editInModelBelow").isShowing());
+			assertEquals("Take back \u201cyes\u201d", menuTexts(beliefs().menu(test, 0)));
+			assertEquals("Decide \u201cno\u201d, Take back \u201cyes\u201d", menuTexts(beliefs().menu(test, 1)));
 		});
 		click("Test", 0);
 		await(() -> !test.hasEvidence());

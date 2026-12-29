@@ -1012,7 +1012,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | A decision has no probabilities: you decide. Beliefs shows which option is best. | Uma decisão não tem probabilidades: quem decide é você. Crenças mostra qual opção é a melhor. |
 | Options · Known when deciding | Opções · Conhecido ao decidir |
 | What did you decide? · Decided: {decision} = “{x}” | O que você decidiu? · Decidido: {decision} = “{x}” |
-| On the canvas, click an option to decide it, and click it again to take it back. | Na rede, clique em uma opção para decidir, e clique de novo para desfazer. |
+| On the canvas, click an option to choose it, and click it again to take it back. | Na rede, clique em uma opção para escolhê-la e clique de novo para desfazer. |
+| Decide “{0}” (the menu of an option) · Nothing (nothing known when deciding) | Decidir “{0}” · Nada |
 | Click a state on the canvas to say what you observed or decided. | Clique em um estado na rede para dizer o que você observou ou decidiu. |
 | Cases 1 to 100 of 4,096 · Cases on a page · Previous cases · Next cases | Casos 1 a 100 de 4.096 · Casos por página · Casos anteriores · Próximos casos |
 | Not compiled: a column doesn't add up to 1 · Make it add up to 1 and compile | Rede não compilada: uma coluna não soma 1 · Fazer somar 1 e compilar |

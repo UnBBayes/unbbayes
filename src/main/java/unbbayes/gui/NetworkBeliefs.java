@@ -710,7 +710,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		TreeVariable variable = (TreeVariable) node;
 		if (state >= 0) {
 			Observation is = Observation.is(state), now = updates.getObservations().get(variable);
-			String key = is.equals(now) ? "stateTakeBack" : "stateObserve";
+			String key = is.equals(now) ? "stateTakeBack" : decision ? "stateDecide" : "stateObserve";
 			JMenuItem observe = new JMenuItem(MessageFormat.format(words.getString(key), node.getStateAt(state)));
 			observe.setName(key);
 			observe.addActionListener(e -> toggle(node, is));
@@ -725,7 +725,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		if (!shown.isNumber(node) && !decision) {
 			ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
-		} else if (updates.getObservations().containsKey(variable)) {
+		} else if (updates.getObservations().containsKey(variable)
+				&& !(decision && state >= 0 && Observation.is(state).equals(updates.getObservations().get(variable)))) { // said above already
 			JMenuItem back = new JMenuItem(MessageFormat.format(words.getString("stateTakeBack"),
 					getObservationText(node, updates.getObservations().get(variable))));
 			back.setName("stateTakeBack");
