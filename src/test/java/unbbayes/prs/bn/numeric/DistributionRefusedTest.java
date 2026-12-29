@@ -123,7 +123,7 @@ public class DistributionRefusedTest {
 				+ " distribution. Only \"Junction tree\" can do that.", refusal(oven(), unnamed));
 		Locale.setDefault(new Locale("pt"));
 		assertEquals("\"Plug-in's own\" não consegue calcular esta rede, porque a tabela de Temperature vem de uma distribuição."
-				+ " Só \"Árvore de Junção\" consegue fazer isso.", refusal(oven(), new PlugIn()));
+				+ " Só \"Árvore de junção\" consegue fazer isso.", refusal(oven(), new PlugIn()));
 	}
 
 	/** A node with states whose table comes from a distribution is enough. */

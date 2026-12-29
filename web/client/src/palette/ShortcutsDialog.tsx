@@ -22,6 +22,8 @@ export function shortcutList(messages: Messages): [string, string][] {
     ['Mod+P', messages.printNetwork],
     ['F2', messages.renameNetwork],
     ['Delete', messages.shortcutDelete],
+    ['← ↑ ↓ →', messages.shortcutMove],
+    ['Shift+← ↑ ↓ →', messages.shortcutMoveFar],
     ['V', messages.toolSelect],
     ['N', messages.toolChance],
     ['D', messages.toolDecision],
