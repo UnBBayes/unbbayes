@@ -15,6 +15,7 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -35,6 +36,7 @@ import unbbayes.gui.util.DocsBrowser;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
+import unbbayes.util.extension.install.KeptFiles;
 import unbbayes.util.extension.install.PluginCopy;
 import unbbayes.util.extension.install.PluginEntry;
 import unbbayes.util.extension.install.PluginShelf;
@@ -363,8 +365,21 @@ public final class PluginManagerWindow extends JDialog {
 			} catch (IOException | RuntimeException e) {
 				Debug.println(PluginManagerWindow.class, "Can't show " + folder, e);
 			}
-			JOptionPane.showMessageDialog(PluginManagerWindow.this, words.get("folderNotOpened", folder), words.get("title"), JOptionPane.PLAIN_MESSAGE);
+			JOptionPane.showMessageDialog(PluginManagerWindow.this, words.get(notOpenedKey(folder, shelf.getFolder(), KeptFiles.getFolder()), folder), words.get("title"), JOptionPane.PLAIN_MESSAGE);
 		}
+	}
+
+	/**
+	 * @param plugins the folder for the user's plug-ins
+	 * @param kept the folder that the kept files of all plug-ins are in; null if there is none
+	 * @return the key of the sentence that says where a folder is, if no window can show it (#4558)
+	 */
+	static String notOpenedKey(File folder, File plugins, File kept) {
+		Path path = folder.toPath().toAbsolutePath().normalize();
+		if (kept != null && path.startsWith(kept.toPath().toAbsolutePath().normalize())) {
+			return "keptNotOpened";
+		}
+		return path.equals(plugins.toPath().toAbsolutePath().normalize()) ? "folderNotOpened" : "otherFolderNotOpened";
 	}
 
 	/** @return what a question shows above its buttons */
