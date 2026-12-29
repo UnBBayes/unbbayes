@@ -598,6 +598,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"stateUncertain","Evidência incerta\u2026"},
         {"moreAtOnce","Atualizar enquanto trabalho"},
         {"moreUpdateNow","Atualizar agora"},
+        {"morePutCardsBack","Pôr os cartões de volta no lugar"},
+        {"cardsMoved","Esta mudança de lugar vale só em Crenças. Para mover nós na rede, use Modelo."},
         {"moreHowCalculated","Como foi calculado\u2026"},
         {"refusedState","{0} = \u201c{1}\u201d"},
         {"refusedStateNot","{0} não é \u201c{1}\u201d"},

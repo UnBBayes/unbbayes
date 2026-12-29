@@ -599,6 +599,8 @@ public class GuiResources extends ListResourceBundle {
         {"stateUncertain","Uncertain evidence\u2026"},
         {"moreAtOnce","Update while I work"},
         {"moreUpdateNow","Update now"},
+        {"morePutCardsBack","Put the cards back"},
+        {"cardsMoved","This move is only for Beliefs. To move nodes in the network, use Model."},
         {"moreHowCalculated","How it was calculated\u2026"},
         {"refusedState","{0} = \u201c{1}\u201d"},
         {"refusedStateNot","{0} is not \u201c{1}\u201d"},

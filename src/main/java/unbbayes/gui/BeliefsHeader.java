@@ -110,6 +110,8 @@ final class BeliefsHeader extends JPanel {
 		ModelHeader.item(menu, "moreUpdateNow", words, Shortcuts.menuKey(KeyEvent.VK_ENTER), () -> pane.getPropagate().doClick(0))
 				.setEnabled(beliefs.getUpdates().isOutOfDate());
 		menu.addSeparator();
+		ModelHeader.item(menu, "morePutCardsBack", words, null, beliefs::putCardsBack).setEnabled(beliefs.getCanvas().hasMovedCards());
+		menu.addSeparator();
 		ModelHeader.item(menu, "moreHowCalculated", words, null, () -> pane.getLog().doClick(0));
 		return menu;
 	}

@@ -23,6 +23,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JViewport;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import unbbayes.controller.BeliefUpdates;
@@ -78,6 +79,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** Whether this class itself brings the tree up to date. */
 	private boolean own;
 	private boolean waiting;
+	/** Whether the user was told that a move is only for this view. It is said once for each network. */
+	private boolean moveExplained;
+	/** What the status line says about the first move, and what it said before; null when it doesn't. */
+	private String notice, beforeNotice;
+	private transient Node selectedAtNotice;
 
 	/** @return the cards for this window, or null if it always shows the compiled network as today: a plug-in's own window does */
 	static NetworkBeliefs of(NetworkWindow window, ResourceBundle words) {
@@ -123,6 +129,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		};
 		canvas.setObserver(observer);
 		canvas.setMenu(this::openMenu);
+		canvas.setMoveListener(this::cardMoved);
 		JViewport viewport = new JViewport();
 		viewport.setView(canvas);
 		CanvasScrollPane scroll = new CanvasScrollPane(viewport, new ZoomBox(canvas));
@@ -156,6 +163,20 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			public void actionPerformed(ActionEvent e) {
 				columns.setListOpen(true);
 				list.getNodeList().focusFilter();
+			}
+		});
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "hideNotice");
+		getActionMap().put("hideNotice", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled() {
+				return notice != null; // otherwise the key is free for something else
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				hideNotice();
 			}
 		});
 		window.addPropertyChangeListener(NetworkWindow.PERCENT_TEXT, e -> {
@@ -296,6 +317,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** <i>Model</i> or today's compiled network shows instead. What is observed is kept. */
 	void close() {
 		open = false;
+		hideNotice();
 		compilation = window.getController().getSENController().getCompilations();
 	}
 
@@ -402,6 +424,32 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		select(Collections.singletonList(node));
 	}
 
+	/** The user has moved a card. The first time, the status line says that the node in <i>Model</i> stays where it is. */
+	private void cardMoved() {
+		if (moveExplained) {
+			return;
+		}
+		moveExplained = true;
+		beforeNotice = window.getStatus().getText();
+		notice = words.getString("cardsMoved");
+		selectedAtNotice = canvas.getSelectedNode();
+		window.setStatus(notice);
+	}
+
+	private void hideNotice() {
+		if (notice != null && notice.equals(window.getStatus().getText())) { // something else may have been said since
+			window.setStatus(beforeNotice);
+		}
+		notice = beforeNotice = null;
+		selectedAtNotice = null;
+	}
+
+	/** <i>Put the cards back</i>. */
+	void putCardsBack() {
+		canvas.putCardsBack();
+		hideNotice();
+	}
+
 	/** Selects a node that was chosen beside the canvas, and brings its card into view. */
 	void choose(Node node) {
 		canvas.setSelectedNode(node);
@@ -437,6 +485,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/** The user selected a node, or none. In a narrow window the panel waits for the button <i>Details</i>, because it would cover the canvas. */
 	private void selected() {
+		if (canvas.getSelectedNode() != selectedAtNotice) {
+			hideNotice();
+		}
 		if (canvas.getSelectedNode() != null && !columns.isPanelFolded()) {
 			columns.setPanelOpen(true);
 		}
@@ -531,6 +582,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (!open) {
 			return;
 		}
+		hideNotice();
 		shown.read();
 		canvas.beliefsChanged();
 		refresh();

@@ -470,7 +470,12 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
     - **Decided:** [Rommel decided it](https://github.com/UnBBayes/unbbayes/issues/2989#issuecomment-8037969546) on 2026-12-24: *Only the view*. The release notes of 5.0 name the change.
     - **The user is told when it happens.** The first time cards are moved in an open network, by dragging, *Align* or *Distribute*, the status line says *This move is only for Beliefs. To move nodes in the network, use Model.* A screen reader reads it too. It goes away like the line about an impossible observation: with the next observation, when another node is selected, or with Esc. It comes once for each network, until that is closed.
     - The arcs of a card that was moved in rows are straight.
+    - A card can be dragged by its name and by its states. A drag starts after 5 px, and then no state is observed. A moved card can cover
+      another one: the one that was selected last is on top.
+    - No other card moves with it. A card stops at the edge of a canvas that shows whole. A canvas that scrolls gets larger instead, to the
+      right and below.
     - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
+    - After a visit to *Model* without an edit, the cards stand where the user left them.
 - **The file stays the same.** The positions in *Model* stay too, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
 - **The zoom buttons never hide a state:** a network larger than the view has free space below it, so that its last card can be scrolled clear of them.
 
