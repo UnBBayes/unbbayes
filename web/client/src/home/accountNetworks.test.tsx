@@ -201,9 +201,11 @@ describe('My networks (#1349)', () => {
 
   it('says that there is nothing yet, and leads to the gallery', async () => {
     home();
-    expect(await screen.findByText(/No networks yet\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Browse the gallery' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    const note = await screen.findByText(/No networks yet\./);
+    fireEvent.click(within(note).getByRole('button', { name: 'Browse the gallery' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(await tab('Gallery (4)'));
+    expect(screen.getByRole('button', { name: 'Chest clinic (Asia)' })).toBeTruthy();
   });
 });
 
@@ -263,18 +265,22 @@ describe('the tabs', () => {
     const first = await tab('My networks (0)');
     first.focus();
     fireEvent.keyDown(first, { key: 'ArrowLeft' });
-    const gallery = await tab('Gallery');
+    expect(document.activeElement).toBe(await tab('Shared with me (0)'));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    const gallery = await tab('Gallery (4)');
     expect(document.activeElement).toBe(gallery);
     expect(gallery.tabIndex).toBe(0);
-    expect(screen.getByRole('tabpanel', { name: 'Gallery' }).textContent).toContain(messagesFor('en').examplesHeading);
-    fireEvent.keyDown(gallery, { key: 'ArrowRight' });
+    expect(screen.getByRole('tabpanel', { name: 'Gallery (4)' }).textContent).toContain(messagesFor('en').examplesHeading);
+    fireEvent.keyDown(gallery, { key: 'Home' });
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'My networks (0)' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(gallery);
   });
 
   it('has the examples first for a guest who has nothing, and no list of shared networks', async () => {
     home({ account: GUEST });
     await tab("This browser's networks (0)");
-    expect((await tab('Gallery')).getAttribute('aria-selected')).toBe('true');
+    expect((await tab('Gallery (4)')).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByRole('tab', { name: /Shared/ })).toBeNull();
   });
 
@@ -287,6 +293,68 @@ describe('the tabs', () => {
     expect(row('Velha').textContent).toContain('Excluída em ');
     fireEvent.click(screen.getByRole('button', { name: 'Entrar para reivindicá-la: Laboratório' }));
     expect(screen.getByRole('dialog', { name: 'Entrar no UnBBayes' })).toBeTruthy();
+  });
+});
+
+describe('Browse the gallery (#4042)', () => {
+  const card = () => document.querySelector<HTMLElement>('.home-cards')!;
+  const press = (name = 'Browse the gallery') => fireEvent.click(within(card()).getByRole('button', { name }));
+  /** Holds back what the server says about itself, so that nobody knows yet whether there is sign-in. */
+  const slow = (signIn: boolean) => {
+    let answer: () => void = () => undefined;
+    const said = new Promise<void>((resolve) => (answer = resolve));
+    const info = () => said.then(() => Response.json({ service: 's', actions: [], staticBuffersOff: true, signIn }));
+    return { info, answer: () => act(async () => answer()) };
+  };
+
+  it.each([
+    [RITA, 'en', 'My networks (1)', 'Browse the gallery', 'Gallery (4)', 'There are 9 more models, and you can open a file from any address. From the gallery or a URL…'],
+    [GUEST, 'en', "This browser's networks (1)", 'Browse the gallery', 'Gallery (4)', 'There are 9 more models, and you can open a file from any address. From the gallery or a URL…'],
+    [RITA, 'pt', 'Minhas redes (1)', 'Ver a galeria', 'Galeria (4)', 'Há mais 9 modelos, e você pode abrir um arquivo de qualquer endereço. Da galeria ou de uma URL…'],
+  ] as const)('opens the second tab and gives it the focus, also when it is open already (%#)', async (account, locale, mine, name, gallery, more) => {
+    home({ account, locale, mine: [net('a', 'Asia')] });
+    expect((await tab(mine)).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getAllByRole('tab')[1].textContent).toBe(gallery);
+    press(name);
+    expect(document.activeElement).toBe(await tab(gallery));
+    expect(document.activeElement!.getAttribute('aria-selected')).toBe('true');
+    expect(location.hash).toBe('#home-gallery');
+    expect(document.querySelector('.home-more')!.textContent).toBe(more);
+    screen.getByRole('button', { name: messagesFor(locale).newNetwork }).focus();
+    press(name);
+    expect(document.activeElement).toBe(await tab(gallery));
+  });
+
+  it('is not lost before the server has said whether there is sign-in', async () => {
+    const { info, answer } = slow(true);
+    home({ mine: [net('a', 'Asia')], instead: { 'GET /api/info': info } });
+    press();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Examples' }));
+    await answer();
+    const gallery = await tab('Gallery (4)');
+    expect(gallery.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(gallery);
+  });
+
+  it('leaves the focus to somebody who has gone on meanwhile', async () => {
+    const { info, answer } = slow(true);
+    home({ mine: [net('a', 'Asia')], instead: { 'GET /api/info': info } });
+    press();
+    const other = screen.getByRole('button', { name: 'New network' });
+    other.focus();
+    await answer();
+    expect((await tab('Gallery (4)')).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('goes to the heading of the examples on a server without sign-in', async () => {
+    const { info, answer } = slow(false);
+    home({ instead: { 'GET /api/info': info } });
+    await answer();
+    await waitFor(() => expect(document.querySelector('h2#home-networks')).toBeTruthy()); // the list without tabs
+    press();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Examples' }));
   });
 });
 

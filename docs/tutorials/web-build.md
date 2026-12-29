@@ -60,7 +60,8 @@ copied nodes and its table. Cut (⌘X / Ctrl+X) moves nodes instead. Undo takes 
    the whole network on white, fitted to the page. **Print table…** in Find prints one node's table.
 2. Go back to the start page, click **Open a file…** (or drop a file on the page) and pick `asia.net` from the
    repository's `examples/bn/net` folder. Import reads the same formats, and the editor lists any warnings from the file.
-3. On the start page, click **From the gallery or a URL…**. The list has 11 classic models, each with its number of nodes, its licence and a link to its
+3. On the start page, click **Browse the gallery** and then, below the examples, **From the gallery or a URL…** (up to 1.2.0, the card itself has that
+   name). The list has 11 classic models, each with its number of nodes, its licence and a link to its
    source. Click **Asia (chest clinic)**: the next page says who made the model and where it comes from. **Open model** opens a copy of your own.
    Seven of the models come with UnBBayes. The other four are marked **not stated**, because their source names no licence: if your browser can't get the
    file from there, the dialog asks you to download it from the source's page and then open it. UnBBayes checks that it is the expected file.
@@ -155,7 +156,8 @@ To change a continuous node, or to compute beliefs for such a network, open the 
 
 Open the same address on your phone, or make the browser window narrow.
 
-1. The Evidence panel covers nearly everything at first. Close it with **Hide the evidence panel**, the button in its corner: the network then fills the screen.
+1. The network fills the screen. **Show the evidence panel**, a button on the left, opens the Evidence panel over nearly all of it, and **Hide the evidence panel**,
+   the button in its corner, closes it. (Up to 1.2.0, the panel is open at first.)
 2. The top bar keeps the network's name. The button with three dots has the rest: **Find**, **Undo**, **Redo**, **Clear evidence**, **Arrange**,
    **File**, **Export**, the theme and **Help**.
 3. If you lose sight of the network, tap **Fit the network on screen**, the last button on the left. Pinch to zoom in on a card.

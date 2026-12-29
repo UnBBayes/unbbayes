@@ -260,7 +260,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			markUnchanged(); // also for a window that a plug-in adds without UnBBayesFrame.addWindow
 
 			// inicia com a tela de edicao de rede(PNEditionPane)
-			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			pnEditionPane.showCanvas(jspGraph);
 			card.show(getContentPane(), PN_PANE_PN_EDITION_PANE);
 			if (jspGraph instanceof CanvasScrollPane) {
 				sayHowToStart((CanvasScrollPane) jspGraph);
@@ -635,7 +635,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			}
 			graphPane.addKeyListener(controller);
 
-			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			pnEditionPane.showCanvas(jspGraph);
 			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
 			pnEditionPane.explainStatus(status.getToolTipText());
@@ -681,7 +681,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 */
 	private void rememberEditDividerLocation() {
 		JSplitPane split = pnEditionPane.getCenterPanel();
-		if (split.getBottomComponent() == jspGraph) {
+		if (pnEditionPane.hasCanvas(jspGraph)) {
 			editDividerLocation = split.getDividerLocation();
 		}
 	}
@@ -853,7 +853,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** Shows a card on the canvas while the network has no nodes; until then there are no beliefs to see either (#2985). */
 	private void sayHowToStart(CanvasScrollPane pane) {
 		EmptyNetworkCard start = new EmptyNetworkCard(graphPane, resource,
-				() -> pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick(), () -> {
+				() -> {
+					pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick();
+					graphPane.requestFocusInWindow(); // so that Enter adds the node, for who has no mouse
+				}, () -> {
 					java.awt.Window frame = javax.swing.SwingUtilities.getWindowAncestor(this);
 					if (frame instanceof UnBBayesFrame) {
 						((UnBBayesFrame) frame).showExamples();
@@ -1406,7 +1409,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	private NetworkOptions getOptions() {
 		if (options == null) {
-			options = new NetworkOptions(controller);
+			options = new NetworkOptions(getController()); // OOBN's window has its own
 		}
 		return options;
 	}
@@ -1417,7 +1420,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 */
 	void showOptions() {
 		if (OptionsDialog.canOpen(this)) {
-			new OptionsDialog(SwingUtilities.getWindowAncestor(this), this, getOptions()).setVisible(true);
+			// a plug-in such as MSBN shows only the content of this window, in a window of its own
+			new OptionsDialog(SwingUtilities.getWindowAncestor(getContentPane()), this, getOptions()).setVisible(true);
 		}
 	}
 

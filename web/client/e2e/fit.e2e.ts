@@ -43,10 +43,12 @@ for (const [file, count] of [['asia.net', 8], [WIN95PTS, 76]] as const) {
     await fits(page);
   });
 
-  test(`${file.split('/').pop()} is all on screen on a phone, when its evidence panel closes and after Fit`, async ({ page }) => {
+  test(`${file.split('/').pop()} is all on screen on a phone, when it opens, when its evidence panel closes and after Fit`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openFile(page, file);
     await expect(page.locator('.react-flow__node')).toHaveCount(count);
+    await fits(page);
+    await page.getByRole('button', { name: 'Show the evidence panel' }).first().click();
     await page.getByRole('button', { name: 'Hide the evidence panel' }).first().click();
     await fits(page);
     await drag(page);

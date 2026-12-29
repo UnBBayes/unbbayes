@@ -167,6 +167,8 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     fireEvent.click(within(strip).getByRole('button', { name: 'Keep…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Keep 1 network' }));
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    // the message goes along to the new page (#4039)
+    expect(sessionStorage.getItem('unbbayes.notice')).toContain("Kept 1 network. It's in My networks.");
   });
 
   it.each(['Keep 1 network', 'Not now'])('opens it also when another one failed first, once the dialog is closed (%s)', async (then) => {
@@ -223,7 +225,10 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'old', name: 'Class example', openedAt: NOW }]));
     localStorage.setItem('unbbayes.owner.old', 'right');
   };
-  const about = (dialog: HTMLElement) => document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent!;
+  const about = (dialog: HTMLElement) => {
+    expect(dialog.getAttribute('aria-describedby')).toBe('keep-who keep-about');
+    return document.getElementById('keep-about')!.textContent!;
+  };
   const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('listitem').map((li) => [li.textContent, within(li).getByRole<HTMLInputElement>('checkbox').checked]);
 
   it.each([
@@ -264,7 +269,7 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     home(server([ASIA]).fetcher, DONE, locale);
     const dialog = await screen.findByRole('dialog');
     expect(about(dialog).endsWith(text)).toBe(true);
-    expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.nextElementSibling!.nextElementSibling!.className).toBe('keep-actions'); // after the place for messages
+    expect(document.getElementById('keep-about')!.nextElementSibling!.nextElementSibling!.className).toBe('keep-actions'); // after the place for messages
   });
 
   it.each([

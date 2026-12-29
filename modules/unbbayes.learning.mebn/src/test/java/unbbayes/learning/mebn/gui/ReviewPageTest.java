@@ -879,9 +879,9 @@ public class ReviewPageTest {
 			onSwing(new Callable<Void>() {
 				public Void call() throws Exception {
 					w.modelSaver = new ModelSaver() {
-						public File ask(Component over, ResourceBundle words, File proposed) {
+						public Choice ask(Component over, ResourceBundle words, File proposed, SaveDataPanel data) {
 							said.add("propose " + proposed.getName());
-							return saved;
+							return new Choice(saved, false);
 						}
 					};
 					w.rowsWindow = new LearningWindow.RowsWindow() {
@@ -1026,11 +1026,12 @@ public class ReviewPageTest {
 	@Test
 	public void bothFilesOfAModelAreAskedAbout() throws Exception {
 		File dir = tmp.newFolder("there"), ubf = new File(dir, "Fábrica.ubf"), owl = new File(dir, "F_brica.owl");
-		assertNull(ModelSaver.replaced(ubf));
+		SaveDataWords say = new SaveDataWords(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH), Locale.US);
+		assertNull(ModelSaver.replaces(say, ubf, false));
 		assertTrue(owl.createNewFile());
-		assertEquals(owl, ModelSaver.replaced(ubf));
+		assertEquals("F_brica.owl exists already. Replace it?", ModelSaver.replaces(say, ubf, false));
 		assertTrue(ubf.createNewFile());
-		assertEquals(ubf, ModelSaver.replaced(ubf));
+		assertEquals("Fábrica.ubf and F_brica.owl exist already. Replace them?", ModelSaver.replaces(say, ubf, false));
 	}
 
 	private static String[] sorted(String[] names) {
@@ -1039,6 +1040,19 @@ public class ReviewPageTest {
 		}
 		Arrays.sort(names, Collections.reverseOrder());
 		return names;
+	}
+
+	/** The page names a group as the report does. A run of an older program has the exact cuts only (#4392). */
+	@Test
+	public void groupsHaveTheRoundedLimits() throws Exception {
+		File dir = copy("factory");
+		JSONObject groups = json(dir, "check/data/groups.json");
+		groups.getJSONObject("Reading.Load").put("cuts", new JSONArray("[50.71234, 65.98765]"));
+		write(dir, "check/data/groups.json", groups);
+		assertEquals(Arrays.asList(50.71234, 65.98765), new ReviewModel(new RunFolder(dir)).states("Reading.Load").limits);
+		groups.getJSONObject("Reading.Load").put("limits", new JSONArray("[50.7124, 65.9877]"));
+		write(dir, "check/data/groups.json", groups);
+		assertEquals(Arrays.asList(50.7124, 65.9877), new ReviewModel(new RunFolder(dir)).states("Reading.Load").limits);
 	}
 
 	// ---- help
@@ -1053,7 +1067,11 @@ public class ReviewPageTest {
 	}
 
 	private File copy(String name) throws Exception {
-		File dir = new File(tmp.getRoot(), name + "-" + UUID.randomUUID());
+		return copy(name, tmp.getRoot());
+	}
+
+	static File copy(String name, File root) throws Exception {
+		File dir = new File(root, name + "-" + UUID.randomUUID());
 		for (String file : FILES) {
 			InputStream in = ReviewPageTest.class.getResourceAsStream("/review/" + name + "/" + file);
 			if (in == null) {

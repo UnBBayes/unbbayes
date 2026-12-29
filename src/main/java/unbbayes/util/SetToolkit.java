@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 
 /**
  * This class offers some utility methods related to operations
@@ -40,13 +41,13 @@ public class SetToolkit {
     /**
      *@param  listA  
      *@param  listB 
-     *@return the union between two lists
+     *@return the nodes of listA and those of listB that listA has not, by their names: the lists can come from two networks
      */
     public static ArrayList<Node> union(ArrayList<Node> listA, ArrayList<Node> listB) {
     	ArrayList<Node> result = new ArrayList<Node>(listA.size() + listB.size());
         result.addAll(listA);
         for (int c1 = 0; c1 < listB.size(); c1++) {
-            if (! listA.contains(listB.get(c1))) {
+            if (! SameName.contains(listA, listB.get(c1))) {
                 result.add(listB.get(c1));
             }
         }
@@ -55,9 +56,10 @@ public class SetToolkit {
     }
 
     /**
-     *@param  listA
-     *@param  listB
-     *@return  intersection between the lists
+     *@param  conjuntoA
+     *@param  conjuntoB
+     *@return  intersection between the lists, by the elements' <code>equals</code>. For nodes of two networks use
+     *         {@link SameName#intersection(Collection, Collection)}.
      */
     public static List intersection(List<?> conjuntoA, List<?> conjuntoB) {
         List<Object> result = (List<Object>)clone(conjuntoA);
@@ -69,12 +71,12 @@ public class SetToolkit {
 	/**
      *@param  listA
      *@param  listB
-     *@return  intersection between the lists
+     *@return  the nodes of listA that listB has too, by their names: the lists can come from two networks, such as two
+     *         sections of an MSBN (issue #37)
+     *@see SameName#intersection(Collection, Collection)
      */
     public static  ArrayList<Node> intersection( ArrayList<Node> listA,  ArrayList<Node> listB) {
-    	 ArrayList<Node> result = clone(listA);
-        result.retainAll(listB);
-        return result;
+        return SameName.intersection(listA, listB);
     }
 
     /**

@@ -58,7 +58,8 @@ public class MinProductJunctionTreeComplement extends MaxProductJunctionTree {
 				sizeAssociados = auxClique.getAssociatedUtilityNodes().size();
 				for (int i = 0; i < sizeAssociados; i++) {
 					utilNode = (UtilityNode) auxClique.getAssociatedUtilityNodes().get(i);
-					auxUtilTab.opTab(utilNode.getProbabilityFunction(), PotentialTable.PLUS_OPERATOR);
+					// the utility node itself isn't in the clique's table, only its parents are
+					auxUtilTab.opTab(utilNode.getProbabilityFunction(), PotentialTable.PLUS_OPERATOR, utilNode);
 				}
 			}
 	

@@ -19,10 +19,10 @@ import javax.swing.SwingUtilities;
 import org.json.JSONException;
 
 /**
- * Asks with {@code mebn-learning ask} (#3023) or {@code ask-both} (#3024), a new process for each question. Its files are in a folder of their own that is deleted at the end:
+ * Asks with {@code mebn-learning ask} (#3023) or {@code ask-both} (#3024), or saves the rows with {@code save-data} (#4121), a new process for each question. Its files are in a folder of their own that is deleted at the end:
  * they have values of the user's tables. What an UnBBayes leaves that is ended by force is removed when the learning window is opened the next time (#3994).
  */
-final class AskCommand implements AskProgram, AskBothProgram {
+final class AskCommand implements AskProgram, AskBothProgram, DataProgram {
 
 	private static final String ERROR = "error: ";
 	/** UnBBayes with MEBN Learning 0.2.0 and 0.3.0 made these in the system's temporary folder. */
@@ -162,7 +162,30 @@ final class AskCommand implements AskProgram, AskBothProgram {
 		}, asker);
 	}
 
-	private Runnable start(final Arguments question, final Asker asker) {
+	@Override
+	public Runnable facts(Asker asker) {
+		return start(new Arguments() {
+			public List<String> of(File in, File java) {
+				return Arrays.asList("save-data", folder.getDir().getPath(), "--facts", out(in).getPath());
+			}
+		}, asker);
+	}
+
+	@Override
+	public Runnable write(final String name, final String model, Asker asker) {
+		return start(new Arguments() {
+			public List<String> of(File in, File java) {
+				return Arrays.asList("save-data", folder.getDir().getPath(), new File(in, name).getPath(), "--model-name", model);
+			}
+		}, name, asker);
+	}
+
+	private Runnable start(Arguments question, Asker asker) {
+		return start(question, null, asker);
+	}
+
+	/** @param made the name of the file that the program makes instead of an answer, or null */
+	private Runnable start(final Arguments question, final String made, final Asker asker) {
 		final PipelineProcess[] process = new PipelineProcess[1];
 		final boolean[] cancelled = new boolean[1]; // on the Swing thread
 		final List<String> program = new ArrayList<String>();
@@ -190,7 +213,7 @@ final class AskCommand implements AskProgram, AskBothProgram {
 		Thread t = new Thread("mebn-learning ask") {
 			@Override
 			public void run() {
-				final Reply reply = reply(program, question, java, process);
+				final Reply reply = reply(program, question, made, java, process);
 				SwingUtilities.invokeLater(new Runnable() {
 					public void run() {
 						if (!cancelled[0]) {
@@ -215,7 +238,7 @@ final class AskCommand implements AskProgram, AskBothProgram {
 		};
 	}
 
-	private Reply reply(List<String> program, Arguments question, File java, PipelineProcess[] process) {
+	private Reply reply(List<String> program, Arguments question, String made, File java, PipelineProcess[] process) {
 		CheckPlace place = null;
 		PipelineProcess p = null;
 		try {
@@ -237,6 +260,9 @@ final class AskCommand implements AskProgram, AskBothProgram {
 					lines.add(line);
 				}
 			});
+			if (code == 0 && made != null) {
+				return new Reply(null, null, Files.readAllBytes(new File(in, made).toPath()));
+			}
 			return code == 0 && out(in).isFile() ? new Reply(AskTables.read(out(in)), null) : new Reply(null, why(lines, code));
 		} catch (IOException e) {
 			return new Reply(null, String.valueOf(e.getMessage()));

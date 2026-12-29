@@ -169,11 +169,15 @@ says how many rows of the other table are over it. See [scaling-related-instance
 | `choices.json` | The choice in force for each problem, and whether you made it (`"by": "user"`) |
 | `left-out.csv` | Each row left out: table, row (from 1, without the header and blank lines), key and reason, in words and as a code (`why`, JSON) |
 | `import-report.md` | The same in words, and how each column will be treated |
-| `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md), `data/groups.json` the exact limits of the groups of each column of numbers, and `data/cells.json` the cells of the columns with groups or with *other*, for [`ask`](ask.md) |
+| `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md), `data/groups.json` the limits of the groups of each column of numbers, exact and rounded, and `data/cells.json` the cells of the columns with groups or with *other*, for [`ask`](ask.md) |
 
 **Before you share a run folder:** `data/` has your rows, with their keys and exact numbers. `check.json`, `left-out.csv` and `import-report.md` can have some of them too. After
-[`learn-data`](learn-data.md), all of these are in `check/`. What you can give to others is `report.md`, `report.json` and the folder `learned/`. They have no keys and no exact numbers, but they do have
+[`learn-data`](learn-data.md), all of these are in `check/`. What you can give to others is `report.md`, `report.json` and the folder `learned/`. Keep everything else in the run folder to yourself. The three have no keys and none of your rows, but they do have
 the names of your tables and columns, the values of your categories, and the limits of the groups of numbers. Values in *other* aren't named there.
+
+**A limit can be a number of your table.** The limits are rounded to six digits, or to more if two values are very close. So a longer number, such as 66.97233, isn't in these files. Two kinds can appear as they are:
+- **a number that is as short as that,** such as 72.5 or 52,317;
+- **a whole number next to another one of your table,** such as 5,980,757 beside 5,980,758, because nothing lies between them.
 
 **Who is left out.** Leaving rows out can change what a model learns. For each table, `who_is_left_out` compares the rows left out with
 the rows kept: the share of each value, column by column. The column where they differ most comes first. A difference of 20 percentage
@@ -210,6 +214,9 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `rows`, `empty`, `different` | The rows kept, how many of them are empty, and how many different values the others have |
 | `states` | What is learned. `is` says what each one is: a `value`, a `group` of numbers, `other` or `missing`. So a value of yours called *other* isn't mistaken for the rest |
 | `cuts` | A number: its cut points. Each group holds the values over `over` and up to `up_to`; `null` is no limit. There are up to three groups (below) |
+| `limits` | A number: the cut points as the words, the report and [`ask`](ask.md) have them, rounded up to six digits, or to more if two values are very close. No row changes its group |
+| `edges`, `whole` | A number: where each group but the first begins in [the model](export-mtheory.md#columns-of-numbers), and whether all numbers are whole |
+| `smallest`, `largest` | A number: the smallest and the largest in the rows kept |
 | `can_depend_on` | Only for what is learned: the columns that it could depend on, as `Table.column`, at most two links away. The order still decides: only those above it count |
 | `years` | `true` when the numbers are years, so that they are shown without a comma (below) |
 | `other` | A category with more than 6 different values: how many became *other*, in how many rows, and which. It names the 100 most frequent of them |

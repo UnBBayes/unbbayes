@@ -741,14 +741,6 @@ public class GraphPane extends UCanvas {
 				addShape(shape);
 				showCPT(newNode);
 				shape.setState(UShape.STATE_SELECTED, null);
-				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
-					javax.swing.JTextField name = controller.getScreen().getTxtName();
-					SwingUtilities.invokeLater(() -> {
-						name.requestFocusInWindow();
-						name.selectAll();
-					});
-				}
-
 			}
 				break;
 			case CREATE_DECISION_NODE: {
@@ -836,10 +828,48 @@ public class GraphPane extends UCanvas {
 			if (newNode != null) {
 				// the new node's shape is selected: tell the controller (#95)
 				onSelectionChanged();
+				if (isNamesPreferred()) { // its box is around the click: say so before the canvas can be drawn again from the network
+					newNode.setPosition((int) newNode.getPosition().x - newNode.getWidth() / 2,
+							(int) newNode.getPosition().y - newNode.getHeight() / 2);
+				}
 				recordAddedNode(newNode);
+				if (toolListener != null) {
+					toolListener.toolUsed();
+				}
+				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
+					javax.swing.JTextField name = controller.getScreen().getTxtName();
+					SwingUtilities.invokeLater(() -> {
+						name.requestFocusInWindow();
+						name.selectAll();
+					});
+				}
 			}
 		}
 
+	}
+
+	/**
+	 * In the new window, does with the chosen node tool what a click in the middle of the visible canvas does (#2985), so that a
+	 * node can be added with the keyboard.
+	 *
+	 * @return false if no node tool is chosen
+	 */
+	private boolean addNodeInTheMiddle() {
+		GraphAction tool = getAction();
+		if (!isNamesPreferred() || tool != GraphAction.CREATE_PROBABILISTIC_NODE && tool != GraphAction.CREATE_DECISION_NODE
+				&& tool != GraphAction.CREATE_UTILITY_NODE && tool != GraphAction.ADD_PLUGIN_NODE) {
+			return false;
+		}
+		java.awt.Rectangle visible = getVisibleRect();
+		Point2D middle = toModel(new Point2D.Double(visible.getCenterX(), visible.getCenterY()));
+		int x = (int) middle.getX();
+		int y = (int) middle.getY();
+		while (hasNodeAt(x, y)) { // the next one doesn't cover it
+			x += 20;
+			y += 20;
+		}
+		mouseClicked(new MouseEvent(this, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, x, y, 1, false, MouseEvent.BUTTON1));
+		return true;
 	}
 
 	public void mouseReleased(MouseEvent e) {
@@ -1045,6 +1075,37 @@ public class GraphPane extends UCanvas {
 		}
 
 		this.action = action;
+		if (toolListener != null) {
+			toolListener.toolChanged(action);
+		}
+	}
+
+	/** Hears about the tool that the canvas has, see {@link #setToolListener(ToolListener)}. */
+	interface ToolListener {
+
+		/** The canvas has this tool now; {@link GraphAction#NONE} also when it drew the network again. */
+		void toolChanged(GraphAction action);
+
+		/** The user has added a node or an arc with the tool. */
+		void toolUsed();
+
+		/** <i>Esc</i> on the canvas. @return false if there is no tool to put down */
+		boolean toolCancelled();
+	}
+
+	private ToolListener toolListener;
+
+	/** @param listener who shows which tool the canvas has (#2985); null for none */
+	void setToolListener(ToolListener listener) {
+		this.toolListener = listener;
+	}
+
+	/** Puts the tool down and, unlike {@link #setAction(GraphAction)}, leaves what is selected. */
+	void putToolDown() {
+		action = GraphAction.NONE;
+		setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		setState(STATE_NONE);
+		setShapeStateAll(UShape.STATE_CHANGECURSOR, new Cursor(Cursor.MOVE_CURSOR));
 	}
 
 	/**
@@ -1248,12 +1309,39 @@ public class GraphPane extends UCanvas {
 		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
 	}
 
-	/** <i>Enter</i> opens the small window of the selected number, as a double-click does. */
+	/** In the new window the arc tool stays on when a key is let go; otherwise the next drag would move the node (#2985). */
+	@Override
+	public void keyReleased(KeyEvent e) {
+		super.keyReleased(e);
+		if (toolListener != null && getAction() == GraphAction.CREATE_EDGE) {
+			setState(STATE_CONNECT_COMP);
+		}
+	}
+
+	/** @return whether the middle of a node is there, or almost */
+	private boolean hasNodeAt(int x, int y) {
+		for (Node node : controller.getNetwork().getNodes()) {
+			if (Math.abs(node.getPosition().getX() + node.getWidth() / 2 - x) < 10
+					&& Math.abs(node.getPosition().getY() + node.getHeight() / 2 - y) < 10) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * <i>Enter</i> adds a node with the chosen tool, or opens the small window of the selected number, as a double-click does.
+	 * <i>Esc</i> puts the tool down, but not while an arc is being drawn: the mouse would then move the node.
+	 */
 	@Override
 	protected boolean processKeyBinding(javax.swing.KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
+		if (pressed && condition == WHEN_FOCUSED && e.getKeyCode() == KeyEvent.VK_ESCAPE && e.getModifiersEx() == 0
+				&& toolListener != null && dragPoint.x == 0 && dragPoint.y == 0 && toolListener.toolCancelled()) {
+			return true;
+		}
 		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
 				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
-				&& controller.getScreen().openNumber(controller.getSelectedNode())) {
+				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode()))) {
 			return true;
 		}
 		return super.processKeyBinding(stroke, e, condition, pressed);
@@ -1583,6 +1671,9 @@ public class GraphPane extends UCanvas {
 					line.setEdge(e);
 					line.setLearningLineSelection(this
 							.isToUseSelectionForLines());
+					if (toolListener != null && getAction() == GraphAction.CREATE_EDGE) {
+						toolListener.toolUsed();
+					}
 				} else {
 					delShape(line);
 					repaint();
@@ -3232,9 +3323,14 @@ public class GraphPane extends UCanvas {
 			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_F) {
 				showSearchPopup();
 			} else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_L) {
-				setFilterNodeButtonOn();
-				showFilterNodePopup();
+				showFilterFromMenu();
 			}
+		}
+
+		/** What the key for the filter does, for a menu too. */
+		void showFilterFromMenu() {
+			setFilterNodeButtonOn();
+			showFilterNodePopup();
 		}
 
 		/**

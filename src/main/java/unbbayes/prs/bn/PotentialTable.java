@@ -11,6 +11,7 @@ import java.util.ResourceBundle;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.FloatCollection;
 
 
@@ -188,8 +189,13 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		return new ArrayList<Node>(variableList);
 	}
 
+	/**
+	 * @param node a node, of this table's network or of another one
+	 * @return the position of the node in this table; if it isn't there, of the first variable with its name; if there is none, -1
+	 * @see SameName#indexOf(List, INode)
+	 */
 	public  int indexOfVariable(Node node) {
-		return variableList.indexOf(node);
+		return SameName.indexOf(variableList, node);
 	}
 	
 	//by young2010
@@ -223,13 +229,35 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		return variableList.get(index);
 	}
 	
+	/**
+	 * @param variable a node, of this table's network or of another one
+	 * @return the same as {@link #indexOfVariable(Node)}
+	 */
 	public  int getVariableIndex(Node variable){
-		for(int i = 0; i < variableList.size(); i++){
-			if(variableList.get(i).equals(variable)){
-				return i; 
-			}
+		return SameName.indexOf(variableList, variable);
+	}
+
+	/**
+	 * For whoever goes on to use the position: a -1 used as one counts the wrong cells, or none (issue #37).
+	 * @param variable a node, of this table's network or of another one
+	 * @return the same as {@link #indexOfVariable(Node)}, but never -1
+	 * @throws IllegalArgumentException if this table has neither the node nor a variable with its name
+	 */
+	public int requireVariableIndex(INode variable) {
+		int index = SameName.indexOf(variableList, variable);
+		if (index < 0) {
+			throw new IllegalArgumentException("No variable " + (variable == null ? null : variable.getName())
+					+ " in the table of " + names(variableList));
 		}
-		return -1; 
+		return index;
+	}
+
+	private static List<String> names(List<Node> variables) {
+		List<String> names = new ArrayList<String>();
+		for (Node variable : variables) {
+			names.add(variable.getName());
+		}
+		return names;
 	}
 
 	public void addValueAt(int index, float value) {
@@ -482,6 +510,31 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @see unbbayes.prs.bn.IProbabilityFunction#purgeVariable(unbbayes.prs.INode, boolean)
 	 */
 	public abstract void purgeVariable(INode variable, boolean normalize); 
+
+	/**
+	 * Like {@link #purgeVariable(INode, boolean)} without normalizing, and takes the variable out of the copy that
+	 * {@link #copyData()} made too, by the same operation. The next propagation starts from that copy. If it kept the
+	 * variable, the smaller table would take the first cells of the old one: those of the variable's first state (#4464).
+	 * The copy has no findings in it, so none stays for good.
+	 * @param variable the variable to remove. A table without it stays as it is.
+	 */
+	void purgeVariableAndCopy(INode variable) {
+		PotentialTable copy = null;
+		// a table that was never copied, or whose copy belongs to other variables, has nothing to keep in step
+		if (dataPT.size > 0 && dataCopy.size == dataPT.size) {
+			copy = newInstance();
+			copy.setSumOperation(getSumOperation());
+			copy.variableList.addAll(variableList);
+			copy.dataPT.data = java.util.Arrays.copyOf(dataCopy.data, dataCopy.size);
+			copy.dataPT.size = dataCopy.size;
+			copy.notifyModification();
+		}
+		purgeVariable(variable, false);
+		if (copy != null) {
+			copy.purgeVariable(variable, false);
+			dataCopy = copy.dataPT;
+		}
+	}
 	
 	/*
 	 * (non-Javadoc)
@@ -971,11 +1024,35 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 *  @see PotentialTable#PLUS_OPERATOR
 	 *  @see PotentialTable#DIVISION_OPERATOR
 	 *  
+	 * @throws IllegalArgumentException if the other table has a variable that this one lacks. Only the numbers of that
+	 * variable's first state would be used, which is a wrong answer without a word (issue #37)
 	 */
 	public  void opTab(PotentialTable tab, int operator) {		
+		opTab(tab, operator, null);
+	}
+
+	/**
+	 * The same as {@link #opTab(PotentialTable, int)}, for another table with one variable that this one has not, on purpose: the
+	 * table of a utility node has the node itself, with one state, and the utilities of a clique have not.
+	 * @param tab the table to be operated with this one
+	 * @param operator see {@link #opTab(PotentialTable, int)}
+	 * @param leftOut the variable of the other table whose first state alone counts, or null if there is none
+	 * @throws IllegalArgumentException if this table lacks any other variable of the other one
+	 */
+	public void opTab(PotentialTable tab, int operator, INode leftOut) {
 		int[] index = new int[variableList.size()];
+		boolean[] isFound = new boolean[tab.variableList.size()];
 		for (int c = variableList.size()-1; c >= 0; c--) {
-			index[c] = tab.variableList.indexOf(variableList.get(c));
+			index[c] = SameName.indexOf(tab.variableList, variableList.get(c));	// the tables can be of two networks
+			if (index[c] >= 0) {
+				isFound[index[c]] = true;
+			}
+		}
+		for (int i = 0; i < isFound.length; i++) {
+			if (!isFound[i] && tab.variableList.get(i) != leftOut) {
+				throw new IllegalArgumentException("The table of " + names(variableList) + " has no variable "
+						+ tab.variableList.get(i).getName() + ", which the table of " + names(tab.variableList) + " has");
+			}
 		}
 		computeFactors();
 		tab.computeFactors();
@@ -1491,7 +1568,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * Remove all variables except the node in argument.
 	 * Values in the table will be summed out based on {@link #removeVariable(INode, boolean)}, but
 	 * without normalization.
-	 * @param nodes : nodes/vars to keep in this table
+	 * @param nodes : nodes/vars to keep in this table. They can be of another network: their names count
 	 * @see #removeVariable(INode, boolean)
 	 */
 	public void retainVariables(Collection<INode> nodes) {
@@ -1503,7 +1580,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		Collection<INode> nodesToRemove = new ArrayList<INode>(getVariablesSize());
 		for (int i = 0; i < getVariablesSize(); i++) {
 			INode nodeToRemove = getVariableAt(i);
-			if (!nodes.contains(nodeToRemove)) {
+			if (!SameName.contains(nodes, nodeToRemove)) {
 				nodesToRemove.add(nodeToRemove);
 			}
 		}

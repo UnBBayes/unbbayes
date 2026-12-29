@@ -484,7 +484,8 @@ Today only the model arrives there.
 - **What isn't in it:** columns that weren't learned, rows left out in *Data*, values taken out or tried in *Ask*, and links that are missing: nobody knows where they lead. An empty cell in a column without the state *missing* stays unknown, and the first lines
   of the file say how many there are.
 - **A merged value is saved as what the model knows,** *other*. The first lines of the file say which values that was.
-- **Names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them from 1.26.0 on, so the dialog has one more line then, below the one on how to open it: *12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later.*
+- **When a name is in two tables, all rows of these tables get the table before it,** such as *House 7* and *Town 7*. The same holds for a table with a name that the MEBN editor can't use, such as *type*. One line in the dialog says so, with an example.
+- **All other names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them from 1.26.0 on, so the dialog has one more line then, below the one on how to open it: *12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later.*
   It has up to three examples. In *Review* the line above the buttons is only about the model.
 - **Many tables:** the three with the most rows are named, then *and 1,204 of 5 other tables*. The tooltip and the description for screen readers have all of them. The same holds in the window for a lot of data.
 - **If *Ask* had to leave out linked rows** in a question of this run, one more line says: *In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ.*
@@ -493,50 +494,14 @@ Today only the model arrives there.
 - **Files that exist already** are named in one question: *factory-tables.ubf, factory-tables.owl and factory-tables.plm exist already. Replace them?* Only those that exist are named. Without the tick, an old `.plm` isn't touched, and the
   question adds *factory-tables.plm stays, and may not fit the new model.*
 - **Afterwards** the status line says *Saved as factory-tables.ubf, with the data in factory-tables.plm.*
-- **A long save** shows *Saving the data, 12,000 of 33,568 rows* there, with **Cancel**. After it: *Nothing was saved.*
 - **Open in the MEBN editor** doesn't change: it opens the model alone.
 
 #### When there is a lot of data
 
-The MEBN editor reads the file into memory, so it has a limit. It will be **measured first** (part 0 of #4121). **The 10,000 in the pictures is only an example.** If the real limit is small, saving a part
-is the usual case, and this window comes more often. It doesn't change otherwise.
+The MEBN editor reads the file into memory, so it has a limit. **Measured for #4121: 10,000 rows in all tables together.** From 3,000 rows on, the dialog says that one question can take a minute, or several with many columns.
 
-![A lot of data: save the first 1,100 machines with everything that belongs to them, or all rows](../assets/design/mebn-learning-0.3/light/31-save-part.png#only-light)
-![A lot of data: save the first 1,100 machines with everything that belongs to them, or all rows](../assets/design/mebn-learning-0.3/dark/31-save-part.png#only-dark)
-
-- **It comes after Save,** only with the tick and above the limit. **Back** leads to the file dialog, with everything still filled in. Nothing is written before **Save** here.
-- **Choose rows of** picks a table, and then *the first … rows* of it, in the order of the file, or *only these rows*.
-- **Rows that belong together come along,** in two steps. First the rows that point to the chosen ones, then those that point to these, and so on: a machine brings its readings, and they bring their alarms. Then, for every row collected so far, the rows it points to,
-  and so on: a reading brings its machine. A row that came in this second step doesn't bring others that point to it: the machine doesn't bring its other readings. The numbers follow each change.
-- **A table that would get no rows gets its first one,** with the rows it points to, because UnBBayes can't load a link to a table without rows. *Ask* does the same. The rows count in *gets … rows*, and a sentence says why they are there: *1 of Course is there only because the MEBN editor can't open a table without rows.*
-  The ✓ and the warning don't speak about these rows, and the first lines of the file name them.
-- **The window starts** with the table and as many of its first rows as fit where the fewest linked rows are missing. With the same number missing, it takes the one with more rows in the part, then the first in *Data*. If every table cuts something off, the
-  warning below is there from the start.
-- **Nothing cut off:** *✓ Answers about these rows stay the same.*
-- **Save all** stays possible.
-
-![Two readings chosen by their keys. Ten other readings of the same machines are missing, so some answers can differ](../assets/design/mebn-learning-0.3/light/32-save-rows.png#only-light)
-![Two readings chosen by their keys. Ten other readings of the same machines are missing, so some answers can differ](../assets/design/mebn-learning-0.3/dark/32-save-rows.png#only-dark)
-
-- **Only these rows** has one field for each column of the key, as in *Ask*, with the same list and the same messages. **Add** puts the row on the line above, ✕ takes it off. The line wraps. From the fourth line on it scrolls, and *20 rows chosen* stands above it.
-- **When linked rows are missing, the window says how many, and which answers can differ:** *10 linked rows of Reading aren't in this part. Answers about Type and Stopped can differ, and through them others too.*
-- **It also offers the way out,** if there is one: *With the 2 rows of Machine chosen instead, nothing is missing. The file then gets 22 rows.* with **Choose these 2 of Machine**. The button sets the table and the rows above it; the user can still change them.
-    - After *only these rows*, it takes the rows of the other table that are in the part already: here the two machines of the two readings. After *the first … rows*, it takes the first rows of the other table, as many as fit: *With the first 1,100 rows of Machine chosen instead, nothing is missing…* with **Choose these 1,100 of Machine**.
-    - It shows only if nothing is missing then and the part isn't over the limit. If several tables would do, it takes the one with the fewest rows in the file. Otherwise the warning stands alone.
-
-**Which columns it names.** Take each learned arc between two rows, with every row on its way: the two ends, and the rows that only link them. If one of these rows isn't in the part, the arc is cut. Each end that is in the part is named, whether the arc starts or
-ends there. In the picture:
-
-- *Stopped* looks at all readings of a machine, and some are missing.
-- *Type* is a parent of the temperatures of all readings. The missing ones would say something about it.
-
-**An arc can be cut in the middle.** *Hard* of a course depends on *Good* of its students, through *Enrolment*. If the student and the course are in the part and their enrolment isn't, both *Good* and *Hard* are named:
-*1 linked row of Enrolment isn't in this part. Answers about Good and Hard can differ, and through them others too.*
-
-An arc that was learned but touches no missing row changes nothing. More than four names: the first three and *and 2 more*, with all of them in the tooltip.
-
-**The file says it too.** Its first lines have the date, the name of the model's file, that it is a part, which rows were chosen, how many linked rows are missing, and the columns whose answers can differ. The status line says
-*Saved as factory-tables.ubf, with 9,308 of 33,568 rows in factory-tables.plm.*
+**The whole file is saved, up to the limit.** Above it, the tick is off and says why, and what to do instead: ask on the next page, which works with larger tables too, or learn from fewer rows. There is no window for saving
+a part of the rows ([decided on #4121](https://github.com/UnBBayes/unbbayes/issues/4121#issuecomment-8171454366)). A save of up to 10,000 rows takes a second or two, so the status line says *Saving the data…* and has no **Cancel**.
 
 #### States
 
@@ -544,12 +509,9 @@ An arc that was learned but touches no missing row changes nothing. More than fo
 |---|---|
 | The run has no tables any more | The tick is off and can't be set: *The tables of this run are gone, so the data can't be saved.* |
 | Counting | *Counting the rows…*, and **Save** waits |
-| The part is over the limit too | *This part has 12,400 rows, so the MEBN editor may still be slow or run out of memory.* **Save** works |
-| No number, or 0 | *Type a number from 1 to 4,000.* **Save** is off. A number above the table's rows takes them all |
-| No row added yet | *Add at least one row.* **Save** is off |
-| A row that doesn't exist, or was left out in *Data* | The messages of *Ask* |
+| More than 10,000 rows | The tick is off and can't be set: *These tables have 13,862 rows. With more than 10,000, the MEBN editor can take minutes for each question, or not answer at all. Ask on the next page here: it works with larger tables too. Or learn from fewer rows.* |
 
-The command of part 1 uses the same sentences for the warning, the limit, the part and the names.
+The command has the same limit, and `--all-rows` writes the file all the same.
 
 ## Check the learner
 
@@ -621,7 +583,7 @@ Checked by the Learning team's reviewer on 24 December 2026, who didn't draw thi
 | **0.4.0** | The most common value ([#3684](https://github.com/UnBBayes/unbbayes/issues/3684)) | The sentence, sign and table of [an arc over many rows](#an-arc-over-many-rows), and a box in **Learning settings…** |
 | **0.5.0** | Counts, and links with many rows ([#4048](https://github.com/UnBBayes/unbbayes/issues/4048)) | The same places. The note in *Data* on too many rows goes away where it no longer holds |
 | **0.5.0** | Numeric columns ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398), [#3400](https://github.com/UnBBayes/unbbayes/issues/3400)) | [A number stays a number](#a-number-stays-a-number) |
-| **0.5.0** | Save the data with the model ([#4121](https://github.com/UnBBayes/unbbayes/issues/4121)) | [Also save the data](#also-save-the-data). Counts (#4048) follow the same rule for a part, because they look at many rows |
+| **0.5.0** | Save the data with the model ([#4121](https://github.com/UnBBayes/unbbayes/issues/4121)) | [Also save the data](#also-save-the-data). |
 | **0.5.0** | The choice of the prior ([#3399](https://github.com/UnBBayes/unbbayes/issues/3399)) | *Learn*, in **Learning settings…**: **Prior**, with *BDeu1 (usual)* and *CELL1*. Beside *CELL1* it says *Several rows for each person? BDeu1 is safer.* *Recent* and the report name the prior of a run. *BDeu1* stays the usual one: *CELL1* didn't pass the check in #3399 |
 | **0.6.0** | Inside the MEBN 2.0 editor ([#3402](https://github.com/UnBBayes/unbbayes/issues/3402) to [#3405](https://github.com/UnBBayes/unbbayes/issues/3405)) | The six steps open as a tab of that window, and can start from the model that is open there. Support, ✓ and ? and cases stand on its canvas and in its details, read from the run. The result opens as a new model. *Check the learner* draws its differences on the canvas, with a list beside it; one difference at a time can be taken over into the open model, with *Undo*. One question goes to both models, with the answers side by side. It gets a page of its own first (#3402) |
 | **0.7.0** | An ontology as input; PR-OWL 2 as output; proposed axioms | *Start* and *Data* take an ontology file, with a list of what was entailed and what contradicts it. **Save as…** gets the format. Proposed axioms are a list in *Review*; each one needs the user's own **Add** |
@@ -768,17 +730,9 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ. | Em Perguntar, algumas linhas ligadas ficaram de fora. O editor MEBN usa todas, então a resposta dele pode ser outra. | Approximate, truncated |
 | An empty cell of your tables is there as "missing". To see what the value would have been, take that observation out first. | Uma célula vazia das suas tabelas está aqui como "missing". Para ver qual teria sido o valor, retire antes essa observação. | Null, NaN |
 | In the MEBN editor, open the model, then the data with Load Knowledge Base. | No editor MEBN, abra o modelo e depois os dados, com Carregar Base de Conhecimento. | Import |
-| That is a lot of data for the MEBN editor · With more than 10,000, the MEBN editor can take many minutes to open them, or run out of memory. | São muitos dados para o editor MEBN · Com mais de 10.000, o editor MEBN pode levar muitos minutos para abri-las, ou ficar sem memória. | Limit exceeded, too large |
-| Save a part of the rows · Choose rows of · the first 1,100 rows · only these rows · 20 rows chosen · Add · Save all 33,568 rows · Back | Salvar uma parte das linhas · Escolher linhas de · as primeiras 1.100 linhas · só estas linhas · 20 linhas escolhidas · Acrescentar · Salvar as 33.568 linhas · Voltar | Sample, subset, filter |
-| Answers about these rows stay the same. | As respostas sobre estas linhas continuam iguais. | Lossless |
-| factory-tables.plm gets 6 rows: 2 of Reading, the 2 of Machine that they point to, and the 2 of Alarm that belong to them. | factory-tables.plm recebe 6 linhas: 2 de Reading, as 2 de Machine para as quais elas apontam, e as 2 de Alarm que pertencem a elas. | Closure, join |
-| 10 linked rows of Reading aren't in this part. Answers about Type and Stopped can differ, and through them others too. | 10 linhas ligadas de Reading não estão nesta parte. As respostas sobre Type e Stopped podem mudar e, por meio delas, outras também. | Approximate, truncated |
-| With the 2 rows of Machine chosen instead, nothing is missing. The file then gets 22 rows. · Choose these 2 of Machine | Escolhendo as 2 linhas de Machine, não falta nada. O arquivo recebe então 22 linhas. · Escolher estas 2 de Machine | Closure, complete |
-| With the first 1,100 rows of Machine chosen instead, nothing is missing. The file then gets 9,308 rows. · Choose these 1,100 of Machine | Escolhendo as primeiras 1.100 linhas de Machine, não falta nada. O arquivo recebe então 9.308 linhas. · Escolher estas 1.100 de Machine | Closure, complete |
-| 1 of Course is there only because the MEBN editor can't open a table without rows. | 1 de Course está lá só porque o editor MEBN não abre uma tabela sem linhas. | Placeholder, dummy |
-| Counting the rows… · This part has 12,400 rows, so the MEBN editor may still be slow or run out of memory. · Type a number from 1 to 4,000. · Add at least one row. | Contando as linhas… · Esta parte tem 12.400 linhas, então o editor MEBN ainda pode ficar lento ou sem memória. · Digite um número de 1 a 4.000. · Acrescente pelo menos uma linha. | Invalid input |
-| Saved as factory-tables.ubf, with the data in factory-tables.plm. · Saved as factory-tables.ubf, with 9,308 of 33,568 rows in factory-tables.plm. | Salvo como factory-tables.ubf, com os dados em factory-tables.plm. · Salvo como factory-tables.ubf, com 9.308 de 33.568 linhas em factory-tables.plm. | Exported |
-| Saving the data, 12,000 of 33,568 rows · Nothing was saved. · Nothing was changed. | Salvando os dados, 12.000 de 33.568 linhas · Nada foi salvo. · Nada mudou. | Aborted |
+| These tables have 13,862 rows. With more than 10,000, the MEBN editor can take minutes for each question, or not answer at all. Ask on the next page here: it works with larger tables too. Or learn from fewer rows. | Estas tabelas têm 13.862 linhas. Com mais de 10.000, o editor MEBN pode levar minutos para cada pergunta, ou não responder. Pergunte na próxima página aqui, que funciona também com tabelas maiores. Ou aprenda com menos linhas. | Limit exceeded, too large |
+| Counting the rows… · Saving the data… · Nothing was changed. | Contando as linhas… · Salvando os dados… · Nada mudou. | Aborted |
+| Saved as factory-tables.ubf, with the data in factory-tables.plm. | Salvo como factory-tables.ubf, com os dados em factory-tables.plm. | Exported |
 | factory-tables.ubf and factory-tables.plm exist already. Replace them? · factory-tables.plm stays, and may not fit the new model. | factory-tables.ubf e factory-tables.plm já existem. Substituir? · factory-tables.plm continua como está, e pode não combinar com o novo modelo. | Overwrite |
 | The tables of this run are gone, so the data can't be saved. | As tabelas desta execução não existem mais, então não é possível salvar os dados. | Missing input |
 | Learn · Test, once | Aprender · Testar, uma vez | Train, validation, test set |
@@ -808,8 +762,6 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
 [in Review](../assets/design/mebn-learning-0.3/light-pt/28-number-review.png) and
 [beyond the data](../assets/design/mebn-learning-0.3/light-pt/29-number-ask.png),
 [Also save the data](../assets/design/mebn-learning-0.3/light-pt/30-save-data.png),
-[a part of it](../assets/design/mebn-learning-0.3/light-pt/31-save-part.png) and
-[only some rows](../assets/design/mebn-learning-0.3/light-pt/32-save-rows.png),
 [Quality](../assets/design/mebn-learning-0.3/light-pt/08-quality.png) and
 [Quality with dates](../assets/design/mebn-learning-0.3/light-pt/18-quality-dates.png), and the same in `dark-pt/`.
 
@@ -872,7 +824,7 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 | 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
 | 11 | 0.5.0: numbers in Columns, Review and Ask (#3400) | `27`, `28`, `29`; a number beyond the data still gets an answer, the same as its group's, and so does 12.5 in a column of whole numbers; a run made with 0.4.0 opens as before |
-| 12 | 0.5.0: Also save the data (#4121) | `30`, `31`, `32`; tests cut an arc at its start, one at its end and one in the middle, and the columns named are those of the rule; the round trip of #4121, once with a known value and once with an empty cell; the start table when every table cuts something off; the way out leaves nothing missing, and isn't offered when no table does; a part in which a table gets no rows opens in the MEBN editor; a save that fails or is cancelled leaves the old files byte for byte; the limit is the measured one |
+| 12 | 0.5.0: Also save the data (#4121) | `30`; the round trip of #4121, once with a known value and once with an empty cell; a save that fails leaves the old files byte for byte; the limit is the measured one |
 
 **The smallest 0.3.0** is rows 1 to 8 and 10. If row 9 is late, *Check the learner* opens 0.2.0's dialog for one release.
 
