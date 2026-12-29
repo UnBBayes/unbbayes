@@ -1019,10 +1019,11 @@ public class NetworkController implements KeyListener, INetworkMediator {
 
 	/**
 	 * Names a node that still has the names of {@link #insertChanceNode(double, double)} with a full name, such as <i>Rain?</i>
-	 * (#2985). The short name is made from it: <i>Rain</i>, or <i>Rain_2</i> if another node has that.
+	 * (#2985). The short name is made from it: <i>Rain</i>, or <i>Rain_2</i> if another node has that. A text without a letter
+	 * from A to Z, such as <i>???</i> or a name in Cyrillic, leaves the short name as it is.
 	 *
-	 * @return false, with nothing changed, if the node has a name of its own, the text is a short name already, it has no letter
-	 *         or number to make one from, or a folder has this name; {@link #setNodeName(Node, String)} is for those
+	 * @return false, with nothing changed, if the node has a name of its own, the text is empty or a short name already, or a
+	 *         folder has this name; {@link #setNodeName(Node, String)} is for those
 	 */
 	public boolean nameNewNode(Node node, String typed) {
 		String full = typed.trim();
@@ -1034,8 +1035,11 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				.replaceAll("^_|_$", "");
 		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
 				: null;
-		if (base.isEmpty() || folders != null && folders.hasFolder(full)) {
+		if (folders != null && folders.hasFolder(full)) {
 			return false;
+		}
+		if (!base.matches(".*[a-zA-Z].*")) {
+			base = node.getName();
 		}
 		String name = base;
 		for (int i = 2; getNetwork().getNode(name) != null && getNetwork().getNode(name) != node; i++) {

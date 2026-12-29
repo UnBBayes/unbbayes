@@ -264,11 +264,39 @@ public class FirstNodeTest {
 			}
 			Node node = controller.insertChanceNode(50, 50);
 			String first = names(node);
-			for (String typed : new String[] {"???", "  ", "", "Snow"}) { // the last one is a short name already
+			for (String typed : new String[] {"  ", "", "Snow"}) { // the last one is a short name already
 				assertFalse(typed, controller.nameNewNode(node, typed));
 				assertEquals(first, names(node));
 			}
 		});
+	}
+
+	/** Design review of #4395: nothing to make a short name from, so that stays, and the file keeps both. */
+	@Test
+	public void aNameWithoutLatinLettersIsAFullNameToo() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		String[] typed = {"\u0414\u043e\u0436\u0434\u044c?", "\u96e8", "???", "\u96e8 2"};
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			type(typed[0]);
+			assertEquals(typed[0], window.getTxtDescription().getText());
+			for (int i = 1; i < typed.length; i++) {
+				assertTrue(window.getController().nameNewNode(window.getController().insertChanceNode(50, 50 * i), typed[i]));
+			}
+		});
+		File file = File.createTempFile("names", ".net");
+		try {
+			new NetIO().save(file, network);
+			ProbabilisticNetwork opened = (ProbabilisticNetwork) new NetIO().load(file);
+			for (int i = 0; i < typed.length; i++) {
+				String both = (isPortuguese() ? "No_" : "Node_") + (i + 1) + " | " + typed[i];
+				assertEquals(both, names(network.getNodeAt(i)));
+				assertEquals("in the file", both, names(opened.getNode(network.getNodeAt(i).getName())));
+			}
+		} finally {
+			file.delete();
+		}
 	}
 
 	/** Review of #4395: the canvas kept the room of a node that was deleted. */
