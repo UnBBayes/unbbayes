@@ -166,7 +166,7 @@ public final class BeliefCard {
 		}
 		int rows = Math.min(names, LONGEST) + GAP + numberWidth(state) + GAP + BAR_WIDTH;
 		// the check, or the word, has its place from the start, so that evidence doesn't move the card
-		int head = Math.min(title.stringWidth(beliefs.getName(node)), LONGEST) + 6 + signWidth() + noteWidth(node, state);
+		int head = Math.min(title.stringWidth(beliefs.getName(node)), LONGEST) + 6 + signWidth() + noteWidth(node, metrics(NodeStyle.stateFont())); // the note is plain
 		List<ChoiceRows.Row> choices = beliefs.getChoices(node), possible = beliefs.getPossibleChoices(node);
 		if (possible != null) {
 			rows = Math.max(rows, choicesWidth(possible, state)); // whatever is decided or observed, the card is as wide
@@ -190,7 +190,10 @@ public final class BeliefCard {
 		String now = getNote(node, metrics);
 		int width = now == null ? 0 : metrics.stringWidth(now);
 		for (String note : beliefs.getPossibleTitleNotes(node)) {
-			int wide = metrics.stringWidth(note);
+			width = Math.max(width, metrics.stringWidth(note));
+		}
+		for (String sentence : beliefs.getPossibleTitleSentences(node)) {
+			int wide = metrics.stringWidth(sentence);
 			width = wide > LONGEST ? width : Math.max(width, wide);
 		}
 		return width == 0 ? 0 : GAP + width;
@@ -261,7 +264,12 @@ public final class BeliefCard {
 
 	/** @return whether the card can't show the node's whole name, so that a tooltip has to */
 	public boolean isNameCut(Node node) {
-		return metrics(NodeStyle.titleFont()).stringWidth(beliefs.getName(node)) > titleRoom(node, getSize(node).width);
+		return isNameCut(node, getSize(node).width);
+	}
+
+	/** @return whether a card of this width can't show the node's whole name */
+	public boolean isNameCut(Node node, int cardWidth) {
+		return metrics(NodeStyle.titleFont()).stringWidth(beliefs.getName(node)) > titleRoom(node, cardWidth);
 	}
 
 	/** @return the state at a point of the card, or -1 for its title, its edges and the line for the other states */

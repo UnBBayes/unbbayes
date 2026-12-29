@@ -1010,7 +1010,12 @@ public class BeliefCanvas extends UCanvas {
 			return null;
 		}
 		String hint = beliefs.getHint(node);
-		return !card.isNameCut(node) ? hint : hint == null ? beliefs.getName(node) : beliefs.getName(node) + ". " + hint;
+		return !isNameCut(node) ? hint : hint == null ? beliefs.getName(node) : beliefs.getName(node) + ". " + hint;
+	}
+
+	/** @return whether the node's card can't show its whole name */
+	boolean isNameCut(Node node) {
+		return card.isNameCut(node, boxOf(node).width); // as wide as it was laid out
 	}
 
 	/** A tooltip that shows a name as it is. */

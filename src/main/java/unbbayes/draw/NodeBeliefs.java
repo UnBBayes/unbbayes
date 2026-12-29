@@ -40,7 +40,15 @@ public interface NodeBeliefs {
 		return getTitleNote(node);
 	}
 
-	/** @return every title note that the node's card can get, so that it has room for them from the start */
+	/**
+	 * @return the sentences among the title notes that the node's card can get, which make way for their short form when they are too long for a
+	 *         card
+	 */
+	default List<String> getPossibleTitleSentences(Node node) {
+		return Collections.emptyList();
+	}
+
+	/** @return every other title note that the node's card can get, each shown whole, so that it has room for them from the start */
 	default List<String> getPossibleTitleNotes(Node node) {
 		return Collections.emptyList();
 	}

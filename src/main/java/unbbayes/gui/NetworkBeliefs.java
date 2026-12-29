@@ -1203,12 +1203,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 					"beliefCardDependsOnKnown", "beliefCardDecideShort"}) {
 				notes.add(words.getString(key));
 			}
-			for (Node each : getNodes()) {
-				if (each instanceof DecisionNode && each != node) {
-					notes.add(decide("beliefCardDecideFirst", each.getName()));
-				}
-			}
 			return notes;
+		}
+
+		@Override
+		public List<String> getPossibleTitleSentences(Node node) {
+			if (node instanceof UtilityNode) {
+				return Collections.emptyList();
+			}
+			return getNodes().stream().filter(each -> each instanceof DecisionNode && each != node)
+					.map(each -> decide("beliefCardDecideFirst", each.getName())).collect(Collectors.toList());
 		}
 
 		/** Worked out from the network alone, so that the card has its room before anything is decided or observed. */

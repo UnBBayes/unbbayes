@@ -28,6 +28,8 @@ import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.text.MessageFormat;
+import java.lang.reflect.Field;
+import java.util.ResourceBundle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -82,6 +84,7 @@ import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.INode;
 import unbbayes.prs.Edge;
@@ -356,6 +359,27 @@ public class NetworkBeliefsTest {
 		});
 		click("D3", 0);
 		assertFalse(((TreeVariable) window.getSingleEntityNetwork().getNode("D3")).hasEvidence());
+	}
+
+	/** The words are longer in Portuguese, and no card cuts its node's name to make room for them (#2993). */
+	@Test
+	public void inPortugueseNoDecisionNetworkCutsAName() throws Throwable {
+		Field words = PNCompilationPane.class.getDeclaredField("resource");
+		words.setAccessible(true);
+		Object before = words.get(null);
+		words.set(null, ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), new Locale("pt", "BR")));
+		try {
+			for (String file : new String[] {"oil-wildcatter", "car_buyer"}) {
+				closeProgram();
+				ProbabilisticNetwork network = load("examples/bn/net/" + file + ".net");
+				open("new", new FlatLightLaf(), network); // the look and fonts that people have
+				seeBeliefs();
+				EdtTestSupport.runOnEdt(() -> network.getNodes().stream().filter(node -> !(node instanceof UtilityNode))
+						.forEach(node -> assertFalse(node.getName(), beliefs().getCanvas().isNameCut(node))));
+			}
+		} finally {
+			words.set(null, before);
+		}
 	}
 
 	/** Cards don't jump: places and widths are the same, whatever is decided or observed (#2993). */
