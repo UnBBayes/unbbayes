@@ -416,6 +416,40 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** What was taken back and waits for the update still counts for the decisions, as it does for every card (#2993). */
+	@Test
+	public void thePlanIsThatOfTheLastUpdate() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		for (String node : new String[] {"Oil", "Test"}) {
+			TreeVariable observed = (TreeVariable) network.getNode(node);
+			observeAndUpdate(observed, Observation.is(node.equals("Oil") ? 2 : 1));
+			EdtTestSupport.runOnEdt(() -> {
+				String test = beliefs().getMostLikelyText(network.getNode("Test")), drill = beliefs().getMostLikelyText(network.getNode("Drill"));
+				beliefs().observe(observed, null);
+				assertTrue(beliefs().getUpdates().isOutOfDate());
+				assertEquals(node, test, beliefs().getMostLikelyText(network.getNode("Test")));
+				assertEquals(node, drill, beliefs().getMostLikelyText(network.getNode("Drill")));
+				beliefs().getUpdates().update();
+			});
+			await(() -> !beliefs().getUpdates().isOutOfDate());
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("yes  22.5", beliefs().getMostLikelyText(network.getNode("Test")));
+			beliefs().getUpdates().setAtOnce(true);
+		});
+	}
+
+	private void observeAndUpdate(TreeVariable node, Observation observation) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().observe(node, observation);
+			beliefs().getUpdates().update();
+		});
+		await(() -> !beliefs().getUpdates().isOutOfDate());
+	}
+
 	/** Cards don't jump: places and widths are the same, whatever is decided or observed (#2993). */
 	@Test
 	public void decisionsAndEvidenceNeverMoveACard() throws Throwable {

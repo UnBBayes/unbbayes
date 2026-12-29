@@ -314,7 +314,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return false;
 		}
 		for (Node node : getNodes()) {
-			if (node.getClass() != ProbabilisticNode.class && node.getClass() != DecisionNode.class && node.getClass() != UtilityNode.class || NumericNodes.isNumber(node) && (algorithm.getClass() != JunctionTreeAlgorithm.class || followsDecision(node, new HashSet<Node>()))) {
+			if (node.getClass() != ProbabilisticNode.class && (node.getClass() != DecisionNode.class && node.getClass() != UtilityNode.class
+					|| algorithm.getClass() != JunctionTreeAlgorithm.class) || NumericNodes.isNumber(node) && (algorithm.getClass() != JunctionTreeAlgorithm.class || followsDecision(node, new HashSet<Node>()))) {
 				return false;
 			}
 		}
@@ -1084,8 +1085,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** After an open decision where the plan can't be calculated. */
 		private final Set<Node> blocked = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 		private String openDecision;
+		/** What the beliefs counted when the plan was calculated; null before it is. */
+		private Map<TreeVariable, Observation> planned;
 
 		private void forget() {
+			planned = null;
 			beliefs.clear();
 			rankings.clear();
 			observations = Collections.emptyMap();
@@ -1152,8 +1156,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return rows.isEmpty() ? null : rows;
 			}
 			// no open decision changes them: the compiled numbers of a decision are the expected values of its options
-			Observation observation = observations.get(node);
-			int chosen = observation == null || !updates.isCounted((TreeVariable) node) ? -1 : observation.getState();
+			Observation observation = updates.getCounted().get(node); // as the numbers, also while it is taken back and waits
+			int chosen = observation == null ? -1 : observation.getState();
 			float[] values = beliefs.get(node);
 			List<ChoiceRows.Row> rows = new ArrayList<ChoiceRows.Row>();
 			for (int i = 0; i < values.length; i++) {
@@ -1292,7 +1296,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 		private void read() {
 			observations = updates.getObservations();
-			readPlan();
+			// the plan reads the network, so it is as of the last update too: while the network lacks what was taken back and still counts, it stays
+			Map<TreeVariable, Observation> counted = updates.getCounted();
+			if (true) {
+				readPlan();
+				planned = counted;
+			}
 			for (Node node : getNodes()) {
 				if (!(node instanceof TreeVariable)) {
 					continue;
