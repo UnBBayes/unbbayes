@@ -212,6 +212,24 @@ class NetworkServiceTest {
 		assertEquals(4, service.version(id));
 	}
 
+	/** A node is removed after a query: the next one with evidence is right, and not the one for the node's first state (#4464). */
+	@Test
+	void aQueryAfterRemovingANodeIsRight() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		buildRain(service, id);
+		assertAccepted(edit(service, id, "batch", "{\"actions\":["
+				+ "{\"action\":\"add_node\",\"args\":{\"name\":\"Mud\",\"states\":[\"yes\",\"no\"]}},"
+				+ "{\"action\":\"add_edge\",\"args\":{\"from\":\"WetGrass\",\"to\":\"Mud\"}}]}"));
+		assertAccepted(edit(service, id, "set_cpt", "{\"node\":\"Mud\",\"probabilities\":[[0.7,0.3],[0.1,0.9]]}"));
+		assertAccepted(read(service, id, "query", "{\"targets\":[\"Rain\"]}"));
+		assertAccepted(edit(service, id, "remove_node", "{\"name\":\"Mud\"}"));
+		OpResult query = read(service, id, "query", "{\"targets\":[\"Rain\"],\"evidence\":{\"WetGrass\":\"yes\"}}");
+		assertAccepted(query);
+		// P(Rain = yes | WetGrass = yes) = 0.2 * 0.9 / 0.38
+		assertEquals(0.18 / 0.38, posteriors(query).getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-4);
+	}
+
 	/** The fence behind the refusals: the service's registry has no refused action, so no batch reaches one (#749). */
 	@Test
 	void theRegistryHasNoRefusedAction() {

@@ -204,7 +204,13 @@ public class ProbabilisticNetwork
 	}
 
 
-	/* (non-Javadoc)
+	/**
+	 * Removes a node, in a compiled network from the junction tree too.
+	 * <p>
+	 * Without compiling again, findings and <code>reset()</code> are exact when the node has no children: the answer is that
+	 * of the network with the node in it and no finding on it (#4464). <b>Compile again after removing a node that has
+	 * children.</b> Its children's tables change, and the tree has only an approximation then.
+	 *
 	 * @see unbbayes.prs.Network#removeNode(unbbayes.prs.Node)
 	 */
 	public void removeNode(Node nodeToRemove) {
@@ -233,7 +239,7 @@ public class ProbabilisticNetwork
 					for (Separator separator : getJunctionTree().getSeparatorsContainingAllNodes(Collections.singletonList((INode)nodeToRemove), Integer.MAX_VALUE)) {
 						if (separator.getNodes().contains(nodeToRemove)) {
 							PotentialTable sepTable = separator.getProbabilityFunction();
-							sepTable.purgeVariable(nodeToRemove, false);
+							sepTable.purgeVariableAndCopy(nodeToRemove);
 							sepTable.normalize();
 							separator.getNodes().remove(nodeToRemove);
 						}
@@ -243,7 +249,7 @@ public class ProbabilisticNetwork
 				if (getJunctionTree().getCliques() != null) {
 					for (Clique clique : getJunctionTree().getCliquesContainingAllNodes(Collections.singletonList((INode)nodeToRemove), Integer.MAX_VALUE)) {
 						PotentialTable cliqueTable = clique.getProbabilityFunction();
-						cliqueTable.purgeVariable(nodeToRemove, false);
+						cliqueTable.purgeVariableAndCopy(nodeToRemove);
 						cliqueTable.normalize();
 						clique.getAssociatedProbabilisticNodesList().remove(nodeToRemove);
 						clique.getNodesList().remove(nodeToRemove);
