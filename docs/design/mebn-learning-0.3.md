@@ -482,7 +482,8 @@ Today only the model arrives there.
 - **What isn't in it:** columns that weren't learned, rows left out in *Data*, values taken out or tried in *Ask*, and links that are missing: nobody knows where they lead. An empty cell in a column without the state *missing* stays unknown, and the first lines
   of the file say how many there are.
 - **A merged value is saved as what the model knows,** *other*. The first lines of the file say which values that was.
-- **Names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them from 1.26.0 on, so the dialog has one more line then, below the one on how to open it: *12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later.*
+- **When a name is in two tables, all rows of these tables get the table before it,** such as *House 7* and *Town 7*. The same holds for a table with a name that the MEBN editor can't use, such as *type*. One line in the dialog says so, with an example.
+- **All other names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them from 1.26.0 on, so the dialog has one more line then, below the one on how to open it: *12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later.*
   It has up to three examples. In *Review* the line above the buttons is only about the model.
 - **Many tables:** the three with the most rows are named, then *and 1,204 of 5 other tables*. The tooltip and the description for screen readers have all of them. The same holds in the window for a lot of data.
 - **If *Ask* had to leave out linked rows** in a question of this run, one more line says: *In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ.*
@@ -496,8 +497,10 @@ Today only the model arrives there.
 
 #### When there is a lot of data
 
-The MEBN editor reads the file into memory, so it has a limit. It will be **measured first** (part 0 of #4121). **The 10,000 in the pictures is only an example.** If the real limit is small, saving a part
-is the usual case, and this window comes more often. It doesn't change otherwise.
+The MEBN editor reads the file into memory, so it has a limit. **Measured for #4121: 10,000 rows in all tables together.** From 3,000 rows on, the dialog says that one question can take a minute, or several with many columns.
+
+**In 0.5.0, the whole file is saved, up to the limit.** Above it, the tick is off and says why, and what to do instead: learn from fewer rows, or ask on the next page, which works with larger tables too. The window for a part, below,
+isn't in 0.5.0 unless it is decided on #4121. A save of up to 10,000 rows takes a second or two, so the status line says *Saving the data…* and has no **Cancel**.
 
 ![A lot of data: save the first 1,100 machines with everything that belongs to them, or all rows](../assets/design/mebn-learning-0.3/light/31-save-part.png#only-light)
 ![A lot of data: save the first 1,100 machines with everything that belongs to them, or all rows](../assets/design/mebn-learning-0.3/dark/31-save-part.png#only-dark)
