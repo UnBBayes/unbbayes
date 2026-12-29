@@ -22,12 +22,12 @@ Em resumo:
    serviço à parte, `unbbayes-web-gate`, com um banco vazio que some junto com ele. Os testes que criam redes rodam nele, e não no banco
    dos visitantes. Depois, apague-o: `PROJECT=unbbayes GATE_DROP=1 deploy/cloudrun/deploy.sh`. A conta de serviço dele é criada uma
    vez e não recebe nenhum papel; veja os comandos em [The gate copy](../developer/web-hosting.md#the-gate-copy) (em inglês).
-7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh`
-   cria uma revisão com **0% do tráfego** na tag `v120` do Cloud Run, com as configurações da revisão atual (banco
+7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v130 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh`
+   cria uma revisão com **0% do tráfego** na tag `v130` do Cloud Run, com as configurações da revisão atual (banco
    incluído, sem digitar nada dele), e mostra a URL da tag. Ele também põe essa URL em
    `UNBBAYES_WEB_ALLOWED_ORIGINS`; sem isso, o WebSocket do editor recebe 403 na prévia. Rode nela o portão de
    lançamento da web; ela usa o banco de produção, então só fluxos que não criam redes. Pelo menos 60 minutos
-   depois, com o "vai", `PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
+   depois, com o "vai", `PROJECT=unbbayes PROMOTE=v130 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
    mostra a linha para voltar à revisão anterior. O build usa BuildKit (`DOCKER_BUILDKIT=1`), porque o
    `FROM --platform=$BUILDPLATFORM` do `web/Dockerfile` não funciona no builder clássico.
    **`LIVE_DATABASE=1` deixa a nova versão iniciar no banco de produção,** e as migrações dela o alteram na hora, antes de
@@ -40,7 +40,7 @@ Em resumo:
    precisar de login. A saída não contém endereço do banco, senha nem segredo.
 9. **Login** (#3557): o Rommel cria um aplicativo no Google e outro no GitHub e guarda quatro segredos no Secret Manager; o script
    só usa os nomes deles. `PREVIEW=signin` cria uma prévia para testar o login, que nunca recebe tráfego. No banco de produção, só
-   depois que a Web 1.2.0 estiver no ar. `PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete` prepara o login para todos, que
+   depois que a Web 1.2.0 estiver no ar. `PREVIEW=v130 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete` prepara o login para todos, que
    começa com o `PROMOTE` e abre junto a API REST, `/api/v1`; `GRACE_END` é a data em que as redes de antes das contas deixam de abrir pelo link, 90 dias depois (use o meio-dia em UTC: com a meia-noite, o editor mostra o dia anterior a quem está no Brasil), e
    `PRIVACY_NOTICE=/privacy` é o aviso de privacidade do próprio programa (#3830), sem o qual não haveria barra de cookies: o script para se a página não abrir. Com ele vêm os termos de uso, em `/terms` (#3863), e sem eles não dá para ligar a entrada: `SIGN_IN=on` não aceita um aviso de outro endereço. `ACCOUNT_PURGE=delete` remove, depois de 7 dias, o que resta de uma conta excluída, como diz o aviso (#3824).
    Os segredos, os endereços de retorno e os comandos estão em [Sign-in](../developer/web-hosting.md#sign-in) (em inglês).
