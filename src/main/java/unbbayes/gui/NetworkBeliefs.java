@@ -1419,10 +1419,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return Observation.is(state).equals(observations.get(node)) && updates.isCounted((TreeVariable) node);
 		}
 
-		/** A decision is made in the details: no click or key on its card observes it, whether it has rows or lists its options. */
+		/** An option is decided by a click or a key. The rows of a decision that waits for a result aren't options. */
 		@Override
 		public boolean isObservable(Node node) {
-			return !(node instanceof DecisionNode);
+			BestPlan.Entry entry = node instanceof DecisionNode ? getEntry(node) : null;
+			return entry == null || entry.getStatus() != BestPlan.Status.BEST_FOR_EACH_RESULT;
 		}
 
 		/** Like green, only when it is counted. */

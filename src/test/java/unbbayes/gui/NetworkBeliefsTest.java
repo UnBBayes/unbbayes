@@ -350,19 +350,24 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
 	}
 
-	/** A decision that waits for an earlier one lists its options, and still neither Space nor a click decides it (#2993). */
+		/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
 	@Test
-	public void aDecisionCardDecidesNothing() throws Throwable {
-		open(load("examples/bn/net/car_buyer.net"));
+	public void aClickOnAnOptionDecidesIt() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
 		seeBeliefs();
+		TreeVariable test = (TreeVariable) network.getNode("Test"), drill = (TreeVariable) network.getNode("Drill");
+		click("Drill", 0);
+		assertFalse("a row for a result takes no click", drill.hasEvidence());
+		click("Test", 0);
+		await(() -> test.hasEvidence());
 		EdtTestSupport.runOnEdt(() -> {
-			BeliefCanvas canvas = beliefs().getCanvas();
-			beliefs().choose(window.getSingleEntityNetwork().getNode("D3"));
-			press(canvas, KeyEvent.VK_DOWN, 0);
-			canvas.spaceTapped();
+			assertEquals("Decided: Seismic test? = \u201cyes\u201d", window.getStatus().getText().split(" \u00b7 ")[0]);
+			beliefs().choose(test);
+			assertEquals("What did you decide?", ((JLabel) find(beliefs().getDetails(), "knowTitle")).getText());
 		});
-		click("D3", 0);
-		assertFalse(((TreeVariable) window.getSingleEntityNetwork().getNode("D3")).hasEvidence());
+		click("Test", 0);
+		await(() -> !test.hasEvidence());
 	}
 
 	/** The words are longer in Portuguese, and no card cuts its node's name to make room for them (#2993). */

@@ -19,6 +19,7 @@ import javax.swing.undo.UndoableEdit;
 import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.Observation;
 import unbbayes.draw.NamesPreference;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -214,6 +215,9 @@ final class ViewSteps extends UndoManager {
 		}
 		if (not.size() > 2) {
 			return text("statusRuledOut", title, not.size());
+		}
+		if (node instanceof DecisionNode && !observation.isNot()) {
+			return text("statusDecided", title, node.getStateAt(observation.getState()));
 		}
 		return text(observation.isNot() ? "statusObservedNot" : "statusObserved", title, node.getStateAt(observation.getState()));
 	}
