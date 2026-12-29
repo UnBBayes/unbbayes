@@ -694,10 +694,17 @@ public class DecisionOrderTest {
 			return build(Collections.<String>emptyList());
 		}
 
-		private static int row(List<String> parents, Map<String, Integer> states) {
+		/** @return the nodes' places among all nodes; a node's state is the bit at its place */
+		private int[] places(List<String> nodes) {
+			List<String> all = new ArrayList<String>(parents.keySet());
+			return nodes.stream().mapToInt(all::indexOf).toArray();
+		}
+
+		/** @return the row of a table for the states of its parents, the first of which changes fastest */
+		private static int row(int[] places, int states) {
 			int row = 0;
-			for (int i = 0; i < parents.size(); i++) {
-				row |= states.get(parents.get(i)) << i;
+			for (int i = 0; i < places.length; i++) {
+				row |= (states >> places[i] & 1) << i;
 			}
 			return row;
 		}
@@ -724,34 +731,54 @@ public class DecisionOrderTest {
 			if (bits > 12) {
 				return null;
 			}
-			List<String> chance = chance();
+			// The states of all nodes are the bits of a number, and each combination is calculated once, before the plans. Doing it for each
+			// plan, with a map of states, took most of the time of these tests.
+			int[] chance = places(chance());
+			double[][] tablesOfChance = chance().stream().map(tables::get).toArray(double[][]::new);
+			int[][] parentsOfChance = chance().stream().map(node -> places(parents.get(node))).toArray(int[][]::new);
+			int[][] parentsOfUtilities = utilityParents.stream().map(this::places).toArray(int[][]::new);
+			int enteredNodes = 0;
+			int enteredStates = 0;
+			for (String name : entered.keySet()) {
+				int place = places(Collections.singletonList(name))[0];
+				enteredNodes |= 1 << place;
+				enteredStates |= entered.get(name) << place;
+			}
+			double[] joints = new double[1 << parents.size()];
+			double[] weighted = new double[joints.length];
+			for (int states = 0; states < joints.length; states++) {
+				if ((states & enteredNodes) != enteredStates) {
+					continue; // stays 0
+				}
+				double joint = 1;
+				for (int k = 0; k < chance.length; k++) {
+					double first = tablesOfChance[k][row(parentsOfChance[k], states)];
+					joint *= (states >> chance[k] & 1) == 0 ? first : 1 - first;
+				}
+				joints[states] = joint;
+				for (int k = 0; k < parentsOfUtilities.length; k++) {
+					weighted[states] += joint * utilities.get(k)[row(parentsOfUtilities[k], states)];
+				}
+			}
+			List<String> open = new ArrayList<String>(known.keySet());
+			int[] decided = places(open);
+			int[] decidedBit = open.stream().mapToInt(firstBit::get).toArray();
+			int[][] decidedRow = open.stream().map(decision -> places(known.get(decision))).toArray(int[][]::new);
+			int chanceNodes = Arrays.stream(chance).map(place -> 1 << place).sum();
 			Map<String, Double> best = new HashMap<String, Double>();
 			for (int plan = 0; plan < 1 << bits; plan++) {
 				double probability = 0;
 				double utility = 0;
-				for (int i = 0; i < 1 << chance.size(); i++) {
-					Map<String, Integer> states = new HashMap<String, Integer>(entered);
-					boolean fits = true;
-					for (int k = 0; k < chance.size(); k++) {
-						int state = i >> k & 1;
-						fits &= entered.getOrDefault(chance.get(k), state) == state;
-						states.put(chance.get(k), state);
+				for (int i = 0; i < 1 << chance.length; i++) {
+					int states = enteredStates & ~chanceNodes;
+					for (int k = 0; k < chance.length; k++) {
+						states |= (i >> k & 1) << chance[k];
 					}
-					if (!fits) {
-						continue;
+					for (int k = 0; k < decided.length; k++) {
+						states |= (plan >> decidedBit[k] + row(decidedRow[k], states) & 1) << decided[k];
 					}
-					for (String decision : known.keySet()) {
-						states.put(decision, plan >> firstBit.get(decision) + row(known.get(decision), states) & 1);
-					}
-					double joint = 1;
-					for (String node : chance) {
-						double first = tables.get(node)[row(parents.get(node), states)];
-						joint *= states.get(node) == 0 ? first : 1 - first;
-					}
-					probability += joint;
-					for (int k = 0; k < utilities.size(); k++) {
-						utility += joint * utilities.get(k)[row(utilityParents.get(k), states)];
-					}
+					probability += joints[states];
+					utility += weighted[states];
 				}
 				best.merge("best", utility / probability, Math::max);
 				for (String decision : order) {
