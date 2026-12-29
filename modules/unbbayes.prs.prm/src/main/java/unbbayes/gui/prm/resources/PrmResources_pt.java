@@ -37,6 +37,8 @@ public class PrmResources_pt extends ListResourceBundle {
 		{ "mandatoryTitle", "Coluna obrigatória" },
 		{ "randomFkMessage", "Chave estrangeira aleatória não é suportada na versão ALPHA." },
 		{ "alphaRestriction", "Restrição da versão ALPHA" },
+		{ "unknownParents", "Objetos com um pai desconhecido: {0}. Cada valor de um pai desconhecido foi considerado igualmente provável." },
+		{ "unknownParentsTitle", "Pais desconhecidos" },
 		{ "compileError", "Erro de compilação" },
 		{ "queriedProbability", "Probabilidade da célula consultada" },
 		{ "noQueryNode", "Não foi possível obter o nó consultado da RB gerada. Tente marcar a caixa \"Mostrar a RB gerada\"." },

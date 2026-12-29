@@ -23,8 +23,10 @@ public class ImpossibleEvidenceTest {
 	public void valuesThatCannotBeAreReported() throws Exception {
 		IPRM prm = (IPRM) new DefaultSQLPRMIO().load(new File("examples/BloodType_AUX.sql"));
 		IPRMClass person = prm.findPRMClassByName("Person");
-		// Augustine has no parents, so with the example's table a B is impossible today
-		value(person, "Augustine").setValue("B");
+		// two parents of type O have a child of type O, so George Washington can't be an A
+		value(person, "Augustine").setValue("O");
+		value(person, "Mary").setValue("O");
+		value(person, "George Washington").setValue("A");
 		try {
 			PRMToBNCompiler.newInstance().compile(null, prm, Collections.singletonList(value(person, "George Washington")));
 			fail("the values are impossible");

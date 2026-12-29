@@ -145,6 +145,14 @@ public class PRMController implements IPRMController,
 		this.prmCompiler = prmCompiler;
 	}
 
+	/**
+	 * @return in how many objects of the last compilation a parent was unknown (#535)
+	 */
+	public int getObjectsWithUnknownParents() {
+		return prmCompiler instanceof PRMToBNCompiler
+				? ((PRMToBNCompiler) prmCompiler).getObjectsWithUnknownParents() : 0;
+	}
+
 	/*
 	 * @see
 	 * unbbayes.controller.prm.IPRMController#compilePRM(unbbayes.prs.prm.IPRM,

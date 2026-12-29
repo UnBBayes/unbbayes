@@ -3,6 +3,7 @@
  */
 package unbbayes.gui.prm;
 
+import java.text.MessageFormat;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
@@ -22,6 +23,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
 
+import unbbayes.controller.prm.PRMController;
 import unbbayes.controller.IconController;
 import unbbayes.gui.MDIDesktopPane;
 import unbbayes.gui.NetworkWindow;
@@ -464,6 +466,16 @@ public class ObjectPanel extends JPanel {
 							exc.getMessage(), unbbayes.gui.prm.resources.Texts.get("compileError"),
 							JOptionPane.ERROR_MESSAGE);
 					return;
+				}
+
+				// say once what was assumed for parents that the data doesn't have (#535)
+				int unknown = upperPanel.getController() instanceof PRMController
+						? ((PRMController) upperPanel.getController()).getObjectsWithUnknownParents() : 0;
+				if (unknown > 0) {
+					JOptionPane.showMessageDialog(ObjectPanel.this,
+							MessageFormat.format(unbbayes.gui.prm.resources.Texts.get("unknownParents"), unknown),
+							unbbayes.gui.prm.resources.Texts.get("unknownParentsTitle"),
+							JOptionPane.INFORMATION_MESSAGE);
 				}
 
 				// If the BN might be showed.
