@@ -565,8 +565,6 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		setProbabilisticNetwork(new ProbabilisticNetwork("DAGGRE"));
 		// disable log
 		getProbabilisticNetwork().setCreateLog(false);
-		// disable hierarchic tree
-		getProbabilisticNetwork().setHierarchicTree(null);
 		
 		// prepare inference algorithm for the BN
 		IncrementalJunctionTreeAlgorithm junctionTreeAlgorithm = new IncrementalJunctionTreeAlgorithm(getProbabilisticNetwork());
