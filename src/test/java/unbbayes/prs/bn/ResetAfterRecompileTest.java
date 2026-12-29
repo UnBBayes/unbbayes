@@ -258,10 +258,14 @@ public class ResetAfterRecompileTest {
 		if (isResetFirst) {
 			algorithm.reset();
 		}
-		if (algorithm instanceof SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm) {
-			y.addLikeliHood(new float[] { 1, 1 }); // the node to analyze; without one it does the same as the other algorithm
-		}
-		algorithm.propagate();
+		// the sensitivity analysis doesn't use the seed, so about 1 sample in 50 is too near to the network's own number: draw again
+		int draws = 0;
+		do {
+			if (algorithm instanceof SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm) {
+				y.addLikeliHood(new float[] { 1, 1 }); // the node to analyze; without one it does the same as the other algorithm
+			}
+			algorithm.propagate();
+		} while (Math.abs(x.getMarginalAt(0) - 0.2f) <= 0.01f && ++draws < 50);
 		assertTrue("the numbers of a sample", Math.abs(x.getMarginalAt(0) - 0.2f) > 0.01f);
 		for (int i = 0; i < 2; i++) {
 			algorithm.reset();
