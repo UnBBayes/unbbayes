@@ -187,8 +187,15 @@ public class ModelToolsTest {
 		}
 	}
 
+	/** What Space does on the tool. Not with key events: the tool asks for the focus, and Java holds the second one back until it comes. */
 	private void space(GraphAction action) {
-		key(tool(action), java.awt.event.KeyEvent.VK_SPACE, ' ');
+		WordTool tool = tool(action);
+		for (boolean released : new boolean[] {false, true}) {
+			Object what = tool.getInputMap(javax.swing.JComponent.WHEN_FOCUSED)
+					.get(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_SPACE, 0, released));
+			tool.getActionMap().get(what).actionPerformed(
+					new java.awt.event.ActionEvent(tool, java.awt.event.ActionEvent.ACTION_PERFORMED, null));
+		}
 	}
 
 	/** Design review of #4460: as a double-click. */
