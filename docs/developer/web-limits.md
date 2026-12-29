@@ -206,7 +206,8 @@ a student who works on a large table adds far more than this.
 
 ### The share of homework
 
-A proposal from these numbers, for part 1 of [homework](../design/web-homework.md). None of it is in the server yet.
+Decided from these numbers (the Uber TL, [#3892](https://github.com/UnBBayes/unbbayes/issues/3892)), for part 1 of
+[homework](../design/web-homework.md). None of it is in the server yet.
 
 | What | The server's limit, public copy | Homework may take | Left for everybody else |
 |---|---|---|---|
@@ -218,3 +219,14 @@ A half and two thirds, not numbers of their own, so that the shares also fit a s
 by default). 120 editors are two classes of 45 working at the same time, with 30 to spare. With copies like
 the real models above, the 1,500 networks run out long before the 200 MB; with copies like `large`, the 200 MB run out
 first, at about 1,100 copies. So both are needed.
+
+**What a full share refuses.**
+
+- **Networks or storage:** only the start of a new copy, with *There is no room for another copy right now.* It never
+  refuses opening a copy that exists, an edit in it, or *Restore*: for those only the server's own limits count, as for
+  every network. So nobody loses work because other classes are large.
+- **Open editors:** only another homework editor, a student's or a teacher's, as the server's own limit on open editors
+  does. Edits that the server doesn't have yet stay in the open tab.
+
+So copies that exist can still grow past the 200 MB: these measurements have small edits only, and an edit of a large
+table counts with the whole table.
