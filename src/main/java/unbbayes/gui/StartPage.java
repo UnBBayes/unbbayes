@@ -383,7 +383,7 @@ class StartPage extends JPanel {
 					int side = scaled(ROW_SIDE), height = row.getPreferredSize().height;
 					int link = row.gone ? row.remove.getPreferredSize().width : 0;
 					put(row, x - side, y, width + 2 * side - link, height, place);
-					put(row.remove, x + width + side - link, y, link, height, place);
+					put(row.remove, x + width + scaled(Link.SIDE) - link, y, link, height, place); // ends where the days end
 					y += height;
 				}
 				y += scaled(28);
@@ -634,7 +634,7 @@ class StartPage extends JPanel {
 	}
 
 	/** Words in the link's colour. */
-	private static class Link extends PartButton {
+	static class Link extends PartButton {
 
 		private static final long serialVersionUID = 1L;
 
@@ -649,7 +649,7 @@ class StartPage extends JPanel {
 		/** Never bold, so it needs no room for that, which would move it away from the edge. */
 		@Override
 		public Dimension getPreferredSize() {
-			return new Dimension(getFontMetrics(getFont()).stringWidth(getText()) + 2 * scaled(SIDE),
+			return new Dimension(drawnMetrics().stringWidth(getText()) + 2 * scaled(SIDE),
 					super.getPreferredSize().height);
 		}
 
@@ -657,7 +657,7 @@ class StartPage extends JPanel {
 		void paintState(Graphics2D g, CanvasPalette palette) {
 			if (isHovered()) {
 				g.setColor(palette.accent());
-				int width = g.getFontMetrics(getFont()).stringWidth(getText());
+				int width = drawnMetrics().stringWidth(getText());
 				g.fillRect((getWidth() - width) / 2, getHeight() - scaled(4), width, Math.max(1, scaled(1)));
 			}
 		}
@@ -710,7 +710,7 @@ class StartPage extends JPanel {
 		@Override
 		String shownWord() {
 			int room = getWidth() - 2 * scaled(ROW_SIDE) - getIcon().getIconWidth() - scaled(gap()) - dayWidth();
-			return getWidth() == 0 ? getText() : cut(getFontMetrics(getFont()), getText(), room);
+			return getWidth() == 0 ? getText() : cut(drawnMetrics(), getText(), room);
 		}
 
 		@Override

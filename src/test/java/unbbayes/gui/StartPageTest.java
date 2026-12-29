@@ -294,6 +294,49 @@ public class StartPageTest {
 		assertEquals(StartPage.RECENT, rows);
 	}
 
+	/** On macOS the words were drawn wider than they were measured, so they began left of the headings. */
+	@Test
+	public void linksBeginWhereTheirColumnDoes() throws Throwable {
+		Assume.assumeFalse("needs fonts of a display", GraphicsEnvironment.isHeadless());
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		EdtTestSupport.runOnEdt(() -> {
+			try {
+				com.formdev.flatlaf.FlatLightLaf.setup();
+				PartButton link = new StartPage.Link("Your first network, in 10 minutes", javax.accessibility.AccessibleRole.HYPERLINK, () -> { });
+				link.setSize(link.getPreferredSize());
+				java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(link.getWidth(), link.getHeight(),
+						java.awt.image.BufferedImage.TYPE_INT_ARGB);
+				link.paint(image.createGraphics());
+				int first = 0;
+				while (isEmpty(image, first)) {
+					first++;
+				}
+				int last = image.getWidth() - 1;
+				while (isEmpty(image, last)) {
+					last--;
+				}
+				int side = com.formdev.flatlaf.util.UIScale.scale(StartPage.Link.SIDE);
+				assertEquals(side, first, 2);
+				assertEquals(side, image.getWidth() - 1 - last, 2);
+			} finally {
+				try {
+					javax.swing.UIManager.setLookAndFeel(before);
+				} catch (javax.swing.UnsupportedLookAndFeelException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+		});
+	}
+
+	private static boolean isEmpty(java.awt.image.BufferedImage image, int x) {
+		for (int y = 0; y < image.getHeight(); y++) {
+			if (image.getRGB(x, y) >>> 24 > 60) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	@Test
 	public void theDayIsShort() {
 		LocalDate today = LocalDate.of(2027, 1, 1);
@@ -411,7 +454,33 @@ public class StartPageTest {
 		drop(new java.awt.datatransfer.StringSelection("some text"), false);
 		assertNull(frame.getSelectedWindow());
 		File file = asia();
-		drop(new Transferable() {
+		drop(filesWith(file), true);
+		assertEquals(file, ((NetworkWindow) frame.getSelectedWindow()).getFile());
+		assertFalse(frame.getGlassPane().isVisible());
+	}
+
+	/** The window takes no other input then either. */
+	@Test
+	public void nothingOpensWhileADialogWaits() throws Throwable {
+		openFrame("new");
+		javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];
+		EdtTestSupport.runOnEdt(() -> {
+			dialog[0] = new javax.swing.JDialog(frame, "", true);
+			dialog[0].setSize(80, 60);
+			javax.swing.SwingUtilities.invokeLater(() -> dialog[0].setVisible(true)); // it blocks there, not here
+		});
+		EdtTestSupport.settle();
+		try {
+			assertTrue(dialog[0].isShowing());
+			drop(filesWith(asia()), false);
+			assertNull(frame.getSelectedWindow());
+		} finally {
+			EdtTestSupport.runOnEdt(() -> dialog[0].dispose());
+		}
+	}
+
+	private static Transferable filesWith(File file) {
+		return new Transferable() {
 			public DataFlavor[] getTransferDataFlavors() {
 				return new DataFlavor[] { DataFlavor.javaFileListFlavor };
 			}
@@ -423,9 +492,7 @@ public class StartPageTest {
 			public Object getTransferData(DataFlavor flavor) {
 				return Collections.singletonList(file);
 			}
-		}, true);
-		assertEquals(file, ((NetworkWindow) frame.getSelectedWindow()).getFile());
-		assertFalse(frame.getGlassPane().isVisible());
+		};
 	}
 
 	private void drop(Transferable what, boolean taken) throws Throwable {
