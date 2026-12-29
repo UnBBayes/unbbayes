@@ -158,6 +158,16 @@ test('the lists in Portuguese, in the dark and on a phone', async ({ browser }) 
   const top = async (tab: Locator) => (await tab.boundingBox())!.y;
   const gallery = page.getByRole('tab', { name: /^Galeria/ });
   expect(await top(gallery)).toBe(await top(first));
+  // on a small phone the tabs are below the first screen, so the card scrolls to them
+  await page.setViewportSize({ width: 375, height: 560 });
+  await page.goto('/');
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(gallery).not.toBeInViewport();
+  // click() would scroll to the card first, and nearly to the tabs
+  await page.locator('.home-cards').getByRole('button', { name: 'Ver a galeria' }).dispatchEvent('click');
+  await expect(gallery).toBeFocused();
+  await expect(gallery).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 375, height: 800 });
   await gallery.evaluate((tab) => (tab.textContent = 'Galeria (10)')); // as many as there will be
   expect(await top(gallery)).toBe(await top(first));
   await page.getByRole('banner').getByRole('button', { name: 'Entrar' }).click();
