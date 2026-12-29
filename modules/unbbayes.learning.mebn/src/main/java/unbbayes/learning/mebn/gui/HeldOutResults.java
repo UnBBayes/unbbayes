@@ -299,6 +299,8 @@ final class HeldOutResults {
 	final List<TooLarge> tooLarge = new ArrayList<TooLarge>();
 	/** Whether the user left out an arc after seeing a result. */
 	final boolean arcRemoved;
+	/** Whether the model was learned with the prior CELL1. A report from before there was the choice names none (#3399). */
+	final boolean cell1;
 	final long rowsLeftOut;
 	/** The links that weren't used, but for {@link #linksProposed}. */
 	final List<String> linksNotUsed;
@@ -337,6 +339,7 @@ final class HeldOutResults {
 			removed |= "remove".equals(a.optString("choice")) && !a.has("not_used"); // new rows can leave a choice nothing to say
 		}
 		arcRemoved = removed;
+		cell1 = LearnSettings.CELL1.equals(r.optString("prior"));
 		JSONObject check = r.optJSONObject("check");
 		rowsLeftOut = check == null ? 0 : check.optLong("rows_left_out");
 		List<String> notUsed = new ArrayList<String>(strings(check == null ? null : check.optJSONArray("links_not_used")));
