@@ -485,6 +485,19 @@ public class ModelTableDockTest {
 		});
 	}
 
+	@Test
+	public void theHeadingHasTheParentsFullNames() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			Node first = (Node) tableOf("D").getVariableAt(1);
+			assertEquals(NamesPreference.fullNameOf(first),
+					window.getTable().getTable().getColumnModel().getColumn(0).getHeaderValue());
+		});
+	}
+
 	/** Leaves the first number of the table being typed. */
 	private void type(String text) {
 		JTable table = window.getTable().getTable();

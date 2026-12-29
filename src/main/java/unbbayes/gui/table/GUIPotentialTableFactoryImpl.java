@@ -10,6 +10,8 @@ import javax.swing.JDialog;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 
+import unbbayes.draw.NamesPreference;
+import unbbayes.gui.WindowStyle;
 import unbbayes.gui.StepNames;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -142,7 +144,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			 * |--------------- 
 			 * 
 			 */
-			column[0] = firstHeaderNode.getName();
+			column[0] = headingNameOf(firstHeaderNode);
 			List<String> names = StepNames.of(firstHeaderNode);
 			for (int i = 0; i < data[0].length - 1; i++) {
 				if (nVariables > 1) {
@@ -273,10 +275,10 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			// Set the node name as a header in the first column
 			if (!firstNode) {
 				cNodeTempGroup = cNodeGroup;
-				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), parent.getName());
+				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), headingNameOf(parent));
 				cNodeGroup.add(cNodeTempGroup);
 			} else {
-				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), parent.getName());
+				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), headingNameOf(parent));
 				cNodeGroup.add(cModel.getColumn(0));
 			}
 			columnIndex = 1;
@@ -464,4 +466,9 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		isToGroupHeaders = isToGroup;
 	}
 
+
+	/** @return the parent's name in the table's heading: in the new window its full name, <i>Has bronchitis</i> and not <i>B</i> (#2987) */
+	private static String headingNameOf(Node parent) {
+		return WindowStyle.current() == WindowStyle.NEW ? NamesPreference.fullNameOf(parent) : parent.getName();
+	}
 }
