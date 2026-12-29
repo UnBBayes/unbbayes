@@ -1394,6 +1394,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return Observation.is(state).equals(observations.get(node)) && updates.isCounted((TreeVariable) node);
 		}
 
+		/** A decision is made in the details: no click or key on its card observes it, whether it has rows or lists its options. */
+		@Override
+		public boolean isObservable(Node node) {
+			return !(node instanceof DecisionNode);
+		}
+
 		/** Like green, only when it is counted. */
 		@Override
 		public boolean isRuledOut(Node node, int state) {

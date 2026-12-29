@@ -252,7 +252,7 @@ public class NetworkBeliefsTest {
 	private void click(String node, int row, int times, int modifiers) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
 			BeliefCanvas canvas = beliefs().getCanvas();
-			Rectangle box = canvas.boxOf(node(node));
+			Rectangle box = canvas.boxOf(window.getSingleEntityNetwork().getNode(node));
 			Point2D place = canvas.toView(new Point2D.Double(box.x + 30,
 					box.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT));
 			Point at = new Point((int) place.getX(), (int) place.getY());
@@ -341,6 +341,21 @@ public class NetworkBeliefsTest {
 			beliefs().observe((TreeVariable) network.getNode("Test"), Observation.is(1));
 		});
 		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
+	}
+
+	/** A decision that waits for an earlier one lists its options, and still neither Space nor a click decides it (#2993). */
+	@Test
+	public void aDecisionCardDecidesNothing() throws Throwable {
+		open(load("examples/bn/net/car_buyer.net"));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			beliefs().choose(window.getSingleEntityNetwork().getNode("D3"));
+			press(canvas, KeyEvent.VK_DOWN, 0);
+			canvas.spaceTapped();
+		});
+		click("D3", 0);
+		assertFalse(((TreeVariable) window.getSingleEntityNetwork().getNode("D3")).hasEvidence());
 	}
 
 	/** Cards don't jump: places and widths are the same, whatever is decided or observed (#2993). */
@@ -2756,7 +2771,7 @@ public class NetworkBeliefsTest {
 	private void drag(String node, int row, int right, int down) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
 			BeliefCanvas canvas = beliefs().getCanvas();
-			Rectangle box = canvas.boxOf(node(node));
+			Rectangle box = canvas.boxOf(window.getSingleEntityNetwork().getNode(node));
 			Point2D place = canvas.toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT));
 			drag(new Point((int) place.getX(), (int) place.getY()), right, down);
 		});
