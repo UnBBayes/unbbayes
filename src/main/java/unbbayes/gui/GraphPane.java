@@ -1120,17 +1120,26 @@ public class GraphPane extends UCanvas {
 		this.finder = finder;
 	}
 
-	/** Selects this node alone, as a click on it does, and brings it into view. One that isn't on the canvas is left alone. */
+	/**
+	 * Selects this node alone, as a click on it does, and brings it into view, but the keyboard stays where it is. A node that isn't
+	 * on the canvas is left alone.
+	 */
 	void showNode(Node node) {
 		UShape shape = node == null ? null : getNodeUShape(node);
 		if (shape == null) {
 			return;
 		}
 		if (shape.getState() != UShape.STATE_SELECTED || getSelectedGroup().size() > 1) {
-			setShapeStateAll(UShape.STATE_NONE, null);
-			shape.setState(UShape.STATE_SELECTED, null);
-			onShapeChanged(shape);
-			onSelectionChanged();
+			boolean before = keyboardStays;
+			keyboardStays = true;
+			try {
+				setShapeStateAll(UShape.STATE_NONE, null);
+				shape.setState(UShape.STATE_SELECTED, null);
+				onShapeChanged(shape);
+				onSelectionChanged();
+			} finally {
+				keyboardStays = before;
+			}
 		}
 		SwingUtilities.invokeLater(() -> bringIntoView(node)); // the node's table has its height then, and the canvas what is left
 	}
@@ -1422,7 +1431,8 @@ public class GraphPane extends UCanvas {
 		}
 		Component keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 		// a shape that has the keyboard, as a name being typed, is about to be removed: the canvas takes it then, as before
-		redrawing = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
+		boolean before = keyboardStays;
+		keyboardStays = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
 		try {
 			update();
 			for (Node node : selected) {
@@ -1432,21 +1442,22 @@ public class GraphPane extends UCanvas {
 				}
 			}
 		} finally {
-			redrawing = false;
+			keyboardStays = before;
 		}
 	}
 
-	/** True while {@link #updateKeepingSelection()} draws the shapes again. */
-	private boolean redrawing;
+	/** True while shapes are selected without a click on them, so that the canvas doesn't take the keyboard. */
+	private boolean keyboardStays;
 
 	/**
 	 * Every shape asks the canvas to take the keyboard when it is selected. That is right after a click, but not when the canvas
 	 * only draws itself again, because it was scrolled or the panel above it got another height: the keyboard then went away from
-	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130).
+	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130). Nor when a node
+	 * is chosen in the list: the next arrow key is for the list (#2985).
 	 */
 	@Override
 	public void requestFocus() {
-		if (!redrawing) {
+		if (!keyboardStays) {
 			super.requestFocus();
 		}
 	}

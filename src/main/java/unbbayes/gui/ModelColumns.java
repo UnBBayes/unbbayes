@@ -52,6 +52,7 @@ final class ModelColumns extends EditorColumns {
 		nodes.setWhenDone(() -> {
 			if (isListFolded()) { // it lies over the canvas, where it may cover the node
 				setListOpen(false);
+				canvas.requestFocusInWindow(); // the keyboard was in the list
 			}
 		});
 		canvas.setSelectionListener(this::lookLater);
