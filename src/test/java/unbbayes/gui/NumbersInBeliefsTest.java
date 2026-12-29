@@ -477,7 +477,7 @@ public class NumbersInBeliefsTest {
 		});
 		await(() -> window.isCompiled() && !window.isCompiling() && !beliefs().getUpdates().isRunning());
 		assertEquals(messages.toString(), 1, messages.size());
-		assertTrue(messages.get(0), messages.get(0).contains("distribution"));
+		assertTrue(messages.get(0), messages.get(0).contains("Load"));
 		assertTrue(beliefs().isOpen());
 		assertEquals(88, observed("Temperature").getLow(), 0);
 		assertTrue(beliefs().getUpdates().isCounted(node("Temperature")));
