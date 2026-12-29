@@ -412,11 +412,8 @@ final class NumberEdits {
 
 	/** @return an observation as "Reading(S1) = 28.4 °C" */
 	private String say(RandomVariableFinding observation) {
-		String about = Evidence.about(observation), value = Evidence.isUncertain(observation) ? words.get("uncertain") : observation.getState().toString();
-		if (observation.getState() instanceof unbbayes.prs.mebn.entity.NumberEntity && observation.getNode().getNumber() != null) {
-			value = withUnit(((unbbayes.prs.mebn.entity.NumberEntity) observation.getState()).getValue(), observation.getNode().getNumber().getType(), words);
-		}
-		return observation.getNode().getName() + (about.isEmpty() ? "" : "(" + about + ")") + " = " + value;
+		String about = Evidence.about(observation);
+		return observation.getNode().getName() + (about.isEmpty() ? "" : "(" + about + ")") + " = " + Evidence.valueOf(observation, words);
 	}
 
 	private void addUses(List<String> lines, ResidentNode node, String tables) {

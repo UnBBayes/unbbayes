@@ -63,6 +63,11 @@ final class NodeStep extends AbstractUndoableEdit {
 		return said;
 	}
 
+	/** @return whether the step added or removed observations, and nothing else */
+	boolean isAboutObservations() {
+		return before.isSameButObservations(after);
+	}
+
 	@Override
 	public String getPresentationName() {
 		return name;

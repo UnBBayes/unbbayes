@@ -453,6 +453,7 @@ distribution, and an observation that was added or removed.
 - **One step brings everything back:** the values, the table with text that wasn't applied yet, and the observations that went away with the change.
 - **This is new work.** Today the new editor can undo only the places of nodes and the text of a table. Its other changes to the model empty the list of steps. The changes of a number need a step that keeps the node and its
   observations as they were.
+- **Undo of an observation stays in the *Evidence* tab,** and goes to the node there, because the canvas doesn't show observations.
 - **A change that can't be undone still ends the list,** as today: loading or clearing evidence, or deleting an MFrag. The question before a number changes says *Undo brings everything back.* only because it is true at that moment.
 - A change of a node with states can use the same step. That isn't needed for #4151. Where the step is used, *This can't be undone.* goes from the question.
 
@@ -1052,6 +1053,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | A step always ends at · for {0} · {0} stays while the table of {1} compares with it. | Um passo sempre termina em · para {0} · {0} fica enquanto a tabela de {1} comparar com ele. |
 | The other steps are chosen when you ask a question, where the values are likely. A number that was observed needs no steps. | Os outros passos são escolhidos quando você pergunta, onde os valores são prováveis. Um número observado não precisa de passos. |
 | From {0} to {1}. (below the field *Value*) | De {0} a {1}. (abaixo do campo *Valor*) |
+| {0}: doesn't fit {1} · whole numbers, {0} (*Visits(R1) = 2.5: doesn't fit whole numbers, 0 or more*) | {0}: não cabe em {1} · números inteiros, {0} |
 | For a reading that can be wrong, make a node for it, as {0} is for {1}. | Para uma leitura que pode estar errada, crie um nó para ela, como {0} é para {1}. |
 | observed · Add an observation… | observado · Adicionar observação… |
 | Most of the answer is in one step, {0}. With more steps it gets closer. · Use {0} steps | A maior parte da resposta está em um só passo, de {0}. Com mais passos, ela fica mais próxima. · Usar {0} passos |

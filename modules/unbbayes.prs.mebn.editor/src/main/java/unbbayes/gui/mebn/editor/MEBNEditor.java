@@ -1611,7 +1611,10 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public boolean restored(NodeStep step, boolean undone, boolean tableChanged, String typed) {
 			ResidentNode node = step.getNode();
-			if (node.getMFrag() != controller.getCurrentMFrag()) {
+			if (step.isAboutObservations() && tabPanel instanceof EvidencePanel) {
+				evidenceTree.select(node); // the canvas doesn't show observations; this tab does
+				showTabPanel(node);
+			} else if (node.getMFrag() != controller.getCurrentMFrag()) {
 				canvas.quietly(() -> open(node)); // else nobody would see what changed
 			}
 			boolean open = tableChanged && (typed == null ? dock.getTable() != null && dock.getTable().getNode() == node : dock.open(node));

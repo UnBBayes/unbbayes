@@ -38,6 +38,7 @@ import javax.swing.table.TableColumn;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.FindingsLoad.Choice;
@@ -133,6 +134,14 @@ final class LoadDialog extends JDialog {
 		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
 	}
 
+	/** @return the text of a type, such as "Real[-50..150] \u00b0C", as "-50 to 150 \u00b0C" */
+	private static String range(Words words, String type) {
+		String[] parts = type.split(" ", 2);
+		NumericType read = NumericType.parse(parts[0]).withUnit(parts.length > 1 ? parts[1] : null);
+		String range = NumberEdits.rangeOf(read, words);
+		return read.isWhole() ? words.get("wholeRange", range) : range;
+	}
+
 	/** @return a problem in the editor's words */
 	private static String text(Words words, Problem problem) {
 		List<Object> parts = new ArrayList<Object>();
@@ -144,7 +153,7 @@ final class LoadDialog extends JDialog {
 		case NOT_A_NUMBER:
 			return words.get("notANumber", parts.toArray());
 		case NOT_IN_TYPE:
-			return words.get("notInType", parts.toArray());
+			return words.get("notInType", problem.getObservation(), range(words, problem.getDetails().get(0)));
 		case WRONG_TYPE:
 			return words.get("wrongType", parts.toArray());
 		case NO_NODE:
