@@ -36,6 +36,7 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 |---|---|
 | 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
 | 4042 | **Browse the gallery** on the start page is always there and opens the *Gallery* tab, which is now the second one and says how many models it has. Below the models, a line leads to nine more. **From a URL…** has a place of its own below the cards. |
+| 3658 | On a phone, or in any window narrower than 600 pixels, the evidence panel starts closed, so you see the network first. Opening or closing it there isn't remembered: your choice on a wide screen stays. |
 
 ## 1.2.0 (2026-12-25)
 

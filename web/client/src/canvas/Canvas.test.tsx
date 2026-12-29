@@ -1485,6 +1485,65 @@ describe('Canvas', () => {
     afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
 
+    describe('on a phone (#3658)', () => {
+      let width = 375;
+      /** Answers the two queries about the window's width for a window of this many pixels. */
+      const windowOf = (px: number) => {
+        width = px;
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          get matches() {
+            const [, side, limit] = /\((min|max)-width: (\d+)px\)/.exec(query) ?? [];
+            return side === 'min' ? width >= Number(limit) : side === 'max' && width <= Number(limit);
+          },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      };
+      const shown = () => screen.queryByRole('complementary', { name: 'Evidence and nodes' }) !== null;
+      const remembered = () => localStorage.getItem('unbbayes.leftPanel');
+      const load = () => {
+        render(<Canvas store={store} messages={messagesFor('en')} />);
+        join();
+      };
+      afterEach(() => vi.unstubAllGlobals());
+
+      it.each([
+        [375, null, false], [375, 'open', false], [375, 'closed', false], [599, 'open', false],
+        [600, null, true], [600, 'open', true], [600, 'closed', false], [1280, null, true],
+      ])('at %d px with %s remembered, the panel is there at the start: %s', (px, kept, there) => {
+        windowOf(px);
+        if (kept) {
+          localStorage.setItem('unbbayes.leftPanel', kept);
+        }
+        load();
+        expect(shown()).toBe(there);
+        expect(remembered()).toBe(kept);
+      });
+
+      it.each(['open', 'closed'])('opens and closes there without changing the choice of a wide window (%s)', (kept) => {
+        localStorage.setItem('unbbayes.leftPanel', kept);
+        windowOf(375);
+        load();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Show the evidence panel' })[0]);
+        expect(shown()).toBe(true);
+        expect(remembered()).toBe(kept);
+        fireEvent.click(panel().getByRole('button', { name: 'Hide the evidence panel' }));
+        expect(shown()).toBe(false);
+        expect(remembered()).toBe(kept);
+        fireEvent.keyDown(document.body, { key: 'l', ctrlKey: true });
+        expect(shown()).toBe(true);
+        expect(remembered()).toBe(kept);
+      });
+
+      it('counts the width at the moment of the click: a window made wide remembers again', () => {
+        windowOf(375);
+        load();
+        width = 1280;
+        fireEvent.click(screen.getAllByRole('button', { name: 'Show the evidence panel' })[0]);
+        expect(remembered()).toBe('open');
+      });
+    });
+
     it('lists every node with its beliefs; click observes, Alt-click rules out, Clear all clears', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       join();
