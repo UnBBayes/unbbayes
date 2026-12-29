@@ -235,6 +235,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		});
 	}
 
+	/** @return how often something was said in the status line, to tell whether a step said something */
+	int getSaidTimes() {
+		return saidTimes;
+	}
+
 	BeliefCanvas getCanvas() {
 		return canvas;
 	}
@@ -954,7 +959,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	/** Later, because the algorithm also writes to the status line when it ends, on this thread but later (#2988). */
-	private void say(String text) {
+	void say(String text) {
 		say(text, null);
 	}
 

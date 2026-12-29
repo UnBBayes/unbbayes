@@ -133,6 +133,8 @@ final class KnownPanel extends JPanel {
 	private final JLabel asks;
 	private final JPanel question = new JPanel();
 	private final Text refusal = new Text("knownRefusal", false);
+	/** The last reason that {@link #refusal} got from {@link #say}. */
+	private transient String refusalShown;
 	private final JButton swap = DistributionPanel.link("knownSwap", "knownSwap");
 	/** the nearest range that needs no other steps */
 	private final JButton wider = DistributionPanel.link("knownWider", "knownSwap");
@@ -303,7 +305,8 @@ final class KnownPanel extends JPanel {
 			String still = controller.whyNever(node, refusedFinding);
 			refusedFinding = null;
 			tried = null;
-			refusal.say(still == null ? "" : "! " + withUnits(still));
+			refusalShown = still == null ? null : withUnits(still);
+			refusal.say(still == null ? "" : "! " + refusalShown);
 			refusal.setVisible(still != null);
 			wider.setVisible(false);
 		} else if (isAboutSteps && refusedFor != getAnswer().getRenewals()) {
@@ -654,6 +657,11 @@ final class KnownPanel extends JPanel {
 		}
 	}
 
+	/** @return why what the fields have isn't used, as it shows beside them; null if nothing is wrong with it */
+	String getRefusalShown() {
+		return refusal.isVisible() ? refusalShown : null;
+	}
+
 	/** What is typed now isn't used, also when its field loses the focus because the panel goes away. */
 	void forgetTyped() {
 		tried = present();
@@ -775,7 +783,8 @@ final class KnownPanel extends JPanel {
 		}
 		refusal.setVisible(refused != null);
 		refusal.setForeground(CanvasPalette.current().warning());
-		refusal.say(refused == null ? "" : "! " + withUnits(refused));
+		refusalShown = refused == null ? null : withUnits(refused);
+		refusal.say(refused == null ? "" : "! " + refusalShown);
 		swap.setVisible(false);
 		wider.setVisible(false);
 		resized.run();

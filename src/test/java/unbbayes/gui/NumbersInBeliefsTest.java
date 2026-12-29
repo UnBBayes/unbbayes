@@ -311,6 +311,24 @@ public class NumbersInBeliefsTest {
 		assertFalse(shows("knownRefusal"));
 	}
 
+	/** The panel goes when another node is chosen, and the reason beside the field with it. */
+	@Test
+	public void aTextThatIsNotUsedIsSaidWhenAnotherNodeIsChosen() throws Throwable {
+		open(new FlatLightLaf());
+		for (String typed : new String[] { "1000", "abc" }) {
+			choose("Temperature");
+			EdtTestSupport.runOnEdt(() -> {
+				window.setStatus("");
+				field("knownIs").setText(typed);
+			});
+			choose("Faulty");
+			await(() -> !beliefs().getUpdates().isRunning());
+			assertNull(observed("Temperature"));
+			String status = window.getStatus().getText();
+			assertTrue(typed + ": " + status, status.startsWith("Temperature: "));
+		}
+	}
+
 	/** The refusal of an update that takes longer than 0.2 seconds comes after the panel has the old value again. */
 	@Test
 	public void aLateRefusalPutsTheTypedRangeBack() throws Throwable {
