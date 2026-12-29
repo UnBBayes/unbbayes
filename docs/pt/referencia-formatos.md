@@ -176,8 +176,8 @@ As linhas de um nó podem estar em qualquer ordem. Um nó feito a partir de um m
   medido (`value = 5`, ou um número com ponto decimal em `evidence`) vai para a sua faixa, ou para o estado que tem esse valor. No
   limite entre duas faixas, ele vai para a de cima. Se um nó tem `evidence` e `value`, conta a `evidence`.
   Qualquer outra evidência fica de fora, e uma mensagem diz qual é. Um programa em Java a insere com
-  [`FileEvidence`](../../src/main/java/unbbayes/io/FileEvidence.java); a versão web, os outros plug-ins e o modo texto não a
-  inserem.
+  [`FileEvidence`](../../src/main/java/unbbayes/io/FileEvidence.java). A versão web a insere quando o
+  arquivo é aberto; os outros plug-ins e o modo texto não a inserem.
 - **Ao salvar, os nomes têm de ser identificadores do Netica**: letras, dígitos e `_`. Os outros caracteres são
   trocados, e `Chest-clinic` vira `Chest_clinic`.
 - **Os nós contínuos não podem ser salvos.**
