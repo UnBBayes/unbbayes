@@ -44,6 +44,10 @@ import unbbayes.gui.util.Shortcuts;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.UtilityNode;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.BestPlan;
+import unbbayes.draw.ChoiceRows;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -285,8 +289,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	// ---- which networks have cards
 
 	/**
-	 * @return whether the cards can show the compiled network: its nodes are chances, and the algorithm calculated this
-	 *         whole network. Numbers need the junction tree of the core (#4031). Decisions have a part of the design that comes later, and so has uncertain evidence as new
+	 * @return whether the cards can show the compiled network: its nodes are chances, decisions and utilities, and the algorithm calculated this
+	 *         whole network. Numbers need the junction tree of the core (#4031). A part of the design that comes later has uncertain evidence as new
 	 *         probabilities, unless an update changes the network: then it only waits here. A section of an MSBN is calculated together with the others, and a plug-in with a panel of its own keeps it,
 	 *         as the strengths of arcs keep the view that draws them.
 	 */
@@ -304,7 +308,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return false;
 		}
 		for (Node node : getNodes()) {
-			if (node.getClass() != ProbabilisticNode.class || NumericNodes.isNumber(node) && algorithm.getClass() != JunctionTreeAlgorithm.class) {
+			if (node.getClass() != ProbabilisticNode.class && node.getClass() != DecisionNode.class && node.getClass() != UtilityNode.class || NumericNodes.isNumber(node) && algorithm.getClass() != JunctionTreeAlgorithm.class) {
 				return false;
 			}
 		}
@@ -681,6 +685,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** @return the menu of a right-click on a state, or on a node's name. @param state -1 for the name */
 	JPopupMenu menu(Node node, int state) {
 		JPopupMenu menu = new JPopupMenu();
+		if (!(node instanceof TreeVariable)) {
+			return menu; // a utility: there is nothing to say about it
+		}
+		boolean decision = node instanceof DecisionNode;
 		TreeVariable variable = (TreeVariable) node;
 		if (state >= 0) {
 			Observation is = Observation.is(state), now = updates.getObservations().get(variable);
@@ -689,12 +697,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			observe.setName(key);
 			observe.addActionListener(e -> toggle(node, is));
 			menu.add(observe);
+		}
+		if (state >= 0 && !decision) {
+			Observation now = updates.getObservations().get(variable);
 			JMenuItem not = new JCheckBoxMenuItem(words.getString("stateNot"), now != null && now.getExcluded().contains(state));
 			not.setName("stateNot");
 			not.addActionListener(e -> toggleNot(node, state));
 			menu.add(not);
 		}
-		if (!shown.isNumber(node)) {
+		if (!shown.isNumber(node) && !decision) {
 			ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
 		} else if (updates.getObservations().containsKey(variable)) {
 			JMenuItem back = new JMenuItem(MessageFormat.format(words.getString("stateTakeBack"),
@@ -771,6 +782,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	String getMostLikelyText(Node node) {
 		if (shown.isNumber(node)) {
 			return NumberTexts.beside(shown.getNumber(node), shown.getObservedNumber(node), ((ProbabilisticNode) node).getNumericPart().getType());
+		}
+		if (node instanceof DecisionNode) {
+			return shown.getDecisionText(node);
 		}
 		int state = shown.getMostLikely(node);
 		return state < 0 ? "" : node.getStateAt(state) + "  " + (shown.isApproximate(node) ? NumberTexts.CLOSE + " " : "") + getPercentText().format(shown.getBelief(node, state));
@@ -857,6 +871,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		hideNotice();
 		shown.read();
+		if (shown.hasDecisions()) {
+			canvas.setPercentText(getPercentText()); // the rows of a decision's card, and with them its width, follow the plan
+		}
 		canvas.beliefsChanged();
 		refresh();
 		own = true;
@@ -1055,16 +1072,147 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** The order of the states while nothing was observed about the node, so that a second click finds the state of the first one. */
 		private final Map<Node, List<Integer>> rankings = new IdentityHashMap<Node, List<Integer>>();
 		private Map<TreeVariable, Observation> observations = Collections.emptyMap();
+		/** Null without decisions. */
+		private BestPlan plan;
+		/** After an open decision where the plan can't be calculated. */
+		private final Set<Node> blocked = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		private String openDecision;
 
 		private void forget() {
 			beliefs.clear();
 			rankings.clear();
 			observations = Collections.emptyMap();
+			plan = null;
+			blocked.clear();
+			openDecision = null;
+		}
+
+		private boolean hasDecisions() {
+			return getNodes().stream().anyMatch(node -> node instanceof DecisionNode);
+		}
+
+		/**
+		 * The plan of what follows from the best choice (#627). Where it can't be calculated, what comes after an open decision
+		 * has no numbers: a number that ignores an open decision is never shown.
+		 */
+		private void readPlan() {
+			plan = null;
+			blocked.clear();
+			openDecision = null;
+			if (!hasDecisions()) {
+				return;
+			}
+			try {
+				plan = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
+				openDecision = plan.getFirstOpenDecision();
+			} catch (IllegalStateException e) {
+				for (Node node : getNodes()) {
+					if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence()) {
+						openDecision = openDecision == null ? node.getName() : openDecision;
+						block(node);
+					}
+				}
+			}
+		}
+
+		private void block(Node node) {
+			if (blocked.add(node)) {
+				node.getChildNodes().forEach(child -> block((Node) child));
+			}
+		}
+
+		private BestPlan.Entry getEntry(Node node) {
+			return plan == null ? null : plan.getEntry(node);
+		}
+
+		@Override
+		public boolean hasNumbers(Node node) {
+			BestPlan.Entry entry = getEntry(node);
+			return node instanceof ProbabilisticNode && !blocked.contains(node)
+					&& (entry == null || entry.getStatus() == BestPlan.Status.PROBABILITIES);
+		}
+
+		@Override
+		public List<ChoiceRows.Row> getChoices(Node node) {
+			if (!(node instanceof DecisionNode) || blocked.contains(node) || !beliefs.containsKey(node)) {
+				return null;
+			}
+			BestPlan.Entry entry = getEntry(node);
+			if (entry != null) {
+				List<ChoiceRows.Row> rows = ChoiceRows.of(entry, new ChoiceRows.Words(words.getString("beliefCardBestChoice"),
+						words.getString("beliefCardEquallyGood"), words.getString("beliefCardOnlyChoice"),
+						words.getString("beliefCardImpossible"), words.getString("beliefCardMore")));
+				return rows.isEmpty() ? null : rows;
+			}
+			// no open decision changes them: the compiled numbers of a decision are the expected values of its options
+			Observation observation = observations.get(node);
+			int chosen = observation == null || !updates.isCounted((TreeVariable) node) ? -1 : observation.getState();
+			float[] values = beliefs.get(node);
+			List<ChoiceRows.Row> rows = new ArrayList<ChoiceRows.Row>();
+			for (int i = 0; i < values.length; i++) {
+				rows.add(new ChoiceRows.Row(node.getStateAt(i), null, chosen < 0 || chosen == i ? values[i] : Double.NaN, chosen == i));
+			}
+			return rows;
+		}
+
+		@Override
+		public String getTitleNote(Node node) {
+			return getTitleNote(node, "beliefCardDecideFirst");
+		}
+
+		@Override
+		public String getShortTitleNote(Node node) {
+			return getTitleNote(node, "beliefCardDecideShort");
+		}
+
+		private String getTitleNote(Node node, String decideFirst) {
+			if (node instanceof UtilityNode) {
+				return null;
+			}
+			if (blocked.contains(node)) {
+				return decide(decideFirst, openDecision);
+			}
+			BestPlan.Entry entry = getEntry(node);
+			if (entry == null) {
+				return node instanceof DecisionNode ? words.getString("beliefCardExpectedValue") : null;
+			}
+			switch (entry.getStatus()) {
+			case EXPECTED_UTILITIES:
+				return words.getString("beliefCardExpectedValue");
+			case BEST_FOR_EACH_RESULT:
+				return words.getString("beliefCardForEachResult");
+			case PROBABILITIES:
+				return words.getString("beliefCardAfterBest");
+			case TOO_MANY_RESULTS:
+				return words.getString("beliefCardDependsOnKnown");
+			default:
+				return decide(decideFirst, entry.getDecision() == null ? openDecision : entry.getDecision());
+			}
+		}
+
+		private String decide(String pattern, String decision) {
+			String name = getNodes().stream().filter(node -> node.getName().equals(decision)).map(this::getName).findFirst().orElse(decision);
+			return MessageFormat.format(words.getString(pattern), name);
+		}
+
+		/** @return the best or the decided option with its expected value, for the list; empty where there is none */
+		private String getDecisionText(Node node) {
+			List<ChoiceRows.Row> choices = getChoices(node);
+			BestPlan.Entry entry = getEntry(node);
+			if (choices == null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
+				return "";
+			}
+			return choices.stream().filter(ChoiceRows.Row::isBest).findFirst()
+					.map(row -> row.getLabel() + "  " + String.format("%.1f", row.getValue())).orElse("");
 		}
 
 		private void read() {
 			observations = updates.getObservations();
+			readPlan();
 			for (Node node : getNodes()) {
+				if (!(node instanceof TreeVariable)) {
+					continue;
+				}
 				TreeVariable variable = (TreeVariable) node;
 				beliefs.put(node, updates.getBeliefs(variable));
 				if (!observations.containsKey(variable) && updates.isCounted(variable)) {
@@ -1094,7 +1242,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 		@Override
 		public List<Integer> getStates(Node node) {
-			return isNumber(node) ? Collections.<Integer>emptyList() : getStates(node.getStatesSize());
+			return isNumber(node) || node instanceof UtilityNode ? Collections.<Integer>emptyList() : getStates(node.getStatesSize());
 		}
 
 		@Override
@@ -1146,13 +1294,22 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		@Override
 		public double getBelief(Node node, int state) {
 			float[] all = beliefs.get(node);
-			return all == null ? Double.NaN : all[state];
+			if (all == null || !hasNumbers(node)) {
+				return Double.NaN;
+			}
+			BestPlan.Entry entry = getEntry(node);
+			return entry == null ? all[state] : entry.getValues()[state];
+		}
+
+		@Override
+		public int getMostLikely(Node node) {
+			return hasNumbers(node) ? NodeBeliefs.super.getMostLikely(node) : -1;
 		}
 
 		/** Only when there is evidence that changed something. */
 		@Override
 		public double getBeliefBefore(Node node, int state) {
-			float[] before = updates.getCounted().isEmpty() || !updates.isBeforeEvidenceKnown() ? null : updates.getBeliefsBeforeEvidence((TreeVariable) node);
+			float[] before = !hasNumbers(node) || getEntry(node) != null || updates.getCounted().isEmpty() || !updates.isBeforeEvidenceKnown() ? null : updates.getBeliefsBeforeEvidence((TreeVariable) node);
 			return before == null ? Double.NaN : before[state];
 		}
 

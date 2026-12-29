@@ -17,6 +17,8 @@ import unbbayes.prs.id.BestPlan;
 /** The rows of the decisions of oil-wildcatter are those of the design page (#2993). */
 public class ChoiceRowsTest {
 
+	private static final ChoiceRows.Words WORDS = new ChoiceRows.Words("best choice", "equally good", "only choice left", "impossible", "{0} more");
+
 	@Test
 	public void theRowsAreThoseOfTheDesignPage() throws Exception {
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/oil-wildcatter.net"));
@@ -28,7 +30,7 @@ public class ChoiceRowsTest {
 
 	private static List<String> rows(BestPlan plan, ProbabilisticNetwork net, String node) {
 		List<String> all = new ArrayList<String>();
-		for (ChoiceRows.Row row : ChoiceRows.of(plan.getEntry(net.getNode(node)), "best choice")) {
+		for (ChoiceRows.Row row : ChoiceRows.of(plan.getEntry(net.getNode(node)), WORDS)) {
 			all.add(row.getLabel() + "|" + row.getChoice() + "|" + String.format(Locale.ROOT, "%.1f", row.getValue()));
 		}
 		return all;

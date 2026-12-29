@@ -20,8 +20,10 @@
  */
 package unbbayes.draw;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import unbbayes.prs.bn.TreeVariable;
@@ -41,7 +43,7 @@ public final class ChoiceRows {
 		private final double value;
 		private final boolean best;
 
-		private Row(String label, String choice, double value, boolean best) {
+		public Row(String label, String choice, double value, boolean best) {
 			this.label = label;
 			this.choice = choice;
 			this.value = value;
@@ -53,7 +55,7 @@ public final class ChoiceRows {
 			return label;
 		}
 
-		/** @return the best choice for a result, or the words <i>best choice</i> at the best option; null for any other option */
+		/** @return the best choice for a result, or what there is to say of an option, such as <i>best choice</i>; null for nothing */
 		public String getChoice() {
 			return choice;
 		}
@@ -72,28 +74,59 @@ public final class ChoiceRows {
 	private ChoiceRows() {
 	}
 
+	/** A decision with more results than these shows the most likely ones and one row for the others. */
+	static final int MOST_RESULTS = 5;
+
+	/** The words that rows can have. */
+	public static final class Words {
+		private final String best, equallyGood, onlyChoice, impossible, more;
+
+		/** @param more a pattern such as <i>{0} more</i> */
+		public Words(String best, String equallyGood, String onlyChoice, String impossible, String more) {
+			this.best = best;
+			this.equallyGood = equallyGood;
+			this.onlyChoice = onlyChoice;
+			this.impossible = impossible;
+			this.more = more;
+		}
+	}
+
 	/**
 	 * @param entry what the plan says about a decision
-	 * @param bestChoice the words <i>best choice</i> in the user's language
-	 * @return the rows; empty if the entry has no numbers. Where options are equally good, each has the words
+	 * @return the rows; empty if the entry has no numbers. A row whose value is NaN has no number to show
 	 */
-	public static List<Row> of(BestPlan.Entry entry, String bestChoice) {
+	public static List<Row> of(BestPlan.Entry entry, Words words) {
 		List<Row> rows = new ArrayList<Row>();
 		if (entry.getStatus() == BestPlan.Status.EXPECTED_UTILITIES) {
 			double[] values = entry.getValues();
 			TreeVariable decision = (TreeVariable) entry.getNode();
+			int possible = 0;
+			for (double value : values) {
+				possible += Double.isNaN(value) ? 0 : 1;
+			}
 			for (int i = 0; i < values.length; i++) {
 				String option = decision.getStateAt(i);
 				boolean best = entry.getBest().contains(option);
-				rows.add(new Row(option, best ? bestChoice : null, values[i], best));
+				String choice = Double.isNaN(values[i]) ? words.impossible : !best ? null
+						: possible == 1 ? words.onlyChoice : entry.getBest().size() > 1 ? words.equallyGood : words.best;
+				rows.add(new Row(option, choice, values[i], best));
 			}
 		} else if (entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
-			for (BestPlan.Result result : entry.getResults()) {
+			List<BestPlan.Result> results = new ArrayList<BestPlan.Result>(entry.getResults());
+			int others = results.size() - MOST_RESULTS;
+			if (others > 0) {
+				results.sort(Comparator.comparingDouble((BestPlan.Result result) -> -result.getProbability()));
+				results = results.subList(0, MOST_RESULTS);
+			}
+			for (BestPlan.Result result : results) {
 				double value = Double.NEGATIVE_INFINITY;
 				for (double each : result.getExpectedUtilities()) {
 					value = Math.max(value, each);
 				}
 				rows.add(new Row(String.join(", ", result.getGiven().values()), String.join(", ", result.getBest()), value, false));
+			}
+			if (others > 0) {
+				rows.add(new Row(MessageFormat.format(words.more, others), null, Double.NaN, false));
 			}
 		}
 		return Collections.unmodifiableList(rows);

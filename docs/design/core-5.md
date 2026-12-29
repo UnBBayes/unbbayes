@@ -538,7 +538,7 @@ follows from that decision's best choice, and says so in its title line. The cal
 
 | Node | Title line | What it shows | How UnBBayes gets it |
 |---|---|---|---|
-| *Seismic structure* | *if you test* | 24%, 35%, 41% | The network with *Seismic test?* = yes |
+| *Seismic structure* | *after the best choice* | 24%, 35%, 41% | The network with *Seismic test?* = yes |
 | *Drill?* | *best choice for each result* | closed: yes, 77.5. open: yes, 22.9. diffuse: no, −10.0 | The same, with each result observed in turn |
 
 - The numbers are what UnBBayes 4.50.0 gives in those situations. They include the 10 the test costs.
@@ -553,9 +553,9 @@ follows from that decision's best choice, and says so in its title line. The cal
 
 | In the row | Meaning | The sentence |
 |---|---|---|
-| *impossible* | The evidence rules this option out | *Drill? = yes is impossible with this evidence, so it has no expected utility.* |
+| *impossible* | The evidence rules this option out | *Drill? = yes is impossible with this evidence, so it has no expected value.* |
 | **–** | Another option was decided | *Not chosen: you decided Drill? = no.* |
-| **?** | It can't be calculated yet: there is evidence below another open decision ([#3528](https://github.com/UnBBayes/unbbayes/issues/3528)) | *No expected utilities for D1 yet. Decide D2, add evidence on Order, or remove the evidence on Review.* |
+| **?** | It can't be calculated yet: there is evidence below another open decision ([#3528](https://github.com/UnBBayes/unbbayes/issues/3528)) | *No expected values for D1 yet. Decide D2, add evidence on Order, or remove the evidence on Review.* |
 
 - ***only choice left*** stands in the place of *best choice* when the evidence rules out every other option.
 - **No option is marked as the best** when the evidence depends on this decision. The numbers stay, and the panel says: *No best option for D2: the evidence on Review depends on this decision. The numbers answer a what-if. They don't say which option to choose.*
@@ -947,6 +947,9 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Show as a shape · Show with bars | Mostrar como forma · Mostrar com barras |
 | Size to the name · Colour… · Align · Distribute | Ajustar ao nome · Cor… · Alinhar · Distribuir |
 | best choice · only choice left · expected value | melhor escolha · única opção possível · valor esperado |
+| equally good · impossible | igualmente boa · impossível |
+| after the best choice · best choice for each result | após a melhor escolha · melhor escolha para cada resultado |
+| Decide {decision} first · decide first | Decida {decision} antes · decida antes |
 | impossible · uncertain (evidence) | impossível · incerta |
 | if you test · best choice for each result | se testar · melhor escolha por resultado |
 | Decide Seismic test? first | Decida Teste sísmico? primeiro |

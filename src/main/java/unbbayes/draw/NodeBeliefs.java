@@ -30,6 +30,15 @@ public interface NodeBeliefs {
 	}
 
 	/** @return a few words beside the name about what the numbers are, such as <i>expected value</i>; null for none */
+	default boolean hasNumbers(Node node) {
+		return true;
+	}
+
+	/** @return fewer words than {@link #getTitleNote}, for a card that would get too wide with them */
+	default String getShortTitleNote(Node node) {
+		return getTitleNote(node);
+	}
+
 	default String getTitleNote(Node node) {
 		return null;
 	}

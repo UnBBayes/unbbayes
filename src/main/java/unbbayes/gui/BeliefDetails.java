@@ -36,6 +36,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.util.PercentText;
 
@@ -201,28 +202,37 @@ final class BeliefDetails extends JPanel {
 		}
 		this.node = node;
 		boolean number = node != null && shown.isNumber(node);
-		boolean one = node != null, counts = !beliefs.getUpdates().getCounted().isEmpty();
+		// a utility has nothing to observe; a decision, and a node after an open one, can have no probabilities
+		boolean one = node != null, known = node instanceof TreeVariable, probable = known && (number || shown.hasNumbers(node)), counts = !beliefs.getUpdates().getCounted().isEmpty();
 		int observed = beliefs.getUpdates().getCounted().size();
 		statesTitle.setText(words.getString(number ? "numberExpect" : one && counts ? "detailsChanged" : "detailsProbable"));
 		show(size, !one);
 		show(statesTitle, true);
 		((Line) statesTitle.getParent()).setSpaceAbove(one ? 8 : 20);
-		show(bars, one && !number);
-		show(legend, one && !number && counts);
+		show(statesTitle, !one || probable);
+		show(bars, one && !number && probable);
+		show(legend, one && !number && counts && probable);
 		show(numberPart, number);
 		show(clickName, !one);
 		for (JComponent part : new JComponent[] {knowTitle, choices, knowHint}) {
-			show(part, one && !number);
+			show(part, one && !number && known);
 		}
 		show(dependsLine, one);
-		bars.setNode(number ? null : node);
+		bars.setNode(number || !probable ? null : node);
 		if (number) {
 			show(sentence, beliefs.getUpdates().isOutOfDate());
 			sentence.setWords(beliefs.getUpdates().isOutOfDate() ? outOfDate(observed) : "");
 			showNumber();
 			showParents();
+		} else if (one && !known) {
+			show(sentence, false);
+			showParents();
 		} else if (one) {
-			sayWhatChanged(observed);
+			if (probable) {
+				sayWhatChanged(observed);
+			} else {
+				show(sentence, false);
+			}
 			showChoices();
 			showParents();
 		} else {
@@ -418,7 +428,9 @@ final class BeliefDetails extends JPanel {
 				chosen.setToolTipText(beliefs.getObservationHint(node, not));
 				all.add(chosen);
 			}
-			all.add(new Choice("knowUncertain", words.getString("stateUncertain"), null, () -> beliefs.askUncertain(variable)));
+			if (!(node instanceof DecisionNode)) {
+				all.add(new Choice("knowUncertain", words.getString("stateUncertain"), null, () -> beliefs.askUncertain(variable)));
+			}
 			choices.removeAll();
 			for (Choice each : all) {
 				choices.add(each);
@@ -431,7 +443,7 @@ final class BeliefDetails extends JPanel {
 	}
 
 	private boolean isChosen(Choice choice, Observation observation) {
-		return choice == all.get(all.size() - 1) ? observation != null && observation.getLikelihood() != null
+		return "knowUncertain".equals(choice.getName()) ? observation != null && observation.getLikelihood() != null
 				: Objects.equals(choice.observation, observation);
 	}
 

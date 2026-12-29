@@ -47,7 +47,7 @@ public class ChoiceCardTest {
 
 			@Override
 			public List<ChoiceRows.Row> getChoices(Node node) {
-				return ChoiceRows.of(plan.getEntry(node), "best choice");
+				return ChoiceRows.of(plan.getEntry(node), new ChoiceRows.Words("best choice", "equally good", "only choice left", "impossible", "{0} more"));
 			}
 
 			@Override

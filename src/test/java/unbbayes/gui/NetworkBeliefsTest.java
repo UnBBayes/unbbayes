@@ -321,16 +321,26 @@ public class NetworkBeliefsTest {
 		});
 	}
 
-	/** Decisions come with #2990; until then the new window shows them as today. */
+	/** Decisions show their expected values, and no number ignores an open decision (#2993). */
 	@Test
-	public void aNetworkWithDecisionsShowsAsToday() throws Throwable {
-		open(load("examples/bn/net/oil-wildcatter.net"));
+	public void aNetworkWithDecisionsShowsTheBestPlan() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> {
-			assertFalse(beliefs().isOpen());
-			assertSame(window.getJspGraph(), window.getNetWindowCompilation().getCenterPanel().getRightComponent());
-			assertTrue(window.getNetWindowCompilation().getJtbCompilation().isShowing());
+			assertTrue(beliefs().isOpen());
+			assertEquals("yes  22.5", beliefs().getMostLikelyText(network.getNode("Test")));
+			assertEquals("", beliefs().getMostLikelyText(network.getNode("Drill")));
+			assertEquals("", beliefs().getMostLikelyText(network.getNode("Cost")));
+			assertTrue(beliefs().getMostLikelyText(network.getNode("Seismic")).startsWith("diffuse"));
+			beliefs().choose(network.getNode("Test"));
+			assertFalse("a decision has no probabilities", find(beliefs().getDetails(), "whatChanged").isShowing());
+			assertEquals("Seismic test?, expected value. yes, best choice " + String.format("%.1f", 22.5) + ". no "
+					+ String.format("%.1f", 20.0), beliefs().getCanvas().getAccessibleContext().getAccessibleDescription());
+			beliefs().choose(network.getNode("Cost"));
+			beliefs().observe((TreeVariable) network.getNode("Test"), Observation.is(1));
 		});
+		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
 	}
 
 	/** @return an algorithm for which <i>Beliefs</i> has no cards: the numbers of its uncertain evidence mean something else */

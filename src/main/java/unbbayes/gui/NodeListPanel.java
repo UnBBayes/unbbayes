@@ -742,7 +742,7 @@ public class NodeListPanel extends JPanel {
 	}
 
 	private String textOf(Node node, int state) {
-		return node.getStateAt(state) + " " + percent.format(beliefs.getBelief(node, state));
+		return beliefs.hasNumbers(node) ? node.getStateAt(state) + " " + percent.format(beliefs.getBelief(node, state)) : node.getStateAt(state);
 	}
 
 	/** One row: the kind, the name, and the short name at the right. Below them, the states of an open node. */

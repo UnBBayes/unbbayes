@@ -40,6 +40,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 import unbbayes.draw.BeliefCard;
+import unbbayes.draw.ChoiceRows;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
@@ -294,10 +295,28 @@ public class BeliefCanvas extends UCanvas {
 		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText()
 				: beliefs.isNumber(selected) ? beliefs.getName(selected) + ": " + NumberTexts.spoken(beliefs.getNumber(selected), beliefs.getObservedNumber(selected),
 						((ProbabilisticNode) selected).getNumericPart().getType())
-				: focusedState < 0 ? beliefs.getName(selected)
+				: focusedState < 0 ? describeNode(selected)
+				: !beliefs.hasNumbers(selected) ? beliefs.getName(selected) + ": " + selected.getStateAt(focusedState)
 				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " " + (beliefs.isApproximate(selected) ? NumberTexts.CLOSE + " " : "")
 						+ percent.format(beliefs.getBelief(selected, focusedState))
 						+ (words != null && beliefs.isRuledOut(selected, focusedState) ? ", " + words.getString("nodeRuledOut") : ""));
+	}
+
+	/** @return the name, what the title line says, and the rows of a decision's card */
+	private String describeNode(Node node) {
+		StringBuilder heard = new StringBuilder(beliefs.getName(node));
+		String note = beliefs.getTitleNote(node);
+		if (note != null) {
+			heard.append(", ").append(note);
+		}
+		List<ChoiceRows.Row> choices = beliefs.getChoices(node);
+		if (choices != null) {
+			for (ChoiceRows.Row row : choices) {
+				heard.append(". ").append(row.getLabel()).append(row.getChoice() == null ? "" : ", " + row.getChoice());
+				heard.append(Double.isNaN(row.getValue()) ? "" : String.format(" %.1f", row.getValue()));
+			}
+		}
+		return heard.toString();
 	}
 
 	/** @return for example <i>3 nodes selected</i> */
