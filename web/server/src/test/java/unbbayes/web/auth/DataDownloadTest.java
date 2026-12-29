@@ -109,6 +109,15 @@ class DataDownloadTest {
 				.status());
 		JSONObject network = new JSONObject(download(ana).get("data.json")).getJSONArray("networks").getJSONObject(0);
 		assertTrue(network.getJSONObject("evidence").has("Rain"), network.toString());
+		assertFalse(network.has("tableSources"), "no table has a source yet");
+		assertEquals("Rain", network.getJSONArray("defaultTables").getString(0));
+		assertEquals(OpResult.Status.ACCEPTED, networks.submit(id, new Op("test", UUID.randomUUID().toString(),
+				networks.version(id), "set_cpt", new JSONObject().put("node", "Rain").put("probabilities",
+						new JSONArray().put(new JSONArray().put(0.2).put(0.8))).put("source", "literature")
+						.put("reference", "Weather Almanac, 2026"))).get().status());
+		JSONObject sourced = new JSONObject(download(ana).get("data.json")).getJSONArray("networks").getJSONObject(0);
+		assertTrue(sourced.getJSONObject("tableSources").getJSONObject("Rain").toString().contains("Weather Almanac, 2026"),
+				sourced.toString());
 	}
 
 	@Test

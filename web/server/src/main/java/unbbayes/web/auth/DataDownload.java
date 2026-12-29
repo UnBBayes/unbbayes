@@ -36,7 +36,8 @@ import unbbayes.web.network.Ownership;
 /**
  * <i>Download my data</i> (#3825, docs/design/web-sign-in-ux.md §9): one ZIP with {@code data.json}, which holds what the
  * server keeps about the account, and each of its live networks as a {@code .net} file under {@code networks/}. A
- * {@code .net} file holds no evidence, so what the server keeps of it is in {@code data.json}.
+ * {@code .net} file holds neither evidence nor where table numbers came from, so what the server keeps of both is in
+ * {@code data.json}.
  *
  * <p>The download closes the networks it opened.
  *
@@ -146,7 +147,7 @@ class DataDownload {
 			boolean wasOpen = networks.isOpen(network.id());
 			try {
 				file(network.id(), item, names, zip);
-				evidence(network.id(), item);
+				kept(network.id(), item);
 			} finally {
 				if (!wasOpen) {
 					networks.close(network.id());
@@ -183,26 +184,66 @@ class DataDownload {
 		}
 	}
 
-	/** Lists the findings the server keeps for the network, which its file does not hold; left out if there are none. */
-	private void evidence(String id, JSONObject item) {
+	/** Lists what the server keeps of the network and its file does not hold: the evidence and where table numbers came from. */
+	private void kept(String id, JSONObject item) {
 		try {
-			OpResult result = networks.submit(id, new Op("anonymous", null, 0, "describe_network", new JSONObject()))
-					.get(SECONDS_PER_NETWORK, TimeUnit.SECONDS);
-			if (result.status() != OpResult.Status.ACCEPTED) {
-				item.put("evidenceProblem", result.code() == null ? "busy" : result.code());
-				return;
-			}
-			JSONObject found = result.result().getJSONObject("data").optJSONObject("evidence");
+			JSONObject described = read(id, "describe_network", new JSONObject());
+			JSONObject found = described.optJSONObject("evidence");
 			if (found != null && !found.isEmpty()) {
 				item.put("evidence", found);
+			}
+			// tables nobody has filled in look like any other in the file
+			JSONArray defaults = described.optJSONArray("defaultTables");
+			if (defaults != null && !defaults.isEmpty()) {
+				item.put("defaultTables", defaults);
+			}
+			JSONObject sources = new JSONObject();
+			JSONArray nodes = described.getJSONArray("nodes");
+			for (int i = 0; i < nodes.length(); i++) {
+				JSONObject node = nodes.getJSONObject(i);
+				if (node.has("provenance")) {
+					sources.put(node.getString("name"), source(id, node.getString("name")));
+				}
+			}
+			if (!sources.isEmpty()) {
+				item.put("tableSources", sources);
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException("interrupted", e);
 		} catch (ExecutionException | TimeoutException | RuntimeException e) {
-			LOG.warn("The evidence of a network could not be read for its owner's download", e);
-			item.put("evidenceProblem", "failed");
+			LOG.warn("What a network keeps beside its file could not be read for its owner's download", e);
+			item.put("keptProblem", "failed");
 		}
+	}
+
+	/** The source of a node's table and of the rows that have their own, with the parents' states each row is for. */
+	private JSONObject source(String id, String node) throws InterruptedException, ExecutionException, TimeoutException {
+		JSONObject table = read(id, "get_cpt", new JSONObject().put("node", node));
+		JSONObject source = new JSONObject().put("table", table.opt("provenance"));
+		JSONArray rows = new JSONArray();
+		JSONArray all = table.getJSONArray("rows");
+		for (int r = 0; r < all.length(); r++) {
+			JSONObject row = all.getJSONObject(r);
+			if (row.has("provenance")) {
+				rows.put(new JSONObject().put("given", row.get("given")).put("source", row.get("provenance")));
+			}
+		}
+		if (!rows.isEmpty()) {
+			source.put("rows", rows);
+		}
+		return source;
+	}
+
+	/** The data of an action that only reads, which fails with a {@code RuntimeException} if the network refuses it. */
+	private JSONObject read(String id, String action, JSONObject args)
+			throws InterruptedException, ExecutionException, TimeoutException {
+		OpResult result = networks.submit(id, new Op("anonymous", null, 0, action, args)).get(SECONDS_PER_NETWORK,
+				TimeUnit.SECONDS);
+		if (result.status() != OpResult.Status.ACCEPTED) {
+			throw new IllegalStateException(action + " answered " + result.status() + " " + result.code());
+		}
+		return result.result().getJSONObject("data");
 	}
 
 	private JSONArray deleted(UUID user) {
