@@ -424,6 +424,8 @@ def convert(mcp, model_id, text, source, out_dir):
         },
         "ship": True,
     }
+    if m.get("names"):
+        entry["names"], entry["names_source"] = m["names"], m["names_source"]
     if m.get("note"):
         entry["note"] = m["note"]
     problems = notice_problems(model_id, entry, net)

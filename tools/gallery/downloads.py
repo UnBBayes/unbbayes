@@ -71,6 +71,7 @@ COPY = {
         "file_bnlearn": "File: bnlearn's copy (M. Scutari), shared with his permission",
         "classic": "Classic networks",
         "bnma": "Models from the BNMA repository",
+        "bnma_linked": "We only link to this model.",
         "bnma_lead": "The Bayesian Network Modelling Association (BNMA) keeps a [repository]({url}) of models that their "
         "authors share. The files to download are converted copies, with the same answers as the original files. Their "
         "licence is CC BY, version 3.0 according to the upload form of the site, read on 28 December 2026. The authors give no "
@@ -97,6 +98,7 @@ COPY = {
         "file_bnlearn": "Arquivo: cópia do bnlearn (M. Scutari), distribuída com a permissão dele",
         "classic": "Redes clássicas",
         "bnma": "Modelos do repositório da BNMA",
+        "bnma_linked": "Só indicamos o link deste modelo.",
         "bnma_lead": "A Bayesian Network Modelling Association (BNMA) mantém um [repositório]({url}) de modelos que os "
         "autores compartilham. Os arquivos para baixar são cópias convertidas, com as mesmas respostas dos arquivos "
         "originais. A licença é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28 de dezembro de 2026. Os autores não "
@@ -199,6 +201,8 @@ def bnma_credits(entry):
               "What we changed: " + n["changes"], n["warranty"] + " " + n["endorsement"],
               "Original file: SHA-256 %s, downloaded %s" % (entry["source"]["sha256"], entry["source"]["retrieved"]),
               "Gallery entry: %s#%s" % (GALLERY_URL, bnma_anchor(entry["id"]))]
+    if entry.get("names"):
+        lines.append("%s See %s" % (entry["names"], entry["names_source"]))
     if entry["id"] in bnma.NOTES:
         lines.append("Note: " + bnma.NOTES[entry["id"]][0])
     return "\n".join(lines) + "\n"
@@ -370,7 +374,7 @@ def render_bnma_entry(model_id, manifest, prefix, lang="en"):
                      source, c["source"])]
     else:
         parts.append('<p class="gallery-actions"><a class="md-button md-button--primary gallery-source" href="%s">%s ↗</a> '
-                     '%s</p>' % (source, c["source"], html.escape(c["linked_only"])))
+                     '%s</p>' % (source, c["source"], html.escape(c["bnma_linked"])))
     authors = m["authors"].replace(" and ", " e ") if lang == "pt" else m["authors"]
     credit = html.escape(c["model_by"].format(authors=authors))
     if name != m["title"]:
