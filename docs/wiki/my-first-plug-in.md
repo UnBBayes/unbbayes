@@ -68,6 +68,9 @@ class `unbbayes.plugin.module.stub.StubModule` (a subclass of `unbbayes.util.ext
 </plugin>
 ```
 
+UnBBayes 5 refuses a plug-in that imports the core without a version, as above. Write the version too:
+[Say which core your plug-in needs](../developer/plugins.md#say-which-core-your-plug-in-needs).
+
 The extension points, and the parameters each one takes, are described in the comments of
 [`plugins/unbbayes.core/plugin.xml`](../../plugins/unbbayes.core/plugin.xml) in the core.
 

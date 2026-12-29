@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.awt.BorderLayout;
 import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
+import unbbayes.gui.plugins.PluginManagerWindow;
 import unbbayes.gui.util.DocsBrowser;
 import unbbayes.util.DocsLinks;
 import unbbayes.gui.util.Shortcuts;
@@ -726,14 +727,7 @@ public class UnBBayesFrame extends JFrame {
 				if (!confirmQuit()) {
 					return;
 				}
-				try {
-					controller.saveConfigurations();
-				} catch (IOException e) {
-					Debug.println(getClass(), "Could not save configurations", e);
-				}
-				setVisible(false);
-				dispose();
-				System.exit(0);
+				exit();
 			}
 		};
 
@@ -1679,6 +1673,28 @@ public class UnBBayesFrame extends JFrame {
 		return saveQuestions.closesWithMarks((NetworkWindow) module);
 	}
 
+	/** Ends the program, after {@link #confirmQuit()}. */
+	private void exit() {
+		try {
+			controller.saveConfigurations();
+		} catch (IOException e) {
+			Debug.println(getClass(), "Could not save configurations", e);
+		}
+		setVisible(false);
+		dispose();
+		System.exit(0);
+	}
+
+	/** Shows the plug-in manager (#4069). */
+	private void managePlugins() {
+		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), again -> {
+			if (confirmQuit()) {
+				again.run();
+				exit();
+			}
+		});
+	}
+
 	/**
 	 * Asks once about every window with unsaved changes before UnBBayes quits (#2908), and saves the ones the user leaves
 	 * checked. A window that could not be saved brings the question back, with the reason; the saved ones leave the list.
@@ -2261,6 +2277,12 @@ public class UnBBayesFrame extends JFrame {
 		reloadPluginsMenuItem.setToolTipText(resource
 				.getString("reloadPluginToolTip"));
 
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			JMenuItem manage = new JMenuItem(resource.getString("managePlugins"));
+			manage.setName("managePlugins");
+			manage.addActionListener(e -> managePlugins());
+			pluginMenu.add(manage);
+		}
 		pluginMenu.add(reloadPluginsMenuItem);
 
 		pluginMenuSeparator = new JPopupMenu.Separator();
