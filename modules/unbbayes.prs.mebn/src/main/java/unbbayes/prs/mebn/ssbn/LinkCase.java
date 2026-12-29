@@ -23,6 +23,7 @@ public final class LinkCase {
 	private final Map<SSBNNode, String> links;
 	private final Map<SSBNNode, List<List<OVInstance>>> parents;
 	private final boolean defaultDistribution;
+	private final Combinations combinations;
 	private Map<SSBNNode, List<List<OVInstance>>> before;
 
 	/**
@@ -30,9 +31,15 @@ public final class LinkCase {
 	 * @param parents the parents, each with the ways in which its arguments are named in the MFrag; none for a node of the same MFrag
 	 */
 	LinkCase(Map<SSBNNode, String> links, Map<SSBNNode, List<List<OVInstance>>> parents, boolean defaultDistribution) {
+		this(links, parents, defaultDistribution, null);
+	}
+
+	/** @param combinations which entities belong together in this case (#4192); null if all do */
+	LinkCase(Map<SSBNNode, String> links, Map<SSBNNode, List<List<OVInstance>>> parents, boolean defaultDistribution, Combinations combinations) {
 		this.links = links;
 		this.parents = parents;
 		this.defaultDistribution = defaultDistribution;
+		this.combinations = combinations;
 	}
 
 	/**
@@ -74,6 +81,11 @@ public final class LinkCase {
 
 	public boolean isUsingDefaultDistribution() {
 		return defaultDistribution;
+	}
+
+	/** @return which entities belong together in this case (#4192); null if all do, or if no set of the script has two variables */
+	public Combinations getCombinations() {
+		return combinations;
 	}
 
 	/** Gives the parents the names that they have in the MFrag in this case. Call {@link #leave} afterwards. */
