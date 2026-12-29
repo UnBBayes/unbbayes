@@ -2971,6 +2971,99 @@ public class NetworkBeliefsTest {
 		runQueued();
 	}
 
+	/** A node can be shown as a shape: it keeps its place, shows no state, and stays so after an update (#2989, part 6). */
+	@Test
+	public void aNodeShowsAsAShapeAndWithBarsAgain() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Map<String, Rectangle> before = cards();
+		assertNull("not for one that is one already", shapeEntry("X", "cardBars"));
+		choose("X", "cardShape");
+		Rectangle card = before.get("X"), shape = cards().get("X");
+		assertTrue(shape.toString(), card.contains(shape) && shape.height < card.height);
+		assertEquals("in its middle", card.getCenterX(), shape.getCenterX(), 1);
+		assertEquals("the others keep their places", before.get("S"), cards().get("S"));
+		click("X", -1); // a click on a shape selects it, and observes nothing
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			assertEquals(node("X"), canvas.getSelectedNode());
+			String heard = canvas.getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.startsWith(node("X").getDescription() + ": ") && heard.contains(node("X").getStateAt(1) + " "));
+			assertTrue(press(canvas, KeyEvent.VK_DOWN, 0));
+			canvas.spaceTapped();
+			assertEquals("no state has the focus", heard, canvas.getAccessibleContext().getAccessibleDescription());
+		});
+		assertTrue(observed().isEmpty());
+		click("S", 0); // an update keeps the choice
+		assertEquals(shape.height, cards().get("X").height);
+		choose("S", "cardShape"); // an observed node says what it was observed as
+		EdtTestSupport.runOnEdt(() -> assertEquals(node("S").getStateAt(0), beliefs().getShapeText(node("S"))));
+		EdtTestSupport.runOnEdt(window::changeToPNEditionPane); // so does a visit to Model
+		seeBeliefs();
+		assertEquals(shape.height, cards().get("X").height);
+		choose("X", "cardBars");
+		assertEquals(before.get("X"), cards().get("X"));
+	}
+
+	/** The entry is for every selected chance node, and a moved shape lands where it is dragged to. */
+	@Test
+	public void severalSelectedNodesBecomeShapes() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Map<String, Rectangle> before = cards();
+		EdtTestSupport.runOnEdt(beliefs().getCanvas()::selectAll);
+		choose("X", "cardShape");
+		for (String name : before.keySet()) {
+			assertTrue(name, cards().get(name).height < before.get(name).height);
+		}
+		Map<String, Rectangle> shapes = cards();
+		arrange("cardsAlign", "cardsLeft");
+		int left = shapes.values().stream().mapToInt(box -> box.x).min().getAsInt();
+		for (String name : shapes.keySet()) {
+			assertEquals(name, left, cards().get(name).x);
+			assertEquals(name, shapes.get(name).y, cards().get(name).y);
+		}
+		EdtTestSupport.runOnEdt(beliefs()::putCardsBack);
+		assertEquals(shapes, cards());
+		choose("X", "cardBars");
+		assertEquals(before, cards());
+	}
+
+	/** Shapes beside cards, one of them observed and one with uncertain evidence, for the pull request. */
+	@Test
+	public void picturesOfShapes() throws Throwable {
+		for (FlatLaf look : looks()) {
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			click("A", 0);
+			click("X", 0);
+			for (String name : new String[] {"A", "S", "T"}) {
+				choose(name, "cardShape");
+			}
+			click("L", -1);
+			picture(look, "shapes-");
+		}
+	}
+
+	private AbstractButton shapeEntry(String node, String entry) throws Throwable {
+		AbstractButton[] found = new AbstractButton[1];
+		EdtTestSupport.runOnEdt(() -> found[0] = named(beliefs().menu(node(node), -1), entry));
+		return found[0];
+	}
+
+	private void choose(String node, String entry) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			named(beliefs().menu(node(node), -1), entry).doClick(0);
+			frame.validate();
+		});
+		runQueued();
+	}
+
 	/** Three cards selected, and the menu of one of them, for the pull request. */
 	@Test
 	public void picturesOfSeveralCards() throws Throwable {

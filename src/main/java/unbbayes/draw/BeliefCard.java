@@ -175,6 +175,80 @@ public final class BeliefCard {
 		return beliefs.isObserved(node) || beliefs.isRuledOut(node);
 	}
 
+	/** The least and the narrowest sides of a shape, and the room between its outline and its text. */
+	private static final int SHAPE_WIDTH = 100, SHAPE_INSET = 12, SHAPE_PAD = 5;
+
+	/**
+	 * @param second the widest line that can stand under the name
+	 * @return the size of the node's shape, which stands in the place of the card and is never wider than it
+	 */
+	public Dimension getShapeSize(Node node, String second) {
+		FontMetrics bold = metrics(NodeStyle.titleFont());
+		FontMetrics small = metrics(NodeStyle.stateFont());
+		int width = Math.max(bold.stringWidth(beliefs.getName(node)), metrics(NodeStyle.stateFont().deriveFont(Font.BOLD)).stringWidth(second))
+				+ 2 * (SHAPE_INSET + CHECK); // the check mark stands beside the name, which stays in the middle
+		width = Math.min(Math.max(SHAPE_WIDTH, width), getSize(node).width);
+		return new Dimension(width, getShapeLines(node, width).length * bold.getHeight() + small.getHeight() + 2 * SHAPE_PAD);
+	}
+
+	/** @return the name on one line or two, as a shape of this width writes it */
+	private String[] getShapeLines(Node node, int width) {
+		return NameBox.lines(metrics(NodeStyle.titleFont()), beliefs.getName(node), width - 2 * (SHAPE_INSET + CHECK), 2);
+	}
+
+	/** @return whether the shape of this width can't show the node's whole name */
+	public boolean isShapeNameCut(Node node, int width) {
+		String[] lines = getShapeLines(node, width);
+		return lines[lines.length - 1].endsWith("\u2026") && !beliefs.getName(node).endsWith(lines[lines.length - 1]);
+	}
+
+	/**
+	 * Paints a node as <i>Model</i> shows it: its name, and one line under it, without its states.
+	 *
+	 * @param second what stands under the name: the states, or what was observed
+	 */
+	public void paintShape(Graphics2D g, Node node, Rectangle box, String second, boolean selected) {
+		CanvasPalette palette = CanvasPalette.current();
+		boolean observed = hasMark(node), unsure = isUncertain(node);
+		CanvasPalette.MFragNode kind = node.getInformationType() == Node.EXPLANATION_TYPE ? CanvasPalette.MFragNode.INPUT
+				: CanvasPalette.MFragNode.RESIDENT;
+		Color chosen = node.getColor();
+		if (chosen != null && (CanvasPalette.LEGACY_BACKGROUND.equals(chosen) || CanvasPalette.LEGACY_NODE.equals(chosen)
+				|| CanvasPalette.LEGACY_EXPLANATION.equals(chosen))) {
+			chosen = null; // the colour of its kind, which files store too
+		}
+		Color fill = chosen != null ? chosen : palette.fill(kind);
+		Shape outline = NodeStyle.card(box.x, box.y, box.width - 1, box.height - 1);
+		Color border = observed ? palette.observed() : selected ? palette.accent() : palette.line(kind);
+		if (unsure) {
+			NodeStyle.paintBody(g, outline, palette, fill, fill, 1, selected);
+			Stroke before = g.getStroke();
+			g.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, DASHES, 0));
+			g.setColor(border);
+			g.draw(outline);
+			g.setStroke(before);
+		} else {
+			NodeStyle.paintBody(g, outline, palette, fill, border, selected || observed ? 2 : 1, selected);
+		}
+
+		FontMetrics bold = metrics(NodeStyle.titleFont());
+		Font small = observed ? NodeStyle.stateFont().deriveFont(Font.BOLD) : NodeStyle.stateFont();
+		FontMetrics under = metrics(small);
+		Color text = chosen != null ? palette.textOn(fill) : palette.text();
+		int room = box.width - 2 * SHAPE_INSET;
+		double line = box.y + SHAPE_PAD + bold.getHeight() / 2.0;
+		for (String each : getShapeLines(node, box.width)) {
+			write(g, each, NodeStyle.titleFont(), text, box.x + (box.width - bold.stringWidth(each)) / 2, line, Integer.MAX_VALUE);
+			line += bold.getHeight();
+		}
+		int width = Math.min(under.stringWidth(second), room);
+		write(g, second, small, observed || chosen != null ? text : palette.mutedText(), box.x + (box.width - width) / 2,
+				line - bold.getHeight() / 2.0 + under.getHeight() / 2.0, room);
+		if (observed) {
+			NodeStyle.paintCheck(g, box.x + box.width - 1 - CHECK - 5, box.y + 5, CHECK, palette.observed(), fill);
+		}
+	}
+
 	/** @return whether the card can't show the node's whole name, so that a tooltip has to */
 	public boolean isNameCut(Node node) {
 		return metrics(NodeStyle.titleFont()).stringWidth(beliefs.getName(node)) > titleRoom(node, getSize(node).width);
