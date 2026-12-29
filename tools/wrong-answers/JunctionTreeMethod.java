@@ -6,10 +6,14 @@ import unbbayes.prs.bn.LikelihoodExtractor;
 /** The junction tree, with the calls of the network window. */
 class JunctionTreeMethod extends UnBBayesMethod {
 
-	private JunctionTreeAlgorithm algorithm;
+	protected JunctionTreeAlgorithm algorithm;
 
 	JunctionTreeMethod() {
-		super("junction-tree");
+		this("junction-tree");
+	}
+
+	protected JunctionTreeMethod(String name) {
+		super(name);
 	}
 
 	@Override
