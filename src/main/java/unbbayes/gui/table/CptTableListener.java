@@ -91,10 +91,11 @@ public abstract class CptTableListener implements TableModelListener {
 		Locale locale = Locale.getDefault();
 		TableNumber number = TableNumber.read(text, locale);
 		boolean belowZero = number.isNumber() && number.getValue() < 0 && isNewProbability(node);
+		boolean changed = number.isNumber() && number.getValue() != potentials.getValue(cell);
 		if (number.isNumber() && !belowZero) {
 			potentials.setValue(cell, number.getValue());
-			// a number that was typed, not pasted, fills in the other one of two states
-			if (table.isEditing() && node.getStatesSize() == 2 && isNewProbability(node) && number.getValue() <= 1) {
+			// a number that was typed, not pasted, fills in the other one of two states; a cell that was only opened doesn't
+			if (changed && table.isEditing() && node.getStatesSize() == 2 && isNewProbability(node) && number.getValue() <= 1) {
 				int other = cell - row + 1 - row;
 				potentials.setValue(other, 1 - number.getValue());
 				write(model, TableNumber.show(potentials.getValue(other), locale), 1 - row, column);

@@ -1,5 +1,7 @@
 package unbbayes.gui.table;
 
+import java.util.HashSet;
+import java.util.Set;
 import unbbayes.gui.WindowStyle;
 import java.awt.*;
 import java.awt.event.*;
@@ -151,6 +153,9 @@ public class ExcelAdapter implements ActionListener {
 						TableNumber.message("tableTooManyRows", lines.size(), jTable1.getRowCount() - startRow));
 			}
 		}
+		if (refusal == null && startCol == 0 && WindowStyle.current() == WindowStyle.NEW) {
+			refusal = takenName(lines, startRow);
+		}
 		if (refusal != null) {
 			tellRefused(refusal);
 			return;
@@ -162,6 +167,31 @@ public class ExcelAdapter implements ActionListener {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Names of states are stored one by one, so the whole block is judged first. A name that another state has now is refused
+	 * too, even if that state gets another one from the same paste: names in another order would change what the numbers, and
+	 * the tables of the children, are about.
+	 *
+	 * @return why the names of the block can't be pasted, or null if they can
+	 */
+	private String takenName(List<String[]> lines, int startRow) {
+		Set<String> pasted = new HashSet<String>();
+		for (int i = 0; i < lines.size(); i++) {
+			String name = lines.get(i)[0].trim();
+			if (name.isEmpty()) {
+				continue;
+			}
+			boolean taken = !pasted.add(name);
+			for (int row = 0; row < jTable1.getRowCount(); row++) {
+				taken |= row != startRow + i && name.equals(String.valueOf(jTable1.getValueAt(row, 0)));
+			}
+			if (taken) {
+				return TableNumber.message("tableNotPasted", TableNumber.message("tableStateTaken", name));
+			}
+		}
+		return null;
 	}
 
 	/** @return why this text can't go into this cell of the view, or null if it can */

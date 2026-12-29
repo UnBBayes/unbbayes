@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import javax.swing.JViewport;
+import javax.swing.JScrollPane;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.util.ArrayList;
 import java.util.List;
 import javax.accessibility.AccessibleContext;
@@ -719,6 +723,80 @@ public class ModelTableDockTest {
 			assertTrue(problem().getText(), problem().isVisible() && problem().getText().contains(calculated.getName()));
 			assertFalse(window.getTable().getTable().isCellEditable(0, 1));
 			assertEquals(null, named(dock().getPlace(), "modelTableHint"));
+		});
+	}
+
+	@Test
+	public void namesPastedInAnotherOrderChangeNothing() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		for (String block : new String[] { "no\t0.2\nyes\t0.8\n", "maybe\t0.2\nmaybe\t0.8\n" }) {
+			EdtTestSupport.runOnEdt(() -> {
+				JTable table = window.getTable().getTable();
+				table.changeSelection(0, 0, false, false);
+				paste(table, block);
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals("yes", node("D").getStateAt(0));
+				assertEquals("no", node("D").getStateAt(1));
+				assertEquals(0.9f, tableOf("D").getValue(0), 1e-6f);
+				assertTrue(problem().getText(), problem().getText().contains("is a state already"));
+			});
+		}
+	}
+
+	@Test
+	public void aCellOpensWithItsNumberAndOpeningItChangesNothing() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PotentialTable numbers = tableOf("D");
+			numbers.setValue(0, 0.3f);
+			numbers.setValue(1, 0.3f);
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
+			assertTrue(table.editCellAt(0, 1)); // as F2
+			JTextField field = (JTextField) table.getEditorComponent();
+			focusArrives(field);
+			assertTrue("still open", table.isEditing());
+			assertEquals("0.3", field.getText());
+			assertTrue(table.getCellEditor().stopCellEditing());
+			assertEquals("an unfinished column stays as it is", 0.3f, tableOf("D").getValue(1), 1e-6f);
+			table.changeSelection(0, 1, false, false);
+			assertTrue(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_5, '5')));
+			assertEquals("a typed key replaces the number", "", ((JTextField) table.getEditorComponent()).getText());
+			table.getCellEditor().cancelCellEditing();
+		});
+	}
+
+	private static void focusArrives(JTextField field) {
+		for (FocusListener listener : field.getFocusListeners()) {
+			listener.focusGained(new FocusEvent(field, FocusEvent.FOCUS_GAINED));
+		}
+	}
+
+	@Test
+	public void theFixedFirstColumnShowsTheNameThatWasKept() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().setUseFloatingColumn(true);
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, window.getTable().getTable());
+			JTable names = (JTable) ((JViewport) pane.getRowHeader().getView()).getView();
+			names.setValueAt("no", 0, 0);
+			assertEquals("yes", names.getValueAt(0, 0));
+			assertEquals("yes", node("D").getStateAt(0));
 		});
 	}
 
