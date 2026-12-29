@@ -16,6 +16,7 @@ import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
+import { FIRST_MS, SILENT_MS, Silence } from './silence';
 import { BROWSER, forgetAccount, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
@@ -190,6 +191,14 @@ export function defaultId(): string {
   return `op-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/**
+ * This page's random id, by which the server knows that a new connection takes the place of a silent one (#3809). Only in
+ * memory and new at every load, so a duplicated tab has one of its own.
+ */
+const PAGE_ID = defaultId();
+/** The page connects again at most this often because the browser says that the computer is online. */
+const ONLINE_EVERY_MS = 10_000;
+
 export class NetworkStore {
   status: StoreStatus = 'connecting';
   /** True once the server closed the connection because the network was deleted (#1261, code 4410). */
@@ -313,6 +322,11 @@ export class NetworkStore {
   private socket: SocketLike | null = null;
   /** The pieces so far of a long message (#3809). */
   private pieces: string[] = [];
+  private readonly silence = new Silence(() => this.comeBack());
+  /** Something has come on this connection, so a network may be loading. */
+  private begun = false;
+  private onlineAt = -Infinity;
+  private watching = false;
   private attempts = 0;
   private resyncing = false;
   private readonly waiters = new Map<string, Waiter>();
@@ -344,13 +358,49 @@ export class NetworkStore {
   /** Opens the connection. */
   connect(): void {
     this.unsent.enter();
+    this.watch(true);
     this.open(this.confirmed && !this.resyncing ? this.confirmed.version : 0);
+  }
+
+  /** Listens to the browser for as long as the store is open. */
+  private watch(on: boolean): void {
+    if (on !== this.watching) {
+      this.watching = on;
+      const change = on ? 'addEventListener' : 'removeEventListener';
+      window[change]('online', this.online);
+      document[change]('visibilitychange', this.shown);
+    }
+  }
+
+  /** The computer is online again: the connection from before is most likely dead, though nothing says so. */
+  private readonly online = () => {
+    const loading = this.status === 'connecting' && this.socket !== null && this.begun;
+    if (!loading && Date.now() - this.onlineAt >= ONLINE_EVERY_MS) {
+      this.onlineAt = Date.now();
+      this.comeBack();
+    }
+  };
+
+  private readonly shown = () => {
+    if (document.visibilityState === 'visible') {
+      this.silence.look();
+    }
+  };
+
+  /** Gives up a connection that went silent and opens a new one, as after a lost one. */
+  private comeBack(): void {
+    if (this.status !== 'closed') {
+      this.open(this.confirmed && !this.resyncing ? this.confirmed.version : 0);
+      this.notify();
+    }
   }
 
   /** Closes the connection for good. */
   close(): void {
     this.endNudge();
     this.status = 'closed';
+    this.watch(false);
+    this.silence.stop();
     this.full = null; // it won't connect by itself any more
     this.detach()?.close(1000, 'closed by the client');
     this.stopSorting();
@@ -1131,7 +1181,7 @@ export class NetworkStore {
       return this.options.url(since);
     }
     const { protocol, host } = window.location;
-    const query = new URLSearchParams({ since: String(since), author: this.options.author, pieces: '1' });
+    const query = new URLSearchParams({ since: String(since), author: this.options.author, pieces: '1', page: PAGE_ID });
     return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws/networks/${encodeURIComponent(this.options.networkId)}?${query}`;
   }
 
@@ -1142,9 +1192,16 @@ export class NetworkStore {
     this.alone = null;
     this.status = 'connecting';
     this.pieces = [];
+    this.begun = false;
+    this.silence.heard();
+    this.silence.allow(FIRST_MS);
     const socket = (this.options.socketFactory ?? ((url: string) => new WebSocket(url) as unknown as SocketLike))(this.url(since));
     this.socket = socket;
-    socket.onmessage = (event) => this.receive(event.data);
+    socket.onmessage = (event) => {
+      this.begun = true;
+      this.silence.heard();
+      this.receive(event.data);
+    };
     socket.onclose = (event) => {
       if (this.socket !== socket || this.status === 'closed') {
         return;
@@ -1175,6 +1232,7 @@ export class NetworkStore {
         return;
       }
       this.socket = null;
+      this.silence.stop();
       this.stopSorting();
       this.tableReads.clear();
       this.status = 'connecting';
@@ -1269,6 +1327,7 @@ export class NetworkStore {
       return text;
     }
     this.pieces.push(text.slice(1));
+    this.keepsComing();
     this.socket?.send('{"type":"piece"}');
     if (!last) {
       return null;
@@ -1276,6 +1335,13 @@ export class NetworkStore {
     const whole = this.pieces.join('');
     this.pieces = [];
     return whole;
+  }
+
+  /** This server sends small messages or pieces, so while it loads the network a shorter silence is too long. `ready` says how it goes on. */
+  private keepsComing(): void {
+    if (this.status === 'connecting') {
+      this.silence.allow(SILENT_MS);
+    }
   }
 
   private receive(data: unknown): void {
@@ -1290,6 +1356,9 @@ export class NetworkStore {
       return;
     }
     switch (message.type) {
+      case 'alive':
+        this.keepsComing();
+        return; // nothing to show
       case 'state': {
         const { type: _type, ...doc } = message;
         this.confirmed = doc;
@@ -1307,6 +1376,7 @@ export class NetworkStore {
         this.shared = message.shared ?? null;
         this.maxMessage = message.maxMessage ?? DEFAULT_MAX_MESSAGE;
         this.answersLogged = message.logged === true;
+        this.silence.allow(message.alive === true ? SILENT_MS : null);
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;

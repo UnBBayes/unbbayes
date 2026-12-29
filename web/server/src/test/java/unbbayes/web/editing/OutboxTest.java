@@ -217,6 +217,29 @@ class OutboxTest {
 		sentExactly(8);
 	}
 
+	@Test
+	void theSmallMessageGoesBeforeThePiecesThatWait() throws Exception {
+		open(true, 1000, 60_000);
+		out.send(text(20 * Outbox.PIECE), Outbox.Kind.STATE);
+		sentExactly(8);
+		out.alive();
+		sentExactly(9);
+		assertEquals(Outbox.ALIVE, sent.get(8));
+	}
+
+	@Test
+	void theSmallMessageNeverClosesAConnectionWhoseWriteTakesLong() throws Exception {
+		writeMillis = 1_000;
+		open(true, 1000, 60_000, 200);
+		out.send("{first}");
+		sentExactly(1);
+		Thread.sleep(300);
+		out.alive();
+		assertFalse(out.isOver());
+		sentExactly(2);
+		assertEquals(Outbox.ALIVE, sent.get(1));
+	}
+
 	/** The limit is for what waits, not for all that a connection ever gets. */
 	@Test
 	void whatIsWrittenNoLongerCounts() throws Exception {
