@@ -38,6 +38,7 @@ import subprocess
 import sys
 import zipfile
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
@@ -296,20 +297,30 @@ def baseline(agg):
 
 # --- GitHub (collect) ---
 
+AT_A_TIME = 6        # calls side by side in newest()
+CALL_SECONDS = 60    # the longest that one call may take; a job log or a run's logs come in about 10 s
+
+
 def gh_json(path):
-    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True, timeout=CALL_SECONDS).stdout)
 
 
 def gh_text(path):
     # job logs hold terminal colour codes, which gh refuses to print without this flag
     return subprocess.run(["gh", "api", path, "--allow-escape-sequences"], check=True, capture_output=True,
-                          text=True, errors="replace").stdout
+                          text=True, errors="replace", timeout=CALL_SECONDS).stdout
 
 
 def gh_file(path, target):
-    """Saves the answer to a call that returns a file (GitHub redirects to it)."""
-    with open(target, "wb") as f:
-        subprocess.run(["gh", "api", path], check=True, stdout=f)
+    """Saves the answer to a call that returns a file (GitHub redirects to it). Tries twice: GitHub now and then cuts off a run's logs."""
+    for last in (False, True):
+        try:
+            with open(target, "wb") as f:
+                subprocess.run(["gh", "api", path], check=True, stdout=f, timeout=CALL_SECONDS)
+            return
+        except subprocess.CalledProcessError:
+            if last:
+                raise
 
 
 def kept(lines):
@@ -379,22 +390,35 @@ def newest(run_folder, shards, cache, n=10, look_back=60):
                       f"&created=%3C%3D{start}")["workflow_runs"]
     before = sorted((r for r in listing if counts(r) and r["updated_at"] <= start), key=lambda r: r["updated_at"], reverse=True)
     picked, have = [], {s: 0 for s in shards}
-    for run in before[:look_back]:
-        if len(picked) >= n and all(v >= n for v in have.values()):
-            break
-        jobs, _ = all_jobs(run["id"])
-        ran = {shard_of(j["name"]) for j in jobs if job_times(j) is not None}
-        wanted = [s for s in have if s in ran and have[s] < n]
-        if not any(TEST_JOBS.match(j["name"]) and job_times(j) is not None for j in jobs) or (len(picked) >= n and not wanted):
-            continue
-        folder = os.path.join(cache, str(run["id"]))
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
-            json.dump({"run": {"id": run["id"]}, "jobs": jobs}, f)
-        save_logs(run["id"], jobs, folder)
-        picked.append(folder)
-        for s in wanted:
-            have[s] += 1
+    # Side by side: one after the other, ten logs took 95 s and 60 lists of jobs 48 s, so the guard ran out of its 120 s in 44 of
+    # 72 checks (2026-12-29, #3624). The choice stays the same, because the lists are looked at in their order.
+    pool = ThreadPoolExecutor(AT_A_TIME)
+    try:
+        saving = []
+        for i in range(0, len(before[:look_back]), AT_A_TIME):
+            block = before[:look_back][i:i + AT_A_TIME]
+            if len(picked) >= n and all(v >= n for v in have.values()):
+                break
+            for run, (jobs, _) in zip(block, pool.map(all_jobs, [r["id"] for r in block])):
+                if len(picked) >= n and all(v >= n for v in have.values()):
+                    break
+                ran = {shard_of(j["name"]) for j in jobs if job_times(j) is not None}
+                wanted = [s for s in have if s in ran and have[s] < n]
+                if not any(TEST_JOBS.match(j["name"]) and job_times(j) is not None for j in jobs) or (len(picked) >= n and not wanted):
+                    continue
+                folder = os.path.join(cache, str(run["id"]))
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
+                    json.dump({"run": {"id": run["id"]}, "jobs": jobs}, f)
+                saving.append(pool.submit(save_logs, run["id"], jobs, folder))
+                picked.append(folder)
+                for s in wanted:
+                    have[s] += 1
+        for done in saving:
+            done.result()      # an error in a thread is an error here
+    finally:
+        # doesn't wait: the guard's time limit must end this at once. What still runs ends by its own limit (CALL_SECONDS)
+        pool.shutdown(wait=False, cancel_futures=True)
     return picked[::-1]
 
 
