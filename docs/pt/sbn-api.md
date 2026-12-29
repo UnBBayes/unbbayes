@@ -65,7 +65,7 @@ public class SubjectiveNetwork {
 
         // 3. Compile with Monte-Carlo SBN: each node gets an "uncertainty" state
         IterativeJunctionTreeSBNAlgorithm sbn = new IterativeJunctionTreeSBNAlgorithm();
-        sbn.setSeed(1); // semente fixa: as mesmas opiniões a cada execução
+        sbn.setSeed(1); // a fixed seed: the same opinions on every run
         sbn.setNet(net);
         sbn.run();
         System.out.println("After Compile:");
