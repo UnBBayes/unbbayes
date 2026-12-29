@@ -1,5 +1,6 @@
 package unbbayes.gui.table;
 
+import unbbayes.gui.WindowStyle;
 import java.awt.*;
 import java.awt.event.*;
 import javax.swing.*;
@@ -140,6 +141,16 @@ public class ExcelAdapter implements ActionListener {
 			}
 			lines.add(line);
 		}
+		if (WindowStyle.current() == WindowStyle.NEW) { // today's window leaves out what doesn't fit (#2987)
+			int columns = lines.stream().mapToInt(line -> line.length).max().orElse(0);
+			if (columns > jTable1.getColumnCount() - startCol) {
+				refusal = TableNumber.message("tableNotPasted",
+						TableNumber.message("tableTooManyColumns", columns, jTable1.getColumnCount() - startCol));
+			} else if (lines.size() > jTable1.getRowCount() - startRow) {
+				refusal = TableNumber.message("tableNotPasted",
+						TableNumber.message("tableTooManyRows", lines.size(), jTable1.getRowCount() - startRow));
+			}
+		}
 		if (refusal != null) {
 			tellRefused(refusal);
 			return;
@@ -161,7 +172,11 @@ public class ExcelAdapter implements ActionListener {
 		if (refusal != null || !hasNumber || text.trim().isEmpty()) {
 			return refusal;
 		}
-		String problem = TableNumber.read(text, Locale.getDefault()).getProblem();
+		TableNumber number = TableNumber.read(text, Locale.getDefault());
+		String problem = number.getProblem();
+		if (problem == null && number.getValue() < 0 && WindowStyle.current() == WindowStyle.NEW) {
+			problem = TableNumber.message("tableBelowZero");
+		}
 		return problem == null ? null : TableNumber.message("tableNotPasted", problem);
 	}
 
@@ -171,7 +186,9 @@ public class ExcelAdapter implements ActionListener {
 
 	/** Shows why nothing was pasted. */
 	void tellRefused(String why) {
-		if (!GraphicsEnvironment.isHeadless()) {
+		if (jTable1.getClientProperty(CptTableListener.SAY) != null) {
+			CptTableListener.tell(jTable1, why);
+		} else if (!GraphicsEnvironment.isHeadless()) {
 			JOptionPane.showMessageDialog(jTable1, why, CptTableModel.resource("nothingChangedTitle"), JOptionPane.INFORMATION_MESSAGE);
 		}
 	}

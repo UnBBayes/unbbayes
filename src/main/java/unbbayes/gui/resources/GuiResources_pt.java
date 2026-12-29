@@ -755,6 +755,10 @@ public class GuiResources_pt extends ListResourceBundle {
         {"tableNumberTwoReadings","“{0}” pode significar {1} ou {2}."},
         {"tableCellKeeps","{0} A célula mantém {1}."},
         {"tableNotPasted","Não foi colado: {0}"},
+        {"tableBelowZero","Uma probabilidade não pode ser menor que 0."},
+        {"tableStateTaken","\u201c{0}\u201d já é um estado."},
+        {"tableTooManyColumns","foram copiadas {0} colunas, e há lugar para {1}."},
+        {"tableTooManyRows","foram copiadas {0} linhas, e há lugar para {1}."},
         // o que se acredita sobre um número, no cartão e na lista de nós (#4031)
         {"numberAverage","média"},
         {"numberNineOfTen","9 de 10 casos"},

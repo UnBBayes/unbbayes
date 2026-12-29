@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import javax.swing.KeyStroke;
 import javax.swing.JComponent;
 import javax.swing.table.JTableHeader;
 import java.awt.FontMetrics;
@@ -590,6 +594,48 @@ public class ModelTableDockTest {
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> assertTrue("the title line follows the new page", problem().isVisible()));
+	}
+
+	@Test
+	public void whatCannotBeUsedIsSaidOnTheTitleLineUntilTheNextKey() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		String[][] cases = { { "50%", "0.9" }, { "-0.5", "below 0" } };
+		for (String[] typed : cases) {
+			EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt(typed[0], 0, 1));
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(0.9f, tableOf("D").getValue(0), 1e-6f);
+				assertTrue(problem().getText(), problem().isVisible() && problem().getText().contains(typed[1]));
+				pressEscape(window.getTable().getTable());
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> assertFalse("gone with the next key", problem().isVisible()));
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, table.getColumnCount() - 1, false, false);
+			paste(table, "0.3\t0.4\n");
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("all or nothing", 0.1f, tableOf("D").getValue(6), 1e-6f);
+			assertTrue(problem().getText(), problem().getText().contains("there is room for 1"));
+			window.getTable().getTable().setValueAt("no", 0, 0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("yes", node("D").getStateAt(0));
+			assertTrue(problem().getText(), problem().getText().contains("is a state already"));
+		});
+	}
+
+	private static void paste(JTable table, String text) {
+		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+		KeyStroke key = KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+		table.getActionForKeyStroke(key).actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, "Paste"));
 	}
 
 	/** Leaves the first number of the table being typed. */

@@ -1,5 +1,8 @@
 package unbbayes.gui.table;
 
+import java.util.function.Consumer;
+import unbbayes.gui.WindowStyle;
+import unbbayes.prs.bn.ProbabilisticNode;
 import java.awt.GraphicsEnvironment;
 import java.util.Locale;
 import java.util.function.BiConsumer;
@@ -20,10 +23,26 @@ import unbbayes.util.Debug;
  * <p>
  * Afterwards the cell shows what is stored, also when the text wasn't a number and the old one stays (issue #4426).
  */
-abstract class CptTableListener implements TableModelListener {
+public abstract class CptTableListener implements TableModelListener {
 
 	/** Tells the user why a cell keeps its number; a test puts its own here, because a dialog waits for a click. */
 	static BiConsumer<JTable, String> teller = CptTableListener::showMessage;
+	/**
+	 * A client property of the table: a {@code Consumer<String>} that shows the sentence where the table is, so no dialog
+	 * opens. The new window puts it there (#2987).
+	 */
+	public static final String SAY = "unbbayes.gui.table.say";
+
+	/** Says why nothing changed: beside the table if it has a place for that, otherwise as before. */
+	@SuppressWarnings("unchecked")
+	static void tell(JTable table, String why) {
+		Object place = table.getClientProperty(SAY);
+		if (place instanceof Consumer) {
+			((Consumer<String>) place).accept(why);
+		} else {
+			teller.accept(table, why);
+		}
+	}
 
 	private final JTable table;
 	/** True while this listener writes a cell itself: that text isn't stored again. */
@@ -59,22 +78,44 @@ abstract class CptTableListener implements TableModelListener {
 			if (text.trim().isEmpty()) {
 				write(model, node.getStateAt(state), row, column);
 			} else {
-				node.setStateAt(text, state);
+				if (WindowStyle.current() == WindowStyle.NEW && isAnotherState(node, text, state)) {
+					write(model, node.getStateAt(state), row, column);
+					tell(table, TableNumber.message("tableStateTaken", text));
+				} else {
+					node.setStateAt(text, state);
+				}
 			}
 			return;
 		}
 		int cell = firstCell() + (column - 1) * node.getStatesSize() + row;
 		Locale locale = Locale.getDefault();
 		TableNumber number = TableNumber.read(text, locale);
-		if (number.isNumber()) {
+		boolean belowZero = number.isNumber() && number.getValue() < 0 && isNewProbability(node);
+		if (number.isNumber() && !belowZero) {
 			potentials.setValue(cell, number.getValue());
 		}
 		float stored = potentials.getValue(cell);
 		write(model, TableNumber.show(stored, locale), row, column);
 		// an emptied cell just gets its number back
-		if (!number.isNumber() && !text.trim().isEmpty()) {
-			teller.accept(table, TableNumber.message("tableCellKeeps", number.getProblem(), TableNumber.exact(stored, locale)));
+		if (belowZero) {
+			tell(table, TableNumber.message("tableCellKeeps", TableNumber.message("tableBelowZero"), TableNumber.exact(stored, locale)));
+		} else if (!number.isNumber() && !text.trim().isEmpty()) {
+			tell(table, TableNumber.message("tableCellKeeps", number.getProblem(), TableNumber.exact(stored, locale)));
 		}
+	}
+
+	/** @return whether a number below 0 can't be typed into this node's table: in the new window, a table of probabilities */
+	static boolean isNewProbability(INode node) {
+		return WindowStyle.current() == WindowStyle.NEW && node instanceof ProbabilisticNode;
+	}
+
+	private static boolean isAnotherState(INode node, String name, int state) {
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			if (i != state && name.trim().equals(node.getStateAt(i))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void write(TableModel model, String text, int row, int column) {

@@ -757,6 +757,10 @@ public class GuiResources extends ListResourceBundle {
         {"tableNumberTwoReadings","“{0}” can mean {1} or {2}."},
         {"tableCellKeeps","{0} The cell keeps {1}."},
         {"tableNotPasted","Not pasted: {0}"},
+        {"tableBelowZero","A probability can't be below 0."},
+        {"tableStateTaken","\u201c{0}\u201d is a state already."},
+        {"tableTooManyColumns","{0} columns were copied, and there is room for {1}."},
+        {"tableTooManyRows","{0} rows were copied, and there is room for {1}."},
         // what is believed about a number, on its card and in the list of nodes (#4031)
         {"numberAverage","average"},
         {"numberNineOfTen","9 of 10 cases"},

@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import java.awt.KeyEventDispatcher;
+import unbbayes.gui.table.CptTableListener;
 import javax.swing.BoxLayout;
 import javax.swing.Box;
 import java.awt.event.HierarchyEvent;
@@ -75,6 +77,14 @@ class ModelTableDock extends JPanel {
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
 	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
+	/** what {@link #say} shows, or null */
+	private String said;
+	private final KeyEventDispatcher nextKey = e -> {
+		if (e.getID() == KeyEvent.KEY_PRESSED) {
+			unsay();
+		}
+		return false; // the key still does what it does
+	};
 	/** the models that {@link #changed} listens to */
 	private final List<TableModel> listened = new ArrayList<TableModel>();
 	private final ResourceBundle words;
@@ -181,8 +191,34 @@ class ModelTableDock extends JPanel {
 		repairing = action;
 	}
 
+	/** Puts a sentence about what was just typed or pasted on the title line, in the place of what is wrong with the table. */
+	private void say(String why) {
+		if (said == null) {
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(nextKey);
+		}
+		said = why;
+		check();
+	}
+
+	/** Takes the sentence of {@link #say} away. */
+	private void unsay() {
+		if (said != null) {
+			said = null;
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(nextKey);
+			check();
+		}
+	}
+
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
+		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
+			problem.setText(said);
+			problem.setForeground(CanvasPalette.current().warning());
+			problem.setVisible(true);
+			repair.setVisible(false);
+			place.repaint();
+			return;
+		}
 		List<TableCheck.Column> wrong = numbers == null ? Collections.emptyList() : TableCheck.wrongColumnsOf(numbers);
 		problem.setVisible(!wrong.isEmpty());
 		repair.setVisible(!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled()));
@@ -214,6 +250,7 @@ class ModelTableDock extends JPanel {
 			JTable table = (JTable) ((JScrollPane) in).getViewport().getView();
 			table.getModel().addTableModelListener(changed);
 			listened.add(table.getModel());
+			table.putClientProperty(CptTableListener.SAY, (Consumer<String>) this::say);
 			followNextPage(table);
 			if (numbers != null) {
 				ColumnTotals totals = new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal"));
@@ -282,6 +319,7 @@ class ModelTableDock extends JPanel {
 			place.remove(content);
 		}
 		forgetTables();
+		unsay();
 		content = table;
 		numbers = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode
 				? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
