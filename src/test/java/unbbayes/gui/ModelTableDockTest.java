@@ -40,6 +40,7 @@ import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -505,6 +506,29 @@ public class ModelTableDockTest {
 				assertTrue(name + " is not cut off", window.getTable().getTable().getColumnModel().getColumn(0).getWidth()
 						> bold.stringWidth(name));
 			}
+		});
+	}
+
+	@Test
+	public void aNumberThatIsBeingTypedCountsBeforeTheRepair() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("D").setValue(4, 0.5f);
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			type("0.6");
+			repair().doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PotentialTable table = tableOf("D");
+			assertEquals("the typed number counts, and its column is scaled too", 0.6f / 0.7f, table.getValue(0), 1e-6f);
+			assertTrue(TableCheck.wrongColumnsOf(table).isEmpty());
+			assertEquals("the column was scaled", 0.625f, table.getValue(4), 1e-6f);
+			assertTrue("nothing is left being typed", !window.getTable().getTable().isEditing());
 		});
 	}
 

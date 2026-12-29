@@ -119,7 +119,10 @@ class ModelTableDock extends JPanel {
 		repair.setName("modelTableRepair");
 		repair.putClientProperty("JButton.buttonType", "borderless");
 		repair.setVisible(false);
-		repair.addActionListener(e -> repairing.accept(TableCheck.wrongColumnsOf(numbers)));
+		repair.addActionListener(e -> {
+			endEditing(); // a number that is being typed counts first
+			repairing.accept(TableCheck.wrongColumnsOf(numbers));
+		});
 		JPanel line = new JPanel(new FlowLayout(FlowLayout.LEADING, UIScale.scale(12), 0));
 		line.add(title);
 		line.add(problem);
