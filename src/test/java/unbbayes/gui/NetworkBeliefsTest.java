@@ -8,6 +8,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
@@ -58,6 +59,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import unbbayes.controller.MainController;
 import unbbayes.controller.Observation;
 import unbbayes.draw.CanvasZoom;
+import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.DneIO;
@@ -1985,6 +1987,85 @@ public class NetworkBeliefsTest {
 			}
 			picture(look, "moved-" + name + "-");
 		}
+	}
+
+	/** The card, the panel and a screen reader say that a state was ruled out. */
+	@Test
+	public void aRuledOutStateShowsOnTheCard() throws Throwable {
+		open(seasons());
+		seeBeliefs();
+		sayNot(1);
+		sayNot(2);
+		EdtTestSupport.runOnEdt(() -> {
+			Node season = node("Season");
+			beliefs().choose(season);
+			BeliefCanvas canvas = beliefs().getCanvas();
+			String sentence = ((WrappedText) find(beliefs().getDetails(), "whatChanged")).getText();
+			assertTrue("the state that changed most among the others: " + sentence, sentence.contains("s5"));
+			String heard = null;
+			for (int row = 0; row < 5 && (heard == null || !heard.contains("s1")); row++) {
+				key(canvas, KeyEvent.VK_DOWN, 0);
+				heard = canvas.getAccessibleContext().getAccessibleDescription();
+			}
+			assertTrue(heard, heard.endsWith("s1 " + window.getPercentText().format(0) + ", " + GuiWords.of("nodeRuledOut")));
+			Rectangle box = canvas.boxOf(season);
+			assertTrue("the outline is green", paintsWith(canvas, new Rectangle(box.x, box.y + 20, 3, 20), CanvasPalette.current().observed()));
+			assertFalse("no row is green", paintsWith(canvas, new Rectangle(box.x + 8, box.y + NodeStyle.HEADER_HEIGHT + 2, box.width - 16,
+					box.height - NodeStyle.HEADER_HEIGHT - 8), CanvasPalette.current().observed()));
+			beliefs().getUpdates().setAtOnce(false);
+		});
+		sayNot(3);
+		EdtTestSupport.runOnEdt(() -> {
+			Rectangle box = beliefs().getCanvas().boxOf(node("Season"));
+			assertFalse("not counted yet", paintsWith(beliefs().getCanvas(), new Rectangle(box.x, box.y + 20, 3, 20),
+					CanvasPalette.current().observed()));
+		});
+	}
+
+	/** @return whether a part of the canvas, in its own coordinates, has a pixel of this colour */
+	private static boolean paintsWith(BeliefCanvas canvas, Rectangle part, Color color) {
+		BufferedImage image = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		canvas.printAll(g);
+		g.dispose();
+		Point2D from = canvas.toView(new Point2D.Double(part.x, part.y)), to = canvas.toView(new Point2D.Double(part.getMaxX(), part.getMaxY()));
+		for (int x = Math.max(0, (int) from.getX()); x < Math.min(image.getWidth(), to.getX()); x++) {
+			for (int y = Math.max(0, (int) from.getY()); y < Math.min(image.getHeight(), to.getY()); y++) {
+				if ((image.getRGB(x, y) & 0xFFFFFF) == (color.getRGB() & 0xFFFFFF)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** An update can change the number of the state that has the focus, and take its row away. */
+	@Test
+	public void theFocusFollowsAnUpdate() throws Throwable {
+		open(seasons());
+		seeBeliefs();
+		TreeVariable season = node("Season");
+		BeliefCanvas canvas = beliefs().getCanvas();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(season);
+			for (int row = 0; row < 5; row++) {
+				key(canvas, KeyEvent.VK_DOWN, 0);
+			}
+		});
+		String before = canvas.getAccessibleContext().getAccessibleDescription();
+		int focused = Integer.parseInt(before.replaceAll(".*: s(\\d) .*", "$1"));
+		sayNot(5);
+		String after = canvas.getAccessibleContext().getAccessibleDescription();
+		assertTrue(after, after.contains(": s" + focused + " "));
+		assertTrue("the new number: " + after, after.contains(window.getPercentText().format(belief("Season", focused))));
+		assertFalse(after.equals(before));
+		EdtTestSupport.runOnEdt(() -> beliefs().clear());
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(season, Observation.is(0))); // the least likely one, which had no row
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> key(canvas, KeyEvent.VK_SPACE, 0, true));
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals("the state with the focus has no row any more", Observation.is(0), observed().get(season));
 	}
 
 	/** Two and three states ruled out, for the pull request. */

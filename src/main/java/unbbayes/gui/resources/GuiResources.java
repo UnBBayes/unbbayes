@@ -1381,6 +1381,7 @@ public class GuiResources extends ListResourceBundle {
 		{"beliefCardUncertain", "uncertain"},
 		{"nodeValuesAll", "Show all {0}"},
 		{"nodeObserved", "observed"},
+		{"nodeRuledOut", "ruled out"},
 		{"nodeValuesTakeBack", "Take back {0}"},
 		{"zoomBoxIn", "Zoom in"},
 		{"zoomBoxOut", "Zoom out"},

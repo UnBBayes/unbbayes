@@ -9,11 +9,14 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.Stroke;
+import java.awt.font.TextAttribute;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.Node;
@@ -24,7 +27,8 @@ import unbbayes.util.PercentText;
  * MEBN editor 2.0, #2881). It also says how large the card is and which state is at a point.
  * <p>
  * <b>Bars show size, not good or bad.</b> They are neutral, and only the most likely state has the accent. Green, a check
- * mark and a green outline mean observed. {@link UShapeProbabilisticNode}, the card of today's window, keeps its look.
+ * mark and a green outline mean observed. A node with states that were ruled out has the mark and the outline too, but no green state: the
+ * names of those states are struck through. {@link UShapeProbabilisticNode}, the card of today's window, keeps its look.
  * <p>
  * <b>In <i>Beliefs</i> of Core 5.0,</b> which gives it words, a card shows five states at most, the most likely first, and one line for the
  * others. It also says when a node has uncertain evidence. Without words, as in the MEBN editor, a card shows every state.
@@ -45,6 +49,8 @@ public final class BeliefCard {
 	/** A card with words shows no more states than these. */
 	private static final int MOST_STATES = 5;
 	private static final float[] DASHES = {5, 4};
+	private static final Map<TextAttribute, Object> STRUCK = Collections.singletonMap(TextAttribute.STRIKETHROUGH,
+			TextAttribute.STRIKETHROUGH_ON);
 	/** Two states that differ by less are equally likely: the numbers of a network are rounded. */
 	private static final double SAME = 1e-6;
 	private static final int FOCUS_WIDTH = 2, FOCUS_DISTANCE = 3;
@@ -158,7 +164,7 @@ public final class BeliefCard {
 	 */
 	public void paint(Graphics2D g, Node node, Rectangle card, boolean selected, int hoveredState) {
 		CanvasPalette palette = CanvasPalette.current();
-		boolean observed = beliefs.isObserved(node), unsure = isUncertain(node);
+		boolean observed = beliefs.isObserved(node) || beliefs.isRuledOut(node), unsure = isUncertain(node);
 		Shape outline = NodeStyle.card(card.x, card.y, card.width - 1, card.height - 1);
 		Color border = observed ? palette.observed() : selected ? palette.accent() : palette.outline();
 		if (unsure) {
@@ -249,13 +255,16 @@ public final class BeliefCard {
 		String number = percent.format(belief);
 		int numberLeft = barLeft - GAP - g.getFontMetrics(font).stringWidth(number);
 		write(g, number, font, color, numberLeft, middle, Integer.MAX_VALUE);
-		write(g, node.getStateAt(state), font, color, row.x + PAD, middle,
+		write(g, node.getStateAt(state), beliefs.isRuledOut(node, state) ? font.deriveFont(STRUCK) : font, color, row.x + PAD, middle,
 				numberLeft - GAP - row.x - PAD);
 	}
 
-	/** @return the colour of a state's name and number: muted for the other states of an observed node, which nobody has to read */
+	/**
+	 * @return the colour of a state's name and number: muted for the other states of an observed node and for one that was ruled out, which
+	 *         nobody has to read
+	 */
 	public static Color textColor(CanvasPalette palette, NodeBeliefs beliefs, Node node, int state) {
-		return beliefs.isObserved(node) && !beliefs.isObserved(node, state) ? palette.mutedText() : palette.text();
+		return beliefs.isObserved(node) && !beliefs.isObserved(node, state) || beliefs.isRuledOut(node, state) ? palette.mutedText() : palette.text();
 	}
 
 	/** @return whether no other state is more likely; several can be equally likely */

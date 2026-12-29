@@ -782,6 +782,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return Observation.is(state).equals(observations.get(node)) && updates.isCounted((TreeVariable) node);
 		}
 
+		/** Like green, only when it is counted. */
+		@Override
+		public boolean isRuledOut(Node node, int state) {
+			Observation observation = observations.get(node);
+			return observation != null && observation.getExcluded().contains(state) && updates.isCounted((TreeVariable) node);
+		}
+
 		@Override
 		public boolean isUncertain(Node node) {
 			Observation observation = observations.get(node);
