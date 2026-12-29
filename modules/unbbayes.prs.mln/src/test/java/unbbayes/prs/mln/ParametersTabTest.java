@@ -187,12 +187,33 @@ public class ParametersTabTest {
 		assertTrue(messages.get(0), messages.get(0).contains("-maxTries"));
 	}
 
-	/** What the file that ships gives Tuffy. Its -maxFlips of 100 stays out: with it, MAP answers got much worse. */
+	/** An older file still has the three fields that did nothing: it loads, shows none, and they stay without effect (#4572). */
+	@Test
+	public void anOlderFileWithTheRemovedFieldsLoads() throws Exception {
+		write("-ActivateAll;activateAll;Mark all.;Boolean;true\n"
+				+ "Qualquer;qualquer;Closed.;Boolean;true\n-maxFlips;options.maxFlips;Flips.;Float;100\n-maxTries;options.maxTries;Tries;Integer;7\n");
+		Janela window = window();
+		assertEquals(Arrays.asList("-maxTries"), sorted(window));
+		AbstractButton save = (AbstractButton) get(window, "paramSaveButton");
+		save.setEnabled(true);
+		save.doClick();
+		CommandOptions options = (CommandOptions) get(window, "options");
+		assertEquals(7, options.maxTries);
+		assertEquals(new CommandOptions().maxFlips, options.maxFlips);
+		assertEquals(new CommandOptions().activateAllAtoms, options.activateAllAtoms);
+		assertEquals(Arrays.asList("-maxTries"), sorted(window()));
+		assertEquals(messages.toString(), 0, messages.size());
+	}
+
+	/** What the file that ships gives Tuffy. */
 	@Test
 	public void theShippedFile() throws Exception {
+		File shipped = new File("plugins/unbbayes.prs.mln", ParametersFile.NAME);
+		String text = new String(Files.readAllBytes(shipped.toPath()), StandardCharsets.UTF_8);
+		assertTrue(text, !text.contains("-maxFlips") && !text.contains("-ActivateAll")
+				&& !text.contains("Qualquer"));
 		CommandOptions options = new CommandOptions();
-		assertEquals(Collections.emptyList(), ParametersFile.apply(
-				ParametersFile.read(new File("plugins/unbbayes.prs.mln", ParametersFile.NAME)), options));
+		assertEquals(Collections.emptyList(), ParametersFile.apply(ParametersFile.read(shipped), options));
 		assertEquals(new CommandOptions().maxFlips, options.maxFlips);
 		assertEquals(100, options.maxTries);
 		assertEquals(20, options.mcsatSamples);
