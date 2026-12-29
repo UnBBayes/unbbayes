@@ -322,7 +322,7 @@ public class NodeListPanel extends JPanel {
 
 	/** @return whether this node shows its states */
 	boolean isOpen(Node node) {
-		return open.contains(node);
+		return open.contains(node) && (beliefs == null || !beliefs.isNumber(node)); // a number has no states to show
 	}
 
 	void setOpen(Node node, boolean opens) {

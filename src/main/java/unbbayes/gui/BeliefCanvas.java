@@ -47,6 +47,7 @@ import unbbayes.draw.UCanvas;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.PercentText;
 
 /**
@@ -290,8 +291,11 @@ public class BeliefCanvas extends UCanvas {
 
 	/** A screen reader hears the selected node, and the state that has the focus. */
 	private void describe() {
-		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText() : focusedState < 0 ? beliefs.getName(selected)
-				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " "
+		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText()
+				: beliefs.isNumber(selected) ? beliefs.getName(selected) + ": " + NumberTexts.spoken(beliefs.getNumber(selected), beliefs.getObservedNumber(selected),
+						((ProbabilisticNode) selected).getNumericPart().getType())
+				: focusedState < 0 ? beliefs.getName(selected)
+				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " " + (beliefs.isApproximate(selected) ? NumberTexts.CLOSE + " " : "")
 						+ percent.format(beliefs.getBelief(selected, focusedState))
 						+ (words != null && beliefs.isRuledOut(selected, focusedState) ? ", " + words.getString("nodeRuledOut") : ""));
 	}

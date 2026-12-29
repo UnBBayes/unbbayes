@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Container;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -70,16 +71,37 @@ import unbbayes.util.PercentText;
  * <i>Enter</i> or when the field is left. If it can't be used, it stays in the field, marked, with the reason below it, and the evidence
  * from before stays too.
  * <p>
- * It is an ordinary panel. {@link NumberWindow} shows it in Core 4.x.
+ * It is an ordinary panel. {@link NumberWindow} shows it in Core 4.x. {@link BeliefDetails} shows it in Core 5.0 (#2989), as wide as the panel beside the
+ * canvas, which has a title, a cross and a place of its own for {@link #getClose() why the numbers are close}.
  */
 final class KnownPanel extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** Where the evidence about the number goes, and who refuses it. */
+	interface Evidence {
+
+		/** @return what the user has said about the number, also if the numbers don't count it yet; null for nothing */
+		NumericFinding getWanted(ProbabilisticNode number);
+
+		/** @return null, or why this isn't used. Who finds that out only later calls {@link KnownPanel#refused} */
+		String observe(ProbabilisticNode number, NumericFinding finding);
+
+		/** @return whether the last refusal was because the ends of a range make a table too large */
+		boolean isRefusedAsTooLarge();
+	}
+
 	private static final int WIDE = 290;
+	/** Beside the canvas, until it has its width. */
+	private static final int NARROW = 254;
+	/** The widest field there, so that both ends of a range fit in a line. */
+	private static final int FIELD = 50, LIST = 60;
 	private static final int TALL = 130;
 
 	private final transient SENController controller;
+	private final transient Evidence evidence;
+	/** whether it is part of the panel beside the canvas */
+	private final boolean beside;
 	/** called when what is shown needs another height */
 	private final transient Runnable resized;
 	private transient ProbabilisticNode node;
@@ -103,9 +125,12 @@ final class KnownPanel extends JPanel {
 	private transient ProbabilisticNode someStepsOf;
 	private final JPanel chanceRow = row();
 	private final JLabel chance = new JLabel();
+	/** beside the canvas, the line for the chance if a long unit leaves no room for it */
+	private final JPanel chanceBelow = row();
 	private final JRadioButton nothing = radio("knownNothing");
 	private final JRadioButton value = radio("knownValue");
 	private final JRadioButton range = radio("knownFrom");
+	private final JLabel asks;
 	private final JPanel question = new JPanel();
 	private final Text refusal = new Text("knownRefusal", false);
 	private final JButton swap = DistributionPanel.link("knownSwap", "knownSwap");
@@ -128,6 +153,7 @@ final class KnownPanel extends JPanel {
 	/** what the calculation refused last, and for which answer of the window; null if nothing was, or after that */
 	private transient NumericFinding refusedFinding;
 	private int refusedFor;
+	private String[] close = { null, null };
 	/** whether the sentence below the question is about <i>Add steps there</i>; the next answer takes it away */
 	private boolean isAboutSteps;
 	/** after that, a field that loses the focus because it is removed changes nothing */
@@ -137,21 +163,47 @@ final class KnownPanel extends JPanel {
 
 	/** @param moreSteps cuts the step that holds nearly all of the answer about a number, and returns null or why it can't */
 	KnownPanel(SENController controller, Function<ProbabilisticNode, String> moreSteps, Runnable close, Runnable resized) {
+		this(controller, new Evidence() {
+			@Override
+			public NumericFinding getWanted(ProbabilisticNode number) {
+				return controller.getAnswer().getObserved(number);
+			}
+
+			@Override
+			public String observe(ProbabilisticNode number, NumericFinding finding) {
+				return controller.observe(number, finding);
+			}
+
+			@Override
+			public boolean isRefusedAsTooLarge() {
+				return controller.isRefusedAsTooLarge();
+			}
+		}, moreSteps, close, resized);
+	}
+
+	/** @param close for the cross and <i>Esc</i>; null if it is part of the panel beside the canvas */
+	KnownPanel(SENController controller, Evidence evidence, Function<ProbabilisticNode, String> moreSteps, Runnable close, Runnable resized) {
 		this.controller = controller;
+		this.evidence = evidence;
+		this.beside = close == null;
 		this.resized = resized;
 		setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
 		setOpaque(false);
 		int edge = UIScale.scale(12);
-		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), edge, edge, edge));
+		if (!beside) {
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), edge, edge, edge));
+		}
 		title.setName("knownTitle");
 		title.setIcon(new CurveIcon());
 		title.setIconTextGap(UIScale.scale(6));
-		JButton cross = DistributionPanel.cross("knownClose", "knownClose.close");
-		cross.addActionListener(e -> close.run());
 		JPanel top = row();
-		top.add(title);
-		top.add(Box.createHorizontalGlue());
-		top.add(cross);
+		if (!beside) {
+			JButton cross = DistributionPanel.cross("knownClose", "knownClose.close");
+			cross.addActionListener(e -> close.run());
+			top.add(title);
+			top.add(Box.createHorizontalGlue());
+			top.add(cross);
+		}
 		note.setName("knownNote");
 		farOff.setName("knownFarOff");
 		chance.setName("knownChanceIs");
@@ -168,7 +220,7 @@ final class KnownPanel extends JPanel {
 		closeTitle.setName("knownCloseTitle");
 		question.setLayout(new BoxLayout(question, BoxLayout.PAGE_AXIS));
 		question.setOpaque(false);
-		JLabel asks = new JLabel(DistributionPanel.word("knownQuestion"));
+		asks = new JLabel(DistributionPanel.word("knownQuestion"));
 		ButtonGroup one = new ButtonGroup();
 		one.add(nothing);
 		one.add(value);
@@ -176,15 +228,18 @@ final class KnownPanel extends JPanel {
 		nothing.addActionListener(e -> commit(true));
 		value.addActionListener(e -> chosen(is));
 		range.addActionListener(e -> chosen(from));
-		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, addSteps, someSteps, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
+		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, addSteps, someSteps, sentence, why, chanceRow, chanceBelow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
-			int above = each == asks || each == closeTitle ? 10 : each == picture || each == question || each == note ? 2 : 6;
+			int above = each == asks || each == closeTitle ? beside ? 22 : 10 : each == picture || each == question || each == note ? 2 : 6;
 			if (each != top && each != picture) {
 				each.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(above), 0, 0, 0));
 			}
 			add(each);
 		}
 		asks.setName("knownQuestion");
+		if (beside) {
+			return; // Esc belongs to the window
+		}
 		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "close");
 		getActionMap().put("close", new AbstractAction() {
 			private static final long serialVersionUID = 1L;
@@ -200,6 +255,37 @@ final class KnownPanel extends JPanel {
 		return node;
 	}
 
+	/** Puts the chance at the end of its line, or below it. */
+	private void placeChance() {
+		if (!beside || node == null) {
+			return;
+		}
+		chance.getParent().remove(chance);
+		int needed = chanceRow.getPreferredSize().width + chance.getFontMetrics(plain().deriveFont(Font.BOLD)).stringWidth(
+				new PercentText(1, locale()).format(1)) + UIScale.scale(6);
+		if (needed <= textWidth()) {
+			chanceRow.add(chance);
+		} else {
+			chanceBelow.add(chance);
+		}
+		chanceBelow.setVisible(chanceRow.isVisible() && chance.getParent() == chanceBelow);
+	}
+
+	private int textWidth() {
+		return !beside ? UIScale.scale(WIDE) : getWidth() > 0 ? getWidth() : UIScale.scale(NARROW);
+	}
+
+	/** Beside the canvas, the heights of the texts follow from the width of the panel. */
+	@Override
+	public void setBounds(int x, int y, int width, int height) {
+		boolean other = width != getWidth();
+		super.setBounds(x, y, width, height);
+		if (beside && other) {
+			placeChance();
+			revalidate();
+		}
+	}
+
 	/** Shows another number. What was typed about the one before, and not used, is gone. */
 	void show(ProbabilisticNode number) {
 		node = number;
@@ -210,7 +296,7 @@ final class KnownPanel extends JPanel {
 
 	/** Shows the present answer. A text that couldn't be used stays while the evidence about this number is the same. */
 	void refresh() {
-		if (shown != getAnswer().getObserved(node)) {
+		if (shown != evidence.getWanted(node)) {
 			fill();
 		} else if (refusedFinding != null && refusedFor != getAnswer().getRenewals()) {
 			// the reason came from the evidence of another answer. The text isn't used, so it stays marked; Enter tries it again
@@ -299,6 +385,9 @@ final class KnownPanel extends JPanel {
 				new JLabel(unit == null ? DistributionPanel.word("knownOrMore") : GraphPane.text("knownOrMoreUnit", unit)));
 		chanceRow.add(Box.createHorizontalGlue());
 		chanceRow.add(chance);
+		if (beside) {
+			useFont(this);
+		}
 	}
 
 	/** @return the text with each unit on the line of its number */
@@ -331,6 +420,22 @@ final class KnownPanel extends JPanel {
 		row.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), 0, UIScale.scale(3), 0));
 	}
 
+	/** @return the font of the panel beside the canvas, or of the small window */
+	private Font plain() {
+		return beside ? PartButton.font(Font.PLAIN, 13) : UIManager.getFont("Label.font");
+	}
+
+	/** Beside the canvas, all words have the size of that panel. */
+	private void useFont(Container in) {
+		for (Component each : in.getComponents()) {
+			if (each instanceof JLabel || each instanceof JRadioButton || each instanceof JTextField || each instanceof JComboBox) {
+				each.setFont(plain());
+			} else if (each instanceof JPanel) {
+				useFont((Container) each);
+			}
+		}
+	}
+
 	private static JRadioButton radio(String key) {
 		JRadioButton radio = new JRadioButton(DistributionPanel.word(key));
 		radio.setName(key + "Choice");
@@ -347,11 +452,18 @@ final class KnownPanel extends JPanel {
 			private static final long serialVersionUID = 1L;
 
 			@Override
+			public Dimension getPreferredSize() {
+				Dimension size = super.getPreferredSize();
+				return beside ? new Dimension(UIScale.scale(FIELD), size.height) : size;
+			}
+
+			@Override
 			public Dimension getMaximumSize() {
 				return getPreferredSize();
 			}
 		};
 		field.setName(name);
+		field.setFont(plain());
 		field.setMinimumSize(field.getPreferredSize());
 		field.addActionListener(e -> used(field, true));
 		field.addFocusListener(new FocusAdapter() {
@@ -386,6 +498,12 @@ final class KnownPanel extends JPanel {
 	private JComboBox<String> list(String name, List<String> ends) {
 		JComboBox<String> list = new JComboBox<String>(ends.toArray(new String[0])) {
 			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() {
+				Dimension size = super.getPreferredSize();
+				return beside ? new Dimension(Math.min(size.width, UIScale.scale(LIST)), size.height) : size;
+			}
 
 			@Override
 			public Dimension getMaximumSize() {
@@ -451,8 +569,13 @@ final class KnownPanel extends JPanel {
 
 	/** The fields get what is observed now. */
 	private void fill() {
+		shown = evidence.getWanted(node);
+		write(shown);
+		say(null);
+	}
+
+	private void write(NumericFinding shown) {
 		filling = true;
-		shown = getAnswer().getObserved(node);
 		boolean isValue = shown != null && shown.isValue();
 		(shown == null ? nothing : isValue ? value : range).setSelected(true);
 		is.setText(isValue ? NumberTexts.typed(shown.getLow()) : "");
@@ -472,7 +595,6 @@ final class KnownPanel extends JPanel {
 		setText(limit, was != null ? was : firstLimit());
 		filling = false;
 		tried = present();
-		say(null);
 	}
 
 	/** @return the first limit that another node uses; for a number that has only steps, where the last one begins; empty if there is none */
@@ -532,6 +654,11 @@ final class KnownPanel extends JPanel {
 		}
 	}
 
+	/** What is typed now isn't used, also when its field loses the focus because the panel goes away. */
+	void forgetTyped() {
+		tried = present();
+	}
+
 	/** From now on nothing is used, also when a field loses the focus because it is removed. */
 	void close() {
 		closed = true;
@@ -582,20 +709,30 @@ final class KnownPanel extends JPanel {
 	}
 
 	private void observe(NumericFinding finding, JComponent... fields) {
-		String refused = controller.observe(node, finding);
+		String refused = evidence.observe(node, finding);
 		if (refused != null) {
-			say(refused, fields);
-			refusedFinding = finding;
-			refusedFor = getAnswer().getRenewals();
-			fits = controller.isRefusedAsTooLarge() ? ofWholeSteps(finding) : null;
-			if (fits != null && (fits.getLow() != finding.getLow() || fits.getHigh() != finding.getHigh())) {
-				wider.setText(GraphPane.text("knownUse", NumberTexts.observed(fits, getType())));
-				wider.setVisible(true);
-				resized.run();
-			}
+			sayRefused(finding, refused, fields);
 		} else {
 			fill();
 			showAnswer();
+		}
+	}
+
+	/** A calculation that took a while has refused this. The fields show what was observed before, and get the refused text again. */
+	void refused(NumericFinding finding, String why) {
+		write(finding);
+		sayRefused(finding, why, finding.isValue() ? new JComponent[] { is } : new JComponent[] { from, to });
+	}
+
+	private void sayRefused(NumericFinding finding, String why, JComponent... fields) {
+		say(why, fields);
+		refusedFinding = finding;
+		refusedFor = getAnswer().getRenewals();
+		fits = evidence.isRefusedAsTooLarge() ? ofWholeSteps(finding) : null;
+		if (fits != null && (fits.getLow() != finding.getLow() || fits.getHigh() != finding.getHigh())) {
+			wider.setText(GraphPane.text("knownUse", NumberTexts.observed(fits, getType())));
+			wider.setVisible(true);
+			resized.run();
 		}
 	}
 
@@ -650,24 +787,32 @@ final class KnownPanel extends JPanel {
 		WindowAnswer answer = getAnswer();
 		NumberAnswer now = answer.getNumber(node);
 		NumberAnswer before = answer.getNumberBefore(node);
-		boolean isValue = shown != null && shown.isValue();
+		NumericFinding counted = answer.getObserved(node); // the fields can be ahead of it, until the next update
+		boolean isValue = counted != null && counted.isValue();
 		if (before != null && now != null && before.isLike(now)) {
 			before = null;
 		}
 		title.setText(node.getLabel());
 		title.setFont(getFont().deriveFont(Font.BOLD, getFont().getSize2D() + 2));
-		picture.set(now, before, isValue ? shown : null);
+		if (beside) {
+			asks.setFont(PartButton.font(Font.BOLD, 13));
+			asks.setForeground(CanvasPalette.current().text());
+			note.setFont(PartButton.font(Font.PLAIN, 12));
+		}
+		picture.set(now, before, isValue ? counted : null);
 		showNote(isValue ? null : now, before);
-		String says = NumberTexts.sentence(now, before, shown, getType());
+		String says = NumberTexts.sentence(now, before, counted, getType());
 		sentence.say(withUnits(says));
 		picture.getAccessibleContext().setAccessibleName(node.getLabel());
 		picture.getAccessibleContext().setAccessibleDescription(sentence.getText());
 		boolean steps = isOfSteps();
 		why.setVisible(steps && !isValue);
-		counts.say(!isValue ? DistributionPanel.word("knownCounts") : steps ? GraphPane.text("knownCountsAs", withUnits(stepOf(shown.getLow()))) : "");
+		boolean typedValue = shown != null && shown.isValue();
+		counts.say(!typedValue ? DistributionPanel.word("knownCounts") : steps ? GraphPane.text("knownCountsAs", withUnits(stepOf(shown.getLow()))) : "");
 		why.say(!steps ? "" : DistributionPanel.word(NumberOrStates.hasShares(node) ? "knownShares" : "knownOnlySteps"));
 		chanceRow.setVisible(!isValue && !(limit instanceof JComboBox && ((JComboBox<?>) limit).getItemCount() == 0));
 		showChance();
+		placeChance();
 		boolean wide = !isValue && now != null && now.getWideStep() != null;
 		showWideStep(now, wide);
 		showClose(now, wide);
@@ -706,7 +851,7 @@ final class KnownPanel extends JPanel {
 		Problem wrong = CaseLines.problemOf(text, getType().isWhole(), locale());
 		boolean marked = wrong != null && wrong != Problem.EMPTY;
 		limit.putClientProperty("JComponent.outline", marked ? CanvasPalette.current().warning() : null);
-		chance.setFont(getFont().deriveFont(marked ? Font.PLAIN : Font.BOLD));
+		chance.setFont(plain().deriveFont(marked ? Font.PLAIN : Font.BOLD));
 		chance.setForeground(marked ? CanvasPalette.current().warning() : null);
 		String is = marked ? DistributionPanel.word("numberProblem." + wrong)
 				: wrong != null ? "" : new PercentText(1, locale()).format(getAnswer().getChanceFrom(node, CaseLines.read(text, locale())));
@@ -727,26 +872,34 @@ final class KnownPanel extends JPanel {
 
 	/** @param wide whether something stronger is said already */
 	private void showClose(NumberAnswer now, boolean wide) {
+		NumericFinding shown = getAnswer().getObserved(node);
 		String about = null;
-		String reason = wide ? null : split();
+		String reason = wide ? null : split(shown);
 		if (!wide && getAnswer().isApproximate(node)) {
 			about = DistributionPanel.word("knownClose");
-			String close = precision(); // the ends of the evidence aren't why it is close
+			String close = precision(getAnswer(), node); // the ends of the evidence aren't why it is close
 			reason = close == null ? reason : reason == null ? close : close + " " + reason;
 		} else if (!wide) {
 			String[] loose = shown == null ? NumberTexts.looseEnds(now) : null; // else 9 of 10 isn't there
 			about = loose == null ? null : loose[0];
 			reason = loose == null ? reason : loose[1];
 		}
-		closeTitle.setVisible(about != null);
+		close = new String[] { about, reason };
+		closeTitle.setVisible(about != null && !beside);
 		closeTitle.setText(about);
 		closeTitle.setFont(getFont().deriveFont(Font.BOLD));
-		closeWhy.setVisible(reason != null);
+		closeWhy.setVisible(reason != null && !beside);
 		closeWhy.say(reason == null ? "" : reason);
 	}
 
-	private String precision() {
-		AnswerPrecision precision = getAnswer().getPrecision(node);
+	/** @return the title and the sentences that say why the numbers are close, each null for none. Beside the canvas they stand elsewhere */
+	String[] getClose() {
+		return close;
+	}
+
+	/** @return why the numbers of a node are close: which formula uses the value of which number; null if that isn't why */
+	static String precision(WindowAnswer answer, Node node) {
+		AnswerPrecision precision = answer.getPrecision(node);
 		if (precision.isExact() || !(precision.getParent() instanceof ProbabilisticNode)) {
 			return null;
 		}
@@ -757,7 +910,7 @@ final class KnownPanel extends JPanel {
 	}
 
 	/** @return that an observed range ends inside a step, so that the calculation has more of them; or null */
-	private String split() {
+	private String split(NumericFinding shown) {
 		if (shown == null || shown.isValue()) {
 			return null;
 		}
@@ -779,7 +932,7 @@ final class KnownPanel extends JPanel {
 	// ---- parts
 
 	/** A text that is as wide as the panel, with some words in bold. It can be selected and copied. */
-	private static final class Text extends JTextPane {
+	private final class Text extends JTextPane {
 
 		private static final long serialVersionUID = 1L;
 
@@ -796,7 +949,7 @@ final class KnownPanel extends JPanel {
 		}
 
 		void say(String text) {
-			setFont(UIManager.getFont("Label.font"));
+			setFont(beside && small ? PartButton.font(Font.PLAIN, 12) : plain());
 			setMargin(new java.awt.Insets(0, 0, 0, 0));
 			if (small) {
 				setForeground(CanvasPalette.current().mutedText());
@@ -816,9 +969,25 @@ final class KnownPanel extends JPanel {
 			}
 		}
 
+		/** @see WrappedText#getFontMetrics */
+		@Override
+		public java.awt.FontMetrics getFontMetrics(Font font) {
+			return beside ? WrappedText.trueMetrics(font) : super.getFontMetrics(font);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			Graphics2D own = (Graphics2D) g.create();
+			if (beside) {
+				own.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+			}
+			super.paintComponent(own);
+			own.dispose();
+		}
+
 		@Override
 		public Dimension getPreferredSize() {
-			int width = UIScale.scale(WIDE);
+			int width = textWidth();
 			setSize(width, Short.MAX_VALUE); // its height comes from its width
 			return new Dimension(width, super.getPreferredSize().height);
 		}
@@ -829,7 +998,7 @@ final class KnownPanel extends JPanel {
 		}
 	}
 
-	private static final class Picture extends JComponent {
+	private final class Picture extends JComponent {
 
 		private static final long serialVersionUID = 1L;
 
@@ -839,10 +1008,21 @@ final class KnownPanel extends JPanel {
 
 		Picture() {
 			setName("knownPicture");
-			Dimension size = new Dimension(UIScale.scale(WIDE), UIScale.scale(TALL));
-			setPreferredSize(size);
-			setMinimumSize(size);
-			setMaximumSize(size);
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			return new Dimension(textWidth(), UIScale.scale(TALL));
+		}
+
+		@Override
+		public Dimension getMinimumSize() {
+			return getPreferredSize();
+		}
+
+		@Override
+		public Dimension getMaximumSize() {
+			return getPreferredSize();
 		}
 
 		void set(NumberAnswer isNow, NumberAnswer was, NumericFinding observed) {
@@ -869,7 +1049,7 @@ final class KnownPanel extends JPanel {
 
 		@Override
 		protected void paintComponent(Graphics g) {
-			Color fill = UIManager.getColor("Panel.background");
+			Color fill = beside ? CanvasPalette.current().nodeFill() : UIManager.getColor("Panel.background");
 			NumberPicture.paintLarge((Graphics2D) g, now, before, value, new Rectangle(1, UIScale.scale(4), getWidth() - 2, getHeight() - UIScale.scale(4)),
 					CanvasPalette.current(), fill);
 		}

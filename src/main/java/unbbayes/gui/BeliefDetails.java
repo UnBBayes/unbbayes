@@ -24,6 +24,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -33,7 +34,9 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.util.PercentText;
 
 /**
@@ -68,6 +71,15 @@ final class BeliefDetails extends JPanel {
 	private final NodeValueList parents;
 	private final WrappedText noParents = new WrappedText(true);
 	private final JPanel below = new JPanel(new BorderLayout());
+	/** What is believed and known about a number (#4031). It is made for the first one. */
+	private final JPanel numberPart = new JPanel(new BorderLayout());
+	private transient KnownPanel known;
+	/** The number that {@link #known} shows; null while it is hidden. */
+	private transient Node knownNode;
+	private final JPanel closeLine = new JPanel(new BorderLayout());
+	private final JLabel closeTitle = new JLabel();
+	private final JButton accuracy;
+	private final WrappedText closeWhy = new WrappedText(true);
 
 	private transient Node node;
 	/** What the radio buttons were made for. */
@@ -108,8 +120,18 @@ final class BeliefDetails extends JPanel {
 		parents.setChooser(beliefs::choose);
 		noParents.setWords(words.getString("dependsNone"));
 		below.setOpaque(false);
-		for (JComponent each : new JComponent[] {size, statesTitle, bars, legend, sentence, clickName, knowTitle, choices, knowHint, dependsLine,
-				parents, noParents, below}) {
+		numberPart.setOpaque(false);
+		accuracy = NodeValueList.link(words.getString("closeAccuracy"));
+		accuracy.setName("closeAccuracy");
+		accuracy.addActionListener(e -> beliefs.editAccuracy((Node) beliefs.getAnswer().getPrecision(node).getParent()));
+		closeTitle.setText(words.getString("knownClose"));
+		closeTitle.setName("closeTitle");
+		closeWhy.setName("closeWhy");
+		closeLine.setOpaque(false);
+		closeLine.add(closeTitle, BorderLayout.CENTER);
+		closeLine.add(accuracy, BorderLayout.EAST);
+		for (JComponent each : new JComponent[] {size, statesTitle, bars, legend, sentence, clickName, numberPart, knowTitle, choices, knowHint, dependsLine,
+				parents, noParents, closeLine, closeWhy, below}) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			JPanel line = new Line(each);
 			add(line);
@@ -174,21 +196,32 @@ final class BeliefDetails extends JPanel {
 
 	/** Shows a node with its new numbers. @param node null for the network */
 	void setNode(Node node) {
+		if (knownNode != null && knownNode != node) {
+			leaveNumber();
+		}
 		this.node = node;
+		boolean number = node != null && shown.isNumber(node);
 		boolean one = node != null, counts = !beliefs.getUpdates().getCounted().isEmpty();
 		int observed = beliefs.getUpdates().getCounted().size();
-		statesTitle.setText(words.getString(one && counts ? "detailsChanged" : "detailsProbable"));
+		statesTitle.setText(words.getString(number ? "numberExpect" : one && counts ? "detailsChanged" : "detailsProbable"));
 		show(size, !one);
 		show(statesTitle, true);
 		((Line) statesTitle.getParent()).setSpaceAbove(one ? 8 : 20);
-		show(bars, one);
-		show(legend, one && counts);
+		show(bars, one && !number);
+		show(legend, one && !number && counts);
+		show(numberPart, number);
 		show(clickName, !one);
-		for (JComponent part : new JComponent[] {knowTitle, choices, knowHint, dependsLine}) {
-			show(part, one);
+		for (JComponent part : new JComponent[] {knowTitle, choices, knowHint}) {
+			show(part, one && !number);
 		}
-		bars.setNode(node);
-		if (one) {
+		show(dependsLine, one);
+		bars.setNode(number ? null : node);
+		if (number) {
+			show(sentence, beliefs.getUpdates().isOutOfDate());
+			sentence.setWords(beliefs.getUpdates().isOutOfDate() ? outOfDate(observed) : "");
+			showNumber();
+			showParents();
+		} else if (one) {
 			sayWhatChanged(observed);
 			showChoices();
 			showParents();
@@ -201,8 +234,70 @@ final class BeliefDetails extends JPanel {
 			show(parents, false);
 			show(noParents, false);
 		}
+		showClose(number);
 		revalidate();
 		repaint();
+	}
+
+	// ---- a number
+
+	private void showNumber() {
+		if (known == null) {
+			known = beliefs.newKnownPanel(() -> {
+				revalidate();
+				repaint();
+			});
+			numberPart.add(known);
+		}
+		if (knownNode == node) {
+			known.refresh();
+		} else {
+			knownNode = node;
+			known.show((ProbabilisticNode) node);
+		}
+	}
+
+	/** Another node comes before the field loses the focus. What was typed there counts, as when the field is left. */
+	private void leaveNumber() {
+		Node was = knownNode;
+		knownNode = null; // the observation comes back to setNode
+		if (beliefs.canObserve(was)) {
+			known.leave();
+		}
+		known.forgetTyped();
+	}
+
+	/** The update that took a while had no answer with this. */
+	void numberRefused(ProbabilisticNode number, NumericFinding finding, String why) {
+		if (knownNode == number) {
+			known.refused(finding, why);
+		}
+	}
+
+	/** @return the panel of the number that shows; null for another node */
+	KnownPanel getKnown() {
+		return knownNode == null ? null : known;
+	}
+
+	/** Why the numbers are close and not exact, once for the node, at the end. */
+	private void showClose(boolean number) {
+		String title = null, why = null;
+		boolean formula = false;
+		if (number) {
+			title = known.getClose()[0];
+			why = known.getClose()[1];
+		} else if (node != null && shown.isApproximate(node)) {
+			title = words.getString("knownClose");
+			why = KnownPanel.precision(beliefs.getAnswer(), node);
+		}
+		if (title != null && shown.isApproximate(node)) {
+			formula = KnownPanel.precision(beliefs.getAnswer(), node) != null; // else more steps don't help
+		}
+		show(closeLine, title != null);
+		closeTitle.setText(title);
+		accuracy.setVisible(formula);
+		show(closeWhy, why != null);
+		closeWhy.setWords(why == null ? "" : why);
 	}
 
 	private String outOfDate(int counted) {
@@ -374,9 +469,16 @@ final class BeliefDetails extends JPanel {
 
 	private void look() {
 		CanvasPalette palette = CanvasPalette.current();
-		for (JLabel title : new JLabel[] {statesTitle, knowTitle, dependsTitle}) {
+		for (JLabel title : new JLabel[] {statesTitle, knowTitle, dependsTitle, closeTitle}) {
 			title.setFont(PartButton.font(Font.BOLD, 13));
 			title.setForeground(palette.text());
+		}
+		if (knownNode != null) {
+			SwingUtilities.invokeLater(() -> {
+				if (knownNode != null) {
+					known.refresh(); // its texts take the colours of the theme when they are written
+				}
+			});
 		}
 		legend.setFont(PartButton.font(Font.PLAIN, 12));
 		legend.setForeground(palette.mutedText());
@@ -384,8 +486,9 @@ final class BeliefDetails extends JPanel {
 		for (Choice each : all) {
 			each.setFont(PartButton.font(Font.PLAIN, 13));
 		}
-		JComponent[] parts = {statesTitle, bars, legend, sentence, clickName, knowTitle, choices, knowHint, dependsLine, parents, noParents, below};
-		int[] spaces = {8, 4, 6, 8, 10, 22, 4, 8, 22, 4, 4, 22};
+		JComponent[] parts = {statesTitle, bars, legend, sentence, clickName, numberPart, knowTitle, choices, knowHint, dependsLine, parents, noParents, closeLine,
+				closeWhy, below};
+		int[] spaces = {8, 4, 6, 8, 10, 4, 22, 4, 8, 22, 4, 4, 22, 4, 22};
 		for (int i = 0; i < parts.length; i++) {
 			((Line) parts[i].getParent()).setSpaceAbove(spaces[i]);
 		}

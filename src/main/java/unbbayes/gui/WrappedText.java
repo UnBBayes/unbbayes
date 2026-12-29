@@ -86,6 +86,10 @@ final class WrappedText extends JTextPane {
 	 */
 	@Override
 	public FontMetrics getFontMetrics(Font font) {
+		return trueMetrics(font);
+	}
+
+	static FontMetrics trueMetrics(Font font) {
 		Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
 		try {
 			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);

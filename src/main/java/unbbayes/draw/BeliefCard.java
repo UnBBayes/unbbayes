@@ -19,7 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 
+import unbbayes.actions.NumberAnswer;
+import unbbayes.gui.NumberTexts;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeCardSize;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.PercentText;
 
 /**
@@ -32,6 +36,9 @@ import unbbayes.util.PercentText;
  * <p>
  * <b>In <i>Beliefs</i> of Core 5.0,</b> which gives it words, a card shows five states at most, the most likely first, and one line for the
  * others. It also says when a node has uncertain evidence. Without words, as in the MEBN editor, a card shows every state.
+ * <p>
+ * <b>The card of a number</b> (#4031) has a picture in the place of the states: its curve, the average, or what was observed. A sign in the title says
+ * when a card's numbers are close and not exact.
  * <p>
  * It is only a painter, so any canvas can use it. It keeps nothing about a node.
  * <p>
@@ -46,6 +53,8 @@ public final class BeliefCard {
 	private static final int LONGEST = 220;
 	private static final int CHECK = 12;
 	private static final int NARROWEST = 150;
+	/** The narrowest card of a number: the words below the picture stand between its two ends. */
+	private static final int NUMBER_WIDTH = 226;
 	/** A card with words shows no more states than these. */
 	private static final int MOST_STATES = 5;
 	private static final float[] DASHES = {5, 4};
@@ -98,6 +107,15 @@ public final class BeliefCard {
 		return uncertain == null ? CHECK : Math.max(CHECK, metrics(NodeStyle.stateFont()).stringWidth(uncertain));
 	}
 
+	/** @return the sign in the title: that the numbers are close, or for a number that they can be far off; null for none */
+	private String getSign(Node node) {
+		if (!beliefs.isApproximate(node) || beliefs.getObservedNumber(node) != null) {
+			return null;
+		}
+		String wide = NumberTexts.wideStep(beliefs.getNumber(node));
+		return wide == null ? NumberTexts.CLOSE : wide;
+	}
+
 	private static FontMetrics metrics(Font font) {
 		Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
 		try {
@@ -119,6 +137,11 @@ public final class BeliefCard {
 
 	private Dimension getSize(Node node, int rowsShown) {
 		FontMetrics title = metrics(NodeStyle.titleFont());
+		if (beliefs.isNumber(node)) { // the same size, whatever is known; the longest sign has its place from the start
+			int name = Math.min(title.stringWidth(beliefs.getName(node)), LONGEST);
+			int sign = Math.max(CHECK, metrics(NodeStyle.stateFont()).stringWidth(NumberTexts.wideStep()));
+			return new Dimension(Math.max(NUMBER_WIDTH, 2 * PAD + name + 6 + sign + 2), NodeCardSize.NUMBER_HEIGHT - 2 * NodeCardSize.MARGIN);
+		}
 		FontMetrics state = metrics(NodeStyle.stateFont().deriveFont(Font.BOLD)); // the observed one is bold
 		int names = 0;
 		for (int each = 0; each < node.getStatesSize(); each++) { // also one that is hidden now
@@ -139,13 +162,22 @@ public final class BeliefCard {
 		return Math.max(metrics.stringWidth(percent.format(1)), metrics.stringWidth(percent.format(Math.nextDown(1f) - 0.0001)));
 	}
 
-	private int titleRoom(int cardWidth) {
-		return cardWidth - 1 - 2 * PAD - signWidth() - 6;
+	/** The title keeps its place when evidence comes. Only a card with two signs at once takes more of it. */
+	private int titleRoom(Node node, int cardWidth) {
+		FontMetrics small = metrics(NodeStyle.stateFont());
+		String sign = getSign(node);
+		int second = hasMark(node) ? CHECK : isUncertain(node) ? small.stringWidth(uncertain) : 0;
+		int both = sign == null ? 0 : small.stringWidth(sign) + (second == 0 ? 0 : second + 6);
+		return cardWidth - 1 - 2 * PAD - Math.max(beliefs.isNumber(node) ? CHECK : signWidth(), both) - 6;
+	}
+
+	private boolean hasMark(Node node) {
+		return beliefs.isObserved(node) || beliefs.isRuledOut(node);
 	}
 
 	/** @return whether the card can't show the node's whole name, so that a tooltip has to */
 	public boolean isNameCut(Node node) {
-		return metrics(NodeStyle.titleFont()).stringWidth(beliefs.getName(node)) > titleRoom(getSize(node).width);
+		return metrics(NodeStyle.titleFont()).stringWidth(beliefs.getName(node)) > titleRoom(node, getSize(node).width);
 	}
 
 	/** @return the state at a point of the card, or -1 for its title, its edges and the line for the other states */
@@ -164,7 +196,7 @@ public final class BeliefCard {
 	 */
 	public void paint(Graphics2D g, Node node, Rectangle card, boolean selected, int hoveredState) {
 		CanvasPalette palette = CanvasPalette.current();
-		boolean observed = beliefs.isObserved(node) || beliefs.isRuledOut(node), unsure = isUncertain(node);
+		boolean observed = hasMark(node), unsure = isUncertain(node);
 		Shape outline = NodeStyle.card(card.x, card.y, card.width - 1, card.height - 1);
 		Color border = observed ? palette.observed() : selected ? palette.accent() : palette.outline();
 		if (unsure) {
@@ -182,13 +214,29 @@ public final class BeliefCard {
 		int left = card.x + PAD, right = card.x + card.width - 1 - PAD;
 		if (observed) {
 			NodeStyle.paintCheck(g, right - CHECK, middle - CHECK / 2.0, CHECK, palette.observed(), palette.nodeFill());
+			right -= CHECK + 6;
 		} else if (unsure) {
 			Font font = NodeStyle.stateFont();
 			write(g, uncertain, font, palette.mutedText(), right - g.getFontMetrics(font).stringWidth(uncertain), middle, Integer.MAX_VALUE);
+			right -= g.getFontMetrics(font).stringWidth(uncertain) + 6;
 		}
-		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), left, middle, titleRoom(card.width));
+		String sign = getSign(node);
+		if (sign != null) {
+			Font font = NodeStyle.stateFont();
+			write(g, sign, font, sign.equals(NumberTexts.CLOSE) ? palette.mutedText() : palette.warning(), right - g.getFontMetrics(font).stringWidth(sign),
+					middle, Integer.MAX_VALUE);
+		}
+		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), left, middle, titleRoom(node, card.width));
 		g.setColor(palette.divider());
 		g.fillRect(card.x + 1, card.y + NodeStyle.HEADER_HEIGHT - 1, card.width - 3, 1);
+		if (beliefs.isNumber(node)) {
+			int below = card.y + NodeStyle.HEADER_HEIGHT;
+			NumberAnswer answer = beliefs.getNumber(node);
+			NumberPicture.paint(g, answer, beliefs.getObservedNumber(node), ((ProbabilisticNode) node).getNumericPart().getType(),
+					new Rectangle(card.x + PAD, below, card.width - 1 - 2 * PAD, card.y + card.height - 1 - NodeStyle.CARD_BOTTOM_PADDING - below),
+					palette, palette.nodeFill());
+			return;
+		}
 
 		int mostLikely = beliefs.getMostLikely(node);
 		int top = card.y + NodeStyle.HEADER_HEIGHT;

@@ -628,6 +628,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** Call it when the answer about the numbers has changed. */
 	public void refreshNumber() {
 		numberWindow.refresh();
+		if (getBeliefs() != null) {
+			getBeliefs().numbersChanged();
+		}
 	}
 
 	/** @return the small window about a number */

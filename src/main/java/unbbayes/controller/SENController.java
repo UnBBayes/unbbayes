@@ -587,10 +587,21 @@ public class SENController {
 	/** the part of the status text that explains the signs ! and \u2248, as it was last written */
 	private String signs = "";
 
+	/** @return what each sign means that stands before a number now: ! and \u2248 */
+	public List<String> getSignTexts() {
+		List<String> texts = new ArrayList<String>();
+		if (answer.isAnyWide()) {
+			texts.add(ResourceController.RS_GUI.getString("wideNotRight"));
+		}
+		if (answer.isAnyClose()) {
+			texts.add(ResourceController.RS_GUI.getString("closeNotExact"));
+		}
+		return texts;
+	}
+
 	/** @return what the signs mean that stand before a number now, for the end of the status text; empty if there is none */
 	private String signs() {
-		signs = (answer.isAnyWide() ? " \u00b7 " + ResourceController.RS_GUI.getString("wideNotRight") : "")
-				+ (answer.isAnyClose() ? " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact") : "");
+		signs = getSignTexts().stream().map(text -> " \u00b7 " + text).collect(Collectors.joining());
 		return signs;
 	}
 

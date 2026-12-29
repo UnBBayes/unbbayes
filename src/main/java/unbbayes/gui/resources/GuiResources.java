@@ -609,6 +609,8 @@ public class GuiResources extends ListResourceBundle {
         {"columnsDetails","Details"},
         {"columnsDetailsHint","Show or hide the details of the selected node"},
         {"detailsChanged","What the evidence changed"},
+        {"numberExpect","What to expect"},
+        {"closeAccuracy","Accuracy\u2026"},
         {"detailsProbable","How probable each state is"},
         {"detailsNothing","Nothing is observed yet. Observe something, and every number here changes to fit it."},
         {"detailsCounts","{0,choice,1#These numbers count your observation.|1<These numbers count your {0} observations.}"},
