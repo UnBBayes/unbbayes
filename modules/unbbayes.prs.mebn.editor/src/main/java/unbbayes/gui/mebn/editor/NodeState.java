@@ -95,6 +95,11 @@ final class NodeState {
 		}
 	}
 
+	/** @return whether the node is a number in both, or in none */
+	boolean isNumberAs(NodeState other) {
+		return (number != null || numberWithoutType) == (other.number != null || other.numberWithoutType);
+	}
+
 	boolean hasTableOf(NodeState other) {
 		return Objects.equals(table, other.table);
 	}

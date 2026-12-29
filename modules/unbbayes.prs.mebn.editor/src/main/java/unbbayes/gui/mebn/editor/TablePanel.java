@@ -181,7 +181,7 @@ class TablePanel extends JPanel {
 	/** Reads the model again. What was typed stays. */
 	final void refresh() {
 		showTitle();
-		script.getAccessibleContext().setAccessibleName(words.get("tableOf", Part.label(node, words)));
+		script.getAccessibleContext().setAccessibleName(words.get(NodeEdits.isNumber(node) ? "distributionOf" : "tableOf", Part.label(node, words)));
 		String now = inModel();
 		if (offered == null || !now.equals(known) && same(script.getScript(), known)) {
 			quiet = true;
@@ -243,7 +243,7 @@ class TablePanel extends JPanel {
 
 	private void showTitle() {
 		String name = Part.label(node, words);
-		title.setText(words.get("tableOf", away ? "" : name).trim());
+		title.setText(words.get(NodeEdits.isNumber(node) ? "distributionOf" : "tableOf", away ? "" : name).trim());
 		home.setText(name);
 		home.setFont(title.getFont());
 		home.setToolTipText(words.get("goToNode", name));
@@ -275,7 +275,7 @@ class TablePanel extends JPanel {
 			tabs.setSelectedIndex(1);
 			return false;
 		}
-		return put(words.get("tableApplied", Part.label(node, words)));
+		return put(words.get(NodeEdits.isNumber(node) ? "distributionApplied" : "tableApplied", Part.label(node, words)));
 	}
 
 	/** Puts the script in the model as it is, also with a problem, so that a file has it. @return whether it has a problem */
@@ -419,7 +419,7 @@ class TablePanel extends JPanel {
 		}
 		for (String parent : parents) {
 			INode drawn = lpd2 != null ? lpd2.nodeOf(parent) : parts.nodeOf(parent);
-			JButton row = Look.row("insertParent", new PartIcon(Part.of(drawn)), parent);
+			JButton row = Look.row("insertParent", PartIcon.of(drawn), parent);
 			row.setToolTipText(lpd2 != null ? parent : Part.label((Node) drawn, words)); // with its arguments
 			row.addActionListener(e -> insert(ScriptParts::name, parent));
 			PartPanel.addTo(insert, 2, row);

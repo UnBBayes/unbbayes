@@ -205,7 +205,7 @@ public class NodeStepTest {
 	}
 
 	private boolean change(ResidentNode node, String step, Runnable change) {
-		return editor.getPartHost().editNode(node, step, null, null, change, step + " done.");
+		return editor.getPartHost().editNode(node, step, null, change, step + " done.");
 	}
 
 	private String said() {
@@ -301,11 +301,11 @@ public class NodeStepTest {
 		on(() -> {
 			script().setScript(UNIFORM);
 			assertTrue(editor.getDock().getTable().apply());
-			assertEquals("The table of Reading(s) is in the model now.", said());
+			assertEquals("The distribution of Reading(s) is in the model now.", said());
 		});
 		on(() -> {
 			editor.getCanvas().undo();
-			assertEquals("Undone: table of Reading.", said());
+			assertEquals("Undone: distribution of Reading.", said());
 			assertEquals(table, reading.getTableFunction());
 			assertEquals("the table shows it", table, script().getScript());
 			assertFalse(editor.hasTypedInTables());
@@ -449,7 +449,7 @@ public class NodeStepTest {
 			assertTrue(change(reading, "limits", () -> commands.makeNumber(reading, reading.getNumber())));
 			assertFalse(editor.getCanvas().canUndo());
 			editor.setConfirm(question -> false);
-			assertFalse(editor.getPartHost().editNode(reading, "limits", "Change Reading?", "Change",
+			assertFalse(editor.getPartHost().editNode(reading, "limits", new Ask("Change Reading?", "Change", "Keep"),
 					() -> commands.makeNumber(reading, number(0, 1, "", 32)), null));
 			assertFalse(editor.getCanvas().canUndo());
 		});

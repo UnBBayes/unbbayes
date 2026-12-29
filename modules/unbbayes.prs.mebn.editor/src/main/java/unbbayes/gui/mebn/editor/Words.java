@@ -6,6 +6,7 @@ import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import unbbayes.actions.CaseLines;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.util.ResourceController;
 
@@ -46,6 +47,15 @@ class Words {
 	/** @return a percentage as "12.5%", with the language's decimal sign */
 	String percent(double percent) {
 		return new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(bundle.getLocale())).format(percent) + "%";
+	}
+
+	Locale getLocale() {
+		return bundle.getLocale();
+	}
+
+	/** @return a number with all its digits, as "28.4" or "28,4"; empty for a limit that isn't there */
+	String decimal(double number) {
+		return CaseLines.write(number, bundle.getLocale());
 	}
 
 	/** @return a whole number as "4,100,625", with the language's sign between the thousands */

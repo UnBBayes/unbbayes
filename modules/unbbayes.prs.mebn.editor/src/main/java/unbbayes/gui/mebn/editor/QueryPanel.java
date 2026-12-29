@@ -765,7 +765,7 @@ class QueryPanel extends JPanel {
 
 		@Override
 		Icon icon(Object element) {
-			return new PartIcon(Part.of(element));
+			return PartIcon.of(element);
 		}
 
 		@Override

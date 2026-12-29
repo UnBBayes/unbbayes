@@ -7,6 +7,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.GridBagLayout;
+import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -745,6 +746,32 @@ public class MEBNEditor extends JPanel {
 				new Object[] {action, cancel}, cancel);
 	}
 
+	private boolean askUser(Ask ask) {
+		JOptionPane pane = question(ask);
+		JDialog dialog = pane.createDialog(this, ask.goOn);
+		dialog.setName("nodeQuestion");
+		dialog.setVisible(true); // until it is answered
+		dialog.dispose();
+		return ask.goOn.equals(pane.getValue()); // Esc and the close button keep everything
+	}
+
+	/** @return the question before something goes away that <i>Undo</i> can bring back: the title and the last line are bold, and long lines wrap */
+	JOptionPane question(Ask ask) {
+		JPanel message = PartPanel.column();
+		String[] lines = ask.text.split("\n");
+		for (int i = 0; i < lines.length; i++) {
+			JTextArea line = Look.wrapped(lines[i]);
+			Look.theme(line, i == 0 || i == lines.length - 1 ? Font.BOLD : Font.PLAIN, i == 0 ? 1 : 0, false);
+			int wide = Math.min(UIScale.scale(460), line.getFontMetrics(line.getFont()).stringWidth(lines[i]) + UIScale.scale(4));
+			line.setSize(wide, Short.MAX_VALUE); // so that its height is known
+			line.setPreferredSize(new Dimension(wide, line.getPreferredSize().height));
+			line.setMaximumSize(line.getPreferredSize());
+			PartPanel.addTo(message, i == 0 ? 0 : 8, line);
+		}
+		message.getAccessibleContext().setAccessibleName(ask.text.replace('\n', ' '));
+		return new JOptionPane(message, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null, new Object[] {ask.goOn, ask.keep}, ask.keep);
+	}
+
 	/** Draws the MFrag again and leaves the selection and the focus as they are. */
 	private void redraw() {
 		Object selection = controller.getSelection();
@@ -896,7 +923,8 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public String problemOf(Node node) {
 			if (Part.of(node) == Part.RESIDENT) {
-				return TableCheck.isRefused((ResidentNode) node, words) ? words.get("problemInTable") : null;
+				return ((ResidentNode) node).isNumberWithoutType() ? words.get("numberWithoutType")
+						: TableCheck.isRefused((ResidentNode) node, words) ? words.get("problemInTable") : null;
 			}
 			return Part.of(node) == Part.CONTEXT ? nodeEdits.getConditions().problemOf((ContextNode) node) : null;
 		}
@@ -968,7 +996,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void nameTabPanel(Object element) {
-		inspector.setTitle(new PartIcon(Part.of(element)),
+		inspector.setTitle(PartIcon.of(element),
 				element instanceof Entity ? words.get(Part.of(element).key) : Part.label((ResidentNode) element, words));
 	}
 
@@ -1484,8 +1512,8 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
-		public boolean editNode(ResidentNode node, String step, String question, String action, Runnable change, String said) {
-			if (!mayEdit(question, action)) {
+		public boolean editNode(ResidentNode node, String step, Ask question, Runnable change, String said) {
+			if (!mayEdit(null, null) || question != null && !(confirm == null ? askUser(question) : confirm.test(question.text))) {
 				return false;
 			}
 			changeNode(node, step, change, () -> said);
@@ -1554,11 +1582,14 @@ public class MEBNEditor extends JPanel {
 		String said = toSay.get();
 		if (!after.isSameAs(before)) {
 			TablePanel table = dock.getTable();
-			boolean tableGone = !after.hasTableOf(before) && typed != null && typed.equals(nodeSteps.typedIn(node));
-			if (tableGone) { // the change wrote another table; Apply made the typed text the model's, so there it isn't lost
+			String still = nodeSteps.typedIn(node);
+			// a starting distribution that follows new limits leaves what is typed; Apply made it the model's, so there it isn't lost
+			boolean tableGone = !after.hasTableOf(before) && !after.isNumberAs(before) && still != null;
+			boolean replaces = !after.hasTableOf(before) && (!after.isNumberAs(before) || typed != null && still == null);
+			if (tableGone) {
 				table.showAnother(null);
 			}
-			canvas.addStep(new NodeStep(node, before, after, step, said, tableGone ? typed : null, nodeSteps));
+			canvas.addStep(new NodeStep(node, before, after, step, said, replaces, tableGone ? typed : null, nodeSteps));
 			controller.editedByStep();
 		}
 		if (said != null && after.isSameAs(before)) {
@@ -2663,7 +2694,7 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public boolean edit(Runnable change, String said) {
 			ResidentNode node = dock.getTable().getNode();
-			return NodeEdits.isNumber(node) ? partHost.editNode(node, words.get("stepTable", node.getName()), null, null, change, said)
+			return NodeEdits.isNumber(node) ? partHost.editNode(node, words.get("stepDistribution", node.getName()), null, change, said)
 					: partHost.edit(null, null, change, said);
 		}
 
