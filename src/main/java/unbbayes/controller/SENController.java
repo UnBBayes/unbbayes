@@ -283,6 +283,13 @@ public class SENController {
 		}
 	}
 
+	/** Tells the algorithm in use that the network goes back to what the user edits (#54). */
+	public void returnToEditing() {
+		if (getInferenceAlgorithm() != null) {
+			getInferenceAlgorithm().returnToEditing();
+		}
+	}
+
 	/**
 	 * The strengths of arcs turn arcs round and change tables in the network itself, and draw it in their own way. Their option
 	 * panels take that back when the compiled view is hidden, as on the way to edit mode, so they are told so here.

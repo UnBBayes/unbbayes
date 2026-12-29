@@ -22,7 +22,15 @@ public final class PluginStart {
 	/** How long to wait for the UnBBayes that has just asked for the restart, when something waits for it. */
 	private static final long PATIENCE_MS = 5000;
 
+	/** how many changes this start made */
+	private static volatile int made;
+
 	private PluginStart() {
+	}
+
+	/** @return how many changes the start of this program made; 0 if none, or if none was tried */
+	public static int getMade() {
+		return made;
 	}
 
 	/**
@@ -43,7 +51,9 @@ public final class PluginStart {
 					if (shared != null && !shared.getAbsoluteFile().equals(folder.getAbsoluteFile())) {
 						others.addAll(PluginCopy.readSharedFolder(shared));
 					}
-					remember(folder, others, PluginExchange.run(folder, others, core, lock).getDone());
+					List<WaitingChange> done = PluginExchange.run(folder, others, core, lock).getDone();
+					made = done.size();
+					remember(folder, others, done);
 					KeptFiles.keep(folder, KeptFiles.getFolder(), lock);
 				}
 			} finally {

@@ -110,7 +110,7 @@ UnBBayes 5 and start UnBBayes from a terminal.
 ## What changed in the core
 
 **No public class or method of 4.54.0 is gone or has another signature so far.** We compared every public and protected one
-with the core on `main` on 28 December 2026. These work differently, and a plug-in that uses them may have to change:
+with the core on `main` on 29 December 2026. These work differently, and a plug-in that uses them may have to change:
 
 | What | Until 4.54 | In 5.0 | What to do |
 |---|---|---|---|
@@ -121,6 +121,11 @@ with the core on `main` on 28 December 2026. These work differently, and a plug-
 | `NetworkController.setNodeName(Node, String)` | changed only the name | also changes a description that was the old name ([#2985](https://github.com/UnBBayes/unbbayes/issues/2985)) | Nothing, unless you relied on the old description |
 | `SENController.setInferenceAlgorithm` | kept the earlier algorithm's numbers in a compiled network | compiles again and enters the evidence again ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)) | Remove your own second compilation, if you had one |
 | `EvidenceTree.setLikelihoodEvidenceDialogBuilder` | chose the window for uncertain evidence, and so whether people type likelihoods or new probabilities | the algorithm's `takesNewProbabilities()` chooses. The method only replaces the window of the kind you give it ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)) | If you set a `SoftEvidenceDialogBuilder`, override `takesNewProbabilities()` and `getNewProbabilities(INode)` in your algorithm. Otherwise people are asked for likelihoods, without a message |
+| `PotentialTable.opTab(table, operator)` | with a variable that your table lacks, used only the numbers of its first state, without a message | throws `IllegalArgumentException` ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | If your table lacks a variable on purpose, as the utilities of a clique do, call `opTab(table, operator, leftOut)` |
+| `ProbabilisticTable.removeVariable(INode)` | didn't check that the variable is in the table | throws `IllegalArgumentException` if it isn't ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | If that can happen in your plug-in, ask first: `if (table.getVariableIndex((Node) variable) >= 0) table.removeVariable(variable);` |
+| `Network.removeNode`, with the node of another network, such as a copy | left the arcs of this network's node | removes them too ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nothing, unless you removed the arcs yourself afterwards |
+| `BestPlan`, the best plan of an influence diagram | with findings that can't all be true, gave zeros, so every option was a best one | refuses them with an exception ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and tell the user |
+| `FastLWApproximateEvaluation.evaluate(…)`, *Evaluate network* | with findings that can't all be true, returned a result made of zeros | throws `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and show its message |
 
 **If your plug-in is an inference algorithm,** `IInferenceAlgorithm` has new methods. Each has a default, so your class still
 compiles. Check whether the default is true for yours:
@@ -128,6 +133,7 @@ compiles. Check whether the default is true for yours:
 | New method | Default | Override it if |
 |---|---|---|
 | `takesNewProbabilities()` | `false`: the numbers of uncertain evidence are likelihoods | your algorithm takes them as new probabilities, or hands the evidence to one that does |
+| `evidenceRemoved(INode)` | does nothing | your algorithm keeps something about the evidence outside the node, or hands the evidence to another algorithm: pass the call on ([#4294](https://github.com/UnBBayes/unbbayes/issues/4294)) |
 | `getNewProbabilities(INode)` | `null` | you override `takesNewProbabilities()` |
 | `propagationChangesNetwork()` | `false` | propagating deletes nodes or changes the network for good |
 | `getStatusNotice()` | `null` | people should know something about the last calculation, for example that it stopped early |

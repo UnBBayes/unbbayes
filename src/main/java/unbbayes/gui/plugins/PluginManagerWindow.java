@@ -38,6 +38,7 @@ import unbbayes.util.ResourceController;
 import unbbayes.util.extension.install.PluginCopy;
 import unbbayes.util.extension.install.PluginEntry;
 import unbbayes.util.extension.install.PluginShelf;
+import unbbayes.util.extension.install.PluginStart;
 import unbbayes.util.extension.install.StartMemory;
 import unbbayes.util.extension.manager.RefusedPlugin;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
@@ -101,11 +102,23 @@ public final class PluginManagerWindow extends JDialog {
 		window.setVisible(true);
 	}
 
+	/** @return whether the plug-in manager asked for the restart that led to this start, so {@link #atStart} opens the window again */
+	public static boolean isRestarted(UnBBayesPluginContextHolder holder) {
+		try {
+			PluginDescriptor core = holder.getPluginManager().getRegistry().getPluginDescriptor(holder.getPluginCoreID());
+			return StartMemory.read(holder.getOwnPluginsDirectory(core.getVersion())).isRestarted();
+		} catch (RuntimeException e) {
+			Debug.println(PluginManagerWindow.class, "Can't tell whether the manager asked for this start", e);
+			return false;
+		}
+	}
+
 	/**
 	 * Shows the message at the start of UnBBayes (#4072) if it has something new to say, and the manager if the user asks for it there. It returns at
-	 * once: the message opens when the published list has arrived, or can't.
+	 * once: the message opens when the published list has arrived, or can't. After <i>Restart UnBBayes</i> the window opens again and no message
+	 * comes (#4553, D9).
 	 * @param quit as for {@link #open}
-	 * @param count hears the number of plug-ins that the message names, for the menu
+	 * @param count hears the number for the menu: what the message names, and the box
 	 * @param refused the loader's refusals that no window has shown yet
 	 * @param problems the loader's problems that no window has shown yet
 	 * @param loader shows those of the two that the message doesn't cover, when the message itself isn't shown; both can be empty
@@ -122,7 +135,17 @@ public final class PluginManagerWindow extends JDialog {
 		}
 		StartMemory memory = StartMemory.read(shelf.getFolder());
 		StartNotice.Plan plan = StartNotice.plan(shelf, memory, refused, problems);
-		count.accept(plan.named.size());
+		count.accept(plan.count());
+		if (memory.isRestarted()) {
+			memory.setRestarted(false);
+			memory.tell(plan.named, plan.more); // the window says it
+			loader.accept(plan.refused, plan.problems);
+			shelf.setMade(PluginStart.getMade());
+			PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), View.INSTALLED, quit);
+			shelf.check();
+			window.setVisible(true); // closes the shelf
+			return;
+		}
 		if (!plan.isNews) {
 			shelf.close();
 			loader.accept(plan.refused, plan.problems);
@@ -132,13 +155,21 @@ public final class PluginManagerWindow extends JDialog {
 			for (Window each : owner.getOwnedWindows()) {
 				if (each instanceof PluginManagerWindow && each.isShowing()) { // the list came late, and the user is there already
 					shelf.close();
+					loader.accept(plan.refused, plan.problems); // what the message would have added
 					return;
 				}
 			}
-			memory.tell(plan.named);
-			StartNotice.Choice choice = StartNotice.ask(owner, shelf, plan, getLanguage());
+			memory.tell(plan.named, plan.more);
+			List<String> again = Restarter.getCommand();
+			StartNotice.Choice choice = StartNotice.ask(owner, shelf, plan, getLanguage(), again != null);
 			if (choice == StartNotice.Choice.LATER) {
 				shelf.close();
+				return;
+			}
+			if (choice == StartNotice.Choice.RESTART || choice == StartNotice.Choice.PUT_ASIDE) {
+				shelf.close();
+				restart(owner, shelf, new PluginWords(getLanguage()), again, quit,
+						choice == StartNotice.Choice.PUT_ASIDE ? shelf::putAside : null);
 				return;
 			}
 			PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), View.INSTALLED, quit);
@@ -155,6 +186,35 @@ public final class PluginManagerWindow extends JDialog {
 			}
 		});
 		shelf.check();
+	}
+
+	/**
+	 * Asks about unsaved work and restarts UnBBayes. Unless the user cancels, the next start opens the manager again (D9).
+	 * @param again the command that starts UnBBayes; null if it can't start itself, and the button only said Quit
+	 * @param before what has to happen first; null if nothing
+	 */
+	private static void restart(JFrame owner, PluginShelf shelf, PluginWords words, List<String> again, Consumer<Runnable> quit,
+			PluginManagerPanel.Step before) {
+		EventQueue.invokeLater(() -> quit.accept(() -> {
+			if (before != null) {
+				try {
+					before.run();
+				} catch (IOException e) { // the next start shows the same box again
+					Debug.println(PluginManagerWindow.class, "Can't put aside what waited", e);
+					say(owner, words, words.get("notWritable", shelf.getFolder()));
+				}
+			}
+			StartMemory memory = StartMemory.read(shelf.getFolder());
+			memory.setRestarted(true);
+			memory.write();
+			if (again != null && !Restarter.start(again)) {
+				say(owner, words, words.get("startAgain"));
+			}
+		}));
+	}
+
+	private static void say(Component over, PluginWords words, String text) {
+		JOptionPane.showMessageDialog(over, text, words.get("title"), JOptionPane.PLAIN_MESSAGE);
 	}
 
 	private static PluginShelf openShelf(UnBBayesPluginContextHolder holder) throws IOException {
@@ -255,23 +315,7 @@ public final class PluginManagerWindow extends JDialog {
 		@Override
 		public void restart(PluginManagerPanel.Step before) {
 			dispose();
-			EventQueue.invokeLater(() -> quit.accept(() -> {
-				if (before != null) {
-					try {
-						before.run();
-					} catch (IOException e) { // the next start shows the same box again
-						Debug.println(PluginManagerWindow.class, "Can't put aside what waited", e);
-						say(owner, words.get("notWritable", shelf.getFolder()));
-					}
-				}
-				if (again != null && !Restarter.start(again)) { // without a command, the button only said Quit
-					say(owner, words.get("startAgain"));
-				}
-			}));
-		}
-
-		private void say(Component over, String text) {
-			JOptionPane.showMessageDialog(over, text, words.get("title"), JOptionPane.PLAIN_MESSAGE);
+			PluginManagerWindow.restart(owner, shelf, words, again, quit, before);
 		}
 
 		@Override
