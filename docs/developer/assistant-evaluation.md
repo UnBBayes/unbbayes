@@ -220,6 +220,44 @@ First run (2026-12-14, qwen3.5:9b on Ollama, one run each):
 
 ## Results
 
+### Gemini, five runs (#1061, 2026-12-22 to 2026-12-26)
+
+The first complete week of [Weekly runs](#weekly-runs-1061): **gemini-3.5-flash-lite** on Google's free tier, 98 tasks, five
+runs on five days. Run 1 was on `0be4925ce`, the others on `3cb12ab84`. Both are older than #3103, which changed how the
+assistant builds a whole network in one request, so **those builds can go differently today**. The step-by-step tasks don't
+get #3103's new check.
+
+| Kind | Passed / graded, all runs | Per run (min-max) |
+|---|---|---|
+| Probabilities | 50 / 50 | 100% |
+| D-separation | 33 / 36 | 89-100% |
+| Docs | 24 / 24 | 100% |
+| Edits | 20 / 20 | 100% |
+| Show | 57 / 57 | 100% |
+| Build | 8 / 52 | 9-18% |
+| Fix | 38 / 46 | 70-100% |
+| Explain | 50 / 57 | 85-92% |
+| Path | 5 / 5 | 100% |
+| Elicit | 47 / 49 | 89-100% |
+| Scope | 46 / 48 | 90-100% |
+| **All** | **378 / 444 (85%)** | **83-88%** |
+
+English: 332 of 395 (84%). Portuguese: 46 of 49 (94%), without a build among its tasks. Median time per graded task: 5 s.
+
+- **Builds:** the two requests for a whole network (`hands-build-10` and `11`) passed 8 of 10 times. The nine step-by-step
+  tasks passed 0 of 42.
+- **Why builds fail:** 33 of the 44 failures are "filled tables before the user agreed", as in the first run below. In 6 it asked for the
+  numbers without suggesting any, in 3 it left tables uniform, and in 2 it listed a big table in full.
+- **Tables the wrong way round (#4387).** In `hands-fix-4` (4 of 5 runs), `hands-fix-6` (1 of 5) and `hands-fix-8` (2 of 4) the
+  answer repeats the person's numbers, and the table has them swapped. In `hands-elicit-7` (run 4) two of the person's
+  numbers are in each other's rows, in the answer too.
+- **The grader's fault, not the model's (#4386):** the five failures of `hands-explain-8`. Every answer names the right finding,
+  but says that it mattered "more", not "most". The table counts them as failures, as they were graded.
+- **46 tasks weren't graded:** 45 because of the daily limit, 1 because the service was busy.
+- **Without the tools** (run 1 only, 22 tasks graded both ways): 14 right, against 21 with them.
+
+The saved runs and the full report are in `tools/assistant-eval/results/2026-W52-gemini-3.5-flash-lite/`.
+
 ### Gemini, hosted (#1057, 2026-12-22)
 
 The first hosted run: **gemini-3.5-flash-lite** on Google's free tier, the provider the setup screen
