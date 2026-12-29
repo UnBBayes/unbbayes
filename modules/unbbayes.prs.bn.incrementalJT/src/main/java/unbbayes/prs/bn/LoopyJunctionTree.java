@@ -113,8 +113,24 @@ public class LoopyJunctionTree extends JunctionTree {
 		}
 	}
 	
-	
-	
+	/**
+	 * {@link JunctionTree} answers this only for its own class, because the trees of some plug-ins keep other numbers than
+	 * probabilities. This one keeps probabilities, so a total of 0 means that no combination of states is left (#4343).
+	 * Not {@link #getN()}: as a float, it is 0 for findings that are only very improbable too.
+	 * @return never true while {@link #isLoopy()}: rounding can end in zeros there, so they don't say that the findings
+	 *         can't all be true. {@link #isEvidenceTooImprobable()} says then that there is no answer
+	 */
+	@Override
+	protected boolean isEvidenceImpossible() {
+		return !isLoopy() && getLogN() == Double.NEGATIVE_INFINITY;
+	}
+
+	/** After a propagation: true if there is no answer, but the findings may all be true (#4343). */
+	@Override
+	protected boolean isEvidenceTooImprobable() {
+		double total = getLogN();
+		return Double.isNaN(total) || isLoopy() && total == Double.NEGATIVE_INFINITY;
+	}
 
 	/**
 	 * TODO this is not thread-safe.

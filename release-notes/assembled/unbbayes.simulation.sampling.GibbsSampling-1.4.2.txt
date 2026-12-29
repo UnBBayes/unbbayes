@@ -1,0 +1,12 @@
+==== release-notes/unbbayes.simulation.sampling.GibbsSampling/4260.fix.md
+Evidence that leaves more than one state open is counted as such. Gibbs sampling used to take "not this state" for "this
+state", and uncertain evidence for the first state, without a message. The node itself now shows the probabilities of its states.
+Uncertain evidence that depends on other nodes is refused with a message.
+
+changes.xml: Gibbs sampling counts "not this state" and uncertain evidence. It took them for one observed state.
+==== release-notes/unbbayes.simulation.sampling.GibbsSampling/4317.fix.md
+One chain with millions of samples gives the right probabilities. The more samples you asked for, the less exact they became,
+without a message: 5 million samples could show 4.80% for 5.08%. **From about a million samples on, please use this version.**
+Several chains, the usual setting, weren't affected.
+
+changes.xml: Gibbs sampling with one chain and a million samples or more gave less exact probabilities, without a message.

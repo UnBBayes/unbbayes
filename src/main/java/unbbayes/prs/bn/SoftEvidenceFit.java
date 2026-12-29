@@ -82,9 +82,7 @@ public final class SoftEvidenceFit {
 			double largest = 0;
 			for (int i = 0; i < given.length; i++) {
 				double miss = Math.abs(node.getMarginalAt(i) - given[i]);
-				if (!(miss <= largest)) {
-					largest = miss;
-				}
+				largest = Math.max(largest, miss); // it keeps NaN; a comparison would lose it at the next state (#4423)
 				if (!(miss <= worst + 1e-6)) { // of two states equally far off, the first one
 					worst = miss;
 					worstState = i;
@@ -262,10 +260,7 @@ public final class SoftEvidenceFit {
 	private double measure() {
 		double largest = 0;
 		for (Target target : targets) {
-			double miss = target.miss();
-			if (!(miss <= largest)) {
-				largest = miss;
-			}
+			largest = Math.max(largest, target.miss()); // it keeps NaN; a comparison would lose it at the next node (#4423)
 		}
 		return largest;
 	}

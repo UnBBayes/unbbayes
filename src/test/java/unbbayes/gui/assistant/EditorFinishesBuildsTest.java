@@ -39,7 +39,8 @@ public class EditorFinishesBuildsTest {
 		model.calls(null, "add_node", "{'name': 'Coin', 'states': ['heads', 'tails']}", "add_node",
 				"{'name': 'Win', 'states': ['yes', 'no']}", "add_edge", "{'from': 'Coin', 'to': 'Win'}");
 		model.calls(null, "set_cpt", "{'node': 'Coin', 'probabilities': [0.5, 0.5], 'source': 'llm'}", "set_cpt",
-				"{'node': 'Win', 'probabilities': [[0.9, 0.1], [0.1, 0.9]], 'source': 'llm'}");
+				"{'node': 'Win', 'rows': [{'given': {'Coin': 'heads'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Coin': 'tails'}, 'probabilities': [0.1, 0.9]}], 'source': 'llm'}");
 		model.text("Now I'll show it.");
 		model.text("Built.");
 

@@ -222,6 +222,15 @@ public class ChainOfResponsibilityInferenceDelegator
 		return algorithm != null && algorithm.propagationChangesNetwork();
 	}
 
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		if (algorithm != null) {
+			algorithm.evidenceRemoved(node);
+		}
+	}
+
 	/**
 	 * Returns the direct instance of the network to run inference.
 	 */

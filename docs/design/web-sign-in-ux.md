@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use) — **Updated:** 2026-12-24
+claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use), #3892 (minimum age) — **Updated:** 2026-12-29
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -57,6 +57,8 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
  │                                            │
  │  Keep your networks on any browser, share  │
  │  them, and use the API.                    │
+ │  To make an account, you must be at        │
+ │  least 17.                                 │
  │                                            │
  │  [ G  Continue with Google              ]  │
  │  [ ◯  Continue with GitHub              ]  │
@@ -82,6 +84,7 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
   - A provider that isn't configured isn't shown.
 - **The privacy line** is always visible, never behind a link. `Privacy notice` opens `/privacy`
   in a new tab. Until that page exists (#1341), it opens the privacy section of the user guide.
+- **The age** is in normal text above the buttons (§11c).
 - **The line about the terms of use** is below it (§11b).
 - **`Keep using as a guest`** closes the dialog and is a text button.
   - When a limit opened the dialog, it reads `Not now`.
@@ -672,6 +675,27 @@ The link opens a new tab, in the editor's language. **It is there only if the se
 someone else, the operator can give the address of their own terms, as with the notice. There is no link in the account menu, at the top of `/account` or in the cookie bar: the
 footer is on those pages already.
 
+## 11c. The minimum age ([#3892](https://github.com/UnBBayes/unbbayes/issues/3892))
+
+**An account is for people of 17 and older** ([Rommel, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169071346)). It was 16 before. Today only the privacy notice says an age, and nobody has to read that before signing in. So the age stands in three places:
+
+| Where | English | Português |
+|---|---|---|
+| The sign-in dialog, above the buttons | To make an account, you must be at least 17. | Para criar uma conta, é preciso ter pelo menos 17 anos. |
+| The terms of use, a new part *Your age* · *A sua idade* after *The site* | You must be at least 17 to make an account. If you are under 18, read these terms with a parent or guardian first. | Você precisa ter pelo menos 17 anos para criar uma conta. Se você tem menos de 18 anos, leia estes termos primeiro com a sua mãe, o seu pai ou outro responsável. |
+| The privacy notice, *Age* · *Idade*, the whole part | You must be at least 17 to make an account. | Você precisa ter pelo menos 17 anos para criar uma conta. |
+
+**These words are a proposal.** Rommel approves them, and the day from which they apply, before they go live. They are proposed for Web 1.3.0.
+
+- **Everybody who isn't signed in sees it,** also somebody who has an account and is signed out, because the page can't tell the two apart. The sentence fits both: it says *To make an account*. When a signed-in person signs in again, links another way in or deletes the account, it isn't there.
+- **It is a rule of web.unbbayes.org.** The dialog shows the line only with the site's own terms (`/terms`). Whoever runs their own server decides about ages in their own terms.
+- **No box to tick, and no date of birth.** The server couldn't check either, and we would keep one more thing about everybody.
+- **The user guide says it too,** in *Guests and accounts* · *Visitantes e contas*, with the same version of the site: *On web.unbbayes.org, you must be at least 17 to make an account.* · *Em web.unbbayes.org, é preciso ter pelo menos 17 anos para criar uma conta.*
+- **Accounts that exist already stay** (proposed; Rommel decides it together with the words). We can't tell how old their owners are: an account has a name, an ID from Google or GitHub, and two times. The new words are about *making* an account, so they ask nothing of somebody who has one.
+- **The notice's sentence about guests goes:** *Younger people can use the editor as guests.* · *Quem é mais novo pode usar o editor como visitante.* It reads like an invitation to people under the minimum age ([Rommel, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169148245)). Who can use the editor stays the same.
+- **Why 17, and what we think about Brazil's law on children online:** [our own assessment](../developer/web-young-people.md).
+- **With homework (Web 1.4.0)** the sentences in the terms and the notice become *to make an account, and to give or do homework* · *para criar uma conta e para dar ou fazer tarefas*.
+
 ## 12. Session ends while editing (WebSocket 4401, 4403)
 
 - **4401 for a user whose session ended** (signed out elsewhere, or expired):
@@ -806,6 +830,8 @@ For everything on this page that isn't built yet. What is built has its words in
 | **Terms of use (§11b)** |  |
 | By signing in, you accept the Terms of use. | Ao entrar, você aceita os Termos de uso. |
 | By using this site, you accept the Terms of use. | Ao usar este site, você aceita os Termos de uso. |
+| **The minimum age (§11c)** |  |
+| To make an account, you must be at least 17. | Para criar uma conta, é preciso ter pelo menos 17 anos. |
 | **Cookies (§11a)** |  |
 | UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
 | Learn more | Saiba mais |
