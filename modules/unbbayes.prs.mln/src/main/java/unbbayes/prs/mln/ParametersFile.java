@@ -74,6 +74,10 @@ final class ParametersFile {
 	 * Sets Tuffy's options from the parameters: each parameter goes to the option of the same name, such as
 	 * {@code -maxTries}. A name that Tuffy doesn't have is left out. An empty text gives nothing: a number keeps
 	 * Tuffy's own, and a text is null, because with an empty text Tuffy looked for a predicate without a name (#3096).
+	 * <p>
+	 * {@code -maxFlips} is left out on purpose, and Tuffy keeps its own limit of 10 flips for each atom. The file that
+	 * ships says 100, in every copy installed so far, which is far too few for a large network: MAP answers broke many
+	 * more rules, without a message (#4411).
 	 * @param parameters the parameters, with their values as {@link Parameter#getDefaultValue()}
 	 * @param options the options to set
 	 * @return the names of the parameters whose value isn't a number although Tuffy needs one; empty if all were taken
@@ -82,6 +86,9 @@ final class ParametersFile {
 		List<String> wrong = new ArrayList<String>();
 		CommandOptions defaults = new CommandOptions();
 		for (Parameter parameter : parameters) {
+			if (parameter.getLabel().equals("-maxFlips")) {
+				continue;
+			}
 			for (Field field : CommandOptions.class.getFields()) {
 				Option option = field.getAnnotation(Option.class);
 				if (option == null || !option.name().equals(parameter.getLabel())) {

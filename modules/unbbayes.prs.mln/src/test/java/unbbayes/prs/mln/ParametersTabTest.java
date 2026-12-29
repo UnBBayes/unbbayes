@@ -170,19 +170,31 @@ public class ParametersTabTest {
 	}
 
 	/**
-	 * Infer takes what the tab shows: after a restart without any click, and after an edit (#4411). Here it stops right
-	 * after, at the settings of the database, which the test's home folder doesn't have.
+	 * Infer takes what the tab shows, also when nothing was clicked in the tab, as after a restart (#4411). The second
+	 * field has a wrong value, so Infer stops there and needs no database.
 	 */
 	@Test
 	public void inferTakesTheValuesOfTheTab() throws Exception {
-		write("-mcsatSamples;a;Samples;Integer;3000\n-maxFlips;options.maxFlips;Flips;Float;500\n");
+		write("-mcsatSamples;a;Samples;Integer;3000\n-maxTries;options.maxTries;Tries;Integer;many\n");
 		Janela window = window();
-		CommandOptions options = (CommandOptions) get(window, "options");
-		assertEquals(new CommandOptions().mcsatSamples, options.mcsatSamples);
-		assertEquals(Collections.emptyList(),
-				ParametersFile.apply(ParametersFile.read(file), options));
-		assertEquals(3000, options.mcsatSamples);
-		assertEquals(500, options.maxFlips);
+		AbstractButton infer = (AbstractButton) get(window, "inferButton");
+		infer.setEnabled(true);
+		infer.doClick();
+		assertEquals(3000, ((CommandOptions) get(window, "options")).mcsatSamples);
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).contains("-maxTries"));
+	}
+
+	/** What the file that ships gives Tuffy. Its -maxFlips of 100 stays out: with it, MAP answers got much worse. */
+	@Test
+	public void theShippedFile() throws Exception {
+		CommandOptions options = new CommandOptions();
+		assertEquals(Collections.emptyList(), ParametersFile.apply(
+				ParametersFile.read(new File("plugins/unbbayes.prs.mln", ParametersFile.NAME)), options));
+		assertEquals(new CommandOptions().maxFlips, options.maxFlips);
+		assertEquals(100, options.maxTries);
+		assertEquals(20, options.mcsatSamples);
+		assertEquals(null, options.cwaPreds);
 	}
 
 	/** A value that isn't a number is a message, and nothing is written. Empty gives Tuffy its own value. */
