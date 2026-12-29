@@ -438,7 +438,8 @@ Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evid
 
 #### Com uma turma
 
-Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). Um link basta:
+Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). O tutorial
+[Mostre uma rede à sua turma](tutorial-web-turma.md) passa por isso com imagens. Um link basta:
 
 1. Clique em **Compartilhar** e ligue **Os outros só assistem**. Agora só você pode mudar a rede.
 2. Crie um link com **Pode editar** que termine depois da aula e mande-o para todos. Eles veem na hora o que você faz, inclusive as evidências, e não precisam de conta.

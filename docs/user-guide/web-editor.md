@@ -435,7 +435,8 @@ Everyone who has the network open sees each change at once, evidence included.
 
 #### With a class
 
-Since 1.3.0 you can show a network first and let the class work in it later (#3888). One link is enough:
+Since 1.3.0 you can show a network first and let the class work in it later (#3888). The tutorial
+[Show a network to your class](../tutorials/web-class.md) goes through it with pictures. One link is enough:
 
 1. Click **Share** and switch on **Everybody else only watches**. Now only you can change the network.
 2. Make a link with **Can edit** that ends after the class, and send it to everybody. They see what you do at once, evidence included, and don't need an account.
