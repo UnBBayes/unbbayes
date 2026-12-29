@@ -1,7 +1,9 @@
 package unbbayes.gui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
@@ -19,6 +21,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 
 /**
  * The window tells an algorithm that changes the network to put it back (#54): before the editing shows, and before another
@@ -116,6 +119,34 @@ public class BackToEditingTest {
 			compile();
 			window.getController().setInferenceAlgorithm(new Recording("second"));
 			assertEquals(Collections.singletonList("first while compiled, in use"), calls);
+		});
+	}
+
+	/** A first compile that fails has changed the network already, and nothing else tells the algorithm. */
+	@Test
+	public void theNetworkIsPutBackAfterACompileThatFailsHalfway() throws Throwable {
+		withWindow(() -> {
+			unbbayes.prs.bn.SingleEntityNetwork net = window.getController().getSingleEntityNetwork();
+			TreeVariable a = (TreeVariable) net.getNode("A");
+			window.getController().getSENController().setErrorReporter((title, message) -> calls.add("error: " + message));
+			window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() {
+				@Override
+				public void run() {
+					a.appendState("added");
+					throw new IllegalStateException("halfway");
+				}
+
+				@Override
+				public void returnToEditing() {
+					if (a.getStatesSize() == 3) {
+						a.removeLastState();
+					}
+				}
+			});
+			assertFalse(window.getController().compileNetwork());
+			assertEquals(2, a.getStatesSize());
+			assertEquals(1, calls.size());
+			assertTrue(calls.get(0), calls.get(0).contains("halfway"));
 		});
 	}
 

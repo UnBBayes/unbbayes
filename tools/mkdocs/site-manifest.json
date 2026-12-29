@@ -9,8 +9,9 @@
     "`pages` are globs relative to the repository root. A product's pages bring the files under docs/ they link to",
     "(pictures, downloads) from the same tag. A product's `tag` may be a docs release (docs-v*) when its pages were",
     "written after its own tag was cut. See docs/developer/docs-on-release.md.",
-    "A product whose tag has none of its pages yet needs \"unreleased\": true: its pages, their nav entries and the table",
-    "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
+    "A page of the site tag that matches a product's globs, but that its tag doesn't have, stays off the site with its nav",
+    "entry and the table rows that link only to it (#4551). A product that has never had a release also needs",
+    "\"unreleased\": true (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
     "tag": "v4.54.2",
@@ -74,17 +75,6 @@
         "docs/pt/tutorial-mcp*.md",
         "docs/pt/servidor-mcp.md",
         "docs/pt/guia-mcp.md"
-      ]
-    },
-    {
-      "name": "mcp-1.4.0",
-      "_comment": "Core 4.54.0 on main has this tutorial, which needs MCP 1.4.0. Delete this entry in the pull request that sets mcp to mcp-v1.4.0.",
-      "tag": "mcp-v1.3.0",
-      "tag_prefix": "mcp-v1.4.0",
-      "unreleased": true,
-      "pages": [
-        "docs/tutorials/mcp-expert-data.md",
-        "docs/pt/tutorial-mcp-especialista-dados.md"
       ]
     },
     {
