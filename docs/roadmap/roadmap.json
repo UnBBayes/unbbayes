@@ -57,15 +57,9 @@
       "column": "Now"
     },
     {
-      "id": "core-4.54.2",
-      "project": "core",
-      "name": "Core 4.54.2 · Two repairs for Java programs",
-      "column": "Now"
-    },
-    {
       "id": "learning-1.18.1",
       "project": "learning",
-      "name": "Learning 1.18.1, Incremental Learning 1.3.3 and Monte Carlo 1.2.2, built on Core 4.54.2 · With MLN 1.0.9",
+      "name": "Learning 1.18.1 · A repair for virtual evidence · With MLN 1.0.9",
       "column": "Now"
     },
     {
@@ -124,7 +118,8 @@
       "id": "mebn-learning-0.5.0",
       "project": "mebn-learning",
       "name": "MEBN Learning 0.5.0 · Numeric columns",
-      "column": "Now"
+      "column": "Now",
+      "tracking": 4510
     },
     {
       "id": "mebn-1.27.0",
@@ -248,10 +243,23 @@
       "column": "Later"
     },
     {
+      "id": "libraries-central",
+      "project": "learning",
+      "name": "Libraries on Maven Central · Core, Learning and Monte Carlo",
+      "column": "Later"
+    },
+    {
       "id": "mebn-learning-research",
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "core-4.54.2",
+      "project": "core",
+      "name": "Core 4.54.2 · Two repairs for Java programs",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "core-4.54.1",
