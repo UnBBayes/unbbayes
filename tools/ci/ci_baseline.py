@@ -36,6 +36,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -297,18 +298,63 @@ def baseline(agg):
 
 # --- GitHub (collect) ---
 
-AT_A_TIME = 6        # calls side by side in newest()
-CALL_SECONDS = 60    # the longest that one call may take; a job log or a run's logs come in about 10 s
+AT_A_TIME = 6         # calls side by side in newest()
+CALL_SECONDS = 180    # the longest that one call may take; a job log or a run's logs come in about 10 s
+
+
+class GivenUp(Exception):
+    """A call that didn't start, because newest() gives up."""
+
+
+class Calls:
+    """The `gh` calls of all threads. stop() ends those that run and lets no new one start, so that a time limit in the main thread ends the
+    whole program: Python waits for its threads before it ends, and a thread waits for its call."""
+
+    def __init__(self):
+        self.lock, self.running, self.stopped = threading.Lock(), set(), False
+
+    def run(self, args, stdout=subprocess.PIPE):
+        """What `gh <args>` writes, as bytes; to the file `stdout` when one is given."""
+        cmd = ["gh", *args]
+        with self.lock:
+            if self.stopped:
+                raise GivenUp(" ".join(cmd))
+            call = subprocess.Popen(cmd, stdout=stdout, stderr=subprocess.PIPE)
+            self.running.add(call)
+        try:
+            out, err = call.communicate(timeout=CALL_SECONDS)
+        except BaseException:        # also the time limit, when the main thread is the one that waits here
+            call.kill()
+            call.communicate()
+            raise
+        finally:
+            with self.lock:
+                self.running.discard(call)
+        if call.returncode:
+            raise subprocess.CalledProcessError(call.returncode, cmd, out, err)
+        return out
+
+    def stop(self):
+        with self.lock:
+            self.stopped = True
+            for call in self.running:
+                call.kill()
+
+    def go_on(self):
+        with self.lock:
+            self.stopped = False
+
+
+CALLS = Calls()
 
 
 def gh_json(path):
-    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True, timeout=CALL_SECONDS).stdout)
+    return json.loads(CALLS.run(["api", path]))
 
 
 def gh_text(path):
     # job logs hold terminal colour codes, which gh refuses to print without this flag
-    return subprocess.run(["gh", "api", path, "--allow-escape-sequences"], check=True, capture_output=True,
-                          text=True, errors="replace", timeout=CALL_SECONDS).stdout
+    return CALLS.run(["api", path, "--allow-escape-sequences"]).decode("utf-8", "replace")
 
 
 def gh_file(path, target):
@@ -316,7 +362,7 @@ def gh_file(path, target):
     for last in (False, True):
         try:
             with open(target, "wb") as f:
-                subprocess.run(["gh", "api", path], check=True, stdout=f, timeout=CALL_SECONDS)
+                CALLS.run(["api", path], stdout=f)
             return
         except subprocess.CalledProcessError:
             if last:
@@ -392,7 +438,7 @@ def newest(run_folder, shards, cache, n=10, look_back=60):
     picked, have = [], {s: 0 for s in shards}
     # Side by side: one after the other, ten logs took 95 s and 60 lists of jobs 48 s, so the guard ran out of its 120 s in 44 of
     # 72 checks (2026-12-29, #3624). The choice stays the same, because the lists are looked at in their order.
-    pool = ThreadPoolExecutor(AT_A_TIME)
+    pool, done = ThreadPoolExecutor(AT_A_TIME), False
     try:
         saving = []
         for i in range(0, len(before[:look_back]), AT_A_TIME):
@@ -414,11 +460,14 @@ def newest(run_folder, shards, cache, n=10, look_back=60):
                 picked.append(folder)
                 for s in wanted:
                     have[s] += 1
-        for done in saving:
-            done.result()      # an error in a thread is an error here
+        for saved in saving:
+            saved.result()      # an error in a thread is an error here
+        done = True
     finally:
-        # doesn't wait: the guard's time limit must end this at once. What still runs ends by its own limit (CALL_SECONDS)
-        pool.shutdown(wait=False, cancel_futures=True)
+        if not done:            # an error, or the guard's time limit: end the calls that run, or their threads keep the program alive
+            CALLS.stop()
+        pool.shutdown(cancel_futures=True)
+        CALLS.go_on()
     return picked[::-1]
 
 
