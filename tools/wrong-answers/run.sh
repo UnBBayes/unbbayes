@@ -10,7 +10,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="$ROOT/target/wrong-answers"
 JAVAC="${JAVA_HOME:+$JAVA_HOME/bin/}javac"
 JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
-MODULES="unbbayes.simulation.montecarlo.sampling unbbayes.simulation.likelihoodweighting.inference unbbayes.simulation.sampling.GibbsSampling unbbayes.prs.bn.incrementalJT unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm unbbayes.prs.bn.inference.extension.NoisyMax unbbayes.prs.msbn unbbayes.prs.oobn unbbayes.learning unbbayes.prs.mebn unbbayes.datamining"
+MODULES="unbbayes.simulation.montecarlo.sampling unbbayes.simulation.likelihoodweighting.inference unbbayes.simulation.sampling.GibbsSampling unbbayes.prs.bn.incrementalJT unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm unbbayes.prs.bn.inference.extension.NoisyMax unbbayes.prs.msbn unbbayes.prs.oobn unbbayes.learning unbbayes.prs.mebn unbbayes.datamining unbbayes.prs.sbn/plugin"
 
 JARS=""
 if [ "$1" = "--jars" ]; then
@@ -27,12 +27,13 @@ if [ ! -f "$LIBRARIES" ] || [ "$ROOT/pom.xml" -nt "$LIBRARIES" ]; then
   (cd "$ROOT" && ${MVN:-mvn} -q dependency:build-classpath -Dmdep.outputFile="$LIBRARIES" >/dev/null)
 fi
 
-# MEBN's own libraries (its pom.xml) and UnBMiner's layout library, from the local Maven repository: the root's list
+# MEBN's own libraries (its pom.xml) UnBMiner's layout library and SBN's two, from the local Maven repository: the root's list
 # doesn't have them
 MEBN=""
 for each in guess/powerloom/1.0 guess/stella/1.0 guess/iri/2.4 guess/jena/2.4 guess/protege/3.2 guess/protege-owl/3.2 \
     com/ibm/icu/icu4j/3.8 xerces/xercesImpl/2.8.1 com/fifesoft/rsyntaxtextarea/2.6.1 com/fifesoft/autocomplete/2.6.1 com/fifesoft/rstaui/2.6.0 \
-    com/miglayout/miglayout-swing/5.3 com/miglayout/miglayout-core/5.3; do
+    com/miglayout/miglayout-swing/5.3 com/miglayout/miglayout-core/5.3 \
+    net/objecthunter/exp4j/0.4.8 org/apache/commons/commons-math3/3.6.1; do
   name=${each%/*}
   MEBN="$MEBN:${MAVEN_REPOSITORY:-$HOME/.m2/repository}/$each/${name##*/}-${each##*/}.jar"
 done

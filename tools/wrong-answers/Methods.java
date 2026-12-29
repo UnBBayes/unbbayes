@@ -18,6 +18,7 @@ final class Methods {
 				new AbsorptionMethod(),
 				new MebnMethod(),
 				new MinerMethod(),
+				new SbnMethod(),
 				new VirtualEvidenceMethod(),
 				new LearningMethod(LearningMethod.Way.FITTER, false, false),
 				new LearningMethod(LearningMethod.Way.FITTER, false, true),
