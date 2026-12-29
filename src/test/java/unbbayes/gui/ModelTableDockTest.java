@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import java.util.ArrayList;
+import java.util.List;
+import javax.accessibility.AccessibleContext;
 import unbbayes.actions.NumericNodes;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
@@ -605,12 +608,19 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
 		settle();
 		String[][] cases = { { "50%", "0.9" }, { "-0.5", "below 0" } };
+		List<Object> read = new ArrayList<>();
+		EdtTestSupport.runOnEdt(() -> problem().getAccessibleContext().addPropertyChangeListener(e -> {
+			if (AccessibleContext.ACCESSIBLE_NAME_PROPERTY.equals(e.getPropertyName())) {
+				read.add(e.getNewValue());
+			}
+		}));
 		for (String[] typed : cases) {
 			EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt(typed[0], 0, 1));
 			settle();
 			EdtTestSupport.runOnEdt(() -> {
 				assertEquals(0.9f, tableOf("D").getValue(0), 1e-6f);
 				assertTrue(problem().getText(), problem().isVisible() && problem().getText().contains(typed[1]));
+				assertTrue("a screen reader is told", read.contains(problem().getText()));
 				pressEscape(window.getTable().getTable());
 			});
 			settle();
@@ -649,6 +659,11 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> {
 			JTable table = window.getTable().getTable();
 			int last = table.getColumnCount() - 1;
+			for (int key : new int[] { KeyEvent.VK_TAB, KeyEvent.VK_ENTER }) {
+				table.clearSelection();
+				press(table, key);
+				assertCell(table, 0, 1);
+			}
 			press(table, KeyEvent.VK_ENTER);
 			assertCell(table, 1, 1);
 			press(table, KeyEvent.VK_ENTER);

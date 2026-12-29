@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import javax.accessibility.AccessibleContext;
 import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.TableKeys;
 import java.awt.KeyEventDispatcher;
@@ -206,6 +207,8 @@ class ModelTableDock extends JPanel {
 		}
 		said = why;
 		check();
+		// read out by a screen reader, as the dialog that this replaces was
+		problem.getAccessibleContext().firePropertyChange(AccessibleContext.ACCESSIBLE_NAME_PROPERTY, null, why);
 	}
 
 	/** Takes the sentence of {@link #say} away. */

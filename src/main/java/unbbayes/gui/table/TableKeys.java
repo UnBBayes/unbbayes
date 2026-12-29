@@ -59,7 +59,9 @@ public final class TableKeys {
 	private static void below(JTable table) {
 		int row = table.getSelectedRow();
 		int column = table.getSelectedColumn();
-		if (row + 1 < table.getRowCount()) {
+		if (row < 0 || column < 0) {
+			go(table, 0, 1);
+		} else if (row + 1 < table.getRowCount()) {
 			go(table, row + 1, column);
 		} else if (column + 1 < table.getColumnCount()) {
 			go(table, 0, column + 1);
@@ -67,6 +69,10 @@ public final class TableKeys {
 	}
 
 	private static void along(JTable table, int step) {
+		if (table.getSelectedRow() < 0 || table.getSelectedColumn() < 0) {
+			go(table, 0, 1); // nothing selected: to the first number
+			return;
+		}
 		int numbers = table.getColumnCount() - 1; // in a row
 		int at = table.getSelectedRow() * numbers + table.getSelectedColumn() - 1 + step;
 		if (at < 0) {
