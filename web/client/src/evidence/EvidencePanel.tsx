@@ -227,7 +227,7 @@ function FindingMark({ finding }: { finding: Finding | null }) {
       ≈
     </span>
   ) : (
-    <Icon name="check" size={10} />
+    <Icon name="check" size={10} className="finding-check" />
   );
 }
 

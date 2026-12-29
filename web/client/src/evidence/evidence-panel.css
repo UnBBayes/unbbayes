@@ -69,6 +69,11 @@
   color: var(--ub-muted);
 }
 
+/* the check mark beside a name has the stroke of the one on the card: thinner, it almost disappears (#3034) */
+.ub-icon.finding-check {
+  stroke-width: 3.5;
+}
+
 .evidence-hint {
   margin: 0 10px 6px;
   font-size: 0.75rem;
