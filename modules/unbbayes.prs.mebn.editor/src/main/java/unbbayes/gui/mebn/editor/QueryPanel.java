@@ -82,6 +82,9 @@ class QueryPanel extends JPanel {
 
 		void showOnCanvas(ResidentNode node);
 
+		/** Opens the node's table under the canvas. This panel stays. */
+		void openTable(ResidentNode node);
+
 		/** @return who else has the engine, as a sentence; null if it is free, or has this window's question */
 		String busy();
 
@@ -125,6 +128,8 @@ class QueryPanel extends JPanel {
 	private boolean stopped;
 	/** What the last question ended with; it goes when another question is made. */
 	private String failure, failureText, log;
+	/** The node whose table is the reason; null for another reason. */
+	private transient ResidentNode failedTable;
 	private final Timer look = new Timer(LOOK_AGAIN, e -> showState());
 
 	QueryPanel(Words words, Evidence evidence, Entities entities, Commands commands) {
@@ -165,6 +170,8 @@ class QueryPanel extends JPanel {
 		slow.setName("querySlow");
 		slow.setText(words.get("askSlow"));
 		message.setName("queryMessage");
+		message.table.setText(words.get("editTable"));
+		message.table.addActionListener(e -> commands.openTable(failedTable));
 		load = Look.button("queryLoad", words.get("loadEvidence"), null);
 		load.addActionListener(e -> commands.loadEvidence());
 		details = Look.button("queryDetails", words.get("showDetails"), null);
@@ -358,6 +365,7 @@ class QueryPanel extends JPanel {
 		failure = null;
 		failureText = null;
 		log = null;
+		failedTable = null;
 	}
 
 	/** Asks, if everything is there. */
@@ -411,6 +419,7 @@ class QueryPanel extends JPanel {
 					+ (canType ? " " + words.get("askNoEntitiesType") : "");
 		}
 		message.show(running ? null : title, text);
+		message.table.setVisible(failure != null && failedTable != null && evidence.has(failedTable)); // or it was deleted
 		load.setVisible(!running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
 		details.setVisible(!running && log != null);
 
@@ -504,12 +513,14 @@ class QueryPanel extends JPanel {
 	/**
 	 * Says why there is no answer. The question stays as it was asked.
 	 *
-	 * @param log everything about it, for <i>Show details</i>; null for none
+	 * @param log   everything about it, for <i>Show details</i>; null for none
+	 * @param table the node whose table must be corrected first, for the link to it; null if that isn't the reason
 	 */
-	void showFailure(String title, String text, String log) {
+	void showFailure(String title, String text, String log, ResidentNode table) {
 		failure = title;
 		failureText = text;
 		this.log = log;
+		failedTable = table;
 		showState();
 	}
 
@@ -713,13 +724,14 @@ class QueryPanel extends JPanel {
 		}
 	}
 
-	/** What stands in the way of an answer: a title in bold and a text, in a box. */
+	/** What stands in the way of an answer: a title in bold and a text, in a box, and a link to the table if that is the reason. */
 	private static class Message extends JPanel {
 
 		private static final long serialVersionUID = 1L;
 
 		private final JTextArea title = Look.wrapped("");
 		private final JTextArea text = Look.wrapped("");
+		private final JButton table = Look.link("queryEditTable", "");
 
 		Message() {
 			super(new BorderLayout(0, UIScale.scale(2)));
@@ -727,6 +739,10 @@ class QueryPanel extends JPanel {
 			text.setName("queryMessageText");
 			add(title, BorderLayout.NORTH);
 			add(text, BorderLayout.CENTER);
+			JPanel links = new JPanel(new BorderLayout()); // so that only the words can be clicked, not the whole line
+			links.setOpaque(false);
+			links.add(table, BorderLayout.LINE_START);
+			add(links, BorderLayout.SOUTH);
 		}
 
 		void show(String title, String text) {
@@ -734,6 +750,7 @@ class QueryPanel extends JPanel {
 			this.title.setText(title);
 			this.text.setText(text);
 			this.text.setVisible(text != null && !text.isEmpty());
+			table.getAccessibleContext().setAccessibleDescription(text); // it names the node
 			getAccessibleContext().setAccessibleName(title == null ? null : title + " " + text);
 		}
 
