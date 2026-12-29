@@ -88,6 +88,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * nodes' tables (e.g. the Markov Engine, whose cliques hold the trades): the dynamic compilation then
 	 * keeps the cliques it does not need to rebuild, as before issue #578. */
 	private boolean isToCompileNormallyWhenTablesChange = true;
+
+	/** Differences of probabilities up to this are rounding: the Markov Engine calculates the tables that it writes. */
+	private static final float ROUNDING = 1e-6f;
 	
 
 	/**
@@ -300,7 +303,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									|| getJunctionTree().getCliques().isEmpty()
 									// the dynamic compilation only looks at nodes and arcs: it would keep the old
 									// potentials of a node whose table changed, and gets new nodes with parents wrong (issue #578)
-									|| (isToCompileNormallyWhenTablesChange() && isAnyTableChangedSincePreviousRun());
+									// with the protection off, the tables aren't compared, but not all changes of arcs can be reused (issue #4470)
+									|| (isToCompileNormallyWhenTablesChange() ? isAnyTableChangedSincePreviousRun()
+											: isAnyArcChangeSincePreviousRunNotReusable());
 		
 		// TODO run incremental JT compilation for influence diagrams as well
 //		if (!isToCompileNormally
@@ -554,7 +559,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	/**
 	 * @param isToCompileNormallyWhenTablesChange : set to false only if the caller keeps the clique potentials
 	 * itself and does not read them from the nodes' tables. The dynamic compilation then reuses the cliques
-	 * it does not need to rebuild even if a table changed (issue #578).
+	 * it does not need to rebuild even if a table changed (issue #578). A removed arc, and a new arc on which the
+	 * child's table depends, still compile normally (issue #4470).
 	 */
 	public void setToCompileNormallyWhenTablesChange(boolean isToCompileNormallyWhenTablesChange) {
 		this.isToCompileNormallyWhenTablesChange = isToCompileNormallyWhenTablesChange;
@@ -601,6 +607,128 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * What {@link #run()} asks when {@link #isToCompileNormallyWhenTablesChange()} is false. The reused cliques keep their numbers, so
+	 * the tables aren't compared then (the caller may hold other numbers in the cliques). But after these changes of the arcs the
+	 * reused numbers are wrong (issue #4470):
+	 * <ul>
+	 * <li>a node with children was removed: what it said about them stays in the cliques;</li>
+	 * <li>an arc is gone, its child is still there, and the child's old table depended on that parent. The reused numbers keep
+	 * the probabilities the child had. That is right only if the child now has no parents and no children, and its new table says
+	 * just those probabilities, which is how the Markov Engine removes an arc;</li>
+	 * <li>a new arc between two nodes of the previous run, and the child's table depends on the new parent. A table that repeats
+	 * itself for each state of the new parent says nothing new: that is how the Markov Engine adds an arc.</li>
+	 * </ul>
+	 * New nodes are left to {@link #runDynamicJunctionTreeCompilation()}.
+	 * @return true if such a change was made, or if there is no previous run to compare with
+	 */
+	protected boolean isAnyArcChangeSincePreviousRunNotReusable() {
+		ProbabilisticNetwork previous = getNetPreviousRun();
+		if (previous == null || getNet() == null) {
+			return true;
+		}
+		for (Node node : getNet().getNodes()) {
+			Node old = previous.getNode(node.getName());
+			if (old == null) {
+				continue;
+			}
+			Set<String> parents = new HashSet<String>();
+			for (INode parent : node.getParentNodes()) {
+				parents.add(parent.getName());
+			}
+			Set<String> oldParents = new HashSet<String>();
+			for (INode parent : old.getParentNodes()) {
+				oldParents.add(parent.getName());
+				if (parents.contains(parent.getName())) {
+					continue;
+				}
+				// a node that is gone, or an arc that said something, unless the child only keeps its probabilities
+				if (getNet().getNode(parent.getName()) == null
+						|| (isDependingOn(old, parent.getName()) && !isKeepingItsProbabilities(node))) {
+					return true;
+				}
+			}
+			for (String parent : parents) {
+				if (!oldParents.contains(parent) && previous.getNode(parent) != null && isDependingOn(node, parent)) {
+					return true;	// a new arc that changes probabilities
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return true if the node has no parents and no children, and its table is the probabilities it shows now */
+	private static boolean isKeepingItsProbabilities(Node node) {
+		if (!node.getParentNodes().isEmpty() || !node.getChildNodes().isEmpty() || !(node instanceof TreeVariable)
+				|| !(((IRandomVariable) node).getProbabilityFunction() instanceof PotentialTable)) {
+			return false;
+		}
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		for (int state = 0; state < table.tableSize(); state++) {
+			if (!(Math.abs(table.getValue(state) - ((TreeVariable) node).getMarginalAt(state)) <= ROUNDING)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @return true if the node's table has other values for other states of the parent, or if this can't be told
+	 */
+	private static boolean isDependingOn(Node node, String parent) {
+		if (!(node instanceof IRandomVariable)
+				|| !(((IRandomVariable) node).getProbabilityFunction() instanceof PotentialTable)) {
+			return true;
+		}
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		for (int i = 0; i < table.getVariablesSize(); i++) {
+			if (!table.getVariableAt(i).getName().equals(parent)) {
+				continue;
+			}
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				int[] states = table.getMultidimensionalCoord(cell);
+				states[i] = 0;
+				if (!(Math.abs(table.getValue(cell) - table.getValue(table.getLinearCoord(states))) <= ROUNDING)) { // NaN counts too
+					return true;
+				}
+			}
+			return false;
+		}
+		return true;	// the table doesn't have the parent
+	}
+
+	/**
+	 * @param table a table of the current network
+	 * @param oldTable the table of the node of the same name in {@link #getNetPreviousRun()}
+	 * @return true if the table has every variable of the old one, and each of its values is the old value for the same states of those,
+	 *         up to {@link #ROUNDING}
+	 */
+	private static boolean isRepetitionOf(PotentialTable table, PotentialTable oldTable) {
+		int[] position = new int[oldTable.getVariablesSize()];	// where each old variable is in the table
+		for (int i = 0; i < position.length; i++) {
+			position[i] = -1;
+			for (int j = 0; j < table.getVariablesSize(); j++) {
+				if (table.getVariableAt(j).getName().equals(oldTable.getVariableAt(i).getName())) {
+					position[i] = j;
+				}
+			}
+			if (position[i] < 0 || table.getVariableAt(position[i]).getStatesSize() != oldTable.getVariableAt(i).getStatesSize()) {
+				return false;
+			}
+		}
+		int[] states = new int[position.length];
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			int[] mine = table.getMultidimensionalCoord(cell);
+			for (int i = 0; i < position.length; i++) {
+				states[i] = mine[position[i]];
+			}
+			if (!(Math.abs(table.getValue(cell) - oldTable.getValue(oldTable.getLinearCoord(states))) <= ROUNDING)) { // NaN counts too
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
