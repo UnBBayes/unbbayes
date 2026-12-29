@@ -1,3 +1,18 @@
+UNBBAYES VERSION 4.54.2
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+BUG LIST
+Number	Request ID	Summary
+1	3365		For Java programs: a network that is changed and compiled again shows its new probabilities after `reset()`. It used to go back to those of the first compilation, and so did the nodes after findings that can't all be true; if a state had been added, `reset()` failed. Programs that call `setFirstInitialization(true)` before they compile can go on doing so.
+2	4464		For Java programs: after removing a node without children from a compiled network, findings and `reset()` give the right probabilities. Until now they gave those for the first state of the removed node, without a message. After removing a node that has children, compile again.
+3	4426		Large numbers in a table stay the same when they are copied and pasted, or typed the way they are shown. A utility of 250000 was shown as 250,000 and came back as 250, without a message, so the recommended decision could change. A cell now shows 250000. Text that can be read in two ways, such as 250,000 in English or 250.000 in Portuguese, isn't used, and a message names both numbers. After a paste or an edit the cell shows the number that is stored, and copying takes all its decimals, not only the four shown. A paste with a text that can't be used changes nothing. A very small number shows as 1E-5 instead of 0.
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+1	4426		LikelihoodEvidenceDialogBuilder takes the stored numbers, not the text of the cells, which it read by US rules: in Portuguese, 0,25 counted as 25. Only a plug-in that opens this dialog itself was affected. The dialogs of UnBBayes always took the stored numbers.
+2	4426		unbbayes.gui.table.TableNumber (new): reads and writes the numbers of a table, by the same rules everywhere. CptTableModel.numberAt(int, int) (new) gives the whole number of a cell; its text has four decimals.
+
 UNBBAYES VERSION 4.54.1
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
