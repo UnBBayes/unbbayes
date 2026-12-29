@@ -195,10 +195,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		for (Node node : evidence.getNodes()) {
 			Observation state = evidence.getState(node);
 			float[] uncertain = evidence.getUncertain(node);
+			Observation given = updates.getCounted().get(node);
+			if (state != null && uncertain != null && given != null && isSame(given.getLikelihood(), uncertain)) {
+				uncertain = null; // the state is new, and takes its place
+			}
 			if (!(node instanceof TreeVariable) || (state == null) == (uncertain == null) || !evidence.getConditions(node).isEmpty()) {
 				return null;
 			}
-			Observation given = updates.getCounted().get(node);
 			all.put((TreeVariable) node, state != null ? state
 					: given != null && isSame(given.getLikelihood(), uncertain) ? given : Observation.uncertain(uncertain));
 		}
@@ -288,7 +291,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (open != fits || compilation != window.getController().getSENController().getCompilations()) {
 			window.showCompiledNetwork(true);
 		} else if (open) {
-			observeOnly(withChanges(readEvidence()));
+			takeOver(withChanges(readEvidence()));
 		}
 	}
 
@@ -310,11 +313,20 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return all;
 	}
 
-	private void observeOnly(Map<TreeVariable, Observation> observations) {
-		if (updates.isRunning()) {
-			return; // the update enters what is observed here
+	/** What somebody else entered into the nodes becomes an observation like any other, and the nodes hold only what is counted. */
+	private void takeOver(Map<TreeVariable, Observation> observations) {
+		boolean found = updates.enterCountedAgain();
+		if (!observeOnly(observations) && found && !updates.isRunning()) {
+			beliefsChanged(); // it was observed already, but the tree shows what it entered
 		}
-		steps.observeOnly(observations);
+	}
+
+	/** @return false if nothing happened */
+	private boolean observeOnly(Map<TreeVariable, Observation> observations) {
+		if (updates.isRunning()) {
+			return false; // the update enters what is observed here
+		}
+		return steps.observeOnly(observations);
 	}
 
 	// ---- what the user does

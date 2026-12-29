@@ -45,6 +45,7 @@ import unbbayes.controller.Observation;
 import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.NodeStyle;
 import unbbayes.gui.util.Shortcuts;
+import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -437,6 +438,157 @@ public class NetworkBeliefsTest {
 		assertEquals("nothing new, so no step", 2, observed().size());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		assertEquals(Collections.singleton(node("X")), observed().keySet());
+	}
+
+	/** A double-click on a state in the tree at the left. */
+	private void doubleClickInTree(String node, int state) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			EvidenceTree tree = window.getEvidenceTree();
+			for (int row = 0; row < tree.getRowCount(); row++) {
+				if (tree.getPathForRow(row).getPathCount() == 2 && tree.nodeOfPath(tree.getPathForRow(row)) == node(node)) {
+					tree.expandRow(row);
+					Rectangle at = tree.getRowBounds(row + 1 + state);
+					tree.dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
+							at.x + 5, at.y + at.height / 2, 2, false, MouseEvent.BUTTON1));
+					return;
+				}
+			}
+			throw new AssertionError(node);
+		});
+		EdtTestSupport.settle();
+		await(() -> !beliefs().getUpdates().isRunning());
+	}
+
+	@Test
+	public void theTreeObservesToo() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		doubleClickInTree("X", 0);
+		assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
+		assertEquals(1, belief("X", 0), 1e-6);
+		doubleClickInTree("X", 1);
+		assertEquals(Collections.singletonMap(node("X"), Observation.is(1)), observed());
+	}
+
+	/** Uncertain evidence lives in a node of its own, and stays there when the tree enters a finding. */
+	@Test
+	public void aStateInTheTreeReplacesUncertainEvidence() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
+			window.evidenceEntered();
+		});
+		EdtTestSupport.settle();
+		assertNotNull(observed().get(node("X")).getLikelihood());
+		doubleClickInTree("X", 0);
+		assertTrue("the cards stay", beliefs().isOpen());
+		assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
+		assertEquals(1, belief("X", 0), 1e-6);
+		assertEquals("nothing is left of the uncertain evidence", 8, window.getSingleEntityNetwork().getNodeCount());
+	}
+
+	@Test
+	public void aStateInTheTreeReplacesUncertainEvidenceAlsoWhenItWaits() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
+			window.evidenceEntered();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		doubleClickInTree("X", 0);
+		assertTrue("the cards stay", beliefs().isOpen());
+		assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
+		press(KeyEvent.VK_ENTER, 0);
+		assertEquals(1, belief("X", 0), 1e-6);
+		assertTrue(beliefs().isOpen());
+	}
+
+	/** What the tree entered is an observation that waits. The network itself holds only what is counted. */
+	@Test
+	public void clearEvidenceAlsoClearsWhatTheTreeEnteredAndWaits() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		float before = node("X").getMarginalAt(0);
+		doubleClickInTree("X", 0);
+		assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
+		assertFalse("not counted", node("X").hasEvidence());
+		assertEquals(before, node("X").getMarginalAt(0), 0);
+		press(KeyEvent.VK_R, 0);
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> window.evidenceEntered()); // the next look
+		EdtTestSupport.settle();
+		assertTrue(observed().isEmpty());
+		assertFalse(node("X").hasEvidence());
+	}
+
+	@Test
+	public void theNodesKeepTheCountedNumbersWhenAnotherPropagates() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("S", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		float before = node("E").getMarginalAt(0);
+		EdtTestSupport.runOnEdt(() -> {
+			node("X").addFinding(0);
+			window.getController().getSENController().propagate();
+			assertTrue(node("E").getMarginalAt(0) > before);
+		});
+		EdtTestSupport.settle();
+		assertEquals(2, observed().size());
+		assertFalse(node("X").hasEvidence());
+		assertEquals(before, node("E").getMarginalAt(0), 0);
+		assertEquals(before, belief("E", 0), 0);
+		press(KeyEvent.VK_ENTER, 0);
+		assertTrue(belief("E", 0) > before);
+		assertEquals(1, belief("X", 0), 1e-6);
+	}
+
+	@Test
+	public void aFindingOfTheTreeThatWasTakenBackStaysAway() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("S", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		doubleClickInTree("X", 0);
+		click("X", 0);
+		doubleClickInTree("A", 0);
+		assertEquals(new java.util.HashSet<TreeVariable>(java.util.Arrays.asList(node("S"), node("A"))), observed().keySet());
+		doubleClickInTree("X", 0);
+		assertEquals("the same one again is new", 3, observed().size());
+		press(KeyEvent.VK_ENTER, 0);
+		assertEquals(3, observed().size());
+		assertEquals(1, belief("X", 0), 1e-6);
+		assertEquals(1, belief("A", 0), 1e-6);
+	}
+
+	@Test
+	public void theEvidenceOfAFileShowsOnTheCards() throws Throwable {
+		File file = File.createTempFile("asia", ".dne");
+		try {
+			new DneIO().save(file, load(ASIA));
+			java.nio.charset.Charset text = java.nio.charset.StandardCharsets.ISO_8859_1;
+			String written = new String(java.nio.file.Files.readAllBytes(file.toPath()), text);
+			String with = written.replaceFirst("(node X \\{)", "$1\n\tevidence = #0;");
+			assertFalse(written.equals(with));
+			java.nio.file.Files.write(file.toPath(), with.getBytes(text));
+			open(load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				window = (NetworkWindow) window.openFile(file);
+				frame.addWindow(window);
+				window.setVisible(true);
+				frame.validate();
+			});
+			seeBeliefs();
+			assertTrue(beliefs().isOpen());
+			assertEquals(Collections.singletonMap(node("X"), Observation.is(0)), observed());
+			assertEquals(1, belief("X", 0), 1e-6);
+		} finally {
+			file.delete();
+		}
 	}
 
 	// ---- six states and more
