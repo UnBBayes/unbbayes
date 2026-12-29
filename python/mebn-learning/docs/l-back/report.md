@@ -36,7 +36,7 @@ The largest change was 0. The old engine also gave every score that was publishe
 - **Too large:** all 6 of the learned model and 5 of the reference's need more table cells than the engine allows.
 - **Called impossible, but possible:** the other 5 of the reference's. The generator drew these findings, so they can happen. The tables below say *evidence of probability 0 in float32* for them, and that reason is wrong. We looked for the cause in three of them:
   - **Vehicle Identification ×20, `TerrainType` (1 call):** the ignored earlier speed. An object that isn't a vehicle was *Slow* and then *Stationary*. The generator gave that a probability of 0.05. The engine used the row for *no earlier speed*, which gives 0.
-  - **Fraud, `hasRelatedParticipants` and `hasMemberRelatedToParticipant` (4 calls, 2 of them examined):** the engine left out a relation that the question didn't depend on, but kept the finding that this relation explained. Without it, the finding looked impossible. [#4194](https://github.com/UnBBayes/unbbayes/pull/4194) repaired this in MEBN 1.26.0. By the code's reasoning, this fault can only block a call; it can't change an answer.
+  - **Fraud, `hasRelatedParticipants` and `hasMemberRelatedToParticipant` (4 calls, 2 of them examined):** the engine left out a relation that the question didn't depend on, but kept the finding that this relation explained. Without it, the finding looked impossible. [#4194](https://github.com/UnBBayes/unbbayes/pull/4194) repaired this in MEBN 1.26.0. By the code's reasoning, this fault can only block a call; it can't change an answer. We haven't tested that. The next calculation will.
   - With MEBN 1.26.0's repairs, all 5 calls get an answer. We asked only that, and calculated no scores.
 
 **How it was run** (28 December 2026)
@@ -56,7 +56,7 @@ The largest change was 0. The old engine also gave every score that was publishe
   - `core.py`: scoring and listing a family's candidate parents, which `ONE` uses.
   - `relational.py` and `importer.py`: options and records for a user's own tables, which the evaluation doesn't use.
   - `e2e.py`: how `e2e` runs. The evaluation uses only its function that writes JSON files.
-  - `mtheory.py`: how the Java part is found and started. Scoring from stored answers doesn't start it, so the check doesn't cover this.
+  - `mtheory.py`: how the Java part is found and started. This can't change an answer. The evaluation uses two of its functions: `identifier` is unchanged, and `java_command` builds the same command. Only its error for a missing Java differs.
 - The other changed files take no part in it.
 
 ## The counted runs' tables
