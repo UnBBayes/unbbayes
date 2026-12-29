@@ -2,7 +2,6 @@ package unbbayes.datamining.discretize;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.Enumeration;
 
 import unbbayes.datamining.datamanipulation.Attribute;
 import unbbayes.datamining.datamanipulation.Instance;
@@ -41,19 +40,21 @@ public class FrequencyDiscretization implements IDiscretization
 					position
 					);
 			// encontra todos os valores do atributo antigo
-			float[] values = new float[numInstances];
-          	Enumeration enumInst = inst.enumerateInstances();
-          	int i=0,j=0;
-          	while (enumInst.hasMoreElements())
-          	{   Instance instance = (Instance)enumInst.nextElement();
-              	values[i] = instance.getValue(att);
-				i++;
-          	}
+			// only the rows that have a value; the others stay missing
+			int[] rows = RangeDiscretization.rowsWithValue(inst, att);
+			if (rows.length == 0)
+			{	return;
+			}
+			float[] values = new float[rows.length];
+			int i,j=0;
+			for (i=0; i<rows.length; i++)
+			{	values[i] = inst.getInstance(rows[i]).getValue(att);
+			}
 			// soma todos os valores
 			float sum = Utils.sum(values);
             // divide pelo numero de thresholds
 			float result = sum / numThresholds;
-			float[] values2 = new float[numInstances];
+			float[] values2 = new float[rows.length];
 			System.arraycopy(values,0,values2,0,values.length);
 			// retorna vetor com  os valores ordenados e soma iguais
 			float[] changedValues = Utils.getDistribution(values);
@@ -98,14 +99,14 @@ public class FrequencyDiscretization implements IDiscretization
 			//insere o atributo
 			inst.setAttributeAt(newAttribute,position);
 			// insere os novos valores
-			for (i=0; i<numInstances; i++)
+			for (i=0; i<rows.length; i++)
 			{	byte newValue = (byte)0;
 				for (j=0; j<breakPoint.length; j++)
 					if (values2[i] <= breakPoint[j])
 					{	newValue = (byte)j;
 						break;
 					}
-				inst.getInstance(i).setValue(position,newValue);
+				inst.getInstance(rows[i]).setValue(position,newValue);
 			}
 		}
 		catch (Exception e)
