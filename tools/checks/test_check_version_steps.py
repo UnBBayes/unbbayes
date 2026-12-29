@@ -325,6 +325,20 @@ class TagsTest(unittest.TestCase):
         code, out = self.run_main("--branch", "release/mebn-1.23.2")
         self.assertEqual(0, code, out)
 
+    def test_a_number_that_was_wrong_before_only_warns(self):
+        # #4110: MLN 1.0.9's release branch made the number on main a step back, and the whole merge queue stopped
+        self.carry("1.23.0")
+        base = cvs.git("rev-parse", "HEAD").strip()
+        self.commit({"other.txt": "a change that has nothing to do with it"}, None, "2026-12-17T12:00:00Z")
+        code, out = self.run_main("--branch", "main", "--base", base)
+        self.assertEqual(0, code, out)
+        self.assertIn("::warning file=tools/release/versions.txt::unbbayes.prs.mebn: next 1.23.0", out)
+        self.assertIn("0 wrong, 1 wrong on the base already", out)
+        self.assertEqual(1, self.run_main("--branch", "main")[0])  # the run on main itself, which has no base
+        # who changes the number answers for it
+        self.commit({cvs.VERSIONS: "unbbayes 4.51.0\nunbbayes.prs.mebn 1.22.9\n"}, None, "2026-12-18T12:00:00Z")
+        self.assertEqual(1, self.run_main("--branch", "main", "--base", base)[0])
+
     def test_the_same_older_plugin_fails_anywhere_else(self):
         self.carry("1.23.0")
         for args in ((), ("--branch", "main"), ("--branch", "release/mebn-1.23.1"), ("--branch", "release/4.51.0-commit"),

@@ -26,6 +26,11 @@ incrementalJT 1.0.5 on Maven Central, #2060). Otherwise it must be exactly one s
 or ``(x+1).0.0``. A skip (1.1.3 -> 1.2.3) or a step back fails. A component with no released number is new: not
 checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 
+**Whose problem it is.** Cutting a release branch can make a number on main wrong without any change there: the branch owns 1.0.9
+from the cut on, and main still says 1.0.8. With ``--base <commit>`` a wrong number that this commit has too is a warning, not an
+error, so that it stops only the pull request that changes the number (#4110: MLN 1.0.9 stopped the whole merge queue). The run
+on main itself has no ``--base`` and stays red until main takes the number over.
+
     python3 tools/release/check_version_steps.py              # from anywhere in a checkout with the tags fetched
     python3 tools/release/check_version_steps.py --branch release/web-1.1.0   # a product's release branch (also read from GitHub's base/ref env)
     python3 tools/release/check_version_steps.py --root <checkout>   # another tree than this script's (#3279)
@@ -203,6 +208,12 @@ def wrong_steps(current: dict[str, str], released: dict[str, tuple[int, int, int
     return bad
 
 
+def split_by_base(bad: list[str], current: dict[str, str], at_base: dict[str, str]) -> tuple[list[str], list[str]]:
+    """The messages of ``wrong_steps``: those of numbers changed since the base, and those of numbers that the base has too."""
+    old = [line for line in bad if (name := line.split(":", 1)[0]) in at_base and at_base[name] == current[name]]
+    return [line for line in bad if line not in old], old
+
+
 def merge_released(*sources: dict[str, str]) -> dict[str, tuple[int, int, int]]:
     """The highest x.y.z each component has across ``sources`` (name -> version); other versions are ignored."""
     best: dict[str, tuple[int, int, int]] = {}
@@ -330,11 +341,15 @@ def main(argv=None) -> int:
     for name, version in carried.items():
         kind, issue = ("core", "#2856") if core else ("plug-ins", "#3232" if released_elsewhere(name) else "#4274")
         print(f"note: {name}: this {kind} release carries {version}; {'.'.join(map(str, released[name]))} is newer ({issue})")
-    bad = wrong_steps({n: v for n, v in current.items() if n not in carried}, released)
+    bad, old = wrong_steps({n: v for n, v in current.items() if n not in carried}, released), []
+    if "--base" in argv[:-1]:
+        bad, old = split_by_base(bad, current, read_versions(git("show", f"{argv[argv.index('--base') + 1]}:{VERSIONS}")))
+    for line in old:
+        print(f"::warning file={VERSIONS}::{line}. It is so on the base branch already, not by this change: main has to take it over")
     for line in bad:
         print(f"::error file={VERSIONS}::{line}")
     print(f"version-steps: {len(current)} components{' of the release branch product' if scope is not None else ''} against {base}, the final tags since and the cut release branches; "
-          f"{'all one step or unchanged' if not bad else f'{len(bad)} wrong'}")
+          f"{'all one step or unchanged' if not bad + old else f'{len(bad)} wrong, {len(old)} wrong on the base already'}")
     return 1 if bad else 0
 
 
