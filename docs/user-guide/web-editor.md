@@ -34,10 +34,20 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 - **Browse the gallery** (#4042) on the start page is always there, also when you have networks of your own. **From a URL…**, below the cards, opens a file from any address.
 - **On a phone, the network comes first** (#3658): the evidence panel starts closed. **Show the evidence panel**, a button on the left, opens it.
 - **On a phone or a tablet, choosing a node keeps the network in sight** (#3745): [one panel at a time](#on-a-phone-or-a-tablet) opens under the network or beside it.
-- **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
+
+## What's new in 1.2.1
+
+- **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
   [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
+
+### Known limits of 1.2.1
+
+The [limits of 1.2.0](#known-limits-of-120) stay, except the two that 1.2.1 repairs (moving a node with the arrow keys, and changes lost by a reload). Also:
+
+- A connection that hangs is noticed only when the browser reports it or you reload the page. Your changes wait in the browser until then.
+- A tab that was offline while your account was deleted doesn't say so (#3848). Close it.
 
 ## What's new in 1.2.0
 
