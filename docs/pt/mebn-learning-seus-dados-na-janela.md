@@ -211,7 +211,7 @@ tabela com um lugar para cada um. A [parte 7](#7-quando-importa-a-maioria-das-li
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/light/07-review-not-tried.png#only-light)
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/dark/07-review-not-tried.png#only-dark)
 
-**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes. A [parte 8](#8-leve-as-suas-linhas-para-o-editor-mebn) mostra como levar as suas linhas junto.
+**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes. A [parte 9](#9-leve-as-suas-linhas-para-o-editor-mebn) mostra como levar as suas linhas junto.
 
 ??? tip "Remover um arco que não faz sentido"
     O teste não sabe dizer se um arco faz sentido. Só você sabe. *humid → hour* recebeu um ✓, porque a noite e a manhã têm umidades diferentes. Mas não é

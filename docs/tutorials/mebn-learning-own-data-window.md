@@ -209,7 +209,7 @@ table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows wha
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/light/07-review-not-tried.png#only-light)
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/dark/07-review-not-tried.png#only-dark)
 
-**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor. [Part 8](#8-take-your-rows-to-the-mebn-editor) shows how to take your rows along.
+**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor. [Part 9](#9-take-your-rows-to-the-mebn-editor) shows how to take your rows along.
 
 ??? tip "Remove an arc that makes no sense"
     The test can't tell you whether an arc makes sense. Only you can. *humid → hour* got a ✓, because evenings and mornings differ in humidity. But the
