@@ -183,6 +183,9 @@ warbird, and the chance that it may harm you rises from 8.12 % to 57.45 %.
 - [#518](https://github.com/UnBBayes/unbbayes/issues/518): the drawing's tooltip says *left* click to change a
   node's type (it is a right click), and the status bar says *editting*.
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): four texts of the Japanese translation are missing.
+- Instances can't share their nodes in a circle, for example if one instance's output is another one's input, both depend on the class
+  around them, and nothing there connects these nodes. *Compile* then names a node and the instances
+  ([#4407](https://github.com/UnBBayes/unbbayes/issues/4407)).
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): the order of the sections changes between runs.
 
 ## Next steps

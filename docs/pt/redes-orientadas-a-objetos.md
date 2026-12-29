@@ -187,6 +187,9 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
 - [#518](https://github.com/UnBBayes/unbbayes/issues/518): textos errados na interface em inglês (*left click*,
   *editting*).
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): faltam quatro textos na tradução para o japonês.
+- As instâncias não podem compartilhar os nós em círculo: por exemplo, se a saída de uma é a entrada de outra, ambas dependem da
+  classe em volta, e nada ali liga esses nós. *Compilar* diz então o nome de um nó e das instâncias
+  ([#4407](https://github.com/UnBBayes/unbbayes/issues/4407)).
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): a ordem das seções muda entre execuções.
 
 ## Próximos passos
