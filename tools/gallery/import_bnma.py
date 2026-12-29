@@ -467,7 +467,8 @@ def readme(entries):
         "- **If you pass a model on,** its title, authors, page, licence and changes must stay with it. They are in the "
         "first lines of each `.net` file, and in `gallery.yaml`.",
         "- **Are you an author, or do you hold the rights to a model?** If you want your name or the model taken out, open an "
-        "issue at <https://github.com/UnBBayes/unbbayes/issues>, and we do it at once.",
+        "issue at <https://github.com/UnBBayes/unbbayes/issues>, and we take it off this page and stop its download at "
+        "once. UnBBayes versions that are already out show its name in their list until the next version.",
         "",
         "| File | Model | Authors | Nodes | What we changed |",
         "|---|---|---|---:|---|",
