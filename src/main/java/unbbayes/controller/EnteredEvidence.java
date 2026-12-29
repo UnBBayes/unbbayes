@@ -197,6 +197,30 @@ final class EnteredEvidence {
 		states.forEach((node, each) -> each.enterInto(node));
 	}
 
+	/** @return no evidence at all */
+	static EnteredEvidence none() {
+		return new EnteredEvidence(Collections.<ProbabilisticNode, NumericFinding>emptyMap(), null);
+	}
+
+	/**
+	 * Puts what is new since then into the nodes, where it waits to be propagated.
+	 * @param before the evidence that the nodes have, and that was propagated
+	 */
+	void enterChangesIntoNodes(EnteredEvidence before) {
+		before.states.keySet().stream().filter(node -> !states.containsKey(node) && !uncertain.containsKey(node))
+				.forEach(TreeVariable::resetEvidence);
+		uncertain.forEach((node, each) -> {
+			if (!each.equals(before.uncertain.get(node))) {
+				node.addLikeliHood(each.numbers.clone(), new ArrayList<INode>(each.conditions));
+			}
+		});
+		states.forEach((node, each) -> {
+			if (!each.equals(before.states.get(node))) {
+				each.enterInto(node);
+			}
+		});
+	}
+
 	@Override
 	public boolean equals(Object other) {
 		if (!(other instanceof EnteredEvidence)) {

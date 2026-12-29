@@ -727,19 +727,7 @@ public class SENController {
 	 */
 	public void enterFileEvidence() {
 		if (copiedEvidence != null) {
-			EnteredEvidence copied = copiedEvidence;
-			copiedEvidence = null;
-			if (getInferenceAlgorithm().propagationChangesNetwork()) { // it waits for Propagate, as in compileWith
-				copied.enterIntoNodes(getInferenceAlgorithm());
-				answer.observe(copied.getNumbers());
-				showFindings(false);
-				screen.getEvidenceTree().updateTree(false);
-				return;
-			}
-			propagate(() -> {
-				copied.enterIntoNodes(getInferenceAlgorithm());
-				answer.observe(copied.getNumbers());
-			});
+			enterCopiedEvidence();
 			return;
 		}
 		FileEvidence evidence = fileEvidence;
@@ -784,6 +772,51 @@ public class SENController {
 
 	/** The evidence of the window that this one is a copy of, until this network is compiled for the first time (#2991). */
 	private EnteredEvidence copiedEvidence;
+	/** The part of {@link #copiedEvidence} that the beliefs of the original include. The rest waits there, so it waits here too. */
+	private EnteredEvidence copiedCounted;
+
+	private void enterCopiedEvidence() {
+		EnteredEvidence all = copiedEvidence;
+		// an algorithm that changes the network waits for Propagate with all of it, as in compileWith
+		EnteredEvidence counted = getInferenceAlgorithm().propagationChangesNetwork() ? EnteredEvidence.none() : copiedCounted;
+		forgetCopiedEvidence();
+		if (!counted.isEmpty()) {
+			propagate(() -> {
+				counted.enterIntoNodes(getInferenceAlgorithm());
+				answer.observe(counted.getNumbers());
+			});
+			if (!all.equals(counted)) {
+				all.enterChangesIntoNodes(counted);
+				screen.getEvidenceTree().updateTree(false);
+			}
+			return;
+		}
+		all.enterIntoNodes(getInferenceAlgorithm());
+		if (!all.getUncertainBesideStates().isEmpty()) {
+			showWithoutEvidence(); // entering both in one node propagates
+		}
+		answer.observe(all.getNumbers());
+		showFindings(false);
+		screen.getEvidenceTree().updateTree(false);
+	}
+
+	private void forgetCopiedEvidence() {
+		copiedEvidence = null;
+		copiedCounted = null;
+	}
+
+	/** The evidence behind the beliefs that show, for an algorithm without {@link #steps}; null if this window didn't calculate them. */
+	private EnteredEvidence countedWithoutSteps;
+
+	/** @return the part of the evidence that the beliefs include, as far as this window knows */
+	private EnteredEvidence countedOf(EnteredEvidence all) {
+		if (failed) {
+			return EnteredEvidence.none(); // the window shows the beliefs without it
+		}
+		EnteredEvidence counted = !(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) ? countedWithoutSteps
+				: steps.isEmpty() ? null : steps.get(step);
+		return counted == null ? all : counted;
+	}
 
 	/**
 	 * Gives the window of a copy of this network the same evidence (#2991): what is entered here, or what the file has as long as
@@ -800,16 +833,21 @@ public class SENController {
 		}
 		if (screen.isCompiled()) {
 			EnteredEvidence here = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+			EnteredEvidence counted = countedOf(here);
 			if (copy.getInferenceAlgorithm().takesNewProbabilities() != getInferenceAlgorithm().takesNewProbabilities()) {
 				List<Node> left = here.getUncertain();
 				here = here.withoutUncertain();
+				counted = counted.withoutUncertain();
 				if (!left.isEmpty()) {
 					String reason = getInferenceAlgorithm().takesNewProbabilities() ? "newProbabilitiesTakenBack" : "likelihoodsTakenBack";
 					String message = MessageFormat.format(resource.getString(reason), names(left));
 					SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
 				}
 			}
-			copy.copiedEvidence = here.isEmpty() ? null : here.forCopy(copy.singleEntityNetwork);
+			if (!here.isEmpty() || !counted.isEmpty()) {
+				copy.copiedEvidence = here.forCopy(copy.singleEntityNetwork);
+				copy.copiedCounted = counted.forCopy(copy.singleEntityNetwork);
+			}
 		}
 	}
 
@@ -863,6 +901,7 @@ public class SENController {
 		failed = false;
 		if (!(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm)) {
 			forgetSteps();
+			countedWithoutSteps = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
 			return;
 		}
 		EnteredEvidence now = EnteredEvidence.of(singleEntityNetwork, (JunctionTreeAlgorithm) getInferenceAlgorithm(), answer.getObserved());
@@ -1284,6 +1323,7 @@ public class SENController {
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
+		forgetCopiedEvidence(); // the network can change before it is compiled again
 		if (e instanceof TablesRefusedException) {
 			TablesRefusedException refused = (TablesRefusedException) e;
 			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {

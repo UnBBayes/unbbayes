@@ -25,6 +25,8 @@ import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
+import unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.Debug;
 
 /**
@@ -100,6 +102,7 @@ final class NetworkCopy {
 				LearnedFromFile.setText(copy, LearnedFromFile.textOf(original)); // a plug-in's format may not keep it
 				Set<String> differences = content.differences(NetworkContent.of(copy, Collections.<INode>emptyList()));
 				if (differences.isEmpty()) {
+					restoreArcs(window, copy);
 					return copy;
 				}
 				Debug.println(NetworkCopy.class, format.getName() + " would lose " + differences);
@@ -111,6 +114,14 @@ final class NetworkCopy {
 			}
 		}
 		throw new PartsLostException(names(lost, original));
+	}
+
+	/** While the strengths of arcs show, the network itself has arcs turned round and other tables. The user didn't draw those. */
+	private static void restoreArcs(NetworkWindow window, SingleEntityNetwork copy) {
+		IInferenceAlgorithm algorithm = window.getController().getInferenceAlgorithm();
+		if (window.isCompiled() && algorithm instanceof AbstractEdgeStrengthAlgorithm) {
+			((AbstractEdgeStrengthAlgorithm) algorithm).restoreCopy(copy);
+		}
 	}
 
 	/** @return the formats that can write, Core's XML first */

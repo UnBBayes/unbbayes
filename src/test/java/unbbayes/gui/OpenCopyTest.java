@@ -41,6 +41,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.numeric.DistributionRefusedTest;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.extension.IPluginNode;
@@ -267,12 +268,157 @@ public class OpenCopyTest {
 			String word = "pt".equals(Locale.getDefault().getLanguage()) ? "c\u00f3pia" : "copy";
 			assertEquals("asia (" + word + ")", copy.getTitle());
 			assertEquals("asia (" + word + " 2)", second.getTitle());
-			assertEquals("asia.net", frame.suggestedFileForExample(copy).getName());
+			assertEquals(new File(folder.getRoot(), "asia (" + word + ").net"), frame.suggestedFileForExample(copy));
+			assertEquals(new File(folder.getRoot(), "asia (" + word + " 2).net"), frame.suggestedFileForExample(second));
 			assertEquals(recent, ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles());
 			File saved = new File(folder.getRoot(), "saved.net");
 			new CountCompatibleNetIO().save(saved, copy.getSingleEntityNetwork());
 			copy.markSaved(new CountCompatibleNetIO(), saved);
 			assertFalse(copy.hasUnsavedChanges());
+		});
+	}
+
+	/** Also of one that was saved under the name that Save offers. */
+	@Test
+	public void copiesOfACopyCountFromTheOriginal() throws Throwable {
+		NetworkWindow window = open(four());
+		EdtTestSupport.runOnEdt(() -> window.setFile(new File(folder.getRoot(), "asia.v2.net")));
+		NetworkWindow copy = copy(window);
+		NetworkWindow second = copy(copy);
+		String word = "pt".equals(Locale.getDefault().getLanguage()) ? "c\u00f3pia" : "copy";
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("asia.v2 (" + word + " 2)", second.getTitle());
+			assertEquals(new File(folder.getRoot(), "asia.v2 (" + word + " 2).net"), frame.suggestedFileForExample(second));
+			copy.setFile(frame.suggestedFileForExample(copy));
+		});
+		NetworkWindow third = copy(copy);
+		EdtTestSupport.runOnEdt(() -> assertEquals("asia.v2 (" + word + " 3)", third.getTitle()));
+	}
+
+	/** It never had a file: the name is the network's, and a dot in it is no extension. */
+	@Test
+	public void savesACopyOfANewNetwork() throws Throwable {
+		ProbabilisticNetwork network = four();
+		network.setName("v1.2 a/b");
+		NetworkWindow copy = copy(open(network));
+		String word = "pt".equals(Locale.getDefault().getLanguage()) ? "c\u00f3pia" : "copy";
+		EdtTestSupport.runOnEdt(() -> {
+			String offered = frame.suggestedFileForExample(copy).getName();
+			assertTrue(offered, offered.matches("v1\\.2 a_b \\(" + word + "\\)(-\\d+)?\\.\\w+"));
+		});
+	}
+
+	/** The original still shows the beliefs without it. */
+	@Test
+	public void evidenceThatWaitsKeepsWaiting() throws Throwable {
+		NetworkWindow window = compiled(new JunctionTreeAlgorithm(), each -> in(each, "Last").addFinding(0));
+		float propagated = in(window, "Cause").getMarginalAt(0);
+		EdtTestSupport.runOnEdt(() -> {
+			in(window, "Effect").addFinding(1);
+			in(window, "Other").addLikeliHood(new float[] { .7f, .3f, .1f });
+		});
+		NetworkWindow copy = copy(window);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.emptyList(), messages);
+			assertEquals(propagated, in(copy, "Cause").getMarginalAt(0), 1e-4f);
+			assertArrayEquals(beliefs(window), beliefs(copy), 1e-4f);
+			assertTrue(copy.getController().getSENController().canUndoEvidence());
+			window.getController().propagate();
+			copy.getController().propagate();
+			assertArrayEquals(beliefs(window), beliefs(copy), 1e-4f);
+			assertTrue(Math.abs(propagated - in(copy, "Cause").getMarginalAt(0)) > .01);
+		});
+	}
+
+	/** Nothing was propagated yet, and it would have no answer. The original says nothing, so the copy doesn't either. */
+	@Test
+	public void impossibleEvidenceThatWaits() throws Throwable {
+		ProbabilisticNetwork network = four();
+		((ProbabilisticNode) network.getNode("Effect")).getProbabilityFunction().setValues(new float[] { 1, 0, 0, 1 });
+		((ProbabilisticNode) network.getNode("Last")).getProbabilityFunction().setValues(new float[] { 1, 0, 0, 1 });
+		NetworkWindow window = open(network);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+			in(window, "Effect").addFinding(0);
+			in(window, "Last").addFinding(1);
+		});
+		NetworkWindow copy = copy(window);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.emptyList(), messages);
+			assertArrayEquals(beliefs(window), beliefs(copy), 1e-4f);
+			copy.getController().propagate();
+			assertEquals(1, messages.size());
+		});
+	}
+
+	/** Turns the arc to an observed node round in the network itself, as the Bayes factors of the arcs do. */
+	public static final class TurnsArcs extends AbstractEdgeStrengthAlgorithm {
+		private final JunctionTreeAlgorithm tree = new JunctionTreeAlgorithm();
+
+		public TurnsArcs(String name) { // like the others, it can't be made without an argument
+		}
+
+		@Override
+		public void run() {
+			tree.setNetwork(getNetwork());
+			tree.run();
+		}
+
+		@Override
+		public void reset() {
+			tree.reset();
+		}
+
+		@Override
+		public void propagate() {
+			tree.propagate();
+			ProbabilisticNetwork network = (ProbabilisticNetwork) getNetwork();
+			backupAndCloneNet(network, false);
+			ProbabilisticNode cause = (ProbabilisticNode) network.getNode("Cause"), effect = (ProbabilisticNode) network.getNode("Effect");
+			try {
+				network.removeEdge(network.getEdge(cause, effect));
+				network.addEdge(new Edge(effect, cause));
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+			cause.getProbabilityFunction().setValues(new float[] { .2f, .8f, .2f, .8f });
+			effect.getProbabilityFunction().setValues(new float[] { .6f, .4f });
+		}
+
+		@Override
+		public String getName() {
+			return "turns";
+		}
+
+		@Override
+		public String getDescription() {
+			return "turns";
+		}
+	}
+
+	@Test
+	public void theArcsThatWereDrawn() throws Throwable {
+		NetworkWindow window = open(four());
+		EdtTestSupport.runOnEdt(() -> {
+			TurnsArcs turns = new TurnsArcs("");
+			turns.setMediator(window.getController());
+			window.getController().setInferenceAlgorithm(turns);
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+			in(window, "Effect").addFinding(1);
+			window.getController().propagate();
+			assertEquals("the original shows it turned", 1, ((Node) in(window, "Cause")).getParentNodes().size());
+		});
+		NetworkWindow copy = copy(window);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.emptyList(), messages);
+			assertTrue(((Node) in(copy, "Cause")).getParentNodes().isEmpty());
+			assertArrayEquals(new float[] { .9f, .1f, .3f, .7f }, java.util.Arrays.copyOf(
+					((ProbabilisticNode) in(copy, "Effect")).getProbabilityFunction().getValues(), 4), 1e-6f);
+			assertArrayEquals(beliefs(window), beliefs(copy), 1e-4f);
+			assertEquals(.02 / .58, in(copy, "Cause").getMarginalAt(0), 1e-4);
+			assertEquals("nothing changes there", 1, ((Node) in(window, "Cause")).getParentNodes().size());
 		});
 	}
 
