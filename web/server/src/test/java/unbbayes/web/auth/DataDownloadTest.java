@@ -21,6 +21,10 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Op;
+import unbbayes.web.network.OpResult;
+
 /** <i>Download my data</i> (#3825). */
 class DataDownloadTest {
 
@@ -89,6 +93,20 @@ class DataDownloadTest {
 		assertEquals(first, shared.getString("id"));
 		assertEquals("editor", shared.getString("role"));
 		assertTrue(second.length() > 0);
+	}
+
+	@Test
+	void theEvidenceTheServerKeepsIsInTheData() throws Exception {
+		TestBrowser ana = signIn("Ana");
+		String id = create(ana);
+		NetworkService networks = SERVER.context.getBean(NetworkService.class);
+		assertEquals(OpResult.Status.ACCEPTED, networks.submit(id, new Op("test", UUID.randomUUID().toString(),
+				networks.version(id), "add_node", new JSONObject().put("name", "Rain").put("states", new JSONArray().put("true").put("false")))).get().status());
+		assertEquals(OpResult.Status.ACCEPTED, networks.submit(id, new Op("test", UUID.randomUUID().toString(),
+				networks.version(id), "set_evidence", new JSONObject().put("evidence", new JSONObject().put("Rain", "true")))).get()
+				.status());
+		JSONObject network = new JSONObject(download(ana).get("data.json")).getJSONArray("networks").getJSONObject(0);
+		assertTrue(network.getJSONObject("evidence").has("Rain"), network.toString());
 	}
 
 	@Test

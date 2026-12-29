@@ -29,12 +29,14 @@ import org.springframework.stereotype.Component;
 import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.access.ShareLinks;
 import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
 import unbbayes.web.network.Ownership;
 
 /**
  * <i>Download my data</i> (#3825, docs/design/web-sign-in-ux.md §9): one ZIP with {@code data.json}, which holds what the
- * server keeps about the account, and each of its live networks as a {@code .net} file under {@code networks/}.
+ * server keeps about the account, and each of its live networks as a {@code .net} file under {@code networks/}. A
+ * {@code .net} file holds no evidence, so what the server keeps of it is in {@code data.json}.
  *
  * <p>Secrets are never in it: no token or link secret, no hash and no session. A network that can't be written is listed
  * with the reason and no file, so that one of them doesn't take the others' place in the download.
@@ -139,6 +141,7 @@ class DataDownload {
 			}
 			item.put("people", people);
 			file(network.id(), item, names, zip);
+			evidence(network.id(), item);
 			list.put(item);
 		}
 		return list;
@@ -167,6 +170,28 @@ class DataDownload {
 		} catch (ExecutionException | TimeoutException | RuntimeException e) {
 			LOG.warn("A network could not be written for its owner's download", e);
 			item.put("problem", "failed");
+		}
+	}
+
+	/** Lists the findings the server keeps for the network, which its file does not hold; left out if there are none. */
+	private void evidence(String id, JSONObject item) {
+		try {
+			OpResult result = networks.submit(id, new Op("anonymous", null, 0, "describe_network", new JSONObject()))
+					.get(SECONDS_PER_NETWORK, TimeUnit.SECONDS);
+			if (result.status() != OpResult.Status.ACCEPTED) {
+				item.put("evidenceProblem", result.code() == null ? "busy" : result.code());
+				return;
+			}
+			JSONObject found = result.result().getJSONObject("data").optJSONObject("evidence");
+			if (found != null && !found.isEmpty()) {
+				item.put("evidence", found);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("interrupted", e);
+		} catch (ExecutionException | TimeoutException | RuntimeException e) {
+			LOG.warn("The evidence of a network could not be read for its owner's download", e);
+			item.put("evidenceProblem", "failed");
 		}
 	}
 

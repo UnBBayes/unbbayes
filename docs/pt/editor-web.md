@@ -477,7 +477,8 @@ Bom saber:
 - **Sessões:** **Sair de todos os lugares** encerra a sessão neste navegador e em todos os outros. Os tokens de API continuam funcionando até você revogá-los.
 - **Seus dados:** **Baixar meus dados** (#3825) salva um arquivo ZIP. O `data.json` tem o seu nome, as suas formas de entrar, os seus tokens de API (sem os
   segredos), as suas redes com os links de compartilhamento e as pessoas, as redes excluídas que ainda podem ser restauradas e as redes compartilhadas com
-  você. Cada rede sua é um arquivo `.net` em `networks/`, sem evidências, que o UnBBayes abre. As redes que outras pessoas compartilharam com você aparecem
+  você. Cada rede sua é um arquivo `.net` em `networks/`, que o UnBBayes abre. O `.net` não guarda evidências, por isso as evidências que você inseriu aparecem com a
+  rede no `data.json`. As redes que outras pessoas compartilharam com você aparecem
   na lista, mas não vêm no arquivo.
 - **Excluir conta** (#3824): veja abaixo.
 

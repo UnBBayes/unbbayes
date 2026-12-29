@@ -166,7 +166,6 @@ class AccountController {
 		};
 	}
 
-	/** What the page says before the person confirms: {@link AccountDeletion.Preview}. */
 	/**
 	 * <i>Download my data</i> (#3825): the account and its networks as one ZIP. One download is made at a time, and each
 	 * counts as a read of the account.
@@ -201,6 +200,7 @@ class AccountController {
 				.body(new ApiError("rate_limited", "too many downloads", "Try again in " + seconds + " s."));
 	}
 
+	/** What the page says before the person confirms: {@link AccountDeletion.Preview}. */
 	@GetMapping("/api/account/deletion")
 	ResponseEntity<Object> deletion(HttpServletRequest request) {
 		Optional<SignedInSession> session = signedIn(request);

@@ -474,7 +474,8 @@ Good to know:
 - **Sessions:** **Sign out everywhere** signs out this browser and all others. API tokens go on working until you revoke them.
 - **Your data:** **Download my data** (#3825) saves a ZIP file. `data.json` holds your name, your sign-in methods, your API tokens (not their
   secrets), your networks with their share links and people, the deleted networks that can still be restored, and the networks shared with you. Each of
-  your networks is a `.net` file under `networks/`, without evidence, which UnBBayes opens. Networks that others shared with you are listed, not included.
+  your networks is a `.net` file under `networks/`, which UnBBayes opens. A `.net` file holds no evidence, so the evidence you entered is listed with the
+  network in `data.json`. Networks that others shared with you are listed, not included.
 - **Delete account** (#3824): see below.
 
 #### Delete your account
