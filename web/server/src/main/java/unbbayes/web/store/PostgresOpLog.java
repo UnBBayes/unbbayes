@@ -188,7 +188,8 @@ public class PostgresOpLog implements OpLog {
 	/** A live network with no edit and no restore since the time given twice (#1348). */
 	private static final String UNCHANGED = "n.deleted_at IS NULL "
 			+ "AND coalesce((SELECT o.created_at FROM op o WHERE o.network_id = n.id ORDER BY o.version DESC LIMIT 1), n.created_at) < ? "
-			+ "AND (n.restored_at IS NULL OR n.restored_at < ?)";
+			+ "AND (n.restored_at IS NULL OR n.restored_at < ?) "
+			+ "AND (n.kept_from IS NULL OR n.kept_from < ?)";
 
 	/** {@link #UNCHANGED}, for the networks of one kind. */
 	private static String unchanged(Ownership.State state) {
@@ -203,7 +204,7 @@ public class PostgresOpLog implements OpLog {
 	public List<String> unchangedSince(Ownership.State state, Instant cutoff) {
 		OffsetDateTime time = timestamp(cutoff);
 		try {
-			return jdbc.queryForList("SELECT n.id FROM network n WHERE " + unchanged(state), String.class, time, time);
+			return jdbc.queryForList("SELECT n.id FROM network n WHERE " + unchanged(state), String.class, time, time, time);
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot list unused networks: " + e.getMessage(), e);
 		}
@@ -217,7 +218,7 @@ public class PostgresOpLog implements OpLog {
 				// append takes this lock too: an edit under way is committed before the next statement looks for one
 				jdbc.queryForList("SELECT id FROM network WHERE id = ? FOR UPDATE", String.class, networkId);
 				return jdbc.update("UPDATE network n SET deleted_at = ? WHERE n.id = ? AND " + unchanged(state),
-						timestamp(at), networkId, time, time) > 0;
+						timestamp(at), networkId, time, time, time) > 0;
 			}));
 		} catch (DataAccessException | TransactionException e) {
 			throw new OpLogException("cannot delete network " + networkId + ": " + e.getMessage(), e);
@@ -231,6 +232,60 @@ public class PostgresOpLog implements OpLog {
 					timestamp(at), networkId) > 0;
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot restore network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public void setFromGallery(String networkId, String ref) {
+		try {
+			jdbc.update("UPDATE network SET from_gallery = ? WHERE id = ?", ref, networkId);
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot record the model of network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public Optional<String> fromGallery(String networkId) {
+		try {
+			return jdbc.queryForList("SELECT from_gallery FROM network WHERE id = ? AND from_gallery IS NOT NULL", String.class,
+					networkId).stream().findFirst();
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read the model of network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public List<Copy> copies(Ownership owner) {
+		if (owner.needsToken()) {
+			return List.of();
+		}
+		Object value = owner.ownerUser() != null ? owner.ownerUser() : owner.ownerGuest();
+		// a constant of this class either way
+		String whose = owner.ownerUser() != null ? "n.owner_user_id = ?" : "n.owner_guest = ?";
+		try {
+			return jdbc.query("SELECT n.id, n.from_gallery, l.version, l.created_at AS last_change, "
+					+ "EXISTS (SELECT 1 FROM share_links s WHERE s.network_id = n.id AND s.revoked_at IS NULL "
+					+ "AND (s.expires_at IS NULL OR s.expires_at > now())) "
+					+ "OR EXISTS (SELECT 1 FROM network_members m WHERE m.network_id = n.id) AS shared "
+					+ "FROM network n "
+					+ "JOIN LATERAL (SELECT version, created_at FROM op WHERE op.network_id = n.id ORDER BY version DESC LIMIT 1) "
+					+ "l ON true "
+					+ "WHERE n.from_gallery IS NOT NULL AND n.deleted_at IS NULL AND " + whose
+					+ " ORDER BY l.created_at DESC, n.id",
+					(rs, row) -> new Copy(rs.getString("id"), rs.getString("from_gallery"), rs.getLong("version"),
+							instant(rs, "last_change"), rs.getBoolean("shared")),
+					value);
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot list an owner's copies: " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public void keep(String networkId, Instant at) {
+		try {
+			jdbc.update("UPDATE network SET kept_from = ? WHERE id = ?", timestamp(at), networkId);
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot keep network " + networkId + ": " + e.getMessage(), e);
 		}
 	}
 

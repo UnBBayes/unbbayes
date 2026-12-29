@@ -1,0 +1,30 @@
+net
+{
+     node_size = (90 36);
+     name = "BaseRate";
+}
+
+node Disease
+{
+     label = "Disease";
+     position = (100 80);
+     states = ("yes" "no");
+}
+
+node Test
+{
+     label = "Test result";
+     position = (400 80);
+     states = ("positive" "negative");
+}
+
+potential (Disease)
+{
+ data = ( 0.01 0.99 );
+}
+
+potential (Test | Disease)
+{
+ data = (( 0.8 0.2 )
+( 0.096 0.904 ));
+}
