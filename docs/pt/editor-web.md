@@ -19,6 +19,14 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
   [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
 
+### Limites conhecidos da 1.2.1
+
+Os [limites da 1.2.0](#limites-conhecidos-da-120) continuam, e mais:
+
+- Uma conexão travada só é percebida quando o navegador avisa ou quando você recarrega a página. Até lá, as suas alterações esperam no navegador.
+- Uma aba que estava sem conexão quando a sua conta foi excluída não avisa disso (#3848). Feche-a.
+- Um nó movido com as setas do teclado não é salvo, então volta ao lugar antigo depois de recarregar a página (#4038). Arraste-o com o mouse ou com o dedo.
+
 ## Novidades da 1.2.0
 
 - **Entre na sua conta, e as suas redes são suas** (#1347, #1349). Em um servidor com login, a rede pertence à conta que a criou, e ninguém

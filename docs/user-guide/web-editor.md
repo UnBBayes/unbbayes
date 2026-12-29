@@ -20,6 +20,14 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
   [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
 
+### Known limits of 1.2.1
+
+The [limits of 1.2.0](#known-limits-of-120) stay, and:
+
+- A connection that hangs is noticed only when the browser reports it or you reload the page. Your changes wait in the browser until then.
+- A tab that was offline while your account was deleted doesn't say so (#3848). Close it.
+- A node moved with the arrow keys isn't saved, so it is back in its old place after a reload (#4038). Drag it with the mouse or a finger instead.
+
 ## What's new in 1.2.0
 
 - **Sign in, and your networks are yours** (#1347, #1349). On a server with sign-in, a network belongs to the account that made it, and nobody
