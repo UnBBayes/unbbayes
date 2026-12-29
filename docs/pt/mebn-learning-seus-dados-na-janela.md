@@ -266,7 +266,7 @@ modelo. O cartão do alto repete o que a Qualidade disse sobre `late`.
 ![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/light/13-ask-number.png#only-light)
 ![Perguntar: a temperatura 120, maior que todas as que o modelo viu, conta como acima de 66,92](../assets/tutorials/mebn-learning-own-data-pt/dark/13-ask-number.png#only-dark)
 
-A janela diz que 120 é mais que qualquer temperatura com que o modelo aprendeu (10,94 a 100,04), e o conta como *acima de 66,92*. **Voltar às minhas tabelas** desfaz o que você mudou.
+A janela diz que 120 é mais que qualquer temperatura com que o modelo aprendeu (10,94 a 100,04), e o conta como *acima de 66,92*. **Voltar às minhas tabelas** desfaz o que você mudou. A resposta continua em 86,1% aqui: o valor de `temp` está em cinza, então essa coluna não pode mudar esta resposta.
 
 ## 7. Quando importa a maioria das linhas
 
