@@ -141,6 +141,19 @@ test('a drag that a second finger ends is saved, as one step', async ({ browser,
 /** Where the canvas is scrolled to. */
 const scrolled = (page: Page) => page.locator('.react-flow__viewport').evaluate((e) => (e as HTMLElement).style.transform);
 
+/** Waits until the view that fits the network on the screen no longer changes, or a finger would miss its node. */
+async function settled(page: Page) {
+  let last = '';
+  await expect.poll(async () => {
+    const before = last;
+    last = await scrolled(page);
+    return last === before;
+  }, { intervals: [150] }).toBe(true);
+}
+
+/** That the node is held, and not the canvas behind it. */
+const holds = (page: Page, name: string) => expect(page.locator(`.react-flow__node[data-id="${name}"]`)).toHaveClass(/dragging/);
+
 /** The canvas scrolls by itself while a node is held at its edge, and stays where it is afterwards. */
 async function staysStill(page: Page) {
   const at = await scrolled(page);
@@ -156,6 +169,7 @@ test('the canvas stops scrolling when a second finger ends a drag at its edge', 
   const touch = await fingers(page);
   /** Drags the node to the canvas's lower edge and holds it there; answers where the finger is. */
   const hold = async (name: string) => {
+    await settled(page);
     const start = await scrolled(page);
     const box = (await card(page, name).locator('.belief-title').boundingBox())!;
     const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 0 };
@@ -164,6 +178,7 @@ test('the canvas stops scrolling when a second finger ends a drag at its edge', 
     await touch('touchMove', [{ ...finger, y: finger.y + 30 }]);
     await touch('touchMove', [edge]);
     await touch('touchMove', [{ ...edge, y: edge.y + 1 }]);
+    await holds(page, name);
     await expect.poll(() => scrolled(page), 'it scrolls at the edge').not.toBe(start);
     return edge;
   };
@@ -187,12 +202,14 @@ test('the canvas stops scrolling when a second finger ends a drag at its edge', 
 test('the canvas stops scrolling when somebody deletes the node that is held at its edge', async ({ browser, page }) => {
   await openFile(page, 'asia.net');
   const other = await second(browser, page);
+  await settled(page);
   const box = (await card(page, 'A').locator('.belief-title').boundingBox())!;
   const canvas = (await page.locator('.react-flow').boundingBox())!;
   const start = await scrolled(page);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, canvas.y + canvas.height - 10, { steps: 5 });
+  await holds(page, 'A');
   await expect.poll(() => scrolled(page), 'it scrolls at the edge').not.toBe(start);
   await card(other, 'A').locator('.belief-title').click();
   await other.keyboard.press('Delete');
