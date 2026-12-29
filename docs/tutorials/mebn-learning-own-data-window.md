@@ -209,7 +209,7 @@ table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows wha
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/light/07-review-not-tried.png#only-light)
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/dark/07-review-not-tried.png#only-dark)
 
-**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor.
+**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor. [Part 9](#9-take-your-rows-to-the-mebn-editor) shows how to take your rows along.
 
 ??? tip "Remove an arc that makes no sense"
     The test can't tell you whether an arc makes sense. Only you can. *humid → hour* got a ✓, because evenings and mornings differ in humidity. But the
@@ -316,6 +316,34 @@ the people looks good. Look on **Quality** under *Tested on*, at the line of the
 Where the answer is *No*, the comparison can't tell you which one is better for new people. Keep `BDeu1`.
 
 The start page and **Quality** name `CELL1` when a run used it. If you remove an arc from such a run and learn again, the new run uses `CELL1` too. A model that you learned before stays as it is.
+
+## 9. Take your rows to the MEBN editor
+
+*New in version 0.5.0. The editor needs the MEBN plug-in 1.26.0 or later for most tables.*
+
+The model alone knows none of your rows. **Save as…** can write them into a second file, and then you can ask about them in the MEBN editor. We go on with the towns of part 7.
+
+**Did you try *at least one* at the end of part 7?** That model gives another answer. Go back to **Columns**, tick *Also try the most common value of linked rows* again under **Learning settings…**, and click **Learn**.
+
+1. On **Review**, click **Save as…** and tick **Also save the data**. Below the tick you see what the file gets: 907 rows, 160 of `town` and 747 of `house`. Save as `towns.ubf`. The rows are then in `towns.plm`, beside it.
+
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/light/12-save-data.png#only-light)
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/dark/12-save-data.png#only-dark)
+
+2. In UnBBayes, open `towns.ubf`. In the editor's toolbar, click **Load Knowledge Base** and choose `towns.plm`.
+3. Click **Show findings editing pane** and select `town__style`. The list below has the style of every town. Select `town__style(t12 (town))=blue`, and click **Remove selected finding**. Your file stays as it is.
+4. Click **Execute Query**. Select `town__style`, click the button that goes on, choose `t12`, and start the question.
+
+The editor says *blue, 99.81%*, the same as **Ask** in part 7. It also shows where the answer comes from: the seven houses of the town, their most common paint, and the climate.
+
+**Why step 3?** The file says that `t12` is blue, so without that step the editor answers *blue, 100%*. It takes what it is told as certain. **Ask** leaves the value out by itself.
+
+!!! warning "These are your rows"
+    `towns.plm` is a text file with the keys, the links and the learned values of all your rows. Look through it before you share it. Its first lines say what it has, and `;` marks them as notes.
+
+??? note "The flights are too many"
+    With the flights of this tutorial, the tick is off: they have 13,862 rows, and the MEBN editor gets slow with more than about 10,000. A single question can then take minutes. **Ask** works with larger tables too, because it takes only the rows that matter.
+    To write the file all the same, use the command [`save-data`](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/save-data.md) with `--all-rows`.
 
 ## What to take with you
 
