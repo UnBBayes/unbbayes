@@ -154,7 +154,7 @@ LC_ALL=en_US.UTF-8 pg_ctl -D ~/tuffy-db -l ~/tuffy-db/server.log start
 ## 4. Infer
 
 Keep **Inference type** at **Dual** and click **Infer**. Tuffy runs twice and the **Inference** tab shows both
-answers:
+answers. A line above them says that the numbers are estimates and can be far off.
 
 - **MAP Inference**: the *most likely world*, the true atoms of the one assignment that satisfies the most formula
   weight. Here: Anna, Bob, Edward and Frank smoke.

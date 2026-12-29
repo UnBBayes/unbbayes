@@ -63,6 +63,7 @@ public class Resources extends ListResourceBundle {
 		{ "modelTab", "Model" },
 		{ "modelTabTip", "The model''s predicates, formulas and evidence" },
 		{ "inferenceTab", "Inference" },
+		{ "estimateNote", "These numbers are estimates and can be far off." },
 		{ "parametersTab", "Parameters" },
 		{ "predicates", "Predicates" },
 		{ "formulas", "Formulas" },
