@@ -506,6 +506,12 @@ public class ApproximateMutualInformationAlgorithmWrapper
 		return getWrappedAlgorithm().propagationChangesNetwork();
 	}
 
+	/** @return the answer of the algorithm that gets the evidence (#2989) */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		return getWrappedAlgorithm().getNodesToBeRemoved();
+	}
+
 	/** Passes it on to the algorithm that gets the evidence (#4294). */
 	@Override
 	public void evidenceRemoved(INode node) {
