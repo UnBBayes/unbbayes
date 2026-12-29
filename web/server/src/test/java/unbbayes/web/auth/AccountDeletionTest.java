@@ -495,6 +495,31 @@ class AccountDeletionTest {
 	}
 
 	@Test
+	void aNetworkThatNobodyCouldEditWhenThePageAskedIsKeptOnceSomebodyCan() throws Exception {
+		Person ana = person("Ana");
+		TestBrowser owner = signIn(ana);
+		String id = create(owner);
+		join(owner, person("Ben"), id, "viewer");
+		UUID user = userOf(ana);
+		// the page leaves such a network out of the request; meanwhile Cal got Can edit
+		join(owner, person("Cal"), id, "editor");
+
+		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", "{\"handOver\":{},\"delete\":[]}")));
+		assertEquals(user, ownerOf(id));
+	}
+
+	@Test
+	void aNetworkThatNobodyCanEditIsDeletedWithoutBeingNamed() throws Exception {
+		Person ana = person("Ana");
+		TestBrowser owner = signIn(ana);
+		join(owner, person("Ben"), create(owner), "viewer");
+		UUID user = userOf(ana);
+
+		assertEquals(204, owner.script("DELETE", "/api/account", "{\"handOver\":{},\"delete\":[]}").statusCode());
+		assertCleared(user);
+	}
+
+	@Test
 	void somebodyWithAsManyNetworksAsAnAccountKeepsCantTakeAnother() throws Exception {
 		Person ana = person("Ana");
 		Person ben = person("Ben");
