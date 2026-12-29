@@ -46,7 +46,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from itertools import pairwise
 from pathlib import Path
 
@@ -1184,25 +1184,42 @@ def limit(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
 
+def _rounded_up(cut: float, values: Sequence[float], whole: bool, equal: bool) -> float | None:
+    """The smallest number with six digits above ``cut``, or not below it when ``equal``. It has more digits if a value lies
+    between the two or on it, so that each of ``values`` stays on its side. ``None`` for a cut that isn't a number."""
+    if math.isinf(cut):
+        return None
+    above = min((v for v in values if v > cut), default=math.inf)
+    size = cut or (above if math.isfinite(above) else 1.0)
+    for digits in range(6, 17):
+        unit = Decimal(1).scaleb(Decimal(repr(size)).adjusted() - digits + 1)
+        if whole:
+            unit = max(unit, Decimal(1))
+        steps = (Decimal(repr(cut)) / unit).to_integral_value(ROUND_CEILING if equal else ROUND_FLOOR)
+        found = float(steps * unit if equal else steps * unit + unit)
+        if (cut <= found if equal else cut < found) and found < above:
+            return found
+    if equal:
+        return cut
+    return math.floor(cut) + 1.0 if whole else math.nextafter(cut, math.inf)
+
+
 def group_edges(cuts: Sequence[float], values: Sequence[float], whole: bool) -> list[float | None]:
     """Where each group but the first begins, for a model that has the numbers themselves (#3398). A number that is exactly a cut
     point is in the lower group, so a group begins above it. The model may be given to others and a cut can be a value of the user's
     tables, so the edge is the cut rounded up to six digits, as the group's name has it, or to as many more as keep each of ``values`` in its group."""
-    out: list[float | None] = []
-    for cut in map(float, cuts):
-        above = min((v for v in values if v > cut), default=math.inf)
-        found = None if math.isinf(cut) else math.floor(cut) + 1.0 if whole else math.nextafter(cut, math.inf)
-        size = cut or (above if math.isfinite(above) else 1.0)
-        for digits in range(6, 17) if found is not None else ():
-            unit = Decimal(1).scaleb(Decimal(repr(size)).adjusted() - digits + 1)
-            if whole:
-                unit = max(unit, Decimal(1))
-            edge = float((Decimal(repr(cut)) / unit).to_integral_value(ROUND_FLOOR) * unit + unit)
-            if cut < edge < above:
-                found = edge
-                break
-        out.append(found)
-    return out
+    return [_rounded_up(float(cut), values, whole, equal=False) for cut in cuts]
+
+
+def shared_limits(cuts: Sequence[float], values: Sequence[float], whole: bool) -> list[float | None]:
+    """The limits of the groups for a file that may be given to others (#4392): each cut rounded up as in ``group_edges``. A group
+    includes its limit, so a cut that is short already, such as 72.5, stays as it is."""
+    return [_rounded_up(float(cut), values, whole, equal=True) for cut in cuts]
+
+
+def numbers(cells: Iterable) -> list[float]:
+    """The numbers of a column, without the cells that have none."""
+    return [x for x in map(_to_float, cells) if x is not None and math.isfinite(x)]
 
 
 def column_facts(
@@ -1250,7 +1267,7 @@ def column_facts(
             if col.kind == "numeric":
                 cuts = [limit(x) for x in col.cuts]
                 fact["cuts"] = cuts
-                known = [x for x in map(_to_float, written) if x is not None and math.isfinite(x)]
+                known = numbers(written)
                 if known:
                     fact["whole"] = all(x.is_integer() for x in known)
                     fact["edges"] = group_edges(col.cuts, known, fact["whole"])

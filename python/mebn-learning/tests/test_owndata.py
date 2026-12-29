@@ -1003,3 +1003,38 @@ def test_two_cuts_close_together_keep_their_order(values, cuts, whole, edges):
 
 def test_a_cut_without_a_number_has_no_edge():
     assert owndata.group_edges([1.5, float("inf")], [1.0, 2.0], False) == [1.50001, None]
+
+
+@pytest.mark.parametrize(
+    ("cut", "values", "whole", "limit"),
+    [
+        (86.84198, [86.84198, 90.0], False, 86.842),
+        (86.84132, [86.84132, 90.0], False, 86.8414),  # up, also where the nearest one is below
+        (-86.84198, [-86.84198, 3.0], False, -86.8419),
+        (72.5, [72.5, 80.0], False, 72.5),  # short already
+        (0.0, [0.0, 4.0], False, 0.0),
+        (5.0, [5.0, 6.0], True, 5.0),
+        (5980757.0, [5980757.0, 6000000.0], True, 5980760.0),
+        (5980757.0, [5980757.0, 5980758.0], True, 5980757.0),  # nothing lies between the two
+        (86.84198, [86.84198, 86.842], False, 86.84198),  # a value is on the six digits, and seven are the cut itself
+        (86.841981, [86.841981, 86.842], False, 86.84199),
+        (0.1234567, [0.1234567], False, 0.123457),
+        (float("inf"), [1.0], False, None),
+    ],
+)
+def test_a_limit_that_is_shared_is_rounded_and_moves_no_row(cut, values, whole, limit):
+    """``report.json`` may be given to others. A group includes its limit there, so a short one stays as it is (#4392)."""
+    found = owndata.shared_limits([cut], values, whole)[0]
+    assert found == limit
+    assert found is None or all((x > cut) == (x > found) for x in values)
+
+
+def test_every_row_stays_in_its_group_with_the_limits_that_are_shared():
+    rng = np.random.default_rng(4392)
+    for k in range(400):
+        whole = k % 2 == 0
+        values = rng.normal(0, 10.0 ** rng.integers(-6, 9), 30)
+        values = np.rint(values) if whole else np.round(values, int(rng.integers(0, 12)))
+        for cut in (float(np.quantile(values, 1 / 3)), float(rng.choice(values))):
+            limit = owndata.shared_limits([cut], values.tolist(), whole)[0]
+            assert limit >= cut and ((values > cut) == (values > limit)).all(), (cut, limit)

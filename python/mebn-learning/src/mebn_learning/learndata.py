@@ -177,12 +177,14 @@ def new_values(tables: heldout.Tables, days: heldout.Groups) -> list[dict]:
 
 
 def _with_groups(tables: heldout.Tables, column: str, picks: list[dict]) -> list[dict]:
-    """With the exact limits of each group when the column has numbers. ``value`` stays the name that the saved model has."""
+    """With the limits of each group when the column has numbers. They are rounded, because ``report.json`` may be given to others
+    and a limit can be a number of the table (#4392). ``value`` stays the name that the saved model has."""
     of = next(c for c in tables.whole.columns if f"{c.table}.{c.column}" == column)
     if of.kind != "numeric":
         return picks
-    years = are_years(of.column, tables.db.tables[of.table].data[of.column])
-    limits = owndata.group_limits([owndata.limit(x) for x in of.cuts])
+    cells = tables.db.tables[of.table].data[of.column]
+    years, known = are_years(of.column, cells), owndata.numbers(cells)
+    limits = owndata.group_limits(owndata.shared_limits(of.cuts, known, all(x.is_integer() for x in known)))
     return [p | {"group": g | ({"years": True} if years else {})} for p, g in zip(picks, limits, strict=False)]
 
 

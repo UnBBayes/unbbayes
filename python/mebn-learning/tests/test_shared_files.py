@@ -47,12 +47,16 @@ def test_nothing_exact_is_in_the_files_that_can_be_shared(java, tmp_path):
     assert learndata.run(source, run, **({} if java else {"runner": exported})) == 0
     groups = json.loads((run / "check/data/groups.json").read_text())
     assert set(groups) == {"Part.Weight", "Part.Length"}
-    assert all(len(g["cuts"]) == 2 and set(g["cuts"]) <= numbers for g in groups.values())  # each limit is a row's value
+    assert all(
+        len(g["cuts"]) == 2 and set(g["cuts"]) <= numbers for g in groups.values()
+    )  # each limit is a row's value
     report = json.loads((run / "report.json").read_text())
     shown = {c["column"]: [p["group"] for p in c["picks"] if "group" in p] for c in report["columns"]}
     assert all(len(shown[c]) == 3 for c in groups)  # all of them are in the report
     everything = (run / "check/data/cells.json").read_text() + (run / "check/data/keys.json").read_text()
-    assert held(everything, numbers) == numbers and all(k in everything for k in (*keys, *RARE.values()))  # they would be found
+    assert held(everything, numbers) == numbers and all(
+        k in everything for k in (*keys, *RARE.values())
+    )  # they would be found
     # what is beside the report isn't named as safe, but nothing warns about it either
     files = [f for f in run.iterdir() if f.is_file()] + list((run / "learned").iterdir())
     assert {"report.md", "report.json", "scores.json", "theory.json", "learned.ubf"} <= {f.name for f in files}
