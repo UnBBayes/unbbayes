@@ -140,6 +140,7 @@ isso a sua classe ainda compila. Confira se o padrão vale para o seu:
 | `returnToEditing()` | não faz nada | seu algoritmo muda a rede quando compila (cria estados ou nós, inverte arcos): desfaça isso aqui, também depois de uma compilação que falhou no meio. Ou passa o trabalho a outro algoritmo: repasse a chamada ([#54](https://github.com/UnBBayes/unbbayes/issues/54)) |
 | `getNewProbabilities(INode)` | `null` | você sobrescreve `takesNewProbabilities()` |
 | `propagationChangesNetwork()` | `false` | propagar apaga nós ou muda a rede de vez |
+| `getNodesToBeRemoved()` | `null`: não sabe dizer | você sobrescreve `propagationChangesNetwork()`: devolva os nós que o próximo `propagate()` vai apagar, ou uma lista vazia se nenhum sai. A consulta deve ser rápida e não mudar nada. Ou seu algoritmo passa a evidência a outro: repasse a resposta dele ([#2989](https://github.com/UnBBayes/unbbayes/issues/2989)) |
 | `getStatusNotice()` | `null` | as pessoas devem saber algo sobre o último cálculo, por exemplo que ele parou antes do fim |
 
 **Estes estão obsoletos (*deprecated*) e saem antes da versão final 5.0.0** ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
