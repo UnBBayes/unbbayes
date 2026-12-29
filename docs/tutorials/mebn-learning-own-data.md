@@ -369,6 +369,8 @@ The two arcs into `late` do make sense: later in the day, and in the rain, more 
 never that it is the cause.
 
 You can open `learned.ubf` in UnBBayes, with the MEBN plug-in. Keep `learned.owl` beside it, because the two files belong together.
+A column of numbers without empty cells, such as `seats`, has two nodes there: `planes__seats` takes the number itself, such as 149, and
+`planes__seats_group` its group. If you know only the group, use the second one.
 
 If you add a row there by hand, **give it every link that you know.** What happens with a flight without a plane:
 

@@ -116,12 +116,13 @@ public final class QueryWorld {
 	/** The warning that links were left out, or null. The result has only the warnings' texts, so it is found by the sentence that only this one ends with. */
 	static String leftOut(List<String> warnings) {
 		String canBeWrong = unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString("linkLeftOutAdvice");
+		java.util.Set<String> each = new java.util.LinkedHashSet<String>(); // one for each kind of link
 		for (String warning : warnings) {
 			if (warning.contains(canBeWrong)) {
-				return warning.replaceAll("\\s+", " ").trim();
+				each.add(warning.replaceAll("\\s+", " ").trim());
 			}
 		}
-		return null;
+		return each.isEmpty() ? null : String.join(" ", each);
 	}
 
 	/** Whether the MEBN plug-in's double-precision pass works in logarithms: the class came with #2926. */

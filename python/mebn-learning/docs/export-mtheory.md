@@ -149,12 +149,39 @@ Two columns can share a state name. No value gets into a table script in any oth
 - **The answers are the same** as with the numbered states.
 - **`e2e` and the evaluation** keep the numbered states.
 
+### Columns of numbers
+
+A column of numbers is learned as [up to three groups](own-data.md#how-columns-are-treated-and-their-order). With the data folder of
+`check-data`, and so in `learn-data`, the model has two nodes for it:
+
+- **The number,** such as `planes__seats`, with the table that was learned. Its groups are the ranges of that table:
+  `bins { -inf..141: 0.31, 141..180: 0.36, 180..inf: 0.33 }`. In UnBBayes you can enter the number itself, such as 149.
+- **Its group,** `planes__seats_group`, with the states `up_to_140`, `above_140_up_to_179` and `above_179`. It follows from the number. All
+  other tables read it, so they stay as they were learned. If you know the group and not the number, enter it here.
+
+What to know:
+
+- **The answers are those of the groups.** Where a number lies in its group changes nothing, because the learner looked only at groups. So the model
+  gives no mean of the number: its outer ranges are open, and a number beyond everything in your data is in the last group.
+- **A group begins just above its limit.** A number that is exactly on a limit is in the lower group, so whole numbers up to 140 give a range that
+  begins at 141. For other numbers it is the limit rounded up to six digits (more if one of your numbers lies in between), because the exact limit
+  can be a number of your tables, and `learned/` has none. So a new number that is closer to the limit than that can be in the other group in
+  [`ask`](ask.md), which knows the exact limit.
+- **A column with empty cells keeps only its groups,** as states: *missing* is a state there, and no number stands for it. The export report names these columns.
+- **With a data folder of `import`,** all columns of numbers keep only their groups, as before 0.5.0.
+- **In `mapping.json`** such a column has `number`: its `group` node, and whether its numbers are `whole`. The export report has both nodes in `numbers`.
+
+For the Java command, `--numbers` gives the file with the limits, `groups.json`.
+
 ## The findings file
 
 `findings.json` is what `python -m mebn_learning.roundtrip DATA THEORY OUT.json` writes: `entities` (type to names), `relations`
 (foreign key to pairs), `subclasses` (flag per entity) and `states` (the observed state of every attribute and entity). `query` puts in
 the entities, relations and subclass flags, and the states of the attributes named in `--observe`; the others are what the
 theory infers. A state that is `null` isn't known: that entity gets no finding (#3015).
+
+For a [column of numbers](#columns-of-numbers), the file can give the numbers themselves in `numbers`: the column, and a number or `null` for each entity.
+They then count, and not the states of that column. `query` answers with the groups.
 
 To ask about one row of your own tables you need no findings file: `mebn-learning ask` writes it, with only the rows that matter.
 See [ask.md](ask.md).

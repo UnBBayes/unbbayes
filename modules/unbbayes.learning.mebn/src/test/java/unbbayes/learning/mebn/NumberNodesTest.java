@@ -178,6 +178,89 @@ public class NumberNodesTest {
 		return RoundTrip.queryChecked(mebn, RoundTrip.nativeGatesOf(mebn), COLUMNS.get(column), column == 0 ? "t0" : "h0").marginals;
 	}
 
+	/** A table for a subclass only, whose last row is for everything else, and one that reads the most common value of a column of numbers. */
+	private static JSONObject gateAndMostCommon() {
+		Random random = new Random(33981);
+		String large = family("house.price", "House", 2, feature("house.age", "\"VALUE\""), table(random, 4, 2)).replace("\"gate\":null",
+				"\"gate\":{\"sub\":\"House_large\",\"positive\":true}");
+		return new JSONObject("{\"format\":\"mebn-learning-theory/1\",\"schema\":{\"types\":[\"Town\",\"House\"],\"fks\":["
+				+ "{\"name\":\"town\",\"src\":\"House\",\"dst\":\"Town\"}],\"attrs\":[{\"name\":\"house.age\",\"etype\":\"House\",\"r\":3},"
+				+ "{\"name\":\"house.price\",\"etype\":\"House\",\"r\":2},{\"name\":\"town.size\",\"etype\":\"Town\",\"r\":3}],"
+				+ "\"subs\":{\"House\":[\"House_large\"]},\"order\":[\"house.age\",\"house.price\",\"town.size\"]},\"subclass_shares\":{\"House_large\":0.25},"
+				+ "\"families\":{" + family("house.age", "House", 3, "", table(random, 1, 3)) + "," + large + ","
+				+ family("town.size", "Town", 3, feature("house.age", "\"MODE\"", "down"), table(random, 4, 3)) + "}}");
+	}
+
+	@Test
+	public void aTableForASubclassAndTheMostCommonValue() throws Exception {
+		for (boolean context : new boolean[] { true, false }) {
+			for (int known = 0; known < 3; known++) {
+				for (boolean large : new boolean[] { true, false }) {
+					double[][] answers = new double[2][];
+					for (int numbers = 0; numbers < 2; numbers++) {
+						TheoryExporter exporter = new TheoryExporter();
+						exporter.setNumbers(numbers == 1 ? groups() : null);
+						exporter.setModeHelpers(true);
+						exporter.setNativeGates(context);
+						File file = new File(folder.newFolder(), "houses.ubf");
+						exporter.save(exporter.export(gateAndMostCommon(), "Houses"), file);
+						assertEquals(exporter.getNotExported().toString(), 0, exporter.getNotExported().size());
+						JSONArray ages = new JSONArray(Arrays.asList(known > 0 ? 12 : JSONObject.NULL, known > 1 ? 41 : JSONObject.NULL, JSONObject.NULL));
+						JSONArray groups = new JSONArray(Arrays.asList(known > 0 ? 0 : JSONObject.NULL, known > 1 ? 2 : JSONObject.NULL, JSONObject.NULL));
+						JSONArray prices = new JSONArray(Arrays.asList(JSONObject.NULL, 1, 0));
+						JSONObject findings = new JSONObject().put("entities", new JSONObject().put("Town", new JSONArray(Arrays.asList("t0")))
+								.put("House", new JSONArray(Arrays.asList("h0", "h1", "h2"))))
+								.put("relations", new JSONObject().put("town", new JSONArray("[[\"h0\",\"t0\"],[\"h1\",\"t0\"],[\"h2\",\"t0\"]]")))
+								.put("subclasses", new JSONObject().put("House_large", new JSONArray(Arrays.asList(large, !large, large))))
+								.put("states", new JSONObject().put("values", new JSONObject().put("house.age", groups).put("house.price", prices)))
+								.put("numbers", new JSONObject().put("house.age", ages));
+						answers[numbers] = new double[8];
+						int at = 0;
+						for (String[] asked : new String[][] { { "house.price", "h0" }, { "house.age", "h2" }, { "town.size", "t0" } }) {
+							MultiEntityBayesianNetwork mebn = UbfIO.getInstance().loadMebn(file);
+							Findings.load(mebn, findings, Arrays.asList("house.age", "house.price"));
+							for (double p : RoundTrip.queryChecked(mebn, RoundTrip.nativeGatesOf(mebn), asked[0], asked[1]).marginals) {
+								answers[numbers][at++] = p;
+							}
+						}
+						assertEquals(8, at);
+					}
+					assertArrayEquals("context node " + context + ", ages known " + known + ", large " + large, answers[0], answers[1], TOL);
+				}
+			}
+		}
+	}
+
+	/** Its empty cells are a state, and no number stands for them. */
+	@Test
+	public void aColumnWithEmptyCellsKeepsItsGroups() throws Exception {
+		JSONObject theory = new JSONObject("{\"format\":\"mebn-learning-theory/1\",\"schema\":{\"types\":[\"House\"],\"fks\":[],\"attrs\":["
+				+ "{\"name\":\"house.age\",\"etype\":\"House\",\"r\":4}],\"subs\":{},\"order\":[\"house.age\"]},\"families\":{"
+				+ family("house.age", "House", 4, "", new double[][] { { .1, .2, .3, .4 } }) + "}}");
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.setNumbers(groups());
+		MultiEntityBayesianNetwork mebn = exporter.export(theory, "Houses");
+		assertNull(mebn.getDomainResidentNode("house__age").getNumber());
+		assertNull(mebn.getDomainResidentNode("house__age_group"));
+		assertTrue(exporter.getExportNotes().toString(), exporter.getExportNotes().toString().contains("because they have empty cells or a cut that is infinite: house.age."));
+	}
+
+	/** A column with the name that the group node would get. */
+	@Test
+	public void theGroupNodeTakesAFreeName() throws Exception {
+		JSONObject theory = new JSONObject("{\"format\":\"mebn-learning-theory/1\",\"schema\":{\"types\":[\"House\"],\"fks\":[],\"attrs\":["
+				+ "{\"name\":\"house.price\",\"etype\":\"House\",\"r\":2},{\"name\":\"house.price_group\",\"etype\":\"House\",\"r\":2}],\"subs\":{},"
+				+ "\"order\":[\"house.price\",\"house.price_group\"]},\"families\":{" + family("house.price", "House", 2, "", new double[][] { { .4, .6 } }) + ","
+				+ family("house.price_group", "House", 2, feature("house.price", "\"VALUE\""), new double[][] { { .1, .9 }, { .7, .3 } }) + "}}");
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.setNumbers(groups());
+		MultiEntityBayesianNetwork mebn = exporter.export(theory, "Houses");
+		assertEquals("house__price_group_2", NumberNodes.learned(mebn, "house__price").getName());
+		assertEquals("house__price_group_2", exporter.getReport().getJSONObject("numbers").getJSONObject("house.price").getString("group"));
+		Findings.load(mebn, new JSONObject("{\"entities\":{\"House\":[\"h0\"]},\"relations\":{},\"subclasses\":{},\"states\":{\"values\":{}}}"), COLUMNS.subList(0, 0));
+		assertEquals(.4 * .1 + .6 * .7, RoundTrip.queryChecked(mebn, RoundTrip.nativeGates(exporter), "house.price_group", "h0").marginals[0], TOL);
+	}
+
 	@Test
 	public void theNumberHasTheLearnedTableAndTheGroupFollows() throws Exception {
 		MultiEntityBayesianNetwork mebn = model(true, true);

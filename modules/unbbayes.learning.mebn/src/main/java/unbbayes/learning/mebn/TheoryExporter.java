@@ -285,6 +285,8 @@ public class TheoryExporter {
 	private JSONObject numbers;
 	/** The two nodes of each column of numbers in the last export: the node of its groups, by the name of its number. */
 	private final Map<String, ResidentNode> groupNodes = new java.util.LinkedHashMap<String, ResidentNode>();
+	/** The nodes of all columns, of which some may not be written yet. */
+	private final java.util.Set<String> columns = new java.util.HashSet<String>();
 	private final List<String> numbersAsStates = new ArrayList<String>();
 
 	/**
@@ -410,6 +412,10 @@ public class TheoryExporter {
 	private Map<String, NumberNodes.Cuts> cutsOf(JSONObject schema) throws JSONException {
 		Map<String, NumberNodes.Cuts> out = new HashMap<String, NumberNodes.Cuts>();
 		JSONArray attrs = schema.getJSONArray("attrs");
+		columns.clear();
+		for (int i = 0; i < attrs.length(); i++) {
+			columns.add(Identifiers.of(attrs.getJSONObject(i).getString("name")));
+		}
 		for (int i = 0; numbers != null && i < attrs.length(); i++) {
 			String attr = attrs.getJSONObject(i).getString("name");
 			JSONObject column = numbers.optJSONObject(attr);
@@ -449,7 +455,7 @@ public class TheoryExporter {
 		}
 		NumberNodes.makeNumber(node, states, cuts);
 		String name = node.getName() + NumberNodes.GROUP;
-		for (int n = 2; mebn.getNamesUsed().contains(name) || mebn.getNamesUsed().contains(name + "_MFrag"); n++) {
+		for (int n = 2; columns.contains(name) || mebn.getNamesUsed().contains(name) || mebn.getNamesUsed().contains(name + "_MFrag"); n++) {
 			name = node.getName() + NumberNodes.GROUP + "_" + n;
 		}
 		// in an MFrag of its own: where the number's context fails, the group must still follow from the number
