@@ -14,10 +14,8 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
-import javax.swing.JComponent;
 
 import unbbayes.controller.INetworkMediator;
-import unbbayes.gui.AssetCompilationPanelBuilder;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -255,13 +253,6 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 			}
 		}
 		
-		// TODO migrate these GUI code to the plugin infrastructure
-		if (this.getMediator() != null && isToChangeGUI() ) {
-			AssetCompilationPanelBuilder builder = new AssetCompilationPanelBuilder();
-			JComponent component = builder.buildCompilationPanel(this, this.getMediator());
-			this.getMediator().getScreen().getContentPane().add(component, this.getMediator().getScreen().PN_PANE_PN_COMPILATION_PANE);
-			this.getMediator().getScreen().getCardLayout().addLayoutComponent(component, this.getMediator().getScreen().PN_PANE_PN_COMPILATION_PANE);
-		}
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListener()) {
 			listener.onAfterRun(this);
 		}
@@ -474,6 +465,14 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 	 */
 	public void revertLastProbabilityUpdate() {
 		this.getAssetPropagationDelegator().revertLastProbabilityUpdate();
+	}
+
+	/** Passes it on to the algorithm which propagates the probabilities: that one may have changed the network. */
+	@Override
+	public void returnToEditing() {
+		if (getProbabilityPropagationDelegator() != null) {
+			getProbabilityPropagationDelegator().returnToEditing();
+		}
 	}
 
 	/* (non-Javadoc)

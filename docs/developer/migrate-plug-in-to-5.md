@@ -134,9 +134,17 @@ compiles. Check whether the default is true for yours:
 |---|---|---|
 | `takesNewProbabilities()` | `false`: the numbers of uncertain evidence are likelihoods | your algorithm takes them as new probabilities, or hands the evidence to one that does |
 | `evidenceRemoved(INode)` | does nothing | your algorithm keeps something about the evidence outside the node, or hands the evidence to another algorithm: pass the call on ([#4294](https://github.com/UnBBayes/unbbayes/issues/4294)) |
+| `returnToEditing()` | does nothing | your algorithm changes the network when it compiles (adds states or nodes, turns arcs): put it back here, also after a compile that failed halfway. Or it hands the work to another algorithm: pass the call on ([#54](https://github.com/UnBBayes/unbbayes/issues/54)) |
 | `getNewProbabilities(INode)` | `null` | you override `takesNewProbabilities()` |
 | `propagationChangesNetwork()` | `false` | propagating deletes nodes or changes the network for good |
 | `getStatusNotice()` | `null` | people should know something about the last calculation, for example that it stopped early |
+
+**These are deprecated and go before 5.0.0 is final** ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
+`setMediator` and `getMediator` of `IInferenceAlgorithm`, and `getOptionPanel`, `setOptionPanel`, `getResource` and
+`setResource` of `JunctionTreeAlgorithm`. Don't call them. If your algorithm needs the window, ask its option panel,
+`InferenceAlgorithmOptionPanel.getMediator()`. To hear that the user goes back to editing, override `returnToEditing()`.
+Your own `setMediator` and `getMediator` stay for now, without `@Override`, so that your class compiles before and after
+they are gone. For the texts that your plug-in shows, use its own.
 
 **If your class extends `LikelihoodWeightingSampling`** and has its own `simulate(int)`: call `sampleWithEvidence` for a node
 with uncertain evidence or a finding *not this state*, and `weighDependentEvidence` at the end of each trial

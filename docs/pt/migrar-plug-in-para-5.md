@@ -137,9 +137,17 @@ isso a sua classe ainda compila. Confira se o padrão vale para o seu:
 |---|---|---|
 | `takesNewProbabilities()` | `false`: os números da evidência incerta são verossimilhanças | seu algoritmo os toma como novas probabilidades, ou passa a evidência a um que faz isso |
 | `evidenceRemoved(INode)` | não faz nada | seu algoritmo guarda algo sobre a evidência fora do nó, ou passa a evidência a outro algoritmo: repasse a chamada ([#4294](https://github.com/UnBBayes/unbbayes/issues/4294)) |
+| `returnToEditing()` | não faz nada | seu algoritmo muda a rede quando compila (cria estados ou nós, inverte arcos): desfaça isso aqui, também depois de uma compilação que falhou no meio. Ou passa o trabalho a outro algoritmo: repasse a chamada ([#54](https://github.com/UnBBayes/unbbayes/issues/54)) |
 | `getNewProbabilities(INode)` | `null` | você sobrescreve `takesNewProbabilities()` |
 | `propagationChangesNetwork()` | `false` | propagar apaga nós ou muda a rede de vez |
 | `getStatusNotice()` | `null` | as pessoas devem saber algo sobre o último cálculo, por exemplo que ele parou antes do fim |
+
+**Estes estão obsoletos (*deprecated*) e saem antes da versão final 5.0.0** ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
+`setMediator` e `getMediator` de `IInferenceAlgorithm`, e `getOptionPanel`, `setOptionPanel`, `getResource` e
+`setResource` de `JunctionTreeAlgorithm`. Não os chame. Se o seu algoritmo precisa da janela, peça ao painel de opções,
+`InferenceAlgorithmOptionPanel.getMediator()`. Para saber que o usuário voltou à edição, sobrescreva `returnToEditing()`.
+Os seus `setMediator` e `getMediator` ficam por enquanto, sem `@Override`, para que a sua classe compile antes e depois
+de eles saírem. Para os textos que o seu plug-in mostra, use os dele.
 
 **Se a sua classe estende `LikelihoodWeightingSampling`** e tem o seu próprio `simulate(int)`: chame `sampleWithEvidence` para
 um nó com evidência incerta ou com o achado *não é este estado*, e `weighDependentEvidence` no fim de cada tentativa

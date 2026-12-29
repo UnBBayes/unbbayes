@@ -3,6 +3,9 @@
  */
 package unbbayes.prs.bn.inference.extension;
 
+import unbbayes.controller.resources.ControllerResources;
+import unbbayes.util.ResourceController;
+
 import java.util.Date;
 import java.util.Map;
 
@@ -98,10 +101,10 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 					// Finally propagate evidence
 					singleEntityNetwork.updateEvidences();
 					// update status
-					if (this.getMediator() != null) {
-						// if we have access to the controller, update status label
+					if (getStatusLine() != null) {
+						// if there is a window, update status label
 						float totalEstimateProb = this.getNet().PET();
-						this.getMediator().getScreen().setStatus(this.getResource()
+						getStatusLine().accept(ResourceController.newInstance().getBundle(ControllerResources.class.getName())
 								.getString("statusEvidenceProbabilistic")
 								+ (totalEstimateProb * 100.0) + "%");
 					}
@@ -117,9 +120,9 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 					explMessage += "\n";
 					simpleMessage = simpleMessage.substring(0, simpleMessage.lastIndexOf(";"));	// remove last ';'
 					simpleMessage += " }";
-					if (this.getMediator() != null) {
-						// if we have access to the controller, update status label
-						this.getMediator().getScreen().setStatus(simpleMessage);
+					if (getStatusLine() != null) {
+						// if there is a window, update status label
+						getStatusLine().accept(simpleMessage);
 						try {
 							// use wrapper to extract the log manager and update network log.
 							singleEntityNetwork.getLogManager().append(explMessage);

@@ -46,6 +46,9 @@ import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
+import unbbayes.controller.INetworkMediator;
+import java.lang.reflect.Method;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
@@ -99,6 +102,10 @@ public class PluginMigrationPageTest {
 		assertQuotesTheMessage(PORTUGUESE, new Locale("pt", "BR"));
 	}
 
+	private static void assertDeprecated(Method method) {
+		assertNotNull(method.toString(), method.getAnnotation(Deprecated.class));
+	}
+
 	/** What the page tells people to call or override is there, with these parameters. */
 	@Test
 	public void theClassesAndMethodsOnThePageExist() throws Exception {
@@ -112,6 +119,15 @@ public class PluginMigrationPageTest {
 		assertTrue(IInferenceAlgorithm.class.getMethod("propagationChangesNetwork").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("getStatusNotice").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("evidenceRemoved", INode.class).isDefault());
+		assertTrue(IInferenceAlgorithm.class.getMethod("returnToEditing").isDefault());
+		// the page says these are deprecated; when they go, the page has to say so (#54)
+		assertDeprecated(IInferenceAlgorithm.class.getMethod("setMediator", INetworkMediator.class));
+		assertDeprecated(IInferenceAlgorithm.class.getMethod("getMediator"));
+		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("getOptionPanel"));
+		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("setOptionPanel", InferenceAlgorithmOptionPanel.class));
+		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("getResource"));
+		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("setResource", ResourceBundle.class));
+		assertNotNull(InferenceAlgorithmOptionPanel.class.getMethod("getMediator"));
 		assertNotNull(PotentialTable.class.getMethod("opTab", PotentialTable.class, int.class, INode.class));
 		for (String name : new String[] {"simulate", "sampleWithEvidence", "weighDependentEvidence", "getSampledStatesMatrix"}) {
 			assertTrue(name, hasMethod(LikelihoodWeightingSampling.class, name));
