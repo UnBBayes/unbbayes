@@ -3323,9 +3323,14 @@ public class GraphPane extends UCanvas {
 			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_F) {
 				showSearchPopup();
 			} else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_L) {
-				setFilterNodeButtonOn();
-				showFilterNodePopup();
+				showFilterFromMenu();
 			}
+		}
+
+		/** What the key for the filter does, for a menu too. */
+		void showFilterFromMenu() {
+			setFilterNodeButtonOn();
+			showFilterNodePopup();
 		}
 
 		/**
