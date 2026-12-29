@@ -1,0 +1,125 @@
+net
+{
+     UnBBayes_gallery_title = "Monty Hall Decision Problem";
+     UnBBayes_gallery_model_by = "Owen Woodberry";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/124";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. The formulas of 3 nodes are left out; their tables are kept. The numbers of cases behind the tables are left out. The findings saved in the file are left out. The decisions that Netica had worked out are left out; UnBBayes works them out itself. Nodes without a table in the file have a table with equal probabilities, as in Netica.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "MontyDN";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Prize
+{
+     label = "";
+     position = (40 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Door1" "Door2" "Door3");
+}
+
+node Try1
+{
+     label = "";
+     position = (620 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Door1" "Door2" "Door3");
+}
+
+node Monty
+{
+     label = "";
+     position = (330 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Door1" "Door2" "Door3");
+}
+
+decision Swap
+{
+     label = "";
+     position = (330 40);
+     UNBBAYES_NODE_COLOR = "-14336";
+     states = ("Yes" "No");
+}
+
+node Try2
+{
+     label = "";
+     position = (330 388);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Door1" "Door2" "Door3");
+}
+
+utility U
+{
+     label = "";
+     position = (330 562);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+potential (Prize)
+{
+ data = ( 0.33333334 0.33333334 0.33333334 );
+}
+
+potential (Try1)
+{
+ data = ( 0.33333334 0.33333334 0.33333334 );
+}
+
+potential (Monty | Prize Try1)
+{
+ data = ((( 0.0 0.5 0.5 )
+( 0.0 0.0 1.0 )
+( 0.0 1.0 0.0 ))
+(( 0.0 0.0 1.0 )
+( 0.5 0.0 0.5 )
+( 1.0 0.0 0.0 ))
+(( 0.0 1.0 0.0 )
+( 1.0 0.0 0.0 )
+( 0.5 0.5 0.0 )));
+}
+
+potential (Swap)
+{
+}
+
+potential (Try2 | Swap Try1 Monty)
+{
+ data = (((( 0.0 0.5 0.5 )
+( 0.0 0.0 1.0 )
+( 0.0 1.0 0.0 ))
+(( 0.0 0.0 1.0 )
+( 0.5 0.0 0.5 )
+( 1.0 0.0 0.0 ))
+(( 0.0 1.0 0.0 )
+( 1.0 0.0 0.0 )
+( 0.5 0.5 0.0 )))
+((( 1.0 0.0 0.0 )
+( 1.0 0.0 0.0 )
+( 1.0 0.0 0.0 ))
+(( 0.0 1.0 0.0 )
+( 0.0 1.0 0.0 )
+( 0.0 1.0 0.0 ))
+(( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 ))));
+}
+
+potential (U | Prize Try2)
+{
+ data = (( 100.0 
+ 0.0 
+ 0.0 )
+( 0.0 
+ 100.0 
+ 0.0 )
+( 0.0 
+ 0.0 
+ 100.0 ));
+}
+

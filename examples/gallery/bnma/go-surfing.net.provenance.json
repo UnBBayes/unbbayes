@@ -1,0 +1,151 @@
+{
+  "nodes": {
+    "Wave_Quality": {
+      "provenance": {
+        "reference": "Go Surfing?, by Bayesian Intelligence: https://bnma.co/bn/113 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ]
+    },
+    "Wind_Forecast2": {
+      "provenance": {
+        "reference": "Go Surfing?, by Bayesian Intelligence: https://bnma.co/bn/113 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.7,
+          0.3
+        ],
+        [
+          0.3,
+          0.7
+        ]
+      ]
+    },
+    "Wind_Direction": {
+      "provenance": {
+        "reference": "Go Surfing?, by Bayesian Intelligence: https://bnma.co/bn/113 (CC BY). The file has no table for this node, which in Netica means equal probabilities",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.5,
+        0.5
+      ]]
+    },
+    "Swell_Size": {
+      "provenance": {
+        "reference": "Go Surfing?, by Bayesian Intelligence: https://bnma.co/bn/113 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.139069,
+        0.6985824,
+        0.1623487
+      ]]
+    },
+    "Swell_Forecast2": {
+      "provenance": {
+        "reference": "Go Surfing?, by Bayesian Intelligence: https://bnma.co/bn/113 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.2749195,
+          0.491328,
+          0.2337525
+        ],
+        [
+          0.1367667,
+          0.4060658,
+          0.4571675
+        ],
+        [
+          0.0116258,
+          0.07964021,
+          0.908734
+        ]
+      ]
+    },
+    "Wind_Forecast1": {
+      "provenance": {
+        "reference": "Go Surfing?, by Bayesian Intelligence: https://bnma.co/bn/113 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.8,
+          0.2
+        ],
+        [
+          0.2,
+          0.8
+        ]
+      ]
+    },
+    "Swell_Forecast1": {
+      "provenance": {
+        "reference": "Go Surfing?, by Bayesian Intelligence: https://bnma.co/bn/113 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.538505,
+          0.4496154,
+          0.01187963
+        ],
+        [
+          0.1607922,
+          0.6365594,
+          0.2026484
+        ],
+        [
+          0.001255014,
+          0.0602724,
+          0.9384726
+        ]
+      ]
+    }
+  },
+  "format": "unbbayes-provenance",
+  "version": 1,
+  "network": "Surfing"
+}

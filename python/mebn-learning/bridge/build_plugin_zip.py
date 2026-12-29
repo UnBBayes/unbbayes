@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the preview plug-in zip of unbbayes.learning.mebn (Tools > MEBN Learning...) from released UnBBayes (#2714, #2582).
 
-    python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--program WHEEL --bridge JAR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
+    python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.53.0] [--out DIR] [--program WHEEL --bridge JAR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
     python3 bridge/build_plugin_zip.py --which-mebn --core-release 5.0.0    # prints "commit" or "release"; the reason goes to stderr
 
 The Uber TL's ruling on #2714: the 0.2.0 zip ships only if it comes from this committed script at the release tag, from the released
@@ -44,7 +44,7 @@ _spec.loader.exec_module(build_bridge)
 
 PLUGIN_ID = "unbbayes.learning.mebn"
 MEBN_MINIMUM_VERSION = (
-    "1.25.0"  # the plug-in is compiled against the oldest MEBN it accepts (#2712); plugin.xml says the same
+    "1.26.0"  # the plug-in is compiled against the oldest MEBN it accepts (#2712); plugin.xml says the same
 )
 FIXED_TIME = build_bridge.FIXED_TIME
 
@@ -259,7 +259,7 @@ def main() -> int:
         "--version",
         help="the release version, which plugin.xml must give (the release workflow passes it on a tag); default plugin.xml's",
     )
-    ap.add_argument("--core-release", default="4.50.0", help="the released core that the plug-in is compiled against")
+    ap.add_argument("--core-release", default="4.53.0", help="the released core that the plug-in is compiled against")
     ap.add_argument(
         "--program",
         help="the mebn-learning wheel that the release has too; its address and SHA-256 go into the plug-in",

@@ -65,6 +65,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
+import unbbayes.util.PercentText;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -195,6 +196,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		graphPane = new GraphPane(controller, graphViewport);
 		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setHandlesUnderMouseOnly(WindowStyle.current() == WindowStyle.NEW);
 		graphPane.setNamesPreferred(WindowStyle.current() == WindowStyle.NEW);
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
@@ -1343,7 +1345,40 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		this.status = status;
 	}
 
-	
-	
-	
+	/** What this window keeps for {@link OptionsDialog}; null until it is asked for. */
+	private transient NetworkOptions options;
+
+	private NetworkOptions getOptions() {
+		if (options == null) {
+			options = new NetworkOptions(controller);
+		}
+		return options;
+	}
+
+	/**
+	 * Opens the options of Core 5.0 (#3000) and waits until they are closed. It does nothing while the window calculates, see
+	 * {@link OptionsDialog#canOpen(Component)}.
+	 */
+	void showOptions() {
+		if (OptionsDialog.canOpen(this)) {
+			new OptionsDialog(SwingUtilities.getWindowAncestor(this), this, getOptions()).setVisible(true);
+		}
+	}
+
+	/** The property that changes when the user chooses other decimals, see {@link #getPercentText()}. */
+	static final String PERCENT_TEXT = "percentText";
+
+	/** @return how this window writes percentages, with the decimals of <i>Options &rsaquo; Nodes and names</i> (#3000) */
+	PercentText getPercentText() {
+		return options == null ? new PercentText() : options.getPercentText();
+	}
+
+	/** Chooses the decimals, from 0 to 4, and tells the listeners of {@link #PERCENT_TEXT}. */
+	void setDecimals(int decimals) {
+		PercentText old = getPercentText();
+		if (decimals != getOptions().getDecimals()) {
+			getOptions().setDecimals(decimals);
+			firePropertyChange(PERCENT_TEXT, old, getPercentText());
+		}
+	}
 }

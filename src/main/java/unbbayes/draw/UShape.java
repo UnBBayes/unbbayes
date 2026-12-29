@@ -1066,6 +1066,10 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void moveResizeBtn() {
+		if (getCanvas() != null && !getCanvas().isShowingHandles(this)) {
+			hideResizeBtn();
+			return;
+		}
 		synchronized (this) { // ensure all these vertices are instantiated before running next lines
 			if (shape1 == null) {	
 				createResizeBtn();
@@ -1858,6 +1862,9 @@ public class UShape extends JComponent implements ActionListener,
 		}
 		MouseEvent model = UCanvas.toModelEvent(this, e);
 		super.processMouseEvent(model);
+		if (getCanvas() != null) {
+			getCanvas().mouseSeen(this, model);
+		}
 		if (model != e && model.isConsumed()) {
 			e.consume();
 		}
@@ -1872,6 +1879,9 @@ public class UShape extends JComponent implements ActionListener,
 		}
 		MouseEvent model = UCanvas.toModelEvent(this, e);
 		super.processMouseMotionEvent(model);
+		if (getCanvas() != null) {
+			getCanvas().mouseSeen(this, model);
+		}
 		if (model != e && model.isConsumed()) {
 			e.consume();
 		}

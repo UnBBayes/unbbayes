@@ -168,7 +168,7 @@ devolve a rede como estava, com todas as tabelas.
 
 **Opções Globais** abre uma janela com duas abas e os botões **Confirmar**, **Repor** e **Cancelar**:
 
-- **Algoritmo de Inferência**: a lista **Algoritmos disponíveis** tem **Árvore de Junção**, e mais opções se você
+- **Algoritmo de Inferência**: a lista **Algoritmos disponíveis** tem **Árvore de junção**, e mais opções se você
   instalar plug-ins (veja [Algoritmos de inferência e de aprendizagem](algoritmos.md)).
 - **Diversos**: **Gerar Log**, agrupar os cabeçalhos das tabelas, manter a primeira coluna visível, usar a descrição
   como rótulo dos nós e dividir as tabelas em páginas.
