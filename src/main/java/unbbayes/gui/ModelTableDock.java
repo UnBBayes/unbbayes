@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.TableKeys;
 import java.awt.KeyEventDispatcher;
 import unbbayes.gui.table.CptTableListener;
@@ -192,6 +193,12 @@ class ModelTableDock extends JPanel {
 		repairing = action;
 	}
 
+	/** @return why the table that is shown can't be changed, or null if it can */
+	private String calculated() {
+		return numbers == null || numbers.getVariablesSize() == 0 ? null
+				: CptTableModel.tableRefusal((Node) numbers.getVariableAt(0));
+	}
+
 	/** Puts a sentence about what was just typed or pasted on the title line, in the place of what is wrong with the table. */
 	private void say(String why) {
 		if (said == null) {
@@ -215,6 +222,15 @@ class ModelTableDock extends JPanel {
 		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
 			problem.setText(said);
 			problem.setForeground(CanvasPalette.current().warning());
+			problem.setVisible(true);
+			repair.setVisible(false);
+			place.repaint();
+			return;
+		}
+		String calculated = calculated();
+		if (calculated != null) { // nothing to repair: the numbers can only be read and copied
+			problem.setText(calculated);
+			problem.setForeground(CanvasPalette.current().tableHeaderText());
 			problem.setVisible(true);
 			repair.setVisible(false);
 			place.repaint();
@@ -265,7 +281,9 @@ class ModelTableDock extends JPanel {
 				hint.setToolTipText(hint.getText()); // whole, also when the window cuts it
 				hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
 				hint.setForeground(CanvasPalette.current().tableHeaderText());
-				under.add(hint, BorderLayout.SOUTH);
+				if (calculated() == null) {
+					under.add(hint, BorderLayout.SOUTH);
+				}
 				place.add(under, BorderLayout.SOUTH);
 				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
 					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {

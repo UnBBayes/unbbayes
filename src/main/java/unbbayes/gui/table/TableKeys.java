@@ -1,5 +1,6 @@
 package unbbayes.gui.table;
 
+import javax.swing.ListSelectionModel;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -25,6 +26,9 @@ public final class TableKeys {
 
 	/** Puts the keys on a table. */
 	public static void install(JTable table) {
+		// one block: what is copied can be pasted again
+		table.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+		table.getColumnModel().getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
 		InputMap focused = table.getInputMap(JComponent.WHEN_FOCUSED);
 		InputMap around = table.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
 		for (InputMap map : new InputMap[] { focused, around }) {

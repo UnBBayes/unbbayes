@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import unbbayes.actions.NumericNodes;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -690,6 +691,20 @@ public class ModelTableDockTest {
 		KeyStroke stroke = KeyStroke.getKeyStroke(key, 0);
 		Object name = on.getInputMap().get(stroke);
 		on.getActionMap().get(name).actionPerformed(new ActionEvent(on, ActionEvent.ACTION_PERFORMED, null));
+	}
+
+	@Test
+	public void aCalculatedTableSaysSoAndCanOnlyBeRead() throws Throwable {
+		open("new", new FlatLightLaf(), (ProbabilisticNetwork) new NetIO().load(new File("release-examples/bn/net/machine.net")));
+		settle();
+		Node calculated = window.getSingleEntityNetwork().getNodes().stream().filter(NumericNodes::isCalculated).findFirst().get();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(calculated)));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(problem().getText(), problem().isVisible() && problem().getText().contains(calculated.getName()));
+			assertFalse(window.getTable().getTable().isCellEditable(0, 1));
+			assertEquals(null, named(dock().getPlace(), "modelTableHint"));
+		});
 	}
 
 	/** Leaves the first number of the table being typed. */
