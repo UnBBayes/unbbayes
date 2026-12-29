@@ -96,6 +96,15 @@
 			<action dev="Rommel Carvalho" type="add" issue="3400">
 				Plug-in MEBN Learning 0.5.0: The window now shows that a number stays a number. Columns gives the smallest and the largest value of the column, and says that you can give the model any number. Review shows the range that each number was learned from. In Ask, a number beyond everything the model learned from gets a note with the range and the group it counts as, and you still get the answer. A column with missing values stays a category in the model, and Columns says so. A run from an earlier version looks as before. Needs version 0.5.0 of the mebn-learning program. (3400)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4521">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning from the Tools menu no longer stops with an error after the network is chosen; it now asks for the data and trains the network. (4521)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4238">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning takes each record as a case of its own, instead of multiplying the numbers of all records of a class. Networks that a Java program trained with it should be trained again. (4238)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4532">
+				Plug-in Learning 1.18.1: Virtual Evidence Learning no longer counts the numbers for the opposite state with states such as present/absent or sim/nao; it asks when the true state isn't clear. Networks that a Java program trained with such a clue should be trained again. (4532)
+			</action>
 		</release>
 
 		<release version="4.54.2" date="unreleased" description="Changes after 4.54.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

@@ -19,7 +19,7 @@
   "products": [
     {
       "name": "learning",
-      "tag": "learning-v1.18.0",
+      "tag": "learning-v1.18.1",
       "tag_prefix": "learning-v",
       "pages": [
         "docs/tutorials/learning*.md",
