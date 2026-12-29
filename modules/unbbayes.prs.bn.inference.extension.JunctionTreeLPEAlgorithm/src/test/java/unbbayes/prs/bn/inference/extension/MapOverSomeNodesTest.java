@@ -254,6 +254,85 @@ public class MapOverSomeNodesTest {
 		new JunctionTreeMAPAlgorithm().getNodesToIgnore().clear();
 	}
 
+	/** A class with many features, and the class isn't checked: the sum over it joins all the features. */
+	private static Sample manyFeatures(int features) throws Exception {
+		Sample sample = new Sample(0);
+		ProbabilisticNetwork net = sample.net;
+		for (Node node : new ArrayList<>(net.getNodes())) {
+			net.removeNode(node);
+		}
+		sample.nodes.clear();
+		ProbabilisticNode root = binary(net, "C", null);
+		sample.nodes.add(root);
+		for (int f = 0; f < features; f++) {
+			sample.nodes.add(binary(net, "F" + f, root));
+		}
+		return sample;
+	}
+
+	private static ProbabilisticNode binary(ProbabilisticNetwork net, String name, ProbabilisticNode parent) throws Exception {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.appendState("yes");
+		node.appendState("no");
+		node.getProbabilityFunction().addVariable(node);
+		net.addNode(node);
+		if (parent != null) {
+			net.addEdge(new Edge(parent, node));
+		}
+		float[] values = parent == null ? new float[] { .3f, .7f } : new float[] { .9f, .1f, .2f, .8f };
+		for (int c = 0; c < values.length; c++) {
+			node.getProbabilityFunction().setValue(c, values[c]);
+		}
+		return node;
+	}
+
+	private static JunctionTreeMAPAlgorithm compileWithoutTheClass(Sample sample) throws Exception {
+		JunctionTreeMAPAlgorithm algorithm = new JunctionTreeMAPAlgorithm(sample.net);
+		algorithm.getNodesToIgnore().clear();
+		algorithm.getNodesToIgnore().add(sample.nodes.get(0));
+		algorithm.run();
+		return algorithm;
+	}
+
+	@Test
+	public void observedNodesDoNotMakeTheTablesLarge() throws Exception {
+		Sample sample = manyFeatures(23);
+		JunctionTreeMAPAlgorithm algorithm = compileWithoutTheClass(sample);
+		for (int f = 1; f < sample.nodes.size(); f++) {
+			sample.nodes.get(f).addFinding(f % 2);
+		}
+		algorithm.propagate();
+		double yes = .3, no = .7;
+		for (int f = 1; f < sample.nodes.size(); f++) {
+			yes *= f % 2 == 0 ? .9 : .1;
+			no *= f % 2 == 0 ? .2 : .8;
+		}
+		assertEquals(yes / (yes + no), sample.nodes.get(0).getMarginalAt(0), 1e-4);
+		assertEquals(1, sample.nodes.get(1).getMarginalAt(1), 0);
+		algorithmReset();
+	}
+
+	@Test
+	public void aCalculationThatIsTooLargeLeavesTheProbabilitiesAsTheyWere() throws Exception {
+		Sample sample = manyFeatures(23);
+		JunctionTreeMAPAlgorithm algorithm = compileWithoutTheClass(sample);
+		float[] before = new float[sample.nodes.size()];
+		for (int n = 0; n < before.length; n++) {
+			before[n] = sample.nodes.get(n).getMarginalAt(0);
+		}
+		try {
+			algorithm.propagate();
+			org.junit.Assert.fail("the sum over the class joins 23 features");
+		} catch (IllegalStateException e) {
+			assertEquals(LPEText.get("mapTooLarge"), e.getMessage());
+		}
+		for (int n = 0; n < before.length; n++) {
+			assertEquals("node " + n, before[n], sample.nodes.get(n).getMarginalAt(0), 0);
+		}
+		algorithmReset();
+	}
+
 	/** The five sets of the issue on asia.net with X-ray = yes, against a sum over all 256 combinations. */
 	@Test
 	public void theSetsOfTheIssue() throws Exception {
@@ -311,9 +390,10 @@ public class MapOverSomeNodesTest {
 			JunctionTreeMAPAlgorithm algorithm = compile(sample);
 			algorithm.setToCalculateProbOfNonMPE(false);
 			int n = sample.selected.indexOf(Boolean.FALSE);
-			sample.nodes.get(n).addFinding(0); // a finding on a node that isn't checked
-			for (int s = 1; s < sample.findings.get(n).length; s++) {
-				sample.findings.get(n)[s] = 0;
+			boolean isNot = seed % 2 == 1; // "not this state" leaves the other states possible
+			sample.nodes.get(n).addFinding(0, isNot); // a finding on a node that isn't checked
+			for (int state = 0; state < sample.findings.get(n).length; state++) {
+				sample.findings.get(n)[state] = (state == 0) != isNot ? 1 : 0;
 			}
 			double best = 0;
 			for (double sum : sample.sums(true)) {
@@ -324,6 +404,9 @@ public class MapOverSomeNodesTest {
 			}
 			algorithm.propagate();
 			assertEquals("network " + seed, 1, sample.net.PET() / best, 1e-3);
+			TreeVariable found = sample.nodes.get(n);
+			assertEquals("network " + seed + ", the finding stays as entered", isNot, found.isNegativeFinding());
+			assertEquals("network " + seed, 0, found.getEvidence());
 		}
 		algorithmReset();
 	}

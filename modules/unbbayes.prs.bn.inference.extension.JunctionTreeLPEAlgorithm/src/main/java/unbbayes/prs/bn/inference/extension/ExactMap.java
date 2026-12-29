@@ -62,19 +62,25 @@ class ExactMap {
 	/** Every node of the factors, in the order of the tables. */
 	private final Set<INode> all = new LinkedHashSet<>();
 
-	/** The nodes to maximize. All others are summed out. */
+	/** The nodes to sum out. */
+	private final Collection<INode> ignored;
+
+	/** The nodes to maximize, of those that have several possible states. All others are summed out. */
 	private final Set<INode> selected = new LinkedHashSet<>();
+
+	/** The nodes of which only one state is possible: they are in no table, so that the tables are smaller. */
+	private final Map<INode, Integer> fixed = new LinkedHashMap<>();
 
 	/**
 	 * @param cliques : the tree's cliques
 	 * @param separators : the tree's separators
 	 * @param ignored : the nodes to sum out
-	 * @param findings : the states that are known, for the tables as they were before the findings; null or empty for the
-	 *            tables as they are
+	 * @param isPrior : true to take the tables as they were before the findings
+	 * @param findings : for each node with something known, 1 for each state that is possible and 0 for each that isn't
 	 */
-	ExactMap(Collection<Clique> cliques, Collection<Separator> separators, Collection<INode> ignored,
-			Map<INode, Integer> findings) {
-		boolean isPrior = findings != null;
+	ExactMap(Collection<Clique> cliques, Collection<Separator> separators, Collection<INode> ignored, boolean isPrior,
+			Map<INode, double[]> findings) {
+		this.ignored = ignored;
 		for (Clique clique : cliques) {
 			add(clique.getProbabilityFunction(), isPrior, false);
 		}
@@ -85,13 +91,51 @@ class ExactMap {
 			if (!ignored.contains(node)) {
 				selected.add(node);
 			}
-			Integer state = isPrior ? findings.get(node) : null;
-			if (state != null) {
-				double[] values = new double[node.getStatesSize()];
-				values[state] = 1;
-				factors.add(new Factor(new INode[] { node }, values));
+			double[] weights = findings.get(node);
+			if (weights == null) {
+				continue;
+			}
+			int possible = 0, state = 0;
+			for (int s = 0; s < weights.length; s++) {
+				if (weights[s] != 0) {
+					possible++;
+					state = s;
+				}
+			}
+			if (possible == 1) {
+				fixed.put(node, state);
+				for (int f = 0; f < factors.size(); f++) {
+					factors.set(f, slice(factors.get(f), node, state));
+				}
+			} else {
+				factors.add(new Factor(new INode[] { node }, weights));
 			}
 		}
+		all.removeAll(fixed.keySet());
+		selected.removeAll(fixed.keySet());
+	}
+
+	/** @return the part of the factor where the node has this state, as a factor without the node */
+	private static Factor slice(Factor factor, INode node, int state) {
+		if (!factor.has(node)) {
+			return factor;
+		}
+		INode[] nodes = new INode[factor.nodes.length - 1];
+		int step = 1, i = 0;
+		boolean isBefore = true;
+		for (INode mine : factor.nodes) {
+			if (mine == node) {
+				isBefore = false;
+				continue;
+			}
+			nodes[i++] = mine;
+			step *= isBefore ? mine.getStatesSize() : 1;
+		}
+		double[] values = new double[factor.values.length / node.getStatesSize()];
+		for (int c = 0; c < values.length; c++) {
+			values[c] = factor.values[c % step + step * (state + node.getStatesSize() * (c / step))];
+		}
+		return new Factor(nodes, values);
 	}
 
 	private void add(PotentialTable table, boolean isPrior, boolean isDivisor) {
@@ -126,6 +170,11 @@ class ExactMap {
 	 *         state's own probability
 	 */
 	double[] of(INode node) {
+		if (fixed.containsKey(node)) {
+			double[] values = new double[node.getStatesSize()];
+			values[fixed.get(node)] = 1;
+			return values;
+		}
 		List<Factor> left = new ArrayList<>(factors);
 		Set<INode> rest = new LinkedHashSet<>(all);
 		rest.remove(node);
@@ -156,20 +205,17 @@ class ExactMap {
 			}
 			states.put(node, best);
 		}
+		for (Map.Entry<INode, Integer> each : fixed.entrySet()) {
+			if (!ignored.contains(each.getKey())) {
+				states.put(each.getKey(), each.getValue());
+			}
+		}
 		return states;
 	}
 
-	/**
-	 * @return the sum, over the nodes that are not selected, of the joint probability where the selected nodes have these
-	 *         states
-	 */
-	double probability(Map<INode, Integer> states) {
+	/** @return the sum of the joint probability over the states that the findings leave possible */
+	double probability() {
 		List<Factor> left = new ArrayList<>(factors);
-		for (INode node : selected) {
-			double[] values = new double[node.getStatesSize()];
-			values[states.get(node)] = 1;
-			left.add(new Factor(new INode[] { node }, values));
-		}
 		double[] logScale = { 0 };
 		eliminate(left, new LinkedHashSet<>(all), new LinkedHashSet<>(), null, logScale);
 		return multiply(left, new INode[0]).values[0] * Math.exp(logScale[0]);

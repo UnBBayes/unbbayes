@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.inference.extension;
 
 
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -219,7 +220,7 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 		Debug.println("Current version returns only 1 MPE");
 		if (hasNodesToSumOut()) {
 			// the explanation of the other nodes only: the cliques take maxima and sums in an order that is wrong (#3105)
-			return Collections.singletonList(exactMap(null).explanation());
+			return Collections.singletonList(exactMap().explanation());
 		}
 		Map<INode, Integer> stateMap = new HashMap<INode, Integer>();
 		for (Clique clique : getCliquesFromRoot()) {
@@ -509,9 +510,31 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 		return false;
 	}
 
-	/** @param findings : see {@link ExactMap}; null for the tables with the findings in them */
-	ExactMap exactMap(Map<INode, Integer> findings) {
-		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), findings);
+	/** @return the calculation over some nodes, with the tables as they are */
+	ExactMap exactMap() {
+		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), false, findings());
+	}
+
+	/** @return the states that each node's finding leaves possible; likelihood evidence isn't a finding */
+	private Map<INode, double[]> findings() {
+		Map<INode, double[]> findings = new HashMap<INode, double[]>();
+		for (Clique clique : getCliques()) {
+			for (Node node : clique.getNodesList()) {
+				TreeVariable variable = node instanceof TreeVariable ? (TreeVariable) node : null;
+				if (variable == null || !variable.hasEvidence() || variable.hasLikelihood() || variable.getVectorFinding() != null) {
+					continue;
+				}
+				double[] possible = new double[variable.getStatesSize()];
+				if (variable.isNegativeFinding()) {
+					Arrays.fill(possible, 1);
+					possible[variable.getEvidence()] = 0;
+				} else {
+					possible[variable.getEvidence()] = 1;
+				}
+				findings.put(node, possible);
+			}
+		}
+		return findings;
 	}
 
 	/**
@@ -519,16 +542,13 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	 *         likelihood is left out
 	 */
 	private double probabilityOfSome(Map<INode, Integer> explanation) {
-		Map<INode, Integer> known = new HashMap<INode, Integer>(explanation);
-		for (Clique clique : getCliques()) {
-			for (Node node : clique.getNodesList()) {
-				TreeVariable variable = node instanceof TreeVariable ? (TreeVariable) node : null;
-				if (!known.containsKey(node) && variable != null && variable.hasEvidence() && !variable.hasLikelihood()) {
-					known.put(node, variable.getEvidence()); // a finding on a node that is summed out
-				}
-			}
+		Map<INode, double[]> known = findings(); // of the nodes that are summed out
+		for (Map.Entry<INode, Integer> named : explanation.entrySet()) {
+			double[] only = new double[named.getKey().getStatesSize()];
+			only[named.getValue()] = 1;
+			known.put(named.getKey(), only);
 		}
-		return exactMap(known).probability(known);
+		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), true, known).probability();
 	}
 
 	/** @return the value, before the findings, of the cell with these states */
