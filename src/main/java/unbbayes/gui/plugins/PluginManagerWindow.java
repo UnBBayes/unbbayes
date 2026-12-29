@@ -38,7 +38,6 @@ import unbbayes.util.ResourceController;
 import unbbayes.util.extension.install.PluginCopy;
 import unbbayes.util.extension.install.PluginEntry;
 import unbbayes.util.extension.install.PluginShelf;
-import unbbayes.util.extension.install.PluginStart;
 import unbbayes.util.extension.install.StartMemory;
 import unbbayes.util.extension.manager.RefusedPlugin;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
@@ -142,7 +141,6 @@ public final class PluginManagerWindow extends JDialog {
 			memory.setRestarted(false);
 			memory.tell(plan.named, plan.more); // the window says it
 			loader.accept(plan.refused, plan.problems);
-			shelf.setMade(PluginStart.getMade());
 			PluginManagerWindow window = new PluginManagerWindow(owner, shelf, getLanguage(), View.INSTALLED, quit);
 			shelf.check();
 			window.setVisible(true); // closes the shelf
@@ -216,6 +214,14 @@ public final class PluginManagerWindow extends JDialog {
 		}));
 	}
 
+	private void forgetChanges() {
+		StartMemory memory = StartMemory.read(shelf.getFolder());
+		if (!memory.getChanged().isEmpty()) {
+			memory.getChanged().clear();
+			memory.write();
+		}
+	}
+
 	private static void say(Component over, PluginWords words, String text) {
 		JOptionPane.showMessageDialog(over, text, words.get("title"), JOptionPane.PLAIN_MESSAGE);
 	}
@@ -223,7 +229,9 @@ public final class PluginManagerWindow extends JDialog {
 	private static PluginShelf openShelf(UnBBayesPluginContextHolder holder) throws IOException {
 		PluginDescriptor core = holder.getPluginManager().getRegistry().getPluginDescriptor(holder.getPluginCoreID());
 		File folder = holder.getOwnPluginsDirectory(core.getVersion());
-		return PluginShelf.open(folder, readOthers(holder, folder), core.getVersion(), ScreenshotReader::read, EventQueue::invokeLater);
+		PluginShelf shelf = PluginShelf.open(folder, readOthers(holder, folder), core.getVersion(), ScreenshotReader::read, EventQueue::invokeLater);
+		shelf.setChanged(StartMemory.read(folder).getChanged());
+		return shelf;
 	}
 
 	/** @return what is in the other folders that UnBBayes loads: its own, and the one that it shares with UnBBayes 4 */
@@ -295,6 +303,7 @@ public final class PluginManagerWindow extends JDialog {
 		if (owner.getGlassPane() == shade) {
 			owner.setGlassPane(before);
 			owner.removeComponentListener(follow);
+			forgetChanges(); // the rows are back to normal the next time
 			shelf.close();
 		}
 	}
