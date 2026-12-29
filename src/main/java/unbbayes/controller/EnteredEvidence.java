@@ -127,9 +127,19 @@ public final class EnteredEvidence {
 		EnteredEvidence all = new EnteredEvidence(Collections.<ProbabilisticNode, NumericFinding>emptyMap(), null, false); // weights
 		for (INode added : addedNodes(network)) {
 			List<INode> about = added.getParentNodes();
-			if (((TreeVariable) added).hasEvidence() && !about.isEmpty() && !((TreeVariable) about.get(0)).hasEvidence()) {
-				all.uncertain.put((TreeVariable) about.get(0), new Uncertain(weights((ProbabilisticNode) added), about.subList(1, about.size())));
+			if (!((TreeVariable) added).hasEvidence() || about.isEmpty()) {
+				continue;
 			}
+			TreeVariable node = (TreeVariable) about.get(0);
+			boolean excluded = node.isNegativeFinding(); // "not this state" entered later: both count, as in the compiled view
+			if (node.hasEvidence() && !excluded) {
+				continue;
+			}
+			float[] numbers = weights((ProbabilisticNode) added);
+			for (int i = node.getEvidence(); excluded && i < numbers.length; i += node.getStatesSize()) {
+				numbers[i] = 0; // in each combination of the conditions, in which the node's states change fastest
+			}
+			all.uncertain.put(node, new Uncertain(numbers, about.subList(1, about.size())));
 		}
 		return all;
 	}

@@ -156,6 +156,15 @@ public class EvaluateUncertainEvidenceTest {
 		assertFalse(b.hasLikelihood());
 	}
 
+	/** <i>Not this state</i>, entered later on the same node, counts together with the numbers, as in the compiled view. */
+	@Test
+	public void notThisStateAfterTheNumbers() throws Throwable {
+		compile(junctionTree(false));
+		enter(() -> b.addLikeliHood(new float[] { .2f, .3f, .5f }));
+		enter(() -> b.addFinding(0, true));
+		assertFirstRow(new double[] { .2451, .2451, .2402 });
+	}
+
 	/** Evaluate can't count what depends on other nodes, and says so; it used to leave it out without a word. */
 	@Test
 	public void whatDependsOnOtherNodes() throws Throwable {
