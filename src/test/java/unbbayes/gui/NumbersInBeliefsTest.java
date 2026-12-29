@@ -15,6 +15,7 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +53,7 @@ import unbbayes.prs.bn.numeric.NumericParser;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.NumericTables;
 import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.prs.bn.numeric.ParentTypes;
 
 /** Networks with a number in <i>Beliefs</i> of Core 5.0 (#2989, #4031): the card with a curve, and the panel where a value is typed. */
@@ -413,6 +415,92 @@ public class NumbersInBeliefsTest {
 		await(() -> window.isCompiled() && !window.isCompiling() && beliefs().isOpen() && !beliefs().getUpdates().isRunning());
 		assertEquals(92, observed("Temperature").getHigh(), 0);
 		assertEquals(alarm, beliefs().getMostLikelyText(node("Alarm")));
+	}
+
+	/** The nodes don't hold an observed number, so a second look must not take it back. */
+	@Test
+	public void aNumberIsStillObservedAfterAnotherLook() throws Throwable {
+		open(new FlatLightLaf());
+		choose("Temperature");
+		type("knownIs", "88");
+		lookAgain();
+		assertEquals(88, observed("Temperature").getLow(), 0);
+		assertTrue(beliefs().getUpdates().isCounted(node("Temperature")));
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		type("knownIs", "70");
+		lookAgain();
+		assertEquals("also while it waits", 70, observed("Temperature").getLow(), 0);
+	}
+
+	private void lookAgain() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> beliefs().lookLater());
+		runQueued();
+		await(() -> !beliefs().getUpdates().isRunning());
+	}
+
+	@Test
+	public void aWaitingNumberThatNoLongerFitsItsScaleIsRefused() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("Alarm"), Observation.is(node("Alarm").getStateIndex("on"))));
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		choose("Temperature");
+		type("knownIs", "150");
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			ProbabilisticNode temperature = node("Temperature");
+			NumericType scale = NumericType.real(0, 120).withUnit(temperature.getNumericPart().getType().getUnit());
+			ParentTypes parents = ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.<String, List<String>>emptyMap());
+			temperature.setNumericPart(NumericPart.numeric(scale,
+					NumericParser.numeric("truncate(normal(70, 10), 0, 120)", scale, parents), Collections.<Double>emptyList(), 32));
+			NumericTables.compute(window.getSingleEntityNetwork());
+		});
+		seeBeliefs();
+		await(() -> !beliefs().getUpdates().isRunning());
+		String status = window.getStatus().getText();
+		assertNull(status, observed("Temperature"));
+		assertTrue(status, status.contains("Temperature") && status.contains("120"));
+		assertTrue(beliefs().getUpdates().isCounted(node("Alarm")));
+	}
+
+	/** No sampler can calculate a table that comes from a distribution: the switch is refused with the reason, and the number stays. */
+	@Test
+	public void anotherAlgorithmIsRefusedAndTheNumberStays() throws Throwable {
+		open(new FlatLightLaf());
+		choose("Temperature");
+		type("knownIs", "88");
+		List<String> messages = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message));
+			beliefs().setInferenceAlgorithm(new Sampling());
+		});
+		await(() -> window.isCompiled() && !window.isCompiling() && !beliefs().getUpdates().isRunning());
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).contains("distribution"));
+		assertTrue(beliefs().isOpen());
+		assertEquals(88, observed("Temperature").getLow(), 0);
+		assertTrue(beliefs().getUpdates().isCounted(node("Temperature")));
+	}
+
+	/** Stands for the sampling plug-ins; it calculates nothing. */
+	private static final class Sampling extends AbstractInferenceAlgorithm {
+		public void run() {
+		}
+
+		public void reset() {
+		}
+
+		public void propagate() {
+		}
+
+		public String getName() {
+			return "sampling";
+		}
+
+		public String getDescription() {
+			return "sampling";
+		}
 	}
 
 	/** A finding about one calculation step has no place in the panel. */

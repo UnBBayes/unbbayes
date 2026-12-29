@@ -105,6 +105,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private String notice, beforeNotice;
 	/** What the status line will say in a moment; null for nothing new. */
 	private String toSay;
+	/** How often {@link #say} was called. */
+	private int saidTimes;
+	/** Whether an observation was refused since {@link #open} began. */
+	private boolean refusedNow;
 	/** What the tooltip says about {@link #toSay}; may be null. */
 	private String toExplain;
 	private transient List<Node> selectedAtNotice;
@@ -369,6 +373,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		canvas.setNodes(getNodes(), Node::getParentNodes, NetworkBeliefs::middle);
 		canvas.setSelectedNodes(canvas.getSelectedNodes());
 		// with evidence there, the update below first calculates the beliefs without it, to compare with
+		refusedNow = false;
 		updates.compiled(evidence.getCompilationMillis(), steps.getObservations(), !there.isEmpty() && !changing);
 		if (fromNodes || !there.isEmpty()) {
 			observeOnly(there);
@@ -377,7 +382,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		Map<String, KeptObservation> dropped = steps.takeDropped();
 		if (!dropped.isEmpty()) {
 			say(MessageFormat.format(words.getString("observationsDropped"), String.join(", ", dropped.keySet())));
-		} else if (!there.isEmpty() && (updates.isRunning() || window.getController().getInferenceAlgorithm().getStatusNotice() == null)) {
+		} else if (!refusedNow && !there.isEmpty() && (updates.isRunning() || window.getController().getInferenceAlgorithm().getStatusNotice() == null)) {
 			say(status); // it says how many findings the file had
 		}
 		if (numbersGone) {
@@ -910,6 +915,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+		refusedNow = true;
 		tellThePanel(node, observation, why);
 		say(BeliefUpdates.getReason(node, observation, why));
 	}
@@ -924,6 +930,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
+		refusedNow = true;
 		tellThePanel(node, observation, why);
 		String name = shown.getName(node), what;
 		if (observation.getNumber() != null) {
@@ -953,16 +960,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/** @param explanation for the tooltip; may be null */
 	private void say(String text, String explanation) {
-		boolean first = toSay == null;
 		toSay = text;
 		toExplain = explanation;
-		if (first) { // of what comes together, only the last text counts: a refusal takes the place of the step
-			SwingUtilities.invokeLater(() -> {
-				String last = toSay;
-				toSay = null;
-				window.setStatus(last, toExplain);
-			});
-		}
+		int mine = ++saidTimes;
+		// of what comes together, only the last text counts: a refusal takes the place of the step. It is shown after what the algorithm
+		// wrote until then, so each call asks anew
+		SwingUtilities.invokeLater(() -> {
+			if (mine == saidTimes) {
+				window.setStatus(toSay, toExplain);
+			}
+		});
 	}
 
 	// ---- what the user knows about a number
