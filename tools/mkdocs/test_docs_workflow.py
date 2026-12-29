@@ -97,14 +97,17 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertIn("refs/tags/", checkout["with"]["ref"])
 
     def test_a_pull_request_builds_the_composed_site_with_its_own_pages(self):
-        """#4551: the check runs for pull requests into main only, and only when they change the docs."""
+        """#4551: for pull requests into main that change the docs, beside the plain build, and a failure fails the step."""
         steps = self.jobs["build"]["steps"]
-        check = [s for s in steps if s.get("name") == "The composed site builds with this pull request's pages"]
-        self.assertEqual(len(check), 1)
-        self.assertEqual(check[0]["if"], "github.event_name == 'pull_request' && github.base_ref == 'main'")
-        self.assertIn("git diff --quiet HEAD^1 HEAD -- docs mkdocs.yml tools/mkdocs", check[0]["run"])
-        self.assertIn("--site-ref HEAD", check[0]["run"])
-        self.assertIn("mkdocs build --strict", check[0]["run"])
+        build = [s for s in steps if s.get("name") == "Build (strict)"]
+        self.assertEqual(len(build), 1)
+        self.assertEqual(build[0]["env"]["COMPOSE"],
+                         "${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}")
+        run = build[0]["run"]
+        self.assertIn("git diff --quiet HEAD^1 HEAD -- docs mkdocs.yml tools/mkdocs", run)
+        self.assertIn("--site-ref HEAD", run)
+        self.assertIn('wait "$pid" || status=$?', run)
+        self.assertIn('exit "$status"', run)
         # HEAD^1 is there: a pull request's checkout has two commits.
         self.assertIn("'pull_request' && '2'", steps[0]["with"]["fetch-depth"])
 

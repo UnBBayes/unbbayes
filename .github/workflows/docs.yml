@@ -197,29 +197,42 @@ jobs:
           python3 -m unittest discover tools/docs
           python3 tools/docs/check_sourceforge_links.py
 
+      # The live site is composed from each product's own release (tools/mkdocs/compose_site.py), so a pull request can
+      # pass the plain build and still break the site at the next release (#4551). For a change of the docs into main,
+      # the site is also composed with the pull request's own tree as the `site` tag, and built. It runs beside the plain
+      # build, so the job takes hardly longer.
       - name: Build (strict)
         env:
           NO_MKDOCS_2_WARNING: '1'
-        run: mkdocs build --strict --site-dir site
-
-      # The live site is composed from each product's own release (tools/mkdocs/compose_site.py), so a pull request can
-      # pass the build above and still break the site at the next release (#4551). Compose it here with the pull
-      # request's own tree as the `site` tag, and build that too. Only for a change of the docs, into main.
-      - name: The composed site builds with this pull request's pages
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        env:
-          NO_MKDOCS_2_WARNING: '1'
+          COMPOSE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
         run: |
-          if git diff --quiet HEAD^1 HEAD -- docs mkdocs.yml tools/mkdocs; then
-            echo "No change of the docs: nothing to compose."
-            exit 0
+          composed() {
+            tags=$(python3 -c "import json; print(*sorted({p['tag'] for p in json.load(open('tools/mkdocs/site-manifest.json'))['products']}))")
+            refs=()
+            for tag in $tags; do refs+=("+refs/tags/$tag:refs/tags/$tag"); done
+            git fetch --no-tags --depth 1 origin "${refs[@]}"
+            python3 tools/mkdocs/compose_site.py --out "$RUNNER_TEMP/composed" --site-ref HEAD
+            cd "$RUNNER_TEMP/composed"
+            mkdocs build --strict --site-dir site
+          }
+          pid=
+          if [ "$COMPOSE" = true ] && ! git diff --quiet HEAD^1 HEAD -- docs mkdocs.yml tools/mkdocs; then
+            # set -e again inside: a subshell run in the background keeps it, and each failing command ends it.
+            ( set -e; composed ) > "$RUNNER_TEMP/composed.log" 2>&1 &
+            pid=$!
           fi
-          for tag in $(python3 -c "import json; print(*sorted({p['tag'] for p in json.load(open('tools/mkdocs/site-manifest.json'))['products']}))"); do
-            git fetch --no-tags --depth 1 origin "+refs/tags/$tag:refs/tags/$tag"
-          done
-          python3 tools/mkdocs/compose_site.py --out "$RUNNER_TEMP/composed" --site-ref HEAD
-          cd "$RUNNER_TEMP/composed"
           mkdocs build --strict --site-dir site
+          if [ -n "$pid" ]; then
+            status=0
+            wait "$pid" || status=$?
+            echo "::group::The composed site, with this pull request's pages"
+            cat "$RUNNER_TEMP/composed.log"
+            echo "::endgroup::"
+            if [ "$status" != 0 ]; then
+              echo "::error::The site composed with this pull request's pages doesn't build; see the group above."
+              exit "$status"
+            fi
+          fi
 
       # Lets reviewers download and open the built site from the run page.
       # The links job checks this copy.
