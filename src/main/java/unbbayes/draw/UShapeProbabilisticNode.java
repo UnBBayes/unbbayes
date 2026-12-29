@@ -154,7 +154,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		//by young3
 		updateNodeInformation();
 		
-		if( node instanceof ProbabilisticNode && ((ProbabilisticNode)node).hasEvidence() ) {
+		// uncertain evidence whose state is gone waits for the next evaluation to take it back (#2986)
+		if( node instanceof ProbabilisticNode && ((ProbabilisticNode)node).hasEvidence()
+				&& ((ProbabilisticNode)node).getEvidence() < node.getStatesSize() ) {
 			finding = node.getStateAt(((ProbabilisticNode)node).getEvidence());
 		} else {
 			finding = "";

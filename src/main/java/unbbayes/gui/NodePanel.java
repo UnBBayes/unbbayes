@@ -10,6 +10,7 @@ import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -17,6 +18,11 @@ import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import unbbayes.gui.table.CptTableModel;
+import javax.swing.JButton;
+import java.util.List;
+import java.util.ArrayList;
+import java.awt.BorderLayout;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
@@ -55,6 +61,18 @@ final class NodePanel extends JPanel {
 	private final JPanel about = column();
 	private final JLabel networkName = new JLabel();
 	private final JLabel networkSize = new JLabel();
+	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
+	private final JPanel states = column();
+	private final JLabel statesTitle = new JLabel();
+	private final JButton statesEdit = NodeValueList.link("");
+	private final JPanel statesList = column();
+	private final List<Field> stateFields = new ArrayList<Field>();
+	private boolean editingStates;
+	private final List<JButton> removeButtons = new ArrayList<JButton>();
+	/** The button whose press made a field refuse its text: that click only shows why. */
+	private transient Component held;
+	/** Above this many states, the line shows their number, as the node does in <i>Model</i>. */
+	private static final int NAMED_STATES = 10;
 	private transient Node node;
 
 	NodePanel(GraphPane canvas, ResourceBundle words) {
@@ -68,6 +86,23 @@ final class NodePanel extends JPanel {
 		about.add(Box.createVerticalStrut(UIScale.scale(12)));
 		about.add(shortName);
 		about.add(Box.createVerticalStrut(UIScale.scale(18)));
+		JPanel heading = new JPanel(new BorderLayout());
+		heading.setOpaque(false);
+		heading.add(statesTitle, BorderLayout.LINE_START);
+		heading.add(statesEdit, BorderLayout.LINE_END);
+		statesEdit.setName("editStates");
+		statesEdit.addActionListener(e -> {
+			if (onlyShowsWhy(statesEdit)) {
+				return;
+			}
+			editingStates = !editingStates;
+			show(node);
+		});
+		states.add(left(heading));
+		states.add(Box.createVerticalStrut(UIScale.scale(6)));
+		states.add(statesList);
+		states.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(states);
 		about.add(left(dependsTitle));
 		about.add(Box.createVerticalStrut(UIScale.scale(6)));
 		about.add(depends);
@@ -100,10 +135,18 @@ final class NodePanel extends JPanel {
 	void applyTypedText() {
 		name.takeIfTyped();
 		shortName.takeIfTyped();
+		for (Field each : new ArrayList<Field>(stateFields)) {
+			each.takeIfTyped();
+		}
 	}
 
 	/** @return why a text that stands in a field wasn't taken, or null when nothing refused is there */
 	String getRefused() {
+		for (Field each : stateFields) {
+			if (each.getRefused() != null) {
+				return each.getRefused();
+			}
+		}
 		return name.getRefused() != null ? name.getRefused() : shortName.getRefused();
 	}
 
@@ -113,11 +156,13 @@ final class NodePanel extends JPanel {
 	 */
 	void show(Node shown) {
 		if (node != shown) {
-			name.takeIfTyped();
-			shortName.takeIfTyped();
+			applyTypedText();
 			node = shown;
 			name.forget();
 			shortName.forget();
+			editingStates = false;
+			stateFields.clear();
+			statesList.removeAll();
 		}
 		about.setVisible(node != null);
 		networkName.setVisible(node == null);
@@ -136,6 +181,7 @@ final class NodePanel extends JPanel {
 		shortName.load(node.getName());
 		name.setEditable(canvas.isStructureEditable());
 		shortName.setEditable(canvas.isStructureEditable());
+		showStates();
 		dependsTitle.setText(words.getString(node instanceof DecisionNode ? "nodePanelKnown" : "nodePanelDependsOn"));
 		dependsTitle.setFont(PartButton.font(Font.BOLD, 13f));
 		depends.removeAll();
@@ -149,6 +195,176 @@ final class NodePanel extends JPanel {
 		dependsTitle.setVisible(depends.getComponentCount() > 0);
 		revalidate();
 		repaint();
+	}
+
+	/** Shows the node's states: their names on one line, or a field for each. A utility has none. */
+	private void showStates() {
+		states.setVisible(!(node instanceof UtilityNode));
+		if (node instanceof UtilityNode) {
+			return;
+		}
+		boolean decision = node instanceof DecisionNode;
+		String calculated = CptTableModel.statesRefusal(node);
+		boolean editable = canvas.isStructureEditable() && calculated == null;
+		boolean open = editingStates && editable;
+		statesTitle.setText(words.getString(decision ? "nodePanelOptions" : "nodePanelStates"));
+		statesTitle.setFont(PartButton.font(Font.BOLD, 13f));
+		statesEdit.setText(words.getString(open ? "nodePanelDone" : "nodePanelEdit"));
+		statesEdit.setVisible(editable);
+		if (open && stateFields.size() == node.getStatesSize()) { // the fields stay, so that the focus does
+			for (int i = 0; i < stateFields.size(); i++) {
+				stateFields.get(i).load(node.getStateAt(i));
+				describeRemove(i);
+			}
+			return;
+		}
+		stateFields.clear();
+		removeButtons.clear();
+		statesList.removeAll();
+		if (!open) {
+			List<String> lines = ModelNodeLines.of(node); // the names and their number, or a number's scale
+			if (!lines.isEmpty()) {
+				statesList.add(note("stateNames", lines.get(node.getStatesSize() > NAMED_STATES && lines.size() > 1 ? 1 : 0)));
+			}
+			if (calculated != null) {
+				statesList.add(note("statesCalculated", calculated));
+			}
+			return;
+		}
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			statesList.add(stateRow(i));
+			statesList.add(Box.createVerticalStrut(UIScale.scale(6)));
+		}
+		JButton add = new JButton(words.getString(decision ? "nodePanelAddOption" : "nodePanelAddState"));
+		add.setName("addState");
+		add.addActionListener(e -> {
+			if (changeStates(add, "addStateEdit", () -> canvas.getController().insertState(node))) {
+				Field added = stateFields.get(stateFields.size() - 1);
+				added.text.requestFocusInWindow();
+				added.text.selectAll(); // ready to type, as a new node's name
+			}
+		});
+		statesList.add(left(add));
+	}
+
+	private JPanel stateRow(int index) {
+		String spoken = MessageFormat.format(
+				words.getString(node instanceof DecisionNode ? "nodePanelOptionNumber" : "nodePanelStateNumber"), index + 1);
+		Field field = new Field("state" + index, null, spoken, typed -> renameState(index, typed));
+		field.load(node.getStateAt(index));
+		stateFields.add(field);
+		JButton remove = new JButton("\u00d7");
+		remove.setName("removeState" + index);
+		remove.putClientProperty("JButton.buttonType", "borderless");
+		removeButtons.add(remove);
+		describeRemove(index);
+		remove.addActionListener(e -> {
+			if (changeStates(remove, "removeStateEdit", () -> canvas.getController().removeState(node, index))) {
+				int next = Math.min(index, stateFields.size() - 1);
+				JButton after = removeButtons.get(next);
+				(after.isEnabled() ? after : stateFields.get(next).text).requestFocusInWindow();
+			}
+		});
+		JPanel row = new JPanel(new BorderLayout(UIScale.scale(4), 0)) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public java.awt.Dimension getMaximumSize() {
+				return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
+		row.setOpaque(false);
+		row.add(field, BorderLayout.CENTER);
+		JPanel top = column();
+		top.add(remove);
+		row.add(top, BorderLayout.LINE_END);
+		return left(row);
+	}
+
+	/** Gives the <i>×</i> of a state its words. It is off for the only state, and then its tooltip says why. */
+	private void describeRemove(int index) {
+		JButton remove = removeButtons.get(index);
+		String spoken = MessageFormat.format(words.getString("nodePanelRemoveState"), node.getStateAt(index));
+		boolean only = node.getStatesSize() <= 1;
+		String why = only ? words.getString(node instanceof DecisionNode ? "nodePanelLastOption" : "nodePanelLastState") : null;
+		remove.setEnabled(!only);
+		remove.setToolTipText(only ? why : spoken);
+		remove.getAccessibleContext().setAccessibleName(spoken);
+		remove.getAccessibleContext().setAccessibleDescription(why);
+	}
+
+	/**
+	 * Takes what is typed before a button of the states does its work.
+	 *
+	 * @return whether this click must do nothing else, because a text was just refused and its reason has to be read
+	 */
+	private boolean onlyShowsWhy(JButton button) {
+		boolean refusedByThisPress = button == held;
+		held = null;
+		if (refusedByThisPress) {
+			return true;
+		}
+		boolean reasonBefore = getRefused() != null;
+		applyTypedText();
+		return !reasonBefore && getRefused() != null;
+	}
+
+	/**
+	 * Adds or removes a state, as one step of <i>Undo</i>.
+	 *
+	 * @return whether it was done
+	 */
+	private boolean changeStates(JButton button, String edit, Runnable change) {
+		if (onlyShowsWhy(button) || !isThere()) {
+			return false;
+		}
+		canvas.recordingNodeEdit(node, edit, change);
+		canvas.update();
+		refreshFields();
+		show(node);
+		return true;
+	}
+
+	/** @return why the state can't have this name, or null when it was taken */
+	private String renameState(int index, String typed) {
+		if (typed.isEmpty()) {
+			return words.getString("nodePanelNoStateName");
+		}
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			if (i != index && node.getStateAt(i).equals(typed)) {
+				return MessageFormat.format(words.getString(node instanceof DecisionNode ? "nodePanelOptionTaken"
+						: "nodePanelStateTaken"), typed);
+			}
+		}
+		if (!typed.equals(node.getStateAt(index))) {
+			canvas.recordingNodeEdit(node, "renameStateEdit", () -> node.setStateAt(typed, index));
+		}
+		return null;
+	}
+
+	/** A line of small text that wraps to the panel's width. */
+	private JTextArea note(String componentName, String text) {
+		JTextArea note = new JTextArea(text) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public java.awt.Dimension getPreferredSize() {
+				int width = NodePanel.this.getWidth() - NodePanel.this.getInsets().left - NodePanel.this.getInsets().right;
+				if (width > 0) {
+					setSize(width, Short.MAX_VALUE);
+				}
+				return super.getPreferredSize();
+			}
+		};
+		note.setName(componentName);
+		note.setEditable(false);
+		note.setFocusable(false);
+		note.setOpaque(false);
+		note.setLineWrap(true);
+		note.setWrapStyleWord(true);
+		note.setFont(PartButton.font(Font.PLAIN, 13f));
+		note.setBorder(BorderFactory.createEmptyBorder());
+		return left(note);
 	}
 
 	/** Has the fields above the canvas show the new name too, while the node is still the one that is selected. */
@@ -280,15 +496,17 @@ final class NodePanel extends JPanel {
 		private String loaded = "";
 
 		Field(String key, String caption, java.util.function.Function<String, String> take) {
+			this(key, words.getString(caption), words.getString(caption), take);
+		}
+
+		/** @param caption the words above the field, or null for none; @param spoken its name for a screen reader */
+		Field(String key, String caption, String spoken, java.util.function.Function<String, String> take) {
 			this.take = take;
 			setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 			setOpaque(false);
 			setAlignmentX(Component.LEFT_ALIGNMENT);
-			JLabel label = left(new JLabel(words.getString(caption)));
-			label.setLabelFor(text);
-			label.setFont(PartButton.font(Font.PLAIN, 12f));
 			text.setName(key);
-			text.getAccessibleContext().setAccessibleName(words.getString(caption));
+			text.getAccessibleContext().setAccessibleName(spoken);
 			error.setName(key + "Error");
 			error.setEditable(false);
 			error.setFocusable(false);
@@ -297,8 +515,13 @@ final class NodePanel extends JPanel {
 			error.setWrapStyleWord(true);
 			error.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), 0, 0, 0));
 			error.setVisible(false);
-			add(label);
-			add(Box.createVerticalStrut(UIScale.scale(3)));
+			if (caption != null) {
+				JLabel label = left(new JLabel(caption));
+				label.setLabelFor(text);
+				label.setFont(PartButton.font(Font.PLAIN, 12f));
+				add(label);
+				add(Box.createVerticalStrut(UIScale.scale(3)));
+			}
 			add(left(text));
 			add(left(error));
 			text.getDocument().addDocumentListener(new DocumentListener() {
@@ -322,7 +545,14 @@ final class NodePanel extends JPanel {
 				@Override
 				public void focusLost(FocusEvent e) {
 					if (!e.isTemporary()) {
+						held = null;
+						boolean reasonBefore = error.isVisible();
 						takeIfTyped();
+						Component to = e.getOppositeComponent();
+						if (!reasonBefore && error.isVisible() && to instanceof AbstractButton
+								&& ((AbstractButton) to).getModel().isPressed()) {
+							held = to;
+						}
 						if (error.isVisible()) {
 							put(loaded); // show what the node has; why the other text was not taken stays
 						}
@@ -353,7 +583,7 @@ final class NodePanel extends JPanel {
 		/** Shows what the node has, unless the user has typed something else. */
 		void load(String value) {
 			String shown = value.replace('\n', ' '); // as a field shows it: a line break is no change to take
-			if (text.getText().equals(loaded)) {
+			if (text.getText().equals(loaded) && !text.getText().equals(shown)) { // setting the same text drops the selection
 				put(shown);
 			}
 			loaded = shown;

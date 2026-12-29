@@ -13,6 +13,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
@@ -112,6 +113,15 @@ public class NodeEdit extends AbstractUndoableEdit {
 				((SingleEntityNetwork) network).getNodeHierarchy().relabelLinked(node, descriptionBefore);
 			}
 			int countBefore = node.getStatesSize();
+			// a finding follows its state by name when states come back or go (#2986)
+			TreeVariable variable = node instanceof TreeVariable ? (TreeVariable) node : null;
+			String observed = null;
+			boolean negative = false;
+			if (variable != null && countBefore != states.size() && variable.hasEvidence() && !variable.hasLikelihood()
+					&& variable.getVectorFinding() == null) {
+				observed = node.getStateAt(variable.getEvidence());
+				negative = variable.isNegativeFinding();
+			}
 			// add or drop states at the end, as the + and − buttons do, so tables resize the
 			// same way; a node that refuses (e.g. a utility node) would loop forever
 			while (node.getStatesSize() > states.size()) {
@@ -139,6 +149,13 @@ public class NodeEdit extends AbstractUndoableEdit {
 					if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
 						((ContinuousNode) child).getCnNormalDistribution().refreshParents();
 					}
+				}
+			}
+			if (observed != null) {
+				if (states.contains(observed)) {
+					variable.addFinding(states.indexOf(observed), negative);
+				} else {
+					variable.resetEvidence();
 				}
 			}
 			// now every table has the saved size again: put the saved values back
