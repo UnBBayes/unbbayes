@@ -399,6 +399,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"modelTableOfValues","Valores de {0}"},
         {"modelTableOfOptions","Opções de {0}"},
         {"modelTableTotal","Total"},
+        {"modelTableTypeFills","Digite um número para completar o resto da coluna."},
+        {"modelTablePasteWorks","Você pode colar de uma planilha."},
         {"modelTableSum","A coluna {0} soma {1}"},
         {"modelTableNegative","A coluna {0} tem um n\u00famero menor que 0"},
         {"modelTableNoNumber","A coluna {0} tem uma c\u00e9lula sem n\u00famero"},

@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import unbbayes.gui.table.TableKeys;
 import java.awt.KeyEventDispatcher;
 import unbbayes.gui.table.CptTableListener;
 import javax.swing.BoxLayout;
@@ -251,10 +252,21 @@ class ModelTableDock extends JPanel {
 			table.getModel().addTableModelListener(changed);
 			listened.add(table.getModel());
 			table.putClientProperty(CptTableListener.SAY, (Consumer<String>) this::say);
+			TableKeys.install(table);
 			followNextPage(table);
 			if (numbers != null) {
 				ColumnTotals totals = new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal"));
-				place.add(totals, BorderLayout.SOUTH);
+				JPanel under = new JPanel(new BorderLayout());
+				under.add(totals, BorderLayout.NORTH);
+				String paste = words.getString("modelTablePasteWorks");
+				JLabel hint = new JLabel(numbers.getVariableAt(0).getStatesSize() == 2
+						? words.getString("modelTableTypeFills") + " " + paste : paste);
+				hint.setName("modelTableHint");
+				hint.setToolTipText(hint.getText()); // whole, also when the window cuts it
+				hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
+				hint.setForeground(CanvasPalette.current().tableHeaderText());
+				under.add(hint, BorderLayout.SOUTH);
+				place.add(under, BorderLayout.SOUTH);
 				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
 					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
 						totals.setVisible(table.isShowing());

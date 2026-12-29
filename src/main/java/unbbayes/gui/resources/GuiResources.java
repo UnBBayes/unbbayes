@@ -401,6 +401,8 @@ public class GuiResources extends ListResourceBundle {
         {"modelTableOfValues","Values of {0}"},
         {"modelTableOfOptions","Options of {0}"},
         {"modelTableTotal","Total"},
+        {"modelTableTypeFills","Type a number to fill in the rest of the column."},
+        {"modelTablePasteWorks","Paste works from a spreadsheet."},
         {"modelTableSum","Column {0} adds up to {1}"},
         {"modelTableNegative","Column {0} has a number below 0"},
         {"modelTableNoNumber","Column {0} has a cell without a number"},

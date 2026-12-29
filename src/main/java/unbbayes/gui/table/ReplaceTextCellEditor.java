@@ -1,5 +1,6 @@
 package unbbayes.gui.table;
 
+import java.util.EventObject;
 import java.awt.Component;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -42,6 +43,15 @@ public class ReplaceTextCellEditor extends DefaultCellEditor {
 		
 	}
 
+	/** what started the editing that is about to begin */
+	private EventObject opened;
+
+	@Override
+	public boolean isCellEditable(EventObject event) {
+		opened = event;
+		return super.isCellEditable(event);
+	}
+
 	public void setValue(Object value) {
 		textField.setText((value != null) ? value.toString() : "");
 	}
@@ -65,6 +75,9 @@ public class ReplaceTextCellEditor extends DefaultCellEditor {
 
 		// looks only: the edited cell gets the CPT editor's accent ring and alignment (issue #50)
 		CptTableStyle.styleEditor(this.textField, table, column);
+		if (table != null && table.getClientProperty(CptTableListener.SAY) != null && column > 0) {
+			TableKeys.editing(this.textField, table, opened); // the new window's keys (#2987)
+		}
 		
 		
 

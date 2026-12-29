@@ -424,7 +424,8 @@ public class ModelTableDockTest {
 			assertEquals(1, node("D").getStatesSize());
 			PotentialTable after = tableOf("D");
 			for (int column = 0; column < after.tableSize(); column++) {
-				assertEquals("column " + column, before[2 * column], after.getValue(column), 1e-6f);
+				// the typed number counted, and filled in the other state of its column before that state went
+				assertEquals("column " + column, column == 2 ? 0.65f : before[2 * column], after.getValue(column), 1e-6f);
 			}
 		});
 	}
@@ -531,7 +532,7 @@ public class ModelTableDockTest {
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
 			PotentialTable table = tableOf("D");
-			assertEquals("the typed number counts, and its column is scaled too", 0.6f / 0.7f, table.getValue(0), 1e-6f);
+			assertEquals("the typed number counts, and filled in the other state", 0.6f, table.getValue(0), 1e-6f);
 			assertTrue(TableCheck.wrongColumnsOf(table).isEmpty());
 			assertEquals("the column was scaled", 0.625f, table.getValue(4), 1e-6f);
 			assertTrue("nothing is left being typed", !window.getTable().getTable().isEditing());
@@ -636,6 +637,59 @@ public class ModelTableDockTest {
 		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
 		KeyStroke key = KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
 		table.getActionForKeyStroke(key).actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, "Paste"));
+	}
+
+	@Test
+	public void theKeysGoFromNumberToNumber() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			int last = table.getColumnCount() - 1;
+			press(table, KeyEvent.VK_ENTER);
+			assertCell(table, 1, 1);
+			press(table, KeyEvent.VK_ENTER);
+			assertCell(table, 0, 2);
+			press(table, KeyEvent.VK_TAB);
+			assertCell(table, 0, 3);
+			table.changeSelection(0, last, false, false);
+			press(table, KeyEvent.VK_TAB);
+			assertCell(table, 1, 1); // not the name of the state
+			table.changeSelection(0, 1, false, false);
+			assertTrue(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_3, '3')));
+			((JTextField) table.getEditorComponent()).setText("0.3");
+			press((JComponent) table.getEditorComponent(), KeyEvent.VK_RIGHT);
+			assertFalse("an arrow counts a number that was typed", table.isEditing());
+			assertCell(table, 0, 2);
+			assertEquals(0.3f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals("the other of two states", 0.7f, tableOf("D").getValue(1), 1e-6f);
+			window.getGraphPane().undo();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("one step", 0.9f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(0.1f, tableOf("D").getValue(1), 1e-6f);
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
+			assertTrue(table.editCellAt(0, 1));
+			Object right = ((JComponent) table.getEditorComponent()).getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
+			assertFalse("after F2 the arrow moves inside the number", String.valueOf(right).startsWith("cell"));
+			table.getCellEditor().cancelCellEditing();
+			assertTrue(((JLabel) named(dock().getPlace(), "modelTableHint")).getText().startsWith("Type a number"));
+		});
+	}
+
+	private static void assertCell(JTable table, int row, int column) {
+		assertEquals("row", row, table.getSelectedRow());
+		assertEquals("column", column, table.getSelectedColumn());
+	}
+
+	private static void press(JComponent on, int key) {
+		KeyStroke stroke = KeyStroke.getKeyStroke(key, 0);
+		Object name = on.getInputMap().get(stroke);
+		on.getActionMap().get(name).actionPerformed(new ActionEvent(on, ActionEvent.ACTION_PERFORMED, null));
 	}
 
 	/** Leaves the first number of the table being typed. */
