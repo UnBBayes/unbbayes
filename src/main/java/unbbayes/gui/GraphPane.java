@@ -13,6 +13,9 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.MouseAdapter;
@@ -1098,7 +1101,24 @@ public class GraphPane extends UCanvas {
 	/** @param listener who shows which tool the canvas has (#2985); null for none */
 	void setToolListener(ToolListener listener) {
 		this.toolListener = listener;
+		removeFocusListener(keyboardGone);
+		if (listener != null) {
+			addFocusListener(keyboardGone);
+		}
 	}
+
+	/**
+	 * Without the keyboard, the canvas doesn't hear that Ctrl or ⌘ is let go, as after the find key. The next click would then
+	 * still add to the selection, and the node couldn't be dragged (#2985).
+	 */
+	private final transient FocusListener keyboardGone = new FocusAdapter() {
+		@Override
+		public void focusLost(FocusEvent e) {
+			if (STATE_CTRL.equals(getState())) {
+				endKey();
+			}
+		}
+	};
 
 	private Runnable selectionListener;
 
@@ -1376,10 +1396,11 @@ public class GraphPane extends UCanvas {
 	/** In the new window the arc tool stays on when a key is let go; otherwise the next drag would move the node (#2985). */
 	@Override
 	public void keyReleased(KeyEvent e) {
-		super.keyReleased(e);
-		if (toolListener != null && getAction() == GraphAction.CREATE_EDGE) {
-			setState(STATE_CONNECT_COMP);
-		}
+		endKey();
+	}
+
+	private void endKey() {
+		setState(toolListener != null && getAction() == GraphAction.CREATE_EDGE ? STATE_CONNECT_COMP : STATE_NONE);
 	}
 
 	/** @return whether the middle of a node is there, or almost */

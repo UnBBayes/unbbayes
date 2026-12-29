@@ -141,11 +141,17 @@ public class NodeListRealFocusTest {
 		robot.keyRelease(key);
 	}
 
+	/** Lets the keys go only when the filter has the keyboard, as fingers do: the canvas doesn't hear it then. */
 	private void pressFind() throws Exception {
 		robot.keyPress(KeyEvent.VK_CONTROL);
-		press(KeyEvent.VK_F);
-		robot.keyRelease(KeyEvent.VK_CONTROL);
-		waitFor("the find key goes to the filter", () -> list().getFilterField().isFocusOwner());
+		robot.keyPress(KeyEvent.VK_F);
+		try {
+			waitFor("the find key goes to the filter", () -> list().getFilterField().isFocusOwner());
+		} finally {
+			robot.keyRelease(KeyEvent.VK_F);
+			robot.keyRelease(KeyEvent.VK_CONTROL);
+		}
+		settle();
 	}
 
 	private void click(Component part, int x, int y) throws Exception {
@@ -196,5 +202,75 @@ public class NodeListRealFocusTest {
 		press(KeyEvent.VK_ENTER);
 		waitFor("Enter closes the list", () -> !columns().isListOpen());
 		waitFor("and the canvas has the keyboard", () -> window.getGraphPane().isFocusOwner());
+	}
+
+	private Node node(String name) {
+		return window.getSingleEntityNetwork().getNode(name);
+	}
+
+	/** Where the middle of the node is on the canvas. */
+	private Point middle(String name) throws Exception {
+		return on(() -> {
+			Rectangle place = window.getGraphPane().getNodeUShape(node(name)).getBounds();
+			java.awt.geom.Point2D at = window.getGraphPane()
+					.toView(new java.awt.geom.Point2D.Double(place.getCenterX(), place.getCenterY()));
+			return new Point((int) at.getX(), (int) at.getY());
+		});
+	}
+
+	private void clickNode(String name) throws Exception {
+		Point at = middle(name);
+		click(window.getGraphPane(), at.x, at.y);
+		settle();
+	}
+
+	private java.util.Set<Node> selected() throws Exception {
+		return on(() -> new java.util.HashSet<Node>(window.getGraphPane().getSelectedGroup()));
+	}
+
+	/** The canvas doesn't hear that Ctrl is let go, because the filter has the keyboard by then. */
+	@Test
+	public void theFindKeyDoesNotLeaveCtrlDownOnTheCanvas() throws Exception {
+		clickNode("L");
+		pressFind();
+		press(KeyEvent.VK_ENTER);
+		waitFor("the first node is chosen", () -> list().getSelectedNode() == list().getList().getModel().getElementAt(0));
+		String place = on(() -> String.valueOf(node("L").getPosition()));
+		Point from = middle("L");
+		Point corner = on(() -> window.getGraphPane().getLocationOnScreen());
+		robot.mouseMove(corner.x + from.x, corner.y + from.y);
+		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+		for (int step = 1; step <= 8; step++) {
+			robot.mouseMove(corner.x + from.x + 5 * step, corner.y + from.y + 5 * step);
+			robot.delay(20);
+		}
+		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		waitFor("the node can be dragged", () -> !place.equals(String.valueOf(node("L").getPosition())));
+		assertEquals("alone", java.util.Collections.singleton(node("L")), selected());
+	}
+
+	@Test
+	public void ctrlStillAddsToTheSelection() throws Exception {
+		clickNode("L");
+		robot.keyPress(KeyEvent.VK_CONTROL);
+		try {
+			clickNode("B");
+			clickNode("E");
+		} finally {
+			robot.keyRelease(KeyEvent.VK_CONTROL);
+		}
+		assertEquals(new java.util.HashSet<Node>(java.util.Arrays.asList(node("L"), node("B"), node("E"))), selected());
+	}
+
+	@Test
+	public void theArcToolStaysOnAfterTheFindKey() throws Exception {
+		clickNode("L");
+		on(() -> {
+			window.getGraphPane().setAction(GraphAction.CREATE_EDGE);
+			return window.getGraphPane().requestFocusInWindow();
+		});
+		waitFor("the canvas has the keyboard", () -> window.getGraphPane().isFocusOwner());
+		pressFind();
+		assertEquals(unbbayes.draw.UCanvas.STATE_CONNECT_COMP, on(() -> window.getGraphPane().getState()));
 	}
 }
