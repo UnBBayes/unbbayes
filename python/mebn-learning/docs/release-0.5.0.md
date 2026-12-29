@@ -54,7 +54,7 @@ mebn-learning setup-java
 
 ## Known limits
 
-- **A saved model with numbers needs the MEBN plug-in 1.26.0 or later.** If you give the file to somebody else, tell them.
+- **A saved model with numbers needs the MEBN plug-in 1.26.0 or later.** If you give the file to somebody else, tell them: `report.md` doesn't say so, or names 1.25.0 (#4524).
 - **The answers about a number are those of its group.** Two numbers of one group give the same answer, and the model gives no average of a number. A number beyond all your data counts in the first or last group.
 - **A group that has probability zero, given as a group, is answered without a message** in the saved model (#4463).
 - **The knowledge base file (`.plm`) has your rows:** their keys, links and learned values. Look through it before you share it.
@@ -117,7 +117,7 @@ Para a linha de comando, use as três linhas [acima](#install-or-update).
 
 ### Limitações conhecidas
 
-- **Um modelo salvo com números precisa do plug-in MEBN 1.26.0 ou mais novo.** Se você der o arquivo a outra pessoa, avise.
+- **Um modelo salvo com números precisa do plug-in MEBN 1.26.0 ou mais novo.** Se você der o arquivo a outra pessoa, avise: o `report.md` não diz isso, ou cita a 1.25.0 (#4524).
 - **As respostas sobre um número são as do grupo dele.** Dois números de um grupo dão a mesma resposta, e o modelo não dá a média de um número. Um número além de todos os seus dados conta no primeiro ou no último grupo.
 - **Um grupo com probabilidade zero, informado como grupo, é respondido sem aviso** no modelo salvo (#4463).
 - **O arquivo da base de conhecimento (`.plm`) tem as suas linhas:** chaves, ligações e valores aprendidos. Olhe-o antes de compartilhar.
