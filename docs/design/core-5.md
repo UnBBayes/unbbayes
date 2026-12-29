@@ -472,6 +472,7 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
     - The arcs of a card that was moved in rows are straight.
     - A card can be dragged by its name and by its states. A drag starts after 5 px, and then no state is observed. A moved card can cover
       another one: the one that was selected last is on top.
+    - A click on a card opens the panel when the button is let go. A drag doesn't open it.
     - No other card moves with it. A card stops at the edge of a canvas that shows whole. A canvas that scrolls gets larger instead, to the
       right and below.
     - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
