@@ -155,6 +155,26 @@ public class BeliefPartsTest {
 		return canvas;
 	}
 
+	/** The MEBN editor doesn't ask for moves (#2989). */
+	@Test
+	public void theCardsStayUnlessAWindowLetsThemMove() {
+		BeliefCanvas canvas = canvas();
+		Node node = net.getNodes().get(0);
+		Rectangle before = canvas.boxOf(node);
+		Point from = new Point(before.x + 10, before.y + 5);
+		for (Runnable listener : new Runnable[] {null, () -> clicked.add("moved")}) {
+			canvas.setMoveListener(listener);
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, MouseEvent.BUTTON1_DOWN_MASK, from.x, from.y, 1, false,
+					MouseEvent.BUTTON1));
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_DRAGGED, 0, MouseEvent.BUTTON1_DOWN_MASK, from.x - 9, from.y, 0, false,
+					MouseEvent.NOBUTTON));
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED, 0, 0, from.x - 9, from.y, 1, false, MouseEvent.BUTTON1));
+			assertEquals(listener != null, canvas.hasMovedCards());
+			assertEquals(before.x - (listener == null ? 0 : 9), canvas.boxOf(node).x);
+		}
+		assertEquals(Arrays.asList("moved"), clicked);
+	}
+
 	private Rectangle boxOf(BeliefCanvas canvas, String name) {
 		return canvas.boxOf(net.getNode(name));
 	}
