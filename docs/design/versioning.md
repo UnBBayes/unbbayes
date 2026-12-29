@@ -167,6 +167,11 @@ contract (§1):
     An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
     one. Each check prints a line for every case it lets through. On main nothing changes, and on product branches
     only the next rule applies.
+  - **A plug-ins release may carry an older plug-in that it doesn't ship** (#3232, #4274). Two plug-ins releases can be
+    open at once: `plugins-4.54.1-p6` shipped two samplers while `plugins-4.54.0-p7` had cut MLN 1.0.9. On
+    `release/plugins-x.y.z-pN`, in pull requests into it and on its tag, `versions.txt` may name an older released version
+    of MEBN and Learning, and of a plug-in whose line is still the one at the core tag `vx.y.z`. A plug-in that the
+    release raises is checked in full.
   - **A release isn't asked for notes published after its cut** (the Uber TL's ruling, 2026-12-23, #3065). On every
     release branch (`release/**`), in pull requests into it and on every release tag, `--check-shipped-notes` doesn't
     ask for a published version newer than the one in that branch's `versions.txt`, and prints a line for each one it
