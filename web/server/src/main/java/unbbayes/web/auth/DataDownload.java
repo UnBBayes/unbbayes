@@ -38,6 +38,8 @@ import unbbayes.web.network.Ownership;
  * server keeps about the account, and each of its live networks as a {@code .net} file under {@code networks/}. A
  * {@code .net} file holds no evidence, so what the server keeps of it is in {@code data.json}.
  *
+ * <p>The download closes the networks it opened.
+ *
  * <p>Secrets are never in it: no token or link secret, no hash and no session. A network that can't be written is listed
  * with the reason and no file, so that one of them doesn't take the others' place in the download.
  */
@@ -140,8 +142,16 @@ class DataDownload {
 						.put("joined", text(member.addedAt())));
 			}
 			item.put("people", people);
-			file(network.id(), item, names, zip);
-			evidence(network.id(), item);
+			// a network that was closed before is closed again, whatever happens in between
+			boolean wasOpen = networks.isOpen(network.id());
+			try {
+				file(network.id(), item, names, zip);
+				evidence(network.id(), item);
+			} finally {
+				if (!wasOpen) {
+					networks.close(network.id());
+				}
+			}
 			list.put(item);
 		}
 		return list;

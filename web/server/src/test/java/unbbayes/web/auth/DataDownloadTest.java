@@ -10,7 +10,9 @@ import static unbbayes.web.auth.ShareLinkTest.share;
 import java.io.ByteArrayInputStream;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -107,6 +109,30 @@ class DataDownloadTest {
 				.status());
 		JSONObject network = new JSONObject(download(ana).get("data.json")).getJSONArray("networks").getJSONObject(0);
 		assertTrue(network.getJSONObject("evidence").has("Rain"), network.toString());
+	}
+
+	@Test
+	void theDownloadClosesTheNetworksItOpened() throws Exception {
+		TestBrowser ana = signIn("Ana");
+		NetworkService networks = SERVER.context.getBean(NetworkService.class);
+		List<String> ids = new ArrayList<>();
+		for (int i = 0; i < 8; i++) {
+			ids.add(create(ana));
+			networks.close(ids.get(i));
+		}
+		String inUse = create(ana);
+		assertTrue(networks.isOpen(inUse));
+		// one that can't be loaded: the download goes on, and does not leave it half open
+		SERVER.context.getBean(JdbcTemplate.class).update("UPDATE op SET action = 'nonsense' WHERE network_id = ?", ids.get(3));
+		SERVER.context.getBean(JdbcTemplate.class).update("DELETE FROM snapshot WHERE network_id = ?", ids.get(3));
+
+		JSONArray listed = new JSONObject(download(ana).get("data.json")).getJSONArray("networks");
+
+		assertEquals(9, listed.length());
+		for (String id : ids) {
+			assertFalse(networks.isOpen(id), id);
+		}
+		assertTrue(networks.isOpen(inUse), "it was open before");
 	}
 
 	@Test
