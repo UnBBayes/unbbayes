@@ -1,6 +1,7 @@
 package unbbayes.controller;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -15,6 +16,7 @@ import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -166,6 +168,50 @@ public class BeliefUpdates {
 	/** @return what the user observed, in that order, also what isn't counted yet */
 	public Map<TreeVariable, Observation> getObservations() {
 		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(wanted));
+	}
+
+	/** @return the observations that the beliefs count, as of the last update; the nodes hold these */
+	public Map<TreeVariable, Observation> getCounted() {
+		return Collections.unmodifiableMap(new LinkedHashMap<TreeVariable, Observation>(counted));
+	}
+
+	/**
+	 * Puts into the nodes again what the beliefs count. Somebody else, such as the evidence tree, enters a finding right into its node.
+	 * Once that is an observation here, which may wait for the next update, the node must not hold it too: it would come back after the
+	 * user takes it back, and a saved network would have it. Does nothing while an update runs.
+	 * @return whether a node held something else
+	 */
+	public boolean enterCountedAgain() {
+		if (isRunning()) {
+			return false;
+		}
+		boolean found = false;
+		Collection<INode> added = EnteredEvidence.addedNodes(network); // the uncertain evidence that is counted
+		for (Node each : network.getNodesCopy()) {
+			if (!(each instanceof TreeVariable) || added.contains(each)) {
+				continue;
+			}
+			TreeVariable node = (TreeVariable) each;
+			Observation observation = counted.get(node);
+			boolean isState = observation != null && observation.getLikelihood() == null;
+			boolean same = !node.hasLikelihood() && (isState ? node.hasEvidence() && node.getEvidence() == observation.getState()
+					&& node.isNegativeFinding() == observation.isNot() : !node.hasEvidence());
+			if (!same) {
+				node.resetEvidence();
+				if (isState) {
+					observation.enterInto(node);
+				}
+				found = true;
+			}
+		}
+		if (found) { // of all nodes, because somebody else may have propagated too
+			beliefs.forEach((node, belief) -> {
+				if (!added.contains(node)) {
+					node.setMarginalProbabilities(belief);
+				}
+			});
+		}
+		return found;
 	}
 
 	/** @return whether the beliefs count what the user observed about this node, or that nothing is observed any more */

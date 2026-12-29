@@ -48,6 +48,7 @@ import javax.swing.JViewport;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.draw.UCanvas;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
@@ -523,7 +524,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			graphPane.removeKeyListener(controller);
 
 			rememberEditDividerLocation();
-			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
+			if (getBeliefs() == null || !getBeliefs().fits()) {
+				pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
+			}
 			pnCompilationPane.setStatus(status.getText());
 			pnCompilationPane.explainStatus(status.getToolTipText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
@@ -540,10 +543,54 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			
 			pnCompilationPane.updateToPreferredSize();
 			controller.getSENController().enterFileEvidence();
+			showCompiledNetwork(false);
 		}
 
 	}
 	
+	/** @return the cards of <i>Beliefs</i> in Core 5.0 (#2989); null if this window has none */
+	NetworkBeliefs getBeliefs() {
+		return pnCompilationPane == null ? null : pnCompilationPane.getBeliefs();
+	}
+
+	/** @return the canvas that shows now: the cards of <i>Beliefs</i>, or the network's own */
+	UCanvas getShownCanvas() {
+		return getBeliefs() != null && getBeliefs().isOpen() ? getBeliefs().getCanvas() : graphPane;
+	}
+
+	/**
+	 * Shows the compiled network with the cards of Core 5.0 if they can show it, else as today. Without the new window, it does nothing.
+	 * @param fromNodes whether only the evidence in the nodes counts, see {@link NetworkBeliefs#open(boolean)}
+	 */
+	void showCompiledNetwork(boolean fromNodes) {
+		NetworkBeliefs beliefs = getBeliefs();
+		if (beliefs == null) {
+			return;
+		}
+		boolean cards = beliefs.fits();
+		pnCompilationPane.showCards(cards);
+		if (!cards) {
+			rememberEditDividerLocation();
+			pnCompilationPane.showCanvas(jspGraph);
+			beliefs.close();
+		} else if (compiling) {
+			afterCompiling = () -> { // an update can't close the window to input while the compilation still does
+				if (isCompiled()) {
+					beliefs.open(fromNodes);
+				}
+			};
+		} else {
+			beliefs.open(fromNodes);
+		}
+	}
+
+	/** Call it when evidence was entered into a node without an update. <i>Beliefs</i> of Core 5.0 counts it at once, if it may. */
+	void evidenceEntered() {
+		if (getBeliefs() != null) {
+			getBeliefs().lookLater();
+		}
+	}
+
 	/** The small window about a number of the compiled network (#4031). */
 	private final NumberWindow numberWindow = new NumberWindow(this);
 
@@ -630,6 +677,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		if (mode == NetworkWindow.PN_MODE) {
 			numberWindow.close();
+			if (getBeliefs() != null) {
+				getBeliefs().close();
+			}
 			if (controller.getSENController() != null) {
 				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
 			}

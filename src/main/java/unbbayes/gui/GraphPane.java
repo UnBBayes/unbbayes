@@ -1164,7 +1164,7 @@ public class GraphPane extends UCanvas {
 		SwingUtilities.invokeLater(() -> bringIntoView(node)); // the node's table has its height then, and the canvas what is left
 	}
 
-	private void bringIntoView(Node node) {
+	void bringIntoView(Node node) {
 		UShape shape = getNodeUShape(node);
 		JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
 		if (shape == null || pane == null) {
@@ -2301,7 +2301,16 @@ public class GraphPane extends UCanvas {
 			return; // also before the typed text is applied, which changes the network too
 		}
 		applyTypedText(); // it is the last thing the user did
-		if (evidence() != null) {
+		ViewSteps steps = stepsOfBothViews();
+		if (steps != null) {
+			try {
+				steps.undoWhereMade();
+			} catch (CannotUndoException e) {
+				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
+				undoManager.discardAllEdits();
+			}
+			showInNumbers();
+		} else if (evidence() != null) {
 			evidence().undoEvidence();
 		} else if (canUndo()) {
 			try {
@@ -2314,6 +2323,14 @@ public class GraphPane extends UCanvas {
 			}
 			showInNumbers();
 		}
+	}
+
+	/** @return the steps of <i>Model</i> and <i>Beliefs</i> of Core 5.0 (#2989); null if this window has no cards, or doesn't show them now */
+	ViewSteps stepsOfBothViews() {
+		if (!(undoManager instanceof ViewSteps) || !((ViewSteps) undoManager).isConnected()) {
+			return null;
+		}
+		return isCompiled() && !controller.getScreen().getBeliefs().isOpen() ? null : (ViewSteps) undoManager;
 	}
 
 	/** @return who takes evidence back in a compiled window, where the network can't be edited (#4031); else null */
@@ -2334,7 +2351,16 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		applyTypedText();
-		if (evidence() != null) {
+		ViewSteps steps = stepsOfBothViews();
+		if (steps != null) {
+			try {
+				steps.redoWhereMade();
+			} catch (CannotRedoException e) {
+				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
+				undoManager.discardAllEdits();
+			}
+			showInNumbers();
+		} else if (evidence() != null) {
 			evidence().redoEvidence();
 		} else if (canRedo()) {
 			try {

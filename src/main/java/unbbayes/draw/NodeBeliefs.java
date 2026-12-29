@@ -1,6 +1,9 @@
 package unbbayes.draw;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.IntToDoubleFunction;
 
 import unbbayes.prs.Node;
 
@@ -59,6 +62,21 @@ public interface NodeBeliefs {
 			}
 		}
 		return best;
+	}
+
+	/**
+	 * @param rows how many states the card has a row for
+	 * @return the states, in the order that decides which ones have a row on a card that can't show all: the most likely first
+	 */
+	default List<Integer> getRanking(Node node, int rows) {
+		return rank(getStates(node), state -> getBelief(node, state));
+	}
+
+	/** @return the states, the most likely first; those that are equally likely but for rounding stay in their order */
+	static List<Integer> rank(List<Integer> states, IntToDoubleFunction belief) {
+		List<Integer> ranked = new ArrayList<Integer>(states);
+		ranked.sort(Comparator.comparingDouble(state -> -Math.rint(belief.applyAsDouble(state) * 1e6)));
+		return ranked;
 	}
 
 	/** @return whether one of the node's states was observed */

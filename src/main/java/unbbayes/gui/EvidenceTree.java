@@ -474,7 +474,7 @@ public class EvidenceTree extends JTree {
 	}
 
 	/** The network node of a node row, or of the node row a state row belongs to; else null. */
-	private Node nodeOfPath(TreePath path) {
+	Node nodeOfPath(TreePath path) {
 		for (TreePath p = path; p != null; p = p.getParentPath()) {
 			Object last = p.getLastPathComponent();
 			if (last instanceof DefaultMutableTreeNode) {
@@ -920,6 +920,7 @@ public class EvidenceTree extends JTree {
 				
 				//by young
 				netWindow.getGraphPane().selectNode(node);
+				netWindow.evidenceEntered();
 				// the update listeners wait for the propagation, like the beliefs (#2867)
 			}
 		}
@@ -994,6 +995,7 @@ public class EvidenceTree extends JTree {
 				});
 				
 				likelihoodDialog.setVisible(true);
+				netWindow.evidenceEntered();
 				
 
 				

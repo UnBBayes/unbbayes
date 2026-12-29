@@ -15,6 +15,7 @@ import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -67,6 +68,9 @@ public class PNCompilationPane extends JPanel {
     private final JButton log;
     private final JButton reset;
     private final JButton removeEvidence;
+    /** The cards of Core 5.0 (#2989), and the row above them; null if this window never shows them. */
+    private NetworkBeliefs beliefs;
+    private BeliefsHeader beliefsHeader;
     private final JButton printNet;
     private final JButton previewNet;
     private final JButton saveNetImage;
@@ -193,6 +197,10 @@ public class PNCompilationPane extends JPanel {
         reset.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
             	checkIfFilterIsOn();
+            	if (isWithCards()) {
+            		beliefs.clear();
+            		return;
+            	}
                 controller.initialize();
             }
         });
@@ -201,6 +209,10 @@ public class PNCompilationPane extends JPanel {
         removeEvidence.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
             	checkIfFilterIsOn();
+            	if (isWithCards()) {
+            		beliefs.takeBackSelected();
+            		return;
+            	}
             	controller.removeEvidence(controller.getSelectedNode());
             }
         });
@@ -218,6 +230,10 @@ public class PNCompilationPane extends JPanel {
         propagate.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent ae) {
                 	checkIfFilterIsOn();
+                	if (isWithCards()) {
+                		beliefs.getUpdates().update();
+                		return;
+                	}
                     controller.propagate();
                 }
         });
@@ -339,6 +355,12 @@ public class PNCompilationPane extends JPanel {
         	bottomPanel.add(status);
         }
 
+        beliefs = NetworkBeliefs.of(netWindow, resource);
+        if (beliefs != null) {
+        	evidenceTree.addUpdateListener(beliefs::lookLater);
+        	beliefsHeader = new BeliefsHeader(this, beliefs, resource);
+        }
+
         //adiciona containers para o contentPane
         this.add(topPanel, BorderLayout.NORTH);
         this.add(centerPanel, BorderLayout.CENTER);
@@ -346,6 +368,40 @@ public class PNCompilationPane extends JPanel {
         setVisible(true);
     }
     
+    /** @return the cards of Core 5.0, or null if this window never shows them */
+    NetworkBeliefs getBeliefs() {
+    	return beliefs;
+    }
+
+    private boolean isWithCards() {
+    	return beliefs != null && beliefs.isOpen();
+    }
+
+    /** Shows the cards of Core 5.0 with their row of buttons, or today's row. For today's, {@link #showCanvas} is next. */
+    void showCards(boolean cards) {
+    	if (cards != (beliefsHeader.getParent() == topPanel)) { // a plug-in may have taken today's row away, or added one
+    		topPanel.remove(cards ? jtbCompilation : beliefsHeader);
+    		topPanel.add(cards ? beliefsHeader : jtbCompilation, 0);
+    		topPanel.revalidate();
+    		topPanel.repaint();
+    	}
+    	if (statusLine != null) {
+    		statusLine.showZoomOf(cards ? beliefs.getCanvas() : netWindow.getGraphPane());
+    	}
+    	if (cards) {
+    		showCanvas(beliefs);
+    	}
+    }
+
+    /** Puts a canvas beside the tree. The divider stays where it is. */
+    void showCanvas(JComponent canvas) {
+    	if (centerPanel.getRightComponent() != canvas) {
+    		int divider = centerPanel.getDividerLocation();
+    		centerPanel.setRightComponent(canvas);
+    		centerPanel.setDividerLocation(divider);
+    	}
+    }
+
     public void updateToPreferredSize() {
     	// Put the divider just after the width of the evidence tree
     	int width = evidenceTree.getPreferredSize().width + centerPanel.getDividerSize() + 20;

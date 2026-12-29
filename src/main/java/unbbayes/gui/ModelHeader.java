@@ -81,7 +81,7 @@ final class ModelHeader extends JPanel {
 		more.setIconTextGap(UIScale.scale(8));
 		MenuClicks.open(more, () -> {
 			JPopupMenu menu = menu(pane, window, words);
-			menu.addPopupMenuListener(new Outline());
+			menu.addPopupMenuListener(new Outline(more));
 			Dimension size = menu.getPreferredSize();
 			menu.show(more, more.getWidth() - size.width, more.getHeight()); // its right side under the button's
 			return menu;
@@ -175,7 +175,7 @@ final class ModelHeader extends JPanel {
 		item.setEnabled(today.isEnabled());
 	}
 
-	private static JMenuItem item(JPopupMenu menu, String key, ResourceBundle words, KeyStroke keys, Runnable action) {
+	static JMenuItem item(JPopupMenu menu, String key, ResourceBundle words, KeyStroke keys, Runnable action) {
 		JMenuItem item = new JMenuItem(words.getString(key));
 		item.setName(key);
 		item.setAccelerator(keys);
@@ -185,7 +185,13 @@ final class ModelHeader extends JPanel {
 	}
 
 	/** Outlines <i>More</i> in blue while its menu is open: the rule of the design for every button with a menu. */
-	private final class Outline implements PopupMenuListener {
+	static final class Outline implements PopupMenuListener {
+
+		private final JButton more;
+
+		Outline(JButton more) {
+			this.more = more;
+		}
 
 		@Override
 		public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
@@ -205,7 +211,7 @@ final class ModelHeader extends JPanel {
 	}
 
 	/** An arrow that points down, in the colour of the text. */
-	private static final class MenuArrow implements Icon {
+	static final class MenuArrow implements Icon {
 
 		@Override
 		public void paintIcon(Component c, Graphics g0, int x, int y) {
