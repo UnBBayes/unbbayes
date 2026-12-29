@@ -175,6 +175,7 @@ Old names that had a replacement also go. None of the plug-ins here used them; t
 | Gone | Instead |
 |---|---|
 | `NodeList` | `java.util.List<Node>` |
+| `unbbayes.gui.undo.NodeEdit`, `NodeGroupEdit` | the classes of the same name in `unbbayes.prs.undo` |
 | `UShapeState.getStandardDeviation`, `setStandardDeviation` (no longer public) | `getStateStatistics()` and `setStateStatistics(..)` |
 | `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, the field `strTextOutputMode` and the two `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
 | `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` and `update()` |
