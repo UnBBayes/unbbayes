@@ -31,6 +31,8 @@ import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.text.MessageFormat;
+import java.lang.reflect.Field;
+import java.util.ResourceBundle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -85,6 +87,8 @@ import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.INode;
 import unbbayes.prs.Edge;
@@ -255,7 +259,7 @@ public class NetworkBeliefsTest {
 	private void click(String node, int row, int times, int modifiers) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
 			BeliefCanvas canvas = beliefs().getCanvas();
-			Rectangle box = canvas.boxOf(node(node));
+			Rectangle box = canvas.boxOf(window.getSingleEntityNetwork().getNode(node));
 			Point2D place = canvas.toView(new Point2D.Double(box.x + 30,
 					box.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT));
 			Point at = new Point((int) place.getX(), (int) place.getY());
@@ -324,15 +328,159 @@ public class NetworkBeliefsTest {
 		});
 	}
 
-	/** Decisions come with #2990; until then the new window shows them as today. */
+	/** Decisions show their expected values, and no number ignores an open decision (#2993). */
 	@Test
-	public void aNetworkWithDecisionsShowsAsToday() throws Throwable {
-		open(load("examples/bn/net/oil-wildcatter.net"));
+	public void aNetworkWithDecisionsShowsTheBestPlan() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> {
-			assertFalse(beliefs().isOpen());
-			assertSame(window.getJspGraph(), window.getNetWindowCompilation().getCenterPanel().getRightComponent());
-			assertTrue(window.getNetWindowCompilation().getJtbCompilation().isShowing());
+			assertTrue(beliefs().isOpen());
+			assertEquals("yes  22.5", beliefs().getMostLikelyText(network.getNode("Test")));
+			assertEquals("", beliefs().getMostLikelyText(network.getNode("Drill")));
+			assertEquals("", beliefs().getMostLikelyText(network.getNode("Cost")));
+			assertTrue(beliefs().getMostLikelyText(network.getNode("Seismic")).startsWith("diffuse"));
+			beliefs().choose(network.getNode("Test"));
+			assertFalse("a decision has no probabilities", find(beliefs().getDetails(), "whatChanged").isShowing());
+			assertEquals("Seismic test?, expected value. yes, best choice " + String.format("%.1f", 22.5) + ". no "
+					+ String.format("%.1f", 20.0), beliefs().getCanvas().getAccessibleContext().getAccessibleDescription());
+			beliefs().choose(network.getNode("Cost"));
+			beliefs().observe((TreeVariable) network.getNode("Test"), Observation.is(1));
+		});
+		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
+	}
+
+	/** A decision that waits for an earlier one lists its options, and still neither Space nor a click decides it (#2993). */
+	@Test
+	public void aDecisionCardDecidesNothing() throws Throwable {
+		open(load("examples/bn/net/car_buyer.net"));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			beliefs().choose(window.getSingleEntityNetwork().getNode("D3"));
+			press(canvas, KeyEvent.VK_DOWN, 0);
+			canvas.spaceTapped();
+		});
+		click("D3", 0);
+		assertFalse(((TreeVariable) window.getSingleEntityNetwork().getNode("D3")).hasEvidence());
+	}
+
+	/** The words are longer in Portuguese, and no card cuts its node's name to make room for them (#2993). */
+	@Test
+	public void inPortugueseNoDecisionNetworkCutsAName() throws Throwable {
+		Field words = PNCompilationPane.class.getDeclaredField("resource");
+		words.setAccessible(true);
+		Object before = words.get(null);
+		words.set(null, ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), new Locale("pt", "BR")));
+		try {
+			for (String file : new String[] {"oil-wildcatter", "car_buyer"}) {
+				closeProgram();
+				ProbabilisticNetwork network = load("examples/bn/net/" + file + ".net");
+				open("new", new FlatLightLaf(), network); // the look and fonts that people have
+				seeBeliefs();
+				EdtTestSupport.runOnEdt(() -> network.getNodes().stream().filter(node -> !(node instanceof UtilityNode))
+						.forEach(node -> assertFalse(node.getName(), beliefs().getCanvas().isNameCut(node))));
+			}
+		} finally {
+			words.set(null, before);
+		}
+	}
+
+	/** No card can say yet that a number depends on an open decision, so such a network keeps today's view (#2993). */
+	@Test
+	public void aNumberAfterADecisionKeepsTodaysView() throws Throwable {
+		ProbabilisticNetwork network = load("release-examples/bn/net/machine.net");
+		DecisionNode decision = new DecisionNode();
+		decision.setName("Service");
+		decision.appendState("yes");
+		decision.appendState("no");
+		network.addNode(decision);
+		network.addEdge(new Edge(decision, network.getNode("Load")));
+		open(network);
+		EdtTestSupport.runOnEdt(() -> named(window, "seeBeliefs").doClick(0));
+		await(() -> window.isCompiled() && !window.isCompiling());
+		EdtTestSupport.runOnEdt(() -> assertFalse(beliefs().fits()));
+	}
+
+	/** What the second look found: nothing claimed about a change that isn't known, no error on a utility, no "?" in the list (#2993). */
+	@Test
+	public void afterAnOpenDecisionNothingIsClaimedThatIsNotKnown() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) network.getNode("Oil"), Observation.is(2)));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(network.getNode("Seismic"));
+			assertFalse("it did change", find(beliefs().getDetails(), "whatChanged").isShowing());
+			assertEquals("", beliefs().getList().getNodeList().numberOf(network.getNode("Test"), 0));
+			beliefs().choose(network.getNode("Cost"));
+			beliefs().takeBackSelected();
+		});
+	}
+
+	/** What was taken back and waits for the update still counts for the decisions, as it does for every card (#2993). */
+	@Test
+	public void thePlanIsThatOfTheLastUpdate() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		for (String node : new String[] {"Oil", "Test"}) {
+			TreeVariable observed = (TreeVariable) network.getNode(node);
+			observeAndUpdate(observed, Observation.is(node.equals("Oil") ? 2 : 1));
+			EdtTestSupport.runOnEdt(() -> {
+				String test = beliefs().getMostLikelyText(network.getNode("Test")), drill = beliefs().getMostLikelyText(network.getNode("Drill"));
+				beliefs().observe(observed, null);
+				assertTrue(beliefs().getUpdates().isOutOfDate());
+				assertEquals(node, test, beliefs().getMostLikelyText(network.getNode("Test")));
+				assertEquals(node, drill, beliefs().getMostLikelyText(network.getNode("Drill")));
+				beliefs().getUpdates().update();
+			});
+			await(() -> !beliefs().getUpdates().isOutOfDate());
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("yes  22.5", beliefs().getMostLikelyText(network.getNode("Test")));
+			beliefs().getUpdates().setAtOnce(true);
+		});
+	}
+
+	private void observeAndUpdate(TreeVariable node, Observation observation) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().observe(node, observation);
+			beliefs().getUpdates().update();
+		});
+		await(() -> !beliefs().getUpdates().isOutOfDate());
+	}
+
+	/** Cards don't jump: places and widths are the same, whatever is decided or observed (#2993). */
+	@Test
+	public void decisionsAndEvidenceNeverMoveACard() throws Throwable {
+		ProbabilisticNetwork oil = load("examples/bn/net/oil-wildcatter.net");
+		open(oil);
+		seeBeliefs();
+		keepsItsPlaces(oil, "Seismic", 1);
+		keepsItsPlaces(oil, "Test", 0);
+		ProbabilisticNetwork car = load("examples/bn/net/car_buyer.net");
+		open(car);
+		seeBeliefs();
+		keepsItsPlaces(car, "D1", 1);
+		keepsItsPlaces(car, "D2", 0);
+	}
+
+	private void keepsItsPlaces(ProbabilisticNetwork network, String name, int state) throws Throwable {
+		List<Rectangle> before = new ArrayList<Rectangle>();
+		EdtTestSupport.runOnEdt(() -> {
+			network.getNodes().forEach(node -> before.add(beliefs().getCanvas().boxOf(node)));
+			beliefs().observe((TreeVariable) network.getNode(name), Observation.is(state));
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			for (int i = 0; i < before.size(); i++) {
+				Rectangle box = beliefs().getCanvas().boxOf(network.getNodes().get(i));
+				String node = network.getNodes().get(i).getName() + " after " + name;
+				assertEquals(node, before.get(i).getLocation(), box.getLocation());
+				assertEquals(node, before.get(i).width, box.width);
+			}
 		});
 	}
 
@@ -2804,7 +2952,7 @@ public class NetworkBeliefsTest {
 	private void drag(String node, int row, int right, int down) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
 			BeliefCanvas canvas = beliefs().getCanvas();
-			Rectangle box = canvas.boxOf(node(node));
+			Rectangle box = canvas.boxOf(window.getSingleEntityNetwork().getNode(node));
 			Point2D place = canvas.toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT));
 			drag(new Point((int) place.getX(), (int) place.getY()), right, down);
 		});
