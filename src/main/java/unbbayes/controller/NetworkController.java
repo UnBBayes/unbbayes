@@ -34,7 +34,9 @@ import javax.swing.SwingUtilities;
 import unbbayes.evaluation.controller.EvaluationController;
 import unbbayes.gui.FileIcon;
 import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.SaveFileChooser;
 import unbbayes.gui.SimpleFileFilter;
+import unbbayes.gui.resources.GuiResources;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
@@ -509,8 +511,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	/** Asks for a file, and says so when the picture is saved. @param save saves the picture, and says whether it did */
 	private void saveImage(java.util.function.Predicate<File> save) {
 		String images[] = { "PNG", "JPG", "GIF", "BMP" };
-		JFileChooser chooser = new JFileChooser(FileHistoryController
-				.getInstance().getCurrentDirectory());
+		JFileChooser chooser = new SaveFileChooser(FileHistoryController.getInstance().getCurrentDirectory(),
+				unbbayes.util.ResourceController.newInstance().getBundle(GuiResources.class.getName()),
+				chosen -> { // asks before a picture replaces a file (#4581)
+					File file = pictureFile(chosen);
+					return file.isFile() && hasEnding(file, images) ? Collections.singletonList(file) : Collections.emptyList();
+				});
 		chooser.setMultiSelectionEnabled(false);
 
 		chooser.setFileView(new FileIcon(screen));
@@ -531,6 +537,17 @@ public class NetworkController implements KeyListener, INetworkMediator {
 						resource.getString("saveSucess"));
 			}
 		}
+	}
+
+	/** @return the file that a picture is written to: a name without an ending gets .png */
+	private static File pictureFile(File chosen) {
+		return chosen.getName().contains(".") ? chosen : new File(chosen.getAbsolutePath() + ".png");
+	}
+
+	/** @return whether a picture is written to this file: only its last letters count, as in saveComponentAsImage */
+	private static boolean hasEnding(File file, String[] endings) {
+		String name = file.getName().toUpperCase(Locale.ROOT);
+		return Arrays.stream(endings).anyMatch(ending -> name.endsWith(ending));
 	}
 
 	protected boolean saveComponentAsImage(Component comp, int width, int height,
@@ -617,13 +634,9 @@ public class NetworkController implements KeyListener, INetworkMediator {
 
 		boolean wrongName = false;
 
-		String fileName = file.getName();
-		
 		//Save as .png as default
-		if(!fileName.contains(".")){
-			file = new File(file.getAbsolutePath() + ".png");
-			fileName = file.getName();
-		}
+		file = pictureFile(file);
+		String fileName = file.getName();
 		
 		if (fileName.length() > 4) {
 			String fileExt = fileName.substring(fileName.length() - 3);
