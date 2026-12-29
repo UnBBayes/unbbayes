@@ -2,7 +2,7 @@ UNBBAYES PLUGIN - LEARNING VERSION 1.18.1
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.18.0, released in learning-v1.18.0.
-Built on core 4.54.2. Needs core 4.50.0 or a later 4.x. Known limit: on core 4.50.0, `learn_network` takes no time limit (`time_limit_seconds`); that needs core 4.51.0 or later (#2650).
+Built on core 4.50.0. Needs core 4.50.0 or a later 4.x. Known limit: on core 4.50.0, `learn_network` takes no time limit (`time_limit_seconds`); that needs core 4.51.0 or later (#2650).
 
 BUG LIST
 Number	Request ID	Summary
