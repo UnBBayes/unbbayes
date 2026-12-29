@@ -312,6 +312,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * @param fromNodes whether only the evidence in the nodes counts. Otherwise what was observed before stays, if they have none
 	 */
 	void open(boolean fromNodes) {
+		window.getGraphPane().closeFilter(); // that of Model (#4580)
 		SENController evidence = window.getController().getSENController();
 		Map<TreeVariable, Observation> there = readEvidence();
 		String status = window.getStatus().getText();
