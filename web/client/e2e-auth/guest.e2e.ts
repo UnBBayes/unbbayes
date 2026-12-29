@@ -93,6 +93,11 @@ test('a guest signs in from the editor and keeps the network', async ({ page }) 
   await expect(dialog.locator('h2 + p')).toHaveText('Signed in as Ana Souza.');
   await expect(page.locator('.ub-toasts')).toHaveText('');
   await shot(page, '27-keep');
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expect(dialog.locator('h2 + p')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: 'Keep 1 network' })).toBeInViewport({ ratio: 1 });
+  await shot(page, '27b-keep-1024');
+  await page.setViewportSize({ width: 1280, height: 800 });
   await dialog.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByText('This network is from before you signed in.')).toBeVisible();
   await shot(page, '28-keep-strip');

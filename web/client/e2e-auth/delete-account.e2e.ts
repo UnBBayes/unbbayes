@@ -103,6 +103,12 @@ test('a person deletes the account: its networks close, its unsent edits go, and
   await expect(guests).toHaveCount(0);
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
   await shot(page, '62-deleted');
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expect(deleted).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+  await shot(page, '62b-deleted-1024');
+  await page.setViewportSize(size);
 
   await expect(mine.getByRole('alert').filter({ hasText: 'This network was deleted.' })).toBeVisible();
   await expect(mine.getByRole('button', { name: 'Restore' })).toHaveCount(0);
