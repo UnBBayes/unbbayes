@@ -133,6 +133,26 @@ export async function removeMember(id: string, member: string, fetcher: typeof f
   await gone('unknown_member', call(fetcher, 'DELETE', of(id, `members/${encodeURIComponent(member)}`)));
 }
 
+/** Class mode (#3888): with `onlyOwner`, nobody but the owner may edit the network, whatever a link or a role says. */
+export async function switchEditing(id: string, onlyOwner: boolean, fetcher: typeof fetch): Promise<void> {
+  await call(fetcher, 'PUT', of(id, 'editing'), { onlyOwner });
+}
+
+/** Whether a link still opens the network. */
+export const works = (link: ShareLink, now = Date.now()) => !link.expiresAt || Date.parse(link.expiresAt) > now;
+
+/** Whether somebody besides the owner may edit, by a link or a role. */
+export const someoneEdits = (links: ShareLink[], members: Member[]) => [...links.filter((l) => works(l)), ...members].some((who) => who.role === 'editor');
+
+/** Whether somebody besides the owner may edit once editing is on; yes if the server doesn't say, as then nothing is claimed about it. */
+export async function someoneCanEdit(id: string, fetcher: typeof fetch): Promise<boolean> {
+  try {
+    return someoneEdits(...(await Promise.all([listLinks(id, fetcher), listMembers(id, fetcher)])));
+  } catch {
+    return true;
+  }
+}
+
 /** The address of a share link. The token is after the #, which a browser sends to no server. */
 export function linkAddress(id: string, token: string, origin: string = location.origin): string {
   return `${origin}/n/${encodeURIComponent(id)}#s=${token}`;

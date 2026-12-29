@@ -326,6 +326,10 @@ public class GuiResources extends ListResourceBundle {
         {"exampleCoreGroup","Bayesian networks and decisions"},
         {"exampleCopyNote","Opens as a copy. Save asks where to keep it."},
         {"exampleWindowTitle","{0} (example)"},
+        {"copyWindowTitle","{0} (copy)"},
+        {"copyWindowTitleNumber","{0} (copy {1})"},
+        {"openCopy","Open a copy"},
+        {"openCopyNotPossible","This network has parts that can''t be copied: {0}"},
         {"exampleNoneTitle","No examples are installed"},
         {"exampleNoneText","This copy of UnBBayes came without its examples folder. The gallery has models you can download."},
         {"replaceFileTitle","Replace file?"},
@@ -1121,6 +1125,7 @@ public class GuiResources extends ListResourceBundle {
 		/* Plugin Support */
 		{"pluginMenu" , "Plugins"},
 		{"newPlugin" , "New "},
+		{"managePlugins", "Manage plug-ins\u2026"},
 		{"reloadPlugin" , "Reload Plugins"},
 		{"reloadPluginToolTip" , "Refresh loaded plugins, located at \"plugins\" folder."},
 		{"noModuleDesktop" , "This module/plugin has no associated java desktop environment."},

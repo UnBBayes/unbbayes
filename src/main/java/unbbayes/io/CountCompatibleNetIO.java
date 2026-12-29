@@ -199,5 +199,9 @@ public class CountCompatibleNetIO extends NetIO {
 	public void setForceCountTables(boolean isForceCountTables) {
 		this.isForceCountTables = isForceCountTables;
 	}
-	
+
+	/** Gives a copy of a network the counts of its nodes, by name (#2991), after a format that doesn't keep them. */
+	public static void copyCounts(SingleEntityNetwork original, SingleEntityNetwork copy) {
+		CountTables.copy(original, copy);
+	}
 }

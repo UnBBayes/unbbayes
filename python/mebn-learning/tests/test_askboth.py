@@ -164,6 +164,27 @@ def test_each_model_without_an_answer_says_why(tmp_path, failed):
     }
 
 
+def test_an_answer_that_can_be_wrong_says_so(tmp_path):
+    """#4178: MEBN answered without some links that nobody knows. The answer file, the line and the report say so."""
+    left = "MEBN left 2 entities out (F1, F2), because nobody knows Goal for them. The answer can be wrong."
+    result = {"answers": [{"states": ["high", "low"], "marginals": [0.1, 0.9]}], "warnings": ["another one"]}
+    assert "left_out" not in compare._answer(result)
+    row = {
+        "original": compare._answer({**result, "leftOut": left}),
+        "learned": {"states": ["House__Price_s0"], "marginals": [1.0]},
+        "tv": 0.1,
+    }
+    side = askboth._side_by_side(_run(tmp_path), "Price", row)
+    assert side["left_out"] == {"original": left}
+    found = {
+        "question": {"node": "Price", "arguments": ["h1"]},
+        "links_known": side,
+        "values": [],
+        "values_known": None,
+    }
+    assert askboth.line(found) == f"Price of h1: 10.0% apart (the original model: {left}) with only the links known"
+
+
 def test_states_that_dont_match_are_no_answer(tmp_path):
     row = {
         "original": {"states": ["x"], "marginals": [1.0]},

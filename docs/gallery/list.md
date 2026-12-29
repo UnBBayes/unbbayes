@@ -4,7 +4,7 @@ This page lists the first twenty models for the UnBBayes gallery. For each model
 
 - where the model comes from and how to cite it;
 - what we know about its licence, and the evidence;
-- whether we **ship** a copy or only **link** to the source. **Five bnlearn networks are shipped** (Sachs, CHILD, Insurance, Hailfinder and Win95pts), in [`examples/gallery/bnlearn/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnlearn): bnlearn's author permitted their redistribution. Every other entry links to its source.
+- whether we **ship** a copy or only **link** to the source. **Five bnlearn networks are shipped** (Sachs, CHILD, Insurance, Hailfinder and Win95pts), in [`examples/gallery/bnlearn/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnlearn): bnlearn's author permitted their redistribution. Every other entry of the twenty links to its source. [16 more models](#models-from-the-bnma-repository) come from the BNMA repository.
 
 **The rule:** a model without a clear licence to redistribute is linked, not shipped.
 
@@ -36,7 +36,7 @@ Every DOI on this page resolves at doi.org, and Crossref shows the title we cite
 
 **Textbooks** (Darwiche; Korb & Nicholson)
 
-- Their examples are **cited and linked only**. We don't ship copies of textbook models.
+- Their examples are **cited and linked only**. One of them, Korb & Nicholson's Cancer, is also in the BNMA repository, on a page that names both authors, under CC BY, and [that file is copied](#models-from-the-bnma-repository).
 
 ## Can UnBBayes open them today?
 
@@ -61,7 +61,7 @@ The gallery's tests compare UnBBayes with reference marginals computed with pgmp
 | 3 | `sachs` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/sachs.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/sachs.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
 | 4 | `child` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/child.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/child.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
 | 5 | `darwiche-exam-grade` | no | Textbook example: cited and linked only (the book's copyright). |
-| 6 | `kn-cancer` | no | Textbook example: cited and linked only (the book's copyright). |
+| 6 | `kn-cancer` | no | The book stays linked only. The network is copied from the [BNMA page](https://bnma.co/bn/99), which names both authors, under the licence given there: see [Models from the BNMA repository](#models-from-the-bnma-repository). |
 | 7 | `kn-earthquake` | no | Textbook example: cited and linked only (the book's copyright). |
 | 8 | `bnrep-earthquake` | no | Linked to bnRep. The package is MIT, but the network's licence isn't stated; its numbers come from the paper. |
 | 9 | `bnrep-accidents` | no | Linked to bnRep. The package is MIT, but the network's licence isn't stated; its numbers come from the paper. |
@@ -177,7 +177,18 @@ bnlearn converted most of its networks from the HUJI repository. `tools/gallery/
 - **Insurance:** the same, except one row of `OtherCarCost`, which differs by at most 3.4e-5: HUJI's row sums to 1.000035, and bnlearn's copy is renormalised to 1.
 - **Win95pts:** the same structure, but **269 of its 574 table rows differ**, in 22 variables. 238 rows are uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack the original's leak factor (for example 0.1 where HUJI has 0.099). The gallery ships bnlearn's copy, the one structure-learning papers and the Learning benchmark use. HUJI's original can't be shipped instead: neither the [repository's index](https://www.cs.huji.ac.il/w~galel/Repository/), nor the [Win95pts page](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), nor the file itself states a licence, and Prof. Scutari's permission covers bnlearn's files only (checked 2026-12-15, #1976). The difference is noted in every Win95pts table's provenance and in its `gallery.yaml` entry.
 
+## Models from the BNMA repository
+
+The [repository of the Bayesian Network Modelling Association](https://bnma.co/bnrepo/) has models that their authors share, each with a licence that the site shows. Besides the twenty models above, the gallery has (#4141):
+
+- **16 converted copies,** in [`examples/gallery/bnma/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnma). Their licence is CC BY, version 3.0 according to the upload form of the site, read on 28 December 2026. The [folder's page](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md) names each model's authors and what we changed.
+- **5 links,** without a copy.
+
+Their answers were checked against a calculation from the original files without UnBBayes. **If you are an author, or hold the rights,** and want your name or your model taken out, open an [issue](https://github.com/UnBBayes/unbbayes/issues), and we take it off this page and stop its download at once. UnBBayes versions that are already out show its name in their list until the next version.
+
 ## Totals
+
+Of the twenty models above; the 16 copies and 5 links from the BNMA repository come on top.
 
 - **Shipped:** 5. Sachs, CHILD, Insurance, Hailfinder and Win95pts, in `examples/gallery/bnlearn/` (#1894).
 - **Link → import (locally):** 6. Asia, ALARM, HEPAR II, Mildew, ANDES and Water. `tools/gallery/catalogue.py` lists these and the five shipped ones, and the importer converts all eleven.

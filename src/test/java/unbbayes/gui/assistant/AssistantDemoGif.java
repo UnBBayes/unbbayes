@@ -102,14 +102,22 @@ public class AssistantDemoGif {
 				"add_edge", "{'from': 'Sprinkler', 'to': 'WetGrass'}");
 		model.calls("Step 3: the tables. The numbers are your call, so here is a suggestion.",
 				"suggest_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
-				"suggest_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
-				"suggest_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
+				"suggest_cpt", "{'node': 'Sprinkler', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.01, 0.99]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.4, 0.6]}]}",
+				"suggest_cpt", "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes', 'Sprinkler': 'on'}, 'probabilities': [0.99, 0.01]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'on'}, 'probabilities': [0.8, 0.2]}, "
+						+ "{'given': {'Rain': 'yes', 'Sprinkler': 'off'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'off'}, 'probabilities': [0.0, 1.0]}]}");
 		model.text("Rain is uncommon, people rarely water when it rains, and the grass is almost always wet when "
 				+ "either is on. Shall I use these numbers, or would you give me your own?");
 		model.calls("Agreed: I'll write them into the tables.",
 				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
-				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
-				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
+				"set_cpt", "{'node': 'Sprinkler', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.01, 0.99]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.4, 0.6]}]}",
+				"set_cpt", "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes', 'Sprinkler': 'on'}, 'probabilities': [0.99, 0.01]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'on'}, 'probabilities': [0.8, 0.2]}, "
+						+ "{'given': {'Rain': 'yes', 'Sprinkler': 'off'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'off'}, 'probabilities': [0.0, 1.0]}]}");
 		model.text("Done: **Rain** affects **Sprinkler** and both wet the grass. Change any number in the table "
 				+ "editor. Want to ask the network something?");
 		Object[] opened = open(theme, model, null);

@@ -325,6 +325,10 @@ public class GuiResources_pt extends ListResourceBundle {
         {"exampleCoreGroup","Redes bayesianas e decisões"},
         {"exampleCopyNote","Abre como cópia. Ao salvar, você escolhe onde guardar."},
         {"exampleWindowTitle","{0} (exemplo)"},
+        {"copyWindowTitle","{0} (cópia)"},
+        {"copyWindowTitleNumber","{0} (cópia {1})"},
+        {"openCopy","Abrir uma cópia"},
+        {"openCopyNotPossible","Esta rede tem partes que não podem ser copiadas: {0}"},
         {"exampleNoneTitle","Nenhum exemplo instalado"},
         {"exampleNoneText","Esta cópia do UnBBayes veio sem a pasta de exemplos. A galeria tem modelos para baixar."},
         {"replaceFileTitle","Substituir arquivo?"},
@@ -1120,6 +1124,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		/* Suporte a plugins */
 		{"pluginMenu" , "Plugins"},
 		{"newPlugin" , "Novo "},
+		{"managePlugins", "Gerenciar plug-ins\u2026"},
 		{"reloadPlugin" , "Recarregar Plugins"},
 		{"reloadPluginToolTip" , "Atualiza os plugins do sistema, situados na pasta \"plugins\"."},
 		{"noModuleDesktop" , "Este móodulo/plugin não possui um desktop java associado."},

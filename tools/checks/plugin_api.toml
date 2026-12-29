@@ -1,0 +1,72 @@
+# What tools/checks/plugin_api.py compares, and the breaks we accepted (issue #1048; rules: docs/design/versioning.md, section 6).
+# A change to this file is reviewed by the Uber TL (gate:tl).
+
+# The release that the plug-in API is compared with, and the checksum of its unbbayes-<release>.zip (in its SHA256SUMS.txt).
+# Raise both after each release of the core, and empty `accepted` when a new major release becomes the baseline.
+baseline = "4.54.0"
+sha256 = "c65450e7b0053cf7f4a7699a784bc8f3016778dddb226b5180871b000cb5967d"
+
+# The release that brings the accepted breaks. In the baseline's own major no break can be accepted.
+next = "5.0.0"
+
+# Breaks we accepted. `break` and `why` are what the check prints, word for word: if the change becomes another one, such as a method
+# that is gone and no longer only returns another type, it has to be accepted again. The migration guide has a row for each.
+# Example:
+#   { break = "unbbayes.prs.Node.oldName(java.lang.String)", why = "the method is gone", issue = 1049, instead = "newName(String)" },
+accepted = [
+]
+
+# The core's packages that plug-ins use. The check fails when a plug-in in modules/ or plugins/ uses one that isn't here.
+packages = [
+  "unbbayes.actions",
+  "unbbayes.controller",
+  "unbbayes.controller.exception",
+  "unbbayes.controller.resources",
+  "unbbayes.draw",
+  "unbbayes.draw.extension",
+  "unbbayes.draw.extension.impl",
+  "unbbayes.gui",
+  "unbbayes.gui.option",
+  "unbbayes.gui.resources",
+  "unbbayes.gui.table",
+  "unbbayes.gui.table.extension",
+  "unbbayes.gui.util",
+  "unbbayes.io",
+  "unbbayes.io.exception",
+  "unbbayes.io.extension.jpf",
+  "unbbayes.io.log",
+  "unbbayes.io.resources",
+  "unbbayes.io.xmlbif.version4",
+  "unbbayes.io.xmlbif.version5",
+  "unbbayes.io.xmlbif.version6",
+  "unbbayes.prs",
+  "unbbayes.prs.bn",
+  "unbbayes.prs.bn.cpt",
+  "unbbayes.prs.bn.cpt.impl",
+  "unbbayes.prs.bn.inference.extension.edge",
+  "unbbayes.prs.bn.numeric",
+  "unbbayes.prs.builder",
+  "unbbayes.prs.builder.extension",
+  "unbbayes.prs.builder.extension.impl",
+  "unbbayes.prs.builder.impl",
+  "unbbayes.prs.exception",
+  "unbbayes.prs.extension",
+  "unbbayes.prs.hybridbn",
+  "unbbayes.prs.id",
+  "unbbayes.simulation.likelihoodweighting",
+  "unbbayes.simulation.likelihoodweighting.sampling",
+  "unbbayes.simulation.montecarlo.sampling",
+  "unbbayes.util",
+  "unbbayes.util.clipboard",
+  "unbbayes.util.distributions.samples",
+  "unbbayes.util.dseparation",
+  "unbbayes.util.dseparation.impl",
+  "unbbayes.util.extension",
+  "unbbayes.util.extension.bn.inference",
+  "unbbayes.util.extension.builder",
+  "unbbayes.util.extension.dto",
+  "unbbayes.util.extension.dto.impl",
+  "unbbayes.util.extension.manager",
+  "unbbayes.util.longtask",
+  "unbbayes.util.resources",
+]

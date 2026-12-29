@@ -17,6 +17,8 @@ export interface EvidenceHandler {
   onSoft?: (node: string) => void;
   /** Set for somebody who may only view the network: a click on a state says so, beside it (#1349). */
   explain?: Explain;
+  /** That reason in words. */
+  why?: string;
   /** False while the editor cannot send edits (disconnected). */
   enabled: boolean;
   messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption' | 'notChosenOption' | 'impossibleOption' | 'impossibleOptionOf' | 'missingUtilities' | 'missingUtilityOf' | 'noBestOption'>;

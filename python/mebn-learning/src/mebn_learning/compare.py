@@ -535,6 +535,8 @@ def _answer(result: dict) -> dict:
         # the check's own numbers (#3015); the engine's floats can be a few millionths off
         "marginals": a.get("doubleMarginals") or a["marginals"],
         "largest_clique_cells": result.get("ssbn", {}).get("largestCliqueCells"),
+        # MEBN couldn't count some links that nobody knows, so the answer can be wrong (#4178)
+        **({"left_out": result["leftOut"]} if "leftOut" in result else {}),
     }
 
 
@@ -727,6 +729,8 @@ def render(rep: dict) -> str:
             )
             if "state_mismatch" in r:
                 note = "states do not match"
+            left = [f"{side}: {r[side]['left_out']}" for side in ("original", "learned") if "left_out" in r[side]]
+            note = "; ".join([note, *left] if note else left)
             lines.append(
                 f"| {qid} | {q['node']}({', '.join(q['arguments'])}) | {_fmt(r.get('max_abs_difference'))} | {_fmt(r.get('tv'))} | {note} |"
             )

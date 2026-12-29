@@ -319,6 +319,10 @@ def test_query_differences_are_taken_state_by_state(base, tmp_path):
     row = rep["queries"]["q001"]
     assert row["max_abs_difference"] == pytest.approx(0.1)
     assert row["tv"] == pytest.approx(0.1)
+    assert "| q001 | A0(T0x0) | 0.1000 | 0.1000 |  |" in compare.render(rep)
+    # #4178: the numbers stay, and the note says that they can be wrong
+    row["original"]["left_out"] = "MEBN left F1 out."
+    assert "| q001 | A0(T0x0) | 0.1000 | 0.1000 | original: MEBN left F1 out. |" in compare.render(rep)
 
 
 def test_a_state_the_sample_never_drew_is_answered_zero_by_the_learned_model(base, tmp_path):

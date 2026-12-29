@@ -437,8 +437,8 @@ final class ExplanationMethods {
 				int child = Math.max(from, to); // UnBBayes may have turned the arc around
 				int parent = Math.min(from, to);
 				int position = IntStream.range(0, now.parents[child].length).filter(p -> now.parents[child][p] == parent).findFirst().orElseThrow();
-				// both can be infinite; NaN: there is no other state
-				ret[child][position] = Double.isNaN(right) ? LEFT_OUT : shown == right ? 0 : shown - right;
+				// both can be infinite; NaN: there is no other state, so no strength is right or wrong
+				ret[child][position] = Double.isNaN(right) ? NOT_JUDGED : shown == right ? 0 : shown - right;
 			}
 			return new Shown(ret, null, 0);
 		}

@@ -1,7 +1,7 @@
 # Homework: a copy for each student, and one list for the teacher
 
 **Status:** In review — **Issue:** [#3892](https://github.com/UnBBayes/unbbayes/issues/3892) — **After:** [#3888](https://github.com/UnBBayes/unbbayes/issues/3888) (class mode) and
-[#1339](https://github.com/UnBBayes/unbbayes/issues/1339) (the gallery) — **Updated:** 2026-12-28 — **Owner:** Org · Product designer
+[#1339](https://github.com/UnBBayes/unbbayes/issues/1339) (the gallery) — **Updated:** 2026-12-29 — **Owner:** Org · Product designer
 
 **Context.** A teacher can share one network with a class, and with class mode only the teacher changes it. A copy link gives each student a network of their own, but the teacher never sees it again.
 To see the work, the teacher needs a file or a link from every student.
@@ -11,7 +11,7 @@ To see the work, the teacher needs a file or a link from every student.
 **In short**
 
 - **The teacher needs an account, the students don't.** A student types a first name or a nickname.
-- **Homework is for people of 16 and older,** like accounts. The teacher reads it before giving, and the student before starting.
+- **Homework is for people of 17 and older,** like accounts. The teacher reads it before giving, and the student before starting.
 - **Before starting, the student reads what the teacher will see.** A chip beside the name of the network says it all the time.
 - **The teacher looks, and never changes, copies or exports a copy.** It belongs to the student, and when it is deleted, the teacher has none.
 - **_I'm done_ is a message, not a lock.** The student can go on, and the teacher sees that.
@@ -43,7 +43,7 @@ flowchart LR
 ![The dialog over the network: title, end, what to do, the name of the teacher, and Make the link](../assets/design/web-homework/dark/01-give.png#only-dark)
 
 - **What is given is the network as it is now,** without its evidence, like every copy. It is kept with the homework. Later changes to the network, or deleting it, change nothing for the students. So everybody starts from the same network, also somebody who starts a week later.
-- **The students' age** stands in the first paragraph: *Your students must be at least 16.* A teacher with younger students can't use homework, but can still share a network with a link.
+- **The students' age** stands in the first paragraph: *Your students must be at least 17.* A teacher with younger students can't use homework.
 - **Title** starts as the network's name, up to 80 characters. **What to do** may stay empty, up to 1,000 characters, shown as plain text: an address in it isn't a link. A copy has no field for a written answer. A teacher who wants one says where it goes, for example into the description of a node.
 - **The teacher's name** starts as the display name. It is what students read, also those without an account, so the teacher sees and can change it here. This is the one place where a name of an owner is shown to people without an account.
 - **Due** is the last day. The line below it says what happens then: nobody can start any more, and the teacher sees the copies for 30 more days. It starts at two weeks from today and can be at most 50 days after the day the homework was given, also when it is changed later. Later days can't be picked. A browser keeps its access for 90 days after its last use, and 50 days, 30 days for the list and 7 days for *Restore* are 87. So nobody who comes back after the end finds the copy gone. The homework ends at the end of that day in the teacher's time zone.
@@ -60,14 +60,15 @@ flowchart LR
 ![The page of the link: from whom and until when, the task, what the teacher sees, the field for the name, and Start](../assets/design/web-homework/light/02-start.png#only-light)
 ![The page of the link: from whom and until when, the task, what the teacher sees, the field for the name, and Start](../assets/design/web-homework/dark/02-start.png#only-dark)
 
-- **_Before you start_ is a box between the task and the name field.** It has three lines, each with a picture and its main words in bold: what the teacher sees, what classmates see, and where the copy is. The date is bold under the title. In a first look at the earlier picture (by AI agents who knew nothing about it), *Start* came first, and what stood in grey below it was missed. Nothing stands below *Start* any more.
+- **_Before you start_ is a box between the task and the name field.** It has four lines, each with a picture and its main words in bold: the age, what the teacher sees, what classmates see, and where the copy is. The age comes first, because it is the one line that can stop somebody. The date is bold under the title. In a first look at the earlier picture (by AI agents who knew nothing about it), *Start* came first, and what stood in grey below it was missed. Nothing stands below *Start* any more.
 - **Whoever still doesn't read it** finds both again in the copy: the strip says that the teacher can see the work at any time, and after *I'm done* the strip offers *Take this copy off this browser…* to somebody without an account.
 - **The name** has 1 to 40 characters and is needed. The page asks for a first name or a nickname, never for a full name or an e-mail address. Two students may type the same name; the list then adds the time each one started.
 - **Without an account** the copy is in this browser only. The page says so before the start, also that the next person at a shared computer can open it.
 - **With an account** the copy is under *My networks* on every computer. The teacher still sees only the typed name. Somebody who started without an account and signs in later keeps the copy by the step that exists today (*Keep*), and it stays in the teacher's list.
   The window *Keep* says today that networks nobody keeps are deleted 7 days after their last edit. For a homework copy its row says *This copy is homework. If you don't keep it, it is deleted on 28 Feb 2027.*
   At a shared computer that window could take somebody else's copy. So for homework copies it shows the typed name beside the network's name, and only the copy that is open has its tick set.
-- **Homework is for people of 16 and older,** the same age as accounts (D7, section 14). The page says so in normal text above the name field, and the teacher's dialog says it before the link is made. There is no box to tick, and nobody is asked for a date of birth: the server couldn't check either.
+- **Homework is for people of 17 and older,** the same age as accounts (D7, section 14). The page says so in the first line of *Before you start*. For students of 17 it adds *If you are under 18, show this page to a parent or guardian first*, because in Brazil they can't agree to everything alone ([the look-up of the rules](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8168857559)). And the teacher's dialog says it before the link is made. There is no box to tick, and nobody is asked for a date of birth: the server couldn't check either.
+- **The site's footer is on this page too,** with *Privacy* and *Terms of use* ([sign-in design, section 11b](web-sign-in-ux.md)). A parent who is shown the page finds both there, and there is no guest banner here that could carry them.
 - **Opening the link makes nothing.** The copy is made by *Start*.
 
 **When the link is opened again**
@@ -255,7 +256,7 @@ So part 0 measures networks, editors and storage with small copies, on a local s
 
 ## 12. Privacy
 
-Students can be 16 or 17 years old, so the design collects as little as it can: a nickname, times and the copy. No e-mail address, no account, no marks, no log of what a student did when.
+Students can be 17 years old, so the design collects as little as it can: a nickname, times and the copy. No e-mail address, no account, no marks, no log of what a student did when.
 
 The privacy notice has to say, in words that Rommel approves:
 
@@ -265,9 +266,9 @@ The privacy notice has to say, in words that Rommel approves:
 4. The teacher or the school decides whether their students may use it, and tells them or their parents what their rules ask for.
 5. Everybody who has the link can read the teacher's name and the task, without an account.
 6. What is deleted can still be restored for 7 days, so *deleted* means gone for good a week later.
-7. Homework is for people of 16 and older, like accounts. The notice says today that younger people can use the editor as guests; that stays true, but not for homework, and the sentence has to say so.
+7. Homework is for people of 17 and older, like accounts. The notice's sentence about younger guests goes with Web 1.3.0, before homework comes. When homework is turned on, [our assessment about young people](../developer/web-young-people.md) is read again.
 
-**The terms of use need two changes.** They say that everybody who can open a network can also copy and export it: that isn't so for a homework copy, neither for the teacher nor for the class. And they have to name the age for homework, for the teacher who gives it and for the student.
+**The terms of use need two changes.** They say that everybody who can open a network can also copy and export it: that isn't so for a homework copy, neither for the teacher nor for the class. And they have to name the age for homework, for the teacher who gives it and for the student: the sentences for accounts are in [the sign-in design](web-sign-in-ux.md#11c-the-minimum-age-3892), and homework adds itself to them.
 
 **Homework is off until the operator turns it on:** `unbbayes.web.homework.enabled`, by default `false`, because part 1 is built before these words are approved. The public copy turns it on only together with the words that Rommel approved.
 
@@ -296,9 +297,9 @@ Also not in the first version: comments on a copy, marks, a class list, giving t
 - **D5. 30 days after the end.** Long enough to talk about the work in class, short enough for the names of students. The alternatives are 7 days, or until the teacher deletes it.
 - **D6. The homework keeps its own start network.** The alternative, a copy of the network as it is at each start, gives students different tasks without telling anybody.
 
-- **D7. Homework is for people of 16 and older,** the same age as accounts, although it needs none. It is made for students at a university. The price: a teacher with younger students can't use it. Opening it for them is a new decision, with the rules for children's data looked up first.
+- **D7. Homework is for people of 17 and older,** the same age as accounts, although it needs none. It is made for students at a university. Not 16, because a law in Brazil asks for a parent's account up to that age, if it counts for us. Not 18, because first-year students can be 17. The price: a teacher with younger students can't use it. Opening it for them is a new decision, with the rules for children's data looked up first.
 
-[Rommel decided](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8166978299) D1, D4, D5, D7, the points of section 12 and the changes in the terms on 2026-12-28. The exact words of the notice and the terms, in English and Portuguese, still go to Rommel.
+[Rommel decided](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8166978299) D1, D4, D5, D7, the points of section 12 and the changes in the terms on 2026-12-28. For D7 he first said 16, and [then 17](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169071346). The exact words of the notice and the terms, in English and Portuguese, still go to Rommel.
 
 ## 15. Accessibility
 
@@ -328,7 +329,7 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Should everybody work in a copy of their own? | Cada pessoa deve trabalhar na própria cópia? |
 | Give "{network}" as homework | Dar "{rede}" como tarefa |
 | Everybody who starts from the link gets a copy of their own. You see all copies on your start page, under Homework. If you change your network later, theirs stay as they are. | Quem começar pelo link recebe uma cópia própria. Você vê todas as cópias na sua página inicial, em Tarefas. Se você mudar sua rede depois, as deles ficam como estão. |
-| Your students must be at least 16. | Seus alunos precisam ter pelo menos 16 anos. |
+| Your students must be at least 17. | Seus alunos precisam ter pelo menos 17 anos. |
 | Title | Título |
 | What to do | O que fazer |
 | Your changes are saved by themselves. "I'm done" only tells {teacher} that you've finished. | Suas alterações são salvas automaticamente. "Terminei" só avisa {professor} que você acabou. |
@@ -350,9 +351,9 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Homework from {teacher} | Tarefa de {professor} |
 | Due {date} | Prazo: {data} |
 | Before you start | Antes de começar |
+| **You must be at least 17.** If you are under 18, show this page to a parent or guardian first. | **É preciso ter pelo menos 17 anos.** Se você tem menos de 18 anos, mostre esta página primeiro à sua mãe, ao seu pai ou a outro responsável. |
 | **{teacher} sees** the name you type here, your copy while you work on it, and when you last changed it. | **{professor} vê** o nome que você digitar aqui, sua cópia enquanto você trabalha nela e quando você a alterou pela última vez. |
 | **Your classmates** see your work only if you allow it. | **Seus colegas** só veem seu trabalho se você permitir. |
-| You must be at least 16 to do homework here. | É preciso ter pelo menos 16 anos para fazer tarefas aqui. |
 | Your first name or a nickname that {teacher} knows | Seu primeiro nome ou um apelido que {professor} conheça |
 | Start | Começar |
 | **Without an account, your copy is only in this browser.** On a shared computer, the next person can open it. To go on at another computer, sign in first. | **Sem conta, sua cópia fica só neste navegador.** Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes. |

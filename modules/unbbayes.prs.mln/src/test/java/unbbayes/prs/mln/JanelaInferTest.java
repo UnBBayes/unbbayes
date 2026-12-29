@@ -24,6 +24,7 @@ import org.junit.Test;
 import tuffy.parse.CommandOptions;
 import tuffy.util.Config;
 import tuffy.util.UIMan;
+import unbbayes.util.ApplicationDirectory;
 
 /**
  * Issue #657: Infer in the MLN window (Dual, the default) shows the MAP answer and the marginals of the last run,
@@ -81,6 +82,50 @@ public class JanelaInferTest {
 		// Tuffy's answer files go to the temporary folder, not the working folder
 		assertFalse(new File("out.txt.map").exists());
 		assertFalse(new File("out.txt.marginal").exists());
+	}
+
+	/** Save in the Parameters tab with the file that ships, and then Infer: it still answers, with and without parts (#3096). */
+	@Test
+	public void inferAnswersAfterSave() throws Exception {
+		File plugin = new File(userHome, "plugins/unbbayes.prs.mln-9.9.9"); // a copy, because Save writes the file
+		assertTrue(plugin.mkdirs());
+		File shipped = new File("plugins/unbbayes.prs.mln");
+		for (String name : new String[] {ParametersFile.NAME, DatabaseConfiguration.CONFIGURATION_FILE_NAME}) {
+			Files.copy(new File(shipped, name).toPath(), new File(plugin, name).toPath());
+		}
+		String savedHome = System.getProperty(ApplicationDirectory.HOME_PROPERTY);
+		System.setProperty(ApplicationDirectory.HOME_PROPERTY, userHome.getAbsolutePath());
+		try {
+			final List<String> messages = new ArrayList<String>();
+			Janela window = new Janela() {
+				@Override
+				void showError(String message, String title) {
+					messages.add(message);
+				}
+			};
+			assertTrue("the shipped parameters are there", window.parameterGuiMap.containsKey("-cw"));
+			set(window, "MLNFile", new File(SmokeInferenceTest.SAMPLES, "prog.mln").getPath());
+			set(window, "EvdFile", new File(SmokeInferenceTest.SAMPLES, "evidence.db").getPath());
+			set(window, "QryFile", new File(SmokeInferenceTest.SAMPLES, "query.db").getPath());
+			CommandOptions options = (CommandOptions) get(window, "options");
+			AbstractButton save = (AbstractButton) get(window, "paramSaveButton");
+			AbstractButton infer = (AbstractButton) get(window, "inferButton");
+			save.setEnabled(true);
+			infer.setEnabled(true);
+			for (boolean parts : new boolean[] {true, false}) {
+				save.doClick();
+				options.disablePartition = !parts;
+				infer.doClick();
+				assertEquals(Collections.emptyList(), messages);
+				assertEquals(parts, ((JTextArea) get(window, "jTAInfer")).getText().contains("Smokes")); // the other run shows no answer
+			}
+		} finally {
+			if (savedHome == null) {
+				System.clearProperty(ApplicationDirectory.HOME_PROPERTY);
+			} else {
+				System.setProperty(ApplicationDirectory.HOME_PROPERTY, savedHome);
+			}
+		}
 	}
 
 	/**
