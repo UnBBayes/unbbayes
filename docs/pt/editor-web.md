@@ -496,7 +496,7 @@ entrou há mais de 10 minutos, ela pede que você entre de novo.
   passá-la adiante, dê antes **Pode editar** a alguém em **Compartilhar**. A pessoa escolhida não é consultada antes.
 - **Uma rede que você passa adiante** continua como está, com as pessoas, os links de compartilhamento e o histórico. A nova dona vê uma linha que diz isso,
   e **Passada para você** em **Minhas redes**, até fechar a linha. Quem abre a rede vê o nome da nova dona.
-- **Na hora,** são excluídos o seu nome, os IDs dos provedores com que você entra, os seus links de compartilhamento e os seus tokens de API. Você sai das redes que
+- **Na hora,** são excluídos o seu nome, os IDs dos provedores com que você entra, os seus links de compartilhamento (exceto os das redes que você passar para alguém) e os seus tokens de API. Você sai das redes que
   outras pessoas compartilharam com você; o que você mudou nelas continua lá.
 - **As suas redes** fecham na hora e não podem ser restauradas. O servidor as exclui de vez depois do número de dias que a janela diz, 7 na cópia pública.
 - **Você pode entrar de novo** depois com a mesma conta do Google ou do GitHub. Aí você recebe uma conta nova, vazia.

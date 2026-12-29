@@ -493,7 +493,7 @@ it asks you to sign in again.
   first give somebody **Can edit** under **Share**. The person you choose isn't asked first.
 - **A network that you give away** stays as it is, with its people, share links and history. Its new owner sees a line that says so, and **Given to you** in
   **My networks**, until they close it. Those who open it see the new owner's name.
-- **At once,** your name, the IDs from your sign-in providers, your share links and your API tokens are deleted. You leave the networks that others shared with you;
+- **At once,** your name, the IDs from your sign-in providers, your share links (except those of networks you give away) and your API tokens are deleted. You leave the networks that others shared with you;
   what you changed there stays.
 - **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
 - **You can sign in again** later with the same Google or GitHub account. You then get a new, empty account.
