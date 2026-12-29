@@ -59,7 +59,7 @@
     {
       "id": "learning-1.18.1",
       "project": "learning",
-      "name": "Learning 1.18.1 · A repair for virtual evidence · With MLN 1.0.9",
+      "name": "Learning 1.18.1 · Virtual Evidence Learning works again",
       "column": "Now"
     },
     {
@@ -113,13 +113,6 @@
       "project": "mcp",
       "name": "MCP 1.4.0 · Learning tools",
       "column": "Now"
-    },
-    {
-      "id": "mebn-learning-0.5.0",
-      "project": "mebn-learning",
-      "name": "MEBN Learning 0.5.0 · Numeric columns",
-      "column": "Now",
-      "tracking": 4510
     },
     {
       "id": "mebn-1.27.0",
@@ -253,6 +246,14 @@
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.5.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.5.0 · Numeric columns",
+      "column": "Shipped",
+      "tracking": 4510,
+      "shipped": "December 2026"
     },
     {
       "id": "core-4.54.2",
