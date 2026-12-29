@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -20,6 +21,7 @@ import java.util.stream.IntStream;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -32,6 +34,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.access.GivenNetworks;
 import unbbayes.web.access.LinkGrants;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
@@ -198,6 +201,14 @@ public class EditingHandler extends TextWebSocketHandler {
 			thread.setDaemon(true);
 			return thread;
 		});
+	}
+
+	/** Which networks were handed over to their owner; null without sign-in. */
+	private GivenNetworks given;
+
+	@Autowired(required = false)
+	void setGivenNetworks(GivenNetworks given) {
+		this.given = given;
 	}
 
 	/**
@@ -553,6 +564,9 @@ public class EditingHandler extends TextWebSocketHandler {
 			}
 			if (service.ownership(networkId).filter(o -> o.ownerGuest() != null).isPresent()) {
 				ready.put("guest", true);
+			}
+			if (given != null && caller.kind() == Caller.Kind.USER && given.is(networkId, UUID.fromString(caller.principalId()))) {
+				ready.put("given", true); // handed over to them, and they haven't closed the strip that says so (#3825)
 			}
 			authorizer.sharedWith(caller, networkId).ifPresent(grant -> {
 				keepEnd(session, grant);

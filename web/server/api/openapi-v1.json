@@ -165,6 +165,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "given": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },

@@ -137,6 +137,7 @@ class AccountDeletionTest {
 		UUID user = userOf(ana);
 		AccountTest.age(SERVER.context.getBean(JdbcIndexedSessionRepository.class), browser, Duration.ofMinutes(11));
 		assertEquals("403 recent_sign_in_required", code(browser.script("DELETE", "/api/account", null)));
+		assertEquals("403 recent_sign_in_required", code(browser.send("GET", "/api/account/deletion", null)));
 		assertEquals(1, rows("identities", "user_id", user));
 		assertTrue(browser.account().getBoolean("signedIn"));
 	}
@@ -404,6 +405,7 @@ class AccountDeletionTest {
 		JSONArray editors = handOver.getJSONObject(0).getJSONArray("editors");
 		assertEquals(1, editors.length(), "a viewer can't take it over");
 		assertEquals("Ben", editors.getJSONObject(0).getString("name"));
+		assertTrue(editors.getJSONObject(0).has("joined"));
 
 		TestSocket socket = open(editor, SERVER.base, kept);
 		assertEquals("viewer", socket.next("ready").getJSONObject("shared").getString("role"), "only the owner edits");
@@ -420,6 +422,30 @@ class AccountDeletionTest {
 		assertFalse(again.next("ready").has("shared"), "it is the owner's now");
 		again.op("add_node", "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"]}");
 		again.next("accepted");
+
+		// the new owner is told until they close it, in the list and on opening
+		assertTrue(listed(editor, kept).getBoolean("given"));
+		assertTrue(open(editor, SERVER.base, kept).next("ready").getBoolean("given"));
+		assertEquals("404 unknown_network", code(someoneElse().script("DELETE", "/api/networks/" + kept + "/given", null)));
+		assertTrue(listed(editor, kept).has("given"), "not another's to close");
+		assertEquals(204, editor.script("DELETE", "/api/networks/" + kept + "/given", null).statusCode());
+		assertFalse(listed(editor, kept).has("given"));
+		assertFalse(open(editor, SERVER.base, kept).next("ready").has("given"));
+		assertEquals("404 unknown_network", code(visitor().script("DELETE", "/api/networks/" + kept + "/given", null)));
+	}
+
+	private static TestBrowser someoneElse() throws Exception {
+		return signIn(person("Dee"));
+	}
+
+	private static JSONObject listed(TestBrowser browser, String id) throws Exception {
+		JSONArray all = new JSONArray(browser.send("GET", "/api/networks", null).body());
+		for (int i = 0; i < all.length(); i++) {
+			if (all.getJSONObject(i).getString("id").equals(id)) {
+				return all.getJSONObject(i);
+			}
+		}
+		throw new AssertionError("not listed: " + all);
 	}
 
 	@Test

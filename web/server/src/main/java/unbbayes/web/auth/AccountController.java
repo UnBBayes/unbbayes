@@ -205,7 +205,13 @@ class AccountController {
 	@GetMapping("/api/account/deletion")
 	ResponseEntity<Object> deletion(HttpServletRequest request) {
 		Optional<SignedInSession> session = signedIn(request);
-		return session.isEmpty() ? signedOut() : answer(HttpStatus.OK, deletion.preview(session.get().userId()));
+		if (session.isEmpty()) {
+			return signedOut();
+		}
+		// asked here already, so that nobody chooses who gets each network and is then sent away to sign in (#3825)
+		return SignedInSession.isRecent(request, Instant.now())
+				? answer(HttpStatus.OK, deletion.preview(session.get().userId()))
+				: notRecent();
 	}
 
 	/**

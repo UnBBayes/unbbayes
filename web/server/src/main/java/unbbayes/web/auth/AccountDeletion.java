@@ -81,8 +81,11 @@ class AccountDeletion {
 	record Shared(String id, String name, List<Editor> editors) {
 	}
 
-	/** Somebody who can take a network over, with the providers they sign in with to tell equal names apart. */
-	record Editor(UUID id, String name, List<String> providers) {
+	/**
+	 * Somebody who can take a network over, with the providers they sign in with and the date they joined, to tell equal
+	 * names apart.
+	 */
+	record Editor(UUID id, String name, List<String> providers, Instant joined) {
 	}
 
 	/** Why a network was not handed over. Nothing has changed when this is thrown. */
@@ -160,7 +163,7 @@ class AccountDeletion {
 		List<Shared> handOver = own.stream().filter(n -> shared.contains(n.id()))
 				.map(n -> new Shared(n.id(), n.name(), members.list(n.id()).stream()
 						.filter(member -> member.role() == LinkGrants.Role.EDITOR)
-						.map(member -> new Editor(member.user(), member.displayName(), member.providers())).toList()))
+						.map(member -> new Editor(member.user(), member.displayName(), member.providers(), member.addedAt())).toList()))
 				.toList();
 		return new Preview(own.size(), handOver.stream().map(Shared::name).toList(),
 				!networks.listDeleted(Ownership.ofUser(user), 1).isEmpty(), handOver);
@@ -208,7 +211,7 @@ class AccountDeletion {
 				to) >= limits.userNetworks()) {
 			throw new Refused(Refused.FULL, network);
 		}
-		if (jdbc.update("UPDATE network n SET owner_user_id = ?, owner_hash = NULL WHERE n.id = ? AND n.owner_user_id = ?"
+		if (jdbc.update("UPDATE network n SET owner_user_id = ?, owner_hash = NULL, given_at = now() WHERE n.id = ? AND n.owner_user_id = ?"
 				+ " AND n.deleted_at IS NULL AND EXISTS (SELECT 1 FROM network_members m WHERE m.network_id = n.id"
 				+ " AND m.user_id = ? AND m.role = 'editor')", to, network, from, to) == 0) {
 			throw new Refused(Refused.NOT_AN_EDITOR, network);
