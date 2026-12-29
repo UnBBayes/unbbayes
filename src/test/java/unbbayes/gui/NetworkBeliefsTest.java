@@ -392,7 +392,56 @@ public class NetworkBeliefsTest {
 			assertTrue(beliefs().isShowing());
 			assertEquals(observed, observed());
 			assertEquals(cancer, belief("L", 0), 1e-5);
+			beliefs().getSteps().undo();
 		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertTrue("Undo still takes back what was observed before", observed().isEmpty());
+	}
+
+	/** An algorithm may have changed the network when it compiled it (#54): it puts it back before the next one gets it. */
+	@Test
+	public void theAlgorithmOfBeforePutsTheNetworkBack() throws Throwable {
+		List<String> told = Collections.synchronizedList(new ArrayList<String>());
+		class Recording extends JunctionTreeAlgorithm {
+			private final String name;
+			private final boolean fails;
+
+			Recording(String name, boolean fails) {
+				this.name = name;
+				this.fails = fails;
+			}
+
+			@Override
+			public void run() {
+				told.add(name + " compiles");
+				if (fails) {
+					throw new IllegalStateException("not this network");
+				}
+				super.run();
+			}
+
+			@Override
+			public void returnToEditing() {
+				told.add(name + (window.getController().getInferenceAlgorithm() == this ? " puts it back" : " isn't in use"));
+			}
+		}
+		open(load(ASIA));
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> { });
+			window.getController().setInferenceAlgorithm(new Recording("first", false));
+		});
+		seeBeliefs();
+		for (boolean fails : new boolean[] {false, true}) {
+			told.clear();
+			EdtTestSupport.runOnEdt(() -> window.getController().getSENController().changeInferenceAlgorithm(new Recording("next", fails),
+					Collections.<TreeVariable, Observation>emptyMap()));
+			await(() -> !window.isCompiling());
+			if (!fails) {
+				assertEquals(Arrays.asList("first puts it back", "next compiles"), told);
+			} else { // the second one is the "next" of the round before
+				assertEquals(Arrays.asList("next puts it back", "next compiles", "next puts it back", "next puts it back", "next compiles"), told);
+			}
+		}
 	}
 
 	/** New probabilities instead of likelihoods are a setting of the same object. The cards don't show them yet. */

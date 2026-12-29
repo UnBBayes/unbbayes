@@ -223,6 +223,7 @@ public class SENController {
 			screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 			clearEvidenceNodes(); // by the algorithm that added them
 			listeners = hideCompiled();
+			returnToEditing(); // the algorithm of before puts the network back, while it is still the one in use (#54)
 			if (wanted != getInferenceAlgorithm()) {
 				forgetSteps(); // it may have no answer for them
 			}
