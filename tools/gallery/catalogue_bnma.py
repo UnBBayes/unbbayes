@@ -13,11 +13,16 @@ text of version 3.0. So every entry says "version 3.0 according to the upload fo
 the makers, the page has to name all of them; the paper may have more authors, who measured, planned or wrote. If the
 file names nobody, the page has to name all authors of the model's paper. Otherwise the model is only linked, also if
 something suggests that somebody else uploaded it. If an author, or whoever holds the rights, asks us to take a name
-off, or the model out, we do it at once. We don't repair an author's numbers.
+off, or the model out, we take it off our pages and stop its download at once. We don't repair an author's numbers.
 
 ``sha256`` pins the file as it was downloaded on ``RETRIEVED``. If the repository changes a file, the import stops.
-``authors`` are written as on the page.
+``authors`` are written as on the page. ``doi`` is the DOI of the *model*, which the page calls "BN DOI"; ``citation``
+is the paper, book or data that the page cites, with the paper's own DOI in it (from Crossref, 28 December 2026).
+``cite()`` puts the two together, the model first.
 """
+
+import json
+import os
 
 BNMA_HOST = "bnma.co"
 REPOSITORY = "Bayesian Network Modelling Association (BNMA), BN repository"
@@ -48,7 +53,7 @@ MODELS = {
         "authors": "C.J. Kotalik, F.E. Rowland, B.G. Marcot",
         "citation": "Kotalik, C.J., Rowland, F.E., Marcot, B.G., Skrabis, K., Walters, D.M., Hinck, J.E., Clements, W., "
         "Richer, E. & Isanhart, J. (2026). Causal networks to inform decisions for ecological restoration. "
-        "Environmental Management, 76(7)",
+        "Environmental Management, 76(1), 7. doi:10.1007/s00267-025-02323-x. Correction: doi:10.1007/s00267-026-02411-6",
         "doi": "10.59381/aueoizszbj",
         "sha256": "6b6fbf26f9e9dbde4af0b6e63a071498b90f4bb3ecefa0a4c88814f03ca95e7c",
         "nodes": 9,
@@ -107,10 +112,13 @@ MODELS = {
         "title": "The Lady Tasting Tea_extension",
         "authors": "John Xie",
         "citation": "Xie, G. (2024). A Bayesian network for modelling the Lady tasting tea experiment. PLoS ONE, "
-        "19(7):e0307866",
+        "19(7):e0307866. doi:10.1371/journal.pone.0307866",
         "doi": "10.59381/icynivzdkw",
         "sha256": "5b7fd8556140abf1cc44896352d33ce9c24871f6322ab8303e0cb8f7f57c66da",
         "nodes": 17,
+        # the paper says Gang Xie, the page John Xie; the ORCID record that the paper gives has both
+        "names": "The author publishes as Gang Xie and as John Xie.",
+        "names_source": "https://orcid.org/0000-0002-3173-7609",
     },
     "monty-hall": {
         "bnma": 124,
@@ -231,9 +239,114 @@ LINKED = {
 }
 
 
+#: What the gallery shows, as the Product designer ruled on #4141 (28 December 2026): a name that people can read
+#: (the authors' title stays in the credit and the notice), and one line of at most 90 characters on what the model
+#: is about, with its field.
+SHOWN = {
+    "brown-trout": ("Brown trout",
+                    "Ecology: does restoring a stream bring the trout back?",
+                    "Ecologia: recuperar um riacho traz as trutas de volta?"),
+    "cancer": ("Cancer",
+               "Medicine, teaching: a first example with two causes and two signs of cancer",
+               "Medicina, ensino: um primeiro exemplo com duas causas e dois sinais de câncer"),
+    "car-net-camml": ("Cars (learned from data)",
+                      "Industry: how weight, power and origin of a car go with its fuel use",
+                      "Indústria: como peso, potência e origem de um carro se ligam ao consumo"),
+    "go-surfing": ("Go Surfing?",
+                   "Teaching: a decision with uncertain forecasts of wind and swell",
+                   "Ensino: uma decisão com previsões incertas de vento e ondulação"),
+    "iris": ("Iris flowers (learned from data)",
+             "Biology, teaching: tells three kinds of iris apart by their petals and sepals",
+             "Biologia, ensino: distingue três espécies de íris pelas pétalas e sépalas"),
+    "koalas": ("Koalas",
+               "Ecology: two decisions about too many koalas on an island",
+               "Ecologia: duas decisões sobre o excesso de coalas em uma ilha"),
+    "lady-tasting-tea": ("Lady tasting tea",
+                         "Teaching: Fisher's experiment with eight cups of tea",
+                         "Ensino: o experimento de Fisher com oito xícaras de chá"),
+    "monty-hall": ("Monty Hall Decision Problem",
+                   "Games: stay with your door, or swap?",
+                   "Jogos: ficar com a sua porta ou trocar?"),
+    "motion": ("Motion",
+               "Physics, teaching: a position from start, speed and time",
+               "Física, ensino: uma posição a partir de início, velocidade e tempo"),
+    "native-fish": ("Native fish",
+                    "Ecology: how drought and pesticide affect the native fish of a river",
+                    "Ecologia: como a seca e o pesticida afetam os peixes nativos de um rio"),
+    "phytophthora": ("Phytophthora invasiveness",
+                     "Ecology: how invasive a plant pathogen is, from its traits",
+                     "Ecologia: quão invasor é um patógeno de plantas, pelas suas características"),
+    "popperian-language": ("Popperian Language Patterns",
+                           "Teaching: three causal chains, an example of causal discovery",
+                           "Ensino: três cadeias causais, um exemplo de descoberta causal"),
+    "rail-maintenance": ("Rail Maintenance Modelling",
+                         "Industry: will a railway track fail, given weather, traffic and maintenance?",
+                         "Indústria: um trilho vai falhar, dados o clima, o tráfego e a manutenção?"),
+    "revolver": ("Revolver",
+                 "Games: a puzzle about two bullets in neighbouring chambers",
+                 "Jogos: um quebra-cabeça com duas balas em câmaras vizinhas"),
+    "steroid-use": ("Steroid Use Check",
+                    "Medicine, teaching: a test that can be wrong, in two nodes",
+                    "Medicina, ensino: um teste que pode errar, em dois nós"),
+    "waterhole-fence": ("Waterhole Fence",
+                        "Ecology: is a fence around a waterhole worth it for the plants?",
+                        "Ecologia: vale a pena cercar um bebedouro para proteger as plantas?"),
+    "song-sparrow": ("Song sparrow",
+                     "Ecology: which restoration of a habitat helps the song sparrow?",
+                     "Ecologia: que recuperação do habitat ajuda o pardal-cantor?"),
+    "amniocentesis": ("Amniocentesis Test",
+                      "Medicine: a decision about a test before birth",
+                      "Medicina: uma decisão sobre um exame pré-natal"),
+    "marten-age": ("Predicting Age of Martens From Capture Data",
+                   "Ecology: the age of a marten, from what is measured when it is caught",
+                   "Ecologia: a idade de uma marta, pelo que se mede na captura"),
+    "film-risk": ("Risk to black-and-white film",
+                  "Industry: the risk to old black-and-white film",
+                  "Indústria: o risco para filmes antigos em preto e branco"),
+    "ruth-3d": ("Female rib cage",
+                "Medicine: the size and shape of the female rib cage",
+                "Medicina: o tamanho e a forma da caixa torácica feminina"),
+}
+
+#: Shown with a model, in English and Portuguese.
+NOTES = {
+    "brown-trout": ("It has two decisions but no values for them, so UnBBayes can't recommend one.",
+                    "Tem duas decisões, mas nenhum valor para elas, então o UnBBayes não pode recomendar uma."),
+    "koalas": ("The authors say that the example is made up.", "Os autores dizem que o exemplo é inventado."),
+    "song-sparrow": ("UnBBayes counts its costs as gains, so it would recommend the most expensive choice.",
+                     "O UnBBayes conta os custos dele como ganhos, por isso recomendaria a opção mais cara."),
+}
+
+
+def entries(root):
+    """The entries of examples/gallery/bnma/gallery.yaml by id. Its values are all JSON (import_bnlearn.to_yaml)."""
+    with open(os.path.join(str(root), "examples", "gallery", "bnma", "gallery.yaml"), encoding="utf-8") as f:
+        lines = f.read().split("models:\n", 1)[1].splitlines()
+    out, block = [], None
+    for line in lines:
+        indent = len(line) - len(line.lstrip(" -"))
+        key, value = line.lstrip(" -").split(":", 1)
+        if line.startswith("  - "):
+            out.append({})
+        if indent == 4 and not value:
+            block = out[-1][key] = {}
+        else:
+            (out[-1] if indent == 4 else block)[key] = json.loads(value)
+    return {e["id"]: e for e in out}
+
+
 def page(model_id):
     """The model's page in the repository, for the gallery's "Source" link."""
     return "https://%s/bn/%d" % (BNMA_HOST, (MODELS.get(model_id) or LINKED[model_id])["bnma"])
+
+
+def cite(model_id):
+    """How to cite a model: its makers, title and page, with the model's DOI, and then the paper, book or data."""
+    m = MODELS[model_id]
+    text = "%s. %s. BNMA, %s" % (m["authors"], m["title"], page(model_id))
+    if m["doi"]:
+        text += ", doi:" + m["doi"]
+    return text + (". " + m["citation"] if m["citation"] else "")
 
 
 def url(model_id):

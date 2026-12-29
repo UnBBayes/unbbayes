@@ -185,7 +185,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
     fireEvent.click(inside.getByRole('button', { name: 'Revoke' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
     await waitFor(() => expect(rows(dialog)).toEqual(['Rita (you)']));
-    expect(inside.getByRole('alert').textContent).toBe('');
+    expect(inside.getAllByRole('alert').map((a) => a.textContent).join('')).toBe('');
   });
 
   it('takes the new link away once it is revoked', async () => {
@@ -202,7 +202,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
     const { dialog, inside } = await share({ members: [ANA], instead: { 'PATCH /api/networks/n1/members/ana': no(404, 'unknown_member') } });
     fireEvent.change(inside.getByRole('combobox', { name: /^Ana/ }), { target: { value: 'viewer' } });
     await waitFor(() => expect(rows(dialog)).toEqual(['Rita (you)']));
-    expect(inside.getByRole('alert').textContent).toBe(''); // the owner did not lose the network
+    expect(inside.getAllByRole('alert').map((a) => a.textContent).join('')).toBe(''); // the owner did not lose the network
     await waitFor(() => expect(document.activeElement).toBe(inside.getByRole('heading', { name: 'People' })));
   });
 

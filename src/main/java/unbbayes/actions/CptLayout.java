@@ -304,7 +304,8 @@ final class CptLayout {
 			String state = given.get(parent.getName());
 			if (state == null) {
 				throw new ActionException(ActionException.INVALID_TABLE,
-						"a row of " + node.getName() + " does not give the state of its parent " + parent.getName());
+						"a row of " + node.getName() + " does not give the state of its parent " + parent.getName(),
+						"It names " + given.keySet() + ". Use the parents' names, as in 'given': " + configuration(0) + ".");
 			}
 			row = row * parent.getStatesSize() + NetworkSession.stateIndex(parent, state);
 		}

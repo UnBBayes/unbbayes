@@ -26,6 +26,9 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 	/** Default value of {@link #getDefaultJunctionTreeBuilder()} */
 	public static final IJunctionTreeBuilder DEFAULT_MIN_PROPAGATION_JUNCTION_TREE_BUILDER = new DefaultJunctionTreeBuilder(MinProductJunctionTree.class);
 
+	/** Two combinations tie if their probabilities differ by less than this part. */
+	private static final double TIE = 1e-5;
+
 	/**
 	 * Default constructor is public just to allow the plugin infrastructure to
 	 * instantiate this class easily. However, use {@link #JunctionTreeLPEAlgorithm(ProbabilisticNetwork)}
@@ -47,86 +50,23 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 	
 
 	/**
-	 * convert the least probable state ("marginal" value) to 100%
-	 * @param network : set of nodes whose most probable states will be set to 100%
-	 * @param isToCalculateRelativeProb : if true, then this method will try to update
-	 * the probabilities of the states other than LPE to be proportional to the new values
-	 * of the LPE. For example:
-	 * 		Initial: least possible state = 70%, other state = 30%
-	 * 		Posterior (most possible is set to 100%): least possible state = 100%, other state = 30/70%
-	 * 
+	 * Marks the least probable explanation on the nodes: its states get 100%.
+	 * @param network : its nodes have, for each state, the probability of the least probable combination with that state
+	 * (see {@link #updateMarginals(Graph)}), and 0 if no combination with it is possible.
+	 * @param isToCalculateRelativeProb : if true, the nodes show the numbers of {@link #markStates(TreeVariable, Integer)}.
+	 * If false, the least probable explanation is entered as findings and propagated.
 	 */
 	protected void markMPEAs100Percent(Graph network, boolean isToCalculateRelativeProb) {
-		// The change bellow is to adhere to feature request #3314855
-		// Save the list of evidence entered
-//		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
-		// Mapping likelihood also to fix bug #3316285
-//		Map<String, Float[]> likelihoodMap = new HashMap<String, Float[]>();
-		
-		for (Node node : network.getNodes()) {
-			// only consider nodes with a value in the JTree at the left side of BN compilation pane
-			// (UnBBayes calls this a "marginal")
-			if (node instanceof TreeVariable) {
-				TreeVariable nodeWithMarginal = (TreeVariable) node;
-				
-				// remember evidence of this node, because we are going to clear them and restore them again
-//				if (nodeWithMarginal.hasEvidence() && !isToCalculateRelativeProb) {
-//					if (nodeWithMarginal.hasLikelihood()) {
-//						Float[] likelihood = new Float[nodeWithMarginal.getStatesSize()];
-//						for (int i = 0; i < nodeWithMarginal.getStatesSize(); i++) {
-//				            likelihood[i] = nodeWithMarginal.getMarginalAt(i);
-//				        }
-//						likelihoodMap.put(nodeWithMarginal.getName(), likelihood);
-//					} else {
-//						evidenceMap.put(nodeWithMarginal.getName(), nodeWithMarginal.getEvidence());
-//					}
-//				}
-				
-				// these vars store the probability of the most probable state of this node 
-				float smallestMarginal = Float.MAX_VALUE;
-				int index = 0;
-				for (int i = 0; i < nodeWithMarginal.getStatesSize(); i++) {
-					// extract "marginals"
-					float currentMarginal = nodeWithMarginal.getMarginalAt(i);
-					if ((currentMarginal < smallestMarginal) && (currentMarginal > 0)) {
-						smallestMarginal = currentMarginal;
-						index = i;
-					}
-				}
-				
-				if (smallestMarginal <= 0) {
-					throw new IllegalStateException("LPE = 0");
-				}
-				
-				if (isToCalculateRelativeProb) {
-					if (!nodeWithMarginal.hasEvidence()) {
-						// use greatestMarginal to set probability of most probable state to 1 and alter others proportionally
-						// this is equivalent to finding the value of X inthe following proportional equation:
-						//		greatestMarginal = 100% :  currentMarginal = X
-						//	(thus, X = 100%*currentMarginal/greatestMarginal)
-						for (int i = 0; i < nodeWithMarginal.getStatesSize(); i++) {
-							// if nodeWithMarginal.getMarginalAt(i) == greatestMarginal, then it sets to 1 (100%).
-							// if not, it sets to X = 100%*currentMarginal/greatestMarginal (100% = 1)
-							nodeWithMarginal.setMarginalAt(i, (1.0f - nodeWithMarginal.getMarginalAt(i)) / (1.0f - smallestMarginal));
-							if ((nodeWithMarginal.getMarginalAt(i) < 0.0f) || (nodeWithMarginal.getMarginalAt(i) > 1.0f)) {
-								try {
-									Debug.println(getClass(), "The state \"" + nodeWithMarginal.getStateAt(i) + "\" of node "
-											+ nodeWithMarginal  + " is inconsistent: " + nodeWithMarginal.getMarginalAt(i));
-								} catch (Throwable t) {
-									t.printStackTrace();
-								}
-								nodeWithMarginal.setMarginalAt(i, 0.0f);
-							}
-						}
-					} else {
-						nodeWithMarginal.setMarginalAt(nodeWithMarginal.getEvidence(), 1.0f);
-					}
-					if (this.getMediator() != null) {
-						// if we have access to the controller, update status label
-						this.getMediator().getScreen().setStatus(this.getResource().getString("okButtonLabel"));
-					}
-				} else {
-//					evidenceMap.put(nodeWithMarginal.getName(), index);
+		Map<INode, Integer> explanation = null;
+		if (network instanceof SingleEntityNetwork) {
+			SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) network;
+			IExplanationJunctionTree jt = (IExplanationJunctionTree) singleEntityNetwork.getJunctionTree();
+			explanation = jt.calculateExplanation(singleEntityNetwork, this).iterator().next();
+		}
+		if (isToCalculateRelativeProb) {
+			for (Node node : network.getNodes()) {
+				if (node instanceof TreeVariable) {
+					markStates((TreeVariable) node, explanation == null ? null : explanation.get(node));
 				}
 			}
 		}
@@ -134,12 +74,6 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 		if ((network instanceof SingleEntityNetwork)) {
 			try {
 				SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) network;
-				IExplanationJunctionTree jt = null;
-				if (singleEntityNetwork.getJunctionTree() instanceof IExplanationJunctionTree) {
-					jt = (IExplanationJunctionTree) singleEntityNetwork.getJunctionTree();
-				}
-				Map<INode, Integer> explanation = jt.calculateExplanation(singleEntityNetwork, this).iterator().next();
-				
 				if (!isToCalculateRelativeProb) {
 					// Reset evidence in order to allow changes in node which already had a different evidence set
 					this.reset();
@@ -206,8 +140,35 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 			}
 		}
 	}
-	
-	
+
+	/**
+	 * Shows the state of the least probable explanation at 100%, and any other state at <i>least / p</i>: how probable the
+	 * least probable combination is, compared with the least probable one that has this state. So a state that ties also gets
+	 * 100%, and one that is not possible, for example because a finding excludes it, 0%. {@link JunctionTreeMAPAlgorithm}
+	 * shows the most probable explanation in the same way.
+	 * <p>
+	 * It was <i>(1 - p) / (1 - least)</i>, which is 1 for every very small p, and 0 / 0 if the only possible state has p = 1
+	 * (#4333).
+	 * @param node : its numbers are replaced
+	 * @param explained : index of the node's state in the least probable explanation; null if it is not known
+	 */
+	private static void markStates(TreeVariable node, Integer explained) {
+		double least = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			float p = node.getMarginalAt(i);
+			if (p > 0 && p < least) {
+				least = p;
+			}
+		}
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			float p = node.getMarginalAt(i);
+			double shown = p > 0 ? least / p : 0;
+			// combinations that tie can differ in the last digits, because their numbers were multiplied in another order
+			boolean isLeast = shown > 1 - TIE || (explained != null && explained == i);
+			node.setMarginalAt(i, isLeast ? 1 : (float) shown);
+		}
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getDescription()
 	 */

@@ -58,7 +58,9 @@ import org.json.JSONObject;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
+import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.Finding;
 import unbbayes.assistant.Assistant;
 import unbbayes.assistant.AssistantSettings;
 import unbbayes.assistant.ChatClient;
@@ -69,6 +71,9 @@ import unbbayes.assistant.Provider;
 import unbbayes.assistant.ServerAddress;
 import unbbayes.assistant.Transport;
 import unbbayes.assistant.Workspace;
+import unbbayes.gui.NumberTexts;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.util.DocsLinks;
 
 /**
@@ -1821,7 +1826,7 @@ public class AssistantPanel extends JPanel {
 		StringBuilder lines = new StringBuilder();
 		JSONObject evidence = shown.getEvidence();
 		for (String node : new java.util.TreeSet<String>(evidence.keySet())) {
-			lines.append("&#9679; ").append(escape(text("evidenceLine", node, evidence.getString(node)))).append("<br>");
+			lines.append("&#9679; ").append(escape(evidenceLine(shown, node))).append("<br>");
 		}
 		for (String node : shown.getCleared()) {
 			lines.append("&#9675; ").append(escape(text("clearedLine", node))).append("<br>");
@@ -1843,6 +1848,29 @@ public class AssistantPanel extends JPanel {
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
 				.append(bars(shown, colours)).append(old).append("</td></tr></table>");
 		return ret.toString();
+	}
+
+	/**
+	 * @return one finding of a card: <i>Rain = yes</i>, <i>Rain is not "yes"</i> (#3775), or what was observed of a number in the
+	 *         window's words: <i>Heat = 85 °C</i>, <i>Heat: 80 °C or more</i>
+	 */
+	private String evidenceLine(Assistant.Shown shown, String node) {
+		Object given = shown.getEvidence().get(node);
+		Finding finding;
+		try {
+			finding = Finding.parse(node, given);
+		} catch (ActionException e) {
+			return text("evidenceLine", node, String.valueOf(given));
+		}
+		if (finding.getKind() == Finding.Kind.NOT_STATE) {
+			return text("evidenceNotLine", node, finding.getState());
+		}
+		NumericFinding number = finding.getNumeric();
+		if (number == null) {
+			return text("evidenceLine", node, finding.getKind() == Finding.Kind.STATE ? finding.getState() : String.valueOf(given));
+		}
+		String words = NumberTexts.observed(number, NumericType.REAL.withUnit(shown.getUnit(node)));
+		return text(number.isValue() ? "evidenceLine" : "evidenceRangeLine", node, words);
 	}
 
 	/** Most targets drawn as bars in a shown card; more would crowd it (a show with no targets lists every node). */

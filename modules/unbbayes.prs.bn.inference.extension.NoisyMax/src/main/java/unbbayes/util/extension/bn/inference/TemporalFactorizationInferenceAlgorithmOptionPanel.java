@@ -46,10 +46,13 @@ public class TemporalFactorizationInferenceAlgorithmOptionPanel extends Inferenc
 		this.setLayout(new BorderLayout());
 //		this.setBackground(Color.WHITE);
 		
-		label = new JLabel("ε : ");
+		label = new JLabel(NoisyMaxTexts.get("errorMarginLabel"));
+		label.setToolTipText(NoisyMaxTexts.get("errorMarginToolTip"));
 //		label.setBackground(Color.WHITE);
 		textField = new JTextField("" + inferenceAlgorithm.getProbErrorMargin(), 30);
 		textField.setBackground(Color.WHITE);
+		textField.setToolTipText(NoisyMaxTexts.get("errorMarginToolTip"));
+		label.setLabelFor(textField);
 		
 		this.add(label, BorderLayout.WEST);
 		this.add(textField, BorderLayout.CENTER);
