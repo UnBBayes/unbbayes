@@ -50,9 +50,9 @@ class ChecksWorkflowTest(unittest.TestCase):
                        "unittest discover tools/checks", "unittest discover -s tools/ci -p 'test_*.py'", "mkdocs build --strict"):
             self.assertIn(script, self.text)
 
-    def test_the_private_paths_step_runs_all_nine_commands_and_fails_if_any_does(self):
+    def test_the_private_paths_step_runs_all_ten_commands_and_fails_if_any_does(self):
         block = dict(self.steps)["private-paths"]
-        self.assertEqual(9, block.count("|| status=1"))
+        self.assertEqual(10, block.count("|| status=1"))
         # changes.xml must parse (#2351)
         self.assertIn("python3 tools/checks/xml_wellformed.py || status=1", block)
         # no SecurityManager (#1437)
@@ -61,6 +61,8 @@ class ChecksWorkflowTest(unittest.TestCase):
         self.assertIn("python3 tools/checks/plugin_imports.py || status=1", block)
         # no module gets log4j 1.x (#1382)
         self.assertIn("python3 tools/checks/log4j1.py || status=1", block)
+        # the packages of the plug-in API are those that our plug-ins use (#1048)
+        self.assertIn("python3 tools/checks/plugin_api.py packages || status=1", block)
         # the plug-ins' pages have their texts (#4065)
         self.assertIn("python3 tools/checks/plugin_pages.py $CHECK_MODE || status=1", block)
         # the gallery's unit tests (download records, #1798) run here too
