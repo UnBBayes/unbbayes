@@ -182,6 +182,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				list.getNodeList().focusFilter();
 			}
 		});
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(Shortcuts.menuKey(KeyEvent.VK_L), "filter"); // in Model the canvas listens for it
+		getActionMap().put("filter", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				showFilter();
+			}
+		});
 		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "hideNotice");
 		getActionMap().put("hideNotice", new AbstractAction() {
 			private static final long serialVersionUID = 1L;

@@ -305,6 +305,42 @@ public class NetworkBeliefsTest {
 				ResourceController.newInstance().getBundle(GuiResources.class.getName()));
 	}
 
+	/** Each key that <i>More</i> shows works, on the cards and in the list. <i>Print…</i> has its key from the menu <i>File</i>. */
+	@Test
+	public void theKeysOfMoreWork() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			List<String> silent = new ArrayList<String>();
+			int keys = 0;
+			for (Component entry : more().getComponents()) {
+				javax.swing.KeyStroke key = entry instanceof javax.swing.JMenuItem ? ((javax.swing.JMenuItem) entry).getAccelerator() : null;
+				if (key != null && !"filePrint".equals(entry.getName())) {
+					keys++;
+					for (JComponent on : Arrays.<JComponent>asList(beliefs().getCanvas(), nodeList().getList())) {
+						if (!press(on, key.getKeyCode(), key.getModifiers())) {
+							silent.add(entry.getName());
+						}
+					}
+				}
+			}
+			assertEquals(Collections.emptyList(), silent);
+			assertEquals("Update now and the filter", 2, keys);
+		});
+		filter("A", "X"); // the key opened its window
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("AX", shownCards());
+			window.getGraphPane().getSearchPopup().dispose(); // there is one for all networks
+		});
+	}
+
+	/** Presses the key as a user does who is there. @return whether anything took it */
+	private static boolean press(JComponent on, int key, int modifiers) {
+		return javax.swing.SwingUtilities.processKeyBindings(new KeyEvent(on, KeyEvent.KEY_PRESSED, 0,
+				modifiers & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK | InputEvent.ALT_DOWN_MASK),
+				key, KeyEvent.CHAR_UNDEFINED));
+	}
+
 	/** <i>More</i> has the junction tree, in a tab of its own, and the options. */
 	@Test
 	public void moreHasTheJunctionTreeAndTheOptions() throws Throwable {
