@@ -352,10 +352,11 @@ final class NodePanel extends JPanel {
 
 		/** Shows what the node has, unless the user has typed something else. */
 		void load(String value) {
+			String shown = value.replace('\n', ' '); // as a field shows it: a line break is no change to take
 			if (text.getText().equals(loaded)) {
-				put(value);
+				put(shown);
 			}
-			loaded = value;
+			loaded = shown;
 		}
 
 		private String getRefused() {

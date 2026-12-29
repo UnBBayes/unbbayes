@@ -159,6 +159,20 @@ public class NodePanelTest {
 		});
 	}
 
+	/** A field shows a line break as a space; selecting and leaving such a node changes nothing. */
+	@Test
+	public void aNameWithALineBreakIsNotRewrittenByLookingAtIt() throws Throwable {
+		Node node = net.getNodes().get(0);
+		node.setDescription("Visit to\nAsia?");
+		select(node);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("Visit to Asia?", field("nodeName").getText());
+			window.applyTypedText();
+		});
+		select(net.getNodes().get(1));
+		assertEquals("Visit to\nAsia?", node.getDescription());
+	}
+
 	/** A new node named with one word takes it as both names, in one step. */
 	@Test
 	public void aNewNodeNamedWithOneWordTakesItAsBothNames() throws Throwable {
