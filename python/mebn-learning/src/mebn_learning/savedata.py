@@ -1,0 +1,268 @@
+"""``save-data``: the rows of a ``learn-data`` run as a knowledge base (``.plm``) for the MEBN editor (#4121, docs/save-data.md).
+
+The editor opens the model of the run (``learned.ubf``), then this file with *Load Knowledge Base*, and answers questions about the rows.
+The file is written here and not by UnBBayes, so it needs no Java, and a large table takes a second. How a name must be written is the rule
+of MEBN's ``PowerLoomNames``; ``tests/test_savedata_java.py`` reads the files back with MEBN itself.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import tempfile
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from datetime import date
+from importlib import resources
+from pathlib import Path
+from unicodedata import category
+
+from . import __version__
+from .ask import Tables
+
+SLOW_ROWS = 3_000  # from here on, a question in the editor can take a minute (measured in #4121)
+MAX_ROWS = 10_000  # what the editor could answer about in both measured models; one of them failed at 20,000
+LISTED = 100  # so many are in the file's first lines
+
+HEAD = """;;; -*- Mode: Lisp; Package: STELLA; Syntax: COMMON-LISP; Base: 10 -*-
+
+(CL:IN-PACKAGE "STELLA")
+
+(DEFMODULE "/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1"
+  :CASE-SENSITIVE? FALSE)
+
+(IN-MODULE "/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1")
+
+(IN-DIALECT :KIF)
+"""
+SIGNS = "_-.*+!=$%~^"  # the signs that a bare name can have; it can have a ? too, but not in front
+NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
+CODE = re.compile(r"~[uU]([0-9a-fA-F]{4})~")
+
+
+class TooManyRows(ValueError):
+    """More rows than the editor was measured with, and nobody said to write them all the same."""
+
+
+def coded(name: str) -> str:
+    """The name with MEBN's code for each character that PowerLoom can't save, as ``PowerLoomNames.withCodes`` does it. MEBN looks a row up
+    by what it writes itself, so an accent must not get a code here."""
+    units = CODE.sub(r"~U007E~U\1~", name).encode("utf-16-be")
+    chars = [int.from_bytes(units[i : i + 2], "big") for i in range(0, len(units), 2)]
+    return "".join(chr(c) if c < 256 else f"~U{c:04X}~" for c in chars)
+
+
+def is_plain(name: str) -> bool:
+    """Whether PowerLoom reads the bare name as one symbol."""
+    signs = SIGNS + "?" if name[:1] != "?" else SIGNS
+    return bool(name) and not NUMBER.fullmatch(name) and all(c in signs or category(c)[0] in "LN" for c in name)
+
+
+def symbol(name: str) -> str:
+    """A name as PowerLoom reads it: between bars, unless it is plain."""
+    name = coded(name)
+    return name if is_plain(name) else "|" + name.replace("\\", "\\\\").replace("|", "\\|") + "|"
+
+
+def number(x: float) -> str:
+    """PowerLoom reads a whole number without a point only up to 32 bits."""
+    if not math.isfinite(x):
+        raise ValueError(f"{x} can't be saved as a number")
+    if x == int(x) and abs(x) < 2**31:
+        return str(int(x))
+    mantissa, _, exponent = repr(float(x)).partition("e")
+    return mantissa + ("" if "." in mantissa else ".0") + (f"E{int(exponent)}" if exponent else "")
+
+
+def _owned() -> frozenset[str]:
+    text = resources.files("mebn_learning").joinpath("powerloom_names.txt").read_text(encoding="ascii")
+    return frozenset(text.split("\n"))
+
+
+def unusable(name: str, owned: frozenset[str]) -> bool:
+    """Whether MEBN 1.26.0 drops a row of this name, or can't answer about it: PowerLoom has some words for itself (``type``, ``true``),
+    ``?`` and ``$`` in front mean something to it, and MEBN cuts a name at a ``#``."""
+    return name.upper() in owned or name[0] in "?$" or "#" in name
+
+
+def row_names(keys: Mapping[str, Sequence[str]]) -> tuple[dict[str, list[str]], list[tuple[str, str, str]]]:
+    """The name of each row in the file, and those that aren't the row's key: (table, key, name).
+
+    A row is called what its key says. The table goes before it (``House 7``) when the editor would lose or mix up the name: it is in
+    another table too (#4413), or differs from another one only in capitals, or MEBN can't ask about it (``unusable``).
+    """
+    owned = _owned()
+    count = Counter(k.upper() for names in keys.values() for k in names)
+    taken = {k for k, n in count.items() if n == 1}
+    names: dict[str, list[str]] = {}
+    changed = []
+    for table, own in keys.items():
+        names[table] = []
+        for key in own:
+            up = key.upper()
+            name = key
+            if count[up] > 1 or unusable(key, owned):
+                given = f"{table} {key}".replace("#", "_")
+                name, n = given, 2
+                while name.upper() in taken:
+                    name, n = f"{given} ({n})", n + 1
+                taken.add(name.upper())
+                changed.append((table, key, name))
+            names[table].append(name)
+    return names, changed
+
+
+def _said(names: Sequence[str], of: int | None = None) -> str:
+    """The first names, and how many more there are, on one line."""
+    shown = names[:LISTED]
+    more = (len(names) if of is None else of) - len(shown)
+    return ", ".join(" ".join(n.split()) for n in shown) + (f" and {more:,} more" if more else "")
+
+
+def _count(n: int, one: str, many: str) -> str:
+    return f"{n:,} {one if n == 1 else many}"
+
+
+class Saved:
+    """What a file has, for the command, the file's first lines and the window."""
+
+    def __init__(self, run: Path):
+        self.run = Path(run)
+        learned, data = self.run / "learned", self.run / "check" / "data"
+        self.model = learned / "learned.ubf"
+        for f in (self.model, learned / "mapping.json", learned / "theory.json", data / "schema.json"):
+            if not f.is_file():
+                raise ValueError(
+                    f"{self.run} isn't a finished run of 'learn-data': {f.relative_to(self.run)} is missing"
+                )
+        self.tables = Tables(data, learned / "theory.json")
+        self.mapping = json.loads((learned / "mapping.json").read_text(encoding="utf-8"))
+        schema = self.tables.schema
+        if any(schema.subs.values()):
+            raise ValueError(f"{self.run} has subclasses, which can't be saved")
+        self.n = {t: self.tables.near.skel.n[t] for t in schema.types}
+        self.rows = sum(self.n.values())
+        self.names, self.changed = row_names({t: [self._key(t, i) for i in range(self.n[t])] for t in schema.types})
+        in_file = [n for names in self.names.values() for n in names]
+        self.need_newer = [n for n in in_file if not n.isascii() or not is_plain(n) or n[0].isdigit()]
+        self.missing = {}  # column -> how many empty cells
+        check = json.loads((self.run / "check" / "check.json").read_text(encoding="utf-8"))
+        for c in check["columns"]:
+            empty = sum(s["rows"] for s in c.get("states") or [] if s["is"] == "missing")
+            if empty and c["learn"]:
+                self.missing[f"{c['table']}.{c['column']}"] = empty
+
+    def _key(self, table: str, i: int) -> str:
+        key = self.tables.keys.key(table, i)
+        return ", ".join(key.values()) if key and all(key.values()) else f"{table} row {i + 1}"
+
+    def warnings(self) -> list[str]:
+        said = ["These are your rows. Look through the file before you share it."]
+        if self.rows > MAX_ROWS:
+            said.append(
+                f"With more than {MAX_ROWS:,} rows, the MEBN editor can take many minutes to open them, or fail to answer."
+            )
+        elif self.rows >= SLOW_ROWS:
+            said.append(
+                "With so many rows, one question in the MEBN editor can take a minute, or several with many columns."
+            )
+        if self.changed:
+            rows = _count(
+                len(self.changed), "row has its table before its name", "rows have their table before their name"
+            )
+            like = " ".join(self.changed[0][2].split())
+            said.append(f"{rows}, such as {like}: another row has the same name, or the MEBN editor can't use it.")
+        if self.need_newer:
+            examples = " and ".join(" ".join(n.split()) for n in self.need_newer[:2])
+            said.append(
+                f"{_count(len(self.need_newer), 'name', 'names')}, such as {examples}, "
+                f"{'needs' if len(self.need_newer) == 1 else 'need'} the MEBN plug-in 1.26.0 or later."
+            )
+        return said
+
+    def summary(self, out: Path) -> str:
+        of = sorted(self.n.items(), key=lambda x: -x[1])
+        columns = _count(len(self.mapping["attributes"]), "column", "columns")
+        return f"{out.name} gets {_count(self.rows, 'row', 'rows')}: {', '.join(f'{n:,} of {t}' for t, n in of)}, with their keys and the {columns} you learned."
+
+    def first_lines(self, out: Path) -> list[str]:
+        lines = [
+            f"{self.summary(out)} Written by mebn-learning {__version__} on {date.today().isoformat()}.",
+            f"In the MEBN editor, open the model of this run ({self.model.name}), then this file with Load Knowledge Base.",
+            *self.warnings(),
+        ]
+        if self.missing:
+            lines.append(
+                'An empty cell of your tables is there as "missing". To see what the value would have been, take that observation out first. '
+                f"Empty cells: {', '.join(f'{n:,} in {a}' for a, n in self.missing.items())}."
+            )
+        for a, m in self.tables.merged.items():
+            lines.append(f'"other" in {a} is one of {m["different"]:,} values: {_said(m["values"], m["different"])}.')
+        if self.changed:
+            pairs = [f"{key} is {name}" for _, key, name in self.changed]
+            lines.append(f"Rows with the table before their name: {_said(pairs)}.")
+        return ["; " + " ".join(line.split()) for line in lines]
+
+    def statements(self):
+        """The rows, the links and the values, as MEBN writes them."""
+        for t, names in self.names.items():
+            label = f"{self.mapping['entity_types'][t]}_label"
+            for name in names:
+                yield f"(ASSERT ({label} {symbol(name)}))"
+        skel = self.tables.near.skel
+        for f in self.tables.schema.fks:
+            if f.name in self.mapping["relations"]:
+                node, src, dst = self.mapping["relations"][f.name], self.names[f.src], self.names[f.dst]
+                for i, j in enumerate(skel.fk[f.name]):
+                    yield f"(ASSERT (= ({node} {symbol(src[i])}) {symbol(dst[int(j)])}))"
+        for a in self.tables.schema.attrs:
+            if a.name not in self.mapping["attributes"]:
+                continue  # the model doesn't have this column
+            of, names = self.mapping["attributes"][a.name], self.names[a.etype]
+            cells = self.tables.cells.get(a.name) if "number" in of else None
+            for i, k in enumerate(self.tables.values[a.name]):
+                if cells is not None:
+                    yield f"(ASSERT (= ({of['written']} {symbol(names[i])}) {number(float(cells[i]))}))"
+                else:
+                    node = of["number"]["group"] if "number" in of else of["written"]
+                    yield f"(ASSERT (= ({node} {symbol(names[i])}) {symbol(of['states'][int(k)]['written'])}))"
+        # PowerLoom writes a plain name in capitals; MEBN takes the spelling from these lines
+        for names in self.names.values():
+            for name in names:
+                if is_plain(name) and re.search("[a-z]", name):
+                    yield f"; UnBBayes name: {name}"
+
+
+def write(saved: Saved, out: Path) -> None:
+    """The whole file, or none: the old one stays when something fails."""
+    text = "\n".join([*saved.first_lines(out), "", HEAD, *saved.statements()]) + "\n"
+    handle, name = tempfile.mkstemp(prefix=".", suffix=".plm", dir=out.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        os.replace(name, out)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
+def save_data(run: Path, out: Path, all_rows: bool = False) -> list[str]:
+    """Writes OUT for the MEBN editor. Returns what the user should know."""
+    out = Path(out)
+    if out.suffix != ".plm":
+        raise ValueError(f"{out}: the MEBN editor opens a file that ends in .plm")
+    saved = Saved(run)
+    if saved.rows > MAX_ROWS and not all_rows:
+        raise TooManyRows(
+            f"{saved.run} has {saved.rows:,} rows, and that is a lot of data for the MEBN editor. With more than {MAX_ROWS:,}, it can take many "
+            "minutes to open them, or fail to answer. Learn from fewer rows, or ask here: 'mebn-learning ask' works with larger "
+            "tables too. --all-rows writes the file all the same"
+        )
+    write(saved, out)
+    return [
+        saved.summary(out),
+        *saved.warnings(),
+        f"In the MEBN editor, open {saved.model}, then {out} with Load Knowledge Base.",
+    ]

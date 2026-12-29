@@ -456,6 +456,19 @@ def _build_parser() -> argparse.ArgumentParser:
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
 
+    sd = sub.add_parser(
+        "save-data",
+        help="save the rows of a 'learn-data' run for the MEBN editor, as a knowledge base",
+        description="Writes the rows, links and values that a model was learned from as a knowledge base (.plm). In the MEBN editor, open "
+        "the model, then this file with Load Knowledge Base, and ask about your rows. See docs/save-data.md.",
+    )
+    sd.add_argument("run", type=Path, help="the folder of a finished 'learn-data' run")
+    sd.add_argument("out", type=Path, help="the .plm file to write")
+    sd.add_argument(
+        "--all-rows",
+        action="store_true",
+        help="write the file also when it has more rows than the MEBN editor is known to manage",
+    )
     a = sub.add_parser(
         "ask",
         help="ask about one row of your tables: its links and the rows that matter are filled in (needs Java)",
@@ -947,6 +960,10 @@ def _run_command(args) -> int:
                 args.classpath,
                 args.java,
             )
+        elif args.command == "save-data":
+            from mebn_learning import savedata
+
+            print("\n".join(savedata.save_data(args.run, args.out, args.all_rows)))
         elif args.command == "ask":
             from mebn_learning import ask
 
