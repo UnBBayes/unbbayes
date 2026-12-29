@@ -35,6 +35,11 @@ final class NetworkStatusLine extends StatusLine {
 	private final Timer look = new Timer(LOOK_EVERY_MS, e -> refresh());
 	/** Whether there is no message, so that the line gives the size of the network. */
 	private boolean ready = true;
+	/** What says the last message again, for when the program has calculated. */
+	private transient Runnable last = () -> say(null);
+	/** Whether the line says that the program calculates; and the explanation of a message that came meanwhile, or null. */
+	private boolean waiting;
+	private String heldExplanation;
 	/** Whether the message is about something to do. */
 	private boolean offering;
 
@@ -48,6 +53,11 @@ final class NetworkStatusLine extends StatusLine {
 
 	/** Shows what the last action did; the program's word for "nothing going on" gives way to the size of the network. */
 	void say(String message) {
+		last = () -> say(message);
+		heldExplanation = null;
+		if (waiting) {
+			return;
+		}
 		offering = false;
 		ready = message == null || message.equals(words.getString("statusReadyLabel"))
 				|| message.equals(JunctionTreeAlgorithm.getResource().getString("statusReady"));
@@ -60,6 +70,11 @@ final class NetworkStatusLine extends StatusLine {
 
 	/** Shows a message with one thing to do about it, <i>Show</i>, until the next message. */
 	void say(String message, Runnable show) {
+		last = () -> say(message, show);
+		heldExplanation = null;
+		if (waiting) {
+			return;
+		}
 		ready = false;
 		offering = true;
 		setText(message, words.getString("statusShow"), () -> {
@@ -68,6 +83,31 @@ final class NetworkStatusLine extends StatusLine {
 				say(message, show); // the line takes an offer away once it is taken, but there is still something to show
 			}
 		});
+	}
+
+	/** @param text says that the program calculates, with a bar, until it is called with null; the messages wait meanwhile */
+	void setWait(String text) {
+		waiting = false;
+		setBusy(text != null);
+		if (text != null) {
+			setText(text);
+			waiting = true;
+			return;
+		}
+		String explanation = heldExplanation;
+		last.run();
+		if (explanation != null) {
+			explain(explanation);
+		}
+	}
+
+	@Override
+	public void explain(String explanation) {
+		if (waiting) {
+			heldExplanation = explanation;
+		} else {
+			super.explain(explanation);
+		}
 	}
 
 	/** @return whether the message is about something to do */
@@ -95,7 +135,7 @@ final class NetworkStatusLine extends StatusLine {
 	 */
 	void refresh() {
 		NetworkController controller = canvas.getController();
-		Network network = ready && controller != null ? controller.getNetwork() : null;
+		Network network = ready && !waiting && controller != null ? controller.getNetwork() : null;
 		if (network != null && !(controller.getScreen() != null && controller.getScreen().isCompiling())) {
 			Collection<? extends INode> helpers = NetworkWindow.helpers(controller.getInferenceAlgorithm());
 			int nodes = 0;

@@ -426,7 +426,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 - ***Not this state*, more than once.** A node with more than two states can have several. The list then says *not low, not high*, and from three on *3 states ruled out*, with their names in the tooltip. *Observe* on another state takes their place. On an observed state, *Not this state* takes the place of the observation. When only one state is left, it isn't marked as observed: the list still says what the user entered.
     - **Evidence with only 0 and one other number,** from a file or another part of UnBBayes, says the same thing: the states with 0 are ruled out. It shows as *not low, not high*, not as uncertain.
 
-**The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)).
+**The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)). On a Mac a screen reader [may not say it by itself](#screen-readers-on-a-mac).
 
 ### A long compile
 
@@ -434,6 +434,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 ![After: the network is compiling for some seconds, and Model stays until it is done](../assets/design/core-5/dark/36-compiling.png#only-dark)
 
 - ***Model* stays, faded, until the beliefs are there.** So a network that can't be compiled never shows an empty *Beliefs*, and the [line above the canvas](#the-probability-table) comes where the user already is.
+- **What is faded:** the canvas from the moment the status line says *Compiling…*, and in *Beliefs* also the list and the panel, because they have numbers too.
 - The seconds count from 1 on. How long it will take isn't known, so the bar never shows a share.
 - **When it compiles for another algorithm,** or for an edit made while *Beliefs* was open, *Beliefs* stays in the place of *Model*, faded in the same way.
 - An update after an observation looks the same, with *Updating…*. The old numbers are faded, so nobody reads them as new.
@@ -1008,6 +1009,9 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | This network is a section of a larger one. All sections are calculated together. | Esta rede é uma seção de uma rede maior. Todas as seções são calculadas juntas. |
 | Observed: {0} = “{1}” · Observed: {0} is not “{1}” · Uncertain evidence: {0} | Observado: {0} = “{1}” · Observado: {0} não é “{1}” · Evidência incerta: {0} |
 | Taken back: {0} · All evidence was cleared | Desfeito: {0} · Todas as evidências foram retiradas |
+| Observed: {0} is not “{1}” or “{2}” · Observed: {1} states of {0} ruled out | Observado: {0} não é “{1}” nem “{2}” · Observado: {1} estados de {0} excluídos |
+| The evidence was changed · Undone: {0} | As evidências foram alteradas · Desfeito: {0} |
+| junction tree, 0.02 s | árvore de junção, 0,02 s |
 | Undo: observe {0} = “{1}” · observe that {0} is not “{1}” | Desfazer: observar {0} = “{1}” · observar que {0} não é “{1}” |
 | Observe “{0}” · Take back “{0}” | Observar “{0}” · Desfazer “{0}” |
 | not low, not high · 3 states ruled out | não é “baixo”, não é “alto” · 3 estados excluídos |
@@ -1019,7 +1023,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | 3 nodes selected | 3 nós selecionados |
 | Align: Left · Right · Top · Bottom | Alinhar: À esquerda · À direita · Em cima · Embaixo |
 | Distribute: Horizontally · Vertically | Distribuir: Na horizontal · Na vertical |
-| Compiling… · Updating… · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 8 segundos até agora. Crenças abre quando terminar. |
+| Compiling… · Updating… · 1 second so far. · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 1 segundo até agora. · 8 segundos até agora. Crenças abre quando terminar. |
 | The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |
@@ -1064,7 +1068,7 @@ keyboard. *View › Keys* hides it.
 |---|---|
 | F6, ⇧F6 | Next part, previous part: tool bar, tabs, list, canvas, table, panel |
 | Tab | Next control inside a part. On the canvas and in the lists, Tab leaves them |
-| ↑ ↓ on a card | Next state, previous state. A screen reader says its name and its probability |
+| ↑ ↓ on a card | Next state, previous state. A screen reader says its name and its probability ([maybe not on a Mac](#screen-readers-on-a-mac)) |
 | ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction. On a card, ← and → do it without ⌥ too |
 | Space | Observes the state, or takes it back, when the key is let go. A press of the mouse on the canvas takes the focus off the state, and Space does nothing then. Held while dragging, it moves the canvas, as today, and changes no evidence |
 | Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
@@ -1090,6 +1094,20 @@ on the selected row, or on the first row when none is selected.
 - **Two colours of today are too weak** and aren't used for controls: the node border (1.5:1 in light, 1.4:1 in dark) and the dot of a chance node in light (2.97:1). The border stays only for lines inside tables.
 - **Never colour alone:** observed has a check mark, *best choice* is written, and the most likely state comes first or has the highest number.
 - **Screen readers:** a card reads *Has lung cancer: yes 44.4%, no 55.6%*, and *observed* when it is. A cell of a table reads its state, its number and its case, in this order: *yes, 0.8. Has bronchitis = yes, Tuberculosis or cancer = no*. In a marked column it adds *This column adds up to 0.9*.
+
+### Screen readers on a Mac
+
+Java 21 tells macOS when the keyboard goes to another control, but not when the words of the same control change. So VoiceOver may not read
+two things by itself: the card or the state that the keys go to on the canvas, and a new message in the status line. This comes from
+reading Java's code; nobody has listened yet. Before 5.0 somebody listens to three steps:
+
+| Step | In 5.0 |
+|---|---|
+| ↑ ↓ and ⌥ with an arrow on the cards: the card or the state is spoken | May be a known limit |
+| Space on a state: the message in the status line is spoken | May be a known limit |
+| Observing a state and hearing the new probability with only the list and the panel | Has to work |
+
+What stays silent goes into the known limits, with what to do instead: use the list and the panel, which have the same numbers.
 
 ## Risks
 

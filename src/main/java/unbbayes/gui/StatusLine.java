@@ -105,6 +105,8 @@ public class StatusLine extends JPanel {
 	private transient Runnable onAction;
 	/** Where the keyboard's focus was before it came to the action, or null. */
 	private Component focusBeforeAction;
+	/** Moves while the program calculates; null otherwise. */
+	private JComponent bar;
 	private final JLabel value = new JLabel();
 	private List<String> warnings = Collections.emptyList();
 	/** The button that has the keyboard's focus, or null. */
@@ -287,6 +289,23 @@ public class StatusLine extends JPanel {
 	public void explain(String explanation) {
 		text.setExplanation(explanation);
 		text.getAccessibleContext().setAccessibleDescription(explanation);
+	}
+
+	/** @param busy whether a bar beside the text shows that the program calculates */
+	void setBusy(boolean busy) {
+		if (busy == (bar != null)) {
+			return;
+		}
+		if (busy) {
+			bar = WindowWait.bar(80, 4);
+			bar.setName("statusBar");
+			add(bar, 1);
+		} else {
+			remove(bar);
+			bar = null;
+		}
+		revalidate();
+		repaint();
 	}
 
 	/** @return the text, or an empty one */

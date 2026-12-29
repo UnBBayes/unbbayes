@@ -449,6 +449,13 @@ public class PNCompilationPane extends JPanel {
         explainStatus(null); // what it said about the text before
     }
 
+    /** @param text what the status line of Core 5.0 says, with a bar, until it is called with null */
+    void setStatusWait(String text) {
+        if (statusLine != null) {
+            statusLine.setWait(text);
+        }
+    }
+
     /** @param explanation what the tooltip says about the status, until the next one; null for nothing */
     void explainStatus(String explanation) {
         this.status.setToolTipText(explanation);

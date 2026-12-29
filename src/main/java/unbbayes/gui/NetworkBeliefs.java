@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -88,6 +89,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private boolean moveExplained;
 	/** What the status line says about the first move, and what it said before; null when it doesn't. */
 	private String notice, beforeNotice;
+	/** What the status line will say in a moment; null for nothing new. */
+	private String toSay;
 	private transient List<Node> selectedAtNotice;
 
 	/** @return the cards for this window, or null if it always shows the compiled network as today: a plug-in's own window does */
@@ -324,6 +327,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	void close() {
 		open = false;
 		hideNotice();
+		steps.forgetLastSaid();
 		compilation = window.getController().getSENController().getCompilations();
 	}
 
@@ -639,7 +643,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void showWait(BeliefUpdates.Wait wait) {
-		// the window has the wait cursor; the words come with a later part of #2989
+		window.showWait(wait);
 	}
 
 	@Override
@@ -660,9 +664,29 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		for (Runnable listener : listeners) {
 			listener.run();
 		}
-		if (updates.isOutOfDate()) {
-			say(words.getString("beliefsNotCounted"));
+		sayWhatWasDone();
+	}
+
+	/** <i>Observed: Dyspnoea? = "yes" &middot; junction tree, 0.02 s</i>: the last step, and then how it was calculated. */
+	private void sayWhatWasDone() {
+		List<String> parts = new ArrayList<String>();
+		if (steps.getLastSaid() != null) {
+			parts.add(steps.getLastSaid());
 		}
+		if (updates.isOutOfDate()) {
+			parts.add(words.getString("beliefsNotCounted"));
+		} else if (updates.getUpdateNanos() >= 0 && !parts.isEmpty()) {
+			parts.add(MessageFormat.format(words.getString("calculatedBy"), words.getString("calculatedJunctionTree"), // see fits()
+					secondsText(updates.getUpdateNanos() / 1e9, Locale.getDefault())));
+		}
+		if (!parts.isEmpty()) {
+			say(String.join(" \u00b7 ", parts));
+		}
+	}
+
+	/** @return <i>0.02</i>, <i>&lt;0.01</i> for less, and one decimal from 10 seconds on */
+	static String secondsText(double seconds, Locale locale) {
+		return seconds < 0.01 ? "<" + String.format(locale, "%.2f", 0.01) : String.format(locale, seconds < 9.995 ? "%.2f" : "%.1f", seconds);
 	}
 
 	private void refresh() {
@@ -692,7 +716,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/** Later, because the algorithm also writes to the status line when it ends, on this thread but later (#2988). */
 	private void say(String text) {
-		SwingUtilities.invokeLater(() -> window.setStatus(text));
+		boolean first = toSay == null;
+		toSay = text;
+		if (first) { // of what comes together, only the last text counts: a refusal takes the place of the step
+			SwingUtilities.invokeLater(() -> {
+				String last = toSay;
+				toSay = null;
+				window.setStatus(last);
+			});
+		}
 	}
 
 	// ---- what the cards show

@@ -781,6 +781,31 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** Transparent layer over the window that takes its input while it compiles. */
 	private JComponent inputBlocker = null;
 
+	/** What this window shows while it is closed to input; null without the new window of Core 5.0. */
+	private transient WindowWait wait;
+
+	/** @param wait what to show about an update of the beliefs that runs */
+	void showWait(unbbayes.controller.BeliefUpdates.Wait wait) {
+		if (this.wait != null) {
+			this.wait.show(wait);
+		}
+	}
+
+	/** @return what this window shows while it is closed to input; null before the first time, and without the new window */
+	WindowWait getWait() {
+		return wait;
+	}
+
+	/** @param text what the status line says, with a bar, until it is called with null */
+	void setStatusWait(String text) {
+		if (pnCompilationPane != null) {
+			pnCompilationPane.setStatusWait(text);
+		}
+		if (pnEditionPane != null) {
+			pnEditionPane.setStatusWait(text);
+		}
+	}
+
 	/** What had the focus in this window when the compilation started. */
 	private Component focusBeforeCompiling = null;
 
@@ -884,13 +909,22 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		if (closed) {
 			if (inputBlocker == null) {
 				inputBlocker = createInputBlocker(layers);
+				if (WindowStyle.current() == WindowStyle.NEW && graphPane != null) {
+					wait = new WindowWait(this, resource);
+				}
 			}
 			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 			focusBeforeCompiling = focused != null && isAncestorOf(focused) ? focused : null;
 			inputBlocker.setBounds(0, 0, layers.getWidth(), layers.getHeight());
 			layers.add(inputBlocker, JLayeredPane.MODAL_LAYER);
+			if (wait != null) {
+				wait.begin(inputBlocker, updating);
+			}
 			inputBlocker.requestFocusInWindow();
 		} else {
+			if (wait != null) {
+				wait.end();
+			}
 			layers.remove(inputBlocker);
 			layers.repaint();
 			if (focusBeforeCompiling != null && focusBeforeCompiling.isShowing()) {
@@ -921,7 +955,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 				graphPane.zoomToFit(1); // forgets the room of the nodes that were there, so no scroll bar comes for it
 			}
 			pane.setMiddle(empty ? start : null);
-			pnEditionPane.getBtnCompile().setEnabled(!empty);
+			if (!isCompiling()) { // meanwhile it is off, and comes back with the end
+				pnEditionPane.getBtnCompile().setEnabled(!empty);
+			}
 		};
 		look.run();
 		// the canvas takes all shapes off and puts them back to draw a network again, so look when it is done
@@ -1094,8 +1130,25 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	}
 
 	/** A transparent component that swallows mouse and key events and follows the size of {@code layers}. */
-	private static JComponent createInputBlocker(final JLayeredPane layers) {
-		final JPanel blocker = new JPanel();
+	private JComponent createInputBlocker(final JLayeredPane layers) {
+		final JPanel blocker = new JPanel(null) { // the box in the middle has its own place
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void paintComponent(java.awt.Graphics g) {
+				super.paintComponent(g);
+				if (wait != null) {
+					wait.paintVeil(g);
+				}
+			}
+
+			@Override
+			public void doLayout() {
+				if (wait != null) {
+					wait.layOut();
+				}
+			}
+		};
 		blocker.setOpaque(false);
 		blocker.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 		MouseAdapter swallowMouse = new MouseAdapter() {

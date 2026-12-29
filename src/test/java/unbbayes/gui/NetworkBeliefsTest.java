@@ -41,11 +41,14 @@ import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.LookAndFeel;
 import javax.swing.MenuSelectionManager;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import org.junit.After;
@@ -56,6 +59,7 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.MainController;
 import unbbayes.controller.Observation;
 import unbbayes.draw.CanvasZoom;
@@ -394,7 +398,8 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
 		click("A", 0);
 		assertEquals(0.01, belief("A", 0), 1e-6);
-		assertEquals(GuiWords.of("beliefsNotCounted"), window.getStatus().getText());
+		String waits = window.getStatus().getText();
+		assertTrue(waits, waits.endsWith(" \u00b7 " + GuiWords.of("beliefsNotCounted")));
 		press(KeyEvent.VK_ENTER, 0);
 		assertEquals(1, belief("A", 0), 1e-6);
 		click("X", 0);
@@ -413,6 +418,206 @@ public class NetworkBeliefsTest {
 		String status = window.getStatus().getText();
 		assertTrue(status, status.contains("\u201c" + node("E").getStateAt(1) + "\u201d"));
 		assertTrue(status, status.endsWith(isPortuguese() ? "Não foi adicionado." : "It wasn't added."));
+	}
+
+	/** What the last action did, and then how it was calculated (#3446 was about the Portuguese words). */
+	@Test
+	public void theStatusLineSaysWhatTheLastActionDid() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		boolean pt = isPortuguese();
+		String name = node("X").getDescription(), yes = "\u201c" + node("X").getStateAt(0) + "\u201d";
+		String observed = (pt ? "Observado: " : "Observed: ") + name + " = " + yes;
+		click("X", 0);
+		assertSaid(observed, true);
+		click("X", 0);
+		assertSaid(pt ? "Desfeito: " + name : "Taken back: " + name, true);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		assertSaid((pt ? "Desfeito: " : "Undone: ") + window.getGraphPane().getUndoManager().getRedoPresentationName().replaceFirst("^\\S+ ", ""), true);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().redo());
+		assertSaid(observed, true);
+		EdtTestSupport.runOnEdt(() -> named(window, "clearEvidence").doClick(0));
+		assertSaid(pt ? "Todas as evid\u00eancias foram retiradas" : "All evidence was cleared", true);
+	}
+
+	/** Coming back to Beliefs isn't an observation, but a step that is undone in Model is said when Beliefs opens for it. */
+	@Test
+	public void theStatusLineForgetsTheStepInModel() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		seeBeliefs();
+		String status = window.getStatus().getText();
+		assertFalse(status, status.contains("X"));
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		await(() -> window.isCompiled() && !window.isCompiling() && !beliefs().getUpdates().isRunning()); // it compiles on its own thread
+		assertTrue(beliefs().isOpen());
+		status = window.getStatus().getText();
+		assertTrue(status, status.startsWith(isPortuguese() ? "Desfeito: " : "Undone: "));
+	}
+
+	@Test
+	public void theTimeHasTheDecimalsThatCount() {
+		assertEquals("<0.01", NetworkBeliefs.secondsText(0.0004, Locale.ENGLISH));
+		assertEquals("0.02", NetworkBeliefs.secondsText(0.02, Locale.ENGLISH));
+		assertEquals("9.99", NetworkBeliefs.secondsText(9.99, Locale.ENGLISH));
+		assertEquals("10.0", NetworkBeliefs.secondsText(9.996, Locale.ENGLISH));
+		assertEquals("0,02", NetworkBeliefs.secondsText(0.02, new Locale("pt")));
+	}
+
+	/** @param calculated whether the calculation and its time follow */
+	private void assertSaid(String what, boolean calculated) throws Exception {
+		EdtTestSupport.settle();
+		String status = window.getStatus().getText();
+		String how = isPortuguese() ? "\u00e1rvore de jun\u00e7\u00e3o, <?\\d+,\\d+ s" : "junction tree, <?\\d+\\.\\d+ s";
+		assertTrue(status, status.matches(java.util.regex.Pattern.quote(what) + (calculated ? " \u00b7 " + how : "")));
+	}
+
+	/** The network compiles for long: the status line says so, then a box on the canvas, and the message of the end comes after it. */
+	@Test
+	public void aLongCompileIsSaid() throws Throwable {
+		open(load(ASIA));
+		String compiling = isPortuguese() ? "Compilando\u2026" : "Compiling\u2026";
+		int[] before = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			before[0] = lookOf(window.getGraphPane());
+			window.getGraphPane().add(new JLabel()); // drawing the network again looks whether it is empty
+			window.setCompiling(true);
+			assertNull("not at once", findNamed(window, "statusBar"));
+		});
+		EdtTestSupport.settle();
+		assertFalse(named(window, "seeBeliefs").isEnabled());
+		await(() -> findNamed(window, "statusBar") != null); // after 0.2 seconds
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(compiling, lineOf(window).getText());
+			assertNull(findNamed(window, "waitBox"));
+			window.showWait(BeliefUpdates.Wait.CANVAS); // what comes after 1 second
+			JComponent box = (JComponent) findNamed(window, "waitBox");
+			Rectangle on = SwingUtilities.convertRectangle(box.getParent(), box.getBounds(), window);
+			Component canvas = SwingUtilities.getAncestorOfClass(JScrollPane.class, window.getGraphPane());
+			Rectangle over = SwingUtilities.convertRectangle(canvas.getParent(), canvas.getBounds(), window);
+			assertTrue(over + " " + on, over.contains(on));
+			assertEquals("in the middle", over.getCenterX(), on.getCenterX(), 1);
+			assertEquals("in the middle", over.getCenterY(), on.getCenterY(), 1);
+			assertEquals(isPortuguese() ? "1 segundo at\u00e9 agora. Cren\u00e7as abre quando terminar." : "1 second so far. Beliefs opens when it's done.",
+					((JLabel) findNamed(window, "waitTime")).getText());
+			assertTrue(window.getWait().getTimeText(8).startsWith(isPortuguese() ? "8 segundos" : "8 seconds"));
+			assertTrue("the network is faded", lookOf(window.getGraphPane()) != before[0]);
+			window.setStatus("the end");
+			assertEquals("it still runs", compiling, lineOf(window).getText());
+			window.setCompiling(false);
+			assertEquals("the end", lineOf(window).getText());
+			assertTrue(named(window, "seeBeliefs").isEnabled());
+			assertNull(findNamed(window, "statusBar"));
+			assertNull(findNamed(window, "waitBox"));
+			assertEquals(before[0], lookOf(window.getGraphPane()));
+			window.showWait(BeliefUpdates.Wait.CANVAS);
+			assertNull("nothing runs", findNamed(window, "waitBox"));
+		});
+	}
+
+	/** An update for long looks the same, over the old numbers, also those beside the canvas. */
+	@Test
+	public void aLongUpdateIsSaid() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			String said = window.getStatus().getText();
+			int list = lookOf(beliefs().getList());
+			beliefs().setClosedToInput(true);
+			beliefs().showWait(BeliefUpdates.Wait.STATUS_LINE);
+			assertEquals(isPortuguese() ? "Atualizando\u2026" : "Updating\u2026", lineOf(beliefs()).getText());
+			assertTrue("the list is faded", lookOf(beliefs().getList()) != list);
+			beliefs().showWait(BeliefUpdates.Wait.CANVAS);
+			assertEquals(isPortuguese() ? "1 segundo at\u00e9 agora." : "1 second so far.", ((JLabel) findNamed(window, "waitTime")).getText());
+			beliefs().showWait(BeliefUpdates.Wait.NONE);
+			beliefs().setClosedToInput(false);
+			assertEquals("an update that failed says nothing new", said, lineOf(beliefs()).getText());
+			assertEquals(list, lookOf(beliefs().getList()));
+		});
+	}
+
+	/** Today's window has only the wait cursor. */
+	@Test
+	public void todaysWindowSaysNothingWhileItCompiles() throws Throwable {
+		open("classic", new FlatLightLaf(), load(ASIA));
+		EdtTestSupport.runOnEdt(() -> {
+			window.setCompiling(true);
+			window.showWait(BeliefUpdates.Wait.CANVAS);
+			assertNull(window.getWait());
+			assertNull(findNamed(window, "waitBox"));
+			window.setCompiling(false);
+		});
+	}
+
+	/** For the pull request, next to the page's picture 36. */
+	@Test
+	public void picturesOfAWait() throws Throwable {
+		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
+			if (frame != null) {
+				EdtTestSupport.runOnEdt(() -> frame.dispose());
+				EdtTestSupport.settle();
+			}
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+				window.setCompiling(true);
+				window.showWait(BeliefUpdates.Wait.CANVAS);
+			});
+			picture(look, "compiling-");
+			EdtTestSupport.runOnEdt(() -> window.setCompiling(false));
+			seeBeliefs();
+			click("X", 0);
+			EdtTestSupport.runOnEdt(() -> {
+				beliefs().choose(node("L"));
+				beliefs().setClosedToInput(true);
+				beliefs().showWait(BeliefUpdates.Wait.CANVAS);
+			});
+			picture(look, "updating-");
+			EdtTestSupport.runOnEdt(() -> beliefs().setClosedToInput(false));
+			picture(look, "observed-");
+		}
+	}
+
+	/** @return a number for the picture of a part of the window: the same one as long as it looks the same */
+	private int lookOf(Component part) {
+		BufferedImage image = new BufferedImage(window.getWidth(), window.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		window.printAll(g);
+		g.dispose();
+		Component shown = part == window.getGraphPane() ? SwingUtilities.getAncestorOfClass(JScrollPane.class, part) : part;
+		Rectangle at = SwingUtilities.convertRectangle(shown.getParent(), shown.getBounds(), window);
+		int sum = 0;
+		for (int x = 0; x < at.width; x++) {
+			for (int y = 0; y < at.height; y++) {
+				sum = 31 * sum + image.getRGB(at.x + x, at.y + y);
+			}
+		}
+		return sum;
+	}
+
+	private static NetworkStatusLine lineOf(Container in) {
+		return (NetworkStatusLine) find(SwingUtilities.getRootPane(in), part -> part instanceof NetworkStatusLine && part.isShowing());
+	}
+
+	private static Component findNamed(Container in, String name) {
+		return find(in, part -> name.equals(part.getName()) && part.isShowing());
+	}
+
+	private static Component find(Container in, java.util.function.Predicate<Component> wanted) {
+		for (Component part : in.getComponents()) {
+			Component found = wanted.test(part) ? part : part instanceof Container ? find((Container) part, wanted) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	private static boolean isPortuguese() {

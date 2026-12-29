@@ -82,7 +82,7 @@ public class BeliefUpdates {
 	/** The longest time of compiling, in milliseconds, after which beliefs update at once. */
 	static final long AT_ONCE_UP_TO = 2000;
 	/** When the wait state shows in the status line, and when also on the canvas, in milliseconds. */
-	static final int STATUS_LINE_AFTER = 200, CANVAS_AFTER = 1000;
+	public static final int STATUS_LINE_AFTER = 200, CANVAS_AFTER = 1000;
 
 	private final SingleEntityNetwork network;
 	private final Supplier<? extends IInferenceAlgorithm> algorithm;
@@ -98,6 +98,8 @@ public class BeliefUpdates {
 	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
 	/** The beliefs right after compiling. */
 	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
+	/** How long the last update took, or -1 if what is observed now didn't need one. */
+	private long updateNanos = -1;
 	private boolean slow = true;
 	private Boolean chosen;
 	private FutureTask<Result> running;
@@ -143,6 +145,7 @@ public class BeliefUpdates {
 		beliefs = readBeliefs();
 		beforeEvidence = beliefs; // an update makes new arrays, so nobody writes to these
 		slow = milliseconds > AT_ONCE_UP_TO;
+		updateNanos = -1;
 		changed();
 	}
 
@@ -166,6 +169,11 @@ public class BeliefUpdates {
 	/** @return whether an update runs. It can't be stopped, and until it ends no observation is taken */
 	public boolean isRunning() {
 		return running != null;
+	}
+
+	/** @return how long the last update took, in nanoseconds; -1 if there was none since the observations changed last */
+	public long getUpdateNanos() {
+		return updateNanos;
 	}
 
 	/** @return whether an observation isn't counted yet */
@@ -342,6 +350,7 @@ public class BeliefUpdates {
 		if (isAtOnce() && isOutOfDate() || isMissing()) {
 			update();
 		} else {
+			updateNanos = -1;
 			window.beliefsChanged();
 		}
 	}
@@ -403,6 +412,7 @@ public class BeliefUpdates {
 			held = new LinkedHashMap<TreeVariable, Observation>(counted);
 			wanted = new LinkedHashMap<TreeVariable, Observation>(counted);
 			beliefs = result.beliefs;
+			updateNanos = result.nanos;
 			addedThen = new ArrayList<INode>(EnteredEvidence.addedNodes(network));
 		} else {
 			enterCountedAgain(); // the network may hold a part of what was tried
@@ -446,6 +456,7 @@ public class BeliefUpdates {
 		private Map<TreeVariable, float[]> beliefs;
 		private final List<Refusal> refusals = new ArrayList<Refusal>();
 		private Throwable failure;
+		private long nanos;
 	}
 
 	private static final class Refusal {
@@ -466,6 +477,7 @@ public class BeliefUpdates {
 	 */
 	private Result calculate(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
 			Map<TreeVariable, Observation> after) {
+		long start = System.nanoTime();
 		Result result = new Result();
 		try {
 			DistributionRefusedException.check(network, algorithm);
@@ -482,6 +494,7 @@ public class BeliefUpdates {
 			result.failure = e; // the next update enters everything again, whatever the engine holds now
 			result.refusals.clear();
 		}
+		result.nanos = System.nanoTime() - start;
 		return result;
 	}
 
