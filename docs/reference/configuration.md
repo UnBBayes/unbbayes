@@ -19,7 +19,7 @@ They are in the folder `.unbbayes` in your home folder: `~/.unbbayes` on macOS a
 
 | File or folder | What it holds | Written |
 |---|---|---|
-| `config.cfg` | the list in **File > Recent Files**, up to 10 files | when you quit |
+| `config.cfg` | the list in **File > Recent Files**: the 10 files opened last | when you quit |
 | `plugins/` | plug-ins you add for yourself (from version 4.51.0) | made on the first start; you fill it |
 | `examples/gallery/` | the models you download with **File > Get All Gallery Models...**, unless you choose another folder | when you download them |
 | `lessons/` | the networks of the [assistant's lessons](../user-guide/assistant.md#learn-with-a-lesson), from versions before 4.52.0, with your changes if you saved them | no longer; the files there stay as they are |

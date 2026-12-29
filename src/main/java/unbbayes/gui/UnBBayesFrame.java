@@ -1120,8 +1120,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @throws IOException if the file can't be read
 	 */
 	public UnBBayesModule loadCopy(File file, UnBBayesModule module, String name) throws IOException {
-		unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
-		List<String> recentFiles = new ArrayList<String>(configurations.getPreviewOpenFiles());
+		Runnable recentFiles = ConfigurationsController.getInstance().getConfigurations().rememberPreviewFiles();
 		try {
 			UnBBayesModule copy = controller.loadNet(file, module);
 			if (copy != null) {
@@ -1133,7 +1132,7 @@ public class UnBBayesFrame extends JFrame {
 			}
 			return copy;
 		} finally {
-			configurations.setPreviewOpenFiles(recentFiles); // loading adds the file to them
+			recentFiles.run(); // loading adds the file to them
 		}
 	}
 

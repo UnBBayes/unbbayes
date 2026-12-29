@@ -382,6 +382,39 @@ public class StartPageTest {
 		assertEquals(Arrays.asList("old.net", "new.net"), read.getPreviewOpenFiles());
 	}
 
+	/** The file that was added first may be the one that somebody works on every day. */
+	@Test
+	public void theFileOpenedLongestAgoLeavesTheList() {
+		Configurations settings = new Configurations();
+		for (int i = 0; i < 10; i++) {
+			settings.addPreviewFile(i + ".net");
+		}
+		settings.addPreviewFile("0.net");
+		assertEquals("no file is there twice", 10, settings.getPreviewOpenFiles().size());
+		settings.addPreviewFile("new.net");
+		assertEquals(Arrays.asList("2.net", "3.net", "4.net", "5.net", "6.net", "7.net", "8.net", "9.net", "0.net", "new.net"),
+				settings.getPreviewOpenFiles());
+		assertEquals(0, settings.getPreviewOpenedAt("1.net"));
+		assertTrue(settings.getPreviewOpenedAt("0.net") > 0);
+	}
+
+	/** An example isn't a recent file. With a full list, it pushed one out for a moment, which came back without its day. */
+	@Test
+	public void whatIsNoRecentFileLeavesTheDays() {
+		Configurations settings = new Configurations();
+		for (int i = 0; i < 10; i++) {
+			settings.addPreviewFile(i + ".net");
+		}
+		List<String> before = new ArrayList<String>(settings.getPreviewOpenFiles());
+		long day = settings.getPreviewOpenedAt("0.net");
+		Runnable recentFiles = settings.rememberPreviewFiles();
+		settings.addPreviewFile("example.net");
+		recentFiles.run();
+		assertEquals(before, settings.getPreviewOpenFiles());
+		assertEquals(day, settings.getPreviewOpenedAt("0.net"));
+		assertEquals(0, settings.getPreviewOpenedAt("example.net"));
+	}
+
 	// ---- in the main window
 
 	private void openFrame(String window) throws Throwable {
