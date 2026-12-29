@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.GridBagLayout;
+import java.awt.Font;
+import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.GridBagConstraints;
 import java.util.ResourceBundle;
@@ -12,6 +14,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -30,7 +33,24 @@ final class UpdateLine extends JPanel {
 	private final WrappedText text = new WrappedText(false);
 
 	private final JButton button = new JButton();
-	private final JLabel keys = new JLabel(Shortcuts.isMac() ? "\u2318\u21a9" : "Ctrl+Enter");
+	/** The keys of <i>Update now</i>, in the muted colour. */
+	private final JLabel keys = new JLabel(Shortcuts.isMac() ? "\u2318\u21a9" : "Ctrl+Enter") {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension size = super.getPreferredSize();
+			size.width += NodeValueList.sharpExtra(this, getText());
+			return size;
+		}
+
+		@Override
+		public Color getForeground() {
+			return CanvasPalette.current().mutedText();
+		}
+	};
+	/** Whether the button was used, so that the keyboard has to go somewhere else when the line goes. */
+	private boolean used;
 
 	/** @param update what the button does */
 	UpdateLine(ResourceBundle words, Runnable update) {
@@ -42,7 +62,10 @@ final class UpdateLine extends JPanel {
 		text.setName("updateLineText");
 		place.add(text);
 		button.setName("updateHere");
-		button.addActionListener(e -> update.run());
+		button.addActionListener(e -> {
+			used = true;
+			update.run();
+		});
 		keys.setName("updateKeys");
 		JPanel middle = new JPanel(new GridBagLayout()); // the button keeps its height beside a text of three lines
 		middle.setOpaque(false);
@@ -50,6 +73,12 @@ final class UpdateLine extends JPanel {
 		beside.insets = new Insets(0, 0, 0, UIScale.scale(12));
 		middle.add(keys, beside);
 		middle.add(button);
+		JLabel mark = new JLabel("!"); // so that the colour isn't the only sign
+		mark.setName("updateMark");
+		mark.setFont(mark.getFont().deriveFont(Font.BOLD));
+		mark.setVerticalAlignment(SwingConstants.CENTER);
+		mark.getAccessibleContext().setAccessibleName("");
+		add(mark, BorderLayout.WEST);
 		add(place, BorderLayout.CENTER);
 		add(middle, BorderLayout.EAST);
 		setVisible(false);
@@ -67,6 +96,14 @@ final class UpdateLine extends JPanel {
 		getAccessibleContext().setAccessibleName(what + rest);
 		button.setText(name);
 		keys.setVisible(byKey);
+		button.putClientProperty("FlatLaf.style", byKey ? ModelHeader.MAIN_CHOICE : null); // the other one changes the network for good
+	}
+
+	/** @return whether the keyboard is on the button or the button was used since the last call */
+	boolean takeUsed() {
+		boolean was = used || button.isFocusOwner();
+		used = false;
+		return was;
 	}
 
 	/** Follows the theme. */

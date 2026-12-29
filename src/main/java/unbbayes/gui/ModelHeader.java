@@ -48,6 +48,11 @@ final class ModelHeader extends JPanel {
 	private final Component afterList = Box.createHorizontalStrut(UIScale.scale(10));
 	private final ViewSwitch views;
 	private final JButton more;
+	/** The look of a default button, for a button that isn't the real one. */
+	static final String MAIN_CHOICE = "background:$Button.default.background;foreground:$Button.default.foreground;"
+			+ "borderColor:$Button.default.borderColor;hoverBackground:$Button.default.hoverBackground;"
+			+ "pressedBackground:$Button.default.pressedBackground";
+
 	private final JButton seeBeliefs;
 	private OpenCopyAction openCopy;
 
@@ -90,9 +95,7 @@ final class ModelHeader extends JPanel {
 		seeBeliefs = new JButton(words.getString("seeBeliefs"));
 		seeBeliefs.setName("seeBeliefs");
 		// the look of a default button, for the main choice; not made the real one, which would take Enter from the window
-		seeBeliefs.putClientProperty("FlatLaf.style", "background:$Button.default.background;"
-				+ "foreground:$Button.default.foreground;borderColor:$Button.default.borderColor;"
-				+ "hoverBackground:$Button.default.hoverBackground;pressedBackground:$Button.default.pressedBackground");
+		seeBeliefs.putClientProperty("FlatLaf.style", MAIN_CHOICE);
 		seeBeliefs.addActionListener(e -> compile.doClick(0));
 
 		add(list);

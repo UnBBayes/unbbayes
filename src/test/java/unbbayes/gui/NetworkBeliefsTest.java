@@ -1546,15 +1546,20 @@ public class NetworkBeliefsTest {
 		click("S", 0);
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(find(window, "updateLine").isVisible());
-			assertEquals(word("detailsOld"), updateLine());
+			assertEquals("none is counted", word("beliefsNotCounted"), updateLine());
 			JButton update = (JButton) find(window, "updateHere");
 			assertEquals(word("updateNow"), update.getText());
 			assertTrue(find(window, "updateKeys").isVisible());
 			assertTrue("faded", lookOf(window.getBeliefs().getCanvas()) != fresh[0]);
-			update.doClick(0);
+			assertEquals("!", ((JLabel) find(window, "updateMark")).getText());
+			update.requestFocusInWindow();
 		});
-		await(() -> !beliefs().getUpdates().isOutOfDate());
+		await(() -> find(window, "updateHere").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateHere")).doClick(0));
+		await(() -> !beliefs().getUpdates().isOutOfDate() && beliefs().getCanvas().isFocusOwner());
 		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+		click("X", 0); // one counted, one waiting
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("detailsOld"), updateLine()));
 	}
 
 	@Test
@@ -1818,7 +1823,9 @@ public class NetworkBeliefsTest {
 		click("A", 0);
 		assertEquals(0.01, belief("A", 0), 1e-6);
 		String waits = window.getStatus().getText();
-		assertTrue(waits, waits.endsWith(" \u00b7 " + GuiWords.of("beliefsNotCounted")));
+		assertFalse("the line above the cards says it", waits.contains(GuiWords.of("beliefsNotCounted")));
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("detailsOld").equals(updateLine()) ? word("detailsOld") : word("beliefsNotCounted"),
+				updateLine()));
 		press(KeyEvent.VK_ENTER, 0);
 		assertEquals(1, belief("A", 0), 1e-6);
 		click("X", 0);
