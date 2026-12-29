@@ -128,6 +128,25 @@ public class JanelaInferTest {
 		}
 	}
 
+	/** Infer uses what the Parameters tab shows, also when no button of the tab was clicked (#4411). */
+	@Test
+	public void inferUsesTheTab() throws Exception {
+		Janela window = new Janela();
+		Parameter samples = new Parameter();
+		samples.setLabel("-mcsatSamples");
+		samples.setVariableType(Parameter.VariableType.Integer);
+		samples.setDefaultValue("20");
+		window.parameters.add(samples);
+		window.parameterGuiMap.put("-mcsatSamples", new javax.swing.JTextField("321"));
+		set(window, "MLNFile", new File(SmokeInferenceTest.SAMPLES, "prog.mln").getPath());
+		set(window, "EvdFile", new File(SmokeInferenceTest.SAMPLES, "evidence.db").getPath());
+		set(window, "QryFile", new File(SmokeInferenceTest.SAMPLES, "query.db").getPath());
+		AbstractButton infer = (AbstractButton) get(window, "inferButton");
+		infer.setEnabled(true);
+		infer.doClick();
+		assertEquals(321, ((CommandOptions) get(window, "options")).mcsatSamples);
+	}
+
 	/**
 	 * A mistake in any of the three files, or a file that is gone, is a message that names the file and the line, in
 	 * every kind of run; the next Infer works (#654). Tuffy ended the process: then this test's JVM would stop too.
