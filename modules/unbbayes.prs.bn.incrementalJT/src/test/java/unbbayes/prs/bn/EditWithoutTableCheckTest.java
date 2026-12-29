@@ -1,10 +1,14 @@
 package unbbayes.prs.bn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.junit.Test;
@@ -53,6 +57,31 @@ public class EditWithoutTableCheckTest {
 		}
 		assertEquals(wrong.size() + " wrong: " + wrong.subList(0, Math.min(10, wrong.size())), 0, wrong.size());
 		assertTrue("some edits still reuse the junction tree", reused > 0);
+	}
+
+	/** A resolved question with a child is absorbed, not removed: the next arc still reuses the junction tree. */
+	@Test
+	public void aResolvedNodeDoesNotStopTheReuse() throws Exception {
+		Random random = new Random(1);
+		ProbabilisticNetwork net = new ProbabilisticNetwork("resolved");
+		ProbabilisticNode[] nodes = new ProbabilisticNode[5];
+		for (int i = 0; i < nodes.length; i++) {
+			nodes[i] = node("N" + i);
+			net.addNode(nodes[i]);
+		}
+		net.addEdge(new Edge(nodes[0], nodes[1]));
+		net.addEdge(new Edge(nodes[1], nodes[2]));
+		net.addEdge(new Edge(nodes[2], nodes[3]));
+		for (ProbabilisticNode node : nodes) {
+			fill(node, random);
+		}
+		Counting algorithm = new Counting();
+		compile(algorithm, net);
+		Map<INode, List<Float>> resolved = new HashMap<INode, List<Float>>();
+		resolved.put(nodes[1], Arrays.asList(1f, 0f));
+		algorithm.setAsPermanentEvidence(resolved, true);
+		assertEquals("absorbed", null, net.getNode("N1"));
+		assertFalse(algorithm.isAnyArcChangeSincePreviousRunNotReusable());
 	}
 
 	private static boolean apply(Edit edit, ProbabilisticNetwork net, Random random) throws Exception {

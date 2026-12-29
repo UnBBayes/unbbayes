@@ -261,7 +261,14 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	public void setNetPreviousRun(ProbabilisticNetwork netPreviousRun) {
 		this.netPreviousRun = netPreviousRun;
+		absorbedSincePreviousRun.clear();
 	}
+
+	/**
+	 * The nodes that {@link #setAsPermanentEvidence(Map, boolean)} deleted after the previous run. What they said stays in the
+	 * cliques on purpose, so the junction tree can still be reused, unlike after the removal of a node.
+	 */
+	private final Set<String> absorbedSincePreviousRun = new HashSet<String>();
 	
 
 	/**
@@ -622,7 +629,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * the tables aren't compared then (the caller may hold other numbers in the cliques). But after these changes of the arcs the
 	 * reused numbers are wrong (issue #4470):
 	 * <ul>
-	 * <li>a node with children was removed: what it said about them stays in the cliques;</li>
+	 * <li>a node with children was removed: what it said about them stays in the cliques (not so for a node that
+	 * {@link #setAsPermanentEvidence(Map, boolean)} absorbed);</li>
 	 * <li>an arc is gone, its child is still there, and the child's old table depended on that parent. The reused numbers keep
 	 * the probabilities the child had. That is right only if the child now has no parents and no children, and its new table says
 	 * just those probabilities, which is how the Markov Engine removes an arc;</li>
@@ -649,7 +657,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			Set<String> oldParents = new HashSet<String>();
 			for (INode parent : old.getParentNodes()) {
 				oldParents.add(parent.getName());
-				if (parents.contains(parent.getName())) {
+				if (parents.contains(parent.getName()) || absorbedSincePreviousRun.contains(parent.getName())) {
 					continue;
 				}
 				// a node that is gone, or an arc that said something, unless the child only keeps its probabilities
@@ -3874,6 +3882,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	public void setAsPermanentEvidence(Map<INode, List<Float>> evidences, boolean isToDeleteNode) {
 		super.setAsPermanentEvidence(evidences, isToDeleteNode);
+		if (isToDeleteNode) {
+			for (INode node : evidences.keySet()) {
+				absorbedSincePreviousRun.add(node.getName());
+			}
+		}
 		
 		// if we are using loopy BP, check condition to return to exact inference
 		returnToExactJunctionTree();
