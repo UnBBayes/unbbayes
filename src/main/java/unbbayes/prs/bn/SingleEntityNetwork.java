@@ -1548,6 +1548,23 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 		}
 	}
 
+	/**
+	 * To call at the end of each compilation that worked: the probabilities that the nodes have now, without findings, are the
+	 * ones to go back to. The network used to keep only those of its first compilation, so after another one a reset, or
+	 * findings that can't all be true, showed the numbers of the old tables (#3365).
+	 * <p>
+	 * After a compilation that failed, the copy of the last one that worked still counts, so don't call it then.
+	 */
+	void keepProbabilitiesWithoutFindings() {
+		for (Node node : getNodesCopy()) {
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).copyMarginal();
+			}
+		}
+		// the next initialize() makes the copy again from the new junction tree, as after the first compilation
+		setFirstInitialization(true);
+	}
+
 	protected void copyMarginal() {
 		for (int i = 0; i < copiaNos.size(); i++) {
 			TreeVariable node = (TreeVariable) copiaNos.get(i);

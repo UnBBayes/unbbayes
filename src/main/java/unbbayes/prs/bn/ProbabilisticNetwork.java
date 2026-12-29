@@ -173,6 +173,7 @@ public class ProbabilisticNetwork
 		}
 		
 		compileJT(this.getJunctionTreeBuilder().buildJunctionTree(this));
+		keepProbabilitiesWithoutFindings();
 	}
 
 	private boolean hasDecision() {

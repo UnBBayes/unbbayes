@@ -1671,6 +1671,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
 			putBackVirtualNodes(kept);
+			getNet().keepProbabilitiesWithoutFindings();
 
 			// No GUI code here (issue #40): the GUI makes sure the compilation
 			// pane is present by registering a listener whose onAfterRun is
