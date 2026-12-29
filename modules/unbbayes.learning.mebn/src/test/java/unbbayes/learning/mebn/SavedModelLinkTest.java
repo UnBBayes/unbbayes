@@ -44,7 +44,7 @@ public class SavedModelLinkTest {
 				new PrintStream(said, true));
 		assertEquals(said.toString(), 0, exit);
 		JSONObject answer = read(out).getJSONArray("queries").getJSONObject(0);
-		assertTrue(answer.toString(), answer.getJSONArray("warnings").toString().contains("H1"));
+		assertTrue(answer.toString(), answer.getJSONArray("warnings").toString().contains("(H1) has no finding, so nobody knows this link."));
 		return answer.getJSONArray("probabilities").getDouble(0);
 	}
 

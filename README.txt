@@ -131,6 +131,9 @@ src/changes/changes.xml (and a section at the top of RELEASE.txt), and set the d
 its GitHub release was published). Otherwise every PR merged after the tag adds its entry to the released section
 (#2666, #2658). The released section stays as it is in the tag; check with
 "git diff v<released> main -- src/changes/changes.xml" that only the new section gained lines.
+12c. In the same PR, compare the plug-in API with the release you just published: in tools/checks/plugin_api.toml set
+"baseline" to it and "sha256" to the line of its unbbayes-<version>.zip in SHA256SUMS.txt. After a new major release, also set
+"next" to the major after it and empty "accepted" (#1048).
 
 -> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
 13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release

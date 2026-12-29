@@ -249,6 +249,13 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
 
+      # The core that was just built against the last release: a change that breaks plug-ins fails here, before the tests, unless
+      # tools/checks/plugin_api.toml accepts it with its issue (#1048). About 5 s, drafts included.
+      - name: Plug-in API against the last release
+        run: |
+          jar=$(ls target/unbbayes-*.jar | grep -v -e '-tests.jar$')
+          python3 tools/checks/plugin_api.py compare --jar "$jar" --summary "$GITHUB_STEP_SUMMARY"
+
       # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
       # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
       - name: Build the coverage-map agent (nightly)
@@ -276,7 +283,9 @@ jobs:
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
           # notes every place that compares two different nodes by their name (#37); the next step reads it
           UNBBAYES_EQUAL_BY_NAME: ${{ runner.temp }}/equal-by-name
-        run: xvfb-run -a mvn -B test
+          # as in the module shards: the core's tests behind this switch run only at night, and only in this job (#3624)
+          NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
+        run: xvfb-run -a mvn -B $NIGHTLY_ARGS test
 
       # In Core 5.0 a node is to be equal only to itself. Until then, nothing in the core may rely on the name (#37).
       - name: No place in the core compares nodes by name through equals

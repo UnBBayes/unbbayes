@@ -1,16 +1,18 @@
 # Did this pull request make the tests or the Build slower? (#2686, part of the CI time budget, #1508)
 #
-# Two jobs in one file:
+# Four jobs in one file:
 #   guard     after a pull request's Build has passed: compares its job and test-class times with main's (tools/ci/time_guard.py)
 #             and writes a table to this run's summary. It only reports. The thresholds are in tools/ci/time-guard.json.
+#   comment   writes the slow tests that the pull request itself brings into one comment there (tools/ci/time_notice.py, #3624).
 #   baseline  every night: main's times over the last 20 green Builds (tools/ci/ci_baseline.py), kept as the artifact
 #             ci-time-baseline. The agent-org dashboard reads the same file.
+#   main-issue  keeps one issue open while the job `build` on main is over 5 minutes in the median (#3624).
 #
 # A workflow of its own, not a job in Build: there it would be one more job that waits for a runner at the end of every
 # Build (#3624). It starts when the Build is done, so nothing waits for it.
 #
 # `workflow_run` runs this file and the scripts from main, never the pull request's. The Build's logs are only read as data.
-# The token can only read.
+# The token can only read, but in `comment` and `main-issue`, which get names and numbers from the reading jobs, and no logs.
 name: CI time guard
 run-name: ${{ github.event_name == 'workflow_run' && format('Time guard · {0}', github.event.workflow_run.head_branch) || 'Baseline of main' }}
 
@@ -38,6 +40,8 @@ jobs:
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      found: ${{ steps.compare.outputs.found }}      # empty when nothing was compared
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -49,6 +53,7 @@ jobs:
             tools/ci
             modules
       - name: Compare with main's times
+        id: compare
         env:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
@@ -68,12 +73,36 @@ jobs:
             unzip -q -o baseline.zip baseline.json
           fi
           echo "Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" >> "$GITHUB_STEP_SUMMARY"
-          python3 tools/ci/time_guard.py --baseline baseline.json --run run --newest newest --summary "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/time_guard.py --baseline baseline.json --run run --newest newest --summary "$GITHUB_STEP_SUMMARY" --found "$GITHUB_OUTPUT"
+
+  comment:
+    needs: guard
+    if: needs.guard.outputs.found != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+      - name: Tell the pull request about its slow tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOUND: ${{ needs.guard.outputs.found }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        shell: bash      # with pipefail, or tee would hide an error
+        run: python3 tools/ci/time_notice.py pr | tee -a "$GITHUB_STEP_SUMMARY"
 
   baseline:
     if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      measured: ${{ steps.measure.outputs.measured }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -93,3 +122,37 @@ jobs:
           path: baseline.json
           if-no-files-found: error
           retention-days: 14
+
+      # after the upload, so the baseline is kept whatever happens here
+      - name: Compare the job build with the goal
+        id: measure
+        run: |
+          measured=$(python3 tools/ci/time_notice.py measure --baseline baseline.json --good good.json)
+          echo "measured=$measured" >> "$GITHUB_OUTPUT"
+      # handed on from night to night, so that it outlives the 14 days
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-time-good
+          path: good.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  main-issue:
+    needs: baseline
+    if: needs.baseline.outputs.measured != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+      - name: Open, update or close the issue about main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MEASURED: ${{ needs.baseline.outputs.measured }}
+        shell: bash
+        run: python3 tools/ci/time_notice.py main | tee -a "$GITHUB_STEP_SUMMARY"
