@@ -1,14 +1,18 @@
 package unbbayes.learning.virtualevidence;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.Collections;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -18,6 +22,7 @@ import org.junit.Test;
 
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -117,34 +122,34 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		// probabilities of E should have changed
 		table = ((ProbabilisticNode) net.getNode("E")).getProbabilityFunction();
 		assertEquals(3 * 2, table.tableSize());
-		// P(E=true|D=state0) should be near 90%.
+		// P(E=true|D=state0) = (1 + 0.9 + 0.85) / (2 + 2), see #4238
 		// Index of (E=true,D=state0) = 1*1 + 2*0 = 1
 		// (because true is index 1 and state0 is index 0)
-		assertEquals(.9f, table.getValue(1), .1f);
-		// P(E=true|D=state1) should be near 45%.
+		assertEquals(.6875f, table.getValue(1), .000005f);
+		// P(E=true|D=state1) = (1 + 0.4445 + 0.5) / 4
 		// Index of (E=true,D=state1) = 1*1 + 2*1 = 3
 		// (because true is index 1 and state1 is index 1)
-		assertEquals(.45f, table.getValue(3), .1f);
-		// P(E=true|D=state2) should be near 10%.
+		assertEquals(.486125f, table.getValue(3), .000005f);
+		// P(E=true|D=state2) = (1 + 0.15 + 0.1) / 4
 		// Index of (E=true,D=state2) = 1*1 + 2*2 = 5
 		// (because true is index 1 and state2 is index 2)
-		assertEquals(.1f, table.getValue(5), .1f);
+		assertEquals(.3125f, table.getValue(5), .000005f);
 
 		// probabilities of F should have changed
 		table = ((ProbabilisticNode) net.getNode("F")).getProbabilityFunction();
 		assertEquals(3 * 2, table.tableSize());
-		// P(F=T|D=state0) should be near 10%.
+		// P(F=T|D=state0) = (1 + 0.2 + 0.1) / 4
 		// Index of (F=T,D=state0) = 1*0 + 2*0 = 0
 		// (because T is index 0 and state0 is index 0)
-		assertEquals(.1f, table.getValue(0), .1f);
-		// P(F=T|D=state1) should be near 50%.
+		assertEquals(.325f, table.getValue(0), .000005f);
+		// P(F=T|D=state1) = (1 + 0.55 + 0.45) / 4
 		// Index of (F=T,D=state1) = 1*0 + 2*1 = 2
 		// (because T is index 0 and state1 is index 1)
-		assertEquals(.5f, table.getValue(2), .1f);
-		// P(F=T|D=state2) should be near 90%.
+		assertEquals(.5f, table.getValue(2), .000005f);
+		// P(F=T|D=state2) = (1 + 0.9 + 0.95) / 4
 		// Index of (F=T,D=state2) = 1*0 + 2*2 = 4
 		// (because T is index 0 and state2 is index 2)
-		assertEquals(.9f, table.getValue(4), .1f);
+		assertEquals(.7125f, table.getValue(4), .000005f);
 	}
 
 	/**
@@ -334,5 +339,193 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		learner.setData(buildTrainingDataStream());
 		learner.run();
 		assertTrue(learner.getSkippedCells().toString(), learner.getSkippedCells().isEmpty());
+	}
+
+	/** Each record is a case of its own, so P(clue = true | class) is (1 + sum of its numbers) / (2 + number of records) (#4238). */
+	@Test
+	public final void eachRecordIsACaseOfItsOwn() throws Exception {
+		assertLearned((1 + 0.6f) / 3, times(1, "yes,0.6")); // 0.533
+		assertLearned((1 + 60f) / 102, times(100, "yes,0.6")); // 0.598
+		assertLearned((1 + 54f + 4f) / 102, times(60, "yes,0.9"), times(40, "yes,0.1")); // 0.578
+		assertLearned(0.5f, "yes,1\n", "yes,0\n"); // they contradict each other
+		assertLearned(100f / 102, times(99, "yes,1"), "yes,0\n"); // 0.980
+		assertLearned((1 + 1f + 0f + 0.9f) / 5, "yes,1\n", "yes,0\n", "yes,0.9\n"); // 0.58
+	}
+
+	/** The columns of the other class state and the class itself, by hand; and the same file twice gives the same tables. */
+	@Test
+	public final void theTablesBeforeDoNotCount() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		String data = "D,E\nyes,0.9\nyes,0.7\nno,0.2\nyes,0.5\nno,0.1\n";
+		for (int run = 0; run < 2; run++) {
+			learn(net, data);
+			assertTable(net, "D", 3f / 7, 4f / 7);
+			assertTable(net, "E", 1 - 1.3f / 4, 1.3f / 4, 1 - 3.1f / 5, 3.1f / 5);
+		}
+	}
+
+	/** After the training, the same algorithm answers from the learned tables, and a finding doesn't put the old ones back (#4238). */
+	@Test
+	public final void aFindingAfterTheTrainingUsesTheLearnedTables() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		CSVLikelihoodEvidenceParameterLearning learner = learn(net, "D,E\nyes,0.9\nyes,0.9\nyes,0.9\nno,0.1\n");
+		ProbabilisticNode kind = (ProbabilisticNode) net.getNode("D"), clue = (ProbabilisticNode) net.getNode("E");
+		float no = 1.1f / 3, yes = 3.7f / 5;
+		assertEquals(4f / 6, kind.getMarginalAt(1), 0.00001f);
+		assertEquals((2 * no + 4 * yes) / 6, clue.getMarginalAt(1), 0.00001f);
+
+		kind.addFinding(1);
+		learner.getAlgorithm().propagate();
+		assertEquals(yes, clue.getMarginalAt(1), 0.00001f);
+		// not D's table and the other column of E: this algorithm absorbs findings into the tables
+		assertEquals(yes, clue.getProbabilityFunction().getValue(3), 0.00001f);
+	}
+
+	/** A skipped cell counts neither in the sum nor in the number of records of its clue; NaN is no number from 0 to 1. */
+	@Test
+	public final void aSkippedCellDoesNotCount() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "F", "D>E", "D>F");
+		CSVLikelihoodEvidenceParameterLearning learner = learn(net, "D,E,F\nyes,0.9,0.4\nyes,NaN,0.4\nyes,,0.4\nyes,1.5,0.4\nyes,-0.1,0.4\n");
+		assertEquals(learner.getSkippedCells().toString(), 4, learner.getSkippedCells().size());
+		assertTable(net, "D", 1f / 7, 6f / 7);
+		assertTable(net, "E", 0.5f, 0.5f, 1 - 1.9f / 3, 1.9f / 3);
+		assertTable(net, "F", 0.5f, 0.5f, 1 - 3f / 7, 3f / 7);
+	}
+
+	@Test
+	public final void aClassStateWithoutRecordsIsNamed() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		assertEquals(Arrays.asList("no"), learn(net, "D,E\nyes,0.9\n").getClassStatesWithoutRecords());
+		assertTable(net, "E", 0.5f, 0.5f, 1 - 1.9f / 3, 1.9f / 3);
+		assertEquals(Collections.emptyList(), learn(net, "D,E\nyes,0.9\nno,0.9\n").getClassStatesWithoutRecords());
+	}
+
+	/** The states that aren't "true" share the rest equally: (1 + sum) / (3 + n), and (1 + (n - sum) / 2) / (3 + n) for each other one. */
+	@Test
+	public final void aClueWithThreeStates() throws Exception {
+		ProbabilisticNetwork net = net("D", "E:a/yes/b", "D>E");
+		learn(net, "D,E\nyes,0.9\nyes,0.7\n");
+		assertTable(net, "E", 1f / 3, 1f / 3, 1f / 3, 1.2f / 5, 2.6f / 5, 1.2f / 5);
+	}
+
+	/** The file says nothing about X: the tables are the same for each of its states. */
+	@Test
+	public final void otherParentsOfAClueOrOfTheClass() throws Exception {
+		String data = "D,E\nyes,0.9\nyes,0.8\nno,0.3\n";
+		float no = 1.3f / 3, yes = 2.7f / 4;
+		ProbabilisticNetwork net = net("D", "E", "X", "D>E", "X>E");
+		learn(net, data);
+		assertTable(net, "E", 1 - no, no, 1 - yes, yes, 1 - no, no, 1 - yes, yes);
+		assertTable(net, "X", 0.5f, 0.5f);
+
+		net = net("D", "E", "X", "X>E", "D>E");
+		learn(net, data);
+		assertTable(net, "E", 1 - no, no, 1 - no, no, 1 - yes, yes, 1 - yes, yes);
+
+		net = net("D", "E", "X", "X>D", "D>E");
+		learn(net, data);
+		assertTable(net, "D", 0.4f, 0.6f, 0.4f, 0.6f);
+		assertTable(net, "E", 1 - no, no, 1 - yes, yes);
+	}
+
+	/** Without an arc from the class to the clue there is no table to learn. No table changes, and the message names the clue. */
+	@Test
+	public final void aClueThatIsNoChildOfTheClassStopsTheRun() throws Exception {
+		for (String[] arcs : new String[][] { { "D", "E", "X", "D>X" }, { "D", "E", "X", "D>X", "X>E" }, { "D", "E", "X", "D>X", "E>D" } }) {
+			ProbabilisticNetwork net = net(arcs);
+			try {
+				learn(net, "D,X,E\nyes,0.9,0.9\n");
+				fail(Arrays.toString(arcs));
+			} catch (IllegalArgumentException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("E") && e.getMessage().contains("D"));
+			}
+			assertTable(net, "X", 0.5f, 0.5f, 0.5f, 0.5f);
+			for (Node node : net.getNodes()) {
+				assertEquals(node.toString(), 0.5f, ((ProbabilisticNode) node).getProbabilityFunction().getValue(0), 0f);
+			}
+		}
+	}
+
+	/** Findings that can't all be true gave a row of zeros. */
+	@Test
+	public final void testingRefusesFindingsThatCannotAllBeTrue() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		PotentialTable table = ((ProbabilisticNode) net.getNode("E")).getProbabilityFunction();
+		for (int cell = 0; cell < 4; cell++) {
+			table.setValue(cell, 1 - cell % 2); // E is never true
+		}
+		final int[] saved = new int[1];
+		CSVLikelihoodEvidenceTesting testing = new CSVLikelihoodEvidenceTesting() {
+			@Override
+			public void saveEvidence(File file, Graph graph) {
+				saved[0]++;
+			}
+		};
+		testing.setNet(net);
+		testing.setData(new ByteArrayInputStream("D,E\nyes,0.5\nyes,1\n".getBytes("UTF-8")));
+		try {
+			testing.run();
+			fail("E can't be true");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("record 2") && e.getMessage().contains("can't all be true"));
+		}
+		assertEquals("only the first record has an answer", 1, saved[0]);
+	}
+
+	private static String times(int n, String row) {
+		StringBuilder rows = new StringBuilder();
+		for (int i = 0; i < n; i++) {
+			rows.append(row).append('\n');
+		}
+		return rows.toString();
+	}
+
+	/** Learns E from records of the class state yes, and compares P(E = yes | D = yes) with the calculation by hand. */
+	private static void assertLearned(float expected, String... rows) throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		StringBuilder data = new StringBuilder("D,E\n");
+		for (String row : rows) {
+			data.append(row);
+		}
+		learn(net, data.toString());
+		assertTable(net, "E", 0.5f, 0.5f, 1 - expected, expected);
+	}
+
+	private static CSVLikelihoodEvidenceParameterLearning learn(ProbabilisticNetwork net, String data) throws Exception {
+		CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) CSVLikelihoodEvidenceParameterLearning
+				.getInstance(net, new ByteArrayInputStream(data.getBytes("UTF-8")));
+		learner.run();
+		return learner;
+	}
+
+	private static void assertTable(ProbabilisticNetwork net, String name, float... expected) {
+		PotentialTable table = ((ProbabilisticNode) net.getNode(name)).getProbabilityFunction();
+		float[] values = new float[table.tableSize()];
+		for (int cell = 0; cell < values.length; cell++) {
+			values[cell] = table.getValue(cell);
+		}
+		assertArrayEquals(name + ": " + Arrays.toString(values), expected, values, 0.000005f);
+	}
+
+	/** Nodes such as "D" (no, yes) or "E:a/yes/b", then arcs such as "D>E"; every table is uniform. */
+	private static ProbabilisticNetwork net(String... parts) throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		for (String part : parts) {
+			if (part.contains(">")) {
+				net.addEdge(new Edge(net.getNode(part.substring(0, 1)), net.getNode(part.substring(2))));
+				continue;
+			}
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(part.substring(0, 1));
+			for (String state : (part.contains(":") ? part.substring(2) : "no/yes").split("/")) {
+				node.appendState(state);
+			}
+			node.getProbabilityFunction().addVariable(node);
+			net.addNode(node);
+		}
+		for (Node node : net.getNodes()) {
+			new UniformTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+		}
+		return net;
 	}
 }

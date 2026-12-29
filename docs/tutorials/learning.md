@@ -335,6 +335,28 @@ The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the
 `BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
 the data are about each one.
 
+## Train a network with uncertain clues
+
+**Tools > Virtual Evidence Learning** fills in the tables of a network that you already have, from records in which each clue is
+a number instead of a state: the chance, from 0 to 1, that the clue is true. Such numbers come, for example, from a detector.
+The network needs an arc from the class to each clue. The CSV file has the class in its first column:
+
+```text
+Kind,Fast,Large
+car,0.9,0.2
+car,0.7,0.1
+truck,0.2,0.95
+```
+
+Each record is a case of its own. For a class state with *n* records, the learned probability that a clue is true is
+(1 + the sum of its numbers) / (2 + *n*); here P(Fast is true | Kind = car) = (1 + 0.9 + 0.7) / (2 + 2) = 0.65. The tables that the
+network had before don't count.
+
+**The menu command works from version 1.18.1.** In every version before, it stopped with an error right after the network was
+chosen ([#4521](https://github.com/UnBBayes/unbbayes/issues/4521)). **If you trained a network from a Java program** with a version
+before 1.18.1, train it again: the numbers of all records of a class were multiplied, which gave wrong tables without a message
+([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
+
 ## Learn from a program or an assistant
 
 Since version 1.16.0 ([#1088](https://github.com/UnBBayes/unbbayes/issues/1088)) the same learning is also three
