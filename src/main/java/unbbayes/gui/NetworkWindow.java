@@ -1460,11 +1460,25 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** What this window keeps for {@link OptionsDialog}; null until it is asked for. */
 	private transient NetworkOptions options;
 
-	private NetworkOptions getOptions() {
+	NetworkOptions getOptions() {
 		if (options == null) {
 			options = new NetworkOptions(getController()); // OOBN's window has its own
 		}
 		return options;
+	}
+
+	/**
+	 * @return the algorithm of this class that this window's options offer, or null. Its option panel has the window and
+	 *         listens to it, so it can show what it has to say (#54)
+	 */
+	public IInferenceAlgorithm getOfferedAlgorithm(Class<? extends IInferenceAlgorithm> type) {
+		for (NetworkOptions.Algorithm each : getOptions().getAlgorithms()) {
+			IInferenceAlgorithm offered = each.panel.getInferenceAlgorithm();
+			if (offered != null && offered.getClass() == type) {
+				return offered;
+			}
+		}
+		return null;
 	}
 
 	/**
