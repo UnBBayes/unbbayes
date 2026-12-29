@@ -174,6 +174,7 @@ public class PluginManagerResources extends ListResourceBundle {
 		{"startAgain", "Start it again to use the changes."},
 		{"startNewer1", "1 plug-in needs a newer version"},
 		{"startNewer", "{0} plug-ins need a newer version"},
+		{"notDoneTitle1", "1 change couldn't be made"},
 		{"startAttention1", "1 plug-in needs your attention"},
 		{"startAttention", "{0} plug-ins need your attention"},
 		{"startMade1", "It was made for UnBBayes {0}, so UnBBayes {1} doesn\'t use it. Your models are not changed."},

@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,6 +31,9 @@ public final class StartMemory {
 	private final Set<String> told = new LinkedHashSet<String>();
 	private final Set<String> removed = new LinkedHashSet<String>();
 
+	/** whether the plug-in manager asked for the restart that this start is */
+	private boolean restarted;
+
 	private StartMemory(File folder) {
 		this.file = new File(folder, FILE);
 	}
@@ -41,6 +46,7 @@ public final class StartMemory {
 				JSONObject text = new JSONObject(new String(Files.readAllBytes(memory.file.toPath()), StandardCharsets.UTF_8));
 				add(memory.told, text, "told");
 				add(memory.removed, text, "removed");
+				memory.restarted = text.optBoolean("restarted");
 			} catch (IOException | JSONException e) {
 				Debug.println(StartMemory.class, "Can't read " + memory.file, e);
 			}
@@ -70,14 +76,40 @@ public final class StartMemory {
 
 	/** @return whether the message has something to say that it didn't say before */
 	public boolean isNews(List<PluginEntry> named) {
-		return !named.isEmpty() && !told.equals(keys(named));
+		return isNews(named, Collections.<String>emptyList());
+	}
+
+	/**
+	 * @param more what else the message says, one word group for each thing, such as a change that failed
+	 * @return as {@link #isNews(List)}
+	 */
+	public boolean isNews(List<PluginEntry> named, Collection<String> more) {
+		Set<String> now = keys(named);
+		now.addAll(more);
+		return !now.isEmpty() && !told.equals(now);
 	}
 
 	/** Remembers that the message has named these. */
 	public void tell(List<PluginEntry> named) {
+		tell(named, Collections.<String>emptyList());
+	}
+
+	/** Remembers that the message has said these; see {@link #isNews(List, Collection)}. */
+	public void tell(List<PluginEntry> named, Collection<String> more) {
 		told.clear();
 		told.addAll(keys(named));
+		told.addAll(more);
 		write();
+	}
+
+	/** @return whether the restart that leads to this start was asked for in the plug-in manager; then the window opens again */
+	public boolean isRestarted() {
+		return restarted;
+	}
+
+	/** Sets {@link #isRestarted()}; {@link #write()} keeps it. */
+	public void setRestarted(boolean restarted) {
+		this.restarted = restarted;
 	}
 
 	/** @return each plug-in that is named, its version and what is wrong */
@@ -98,7 +130,7 @@ public final class StartMemory {
 	public void write() {
 		try {
 			Files.createDirectories(file.getParentFile().toPath());
-			Files.write(file.toPath(), new JSONObject().put("told", told).put("removed", removed).toString().getBytes(StandardCharsets.UTF_8));
+			Files.write(file.toPath(), new JSONObject().put("told", told).put("removed", removed).put("restarted", restarted).toString().getBytes(StandardCharsets.UTF_8));
 		} catch (IOException e) {
 			Debug.println(StartMemory.class, "Can't write " + file, e);
 		}

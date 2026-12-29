@@ -1778,7 +1778,8 @@ public class UnBBayesFrame extends JFrame {
 	 * the notice of the loader says what the console said.
 	 */
 	private void showPluginProblems() {
-		if (askedAtStart || WindowStyle.current() != WindowStyle.NEW || java.awt.GraphicsEnvironment.isHeadless()) {
+		if (askedAtStart || java.awt.GraphicsEnvironment.isHeadless()
+				|| WindowStyle.current() != WindowStyle.NEW && !PluginManagerWindow.isRestarted(getUnbbayesPluginContextHolder())) {
 			PluginProblemsNotice.showIfNew(this, this.getUnbbayesPluginContextHolder());
 			return;
 		}
