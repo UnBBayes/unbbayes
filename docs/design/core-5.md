@@ -378,7 +378,7 @@ paged tables.
 - **Update:** beliefs change at once. *More › Update while I work* turns that off. It starts off when compiling took more than 2 seconds, and with any algorithm but Core's junction tree, and the status line says so.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
-- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed *and counted*. In the list *Evidence*, an observation that waits for **Update** has an empty grey circle instead, with the tooltip *Waits for Update*, and *not counted*. When all of them wait, the list's title says it once: *not counted yet*. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
+- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed *and counted*. In the list *Evidence*, an observation that waits for **Update** has an empty grey circle instead, with the tooltip *Waits for Update*, and *not counted*. When the node's name needs that room, *not counted* is only in the tooltip. When all of them wait, the list's title says it once: *not counted yet*. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
 - **A long name gives way.** *uncertain* and the check mark keep their room in the title line. The card gets wider for a long name, up to its limit, and then the name is cut in the middle: *Tem cân…pulmão*. The tooltip has the whole name.
 - **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
@@ -417,6 +417,9 @@ This is the first thing that people see after **See beliefs**. The list and the 
 | An observed node | The same, and its state is chosen under *What do you know about it?* |
 | Several nodes | *3 nodes selected*, and a list of them with their most likely state. A click on one selects only that one |
 
+- ***Observed nodes on top* is on at first.** An observed node then stands only in *Evidence*. While the filter has a text, *Nodes* shows it too, so that a name is always found.
+- **The keyboard in *What do you know about it?*** The arrows only move the focus, and Space or Enter chooses. Otherwise each arrow would change the evidence and calculate again.
+- **Below 1000 px a click on a card doesn't open the panel,** because it would cover the canvas. **Details** opens it, and an open panel follows the selection.
 - **The whole row of a state takes the click,** from its name to its percentage, and has a tint under the pointer.
 - **When two states are equally likely,** both bars are blue. A list that has room for one shows the first in the order of the file.
 - **A right-click on a state** has *Observe “yes”*, or *Take back “yes”* on the observed one, then *Not this state* and *Uncertain evidence…*. The menu key and ⇧F10 open it for the state with the focus. After a line come [the node's own entries](#one-node-as-a-shape).
@@ -998,7 +1001,9 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Taken back: {0} · All evidence was cleared | Desfeito: {0} · Todas as evidências foram retiradas |
 | Undo: observe {0} = “{1}” · observe that {0} is not “{1}” | Desfazer: observar {0} = “{1}” · observar que {0} não é “{1}” |
 | Observe “{0}” · Take back “{0}” | Observar “{0}” · Desfazer “{0}” |
-| not low, not high · 3 states ruled out | não é baixo, não é alto · 3 estados excluídos |
+| not low, not high · 3 states ruled out | não é “baixo”, não é “alto” · 3 estados excluídos |
+| Every node is observed. | Todos os nós foram observados. |
+| The 3 observations didn't change this node. · The 3 observations changed this node by less than 0.1%. | As 3 observações não mudaram este nó. · As 3 observações mudaram este nó em menos de 0,1%. |
 | How probable each state is | A probabilidade de cada estado |
 | Nothing is observed yet. Observe something, and every number here changes to fit it. | Nada foi observado ainda. Observe algo, e todos os números mudam de acordo. |
 | Click a node's name to see more about it. · These numbers count your 3 observations. | Clique no nome de um nó para saber mais sobre ele. · Estes números contam com as suas 3 observações. |

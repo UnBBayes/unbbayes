@@ -78,6 +78,7 @@ public class NodeValueList extends JPanel {
 		private final Mark mark;
 		private final boolean removable;
 		private final transient Icon shape;
+		private final String note;
 
 		/**
 		 * @param hint      its tooltip; null for the name and the value when they are cut
@@ -89,7 +90,13 @@ public class NodeValueList extends JPanel {
 
 		/** @param shape what stands before the name, such as the shape of the node's kind; null for nothing */
 		Row(Node node, String name, String value, String hint, Mark mark, boolean removable, Icon shape) {
+			this(node, name, value, hint, mark, removable, shape, null);
+		}
+
+		/** @param note a few words before the value. They are left out when the name needs their room, and then the tooltip has them; null for none */
+		Row(Node node, String name, String value, String hint, Mark mark, boolean removable, Icon shape, String note) {
 			this.shape = shape;
+			this.note = note;
 			this.node = node;
 			this.name = name;
 			this.value = value;
@@ -408,7 +415,7 @@ public class NodeValueList extends JPanel {
 		}
 
 		private String whole() {
-			return (row.value == null ? row.name : row.name + ", " + row.value) + (row.mark == Mark.TICK ? ", " + observedWord : "");
+			return row.name + (row.note == null ? "" : ", " + row.note) + (row.value == null ? "" : ", " + row.value) + (row.mark == Mark.TICK ? ", " + observedWord : "");
 		}
 
 		/** @return the width of the ✓ after the value, with the space before it */
@@ -421,14 +428,29 @@ public class NodeValueList extends JPanel {
 					: row.shape != null ? row.shape.getIconWidth() + UIScale.scale(GAP) : 0);
 		}
 
+		private int valueWidth(String value) {
+			return value == null ? 0 : getFontMetrics(PartButton.font(Font.PLAIN, 12)).stringWidth(value) + UIScale.scale(GAP) + tickWidth();
+		}
+
+		private String withNote() {
+			return row.note + "  " + row.value;
+		}
+
+		/** @return whether the note has room beside the whole name */
+		private boolean isNoteShown() {
+			return row.note != null && nameLeft() + getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) + valueWidth(withNote())
+					+ UIScale.scale(SIDE) <= getWidth();
+		}
+
 		private int nameWidth() {
-			int value = row.value == null ? 0 : getFontMetrics(PartButton.font(Font.PLAIN, 12)).stringWidth(row.value) + UIScale.scale(GAP) + tickWidth();
-			return getWidth() - nameLeft() - Math.min(value, row.mark == Mark.WAITS ? getWidth() * 2 / 3 : getWidth() / 2) - UIScale.scale(SIDE);
+			int value = isNoteShown() ? valueWidth(withNote()) : Math.min(valueWidth(row.value), getWidth() / 2);
+			return getWidth() - nameLeft() - value - UIScale.scale(SIDE);
 		}
 
 		@Override
 		public String getToolTipText(MouseEvent event) {
-			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth();
+			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth()
+					|| row.note != null && !isNoteShown();
 			return row.hint == null ? cut || row.mark == Mark.TICK ? whole() : null : cut ? whole() + ". " + row.hint : row.hint;
 		}
 
@@ -463,7 +485,7 @@ public class NodeValueList extends JPanel {
 			write(g, row.name, PartButton.font(Font.PLAIN, 13), palette.text(), nameLeft(), nameWidth(), false);
 			if (row.value != null) {
 				int room = getWidth() - nameLeft() - nameWidth() - UIScale.scale(GAP) - tickWidth();
-				write(g, row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(SIDE) - tickWidth() - room, room, true);
+				write(g, isNoteShown() ? withNote() : row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(SIDE) - tickWidth() - room, room, true);
 			}
 			if (row.mark == Mark.TICK) {
 				tick.paintIcon(this, g, getWidth() - UIScale.scale(SIDE) - tick.getIconWidth(), (getHeight() - tick.getIconHeight()) / 2);

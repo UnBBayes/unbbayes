@@ -984,10 +984,12 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
 		click("X", 0);
 		EdtTestSupport.runOnEdt(() -> {
-			assertEquals(Arrays.asList(nameOf("A") + ", yes", nameOf("X") + ", " + GuiWords.of("evidenceNotCounted") + "  yes"), evidence());
+			assertEquals(Arrays.asList(nameOf("A") + ", yes", nameOf("X") + ", " + GuiWords.of("evidenceNotCounted") + ", yes"), evidence());
 			assertEquals("2", text("evidenceCount"));
 			AbstractButton waits = all(beliefs().getList().getEvidence(), "nodeValue").get(1);
 			assertTrue(waits.getToolTipText(new MouseEvent(waits, MouseEvent.MOUSE_MOVED, 0, 0, 5, 5, 0, false)).endsWith(GuiWords.of("evidenceWaits")));
+			assertEquals("the name has room for the note", GuiWords.of("evidenceWaits"), tip(waits, 1000));
+			assertTrue("else the tooltip has it", tip(waits, 120).contains(GuiWords.of("evidenceNotCounted")));
 			assertTrue("the panel says it too", details().contains(GuiWords.of("detailsOld")));
 		});
 		click("A", 0);
@@ -995,6 +997,11 @@ public class NetworkBeliefsTest {
 			assertEquals("when all wait, the title says it once", Collections.singletonList(nameOf("X") + ", yes"), evidence());
 			assertEquals(MessageFormat.format(GuiWords.of("evidenceNoneCounted"), 1), text("evidenceCount"));
 		});
+	}
+
+	private static String tip(AbstractButton row, int width) {
+		row.setSize(width, 25);
+		return row.getToolTipText(new MouseEvent(row, MouseEvent.MOUSE_MOVED, 0, 0, 5, 5, 0, false));
 	}
 
 	// ---- the panel
