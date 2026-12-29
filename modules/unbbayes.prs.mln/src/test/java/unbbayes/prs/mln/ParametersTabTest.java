@@ -145,11 +145,10 @@ public class ParametersTabTest {
 			assertEquals(button, "a;b", text(next, "-cw"));
 			assertTrue(button, ((JCheckBox) next.parameterGuiMap.get("-learnwt")).isSelected());
 			assertEquals("Tries", next.parameterMap.get("-maxTries").getDescription());
-			if (button.equals("paramSaveButton")) { // Save also sets the values for this window's Infer, as before
-				CommandOptions options = (CommandOptions) get(window, "options");
-				assertEquals(value, options.maxTries);
-				assertEquals("a;b", options.cwaPreds);
-			}
+			// both also set the values for this window's Infer (#4411)
+			CommandOptions options = (CommandOptions) get(window, "options");
+			assertEquals(button, value, options.maxTries);
+			assertEquals(button, "a;b", options.cwaPreds);
 		}
 		assertEquals(messages.toString(), 0, messages.size());
 	}
@@ -168,6 +167,41 @@ public class ParametersTabTest {
 			assertEquals(null, options.cwaPreds);
 		}
 		assertEquals(messages.toString(), 0, messages.size());
+	}
+
+	/**
+	 * Infer takes what the tab shows: after a restart without any click, and after an edit (#4411). Here it stops right
+	 * after, at the settings of the database, which the test's home folder doesn't have.
+	 */
+	@Test
+	public void inferTakesTheValuesOfTheTab() throws Exception {
+		write("-mcsatSamples;a;Samples;Integer;3000\n-maxFlips;options.maxFlips;Flips;Float;500\n");
+		Janela window = window();
+		CommandOptions options = (CommandOptions) get(window, "options");
+		assertEquals(new CommandOptions().mcsatSamples, options.mcsatSamples);
+		assertEquals(Collections.emptyList(),
+				ParametersFile.apply(ParametersFile.read(file), options));
+		assertEquals(3000, options.mcsatSamples);
+		assertEquals(500, options.maxFlips);
+	}
+
+	/** A value that isn't a number is a message, and nothing is written. Empty gives Tuffy its own value. */
+	@Test
+	public void aValueThatIsNotANumberIsSaid() throws Exception {
+		Janela window = window();
+		JTextField tries = (JTextField) window.parameterGuiMap.get("-maxTries");
+		tries.setText("many");
+		AbstractButton save = (AbstractButton) get(window, "paramSaveButton");
+		save.setEnabled(true);
+		save.doClick();
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).contains("-maxTries"));
+		assertEquals("7", text(window(), "-maxTries"));
+
+		tries.setText("");
+		save.doClick();
+		assertEquals(messages.toString(), 1, messages.size());
+		assertEquals(new CommandOptions().maxTries, ((CommandOptions) get(window, "options")).maxTries);
 	}
 
 	/** A file that an older version damaged no longer stops the window; what can be read is there. */
