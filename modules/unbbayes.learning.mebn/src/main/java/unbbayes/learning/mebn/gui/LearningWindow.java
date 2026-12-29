@@ -1473,7 +1473,7 @@ public final class LearningWindow extends JPanel {
 		if (review.opensWith() == null) {
 			return foot(buttons);
 		}
-		JLabel needs = Ui.caption(review.opensWith());
+		JLabel needs = Ui.flowing(Ui.escape(review.opensWith()), Font.PLAIN, Ui.SMALL, Ui.palette().mutedText()); // two lines in a small window
 		needs.setName("opensWith");
 		return foot(Ui.column(needs, Ui.gap(4), buttons)); // on a line of its own: beside the buttons, it pushed them out of a small window (#3994)
 	}

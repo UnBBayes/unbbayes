@@ -142,6 +142,18 @@ abstract class PageWords {
 		return f.format(whole ? exact : exact.round(new MathContext(room, RoundingMode.HALF_EVEN)));
 	}
 
+	/** @return a number of the user's tables with all its digits, in this language; a year has no separator of thousands */
+	static String exact(double x, boolean year, Locale locale) {
+		BigDecimal all = new BigDecimal(Double.toString(x)).stripTrailingZeros();
+		if (all.scale() > 20 || all.precision() - all.scale() > 15) {
+			return all.toString().replace('.', new DecimalFormatSymbols(locale).getDecimalSeparator());
+		}
+		NumberFormat f = NumberFormat.getNumberInstance(locale);
+		f.setGroupingUsed(!year);
+		f.setMaximumFractionDigits(Math.max(0, all.scale()));
+		return f.format(all);
+	}
+
 	private char separator() {
 		return new DecimalFormatSymbols(locale).getDecimalSeparator();
 	}

@@ -87,6 +87,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	private final JScrollPane matchesPane = new JScrollPane(matches);
 	private final Known known;
 	private final JLabel knownLine, knownNote, onlyValue, inTables;
+	private final JPanel beyond = Ui.panel(new BorderLayout(8, 0));
 	private final JComponent onlyValueGap = Ui.gap(5);
 	private final JButton reset;
 	private Table fieldsOf;
@@ -135,7 +136,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			}
 		});
 		data.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4));
-		reset.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4));
+		reset.setBorder(BorderFactory.createEmptyBorder(8, 0, 3, 4)); // air under the note above it
 
 		column = Ui.combo("askColumn", say.say("column"));
 		for (String c : model.tables.columns) {
@@ -156,6 +157,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		knownNote = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.warning());
 		knownNote.setName("askKnownNote");
 		knownNote.setVisible(false);
+		beyond.setName("askBeyond");
 		onlyValue = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.mutedText());
 		onlyValue.setName("askOnlyValue");
 		onlyValue.setVisible(false);
@@ -163,7 +165,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		inTables = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.mutedText());
 		inTables.setName("askInTables");
 		JLabel knownTitle = Ui.text(say.say("known"), Font.BOLD, Ui.SECTION, p.text());
-		knownArea.add(Ui.column(Ui.gap(14), knownTitle, Ui.gap(3), knownLine, Ui.gap(8), known.pane, knownNote, onlyValueGap, onlyValue, reset, Ui.gap(8), inTables));
+		knownArea.add(Ui.column(Ui.gap(14), knownTitle, Ui.gap(3), knownLine, Ui.gap(8), known.pane, knownNote, beyond, onlyValueGap, onlyValue, reset, Ui.gap(8), inTables));
 
 		JPanel question = Ui.card(false, Ui.text(say.say("what"), Font.BOLD, Ui.SECTION, p.text()), Ui.gap(8), Ui.row(8, column, ofThis, Ui.push()), Ui.gap(8), fields, Ui.gap(4), rows, data,
 				Ui.gap(4), matchesPane, knownArea);
@@ -396,6 +398,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			Ui.flow(knownLine, PageWords.html(say.knownLine()));
 			Ui.flow(inTables, PageWords.html(say.inTables()));
 			known.refresh();
+			showBeyond();
 			reset.setVisible(model.isAnythingChanged());
 		}
 		answerArea.removeAll();
@@ -415,6 +418,25 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		}
 		revalidate();
 		repaint();
+	}
+
+	/** A known number that is beyond the data: good to know, and no warning, because the answer comes all the same. */
+	private void showBeyond() {
+		beyond.removeAll();
+		List<String> lines = say.beyondData();
+		if (!lines.isEmpty()) {
+			List<JComponent> parts = new ArrayList<JComponent>();
+			for (String line : lines) {
+				parts.add(Ui.gap(4));
+				parts.add(Ui.flowing(PageWords.html(line), Font.PLAIN, Ui.SMALL, Ui.palette().text()));
+			}
+			JLabel sign = new JLabel(Ui.info());
+			sign.setVerticalAlignment(JLabel.TOP);
+			sign.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
+			beyond.add(sign, BorderLayout.WEST);
+			beyond.add(Ui.column(parts.toArray(new JComponent[0])));
+		}
+		beyond.setVisible(!lines.isEmpty());
 	}
 
 	// ---- the answer
@@ -465,6 +487,10 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			for (Cases c : a.cases) {
 				card.add(Ui.gap(3));
 				card.add(Ui.flowing(PageWords.html(say.cases(c)), Font.PLAIN, Ui.BODY, c.low ? p.warning() : p.text()));
+				if (say.noCaseLikeIt(c) != null) {
+					card.add(Ui.gap(2));
+					card.add(text(say.noCaseLikeIt(c)));
+				}
 			}
 		}
 		if (say.warnings() != null) {
