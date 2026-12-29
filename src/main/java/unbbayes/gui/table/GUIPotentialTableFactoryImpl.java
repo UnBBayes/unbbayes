@@ -1,5 +1,8 @@
 package unbbayes.gui.table;
 
+import java.awt.Font;
+import java.awt.FontMetrics;
+import javax.swing.table.TableColumn;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,6 +13,8 @@ import javax.swing.JDialog;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 
+import unbbayes.draw.NamesPreference;
+import unbbayes.gui.WindowStyle;
 import unbbayes.gui.StepNames;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -142,7 +147,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			 * |--------------- 
 			 * 
 			 */
-			column[0] = firstHeaderNode.getName();
+			column[0] = headingNameOf(firstHeaderNode);
 			List<String> names = StepNames.of(firstHeaderNode);
 			for (int i = 0; i < data[0].length - 1; i++) {
 				if (nVariables > 1) {
@@ -273,10 +278,10 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			// Set the node name as a header in the first column
 			if (!firstNode) {
 				cNodeTempGroup = cNodeGroup;
-				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), parent.getName());
+				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), headingNameOf(parent));
 				cNodeGroup.add(cNodeTempGroup);
 			} else {
-				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), parent.getName());
+				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), headingNameOf(parent));
 				cNodeGroup.add(cModel.getColumn(0));
 			}
 			columnIndex = 1;
@@ -318,6 +323,9 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			}
 		}
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			fitNamesColumn(table, potentialTable);
+		}
 		
 		// the following code was migrated from SEN controller to here
 		// (feature:3315773) Allow copy/paste between JTable and Excel
@@ -464,4 +472,29 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		isToGroupHeaders = isToGroup;
 	}
 
+
+	/** Widest that the column of names gets for the sake of a parent's name, in pixels. */
+	private static final int NAMES_COLUMN_MAX_WIDTH = 260;
+
+	/** Widens the first column until the parents' names in its heading are not cut off. */
+	static void fitNamesColumn(JTable table, PotentialTable potentialTable) {
+		if (table.getTableHeader() == null || table.getColumnCount() == 0) {
+			return;
+		}
+		FontMetrics metrics = table.getTableHeader()
+				.getFontMetrics(table.getTableHeader().getFont().deriveFont(Font.BOLD));
+		TableColumn names = table.getColumnModel().getColumn(0);
+		int width = names.getPreferredWidth();
+		for (int i = 1; i < potentialTable.getVariablesSize(); i++) {
+			String name = headingNameOf((Node) potentialTable.getVariableAt(i));
+			width = Math.max(width, Math.min(NAMES_COLUMN_MAX_WIDTH, metrics.stringWidth(name) + 3 * CptTableStyle.PADDING_X));
+		}
+		names.setPreferredWidth(width);
+		names.setWidth(width);
+	}
+
+	/** @return the parent's name in the table's heading: in the new window its full name, <i>Has bronchitis</i> and not <i>B</i> (#2987) */
+	static String headingNameOf(Node parent) {
+		return WindowStyle.current() == WindowStyle.NEW ? NamesPreference.fullNameOf(parent) : parent.getName();
+	}
 }

@@ -283,7 +283,7 @@ public class PagedGUIPotentialTableFactoryImpl
 				 * | Parent 1     |
 				 * |--------------- 
 				 */
-				column[0] = firstParent.getName();
+				column[0] = headingNameOf(firstParent);
 				
 				// Obtain the state associated with current page.
 				// First parent is the node at index 1
@@ -427,13 +427,13 @@ public class PagedGUIPotentialTableFactoryImpl
 					// create a new root
 					ColumnGroup temp = rootNodeGroup;
 					rootNodeGroup = new ColumnGroup(
-							new GroupableTableCellRenderer(), currentParent.getName());
+							new GroupableTableCellRenderer(), headingNameOf(currentParent));
 					// and previous root as child of the new one.
 					rootNodeGroup.add(temp);
 				} else {
 					// create the root group for the 1st time
 					rootNodeGroup = new ColumnGroup(
-							new GroupableTableCellRenderer(), currentParent.getName());
+							new GroupableTableCellRenderer(), headingNameOf(currentParent));
 					// and add previous root (already included in column model) 
 					// as children of the new one.
 					rootNodeGroup.add(cModel.getColumn(0));
@@ -494,6 +494,9 @@ public class PagedGUIPotentialTableFactoryImpl
 				cModel.addColumnGroup(group);
 			}
 			table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+			if (WindowStyle.current() == WindowStyle.NEW) {
+				fitNamesColumn(table, potentialTable);
+			}
 
 			// the following code was migrated from SEN controller to here
 			// (feature:3315773) Allow copy/paste between JTable and Excel
