@@ -239,7 +239,7 @@ final class BeliefDetails extends JPanel {
 			show(part, one && !number && known);
 		}
 		boolean decision = node instanceof DecisionNode;
-		sayAssumed(one && !decision ? beliefs.getAssumedSentence(node) : null); // a decision says it under its sentence
+		sayAssumed(one ? beliefs.getAssumedSentence(node) : null); // what came before; a decision also says what comes later
 		sayDecision(one && decision);
 		knowTitle.setText(words.getString(decision ? "knowTitleDecision" : "knowTitle"));
 		choices.getAccessibleContext().setAccessibleName(knowTitle.getText());

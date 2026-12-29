@@ -389,8 +389,9 @@ public class NetworkBeliefsTest {
 			assertEquals("Expected value 22.5. The other option, \u201cno\u201d, has 20.0: 2.5 less.", said("decisionSentence"));
 			assertEquals("These numbers assume the best choice in Drill? afterwards.\nThe nodes that come later show what follows from the best choice.",
 					said("decisionAssumes"));
+			assertEquals("nothing comes before it", "", said("assumedChoices"));
 			beliefs().choose(drill); // only the utility comes after it
-			assertEquals("a decision says it once", "", said("assumedChoices"));
+			assertEquals("These numbers assume the best choice: Seismic test? = \u201cyes\u201d.", said("assumedChoices"));
 			assertEquals("", said("decisionAssumes"));
 			Node structure = network.getNode("Seismic");
 			beliefs().choose(structure);
