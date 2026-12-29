@@ -479,6 +479,12 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Box | UnBBayes still can't finish its changes. A file in this folder is in use: {0}. Close the program that uses it, or restart the computer. {1} may be missing until then. | O UnBBayes ainda não conseguiu terminar as mudanças. Um arquivo desta pasta está em uso: {0}. Feche o programa que o usa, ou reinicie o computador. {1} pode faltar até lá. |
 | Box | UnBBayes can't write in its plug-ins folder: {0}. Check that you may change files there. | O UnBBayes não consegue gravar na pasta de plug-ins: {0}. Verifique se você pode alterar arquivos nela. |
 | Box | UnBBayes can't change plug-ins in this folder, because it can't tell whether another UnBBayes uses it: {0} | O UnBBayes não pode alterar plug-ins nesta pasta, porque não consegue saber se outro UnBBayes a usa: {0} |
+| Box, several | The files that arrived aren't the ones we published, so they were deleted. Try again. If it happens again, tell us. | Os arquivos recebidos não são os que publicamos, por isso foram apagados. Tente de novo. Se acontecer outra vez, avise-nos. |
+| Reason, after *couldn't save* | The disk is full. · UnBBayes may not change files there. · A file there may be in use. | O disco está cheio. · O UnBBayes não pode alterar arquivos nela. · Um arquivo dela pode estar em uso. |
+| Reason, after the restart | It needs {0}. · It can only change together with {0}. · It needs another plug-in that wasn't changed. | Ele precisa de {0}. · Ele só pode mudar junto com {0}. · Ele precisa de outro plug-in que não foi alterado. |
+| Reason, after the restart, a new plug-in | A file was in use. UnBBayes tries again at the next start. | Um arquivo estava em uso. O UnBBayes tenta de novo quando for aberto. |
+| Box, after the restart, one | The other change is made. | A outra mudança foi feita. |
+| Link, when UnBBayes is too old | Open the download page | Abrir a página de download |
 | Card | Not in use, because it was made for UnBBayes 4. A version for UnBBayes 5 is ready. | Não está em uso, porque foi feito para o UnBBayes 4. Há uma versão para o UnBBayes 5. |
 | Card | Not in use, because it was made for UnBBayes 4. You can leave it here or remove it. | Não está em uso, porque foi feito para o UnBBayes 4. Você pode deixá-lo aqui ou removê-lo. |
 | Card | Updated. It works after the restart. | Atualizado. Funciona depois de reiniciar. |
@@ -516,6 +522,7 @@ The window. What the Portuguese pictures show isn't repeated here.
 | More plug-ins | Those marked Experimental can still change, and some parts may not work. | Os marcados como Experimental ainda podem mudar, e algumas partes podem não funcionar. |
 | Message | no newer version is known | nenhuma versão nova conhecida |
 | Buttons | Undo · Restart UnBBayes · Quit UnBBayes · Later | Desfazer · Reiniciar o UnBBayes · Sair do UnBBayes · Depois |
+| Button, changes of different kinds | Don't make them | Não fazer |
 | Buttons | Cancel · Try again · Tell us · Clear search | Cancelar · Tentar de novo · Avisar · Limpar busca |
 | Foot | Restart to use the changes: {0} updated, {1} new, {2} removed. (a count of zero is left out) | Reinicie para usar as mudanças: {0} atualizados, {1} novos, {2} removidos. |
 | Foot | Checking for updates… | Verificando atualizações… |
