@@ -24,6 +24,16 @@ public interface NodeBeliefs {
 	/** @return the states to show, in the order to show them */
 	List<Integer> getStates(Node node);
 
+	/** @return the rows of a decision that show expected values or best choices in the place of the states; null for any other node */
+	default List<ChoiceRows.Row> getChoices(Node node) {
+		return null;
+	}
+
+	/** @return a few words beside the name about what the numbers are, such as <i>expected value</i>; null for none */
+	default String getTitleNote(Node node) {
+		return null;
+	}
+
 	/** @return the probability of a state, from 0 to 1 */
 	double getBelief(Node node, int state);
 

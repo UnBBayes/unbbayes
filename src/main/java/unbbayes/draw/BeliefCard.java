@@ -143,6 +143,10 @@ public final class BeliefCard {
 			return new Dimension(Math.max(NUMBER_WIDTH, 2 * PAD + name + 6 + sign + 2), NodeCardSize.NUMBER_HEIGHT - 2 * NodeCardSize.MARGIN);
 		}
 		FontMetrics state = metrics(NodeStyle.stateFont().deriveFont(Font.BOLD)); // the observed one is bold
+		List<ChoiceRows.Row> choices = beliefs.getChoices(node);
+		if (choices != null) {
+			return getChoiceSize(node, choices, title, state);
+		}
 		int names = 0;
 		for (int each = 0; each < node.getStatesSize(); each++) { // also one that is hidden now
 			names = Math.max(names, state.stringWidth(node.getStateAt(each)));
@@ -156,6 +160,47 @@ public final class BeliefCard {
 		int width = Math.max(NARROWEST, 2 * PAD + Math.max(rows, head) + 2);
 		return new Dimension(width, NodeStyle.HEADER_HEIGHT + rowsShown * NodeStyle.STATE_ROW_HEIGHT
 				+ NodeStyle.CARD_BOTTOM_PADDING);
+	}
+
+	/** A decision's card has a row for each option or result, never a line for the others. */
+	private Dimension getChoiceSize(Node node, List<ChoiceRows.Row> choices, FontMetrics title, FontMetrics state) {
+		int labels = 0, middle = 0, values = 0;
+		for (ChoiceRows.Row row : choices) {
+			labels = Math.max(labels, state.stringWidth(row.getLabel()));
+			middle = Math.max(middle, row.getChoice() == null ? 0 : state.stringWidth(row.getChoice()));
+			values = Math.max(values, state.stringWidth(formatValue(row.getValue())));
+		}
+		String note = beliefs.getTitleNote(node);
+		int head = Math.min(title.stringWidth(beliefs.getName(node)), LONGEST) + (note == null ? 0 : GAP + state.stringWidth(note));
+		int rows = Math.min(labels, LONGEST) + GAP + middle + GAP + values;
+		return new Dimension(Math.max(NARROWEST, 2 * PAD + Math.max(rows, head) + 2),
+				NodeStyle.HEADER_HEIGHT + choices.size() * NodeStyle.STATE_ROW_HEIGHT + NodeStyle.CARD_BOTTOM_PADDING);
+	}
+
+	/** @return an expected value, with one decimal */
+	private static String formatValue(double value) {
+		return String.format("%.1f", value);
+	}
+
+	private void paintChoices(Graphics2D g, CanvasPalette palette, Node node, Rectangle card, List<ChoiceRows.Row> choices) {
+		int right = card.x + card.width - 1 - PAD;
+		int labels = 0;
+		FontMetrics bold = metrics(NodeStyle.stateFont().deriveFont(Font.BOLD));
+		for (ChoiceRows.Row row : choices) {
+			labels = Math.max(labels, Math.min(bold.stringWidth(row.getLabel()), LONGEST));
+		}
+		double middle = card.y + NodeStyle.HEADER_HEIGHT + NodeStyle.STATE_ROW_HEIGHT / 2.0;
+		for (ChoiceRows.Row row : choices) {
+			Font font = NodeStyle.stateFont().deriveFont(row.isBest() ? Font.BOLD : Font.PLAIN);
+			String value = formatValue(row.getValue());
+			write(g, value, font, palette.text(), right - g.getFontMetrics(font).stringWidth(value), middle, Integer.MAX_VALUE);
+			write(g, row.getLabel(), font, palette.text(), card.x + PAD, middle, labels);
+			if (row.getChoice() != null) {
+				write(g, row.getChoice(), NodeStyle.stateFont().deriveFont(Font.BOLD), row.isBest() ? palette.accent() : palette.text(),
+						card.x + PAD + labels + GAP, middle, Integer.MAX_VALUE);
+			}
+			middle += NodeStyle.STATE_ROW_HEIGHT;
+		}
 	}
 
 	private int numberWidth(FontMetrics metrics) {
@@ -183,7 +228,7 @@ public final class BeliefCard {
 	/** @return the state at a point of the card, or -1 for its title, its edges and the line for the other states */
 	public int getStateAt(Node node, Rectangle card, int x, int y) {
 		int row = y - card.y - NodeStyle.HEADER_HEIGHT;
-		if (!card.contains(x, y) || row < 0) {
+		if (!card.contains(x, y) || row < 0 || beliefs.getChoices(node) != null) {
 			return -1;
 		}
 		List<Integer> states = getStatesShown(node);
@@ -226,9 +271,21 @@ public final class BeliefCard {
 			write(g, sign, font, sign.equals(NumberTexts.CLOSE) ? palette.mutedText() : palette.warning(), right - g.getFontMetrics(font).stringWidth(sign),
 					middle, Integer.MAX_VALUE);
 		}
-		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), left, middle, titleRoom(node, card.width));
+		String note = beliefs.getTitleNote(node);
+		if (note != null) {
+			Font font = NodeStyle.stateFont();
+			write(g, note, font, palette.mutedText(), right - g.getFontMetrics(font).stringWidth(note), middle, Integer.MAX_VALUE);
+			right -= g.getFontMetrics(font).stringWidth(note) + GAP;
+		}
+		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), left, middle,
+				note == null ? titleRoom(node, card.width) : right - left);
 		g.setColor(palette.divider());
 		g.fillRect(card.x + 1, card.y + NodeStyle.HEADER_HEIGHT - 1, card.width - 3, 1);
+		List<ChoiceRows.Row> choices = beliefs.getChoices(node);
+		if (choices != null) {
+			paintChoices(g, palette, node, card, choices);
+			return;
+		}
 		if (beliefs.isNumber(node)) {
 			int below = card.y + NodeStyle.HEADER_HEIGHT;
 			NumberAnswer answer = beliefs.getNumber(node);
