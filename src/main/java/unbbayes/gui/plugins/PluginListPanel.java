@@ -179,7 +179,9 @@ final class PluginListPanel extends JPanel implements Scrollable {
 		} else if (view == View.INSTALLED) {
 			shownCards = all.stream().filter(PluginEntry::isInstalled).filter(each -> each.getProblem() != null)
 					.sorted((a, b) -> Boolean.compare(a.isByHand(), b.isByHand())).map(each -> getTile(cards, each)).collect(Collectors.toList());
-			Predicate<PluginEntry> inUse = each -> each.isInstalled() && each.getProblem() == null;
+			// one that was just removed stays once, to say so
+			Predicate<PluginEntry> inUse = each -> each.isInstalled() && each.getProblem() == null
+					|| !each.isInstalled() && shelf.getLastChange(each) != null && shelf.getLastChange(each).isRemoved();
 			show(sections(all, inUse, false, Theme.LEARN, Theme.MODELS), sections(all, inUse, true, Theme.CALCULATE, Theme.TOOLS));
 			// before the list is there, a plug-in in the program's folder may still be missing here
 			isEmpty = shownRows.isEmpty() && shownCards.isEmpty() && shelf.getConnection() != Connection.CHECKING;

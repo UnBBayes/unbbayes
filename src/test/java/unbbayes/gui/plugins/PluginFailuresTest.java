@@ -180,13 +180,25 @@ public class PluginFailuresTest {
 	public void changesCouldNotBeMade() throws Exception {
 		Shelf.Start start = start("alone 1.0.0").add("fresh 1.0.0", "alone 2.0.0").fail(Failure.IN_USE, "fresh", "alone");
 		shelf = start.open(RELEASES);
-		shelf.shelf.setMade(3);
+		shelf.shelf.setChanged(made(3));
 		show(shelf);
 		assertEquals("2 changes couldn't be made Name of alone and Name of fresh. A file was in use. UnBBayes tries again at the next start. "
 				+ "The other 3 changes are made. [Don't make them]", box());
 		assertTrue(boxInPortuguese(), box().contains("As outras 3 mudan\u00e7as foram feitas."));
-		shelf.shelf.setMade(1);
+		shelf.shelf.setChanged(made(1));
 		assertTrue(boxInPortuguese(), box().contains("A outra mudan\u00e7a foi feita."));
+	}
+
+	/** After a start that changed something, the box counts the changes and the row says what happened to its plug-in (#4558). */
+	@Test
+	public void theRowSaysWhatTheStartDid() throws Exception {
+		shelf = start("alone 2.0.0").open(RELEASES);
+		shelf.shelf.setChanged(java.util.Collections.singletonMap("alone",
+				new unbbayes.util.extension.install.StartMemory.Change("1.0.0", false)));
+		PluginWords words = new PluginWords(java.util.Locale.ENGLISH);
+		shelf.await(() -> shelf.get("alone").getState() == unbbayes.util.extension.install.PluginEntry.State.NOTHING);
+		assertEquals("Updated from 1.0.0.", words.row(shelf.get("alone"), shelf.shelf).text);
+		assertEquals("1 plug-in was changed", words.notice(shelf.shelf).text);
 	}
 
 	@Test
@@ -646,5 +658,13 @@ public class PluginFailuresTest {
 			}
 		}
 		return image.getHeight();
+	}
+
+	private static java.util.Map<String, unbbayes.util.extension.install.StartMemory.Change> made(int count) {
+		java.util.Map<String, unbbayes.util.extension.install.StartMemory.Change> made = new java.util.HashMap<>();
+		for (int i = 0; i < count; i++) {
+			made.put("changed" + i, new unbbayes.util.extension.install.StartMemory.Change("1.0.0", false));
+		}
+		return made;
 	}
 }

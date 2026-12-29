@@ -19,6 +19,7 @@ import unbbayes.util.extension.install.PluginEntry.Offer;
 import unbbayes.util.extension.install.PluginEntry.State;
 import unbbayes.util.extension.install.PluginInstallException.Kind;
 import unbbayes.util.extension.install.PluginShelf;
+import unbbayes.util.extension.install.StartMemory;
 import unbbayes.util.extension.install.PluginShelf.Connection;
 import unbbayes.util.extension.install.WaitingChange;
 
@@ -206,6 +207,10 @@ final class PluginWords {
 		if (shelf.getBlocked() == PluginShelf.Blocked.UNFINISHED && unfinished(entry) != null) {
 			return new Line(null, unfinished(entry), takenBack(entry), undo(entry, off));
 		}
+		StartMemory.Change done = shelf.getLastChange(entry);
+		if (done != null && entry.getProblem() == null && (entry.getState() == State.NOTHING || done.isRemoved() && !entry.isInstalled())) {
+			return new Line(null, changeNote(entry, done), null, null);
+		}
 		switch (entry.getState()) {
 		case CHECKING:
 			return new Line(null, entry.getReplacement() == null ? does : partOf(entry), shelf.isSlow() ? get("comparing") : null, null);
@@ -252,6 +257,18 @@ final class PluginWords {
 			boolean canGo = entry.getProblem() != null && entry.isRemovable();
 			return new Line(null, does, null, canGo ? new Button(Action.REMOVE, get("remove"), get("hearRemove", name(entry)), off) : null);
 		}
+	}
+
+	/** @return what a row says after the start that changed it */
+	private String changeNote(PluginEntry entry, StartMemory.Change done) {
+		if (done.isRemoved()) {
+			return get("wasRemoved");
+		}
+		if (done.from() != null) {
+			return get("wasUpdated", done.from());
+		}
+		String place = entry.getPage() == null ? null : entry.getPage().getPlace(language);
+		return place == null ? get("wasInstalled") : get("wasInstalledThere", place);
 	}
 
 	/** @return what happens to one that is removed. If another copy is there after the restart, it says which one, and from which folder */
@@ -477,6 +494,9 @@ final class PluginWords {
 		List<PluginEntry> notChanged = inOrder(shelf.in(State.NOT_CHANGED));
 		if (!notChanged.isEmpty()) {
 			return notChanged(notChanged, shelf);
+		}
+		if (shelf.getMade() > 0) {
+			return new Notice(Notice.Kind.NEWS, null, count("wereChanged", shelf.getMade()), null);
 		}
 		Button again = new Button(Action.CHECK_AGAIN, get("tryAgain"), get("checkAgain"));
 		if (shelf.getConnection() == Connection.OFFLINE) {
