@@ -403,9 +403,7 @@ public class BeliefUpdates {
 			if (node instanceof TreeVariable) {
 				((TreeVariable) node).resetEvidence();
 			}
-			if (algorithm instanceof JunctionTreeAlgorithm) {
-				((JunctionTreeAlgorithm) algorithm).removeVirtualNodes(node); // uncertain evidence lives there (#142)
-			}
+			algorithm.evidenceRemoved(node); // uncertain evidence lives in a node of its own (#142, #4294)
 		}
 		for (Map.Entry<TreeVariable, Observation> each : observations.entrySet()) {
 			each.getValue().enterInto(each.getKey());

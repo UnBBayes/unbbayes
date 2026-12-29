@@ -264,7 +264,7 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     home(server([ASIA]).fetcher, DONE, locale);
     const dialog = await screen.findByRole('dialog');
     expect(about(dialog).endsWith(text)).toBe(true);
-    expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.nextElementSibling!.className).toBe('keep-actions');
+    expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.nextElementSibling!.nextElementSibling!.className).toBe('keep-actions'); // after the place for messages
   });
 
   it.each([

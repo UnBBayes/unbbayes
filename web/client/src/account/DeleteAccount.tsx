@@ -9,6 +9,7 @@ import { forgetAccount } from '../protocol/unsent';
 import { AccountError, START_PAGE, deleteAccount, fetchDeletion, type Account, type Deletion } from './account';
 import { leaveNotice, useAccount } from './AccountProvider';
 import { useDialogKeys } from './useDialogKeys';
+import { WindowNotices } from './WindowNotices';
 
 /** How long a deleted network is kept where the server does not say. */
 const DEFAULT_DAYS = 7;
@@ -146,6 +147,7 @@ function DeleteDialog({ name, what, days, messages, onDelete, onClose }: DeleteD
               {words.failed}
             </p>
           )}
+          <WindowNotices />
           <div className="keep-actions">
             <button type="button" className="ub-button" aria-disabled={busy} onClick={close}>
               {words.cancel}

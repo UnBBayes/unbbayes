@@ -4,7 +4,7 @@ Esta página lista os vinte primeiros modelos da galeria do UnBBayes. Para cada 
 
 - de onde o modelo vem e como citá-lo;
 - o que sabemos da sua licença, e com que evidência;
-- se **distribuímos** uma cópia ou só pomos um **link** para a fonte. **Cinco redes do bnlearn são distribuídas** (Sachs, CHILD, Insurance, Hailfinder e Win95pts), em [`examples/gallery/bnlearn/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnlearn): o autor do bnlearn permitiu a redistribuição. Cada outra entrada aponta para a sua fonte.
+- se **distribuímos** uma cópia ou só pomos um **link** para a fonte. **Cinco redes do bnlearn são distribuídas** (Sachs, CHILD, Insurance, Hailfinder e Win95pts), em [`examples/gallery/bnlearn/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnlearn): o autor do bnlearn permitiu a redistribuição. Cada outra entrada das vinte aponta para a sua fonte. [Mais 16 modelos](#modelos-do-repositório-da-bnma) vêm do repositório da BNMA.
 
 **A regra:** um modelo sem licença clara para redistribuição recebe um link, não é distribuído.
 
@@ -36,7 +36,7 @@ Todo DOI desta página resolve em doi.org, e a Crossref mostra o título que cit
 
 **Livros-texto** (Darwiche; Korb & Nicholson)
 
-- Os seus exemplos são **só citados, com link**. Não distribuímos cópias de modelos de livros-texto.
+- Os seus exemplos são **só citados, com link**. Um deles, o Cancer de Korb & Nicholson, também está no repositório da BNMA, em uma página que diz quem são os dois autores, sob CC BY, e [esse arquivo é copiado](#modelos-do-repositório-da-bnma).
 
 ## O UnBBayes já consegue abri-los?
 
@@ -61,7 +61,7 @@ Os testes da galeria comparam o UnBBayes com marginais de referência calculadas
 | 3 | `sachs` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/sachs.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/sachs.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
 | 4 | `child` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/child.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/child.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
 | 5 | `darwiche-exam-grade` | não | Exemplo de livro-texto: só citação e link (direitos do livro). |
-| 6 | `kn-cancer` | não | Exemplo de livro-texto: só citação e link (direitos do livro). |
+| 6 | `kn-cancer` | não | O livro continua só com link. A rede é copiada da [página da BNMA](https://bnma.co/bn/99), que diz quem são os dois autores, sob a licença indicada lá: veja [Modelos do repositório da BNMA](#modelos-do-repositório-da-bnma). |
 | 7 | `kn-earthquake` | não | Exemplo de livro-texto: só citação e link (direitos do livro). |
 | 8 | `bnrep-earthquake` | não | Link para o bnRep. O pacote é MIT, mas a licença da rede não é declarada; os números vêm do artigo. |
 | 9 | `bnrep-accidents` | não | Link para o bnRep. O pacote é MIT, mas a licença da rede não é declarada; os números vêm do artigo. |
@@ -177,7 +177,18 @@ O bnlearn converteu a maioria das suas redes a partir do repositório HUJI. O `t
 - **Insurance:** igual, exceto uma linha de `OtherCarCost`, com diferença de no máximo 3,4e-5: a linha do HUJI soma 1,000035, e a cópia do bnlearn está renormalizada para 1.
 - **Win95pts:** a mesma estrutura, mas **269 das suas 574 linhas de tabela diferem**, em 22 variáveis. 238 linhas são uniformes (0,5, 0,5) na cópia do bnlearn onde o original do HUJI tem valores, e 31 linhas não têm o fator de vazamento do original (por exemplo, 0,1 onde o HUJI tem 0,099). A galeria distribui a cópia do bnlearn, a que os artigos de aprendizagem de estrutura e o benchmark de aprendizagem usam. O original do HUJI não pode ser distribuído no lugar dela: nem o [índice do repositório](https://www.cs.huji.ac.il/w~galel/Repository/), nem a [página da Win95pts](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), nem o próprio arquivo declaram uma licença, e a permissão do Prof. Scutari cobre só os arquivos do bnlearn (verificado em 15/12/2026, #1976). A diferença fica registrada na procedência de cada tabela da Win95pts e na sua entrada do `gallery.yaml`.
 
+## Modelos do repositório da BNMA
+
+O [repositório da Bayesian Network Modelling Association](https://bnma.co/bnrepo/) tem modelos que os autores compartilham, cada um com uma licença que o site mostra. Além dos vinte modelos acima, a galeria tem (#4141):
+
+- **16 cópias convertidas,** em [`examples/gallery/bnma/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnma). A licença delas é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28 de dezembro de 2026. A [página da pasta](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md) (em inglês) diz quem são os autores de cada modelo e o que mudamos.
+- **5 links,** sem cópia.
+
+As respostas foram conferidas com um cálculo feito a partir dos arquivos originais, sem o UnBBayes. **Se você é autor, ou detém os direitos,** e quer tirar o seu nome ou o seu modelo, abra uma [issue](https://github.com/UnBBayes/unbbayes/issues), e nós o tiramos desta página e interrompemos o download na hora. As versões do UnBBayes já publicadas mostram o nome na lista até a versão seguinte.
+
 ## Totais
+
+Dos vinte modelos acima; as 16 cópias e os 5 links do repositório da BNMA vêm a mais.
 
 - **Distribuídos:** 5. Sachs, CHILD, Insurance, Hailfinder e Win95pts, em `examples/gallery/bnlearn/` (#1894).
 - **Link → importar (localmente):** 6. Asia, ALARM, HEPAR II, Mildew, ANDES e Water. O `tools/gallery/catalogue.py` lista esses e os cinco distribuídos, e o importador converte os onze.

@@ -170,6 +170,8 @@ Until 0.3.1 it asked for a copy of the column instead. When the file already sta
 - **What the learner can and can't find** states the limits before the user waits for a result.
 - **Learning settings…** holds **Most parents**, the fewest cases before a warning (20) and the seed. The defaults suit
   a first run.
+- **Prior** ([#3399](https://github.com/UnBBayes/unbbayes/issues/3399), in 0.5.0) is a choice in the same card: *BDeu1 (usual)* or *CELL1*, with two lines below *CELL1*: *Often accepts a link with fewer rows.* and *Several rows for each person? BDeu1 is safer.*
+  (*Muitas vezes aceita uma ligação com menos linhas.* and *Várias linhas para cada pessoa? BDeu1 é mais seguro.*). Only *CELL1* is named elsewhere: *Prior: CELL1* among the limits on *Columns*, *· CELL1* in *Recent*, and *Learned with the prior CELL1.* on *Quality*. Removing an arc keeps the prior of the run.
 - **Most parents** is a choice of 2 or 3 and starts at 2. The text beside it says *3 can predict better, but makes bigger tables.* The line
   *At most two parents for each column* in the picture follows this setting.
 
