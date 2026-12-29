@@ -373,7 +373,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"moreAccuracy","Testar a acurácia\u2026"},
         {"moreGroups","Grupos de nós\u2026"},
         {"moreFilter","Mostrar só alguns nós\u2026"},
-        {"moreCanvasSize","Tamanho da tela de pintura\u2026"},
+        {"moreCanvasSize","Tamanho da área\u2026"},
         {"moreOptions","Opções\u2026"},
         {"modelTools","Ferramentas"},
         {"toolSelect","Seleção"},

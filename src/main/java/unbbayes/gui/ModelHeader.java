@@ -41,6 +41,7 @@ final class ModelHeader extends JPanel {
 	private final ViewSwitch views;
 	private final JButton more;
 	private final JButton seeBeliefs;
+	private OpenCopyAction openCopy;
 
 	ModelHeader(PNEditionPane pane, NetworkWindow window, ResourceBundle words) {
 		setName("modelHeader");
@@ -103,16 +104,22 @@ final class ModelHeader extends JPanel {
 		filter.setVisible(pane.getBtnFilterNodes().isVisible());
 		filter.setEnabled(pane.getBtnFilterNodes().isEnabled());
 		press(menu, "moreCanvasSize", pane.getBtnResizeCanvas(), words);
+		if (openCopy == null) {
+			openCopy = new OpenCopyAction(window);
+		}
+		openCopy.refresh();
+		menu.add(new JMenuItem(openCopy)).setName("moreOpenCopy");
 		menu.addSeparator();
 		boolean canPrint = PrintChoice.canPrint(window);
 		item(menu, "filePrint", words, Shortcuts.menuKey(KeyEvent.VK_P),
 				() -> PrintChoice.ask(SwingUtilities.getWindowAncestor(this), window, false, words)).setEnabled(canPrint);
 		item(menu, "filePicture", words, null,
 				() -> PrintChoice.ask(SwingUtilities.getWindowAncestor(this), window, true, words)).setEnabled(canPrint);
-		if (pane.getBtnGlobalOption().isVisible()) {
+		if (pane.getBtnGlobalOption().isVisible()) { // a plug-in can hide it
 			menu.addSeparator();
+			item(menu, "moreOptions", words, null, window::showOptions)
+					.setEnabled(pane.getBtnGlobalOption().isEnabled() && OptionsDialog.canOpen(window));
 		}
-		press(menu, "moreOptions", pane.getBtnGlobalOption(), words);
 		return menu;
 	}
 

@@ -184,7 +184,7 @@ public class ModelHeaderTest {
 			for (Component each : more().getComponents()) {
 				names.append(each instanceof javax.swing.JMenuItem ? each.getName() : "-").append(' ');
 			}
-			assertEquals("moreAccuracy moreGroups moreFilter moreCanvasSize - filePrint filePicture - moreOptions ", names.toString());
+			assertEquals("moreAccuracy moreGroups moreFilter moreCanvasSize moreOpenCopy - filePrint filePicture - moreOptions ", names.toString());
 			window.getNetWindowEdition().getBtnHierarchy().setVisible(false); // as Naive Bayes does
 			assertFalse(find(more(), "moreGroups", javax.swing.JMenuItem.class).isVisible());
 			assertTrue(find(more(), "filePrint", javax.swing.JMenuItem.class).isEnabled());
@@ -197,6 +197,41 @@ public class ModelHeaderTest {
 		EdtTestSupport.settle(); // the event of the window that closes
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(window.getNetWindowEdition().getBtnFilterNodes().isSelected());
+		});
+	}
+
+	@Test
+	public void moreOpensTheNewOptions() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		boolean[] seen = new boolean[1];
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.SwingUtilities.invokeLater(() -> { // the dialog waits for an answer, so this runs while it is open
+				for (java.awt.Window each : java.awt.Window.getWindows()) {
+					if (each instanceof OptionsDialog && each.isShowing()) {
+						seen[0] = true;
+						each.dispose();
+					}
+				}
+			});
+			find(more(), "moreOptions", javax.swing.JMenuItem.class).doClick(0);
+		});
+		assertTrue("the dialog of the new window", seen[0]);
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().getBtnGlobalOption().setVisible(false); // as a plug-in can do
+			assertNull(find(more(), "moreOptions", javax.swing.JMenuItem.class));
+		});
+	}
+
+	@Test
+	public void moreOpensACopy() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		EdtTestSupport.runOnEdt(() -> {
+			int before = frame.getDesktop().getAllFrames().length;
+			javax.swing.JMenuItem copy = find(more(), "moreOpenCopy", javax.swing.JMenuItem.class);
+			assertEquals(isPortuguese() ? "Abrir uma cópia" : "Open a copy", copy.getText());
+			assertTrue(copy.isEnabled());
+			copy.doClick(0);
+			assertEquals(before + 1, frame.getDesktop().getAllFrames().length);
 		});
 	}
 
