@@ -30,6 +30,7 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `--period`, `--test-periods` | test on whole months, weeks or days (`month`, `week`, `day`), and how many of them, the last ones, are the test |
 | `--max-parents` | 2 (the default) or 3. 3 can predict better, but makes bigger tables |
 | `--no-most-common` | don't try [the most common value of the related rows](#the-most-common-value) as a parent. By default it is tried |
+| `--prior` | [how small counts are treated](#how-the-learner-treats-small-counts): `BDeu1` (the default) or `CELL1` |
 | `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report, except for the count of uses |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
 | `--limit-minutes`, `--limit-memory`, `--go-ahead` | when to ask before a long run, and the answer in advance ([how](estimate.md#the-limits)) |
@@ -60,6 +61,36 @@ when you ask it. On made-up tables, the choice finds a cause that the learner mi
 
 **A model with such a parent needs the MEBN plug-in 1.25.0 or later.** `report.md` says so above the arcs, and `most_common.used` in `report.json` is `true`. Version 1.24.0 opens the file, but a question ends with `'if' or '[' expected, but found 'l'`. If somebody opens the model in
 UnBBayes and adds linked rows, the answer stays right while the table fits in memory. With more rows, UnBBayes refuses the question at once and says how large the table would be.
+
+## How the learner treats small counts
+
+With few rows, a table has cells with hardly any cases. The **prior** decides how the learner fills them, and so also which links it accepts. Since 0.5.0 you can choose it with `--prior`:
+
+- **`BDeu1` (usual):** more cautious with few rows. It may miss a link that is really there.
+- **`CELL1`:** often accepts a link with fewer rows. That can find more of the real links when you have little data, but it can also accept a link that isn't there.
+
+**Several rows for each person, customer or patient? Keep `BDeu1`.** The learner counts every row as separate evidence, although the rows of one person are alike. `CELL1` can then
+take something that only tells the people in your table apart for a real influence, such as a favourite colour. For new people, the model can then be wrong.
+`BDeu1` makes this mistake less often, but it can make it too, above all when the rows of one person are much alike. So check a link from a column about the person before you rely on it.
+
+**With a lot of data, and rows that aren't grouped by person,** the two often give nearly the same model. If you aren't sure, learn with both, each in its own folder, and compare how well each predicts the rows it hasn't seen.
+If the gains of the two runs are close, keep `BDeu1`. Each gain has a range, but there is none for the difference between two runs.
+Use one or the other, and say in your report that you tried both. The second run counts as [another use of the test rows](#how-often-the-test-rows-were-used).
+
+**With several rows for each person, that comparison only helps if whole people are held out.** Otherwise a person's rows are on both sides, and a model that only knows
+the people looks good. Look under *Tested on* in `report.md`, at the line of the column that has several rows for each person, such as `Rating.Score`. A column of Person itself can have other groups:
+
+| *Tested on* says | Are whole people held out? |
+|---|---|
+| groups **by Person**, or by a table that only Person points to, such as City | Yes |
+| groups by another table, such as Restaurant | No, a person rates several restaurants. The [fewest groups that are at least 30](#which-rows-are-a-group) make the test, and here those are the restaurants |
+| groups by the table with the rows itself, such as Rating, because the people aren't a table of their own, or there are fewer than 10 of them | No. If they have no table, give them one with a key, link the rows to it, and then look here again |
+| days | No. The test is on [later rows](#when-your-tables-have-dates), also of people it knows. `--date none` tests on groups |
+
+Where the answer is *No*, the comparison can't tell you which one is better for new people. Keep `BDeu1`.
+
+The prior is used for the saved model, in the test and in the halves. The overall frequencies and the one-row method don't change with it, so you can compare the gains of two runs.
+`report.md` names the prior above the arcs, and `prior` in `report.json` has it. A model that you saved before stays as it is. How the two are calculated: [cell-prior.md](cell-prior.md).
 
 ## Going on after a stop
 
@@ -203,7 +234,7 @@ parent can take its place.
 A score is independent only the first time. If you see it, change something and test again, your choices begin to fit the test rows. So `learn-data` counts with how many different
 choices the same rows were tested, and from the second on, the report says: *These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent.* It also says what that means, and what would help.
 
-- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`, with or without `--no-most-common`, an arc removed or a path chosen. With dates, also another column of dates, another test period, or random rows
+- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`, with or without `--no-most-common`, another `--prior`, an arc removed or a path chosen. With dates, also another column of dates, another test period, or random rows
   instead of later ones: the test is always the last periods, so any two tests share rows.
 - **What doesn't:** the same run again, a run that is continued, another order of the rows in the file, and `--min-support`, which changes no score. Another order of the rows hides other rows in the random
   rounds, so the score can move a little, as with another `--seed`.
@@ -250,7 +281,7 @@ many groups there are, the share of the tested rows in the largest one, and how 
 ## `report.json`
 
 ```json
-{"format": "mebn-learning/own-data-report/1", "seed": 0, "max_parents": 2,
+{"format": "mebn-learning/own-data-report/1", "seed": 0, "max_parents": 2, "prior": "BDeu1",
  "check": {"rows_left_out": 0, "links_not_used": []},
  "score": "given-all-known", "test_uses": 1, "level": 99.2857,
  "columns": [{"column": "Object.ObjectType", "unit": "group", "label": "better", "label_from_parents": "better", "rows": 400, "groups": 60,

@@ -1,0 +1,95 @@
+net
+{
+     UnBBayes_gallery_title = "Revolver";
+     UnBBayes_gallery_model_by = "Dhananjay Thiruvady";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/125";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. The numbers of cases behind the tables are left out. 11 table rows that the author marked as impossible have equal probabilities; they cannot occur in this model.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "Revolver";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Chambers
+{
+     label = "";
+     position = (40 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("OneTwo" "TwoThree" "ThreeFour" "FourFive" "FiveSix" "SixOne");
+}
+
+node FirstShot
+{
+     label = "";
+     position = (40 274);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Safe" "Shot");
+}
+
+node SecondShot
+{
+     label = "";
+     position = (40 428);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Safe" "Shot");
+}
+
+node ThirdShot
+{
+     label = "";
+     position = (40 582);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Safe" "Shot");
+}
+
+potential (Chambers)
+{
+ data = ( 0.1666667 0.1666667 0.1666667 0.1666667 0.1666667 0.1666667 );
+}
+
+potential (FirstShot | Chambers)
+{
+ data = (( 0.0 1.0 )
+( 1.0 0.0 )
+( 1.0 0.0 )
+( 1.0 0.0 )
+( 1.0 0.0 )
+( 0.0 1.0 ));
+}
+
+potential (SecondShot | FirstShot Chambers)
+{
+ data = ((( 0.5 0.5 )
+( 0.0 1.0 )
+( 1.0 0.0 )
+( 1.0 0.0 )
+( 1.0 0.0 )
+( 0.5 0.5 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 )
+( 1.0 0.0 )));
+}
+
+potential (ThirdShot | SecondShot Chambers)
+{
+ data = ((( 1.0 0.0 )
+( 0.5 0.5 )
+( 0.0 1.0 )
+( 1.0 0.0 )
+( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )
+( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 )));
+}
+
