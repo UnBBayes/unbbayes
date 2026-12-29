@@ -44,6 +44,10 @@ It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
 ### Known limits of 1.3.0
 
+- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet (#3825). Export what you want to
+  keep before you [delete the account](#delete-your-account).
+- **If you lose the account you sign in with** (at Google or GitHub, say) and have linked no second one, you can't get back into your UnBBayes account.
+  Link a second one on the account page.
 - **On a phone, a tap on a node's name sets evidence** instead of choosing the node (#4492). Tap the card away from the name, or take the evidence back.
 - **On a phone, the message after signing in covers buttons** for a few seconds, and the evidence panel covers most of the network when you open it (#3980).
 - **The first node of an empty network** makes the view zoom in on it (#3783). **Fit the network on screen** brings the view back.

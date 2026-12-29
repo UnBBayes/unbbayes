@@ -127,7 +127,7 @@ workflow made the draft, Rommel published it).
 
     ```bash
     git clone --depth 1 --branch web-v1.3.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
-    PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes PREVIEW=v130 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
 
     **`LIVE_DATABASE=1` lets the new version start on the live database,** and its migrations change it at once, before any
@@ -141,8 +141,8 @@ workflow made the draft, Rommel published it).
       "failed to parse platform". The image is tagged with the short commit SHA, in Artifact Registry. The
       `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves,
       and Cloud Run can't pull it.
-    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v120`, and prints that
-      tag's URL (`https://v120---<service host>`). The revision copies the live one's settings, database
+    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v130`, and prints that
+      tag's URL (`https://v130---<service host>`). The revision copies the live one's settings, database
       included, so no database values are typed. Four come from the release's `service.yaml` instead, because they
       belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS`,
       `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592) and `UNBBAYES_WEB_LIMITS_NETWORKS` (#4056). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
@@ -153,7 +153,7 @@ workflow made the draft, Rommel published it).
     The others ran on the gate copy; the script warns if that still exists. At least 60 minutes after the preview, and after the go, move traffic:
 
     ```bash
-    PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes PROMOTE=v130 deploy/cloudrun/deploy.sh
     ```
 
     It first checks that the tag serves the release you have checked out (#1874), uses the live database, and leaves sign-in
@@ -271,7 +271,7 @@ database as it is and don't promote. A restore is for data that was damaged, bec
 1. **Take the preview's tag away,** so that nobody can start the new version, which would migrate again:
 
     ```bash
-    gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --remove-tags v120
+    gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --remove-tags v130
     ```
 
     If the new version has the traffic already, [roll back](#roll-back) first.
@@ -373,8 +373,8 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 **and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
-PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
-PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PREVIEW=v130 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PROMOTE=v130 deploy/cloudrun/deploy.sh
 ```
 
 `GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. Give

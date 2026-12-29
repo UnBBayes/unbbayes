@@ -43,6 +43,10 @@ Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
 ### Limites conhecidos da 1.3.0
 
+- **Excluir a sua conta exclui também as redes que você compartilhou.** Ainda não dá para passá-las a outra pessoa (#3825). Exporte o que quiser
+  guardar antes de [excluir a conta](#exclua-a-sua-conta).
+- **Se você perder a conta com que entra** (no Google ou no GitHub, por exemplo) e não tiver ligado uma segunda, não consegue voltar à sua conta do UnBBayes.
+  Ligue uma segunda na página da conta.
 - **No celular, tocar no nome de um nó marca uma evidência** em vez de escolher o nó (#4492). Toque no cartão fora do nome, ou retire a evidência.
 - **No celular, a mensagem depois de entrar na conta cobre botões** por alguns segundos, e o painel de evidências cobre quase toda a rede quando é aberto (#3980).
 - **O primeiro nó de uma rede vazia** faz a visão dar um zoom nele (#3783). **Ajustar a rede à tela** traz a visão de volta.

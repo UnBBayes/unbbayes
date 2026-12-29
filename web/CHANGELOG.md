@@ -18,6 +18,13 @@ Built on the released core 4.54.2 and MCP module 1.3.0, pinned to their release 
 a network that had it switched on lets its editors change it again. Edits that a browser still holds wait there, for 30 days
 at most, and are made when 1.3.0 is back.
 
+**Known limits:** deleting an account deletes its shared networks too; they can't be handed over to somebody else yet (#3825).
+Somebody who loses the account at Google or GitHub, and has linked no second one, can't get back into theirs. On a phone, a tap on a
+node's name sets evidence instead of choosing the node (#4492), and the message after signing in covers buttons (#3980). The first node
+of an empty network makes the view zoom in (#3783). *Undo* after a deleted node is back can stop with a message that somebody else
+changed it (#4527). In an influence diagram, ruling out every option of a decision but one says that you decided it (#4538).
+[What helps](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-130).
+
 ### Bugs
 
 | Issue | Summary |
