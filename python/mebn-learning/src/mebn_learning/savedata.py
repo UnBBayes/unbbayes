@@ -40,6 +40,7 @@ HEAD = """;;; -*- Mode: Lisp; Package: STELLA; Syntax: COMMON-LISP; Base: 10 -*-
 SIGNS = "_-.*+!=$%~^"  # the signs that a bare name can have; it can have a ? too, but not in front
 NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
 CUT = re.compile("[#?]")  # these can't be anywhere in a row's name
+LOST = re.compile(r"[#?]|^\$")  # what a name with the table in front can't have: a table's own name can start with $
 CODE = re.compile(r"~[uU]([0-9a-fA-F]{4})~")
 
 
@@ -88,6 +89,13 @@ def unusable(name: str, owned: frozenset[str]) -> bool:
     return name.upper() in owned or name[0] == "$" or bool(CUT.search(name))
 
 
+def same(name: str) -> str:
+    """Equal for two names that MEBN takes for one. Java compares each letter's capital and then its small letter, so to MEBN *İzmir* is
+    *Izmir*, the Kelvin sign is a K, and *ẞ* is *ß*, which ``upper`` alone keeps apart. A few more names are equal here (*ß* and *ss*),
+    which only gives one of them a number."""
+    return name.upper().casefold().replace("\u0307", "")
+
+
 class Names:
     """What each row is called in the file: ``of`` table, one for each row.
 
@@ -99,28 +107,26 @@ class Names:
 
     def __init__(self, keys: Mapping[str, Sequence[str]]):
         owned = _owned()
-        tables_with = Counter(up for own in keys.values() for up in {k.upper() for k in own})
-        self.tables = [
-            t for t, own in keys.items() if any(tables_with[k.upper()] > 1 or unusable(k, owned) for k in own)
-        ]
+        tables_with = Counter(s for own in keys.values() for s in {same(k) for k in own})
+        self.tables = [t for t, own in keys.items() if any(tables_with[same(k)] > 1 or unusable(k, owned) for k in own)]
         # those that only have a name MEBN can't use: no other table has one of theirs
-        self.unusable = [t for t in self.tables if all(tables_with[k.upper()] == 1 for k in keys[t])]
+        self.unusable = [t for t in self.tables if all(tables_with[same(k)] == 1 for k in keys[t])]
         self.odd: list[tuple[str, str, str]] = []
         self.numbered: list[str] = []
         self.signs = 0
         self.of: dict[str, list[str]] = {t: [] for t in keys}
         plain = {
-            t: [CUT.sub("_", f"{t} {k}") for k in own] if t in self.tables else list(own) for t, own in keys.items()
+            t: [LOST.sub("_", f"{t} {k}") for k in own] if t in self.tables else list(own) for t, own in keys.items()
         }
         # a name that a row has anyway is never given to another one
-        wanted = Counter(n.upper() for own in plain.values() for n in own)
+        wanted = Counter(same(n) for own in plain.values() for n in own)
         used: set[str] = set()
         for table in sorted(keys, key=self.tables.__contains__):
             for key, given in zip(keys[table], plain[table], strict=True):
                 name, n = given, 2
-                while name.upper() in used or (n > 2 and name.upper() in wanted):
+                while same(name) in used or (n > 2 and same(name) in wanted):
                     name, n = f"{given} ({n})", n + 1
-                used.add(name.upper())
+                used.add(same(name))
                 self.of[table].append(name)
                 if name != given:
                     self.numbered.append(name)

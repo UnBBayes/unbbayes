@@ -86,6 +86,21 @@ def test_names_that_differ_only_in_capitals_get_a_number():
     assert names.of == {"House": ["a7", "A7 (3)", "A7 (2)"]} and names.odd == [("House", "A7", "A7 (3)")]
 
 
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [("Izmir", "İzmir"), ("vi", "vİ"), ("vı", "vi"), ("yk", "y\u212a"), ("zω", "z\u2126"), ("å", "\u212b"), ("ß", "ẞ")],
+)
+def test_letters_that_mebn_takes_for_one_get_a_number(one, other):
+    assert Names({"House": [one, other]}).of == {"House": [one, f"{other} (2)"]}
+    assert Names({"House": [one], "Town": [other]}).tables == ["House", "Town"]
+
+
+def test_a_table_whose_name_starts_with_a_dollar_sign():
+    names = Names({"$T": ["type", "8"], "$Town": ["9"]})
+    assert names.of == {"$T": ["_T type", "_T 8"], "$Town": ["9"]} and names.signs == 0
+    assert names.odd == [("$T", "type", "_T type"), ("$T", "8", "_T 8")]
+
+
 def test_a_new_name_is_never_one_that_exists():
     names = Names({"House": ["7", "8"], "Town": ["7"], "Region": ["House 7", "house 8"]})
     assert names.of["Region"] == ["House 7", "house 8"]

@@ -55,15 +55,19 @@ ODD = [
         "Who?",
     ],
 ]
+# MEBN takes both names for one (the second has the Kelvin sign, the Ohm sign), so without a number they would share a climate
+PAIRS = [("vi", "vİ"), ("yk", "y\u212a"), ("zω", "z\u2126"), ("ß", "ẞ")]
+ODD += [name for pair in PAIRS for name in pair]
 
 
 @pytest.fixture(scope="module")
 def run(tmp_path_factory):
-    """43 towns with odd names, 240 flats in them. Some towns have the name of a flat. Every tenth flat has no year."""
+    """52 towns with odd names, 240 flats in them. Some towns have the name of a flat. Every tenth flat has no year."""
     src = tmp_path_factory.mktemp("save") / "mine"
     src.mkdir()
     rng = np.random.default_rng(4121)
     climate = rng.integers(0, 2, len(ODD))
+    climate[-2 * len(PAIRS) :] = [0, 1] * len(PAIRS)
 
     def table(name, head, rows):
         with open(src / f"{name}.csv", "w", newline="", encoding="utf-8") as fh:

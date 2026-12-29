@@ -37,9 +37,9 @@ In two cases, **all rows of a table get the table before their name**, and the c
 
 - A name of the table is in another table too, such as house `7` and town `7`. The rows are then `House 7`, `House 8` and `Town 7`.
 - A name of the table is one that UnBBayes can't use: a word it has for itself, such as `type`, `true` or `Unknown`, a name with `$` in front, or one with a `#`
-  or a `?` in it. These two signs become `_`: `a#7` is `House a_7`.
+  or a `?` in it. These two signs become `_`: `a#7` is `House a_7`. So does a `$` at the start of the table's own name.
 
-UnBBayes doesn't tell capitals from small letters in a name. So of two rows `a7` and `A7`, the second one is `A7 (2)`. The first lines of the file list such rows.
+UnBBayes doesn't tell capitals from small letters in a name. So of two rows `a7` and `A7`, the second one is `A7 (2)`. The same goes for `Izmir` and `İzmir`. The first lines of the file list such rows.
 
 A name with a space, an accent or a sign, or one that starts with a digit, needs **the MEBN plug-in 1.26.0 or later**. So does a model with numbers. The command says so.
 
