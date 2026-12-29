@@ -133,6 +133,22 @@ public final class FileEvidence {
 		return all;
 	}
 
+	/** @return this evidence for the nodes of a copy of the network, by name (#2991); what doesn't fit any more is left out */
+	public FileEvidence forCopy(SingleEntityNetwork original, SingleEntityNetwork copy) {
+		Map<Node, float[]> there = new java.util.IdentityHashMap<Node, float[]>();
+		List<Node> order = new ArrayList<Node>();
+		for (Entry each : entries) {
+			Node node = fits(each.node, original) ? copy.getNode(each.node.getName()) : null;
+			if (node != null && statesOf(node).equals(each.states)) {
+				order.add(node);
+				there.put(node, each.weights);
+			}
+		}
+		FileEvidence copied = new FileEvidence(Collections.<Node, float[]>emptyMap());
+		order.forEach(node -> copied.entries.add(new Entry(node, there.get(node))));
+		return copied;
+	}
+
 	private Entry find(Node node) {
 		return entries.stream().filter(each -> each.node == node).findFirst()
 				.orElseThrow(() -> new IllegalArgumentException("no evidence for " + node));
