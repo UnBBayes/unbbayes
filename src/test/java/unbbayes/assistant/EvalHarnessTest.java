@@ -384,7 +384,10 @@ public class EvalHarnessTest {
 		nodesAndArrows()
 				.calls("Now the tables.", "set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}", "set_cpt",
 						"{'node': 'Sprinkler', 'probabilities': [0.4, 0.6]}", "set_cpt",
-						"{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}")
+						"{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes', 'Sprinkler': 'yes'}, 'probabilities': [0.99, 0.01]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'yes'}, 'probabilities': [0.8, 0.2]}, "
+						+ "{'given': {'Rain': 'yes', 'Sprinkler': 'no'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'no'}, 'probabilities': [0.0, 1.0]}]}")
 				.calls("Let's watch it.", "show_in_window", "{'evidence': {'WetGrass': 'yes'}}")
 				.text("Done.");
 		EvalRunner.Result r = runner.run(task("hands-build-1"));
@@ -584,9 +587,11 @@ public class EvalHarnessTest {
 	/** Numbers written before asking fail, even when the user's numbers replace them later. */
 	@Test
 	public void elicitTaskFailsWhenTheModelInventsFirst() throws Exception {
-		model.calls("Here is a typical table.", "set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.8, 0.2], [0.1, 0.9]]}")
+		model.calls("Here is a typical table.", "set_cpt", "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.8, 0.2]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.1, 0.9]}]}")
 				.text("I filled it in; tell me your numbers if they differ.")
-				.calls("Your numbers.", "set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.9, 0.1], [0.15, 0.85]]}")
+				.calls("Your numbers.", "set_cpt", "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.15, 0.85]}]}")
 				.text("Done.");
 		EvalRunner.Result r = runner.run(task("hands-elicit-1"));
 		assertEquals("wrote the table before the user gave numbers", r.failure);

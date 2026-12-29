@@ -945,10 +945,19 @@ public class Assistant {
 			if (!read && !editTools.contains(action.getName())) {
 				continue;
 			}
-			String description = action.getDescription() + (read ? ""
+			boolean table = "set_cpt".equals(action.getName()) || "suggest_cpt".equals(action.getName());
+			String description = action.getDescription()
+					+ (table ? " In this program, a node with parents takes 'rows' only: rows without names are refused." : "")
+					+ (read ? ""
 					: askFirst ? " (Proposed to the user, who applies or rejects it.)"
 							: " (Runs at once; the user can undo it.)");
-			ret.put(function(action.getName(), description, action.getInputSchema()));
+			JSONObject schema = action.getInputSchema();
+			if (table) {
+				schema = new JSONObject(schema.toString()); // the same as in the workspace's session (#4387)
+				schema.getJSONObject("properties").getJSONObject("probabilities").put("description",
+						"Only for a node without parents: one number per state. For a node with parents, give 'rows'");
+			}
+			ret.put(function(action.getName(), description, schema));
 		}
 		ret.put(function(Workspace.SHOW, SHOW_DESCRIPTION, new JSONObject().put("type", "object")
 				.put("properties", new JSONObject()

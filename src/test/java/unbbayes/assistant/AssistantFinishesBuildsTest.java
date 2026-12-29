@@ -32,7 +32,8 @@ public class AssistantFinishesBuildsTest {
 	private static final String[] NODES = { "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}", "add_node",
 			"{'name': 'WetGrass', 'states': ['yes', 'no']}", "add_edge", "{'from': 'Rain', 'to': 'WetGrass'}" };
 	private static final String RAIN = "{'node': 'Rain', 'probabilities': [0.2, 0.8], 'source': 'llm'}";
-	private static final String WET = "{'node': 'WetGrass', 'probabilities': [[0.9, 0.1], [0.1, 0.9]], 'source': 'llm'}";
+	private static final String WET = "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.1, 0.9]}], 'source': 'llm'}";
 
 	private final ActionRegistry registry = ActionRegistry.standard();
 	private final NetworkSession session = new NetworkSession();

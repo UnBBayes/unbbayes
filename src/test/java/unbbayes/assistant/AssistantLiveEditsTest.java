@@ -251,4 +251,36 @@ public class AssistantLiveEditsTest {
 		assertEquals("call_0_2", messages.getJSONObject(n - 2).getString("tool_call_id"));
 		assertEquals("call_0_3", messages.getJSONObject(n - 1).getString("tool_call_id"));
 	}
+
+	/** Rows without names are refused, as Gemini sent them with their order wrong; the network stays, and the model can send names (#4387). */
+	@Test
+	public void rowsWithoutNamesAreRefused() throws Exception {
+		assertTrue(registry.run(session, "add_node", new JSONObject().put("name", "Cause").put("states", new JSONArray().put("yes").put("no"))).isOk());
+		assertTrue(registry.run(session, "add_node", new JSONObject().put("name", "Fatigue").put("states", new JSONArray().put("yes").put("no"))).isOk());
+		String unnamed = "{'node': 'Fatigue', 'probabilities': [[0.2, 0.8], [0.7, 0.3]]}";
+		model.calls(null, "add_edge", "{'from': 'Cause', 'to': 'Fatigue'}", "set_cpt", unnamed)
+				.calls(null, "suggest_cpt", "{'node': 'Fatigue', 'probabilities': [0.2, 0.8]}")
+				.calls(null, "add_edge", "{'from': 'Cause', 'to': 'Fatigue'}")
+				.calls(null, "suggest_cpt", unnamed)
+				.calls(null, "set_cpt", "{'node': 'Fatigue', 'rows': [{'given': {'Cause': 'no'}, 'probabilities': [0.2, 0.8]}, "
+						+ "{'given': {'Cause': 'yes'}, 'probabilities': [0.7, 0.3]}]}")
+				.text("Done.");
+		Assistant.Turn turn = assistant.ask("Fatigue: 70% with the cause, 20% without it.");
+		assertFalse(turn.getSteps().get(0).isOk()); // the arc of the same reply isn't added either
+		String refusal = turn.getSteps().get(0).getSummary();
+		assertTrue(refusal, refusal.contains("which row of Fatigue is which"));
+		assertTrue(model.lastMessages().toString(), model.lastMessages().toString().contains("Give 'rows' instead"));
+		assertTrue("the parent's name is in the refusal of another word for it", registry.run(session, "set_cpt", new JSONObject(
+				"{\"node\": \"Fatigue\", \"rows\": [{\"given\": {\"The cause\": \"yes\"}, \"probabilities\": [0.7, 0.3]}]}"))
+				.toJSON().toString().contains("as in 'given':"));
+		assertTrue("one row needs no name", turn.getSteps().get(1).isOk());
+		assertFalse("a suggestion needs names too", turn.getSteps().get(2).isOk());
+		JSONObject first = registry.run(session, "get_cpt", new JSONObject().put("node", "Fatigue")).getData().getJSONArray("rows").getJSONObject(0);
+		assertEquals("yes", first.getJSONObject("given").getString("Cause"));
+		assertEquals(0.7, first.getJSONArray("probabilities").getDouble(0), 1e-6);
+		// code that knows the order may leave the names out, and equal rows can't be in the wrong order
+		assertTrue(registry.run(session, "set_cpt", new JSONObject(unnamed.replace('\'', '"'))).isOk());
+		assertTrue(new SessionWorkspace(session, registry).read("suggest_cpt",
+				new JSONObject("{\"node\": \"Fatigue\", \"probabilities\": [[0.5, 0.5], [0.5, 0.5]]}")).isOk());
+	}
 }

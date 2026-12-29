@@ -641,6 +641,22 @@ public class NetworkSession {
 		defaultTables.add(node);
 	}
 
+	/**
+	 * Whether tables must name their rows (#4387). A language model that gives rows without names can have their order wrong, and
+	 * then the user's numbers land in the wrong rows without a message. Code that knows the order doesn't need this, so it is off
+	 * at first. Not yet public API.
+	 */
+	public void setNamedRowsOnly(boolean namedRowsOnly) {
+		this.namedRowsOnly = namedRowsOnly;
+	}
+
+	/** @return see {@link #setNamedRowsOnly} */
+	public boolean isNamedRowsOnly() {
+		return namedRowsOnly;
+	}
+
+	private boolean namedRowsOnly;
+
 	/** Marks a node's table as set by the user. */
 	void markTableSet(Node node) {
 		defaultTables.remove(node);

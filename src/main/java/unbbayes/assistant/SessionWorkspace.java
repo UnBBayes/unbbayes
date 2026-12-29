@@ -38,8 +38,19 @@ public class SessionWorkspace implements Workspace {
 		return ConversationExport.netText(session.getNetwork());
 	}
 
+	/** Runs an action that a language model wrote: its tables must name their rows (#4387). */
+	private ActionResult run(String action, JSONObject args) {
+		boolean before = session.isNamedRowsOnly();
+		session.setNamedRowsOnly(true);
+		try {
+			return registry.run(session, action, args);
+		} finally {
+			session.setNamedRowsOnly(before);
+		}
+	}
+
 	public ActionResult read(String action, JSONObject args) {
-		return registry.run(session, action, args);
+		return run(action, args);
 	}
 
 	public ActionResult apply(JSONArray calls, String stepName) {
@@ -47,7 +58,7 @@ public class SessionWorkspace implements Workspace {
 		if (stepName != null) {
 			args.put("name", stepName);
 		}
-		ActionResult result = registry.run(session, "batch", args);
+		ActionResult result = run("batch", args);
 		lastApplied = result.isOk() ? session.getLastStep() : null;
 		return result;
 	}
