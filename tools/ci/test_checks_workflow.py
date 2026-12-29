@@ -50,6 +50,11 @@ class ChecksWorkflowTest(unittest.TestCase):
                        "unittest discover tools/checks", "unittest discover -s tools/ci -p 'test_*.py'", "mkdocs build --strict"):
             self.assertIn(script, self.text)
 
+    def test_a_wrong_version_on_main_stops_only_main_itself(self):
+        block = dict(self.steps)["release-checks"]
+        self.assertIn("github.event_name == 'merge_group') && '--steps-base HEAD^1' || ''", block)
+        self.assertIn("$PR_BASE $STEPS_BASE || status=1", block)
+
     def test_the_private_paths_step_runs_all_ten_commands_and_fails_if_any_does(self):
         block = dict(self.steps)["private-paths"]
         self.assertEqual(10, block.count("|| status=1"))

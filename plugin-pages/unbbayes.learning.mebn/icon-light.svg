@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="32" viewBox="0 0 40 32" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M0.5 5.5L0.5 26.5C0.5 29.26 2.74 31.5 5.5 31.5L34.5 31.5C37.26 31.5 39.5 29.26 39.5 26.5L39.5 5.5C39.5 2.74 37.26 0.5 34.5 0.5L5.5 0.5C2.74 0.5 0.5 2.74 0.5 5.5Z" fill="#f3eeff"/>
+  <path d="M0.5 5.5L0.5 26.5C0.5 29.26 2.74 31.5 5.5 31.5L34.5 31.5C37.26 31.5 39.5 29.26 39.5 26.5L39.5 5.5C39.5 2.74 37.26 0.5 34.5 0.5L5.5 0.5C2.74 0.5 0.5 2.74 0.5 5.5Z" fill="none" stroke="#7c3aed" stroke-opacity="0.35" stroke-width="1"/>
+  <path d="M4 9L4 23C4 23.55 4.45 24 5 24L14 24C14.55 24 15 23.55 15 23L15 9C15 8.45 14.55 8 14 8L5 8C4.45 8 4 8.45 4 9Z" fill="#f3eeff"/>
+  <path d="M4 9L4 23C4 23.55 4.45 24 5 24L14 24C14.55 24 15 23.55 15 23L15 9C15 8.45 14.55 8 14 8L5 8C4.45 8 4 8.45 4 9Z" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M4 8L15 8L15 12L4 12L4 8Z" fill="#7c3aed" fill-opacity="0.27"/>
+  <path d="M4 12L15 12" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M4 16L15 16" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M4 20L15 20" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M9.5 8L9.5 24" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M17.2 16L21.8 16" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M21.8 16L19.25 17.94" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M21.8 16L19.25 14.06" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M24 8L24 24C24 25.1 24.9 26 26 26L34.5 26C35.6 26 36.5 25.1 36.5 24L36.5 8C36.5 6.9 35.6 6 34.5 6L26 6C24.9 6 24 6.9 24 8Z" fill="#f3eeff"/>
+  <path d="M24 8L24 24C24 25.1 24.9 26 26 26L34.5 26C35.6 26 36.5 25.1 36.5 24L36.5 8C36.5 6.9 35.6 6 34.5 6L26 6C24.9 6 24 6.9 24 8Z" fill="#7c3aed" fill-opacity="0.27"/>
+  <path d="M24 8L24 24C24 25.1 24.9 26 26 26L34.5 26C35.6 26 36.5 25.1 36.5 24L36.5 8C36.5 6.9 35.6 6 34.5 6L26 6C24.9 6 24 6.9 24 8Z" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M30.2 11.5L30.2 20.5" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+  <path d="M32.4 11.5C32.4 12.72 31.42 13.7 30.2 13.7C28.98 13.7 28 12.72 28 11.5C28 10.28 28.98 9.3 30.2 9.3C31.42 9.3 32.4 10.28 32.4 11.5Z" fill="#7c3aed"/>
+  <path d="M32.4 20.5C32.4 21.72 31.42 22.7 30.2 22.7C28.98 22.7 28 21.72 28 20.5C28 19.28 28.98 18.3 30.2 18.3C31.42 18.3 32.4 19.28 32.4 20.5Z" fill="#7c3aed"/>
+</svg>

@@ -167,9 +167,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ github.event.merge_group.base_ref || github.base_ref || github.ref }}
           PR_BASE: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+          # In a pull request or a queue entry, a number that is wrong on main already only warns; the run on main fails (#4110).
+          STEPS_BASE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && '--steps-base HEAD^1' || '' }}
         run: |
           status=0
-          python3 tools/release/release_checks.py pull-request --target "$TARGET" --repo "$GITHUB_REPOSITORY" $PR_BASE || status=1
+          python3 tools/release/release_checks.py pull-request --target "$TARGET" --repo "$GITHUB_REPOSITORY" $PR_BASE $STEPS_BASE || status=1
           # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
           python3 tools/release/check_latest.py --flags || status=1
           python3 -m unittest discover tools/release -p 'test_check_latest.py' || status=1
