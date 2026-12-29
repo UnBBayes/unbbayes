@@ -1295,6 +1295,30 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** The canvas would lose the panel's width, and the cards would slide under the pointer. */
+	@Test
+	public void aDragLeavesThePanelAsItIs() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		for (int row : new int[] {-1, 0}) {
+			EdtTestSupport.runOnEdt(() -> {
+				beliefs().getColumns().setPanelOpen(false);
+				frame.validate();
+			});
+			Map<String, Rectangle> before = cards();
+			drag("X", row, 40, 30);
+			drag("D", row, 10, 10);
+			assertFalse(beliefs().getColumns().isPanelOpen());
+			assertEquals("nothing slides", before.get("S"), cards().get("S"));
+			assertSame(node("D"), beliefs().getCanvas().getSelectedNode());
+			click("D", -1);
+			assertTrue("a click opens it", beliefs().getColumns().isPanelOpen());
+			drag("X", row, 10, 10);
+			assertTrue("an open one stays", beliefs().getColumns().isPanelOpen());
+			assertEquals("and shows the node", nameOf("X"), beliefs().getBars().getAccessibleContext().getAccessibleName());
+		}
+	}
+
 	/** A card is mostly states, so it can be dragged by them. A hand that isn't quite still observes. */
 	@Test
 	public void draggingAStateObservesNothing() throws Throwable {

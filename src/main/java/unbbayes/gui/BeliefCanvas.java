@@ -126,7 +126,7 @@ public class BeliefCanvas extends UCanvas {
 	private transient Rectangle reach;
 	/** The nodes from the lowest card to the top one: a card that was moved can cover others. */
 	private transient List<Node> stack = new ArrayList<Node>();
-	private transient Runnable moveListener;
+	private transient Runnable moveListener, clickListener;
 	/** Where the button went down, on the canvas at 100%, and how far from the corner of the card that is. */
 	private transient Point pressedAt, grip;
 	private boolean dragging;
@@ -341,6 +341,16 @@ public class BeliefCanvas extends UCanvas {
 	 */
 	void setMoveListener(Runnable listener) {
 		moveListener = listener;
+	}
+
+	/** @param listener is told when the user has clicked a card beside its states: the button was let go, and the card wasn't dragged */
+	void setClickListener(Runnable listener) {
+		clickListener = listener;
+	}
+
+	/** @return whether the mouse button is down on the canvas, so that a selection can still become a drag */
+	boolean isPressed() {
+		return clicking;
 	}
 
 	/** @return whether a card stands at a place that the user gave it */
@@ -645,6 +655,9 @@ public class BeliefCanvas extends UCanvas {
 		}
 		Node node = pressed;
 		pressed = null;
+		if (node != null && pressedState < 0 && clickListener != null) {
+			clickListener.run();
+		}
 		if (node != null && pressedState >= 0 && boxOf(node).contains(e.getPoint()) && stateAt(node, e.getPoint()) == pressedState) {
 			observer.stateClicked(node, pressedState);
 		}

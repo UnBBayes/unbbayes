@@ -133,6 +133,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		canvas.setObserver(observer);
 		canvas.setMenu(this::openMenu);
 		canvas.setMoveListener(this::cardMoved);
+		canvas.setClickListener(this::openPanel);
 		JViewport viewport = new JViewport();
 		viewport.setView(canvas);
 		CanvasScrollPane scroll = new CanvasScrollPane(viewport, new ZoomBox(canvas));
@@ -508,10 +509,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (canvas.getSelectedNode() != selectedAtNotice) {
 			hideNotice();
 		}
+		if (!canvas.isPressed()) { // otherwise it opens with a click: a drag leaves the panel as it is, so that the canvas keeps its width
+			openPanel();
+		}
+		showSelected();
+	}
+
+	private void openPanel() {
 		if (canvas.getSelectedNode() != null && !columns.isPanelFolded()) {
 			columns.setPanelOpen(true);
 		}
-		showSelected();
 	}
 
 	private void showSelected() {
