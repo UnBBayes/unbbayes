@@ -12,6 +12,7 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Collections;
@@ -23,12 +24,15 @@ import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
+import javax.swing.JInternalFrame;
 import javax.swing.JTextField;
 import javax.swing.JTextPane;
 import javax.swing.LookAndFeel;
+import javax.swing.MenuSelectionManager;
 import javax.swing.UIManager;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -53,7 +57,9 @@ import unbbayes.prs.bn.numeric.ParentTypes;
 /** Networks with a number in <i>Beliefs</i> of Core 5.0 (#2989, #4031): the card with a curve, and the panel where a value is typed. */
 public class NumbersInBeliefsTest {
 
-	private UnBBayesFrame frame;
+	/** The program's window. The tests with the same look share it, each with a network window of its own (#4583). */
+	private static UnBBayesFrame frame;
+	private static boolean dark;
 	private NetworkWindow window;
 	private String styleBefore;
 	private LookAndFeel lookBefore;
@@ -76,15 +82,35 @@ public class NumbersInBeliefsTest {
 			System.setProperty(WindowStyle.PROPERTY, styleBefore);
 		}
 		EdtTestSupport.runOnEdt(() -> {
+			MenuSelectionManager.defaultManager().clearSelectedPath();
 			if (frame != null) {
-				frame.dispose();
+				for (Window each : frame.getOwnedWindows()) {
+					each.dispose();
+				}
+				for (JInternalFrame each : frame.getDesktop().getAllFrames()) {
+					each.dispose();
+				}
 			}
 		});
-		EdtTestSupport.settle();
+		runQueued();
 		EdtTestSupport.runOnEdt(() -> {
 			FlatLaf.setGlobalExtraDefaults(null);
 			UIManager.setLookAndFeel(lookBefore);
 		});
+	}
+
+	@AfterClass
+	public static void closeProgram() throws Throwable {
+		if (frame != null) {
+			EdtTestSupport.runOnEdt(() -> frame.dispose());
+			frame = null;
+			EdtTestSupport.settle();
+		}
+	}
+
+	/** {@link EdtTestSupport#settle()} without its 20 ms for the display: for what stays inside a window that is open already. */
+	private static void runQueued() throws Throwable {
+		EdtTestSupport.runOnEdt(EdtTestSupport::settle);
 	}
 
 	/** The machine of the design page, in <i>Beliefs</i>. */
@@ -93,20 +119,31 @@ public class NumbersInBeliefsTest {
 	}
 
 	private void open(FlatLaf look, ProbabilisticNetwork network) throws Throwable {
+		if (dark != look.isDark()) {
+			closeProgram();
+			dark = look.isDark();
+		}
+		boolean opens = frame == null;
 		System.setProperty(WindowStyle.PROPERTY, "new");
 		EdtTestSupport.runOnEdt(() -> {
 			FlatLaf.setGlobalExtraDefaults(Theme.uiOverrides(look.isDark(), WindowStyle.current()));
 			UIManager.setLookAndFeel(look);
-			frame = new MainController().getScreen();
-			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			if (opens) {
+				frame = new MainController().getScreen();
+				frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			}
 			window = new NetworkWindow(network);
 			frame.addWindow(window);
 			window.setVisible(true);
 			frame.setSize(1280, 800);
 			frame.validate();
 		});
-		EdtTestSupport.settle();
-		EdtTestSupport.settle();
+		if (opens) {
+			EdtTestSupport.settle();
+			EdtTestSupport.settle();
+		} else {
+			runQueued();
+		}
 		seeBeliefs();
 	}
 
@@ -122,12 +159,13 @@ public class NumbersInBeliefsTest {
 	private void await(Question question) throws Throwable {
 		long deadline = System.currentTimeMillis() + 60000;
 		boolean[] yes = new boolean[1];
+		EdtTestSupport.runOnEdt(() -> yes[0] = question.ask());
 		while (!yes[0]) {
 			assertTrue("in time", System.currentTimeMillis() < deadline);
+			Thread.sleep(2);
 			EdtTestSupport.runOnEdt(() -> yes[0] = question.ask());
-			Thread.sleep(5);
 		}
-		EdtTestSupport.settle();
+		runQueued();
 	}
 
 	private static Component find(Container in, String name) {
@@ -150,7 +188,7 @@ public class NumbersInBeliefsTest {
 
 	private void choose(String name) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> beliefs().choose(node(name)));
-		EdtTestSupport.settle();
+		runQueued();
 	}
 
 	private JTextField field(String name) {
@@ -342,6 +380,41 @@ public class NumbersInBeliefsTest {
 		assertTrue(beliefs().isOpen());
 	}
 
+	/** The Assistant and plug-ins use the controller. */
+	@Test
+	public void aNumberThatSomebodyElseObservesIsAStepToo() throws Throwable {
+		open(new FlatLightLaf());
+		choose("Temperature");
+		EdtTestSupport.runOnEdt(() -> assertNull(window.getController().getSENController().observe(node("Temperature"), NumericFinding.value(88))));
+		EdtTestSupport.settle();
+		await(() -> !beliefs().getUpdates().isRunning() && observed("Temperature") != null);
+		assertEquals("88", field("knownIs").getText());
+		assertTrue(beliefs().getUpdates().isCounted(node("Temperature")));
+		EdtTestSupport.runOnEdt(() -> beliefs().getSteps().undo());
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertNull(observed("Temperature"));
+		assertNull("also where today's window has it", window.getController().getSENController().getAnswer().getObserved(node("Temperature")));
+	}
+
+	@Test
+	public void aNumberStaysObservedInModelAndInACopy() throws Throwable {
+		open(new FlatLightLaf());
+		choose("Temperature");
+		type("knownFrom", "80", "knownTo", "92");
+		String alarm = beliefs().getMostLikelyText(node("Alarm"));
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		EdtTestSupport.settle();
+		assertFalse(beliefs().isOpen());
+		seeBeliefs();
+		assertEquals(92, observed("Temperature").getHigh(), 0);
+		assertEquals(alarm, beliefs().getMostLikelyText(node("Alarm")));
+		NetworkWindow original = window;
+		EdtTestSupport.runOnEdt(() -> window = frame.openCopy(original));
+		await(() -> window.isCompiled() && !window.isCompiling() && beliefs().isOpen() && !beliefs().getUpdates().isRunning());
+		assertEquals(92, observed("Temperature").getHigh(), 0);
+		assertEquals(alarm, beliefs().getMostLikelyText(node("Alarm")));
+	}
+
 	/** A finding about one calculation step has no place in the panel. */
 	@Test
 	public void aFindingOfAStepShowsTodaysView() throws Throwable {
@@ -431,10 +504,7 @@ public class NumbersInBeliefsTest {
 	@Test
 	public void picturesOfNumbers() throws Throwable {
 		for (FlatLaf look : new FlatLaf[] { new FlatLightLaf(), new FlatDarkLaf() }) {
-			if (frame != null) {
-				EdtTestSupport.runOnEdt(() -> frame.dispose());
-				EdtTestSupport.settle();
-			}
+			closeProgram();
 			open(look);
 			choose("Temperature");
 			picture(look, "numbers-nothing-");
