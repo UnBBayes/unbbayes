@@ -85,8 +85,8 @@ public final class BeliefCard {
 
 	/** @return the states that have a row of their own, from the top down: all in their order, or the five most likely if there are more */
 	public List<Integer> getStatesShown(Node node) {
-		if (beliefs.getChoices(node) != null) {
-			return Collections.emptyList(); // its rows aren't states: nothing on the card is observed
+		if (beliefs.getChoices(node) != null) { // one row for each option, which a click decides; a row for a result isn't a state
+			return beliefs.isObservable(node) ? beliefs.getStates(node) : Collections.<Integer>emptyList();
 		}
 		List<Integer> states = beliefs.getStates(node);
 		if (more == null || states.size() <= MOST_STATES) {
@@ -220,7 +220,7 @@ public final class BeliefCard {
 		return String.format("%.1f", value);
 	}
 
-	private void paintChoices(Graphics2D g, CanvasPalette palette, Node node, Rectangle card, List<ChoiceRows.Row> choices) {
+	private void paintChoices(Graphics2D g, CanvasPalette palette, Node node, Rectangle card, List<ChoiceRows.Row> choices, int hoveredState) {
 		int right = card.x + card.width - 1 - PAD;
 		int labels = 0;
 		FontMetrics bold = metrics(NodeStyle.stateFont().deriveFont(Font.BOLD));
@@ -228,6 +228,11 @@ public final class BeliefCard {
 			labels = Math.max(labels, Math.min(bold.stringWidth(row.getLabel()), LONGEST));
 		}
 		double middle = card.y + NodeStyle.HEADER_HEIGHT + NodeStyle.STATE_ROW_HEIGHT / 2.0;
+		if (hoveredState >= 0 && hoveredState < choices.size()) {
+			g.setColor(NodeStyle.withAlpha(palette.accent(), palette.isDarkPalette() ? 40 : 30));
+			g.fill(new RoundRectangle2D.Double(card.x + 3, card.y + NodeStyle.HEADER_HEIGHT + hoveredState * NodeStyle.STATE_ROW_HEIGHT + 1, card.width - 7,
+					NodeStyle.STATE_ROW_HEIGHT - 2, 8, 8));
+		}
 		for (ChoiceRows.Row row : choices) {
 			Font font = NodeStyle.stateFont().deriveFont(row.isBest() ? Font.BOLD : Font.PLAIN);
 			boolean none = Double.isNaN(row.getValue()); // then what there is to say of it stands in the number's place
@@ -275,7 +280,7 @@ public final class BeliefCard {
 	/** @return the state at a point of the card, or -1 for its title, its edges and the line for the other states */
 	public int getStateAt(Node node, Rectangle card, int x, int y) {
 		int row = y - card.y - NodeStyle.HEADER_HEIGHT;
-		if (!card.contains(x, y) || row < 0 || beliefs.getChoices(node) != null) {
+		if (!card.contains(x, y) || row < 0) {
 			return -1;
 		}
 		List<Integer> states = getStatesShown(node);
@@ -337,7 +342,7 @@ public final class BeliefCard {
 		g.fillRect(card.x + 1, card.y + NodeStyle.HEADER_HEIGHT - 1, card.width - 3, 1);
 		List<ChoiceRows.Row> choices = beliefs.getChoices(node);
 		if (choices != null) {
-			paintChoices(g, palette, node, card, choices);
+			paintChoices(g, palette, node, card, choices, hoveredState);
 			return;
 		}
 		if (beliefs.isNumber(node)) {

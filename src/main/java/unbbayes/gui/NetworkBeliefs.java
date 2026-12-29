@@ -502,6 +502,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * takes the state back.
 	 */
 	private void toggleNot(Node node, int state) {
+		if (node instanceof DecisionNode) {
+			return; // one decides; "not this option" would say which of the others, and the card would show the wrong one
+		}
 		Observation now = updates.getObservations().get(node);
 		Set<Integer> excluded = now == null ? new TreeSet<Integer>() : new TreeSet<Integer>(now.getExcluded());
 		if (!excluded.remove(state)) {
@@ -710,7 +713,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		TreeVariable variable = (TreeVariable) node;
 		if (state >= 0) {
 			Observation is = Observation.is(state), now = updates.getObservations().get(variable);
-			String key = is.equals(now) ? "stateTakeBack" : "stateObserve";
+			String key = is.equals(now) ? "stateTakeBack" : decision ? "stateDecide" : "stateObserve";
 			JMenuItem observe = new JMenuItem(MessageFormat.format(words.getString(key), node.getStateAt(state)));
 			observe.setName(key);
 			observe.addActionListener(e -> toggle(node, is));
@@ -725,7 +728,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		if (!shown.isNumber(node) && !decision) {
 			ModelHeader.item(menu, "stateUncertain", words, null, () -> askUncertain(variable));
-		} else if (updates.getObservations().containsKey(variable)) {
+		} else if (updates.getObservations().containsKey(variable)
+				&& !(decision && state >= 0 && Observation.is(state).equals(updates.getObservations().get(variable)))) { // said above already
 			JMenuItem back = new JMenuItem(MessageFormat.format(words.getString("stateTakeBack"),
 					getObservationText(node, updates.getObservations().get(variable))));
 			back.setName("stateTakeBack");
@@ -1419,10 +1423,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return Observation.is(state).equals(observations.get(node)) && updates.isCounted((TreeVariable) node);
 		}
 
-		/** A decision is made in the details: no click or key on its card observes it, whether it has rows or lists its options. */
+		/** An option is decided by a click or a key. The rows of a decision that waits for a result aren't options. */
 		@Override
 		public boolean isObservable(Node node) {
-			return !(node instanceof DecisionNode);
+			BestPlan.Entry entry = node instanceof DecisionNode ? getEntry(node) : null;
+			return entry == null || entry.getStatus() != BestPlan.Status.BEST_FOR_EACH_RESULT;
 		}
 
 		/** Like green, only when it is counted. */
