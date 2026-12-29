@@ -117,7 +117,7 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 		if (link.isVisible()) {
 			if (apply) { // a long path loses its middle, and its tooltip has all of it
 				String whole = notice.link.text;
-				String fitting = notice.link.action == Action.OPEN_FOLDER ? shorten(whole, link.getFontMetrics(link.getFont())::stringWidth, width) : whole;
+				String fitting = notice.link.action != Action.DOWNLOAD_PAGE ? shorten(whole, link.getFontMetrics(link.getFont())::stringWidth, width) : whole;
 				if (!fitting.equals(link.getText())) {
 					link.setText(fitting);
 				}

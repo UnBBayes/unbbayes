@@ -44,11 +44,12 @@ public class PluginPageTest {
 	@Test
 	public void goodToKnowHoldsForSomeVersions() {
 		PluginPage page = PluginPage.readAll().get("unbbayes.prs.mln");
-		assertEquals(2, page.getGoodToKnow("1.0.8", EN).size());
-		assertEquals(2, page.getGoodToKnow("1.0.7", EN).size());
-		assertEquals(Collections.singletonList("Without the server you can read a model, but not calculate."), page.getGoodToKnow("1.0.9", EN));
-		assertEquals("10 is more than 8", 1, page.getGoodToKnow("1.0.10", EN).size());
-		assertEquals("nobody knows the version", 2, page.getGoodToKnow(null, EN).size());
+		assertEquals(3, page.getGoodToKnow("1.0.8", EN).size());
+		assertEquals(3, page.getGoodToKnow("1.0.7", EN).size());
+		assertEquals(Arrays.asList("Set up the server before or after you install: only Infer needs it.",
+				"Without the server you can read a model, but not calculate."), page.getGoodToKnow("1.0.9", EN));
+		assertEquals("10 is more than 8", 2, page.getGoodToKnow("1.0.10", EN).size());
+		assertEquals("nobody knows the version", 3, page.getGoodToKnow(null, EN).size());
 	}
 
 	/** Every page inside UnBBayes says in both languages what it is good for and where it is. */

@@ -614,8 +614,6 @@ public class PluginFailuresTest {
 	@Test
 	public void thePlainPictureFitsItsFrameAfterTheTextGrew() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
-			Object before = javax.swing.UIManager.get("Label.font");
-			Object standard = javax.swing.UIManager.get("defaultFont");
 			try {
 				java.awt.Font large = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 26);
 				javax.swing.UIManager.put("Label.font", large);
@@ -627,8 +625,7 @@ public class PluginFailuresTest {
 				assertTrue("the piece begins " + top + " pixels below the frame", top >= PluginSizes.px(4));
 			} finally {
 				UIScale.setZoomFactor(1);
-				javax.swing.UIManager.put("Label.font", before);
-				javax.swing.UIManager.put("defaultFont", standard);
+				javax.swing.UIManager.put("Label.font", null); // the theme's own font counts again
 			}
 		});
 	}

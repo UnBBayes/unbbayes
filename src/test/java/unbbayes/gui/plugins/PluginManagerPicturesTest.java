@@ -154,7 +154,10 @@ public class PluginManagerPicturesTest {
 	}
 
 	private void shootPage(String name, String id) throws Exception {
-		SwingUtilities.invokeAndWait(() -> panel.open(shelf.get(id)));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.show(shelf.get(id).isInstalled() ? View.INSTALLED : View.MORE); // where a user opens it, and where the link leads back to
+			panel.open(shelf.get(id));
+		});
 		Thread.sleep(300); // its screenshots and its size come from other threads
 		shoot(name, 0);
 	}

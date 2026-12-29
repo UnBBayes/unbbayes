@@ -174,16 +174,21 @@ final class PluginPageWords {
 			}
 			below = below == null ? whyOff : below;
 			other = new Button(Action.GO_BACK, words.get("goBack", known.getBackTo()), words.get("hearGoBack", name, known.getBackTo()), off != null ? off : whyOff);
-		} else if (known.isRemovable() || entry.isByHand() && known.isInProgram()) {
-			// the program's folder isn't ours to change
+		} else if (known.isRemovable() || getPlace() != null) {
+			// neither folder is ours to change
 			Button remove = new Button(Action.REMOVE, words.get("remove"), words.get("hearRemove", name),
-					off != null ? off : known.isRemovable() ? null : words.get("inProgram", known.getFolder()));
+					off != null ? off : known.isRemovable() ? null : words.get(getPlace(), known.getFolder()));
 			if (main == null && status == null) {
 				main = remove;
 			} else if (main == null || main.action != Action.REMOVE) {
 				other = remove;
 			}
 		}
+	}
+
+	/** @return the sentence that names the folder it can't be removed from; null if it can, or if it is a part of UnBBayes */
+	private String getPlace() {
+		return known.isRemovable() ? null : known.isShared() ? "inShared" : entry.isByHand() && known.isInProgram() ? "inProgram" : null;
 	}
 
 	private void findFacts(PluginPage page) {
@@ -238,7 +243,8 @@ final class PluginPageWords {
 		List<PluginEntry> by = new ArrayList<PluginEntry>(known.getNeededBy());
 		if (isThere) {
 			int others = known.getNeededByOthers().size();
-			facts.add(new Fact(words.get("factNeededBy"), by.isEmpty() ? words.get("nobody") : words.names(by), others == 0 ? null : words.count("andMissing", others), null));
+			facts.add(new Fact(words.get("factNeededBy"), by.isEmpty() ? others == 0 ? words.get("nobody") : words.count("missing", others) : words.names(by),
+					by.isEmpty() || others == 0 ? null : words.count("andMissing", others), null));
 		} else {
 			by.addAll(known.getNeededByOthers());
 			if (!by.isEmpty()) {
@@ -282,7 +288,7 @@ final class PluginPageWords {
 			box(Notice.Kind.QUIET, end == 0 ? null : row.text.substring(0, end), join(row.text.substring(end).trim(), row.note));
 			break;
 		case NO_WAY:
-			box(Notice.Kind.QUIET, null, row.note);
+			box(Notice.Kind.QUIET, null, entry.getReplacement() == null ? row.note : join(row.text, row.note));
 			break;
 		case CAN_REPLACE:
 			box(Notice.Kind.QUIET, null, join(row.text, row.note));
@@ -297,9 +303,9 @@ final class PluginPageWords {
 		if (entry.getProblem() != null && !isDone) {
 			findProblem();
 		}
-		if (entry.isByHand() && known.isInProgram()) {
+		if (getPlace() != null) {
 			File folder = known.getFolder();
-			boxes.add(new Notice(Notice.Kind.QUIET, null, words.get("inProgram", "").trim(), null, null,
+			boxes.add(new Notice(Notice.Kind.QUIET, null, words.get(getPlace(), "").trim(), null, null,
 					new Button(Action.SHOW_FOLDER, folder.getPath(), words.get("showFolder")), null));
 		}
 		if (page != null && page.getExperimental(language) != null) {

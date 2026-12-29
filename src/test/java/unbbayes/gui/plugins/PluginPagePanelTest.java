@@ -158,7 +158,7 @@ public class PluginPagePanelTest {
 		open(Locale.ENGLISH, texts(), false, null);
 		openPage(LEARNING);
 		assertEquals("Learning Learns a network from a table of data. Learn from data \u00b7 Comes with UnBBayes [Update to 2.1.0] Version 2.0.0 2.1.0 is ready "
-				+ "Size 0.1 MB for the update Where it is Learning in the Tools menu Needs Nothing else Needed by No other plug-in and 1 not installed "
+				+ "Size 0.1 MB for the update Where it is Learning in the Tools menu Needs Nothing else Needed by 1 not installed "
 				+ "What it is good for You have a table. It can also predict. [Open the tutorial] New in 2.1.0 [All changes] Says how long it will take", page());
 		assertEquals("Update Learning to 2.1.0", find("pageMain").getAccessibleContext().getAccessibleName());
 		assertNull("it is complete without a picture", find("shot0"));
@@ -171,7 +171,7 @@ public class PluginPagePanelTest {
 		openPage(LEARNING);
 		String page = page();
 		assertTrue(page, page.contains("Aprender com dados \u00b7 Vem com o UnBBayes [Atualizar para a 2.1.0] Vers\u00e3o 2.0.0 A 2.1.0 est\u00e1 pronta Tamanho 0,1 MB para atualizar "
-				+ "Onde fica Aprendizagem no menu Ferramentas Precisa de Nada mais Usado por Nenhum outro plug-in e 1 n\u00e3o instalado Para que serve"));
+				+ "Onde fica Aprendizagem no menu Ferramentas Precisa de Nada mais Usado por 1 n\u00e3o instalado Para que serve"));
 		assertTrue(page, page.endsWith("[Abrir o tutorial] Novo na 2.1.0 [Todas as mudan\u00e7as] Diz quanto tempo vai levar"));
 	}
 
@@ -450,5 +450,31 @@ public class PluginPagePanelTest {
 		shelf.run(() -> shelf.setConnection(Connection.OFFLINE));
 		openPage(MLN);
 		assertTrue("the list was there before", facts().startsWith("Version 2.0.0"));
+	}
+
+	/** What is in the folder that UnBBayes 4 uses too stays there. Remove is off and says why, and an update goes into the own folder. */
+	@Test
+	public void oneInUseFromTheFolderOfUnBBayes4() throws Exception {
+		File one = new File(root.getRoot(), "one");
+		Shelf.unzipShared(one, "hand", "1.0.0", "5.0.0");
+		Shelf.unzipShared(one, "alone", "1.0.0", "5.0.0");
+		shelf = new Shelf.Start(one, new String[0], "alone, 2.0.0").open("alone, 2.0.0");
+		show(Locale.ENGLISH);
+		openPage("hand");
+		assertTrue(page(), page().contains("It is in the folder that UnBBayes 4 uses too: "));
+		assertEquals("Remove", ((AbstractButton) find("pageMain")).getText());
+		assertFalse("it would do nothing", find("pageMain").isEnabled());
+		openPage("alone");
+		assertEquals("Update to 2.0.0", ((AbstractButton) find("pageMain")).getText());
+		click("pageMain");
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertTrue("the old one stays for UnBBayes 4", shelf.restart().contains("alone 2.0.0"));
+		assertTrue(new File(one, "shared/alone-1.0.0/plugin.xml").isFile());
+		shelf.close();
+		shelf = new Shelf.Start(one, new String[0], "alone, 2.0.0").open("alone, 2.0.0");
+		show(PORTUGUESE);
+		assertEquals("the new one is in use", "2.0.0", shelf.get("alone").getVersion());
+		openPage("hand");
+		assertTrue(page(), page().contains("Est\u00e1 na pasta que o UnBBayes 4 tamb\u00e9m usa: "));
 	}
 }

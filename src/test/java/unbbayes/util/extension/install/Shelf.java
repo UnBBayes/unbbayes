@@ -196,6 +196,11 @@ public final class Shelf {
 		return new Shelf(folder, null, false, null, java.awt.EventQueue::invokeLater, releases);
 	}
 
+	/** Puts one into the folder that UnBBayes 4 uses too. */
+	public static void unzipShared(File root, String id, String version, String core) throws IOException {
+		Folder.unzip(new Folder(root).getShared(), id + "-" + version, Folder.manifest(id, version, core));
+	}
+
 	/** What the next window finds after a start that didn't make every change. */
 	public static final class Start {
 

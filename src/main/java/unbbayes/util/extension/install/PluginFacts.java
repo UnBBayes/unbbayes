@@ -114,7 +114,7 @@ public final class PluginFacts {
 	/** @return the version that a click brings, or else the one that is there */
 	private PluginRelease findRelease() {
 		boolean isOffered = !entry.isInstalled() || entry.getState() != State.NOTHING && entry.getState() != State.REMOVED
-				&& entry.getState() != State.NEEDS_NEWER_UNBBAYES && entry.getState() != State.NO_WAY && entry.getState() != State.CAN_REPLACE;
+				&& entry.getState() != State.NEEDS_NEWER_UNBBAYES && entry.getState() != State.NO_WAY && entry.getReplacement() == null;
 		if (isOffered && entry.getRelease() != null) {
 			return entry.getRelease();
 		}
@@ -235,6 +235,11 @@ public final class PluginFacts {
 	/** @return whether it is in the folder of UnBBayes itself, where nothing can be removed */
 	public boolean isInProgram() {
 		return copy != null && copy.isInProgram();
+	}
+
+	/** @return whether it is in the folder that UnBBayes 4 uses too, where nothing is removed from here */
+	public boolean isShared() {
+		return copy != null && copy.isShared();
 	}
 
 	/** @return who made it; null if it doesn't say so */
