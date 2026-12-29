@@ -327,6 +327,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	void close() {
 		open = false;
 		hideNotice();
+		steps.forgetLastSaid();
 		compilation = window.getController().getSENController().getCompilations();
 	}
 

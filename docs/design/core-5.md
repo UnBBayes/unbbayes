@@ -1008,6 +1008,9 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | This network is a section of a larger one. All sections are calculated together. | Esta rede é uma seção de uma rede maior. Todas as seções são calculadas juntas. |
 | Observed: {0} = “{1}” · Observed: {0} is not “{1}” · Uncertain evidence: {0} | Observado: {0} = “{1}” · Observado: {0} não é “{1}” · Evidência incerta: {0} |
 | Taken back: {0} · All evidence was cleared | Desfeito: {0} · Todas as evidências foram retiradas |
+| Observed: {0} is not “{1}” or “{2}” · Observed: {1} states of {0} ruled out | Observado: {0} não é “{1}” nem “{2}” · Observado: {1} estados de {0} excluídos |
+| The evidence was changed · Undone: {0} | As evidências foram alteradas · Desfeito: {0} |
+| junction tree, 0.02 s | árvore de junção, 0,02 s |
 | Undo: observe {0} = “{1}” · observe that {0} is not “{1}” | Desfazer: observar {0} = “{1}” · observar que {0} não é “{1}” |
 | Observe “{0}” · Take back “{0}” | Observar “{0}” · Desfazer “{0}” |
 | not low, not high · 3 states ruled out | não é “baixo”, não é “alto” · 3 estados excluídos |

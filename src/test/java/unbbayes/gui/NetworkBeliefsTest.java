@@ -394,7 +394,8 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
 		click("A", 0);
 		assertEquals(0.01, belief("A", 0), 1e-6);
-		assertEquals(GuiWords.of("beliefsNotCounted"), window.getStatus().getText());
+		String waits = window.getStatus().getText();
+		assertTrue(waits, waits.endsWith(" \u00b7 " + GuiWords.of("beliefsNotCounted")));
 		press(KeyEvent.VK_ENTER, 0);
 		assertEquals(1, belief("A", 0), 1e-6);
 		click("X", 0);
@@ -413,6 +414,62 @@ public class NetworkBeliefsTest {
 		String status = window.getStatus().getText();
 		assertTrue(status, status.contains("\u201c" + node("E").getStateAt(1) + "\u201d"));
 		assertTrue(status, status.endsWith(isPortuguese() ? "Não foi adicionado." : "It wasn't added."));
+	}
+
+	/** What the last action did, and then how it was calculated (#3446 was about the Portuguese words). */
+	@Test
+	public void theStatusLineSaysWhatTheLastActionDid() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		boolean pt = isPortuguese();
+		String name = node("X").getDescription(), yes = "\u201c" + node("X").getStateAt(0) + "\u201d";
+		String observed = (pt ? "Observado: " : "Observed: ") + name + " = " + yes;
+		click("X", 0);
+		assertSaid(observed, true);
+		click("X", 0);
+		assertSaid(pt ? "Desfeito: " + name : "Taken back: " + name, true);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		assertSaid((pt ? "Desfeito: " : "Undone: ") + window.getGraphPane().getUndoManager().getRedoPresentationName().replaceFirst("^\\S+ ", ""), true);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().redo());
+		assertSaid(observed, true);
+		EdtTestSupport.runOnEdt(() -> named(window, "clearEvidence").doClick(0));
+		assertSaid(pt ? "Todas as evid\u00eancias foram retiradas" : "All evidence was cleared", true);
+	}
+
+	/** Coming back to Beliefs isn't an observation, but a step that is undone in Model is said when Beliefs opens for it. */
+	@Test
+	public void theStatusLineForgetsTheStepInModel() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		seeBeliefs();
+		String status = window.getStatus().getText();
+		assertFalse(status, status.contains("X"));
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.settle();
+		assertTrue(beliefs().isOpen());
+		status = window.getStatus().getText();
+		assertTrue(status, status.startsWith(isPortuguese() ? "Desfeito: " : "Undone: "));
+	}
+
+	@Test
+	public void theTimeHasTheDecimalsThatCount() {
+		assertEquals("<0.01", NetworkBeliefs.secondsText(0.0004, Locale.ENGLISH));
+		assertEquals("0.02", NetworkBeliefs.secondsText(0.02, Locale.ENGLISH));
+		assertEquals("9.99", NetworkBeliefs.secondsText(9.99, Locale.ENGLISH));
+		assertEquals("10.0", NetworkBeliefs.secondsText(9.996, Locale.ENGLISH));
+		assertEquals("0,02", NetworkBeliefs.secondsText(0.02, new Locale("pt")));
+	}
+
+	/** @param calculated whether the calculation and its time follow */
+	private void assertSaid(String what, boolean calculated) throws Exception {
+		EdtTestSupport.settle();
+		String status = window.getStatus().getText();
+		String how = isPortuguese() ? "\u00e1rvore de jun\u00e7\u00e3o, <?\\d+,\\d+ s" : "junction tree, <?\\d+\\.\\d+ s";
+		assertTrue(status, status.matches(java.util.regex.Pattern.quote(what) + (calculated ? " \u00b7 " + how : "")));
 	}
 
 	private static boolean isPortuguese() {

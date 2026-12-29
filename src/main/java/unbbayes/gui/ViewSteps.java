@@ -206,6 +206,11 @@ final class ViewSteps extends UndoManager {
 		return text(observation.isNot() ? "statusObservedNot" : "statusObserved", title, node.getStateAt(observation.getState()));
 	}
 
+	/** <i>Model</i> shows: when the user comes back, the last action was to open <i>Beliefs</i>. */
+	void forgetLastSaid() {
+		lastSaid = null;
+	}
+
 	/** @return what the last step in <i>Beliefs</i> did, for the status line; null if the last step was an edit, or there is none */
 	String getLastSaid() {
 		return lastSaid;
