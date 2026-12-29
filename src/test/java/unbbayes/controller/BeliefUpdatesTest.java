@@ -101,10 +101,15 @@ public class BeliefUpdatesTest {
 			add("changed");
 		}
 
-		public void refused(TreeVariable node, Observation observation, RuntimeException why) {
+		public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 			refused.add(new Object[] { node, observation });
-			add("refused " + node.getName() + " " + observation + (!(why instanceof ImpossibleEvidenceException) ? " " + BeliefUpdates.getReason(node, observation, why)
-					: ((ImpossibleEvidenceException) why).isTooImprobable() ? " too improbable" : ""));
+			add("refused " + node.getName() + " " + observation + (why.isTooImprobable() ? " too improbable" : ""));
+		}
+
+		@Override
+		public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+			refused.add(new Object[] { node, observation });
+			add("refused " + node.getName() + " " + observation + " " + BeliefUpdates.getReason(node, observation, why));
 		}
 
 		public void failed(Throwable why) {

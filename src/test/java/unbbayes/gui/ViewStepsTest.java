@@ -89,7 +89,7 @@ public class ViewStepsTest {
 		}
 
 		@Override
-		public void refused(TreeVariable node, Observation observation, RuntimeException why) {
+		public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 			refused.add(node.getName());
 		}
 

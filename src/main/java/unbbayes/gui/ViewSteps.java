@@ -22,6 +22,7 @@ import unbbayes.draw.NamesPreference;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
@@ -163,8 +164,13 @@ final class ViewSteps extends UndoManager {
 			}
 
 			@Override
-			public void refused(TreeVariable node, Observation observation, RuntimeException why) {
+			public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 				beliefs.refused(node, observation, why);
+			}
+
+			@Override
+			public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+				beliefs.unusable(node, observation, why);
 			}
 
 			@Override
