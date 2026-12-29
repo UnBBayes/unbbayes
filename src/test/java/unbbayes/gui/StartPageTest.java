@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -463,8 +464,9 @@ public class StartPageTest {
 			does.removeRecent(asia());
 			assertTrue(does.recentFiles().isEmpty());
 			JPopupMenu kinds = does.otherKinds();
-			assertEquals(GraphPane.text("startMorePlugIns"),
-					((JMenuItem) kinds.getComponent(kinds.getComponentCount() - 1)).getText());
+			JMenuItem more = (JMenuItem) kinds.getComponent(kinds.getComponentCount() - 1);
+			assertEquals(GraphPane.text("startMorePlugIns"), more.getText());
+			assertSame("the plug-in manager, as in the menu", frame.alManagePlugins, more.getActionListeners()[0]);
 		});
 	}
 

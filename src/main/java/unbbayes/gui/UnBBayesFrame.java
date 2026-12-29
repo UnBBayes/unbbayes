@@ -1155,7 +1155,7 @@ public class UnBBayesFrame extends JFrame {
 			alOpen.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "start"));
 		}
 
-		/** The entries of <i>File &rsaquo; New from a plug-in</i>. Until the plug-in manager is there (#4069), the last one opens the guide. */
+		/** The entries of <i>File &rsaquo; New from a plug-in</i>. The last one opens the plug-in manager. */
 		public JPopupMenu otherKinds() {
 			JPopupMenu menu = new JPopupMenu();
 			for (Component entry : newMenu.getMenuComponents()) {
@@ -1171,7 +1171,7 @@ public class UnBBayesFrame extends JFrame {
 				menu.addSeparator();
 			}
 			menu.add(new JMenuItem(resource.getString("startMorePlugIns")))
-					.addActionListener(e -> browse(DocsLinks.installPlugins(locale)));
+					.addActionListener(alManagePlugins);
 			return menu;
 		}
 
@@ -1755,6 +1755,9 @@ public class UnBBayesFrame extends JFrame {
 		dispose();
 		System.exit(0);
 	}
+
+	/** What <i>Manage plug-ins</i> and the start page's <i>More plug-ins</i> do. */
+	final ActionListener alManagePlugins = e -> managePlugins();
 
 	/** Shows the plug-in manager (#4069). */
 	private void managePlugins() {
@@ -2351,7 +2354,7 @@ public class UnBBayesFrame extends JFrame {
 		if (WindowStyle.current() == WindowStyle.NEW) {
 			JMenuItem manage = new JMenuItem(resource.getString("managePlugins"));
 			manage.setName("managePlugins");
-			manage.addActionListener(e -> managePlugins());
+			manage.addActionListener(alManagePlugins);
 			pluginMenu.add(manage);
 		}
 		pluginMenu.add(reloadPluginsMenuItem);
