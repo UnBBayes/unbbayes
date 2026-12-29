@@ -206,86 +206,66 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 		return maxOperation;
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.prs.bn.inference.extension.IExplanationJunctionTree#calculateExplanation(unbbayes.prs.Graph, unbbayes.util.extension.bn.inference.IInferenceAlgorithm)
+	/**
+	 * Goes through the tree from the root. In each clique it takes the best cell of those that agree with the states already
+	 * chosen, so the states are always one combination. The best cell of each clique by itself could be of another combination
+	 * that ties, and then the result had states of both (#4429).
+	 * @return a list with one explanation: the index of the state of each node
 	 */
 	public List<Map<INode, Integer>> calculateExplanation(Graph graph,
 			IInferenceAlgorithm algorithm) {
 		// TODO return more than 1 MPE
 		Debug.println("Current version returns only 1 MPE");
 		Map<INode, Integer> stateMap = new HashMap<INode, Integer>();
-		Map<INode, Float> valueMap = new HashMap<INode, Float>();
-		for (Clique clique : this.getCliques()) {
+		for (Clique clique : getCliquesFromRoot()) {
 			PotentialTable table = clique.getProbabilityFunction();
 			if (table.tableSize() <= 0) {
 				throw new IllegalArgumentException(clique + "- table size: " + table.tableSize());
 			}
-			// find index of the maximum value in clique
-			int indexOfMaximumInClique = 0;
-			float valueOfMaximumInClique = Float.NaN;
-			for (int i = 1; i < table.tableSize(); i++) {
-				if (this.getTableExplanationComparator().compare(table.getValue(i), table.getValue(indexOfMaximumInClique)) > 0) {
-					indexOfMaximumInClique = i;
-					valueOfMaximumInClique = table.getValue(i);
+			int best = -1;
+			for (int i = 0; i < table.tableSize(); i++) {
+				if (agrees(table, i, stateMap)
+						&& (best < 0 || this.getTableExplanationComparator().compare(table.getValue(i), table.getValue(best)) > 0)) {
+					best = i;
 				}
 			}
-			// the indexes of the states can be obtained from the index of the linearized table by doing the following operation:
-			// indexOfMPEOfNthNode = mod(indexOfMaximumInClique / prodNumberOfStatesPrevNodes, numberOfStates). 
-			// prodNumberOfStatesPrevNodes is the product of the number of states for all previous nodes. If this is the first node, then prodNumberOfStatesPrevNodes = 1.
-			// e.g. suppose there are 2 nodes A(w/ 4 states), B(w/ 3 states) and C (w/ 2 states). If the maximum probability occurs at index 5, then
-			// the state of A is mod(5/1 , 4) = 1, and the state of B is mod(5/4, 3) = 1, and state of C is mod(5/(4*3),2) = 0.
-			// I.e.
-			//      |                             c0                            |                             c1                            |
-			//      |         b0        |         b1        |         b2        |         b0        |         b1        |         b2        |
-			//      | a0 | a1 | a2 | a3 | a0 | a1 | a2 | a3 | a0 | a1 | a2 | a3 | a0 | a1 | a2 | a3 | a0 | a1 | a2 | a3 | a0 | a1 | a2 | a3 |
-			//index:| 0  |  1 |  2 |  3 | 4  | 5  | 6  | 7  |  8 | 9  | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 |
-			int prodNumberOfStatesPrevNodes = 1;
-			for (int i = 0; i < table.getVariablesSize(); i++) {
-				INode node = table.getVariableAt(i);
-				int numberOfStates = node.getStatesSize();
-				// number of states must be strictly positive
-				if (numberOfStates <= 0) {
-					try {
-						Debug.println(getClass(), "[Warning] Size of " + table.getVariableAt(i) + " is " + numberOfStates);
-					} catch (Throwable t) {
-						t.printStackTrace();
-					}
-					continue;
-				}
-				// calculate most probable state
-				int indexOfMPEOfNthNode = (indexOfMaximumInClique / prodNumberOfStatesPrevNodes) % numberOfStates;
-//				String state = node.getStateAt(indexOfMPEOfNthNode);
-				// add to states if it was not already added
-				if (!stateMap.containsKey(node)) {
-					// this is the first time we add this entry. Add it
-					stateMap.put(node, indexOfMPEOfNthNode);
-					valueMap.put(node, valueOfMaximumInClique);
-				} else {
-					// check consistency (max state should be unique between cliques)
-					if (!stateMap.get(node).equals(indexOfMPEOfNthNode)) {
-						if (this.getTableExplanationComparator().compare(valueMap.get(node), valueOfMaximumInClique) < 0) {
-							// new value is greater. Update
-							stateMap.put(node, indexOfMPEOfNthNode);
-							valueMap.put(node, valueOfMaximumInClique);
-						}
-//						throw new IllegalStateException( "Obtained states differ between cliques (clique inconsistency)... The current clique is: " 
-//								+ clique + "; previous state: " + stateMap.get(node) + "; index of state found in current clique: " + indexOfMPEOfNthNode);
-						try {
-							Debug.println(getClass(), "Obtained states differ between cliques (clique inconsistency)... The current clique is: " 
-									+ clique + "; node is " + node + "; previous state: " + stateMap.get(node) + "; index of state found in current clique: " + indexOfMPEOfNthNode);
-						} catch (Throwable t) {
-							t.printStackTrace();
-						}
-					}
-				}
-				prodNumberOfStatesPrevNodes *= numberOfStates;
+			int[] states = table.getMultidimensionalCoord(best);
+			for (int i = 0; i < states.length; i++) {
+				stateMap.put(table.getVariableAt(i), states[i]);
 			}
 		}
 		
 		List<Map<INode, Integer>> ret = new ArrayList<Map<INode,Integer>>();
 		ret.add(stateMap);
 		return ret;
+	}
+
+	/** @return true if the cell has the states that were already chosen for the nodes of the table */
+	private static boolean agrees(PotentialTable table, int cell, Map<INode, Integer> chosen) {
+		int step = 1; // of two cells next to each other in this variable
+		for (int i = 0; i < table.getVariablesSize(); i++) {
+			INode node = table.getVariableAt(i);
+			Integer state = chosen.get(node);
+			if (state != null && cell / step % node.getStatesSize() != state) {
+				return false;
+			}
+			step *= node.getStatesSize();
+		}
+		return true;
+	}
+
+	/** @return all cliques, each one after its parent */
+	private List<Clique> getCliquesFromRoot() {
+		List<Clique> ordered = new ArrayList<Clique>();
+		for (Clique clique : getCliques()) {
+			if (clique.getParent() == null) {
+				ordered.add(clique);
+			}
+		}
+		for (int i = 0; i < ordered.size(); i++) { // it grows on the way
+			ordered.addAll(ordered.get(i).getChildren());
+		}
+		return ordered;
 	}
 
 	/*
@@ -479,80 +459,41 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	}
 
 	/**
-	 * @return the joint probability of the MPE calculated from the product of
-	 *         clique potentials divided by the separator potentials.
-	 *         {@link TreeVariable#getMarginalAt(int)} == 100% will be used as the
-	 *         MPE state of a node, and {@link PotentialTable#restoreData()} will be
-	 *         used to obtain the original joint probabilities.
+	 * @return the joint probability of the combination that {@link #calculateExplanation(Graph, IInferenceAlgorithm)} names:
+	 *         the product of the clique potentials divided by the separator potentials, both as they were before the findings
+	 *         ({@link PotentialTable#restoreData()}). The states at 100% on the nodes can't be used for this: with a tie, they
+	 *         are of more than one combination (#4429).
 	 */
 	public double calculateMPEJointProb() {
-
-		// prepare a map from node name to its MPE state
-		Map<String, Integer> nodeToMPEStateMap = new HashMap<>();
-
-		// obtain the MPE states of all nodes
-		getCliques().stream()
-				// extract all nodes
-				.flatMap(clique -> clique.getNodesList().stream())
-				// do not consider duplicates
-				.distinct()
-				// map a node name to its MPE state, which is marked with marginal = 100%
-				.forEach(node -> nodeToMPEStateMap.put(node.getName(), getMPEState(node)));
-
-		// calculate the product of clique potentials
-		// divided by separator potentials...
-		double product = 1f;
-
+		Map<INode, Integer> explanation = calculateExplanation(null, null).get(0);
+		double product = 1;
 		// multiply 1 clique and divide with 1 separator iteratively
 		// to avoid underflow/overflow of long products.
 		Iterator<Clique> cliqueIterator = getCliques().iterator();
 		Iterator<Separator> sepIterator = getSeparators().iterator();
 		while (cliqueIterator.hasNext() || sepIterator.hasNext()) {
-
-			// multiply clique potential
 			if (cliqueIterator.hasNext()) {
-				Clique clique = cliqueIterator.next();
-				// extract potential.
-				// use a clone to keep the original untouched
-				PotentialTable table = (PotentialTable) clique.getProbabilityFunction().clone();
-				// use the prior joint probability instead of posteriors
-				table.restoreData();
-				// obtain the cell that matches with the MPE
-				int[] mpeCoord = table.getMultidimensionalCoord(0);
-				for (int nodeIndex = 0; nodeIndex < mpeCoord.length; nodeIndex++) {
-					mpeCoord[nodeIndex] =
-							// get the MPE state of current node
-							nodeToMPEStateMap.get(
-									// the key is the node's name
-									table.getVariableAt(nodeIndex).getName()).intValue();
-				}
-				// multiply the probability at the cell that matches with MPE
-				product *= table.getValue(mpeCoord);
+				product *= getPriorValue(cliqueIterator.next().getProbabilityFunction(), explanation);
 			}
-
-			// divide separator potential
 			if (sepIterator.hasNext()) {
-				Separator sep = sepIterator.next();
-				// extract potential.
-				// use a clone to keep the original untouched
-				PotentialTable table = (PotentialTable) sep.getProbabilityFunction().clone();
-				// use the prior joint probability instead of posterior probabilities
-				table.restoreData();
-				// obtain the cell that matches with the MPE
-				int[] mpeCoord = table.getMultidimensionalCoord(0);
-				for (int nodeIndex = 0; nodeIndex < mpeCoord.length; nodeIndex++) {
-					mpeCoord[nodeIndex] =
-							// get the MPE state of current node
-							nodeToMPEStateMap.get(
-									// the key is the node's name
-									table.getVariableAt(nodeIndex).getName()).intValue();
+				PotentialTable table = sepIterator.next().getProbabilityFunction();
+				if (table.getVariablesSize() > 0) { // it has no nodes between two parts of a network that aren't connected
+					product /= getPriorValue(table, explanation);
 				}
-				// divide the probability at the cell that matches with MPE
-				product /= table.getValue(mpeCoord);
 			}
 		}
-
 		return product;
+	}
+
+	/** @return the value, before the findings, of the cell with these states */
+	private static float getPriorValue(PotentialTable current, Map<INode, Integer> states) {
+		PotentialTable table = (PotentialTable) current.clone(); // the original keeps its numbers
+		table.restoreData();
+		int[] coordinate = new int[table.getVariablesSize()];
+		for (int i = 0; i < coordinate.length; i++) {
+			coordinate[i] = states.get(table.getVariableAt(i));
+		}
+		return table.getValue(coordinate);
 	}
 
 	/**
