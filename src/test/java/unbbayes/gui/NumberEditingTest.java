@@ -1688,6 +1688,8 @@ public class NumberEditingTest {
 			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), language).getString("statusReadyLabel"),
 					ResourceBundle.getBundle(unbbayes.controller.resources.ControllerResources.class.getName(), language).getString("statusReady"));
 		}
+		assertEquals("in the user's language (#3446)", "Pronto",
+				ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), new Locale("pt")).getString("statusReadyLabel"));
 	}
 
 	/** The panel of a node that is shown learns about a new arc. */
