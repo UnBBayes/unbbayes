@@ -138,6 +138,79 @@ test('a person deletes the account: its networks close, its unsent edits go, and
   await ana.context().close();
 });
 
+/**
+ * Carla's tab in a network of Ana's, which has an edit that the server never hears of, and is offline while Carla deletes her
+ * account in `page`. Returns the tab, and what brings it back online.
+ */
+async function offlineWhileDeleted(page: Page, ana: Page) {
+  await signIn(ana, 'Ana Souza');
+  const invitation = await share(ana, await create(ana, "Ana's network"), 'editor');
+  await signIn(page, 'Carla Dias');
+  const tab = await page.context().newPage();
+  let offline = false;
+  await tab.routeWebSocket(/\/ws\/networks\//, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      if (!offline) {
+        server.send(message);
+      }
+    });
+    const mine = !offline;
+    server.onClose((code, reason) => {
+      // the page doesn't hear why the server ended the connection from before
+      if (!offline || !mine) {
+        void ws.close({ code, reason });
+      }
+    });
+  });
+  await tab.goto(invitation);
+  await tab.getByRole('button', { name: 'Join' }).click();
+  await expect(tab.getByRole('button', { name: 'Join' })).toHaveCount(0);
+  await expect(tab.getByRole('contentinfo')).toContainText('0 nodes');
+  offline = true;
+  await tab.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 250 } });
+  await expect(tab.locator('.react-flow__node')).toHaveCount(1);
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Delete account…' }).click();
+  await page.getByRole('dialog', { name: 'Delete account' }).getByRole('textbox').fill('Carla Dias');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main.home > :first-child')).toContainText('Your account was deleted.');
+  await expect(tab.locator('.react-flow__node')).toHaveCount(1); // it has heard nothing
+  await expect(tab.getByRole('alert').filter({ hasText: 'Your account was deleted' })).toHaveCount(0);
+  const back = async () => {
+    offline = false;
+    await tab.evaluate(() => window.dispatchEvent(new Event('online')));
+  };
+  return { tab, back };
+}
+
+const kept = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.')));
+
+test('a tab that was offline while the account was deleted says so when it is back, and keeps nothing (#3848)', async ({ page, browser }) => {
+  const ana = await (await browser.newContext()).newPage();
+  const { tab, back } = await offlineWhileDeleted(page, ana);
+  await back();
+  await expect(tab.getByRole('alert').filter({ hasText: "Your account was deleted, so you can't edit this network any more. 1 change wasn't saved." })).toBeVisible();
+  await expect(tab.getByText("You've been signed out.")).toHaveCount(0);
+  await expect(tab.locator('.react-flow__node')).toHaveCount(0);
+  expect(await kept(tab)).toEqual([]);
+  await ana.context().close();
+});
+
+test('the same tab, once the person has signed in again with a new account without access (#3848)', async ({ page, browser }) => {
+  const ana = await (await browser.newContext()).newPage();
+  const { tab, back } = await offlineWhileDeleted(page, ana);
+  await signIn(page, 'Carla Dias');
+  await back();
+  await expect(tab.getByRole('alert').filter({ hasText: 'You no longer have access to this network.' })).toBeVisible();
+  await expect(tab.getByText('1 change may not have been saved.')).toBeVisible();
+  await tab.getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(tab.locator('.dropped-edits li')).toHaveCount(1);
+  expect(await kept(tab)).toEqual([]);
+  await ana.context().close();
+});
+
 test('the dialog in Portuguese, in the dark and on a phone', async ({ browser }) => {
   const context = await browser.newContext({ colorScheme: 'dark', locale: 'pt-BR', viewport: { width: 375, height: 700 } });
   const page = await context.newPage();

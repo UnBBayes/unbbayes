@@ -474,6 +474,8 @@ it asks you to sign in again.
   what you changed there stays.
 - **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
 - **You can sign in again** later with the same Google or GitHub account. You then get a new, empty account.
+- **Another browser** that had no connection at that moment can still have changes that weren't saved. They can't be saved any more, and that browser forgets them
+  after 30 days, when UnBBayes is next opened there. To remove them at once, delete this site's data in that browser.
 
 
 ### API tokens

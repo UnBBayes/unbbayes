@@ -17,7 +17,7 @@ import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, leftOut, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
 import { FIRST_MS, SILENT_MS, Silence } from './silence';
-import { BROWSER, forgetAccount, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
+import { BROWSER, forgetAccount, isDeletedHere, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
 export interface SocketLike {
@@ -241,7 +241,7 @@ export class NetworkStore {
   private lateTimer: ReturnType<typeof setTimeout> | null = null;
   /** Goes up when edits kept for longer than a reload takes were all made (#3809). */
   keptMade = 0;
-  /** How many edits wait in this browser for the account whose sign-in ended (#3376). */
+  /** How many edits wait in this browser after the sign-in ended: for the account (#3376), or made without it (#3848). */
   keptCount = 0;
   /** How many edits were not sent when the account was deleted (#3824): there is nobody left to make them. */
   lostCount = 0;
@@ -658,14 +658,23 @@ export class NetworkStore {
     this.refuseOwn(this.pending);
   }
 
-  /** The account is gone, so nobody can make its edits here any more: they are counted, and not kept for a sign-in. */
+  /**
+   * The account is gone, so nobody can make its edits here any more: they are counted, and not kept for a sign-in. Those made
+   * after the network opened again without it are not the account's: they stay in the browser, and are still shown (#3848).
+   */
   private loseAll(): void {
     this.putBack();
-    this.lostCount = this.pending.length;
+    const nobodys = this.pending.filter((op) => this.withoutAccount.has(op));
+    const kept = this.unsent.put(BROWSER, nobodys.map((op) => this.withTouched(op))) ? nobodys : [];
+    this.unsent.handOver(); // as for a sign-in that ended: this page never makes them
     if (this.account !== null) {
       forgetAccount(this.account);
     }
-    this.discard(this.pending);
+    const lost = this.pending.filter((op) => !kept.includes(op));
+    this.lostCount = lost.length;
+    this.keptCount = kept.length;
+    this.discard(lost);
+    this.pending = kept;
   }
 
   /** Stops showing the waiting edits as made, and answers those made on this page. */
@@ -728,6 +737,12 @@ export class NetworkStore {
     return ret;
   }
 
+  /** Whether the waiting edit is the account's: made while it was signed in, here or on an earlier page. */
+  private isAccounts(op: PendingOp): boolean {
+    const before = this.fromBefore.get(op.clientOpId);
+    return before ? before.owner !== BROWSER : this.account !== null && !this.withoutAccount.has(op);
+  }
+
   /** Keeps this page's waiting edits in the browser. False if it can't: storage is off or full, or nobody knows yet for whom. */
   private keep(): boolean {
     const own = this.pending.filter((op) => !this.fromBefore.has(op.clientOpId));
@@ -738,10 +753,9 @@ export class NetworkStore {
       return false;
     }
     const { account } = this;
-    const nobodys = (op: PendingOp) => account === null || this.withoutAccount.has(op);
     const put = (owner: string, ops: PendingOp[]) => this.unsent.put(owner, ops.map((op) => this.withTouched(op)));
-    const forBrowser = put(BROWSER, own.filter(nobodys));
-    return (account === null || put(account, own.filter((op) => !nobodys(op)))) && forBrowser;
+    const forBrowser = put(BROWSER, own.filter((op) => !this.isAccounts(op)));
+    return (account === null || put(account, own.filter((op) => this.isAccounts(op)))) && forBrowser;
   }
 
   /**
@@ -755,7 +769,8 @@ export class NetworkStore {
       return false;
     }
     if (this.status === 'closed') {
-      return this.keptCount === 0; // the sign-in ended, and the strip has said what is kept
+      // the sign-in ended, and the strip has said what is kept; the account's is gone if it was deleted since (#3848)
+      return this.keptCount === 0 || (this.account !== null && isDeletedHere(this.account) && this.pending.some((op) => this.isAccounts(op)));
     }
     return !this.keep() || Date.now() - this.oldest() >= LATE_MS;
   }
@@ -831,6 +846,18 @@ export class NetworkStore {
         this.notify();
       }, left);
     }
+  }
+
+  /**
+   * Why the account's sign-in is over. A tab that was offline while the account was deleted hears only that nobody is signed
+   * in, so it looks for the note of the page that deleted it (#3848). If the page went on without the account, and only edits
+   * made since then wait, nothing of the account's is lost: they are kept, as after any sign-in that ended.
+   */
+  private signInGone(): AccessEnd {
+    if (this.pending.some((op) => this.withoutAccount.has(op)) && !this.pending.some((op) => this.isAccounts(op))) {
+      return 'signed-out';
+    }
+    return this.accountDeleted || (this.account !== null && isDeletedHere(this.account)) ? 'account-deleted' : 'signed-out';
   }
 
   /** Stops for good, since connecting again would be refused again. */
@@ -1320,7 +1347,7 @@ export class NetworkStore {
           return;
         }
         // also for someone who never signed in, when a network open to anyone with the link was claimed (#3083)
-        this.end(this.confirmed && this.accountDeleted ? 'account-deleted' : this.confirmed && this.account !== null ? 'signed-out' : 'unavailable');
+        this.end(this.confirmed && (this.accountDeleted || this.account !== null) ? this.signInGone() : 'unavailable');
         return;
       }
       this.socket = null;
@@ -1479,7 +1506,7 @@ export class NetworkStore {
           this.signInEnded = true;
           if (message.shared?.role === 'viewer' && this.pending.length > 0) {
             // what is left is a link to look at it, which would refuse the edits: they wait for the account
-            this.end(this.accountDeleted ? 'account-deleted' : 'signed-out');
+            this.end(this.signInGone());
             break;
           }
         }

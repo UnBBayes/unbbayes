@@ -477,6 +477,8 @@ entrou há mais de 10 minutos, ela pede que você entre de novo.
   outras pessoas compartilharam com você; o que você mudou nelas continua lá.
 - **As suas redes** fecham na hora e não podem ser restauradas. O servidor as exclui de vez depois do número de dias que a janela diz, 7 na cópia pública.
 - **Você pode entrar de novo** depois com a mesma conta do Google ou do GitHub. Aí você recebe uma conta nova, vazia.
+- **Outro navegador** que estava sem conexão nesse momento pode ainda ter alterações que não foram salvas. Não é mais possível salvá-las, e esse navegador as esquece
+  depois de 30 dias, quando o UnBBayes for aberto ali de novo. Para removê-las na hora, exclua os dados deste site nesse navegador.
 
 
 ### Tokens de API
