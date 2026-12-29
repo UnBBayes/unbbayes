@@ -44,7 +44,9 @@ final class PluginWords {
 		DETAILS,
 		/** removes the newer copy, so that the one that came with UnBBayes is used again */
 		GO_BACK,
-		TUTORIAL, HOW_TO, ALL_CHANGES, SHOW_FOLDER
+		TUTORIAL, HOW_TO, ALL_CHANGES, SHOW_FOLDER,
+		/** opens the folder with the files of the user that a change kept */
+		SHOW_KEPT
 	}
 
 	/** One button, with the words that a screen reader says for it. */
@@ -212,12 +214,15 @@ final class PluginWords {
 		if (done == null || entry.getProblem() != null) {
 			return now;
 		}
+		// the user's files come before the button that the row has anyway, which the plug-in's page has too
+		Button files = done.kept() == null ? null : new Button(Action.SHOW_KEPT, get("showFiles"), get("hearShowFiles", name(entry)));
+		String kept = done.kept() == null ? null : done.files() == 0 ? get("keptWhole") : count("keptFiles", done.files());
 		if (done.isRemoved()) {
 			// one that is still here, from another folder, says what it is; one that can be installed again keeps its button
 			boolean isGone = !entry.isInstalled() && (entry.getState() == State.NOTHING || entry.getState() == State.CAN_INSTALL);
-			return isGone ? new Line(null, changeNote(entry, done), null, now.button) : now;
+			return isGone ? new Line(null, changeNote(entry, done), kept, files != null ? files : now.button) : now;
 		}
-		return entry.getState() == State.NOTHING ? new Line(null, changeNote(entry, done), null, null) : now;
+		return entry.getState() == State.NOTHING ? new Line(null, changeNote(entry, done), kept, files) : now;
 	}
 
 	/** @return what the row says for the state of the plug-in, apart from what the last start did */

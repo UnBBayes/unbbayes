@@ -144,6 +144,18 @@ public class StartMemoryTest {
 		assertEquals(memory.getChanged(), StartMemory.read(folder.plugins).getChanged());
 	}
 
+	/** What was kept of the version that went is remembered with its change, also when a name starts like another one (#4558). */
+	@Test
+	public void theKeptFilesGoWithTheirChange() throws Exception {
+		memory.getChanged().put("a", new StartMemory.Change("1.0.0", false));
+		memory.getChanged().put("a-b", new StartMemory.Change("2.0.0", true));
+		memory.write();
+		Folder.unzip(folder.plugins, ".replaced/a-b-2.0.0-0a1b2c3d/files", Folder.manifest("a-b", "2.0.0", "5.0.0"));
+		PluginStart.rememberKept(folder.plugins, KeptFiles.keep(folder.plugins, root.newFolder("kept"), true, new Disk()));
+		assertEquals(null, StartMemory.read(folder.plugins).getChanged().get("a").kept());
+		assertTrue(StartMemory.read(folder.plugins).getChanged().get("a-b").kept().endsWith("a-b-2.0.0"));
+	}
+
 	/** <i>Update all</i> and the restart write only in UnBBayes 5's folder, so UnBBayes 4 keeps every plug-in (#4072). */
 	@Test
 	public void updateAllLeavesTheFolderOfUnBBayes4AsItIs() throws Exception {

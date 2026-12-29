@@ -218,6 +218,23 @@ public class PluginFailuresTest {
 		assertFalse("Removed.".equals(words.row(shelf.get("alone"), shelf.shelf).text));
 	}
 
+	/** The row says which files were kept, and a removed plug-in that isn't in the list, such as one added by hand, has its row too (#4558). */
+	@Test
+	public void theRowShowsTheKeptFiles() throws Exception {
+		show(start("alone 2.0.0").open(RELEASES));
+		java.util.Map<String, unbbayes.util.extension.install.StartMemory.Change> changed = new java.util.HashMap<>();
+		changed.put("alone", new unbbayes.util.extension.install.StartMemory.Change("1.0.0", false, "kept/alone-1.0.0", 2));
+		changed.put("mine", new unbbayes.util.extension.install.StartMemory.Change("1.0.0", true, "kept/mine-1.0.0", 0));
+		shelf.shelf.setChanged(changed);
+		shelf.await(() -> shelf.get("alone").getState() == unbbayes.util.extension.install.PluginEntry.State.NOTHING);
+		PluginWords words = new PluginWords(java.util.Locale.ENGLISH);
+		assertEquals("2 of your files were kept.", words.row(shelf.get("alone"), shelf.shelf).note);
+		assertEquals(PluginWords.Action.SHOW_KEPT, words.row(shelf.get("alone"), shelf.shelf).button.action);
+		assertEquals("Removed.", words.row(shelf.get("mine"), shelf.shelf).text);
+		assertEquals("Its folder was kept, with your files in it.", words.row(shelf.get("mine"), shelf.shelf).note);
+		assertRow("mine", "Removed. Its folder was kept, with your files in it. [Show the files]");
+	}
+
 	@Test
 	public void theFolderCouldNotBeWrittenAtTheStart() throws Exception {
 		Shelf.Start start = start("alone 1.0.0").add("alone 2.0.0").fail(Failure.NOT_WRITABLE, "alone");
