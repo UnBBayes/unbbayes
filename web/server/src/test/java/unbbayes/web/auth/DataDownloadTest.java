@@ -1,0 +1,121 @@
+package unbbayes.web.auth;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static unbbayes.web.auth.ShareLinkTest.create;
+import static unbbayes.web.auth.ShareLinkTest.redeem;
+import static unbbayes.web.auth.ShareLinkTest.share;
+
+import java.io.ByteArrayInputStream;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** <i>Download my data</i> (#3825). */
+class DataDownloadTest {
+
+	private static final SignInServer SERVER = SignInServer.get();
+
+	private static TestBrowser signIn(String name) throws Exception {
+		SERVER.provider.deny = false;
+		SERVER.provider.person = new MockProvider.Person("download-" + UUID.randomUUID(), name, null, null);
+		TestBrowser browser = new TestBrowser();
+		browser.signIn("mock", "/");
+		assertTrue(browser.account().getBoolean("signedIn"));
+		return browser;
+	}
+
+	private static Map<String, String> download(TestBrowser browser) throws Exception {
+		HttpResponse<byte[]> answer = browser.file("/api/account/data");
+		assertEquals(200, answer.statusCode(), new String(answer.body(), StandardCharsets.UTF_8));
+		assertEquals("application/zip", answer.headers().firstValue("content-type").orElseThrow());
+		assertTrue(answer.headers().firstValue("content-disposition").orElseThrow().contains("unbbayes-my-data.zip"));
+		assertTrue(answer.headers().firstValue("cache-control").orElseThrow().contains("no-store"));
+		Map<String, String> files = new LinkedHashMap<>();
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(answer.body()))) {
+			for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+				files.put(e.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+			}
+		}
+		return files;
+	}
+
+	@Test
+	void theFileHasTheAccountAndEachOfItsNetworks() throws Exception {
+		TestBrowser ana = signIn("Ana");
+		String first = create(ana);
+		String second = create(ana);
+		HttpResponse<String> token = ana.script("POST", "/api/account/tokens",
+				"{\"name\":\"script\",\"scopes\":[\"read\"],\"expiresInDays\":30}");
+		assertEquals(201, token.statusCode(), token.body());
+		JSONObject link = share(ana, first, "editor", null);
+		TestBrowser ben = signIn("Ben");
+		assertEquals(200, redeem(ben, link).statusCode());
+		assertEquals(200, ben.script("POST", "/api/networks/" + first + "/members", null).statusCode());
+
+		Map<String, String> files = download(ana);
+		JSONObject data = new JSONObject(files.get("data.json"));
+		assertEquals("Ana", data.getJSONObject("account").getString("displayName"));
+		assertEquals("mock", data.getJSONArray("signInMethods").getJSONObject(0).getString("provider"));
+		assertEquals("script", data.getJSONArray("apiTokens").getJSONObject(0).getString("name"));
+		JSONArray networks = data.getJSONArray("networks");
+		assertEquals(2, networks.length());
+		for (int i = 0; i < 2; i++) {
+			JSONObject network = networks.getJSONObject(i);
+			assertTrue(files.get(network.getString("file")).contains("net"), "a network file");
+			if (network.getString("id").equals(first)) {
+				assertEquals("Ben", network.getJSONArray("people").getJSONObject(0).getString("name"));
+				assertEquals("editor", network.getJSONArray("shareLinks").getJSONObject(0).getString("role"));
+			}
+		}
+		assertEquals(3, files.size(), "two networks of the same name are two files");
+		String all = files.get("data.json");
+		assertFalse(all.contains(link.getString("token")), "no link secret");
+		assertFalse(all.contains(new JSONObject(token.body()).getString("token")), "no token secret");
+
+		JSONObject bens = new JSONObject(download(ben).get("data.json"));
+		assertEquals(0, bens.getJSONArray("networks").length());
+		JSONObject shared = bens.getJSONArray("sharedWithMe").getJSONObject(0);
+		assertEquals(first, shared.getString("id"));
+		assertEquals("editor", shared.getString("role"));
+		assertTrue(second.length() > 0);
+	}
+
+	@Test
+	void aDeletedNetworkIsListedWithoutAFile() throws Exception {
+		TestBrowser ana = signIn("Ana");
+		String id = create(ana);
+		SERVER.context.getBean(JdbcTemplate.class).update("UPDATE network SET deleted_at = now() WHERE id = ?", id);
+		Map<String, String> files = download(ana);
+		JSONObject data = new JSONObject(files.get("data.json"));
+		assertEquals(0, data.getJSONArray("networks").length());
+		assertEquals(id, data.getJSONArray("deletedNetworks").getJSONObject(0).getString("id"));
+		assertEquals(1, files.size());
+	}
+
+	@Test
+	void oneIsMadeAtATimeAndOnlyForWhoIsSignedIn() throws Exception {
+		assertEquals(401, new TestBrowser().file("/api/account/data").statusCode());
+		TestBrowser ana = signIn("Ana");
+		DataDownload download = SERVER.context.getBean(DataDownload.class);
+		assertTrue(download.start());
+		try {
+			HttpResponse<byte[]> busy = ana.file("/api/account/data");
+			assertEquals(429, busy.statusCode());
+			assertTrue(busy.headers().firstValue("retry-after").isPresent());
+		} finally {
+			download.finished();
+		}
+		download(ana);
+	}
+}

@@ -9,6 +9,9 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.unit.DataSize;
@@ -24,6 +27,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.limits.AccountLimits;
+import unbbayes.web.limits.ReadRates;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.rest.ApiError;
 
@@ -38,6 +42,7 @@ import unbbayes.web.rest.ApiError;
  * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
  * <li>{@code GET /api/account/deletion}: what deleting the account would delete (#3824);</li>
  * <li>{@code DELETE /api/account}: delete it, after a recent sign-in; this cannot be undone;</li>
+ * <li>{@code GET /api/account/data}: everything the account has, as a ZIP (#3825);</li>
  * <li>{@code POST /api/account/claimable}: the networks this browser made before, which the account can claim (#1348);</li>
  * <li>{@code POST /api/account/sign-out-everywhere}.</li>
  * </ul>
@@ -58,12 +63,16 @@ class AccountController {
 	private final DataSize largestImport;
 	private final Authorizer authorizer;
 	private final AccountDeletion deletion;
+	private final DataDownload download;
+	private final ReadRates reads;
 
 	AccountController(UserStore users, AccountSessions sessions, SignInProviders providers, GuestCookies guests,
-			NetworkService networks, AccountLimits limits, Authorizer authorizer, AccountDeletion deletion,
+			NetworkService networks, AccountLimits limits, Authorizer authorizer, AccountDeletion deletion, DataDownload download, ReadRates reads,
 			@Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize largestImport) {
 		this.authorizer = authorizer;
 		this.deletion = deletion;
+		this.download = download;
+		this.reads = reads;
 		this.guests = guests;
 		this.networks = networks;
 		this.limits = limits;
@@ -158,6 +167,40 @@ class AccountController {
 	}
 
 	/** What the page says before the person confirms: {@link AccountDeletion.Preview}. */
+	/**
+	 * <i>Download my data</i> (#3825): the account and its networks as one ZIP. One download is made at a time, and each
+	 * counts as a read of the account.
+	 */
+	@GetMapping("/api/account/data")
+	ResponseEntity<Object> data(HttpServletRequest request) {
+		Optional<SignedInSession> session = signedIn(request);
+		if (session.isEmpty()) {
+			return signedOut();
+		}
+		UUID user = session.get().userId();
+		long wait = reads.tryAcquire("user:" + user);
+		if (wait > 0) {
+			return later((wait + 999) / 1000);
+		}
+		if (!download.start()) {
+			return later(10);
+		}
+		try {
+			return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/zip"))
+					.header(HttpHeaders.CONTENT_DISPOSITION,
+							ContentDisposition.attachment().filename("unbbayes-my-data.zip").build().toString())
+					.cacheControl(CacheControl.noStore()).body(download.zip(user));
+		} finally {
+			download.finished();
+		}
+	}
+
+	private static ResponseEntity<Object> later(long seconds) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+				.cacheControl(CacheControl.noStore())
+				.body(new ApiError("rate_limited", "too many downloads", "Try again in " + seconds + " s."));
+	}
+
 	@GetMapping("/api/account/deletion")
 	ResponseEntity<Object> deletion(HttpServletRequest request) {
 		Optional<SignedInSession> session = signedIn(request);
