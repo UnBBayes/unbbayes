@@ -151,11 +151,13 @@ describe('changes too large to send (#3670)', () => {
       expect(store.undoTooLarge('remove_node', { name: 'Rain' })).toBe(true);
       expect(store.undoTooLarge('remove_node', { name: 'Wet' })).toBe(false);
       void store.edit('remove_node', { name: 'Rain' }, true);
-      expect(store.history).toMatchObject({ undo: 0, resets: 0 });
       expect(store.notMade).toBeNull();
       accept();
+      expect(store.history).toMatchObject({ undo: 0, resets: 0 });
       ready({ ...garden(200), version: 4 });
       void store.edit('set_cpt', { node: 'Rain', rows: [{ given: {}, probabilities: [1, 0] }] });
+      expect(store.history, 'not before the server has made it (#3742)').toMatchObject({ undoReady: false, resets: 0 });
+      accept();
       expect(store.history, 'also with nothing to undo before').toMatchObject({ undo: 0, resets: 1 });
     });
 
@@ -286,6 +288,27 @@ describe('changes too large to send (#3670)', () => {
       expect(store.notMade).toBeNull();
       expect(store.pending).toEqual([]);
     });
+  });
+
+  it('gives redo back what it had when the server refuses the latest change with 1009 (#3742)', () => {
+    said = 100_000;
+    ready(garden());
+    void store.edit('move_node', { name: 'Wet', x: 1, y: 1 });
+    accept();
+    void store.edit('move_node', { name: 'Wet', x: 2, y: 2 });
+    accept();
+    store.undo();
+    accept();
+    void store.edit('rename_node', long(6000));
+    expect(store.history).toMatchObject({ redo: 0 });
+    again();
+    ready();
+    again();
+    expect(store.notMade).toMatchObject({ kind: 'change', count: 1 });
+    expect(store.history).toMatchObject({ undo: 1, redo: 1, redoReady: true, resets: 0 });
+    ready();
+    expect(store.redo()).toBeNull();
+    expect(accept().args).toMatchObject({ x: 2 });
   });
 
   it('refuses a waiting change when a new connection says a lower limit', () => {

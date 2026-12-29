@@ -14,7 +14,7 @@
 import type { Shared } from '../account/sharing';
 import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
-import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
+import { changedSince, footprint, inverseOf, leftOut, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
 import { FIRST_MS, SILENT_MS, Silence } from './silence';
 import { BROWSER, forgetAccount, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
@@ -120,10 +120,17 @@ export type AccessEnd = 'signed-out' | 'unavailable' | 'no-access' | 'account-de
 /** One edit this tab made and can take back (or put back), and how it left the nodes it touched. */
 interface Step {
   op: Op;
-  /** The op that takes it back; for a redo step, worked out again when it is redone. */
-  inverse: Op;
+  /**
+   * The op that takes it back; for a redo step, worked out again when it is redone. Null while an edit that this tab can't
+   * take back waits for its answer: undo stops at it, and the server may send a way back (#3742).
+   */
+  inverse: Op | null;
   print: Footprint;
   clientOpId: string;
+  /** What the server's way back leaves out, to send after it: folders, colours, explanations and findings. */
+  leftOut: Op[];
+  /** For a step without an inverse: the person already agreed that it can't be undone. */
+  told?: boolean;
 }
 
 /**
@@ -176,7 +183,7 @@ export interface UndoCounts {
   /** False while the step undo would take back is still waiting for the service. */
   undoReady: boolean;
   redoReady: boolean;
-  /** Goes up each time an edit that can't be taken back emptied the undo stack. */
+  /** Goes up each time the server made an edit that can't be taken back, so that undo starts again after it. */
   resets: number;
 }
 
@@ -328,6 +335,8 @@ export class NetworkStore {
   private undoSteps: Step[] = [];
   private resets = 0;
   private redoSteps: Step[] = [];
+  /** What redo had before the latest edit, for when that edit is refused; null once anything else was done (#3742). */
+  private redoBefore: { clientOpId: string; steps: Step[] } | null = null;
   /** Set while there is something to say about changes that were too large to send (#3670). */
   notMade: NotMade | null = null;
   /** The largest message the server takes, as far as the page knows. */
@@ -668,15 +677,39 @@ export class NetworkStore {
     } else {
       this.undoSteps = [];
       this.redoSteps = [];
+      this.redoBefore = null;
     }
     this.countSteps();
     own.forEach((op) => this.settle(this.closedAnswer(op.clientOpId)));
   }
 
-  /** Undo and redo go on without the steps of these edits. */
+  /**
+   * These edits were not made: undo and redo go on without their steps. If the latest edit is one of them, redo has again
+   * what it had before it (#3742).
+   */
   private forgetSteps(ids: Set<string>): void {
-    this.undoSteps = this.undoSteps.filter((step) => !ids.has(step.clientOpId));
-    this.redoSteps = this.redoSteps.filter((step) => !ids.has(step.clientOpId));
+    if (this.redoBefore && ids.has(this.redoBefore.clientOpId)) {
+      this.redoSteps = this.redoBefore.steps;
+      this.redoBefore = null;
+    }
+    const left = (steps: Step[]) => steps.filter((step) => !ids.has(step.clientOpId));
+    this.undoSteps = left(this.undoSteps);
+    this.redoSteps = left(this.redoSteps);
+    if (this.redoBefore) {
+      this.redoBefore = { ...this.redoBefore, steps: left(this.redoBefore.steps) };
+    }
+  }
+
+  /** The edit was made. If there is still no way back, undo starts again after it, and the page says so (#3742). */
+  private made(clientOpId: string): void {
+    if (this.redoBefore?.clientOpId === clientOpId) {
+      this.redoBefore = null;
+    }
+    const at = this.undoSteps.findIndex((step) => step.clientOpId === clientOpId);
+    if (at >= 0 && this.undoSteps[at].inverse === null) {
+      this.resets += this.undoSteps[at].told ? 0 : 1;
+      this.undoSteps = this.undoSteps.slice(at + 1);
+    }
   }
 
   /**
@@ -762,6 +795,7 @@ export class NetworkStore {
       const gone = this.pending.filter((op) => lost.has(op.clientOpId));
       this.held = this.held.filter((k) => !lost.has(k.op.clientOpId));
       this.pending = this.pending.filter((op) => !gone.includes(op));
+      gone.forEach((op) => this.made(op.clientOpId)); // by the other page, whose answer this one doesn't get
       this.forgetSteps(lost);
       gone.forEach((op) => this.settle(this.closedAnswer(op.clientOpId)));
       this.stayed();
@@ -871,22 +905,28 @@ export class NetworkStore {
     const before = this.view();
     const { clientOpId, answer } = this.enqueue(action, args, id);
     const after = this.view();
-    const op = { action, args: args ?? {} };
-    const inverse = before ? inverseOf(before, op) : null;
-    if (inverse && this.tooLarge(inverse)) {
-      this.undoSteps = [];
-      this.resets += told ? 0 : 1;
-    } else if (before && after && inverse) {
-      this.undoSteps = [...this.undoSteps, { op, inverse, print: footprint(before, after), clientOpId }].slice(-UNDO_LIMIT);
-    } else if (before && after !== before && this.undoSteps.length > 0) {
-      // an edit this tab can't take back: undo must not skip over it to an older one
-      this.undoSteps = [];
-      this.resets++;
-    }
+    this.addStep({ action, args: args ?? {} }, before, after, clientOpId, told);
+    this.redoBefore = { clientOpId, steps: this.redoSteps };
     this.redoSteps = [];
     this.countSteps();
     this.notify();
     return answer;
+  }
+
+  /**
+   * Adds an edit that waits for its answer to what undo can take back. One without a way back is there too until the answer
+   * comes, so that undo doesn't skip over it to an older one (#3742).
+   */
+  private addStep(op: Op, before: NetworkDoc | null, after: NetworkDoc | null, clientOpId: string, told = false): void {
+    if (!before || !after) {
+      return;
+    }
+    const own = inverseOf(before, op);
+    const inverse = own && !this.tooLarge(own) ? own : null;
+    if (own || after !== before) {
+      const step: Step = { op, inverse, print: footprint(before, after), clientOpId, leftOut: leftOut(before, after, op), ...(inverse ? {} : { told }) };
+      this.undoSteps = [...this.undoSteps, step].slice(-UNDO_LIMIT);
+    }
   }
 
   /**
@@ -947,6 +987,7 @@ export class NetworkStore {
   private takeBackNudge(step: Step, now: NetworkDoc): void {
     clearTimeout(this.nudged!.timer);
     this.nudged = null;
+    this.redoBefore = null;
     this.undoSteps = this.undoSteps.slice(0, -1);
     this.pending = this.pending.filter((op) => op.clientOpId !== step.clientOpId);
     this.redoSteps = [...this.redoSteps, { ...step, print: footprint(now, this.view()!) }];
@@ -987,9 +1028,10 @@ export class NetworkStore {
     if (!step || !now || this.viewOnly) {
       return { kind: 'nothing' };
     }
-    if (this.isPending(step.clientOpId)) {
+    if (this.isPending(step.clientOpId) || !step.inverse) {
       return { kind: 'pending' };
     }
+    this.redoBefore = null;
     this.undoSteps = this.undoSteps.slice(0, -1);
     const node = changedSince(step.print, now);
     if (node !== null) {
@@ -1041,15 +1083,8 @@ export class NetworkStore {
       this.notify();
       return null;
     }
-    const inverse = inverseOf(now, step.op);
     const { clientOpId } = this.enqueue(step.op.action, step.op.args);
-    const after = this.view()!;
-    if (inverse && this.tooLarge(inverse)) {
-      this.undoSteps = [];
-      this.resets++;
-    } else if (inverse) {
-      this.undoSteps = [...this.undoSteps, { op: step.op, inverse, print: footprint(now, after), clientOpId }];
-    }
+    this.addStep(step.op, now, this.view(), clientOpId);
     this.countSteps();
     this.notify();
     return null;
@@ -1145,8 +1180,13 @@ export class NetworkStore {
     const gone = [op, ...needed];
     const isUndo = (p: PendingOp) => this.redoSteps.some((s) => s.clientOpId === p.clientOpId);
     const undo = isUndo(op);
-    this.undoSteps = gone.some(isUndo) ? [] : this.undoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId));
-    this.redoSteps = undo ? this.redoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId)) : [];
+    if (gone.some(isUndo)) {
+      this.undoSteps = [];
+    }
+    if (!undo) {
+      this.redoSteps = []; // unless the latest edit is one of them, see forgetSteps
+    }
+    this.forgetSteps(new Set(gone.map((p) => p.clientOpId)));
     this.pending = this.pending.filter((p) => !gone.includes(p));
     if (this.fromBefore.has(op.clientOpId)) {
       // the list of the kept edits says it, and there is no notice for the ones that needed it
@@ -1166,9 +1206,13 @@ export class NetworkStore {
     }
     [...this.reads.values()].filter((op) => this.tooLarge(op)).forEach((op) => this.refuseRead(op));
     // a step that can't be sent, and those behind it
-    const usable = (steps: Step[], sent: (s: Step) => Op) => steps.slice(steps.map((s) => this.tooLarge(sent(s))).lastIndexOf(true) + 1);
+    const usable = (steps: Step[], sent: (s: Step) => Op | null) =>
+      steps.slice(steps.map((s) => sent(s)).map((op) => op !== null && this.tooLarge(op)).lastIndexOf(true) + 1);
     this.undoSteps = usable(this.undoSteps, (s) => s.inverse);
     this.redoSteps = usable(this.redoSteps, (s) => s.op);
+    if (this.redoBefore) {
+      this.redoBefore = { ...this.redoBefore, steps: usable(this.redoBefore.steps, (s) => s.op) };
+    }
   }
 
   private refuseRead(op: PendingOp): void {
@@ -1508,7 +1552,10 @@ export class NetworkStore {
    * sign-in on the server logs it under an author of its own choosing (#2973).
    */
   private dropPending(op: OpMessage): void {
-    this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
+    if (this.isPending(op.clientOpId)) {
+      this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
+      this.made(op.clientOpId); // its answer was lost, and with it any way back
+    }
   }
 
   /** Applies an accepted op to the confirmed network; resyncs and returns false if it can't. */
@@ -1566,19 +1613,19 @@ export class NetworkStore {
         this.making = null;
       } else if (mayNotNow) {
         this.drop([{ ...op, refused: true }]);
-        this.forgetSteps(new Set([op.clientOpId]));
-        this.countSteps();
       } else if (answer.type === 'rejected' && kept) {
         this.drop([op]);
       } else if (answer.type === 'rejected' && answer.error) {
         this.lastRejection = { clientOpId: op.clientOpId, action: op.action, error: answer.error };
+      }
+      if (answer.type === 'accepted') {
+        this.adoptServerInverse(op, answer);
+        this.made(op.clientOpId);
+      } else {
         // a refused edit (or undo, or redo) never happened, so there is nothing to take back
         this.forgetSteps(new Set([op.clientOpId]));
-        this.countSteps();
       }
-      if (answer.type === 'accepted' && SERVER_INVERSE.has(op.action)) {
-        this.adoptServerInverse(op.clientOpId, answer);
-      }
+      this.countSteps();
     }
     this.settle(answer);
     this.answered(id);
@@ -1594,20 +1641,18 @@ export class NetworkStore {
   /**
    * Puts the inverse the server sent in place of the one worked out here, for the undo step of this
    * edit if it is still there (#1395). The local one stays when the server sent none, or one too large to send (#3670).
+   * A step without a local one takes the server's for any action (#3742).
    */
-  private adoptServerInverse(clientOpId: string, answer: OpAnswer): void {
+  private adoptServerInverse({ clientOpId, action }: PendingOp, answer: OpAnswer): void {
     const inverse = answer.result?.inverse;
     if (!inverse || typeof inverse.action !== 'string' || !inverse.args) {
       return;
     }
     this.undoSteps = this.undoSteps.map((s) => {
-      if (s.clientOpId !== clientOpId) {
+      if (s.clientOpId !== clientOpId || (s.inverse && !SERVER_INVERSE.has(action))) {
         return s;
       }
-      // the server's remove_node inverse does not put the node back in its folder (#969), which this
-      // tab's own does: keep that part, after the node is back
-      const folders = flatten(s.inverse).filter((o) => o.action === 'set_hierarchy');
-      const theirs = folders.length > 0 ? withAfter(inverse, folders) : { action: inverse.action, args: inverse.args };
+      const theirs = s.leftOut.length > 0 ? withAfter(inverse, s.leftOut) : { action: inverse.action, args: inverse.args };
       return this.tooLarge(theirs) ? s : { ...s, inverse: theirs };
     });
   }

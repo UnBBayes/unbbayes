@@ -1432,6 +1432,8 @@ describe('Canvas', () => {
         expect(screen.getByText(text).closest('[role="alert"]')).toBeTruthy();
         // an edit without a way back brings the other message
         await act(async () => void store.edit('set_cpt', { node: 'Rain', rows: [{ given: {}, probabilities: [1, 0] }] }));
+        expect(screen.queryByText(en.undoReset), 'the server has not made it yet (#3742)').toBeNull();
+        socket.answer('accepted', socket.ops()[0], 4);
         expect(screen.getByText(en.undoReset)).toBeTruthy();
         const box = screen.getByText(text).closest('[role="alert"]') as HTMLElement;
         expect(box.contains(screen.getByText(en.undoReset))).toBe(false);

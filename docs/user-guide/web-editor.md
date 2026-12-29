@@ -218,6 +218,8 @@ editor asks, and you can cancel and export the network first. After any other ed
 starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use
 the desktop app. The changes after it are saved as usual.
 
+If the server refuses an edit, only that edit goes: **Undo** still takes back the ones before it.
+
 ### On a phone or a tablet
 
 In a window narrower than 960 pixels the evidence panel, the analysis and the panel of the chosen node show one at a time, so that the
@@ -508,7 +510,9 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 ## Known limits
 
 - **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
-  the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
+  the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program. You also
+  can't delete a parent of a continuous node or change its states, or add or delete an arc of a continuous node: the
+  editor says why, and nothing changes. (Up to 1.2.0, the message is in English and **Undo** can lose the earlier changes.)
 - **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.

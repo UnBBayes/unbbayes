@@ -348,6 +348,25 @@ describe.each([['with locks', true], ['without locks', false]])('edits that wait
     expect(p.store.dropped).toEqual([]);
   });
 
+  it('starts undo again after Back if another page has taken an edit without a way back (#3742)', async () => {
+    const p = page('a', null);
+    await p.ready();
+    move(p, 5);
+    p.socket().accept('a1', 3);
+    void p.store.edit('clear_evidence', { nodes: ['Rain'] }); // nothing to put back
+    expect(p.store.history).toMatchObject({ undo: 2, undoReady: false, resets: 0 });
+    p.store.left();
+    await settle();
+    const other = page('b', null);
+    await other.ready();
+    other.socket().tell();
+    other.socket().accept('a2', 4);
+    p.store.cameBack();
+    await settle();
+    expect(p.store.pending).toEqual([]);
+    expect(p.store.history).toMatchObject({ undo: 0, resets: 1 });
+  });
+
   it('goes on after Back with all its edits if nobody took them', async () => {
     const p = page('a', null);
     await p.ready();
