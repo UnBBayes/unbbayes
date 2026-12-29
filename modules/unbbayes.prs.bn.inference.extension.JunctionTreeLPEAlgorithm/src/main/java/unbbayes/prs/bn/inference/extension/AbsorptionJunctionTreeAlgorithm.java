@@ -135,7 +135,10 @@ public class AbsorptionJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgo
 	}
 
 	/**
-	 * Call it before a propagation, while all evidence is still in the nodes. It finds the vectors with which every node with new
+	 * Call it before a propagation, while all evidence is still in the nodes. It calculates that evidence on a copy first, and
+	 * refuses it if it can't all be true: once it is absorbed, it can't be taken back (#4352). Without evidence it does nothing.
+	 * <p>
+	 * It also finds the vectors with which every node with new
 	 * probabilities ends on its numbers, given the other findings, and {@link #getLikelihoodExtractor()} then gives them. What was
 	 * absorbed earlier belongs to the network.
 	 * <p>
@@ -149,23 +152,29 @@ public class AbsorptionJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgo
 		fittedVectors.clear();
 		softEvidenceFit = null;
 		ProbabilisticNetwork network = getNet();
-		if (!(getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor) || network == null
-				|| !(network.getJunctionTree() instanceof JunctionTree) || network.isID()) {
-			return; // likelihoods need no fit, and absorption refuses networks with decisions
+		if (network == null || !(network.getJunctionTree() instanceof JunctionTree) || network.isID()) {
+			return; // absorption refuses networks with decisions
 		}
+		boolean evidence = false;
 		List<TreeVariable> waiting = new ArrayList<TreeVariable>();
 		for (Node node : network.getNodes()) {
-			if (node instanceof TreeVariable && ((TreeVariable) node).hasLikelihood()) {
-				waiting.add((TreeVariable) node);
+			if (node instanceof TreeVariable) {
+				evidence |= ((TreeVariable) node).hasEvidence();
+				if (((TreeVariable) node).hasLikelihood()) {
+					waiting.add((TreeVariable) node);
+				}
 			}
 		}
-		if (waiting.isEmpty()) {
+		if (!evidence && waiting.isEmpty()) {
 			return;
 		}
 		JunctionTreeAlgorithm fit = copyWithEvidence(network, waiting);
 		fit.setFitCanceled(fitCanceled);
 		fit.propagate();
 		JunctionTreeAlgorithm.checkEvidence(fit);
+		if (waiting.isEmpty() || !(getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor)) {
+			return; // findings and likelihoods are absorbed as they are
+		}
 		Map<INode, float[]> vectors = new LinkedHashMap<INode, float[]>();
 		for (TreeVariable node : waiting) {
 			vectors.put(node, vectorOf(node, fit));
@@ -179,7 +188,9 @@ public class AbsorptionJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgo
 		ProbabilisticNetwork copy = cloneProbabilisticNetwork(network);
 		copy.getNodesCopy(); // makes the list, which the network needs to go back to the probabilities without evidence
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(copy);
-		algorithm.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+		if (getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor) {
+			algorithm.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+		}
 		// The copy starts from the tables of the cliques. Compiled again from the nodes' tables, it could be another network:
 		// evidence can make two nodes depend on each other that have no arc between them (#4306). With no evidence in the map,
 		// this method only says that the tables as they are now are the ones to start from.

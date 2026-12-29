@@ -30,8 +30,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "tools" / "gallery"))
 
 import catalogue  # noqa: E402
+import catalogue_bnma as bnma  # noqa: E402
 import downloads  # noqa: E402
 import import_bnlearn as tool  # noqa: E402
+import import_bnma  # noqa: E402
 
 #: The same tolerance as the importer's end-to-end test (test_import_bnlearn.py).
 BELIEF_TOLERANCE = 1e-5
@@ -71,6 +73,8 @@ class Built(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix="gallery-downloads-")
         cls.out = pathlib.Path(cls.tmp.name)
         cls.manifest = downloads.build(ROOT, cls.out, date="2026-12-22")
+        #: the classic networks with a file; those from the BNMA repository have tests of their own (BnmaModelsTest)
+        cls.classic = [m for m in cls.manifest["models"] if m not in cls.manifest["bnma"]]
 
     @classmethod
     def tearDownClass(cls):
@@ -80,11 +84,12 @@ class Built(unittest.TestCase):
 class BuildTest(Built):
     def test_every_yes_model_is_built_and_only_those(self):
         yes = [m for m in catalogue.MODELS if catalogue.download(m)["download"] == "yes"]
-        self.assertEqual(yes, list(self.manifest["models"]))
+        self.assertEqual(yes, self.classic)
+        self.assertEqual(downloads.by_name(bnma.MODELS), list(self.manifest["models"])[len(yes):])
         self.assertEqual(sorted(set(catalogue.MODELS) - set(yes)), sorted(self.manifest["linked"]))
-        for m in yes:
+        for m in self.manifest["models"]:
             self.assertTrue((self.out / (m + ".net")).is_file(), m)
-        self.assertEqual(sorted(p.name for p in self.out.glob("*.net")), sorted(m + ".net" for m in yes))
+        self.assertEqual(sorted(p.name for p in self.out.glob("*.net")), sorted(m + ".net" for m in self.manifest["models"]))
 
     def test_sizes_and_count_come_from_the_build(self):
         for m, item in self.manifest["models"].items():
@@ -95,7 +100,7 @@ class BuildTest(Built):
         self.assertEqual(len(self.manifest["models"]), z["count"])
 
     def test_the_header_credits_the_model_inside_the_net_block(self):
-        for m in self.manifest["models"]:
+        for m in self.classic:
             text = (self.out / (m + ".net")).read_text(encoding="latin-1")
             with self.subTest(model=m):
                 self.assertTrue(text.startswith("net"), "the core's reader needs 'net' as the first word")
@@ -110,7 +115,7 @@ class BuildTest(Built):
                     self.assertIn("doi:" + catalogue.MODELS[m]["doi"], header)
 
     def test_the_rest_of_the_file_is_unchanged(self):
-        for m in self.manifest["models"]:
+        for m in self.classic:
             original = (ROOT / catalogue.download(m)["file"]).read_bytes()
             built = (self.out / (m + ".net")).read_bytes()
             kept = re.sub(rb'\n     UnBBayes_gallery[a-z_]* = "[^"]*";', b"", built)
@@ -125,6 +130,7 @@ class BuildTest(Built):
             self.assertEqual(expected, names)
             for m in self.manifest["models"]:
                 self.assertEqual((self.out / (m + ".net")).read_bytes(), z.read("%s/%s.net" % (m, m)))
+            for m in self.classic:
                 credits = z.read("%s/CREDITS.txt" % m).decode("utf-8")
                 with self.subTest(model=m):
                     self.assertIn(catalogue.MODELS[m]["citation"], credits)
@@ -235,7 +241,7 @@ class RenderTest(Built):
         z = self.manifest["zip"]
         self.assertIn("Download all · %d models · .zip · %s" % (z["count"], downloads.human_size(z["size"])), strip)
         self.assertIn('href="downloads/%s"' % z["file"], strip)
-        self.assertIn("%d more models are linked" % len(self.manifest["linked"]), strip)
+        self.assertIn("%d more models are linked" % (len(self.manifest["linked"]) + len(bnma.LINKED)), strip)
         self.assertIn("Baixar todos · %d modelos" % z["count"], downloads.render_download_all(self.manifest, "", "pt"))
 
     def test_the_decorative_arrow_is_hidden_from_screen_readers(self):
@@ -246,6 +252,88 @@ class RenderTest(Built):
         page = downloads.render(self.manifest, "downloads/", "en")
         for m in catalogue.MODELS:
             self.assertEqual(1, page.count('<div class="gallery-entry" id="%s"' % m), m)
+
+
+class BnmaModelsTest(Built):
+    """The models from the BNMA repository (#4141). Their answers are checked by the core's BnmaGalleryTest."""
+
+    def test_the_file_is_the_repositorys_with_its_notice(self):
+        self.assertEqual(16, len(self.manifest["bnma"]))
+        for m, entry in self.manifest["bnma"].items():
+            built = (self.out / (m + ".net")).read_bytes()
+            with self.subTest(model=m):
+                self.assertEqual((ROOT / "examples" / "gallery" / "bnma" / (m + ".net")).read_bytes(), built)
+                self.assertEqual([], import_bnma.notice_problems(m, entry, built.decode("utf-8")))
+
+    def test_the_credits_have_the_whole_notice(self):
+        with zipfile.ZipFile(self.out / self.manifest["zip"]["file"]) as z:
+            for m, entry in self.manifest["bnma"].items():
+                credits = z.read("%s/CREDITS.txt" % m).decode("utf-8")
+                for part, text in entry["notice"].items():
+                    self.assertIn(text, credits, "%s: %s" % (m, part))
+
+    def test_the_page_credits_each_model_and_links_its_source_and_licence(self):
+        for lang in ("en", "pt"):
+            for m in list(bnma.MODELS) + list(bnma.LINKED):
+                entry = downloads.render_bnma_entry(m, self.manifest, "downloads/", lang)
+                found = {a["href"]: a for a in links(entry)}
+                model = bnma.MODELS.get(m) or bnma.LINKED[m]
+                with self.subTest(lang=lang, model=m):
+                    self.assertIn(bnma.page(m), found)
+                    self.assertIn(model["title"], html.unescape(entry))
+                    self.assertIn(html.escape(bnma.SHOWN[m][1 if lang == "en" else 2]), entry)
+                    self.assertEqual(m in bnma.MODELS, "downloads/%s.net" % m in found)
+                    self.assertEqual(m in bnma.MODELS, bnma.LICENCE["url"] in found)
+                    self.assertEqual(m in bnma.NOTES, "gallery-note" in entry)
+                    if m in bnma.MODELS:  # the Uber TL on #4349: also what we changed, where people download it
+                        self.assertIn(html.escape(self.manifest["bnma"][m]["notice"]["changes"]), entry)
+
+    def test_each_citation_names_the_model_first_with_its_own_doi(self):
+        for m, model in bnma.MODELS.items():
+            cite = bnma.cite(m)
+            with self.subTest(model=m):
+                self.assertTrue(cite.startswith("%s. %s. BNMA, %s" % (model["authors"], model["title"], bnma.page(m))), cite)
+                self.assertIn("\n    %s\n" % cite, downloads.render_bnma_entry(m, self.manifest, "", "en"))
+                self.assertIn("Cite: " + cite, downloads.bnma_credits(self.manifest["bnma"][m]))
+                # 10.59381 is BNMA's prefix: the DOI of a model, never of the paper that comes after it
+                before, _, paper = cite.partition(model["citation"] or "\0")
+                self.assertEqual(1 if model["doi"] else 0, before.count("10.59381/"))
+                self.assertNotIn("10.59381/", (model["citation"] or "") + paper)
+
+    def test_the_names_of_one_author_are_explained_in_the_credits_only(self):
+        entry = self.manifest["bnma"]["lady-tasting-tea"]
+        credits = downloads.bnma_credits(entry)
+        self.assertIn("publishes as Gang Xie and as John Xie", credits)
+        self.assertIn("https://orcid.org/", credits)
+        self.assertNotIn("orcid.org", downloads.render_bnma_entry("lady-tasting-tea", self.manifest, "", "en"))
+
+    def test_why_a_model_is_only_linked_is_not_on_the_page(self):
+        page = downloads.render(self.manifest, "downloads/", "en")
+        for m, model in bnma.LINKED.items():
+            self.assertNotIn(html.escape(model["why"]), page, m)
+
+    def test_decisions_are_in_the_size_line(self):
+        size = lambda m, lang: downloads.render_bnma_entry(m, self.manifest, "", lang)
+        self.assertIn("9 nodes · 13 arcs · 2 decisions", size("brown-trout", "en"))
+        self.assertIn("9 nós · 13 arcos · 2 decisões", size("brown-trout", "pt"))
+        self.assertIn("6 nodes · 7 arcs · 1 decision<", size("monty-hall", "en"))
+        self.assertIn("5 nodes · 4 arcs<", size("cancer", "en"))
+
+    def test_two_groups_downloads_first(self):
+        for lang, classic, second in (("en", "## Classic networks", "## Models from the BNMA repository"),
+                                      ("pt", "## Redes clássicas", "## Modelos do repositório da BNMA")):
+            page = downloads.render(self.manifest, "downloads/", lang)
+            at = [page.index(x) for x in (classic, 'id="asia"', 'id="water"', second, 'id="bnma-brown-trout"',
+                                          'id="bnma-waterhole-fence"', 'id="bnma-amniocentesis"')]
+            self.assertEqual(sorted(at), at)
+            for m in list(bnma.MODELS) + list(bnma.LINKED):
+                self.assertEqual(1, page.count('id="bnma-%s"' % m), m)
+
+    def test_each_line_is_short(self):
+        self.assertEqual(set(bnma.MODELS) | set(bnma.LINKED), set(bnma.SHOWN))
+        for m, (_, en, pt) in bnma.SHOWN.items():
+            for text in (en, pt):
+                self.assertTrue(text and len(text) <= 90, "%s: %s" % (m, text))
 
 
 def find_jar():
@@ -263,7 +351,7 @@ class OpensInUnBBayes(Built):
     def test_every_download_gives_the_reference_marginals(self):
         mcp = tool.Mcp(find_jar(), str(self.out))
         try:
-            for m in self.manifest["models"]:
+            for m in self.classic:
                 with self.subTest(model=m):
                     self.assertBeliefsMatch(mcp, m)
         finally:
@@ -284,7 +372,7 @@ class OpensInUnBBayes(Built):
                                            msg="%s %s=%s given %s" % (model_id, node, state, q["evidence"]))
 
     def test_every_offered_file_has_a_reference(self):
-        for m in self.manifest["models"]:
+        for m in self.classic:
             name = m + "-unbbayes" if m in catalogue.OWN_COPIES else m
             self.assertTrue((HERE / "fixtures" / (name + ".marginals.json")).is_file(), name)
 

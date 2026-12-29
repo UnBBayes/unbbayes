@@ -7,7 +7,7 @@ These 16 models are converted copies of Netica files that their authors publishe
 - **Licence of each model:** [CC BY](https://creativecommons.org/licenses/by/3.0/), version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version.
 - The authors and UnBBayes give no warranty for these models. The authors have not checked these copies and do not endorse UnBBayes.
 - **If you pass a model on,** its title, authors, page, licence and changes must stay with it. They are in the first lines of each `.net` file, and in `gallery.yaml`.
-- **Are you an author, or do you hold the rights to a model?** If you want your name or the model taken out, open an issue at <https://github.com/UnBBayes/unbbayes/issues>, and we do it at once.
+- **Are you an author, or do you hold the rights to a model?** If you want your name or the model taken out, open an issue at <https://github.com/UnBBayes/unbbayes/issues>, and we take it off this page and stop its download at once. UnBBayes versions that are already out show its name in their list until the next version.
 
 | File | Model | Authors | Nodes | What we changed |
 |---|---|---|---:|---|

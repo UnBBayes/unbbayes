@@ -170,6 +170,9 @@ parents so that the **last listed parent varies fastest**, the order of Hugin `.
 without parents) or rows keyed by the parents' states (`rows`), in any order. With `partial: true`,
 `rows` may give only some rows and the others keep their values, so a table can be filled one row at a
 time; it stays flagged as a default while a row not yet given is still uniform (#721).
+With `NetworkSession.setNamedRowsOnly(true)`, a table with several different rows must come as `rows`, so that
+nobody has to know the order. The Assistant works this way: a language model that guessed the order put the user's
+numbers in the wrong rows (#4387).
 
 **Noisy-OR** (`set_cpt_noisy_or`, #721) fills a big table from a few numbers. `state` is the node's state
 that means the effect is present. Each cause is `{"parent": "Flu", "state": "yes", "probability": 0.8}`:

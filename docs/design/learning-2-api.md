@@ -5,7 +5,7 @@
 ## Problem
 
 A Java program that learns a network today puts several classes together: a file reader, a toolkit that takes four strings
-(`{"Scoring", "K2", "MDL", ""}`), and another class for how sure each arc is. Each method returns its result in its own form.
+(`{"Scoring", "K2", "MDL", ""}`), and another class for how often each arc comes back. Each method returns its result in its own form.
 The page of [Learning 2.0](learning-2.md) needs one request, one run and one result, whatever the method.
 
 ## Goals and non-goals
@@ -125,7 +125,7 @@ classDiagram
 | `LearningProblem` | A kind (an enum), whether it stops the run, and the variables it is about. The page writes its own sentence from these, in English or Portuguese. `toString()` is English, for programs |
 | `LearningRun` | One run, used once. A second `learn()` throws an `IllegalStateException` |
 | `LearningListener` | `progress(LearningProgress)`, and `arcsFound(LearningResult)`, which does nothing by default. See D11 |
-| `LearningProgress` | Which of the four parts is running (data, arcs, how sure, probabilities), and how many resamples are done |
+| `LearningProgress` | Which of the four parts is running (data, arcs, how often each came back, probabilities), and how many resamples are done |
 | `LearningResult` | The same form for every method. If there are no shares, it says why: not asked for, gaps in the data, stopped before the first resample, every resample failed, or not ready yet. It has the number of resamples that count, the number that failed, and the first reason |
 | `LearnedArc` | From, to, whether it is open, whether it was required, and the share of resamples that connected the two, if there is one |
 | `LeftOutPair` | Two variables with no arc between them that some resamples connected, with the share and the more frequent direction |
