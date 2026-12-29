@@ -247,11 +247,27 @@ class CoreTableMockups {
 		return CoreMockups.inspector(o.kind(), kind, c.toArray(new JComponent[0]));
 	}
 
+	/** A button whose menu is open: outlined and tinted, like the chosen tool. */
+	static JComponent pressed(javax.swing.JButton b) {
+		b.putClientProperty("FlatLaf.style", "background: #" + hex(over(DesignKit.p.selectionFill(), DesignKit.panel())) + "; borderColor: #" + hex(DesignKit.p.accent()) + "; borderWidth: 2");
+		return b;
+	}
+
+	/** A see-through colour on a solid one, as one solid colour. */
+	private static java.awt.Color over(java.awt.Color c, java.awt.Color under) {
+		double a = c.getAlpha() / 255d;
+		return new java.awt.Color((int) (c.getRed() * a + under.getRed() * (1 - a)), (int) (c.getGreen() * a + under.getGreen() * (1 - a)), (int) (c.getBlue() * a + under.getBlue() * (1 - a)));
+	}
+
+	private static String hex(java.awt.Color c) {
+		return String.format("%06x", c.getRGB() & 0xffffff);
+	}
+
 	/** 31: a column that isn't finished, and the open menu Fill. */
 	static JComponent fill() {
 		double u = 1 / 3d;
 		Grid g = new Grid(new String[] { "Oil", "Test" }, of("Seismic"), new double[][] { { .1, u, .3, u, .5, u }, { .3, u, 0, u, .4, u }, { .6, u, 0, u, .1, u } }, 0, 2, 2, true);
-		JComponent title = DesignKit.row(12, DesignKit.section(t("Table of Seismic structure", "Tabela de Estrutura sísmica")), DesignKit.text(t("! Column 3 adds up to 0.3  ", "! A coluna 3 soma 0,3  "), Font.BOLD, 12.5f, DesignKit.p.warning()), DesignKit.link(t("Make it add up to 1", "Fazer somar 1")), DesignKit.push(), DesignKit.menu(t("Fill", "Preencher")), close());
+		JComponent title = DesignKit.row(12, DesignKit.section(t("Table of Seismic structure", "Tabela de Estrutura sísmica")), DesignKit.text(t("! Column 3 adds up to 0.3  ", "! A coluna 3 soma 0,3  "), Font.BOLD, 12.5f, DesignKit.p.warning()), DesignKit.link(t("Make it add up to 1", "Fazer somar 1")), DesignKit.push(), pressed(DesignKit.menu(t("Fill", "Preencher"))), close());
 		JComponent back = model("Seismic", area(title, g, g.high(), t("Paste works from a spreadsheet.", "Você pode colar de uma planilha.")), panel("Seismic", t("Chance node", "Nó de probabilidade"), t("Probability table", "Tabela de probabilidades"), t("! Column 3 adds up to 0.3  ", "! A coluna 3 soma 0,3  "), true, "Oil", "Test"));
 		JComponent menu = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 9);
 		menu.setLayout(new BorderLayout());
@@ -259,7 +275,7 @@ class CoreTableMockups {
 				choice(t("Share what is left among the zeros", "Dividir o que falta entre os zeros"), t("Column 3 becomes 0.3, 0.35, 0.35.", "A coluna 3 fica 0,3, 0,35, 0,35.")), choice(t("Same probability for every state", "Mesma probabilidade para todos os estados"), t("Replaces all numbers with 0.3333.", "Troca todos os números por 0,3333."))));
 		DesignKit.pad(menu, 6, 0, 8, 0);
 		menu.setSize(300, menu.getPreferredSize().height);
-		return CoreLargeMockups.over(back, menu, CoreMockups.W - 284 - 340, 323, new JPanel(null), 0, 0);
+		return CoreLargeMockups.over(back, menu, CoreMockups.W - 284 - 340, 354, new JPanel(null), 0, 0);
 	}
 
 	static JComponent choice(String name, String line) {
@@ -332,7 +348,7 @@ class CoreTableMockups {
 				g.fill(new RoundRectangle2D.Double(getWidth() * .3, 0, getWidth() * .3, 6, 6, 6));
 			}
 		};
-		box.add(DesignKit.pad(DesignKit.column(DesignKit.text(t("Compiling…", "Compilando…"), Font.BOLD, 15f, DesignKit.p.text()), DesignKit.gap(10), DesignKit.pref(bar, 250, 8), DesignKit.gap(8), DesignKit.caption(t("8 seconds. Beliefs opens when it's done.", "8 segundos. Crenças abre quando terminar."))), 18, 22, 18, 22));
+		box.add(DesignKit.pad(DesignKit.column(DesignKit.text(t("Compiling…", "Compilando…"), Font.BOLD, 15f, DesignKit.p.text()), DesignKit.gap(10), DesignKit.pref(bar, 250, 8), DesignKit.gap(8), DesignKit.caption(t("8 seconds so far. Beliefs opens when it's done.", "8 segundos até agora. Crenças abre quando terminar."))), 18, 22, 18, 22));
 		JComponent under = CoreMockups.modelCanvas("", null);
 		JPanel faded = new JPanel(new BorderLayout()) {
 			@Override

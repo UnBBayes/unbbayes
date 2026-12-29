@@ -138,8 +138,10 @@ is one step, so one undo brings all of it back.
 ![After: a new network, with one card that says how to start](../assets/design/core-5/light/18-empty.png#only-light)
 ![After: a new network, with one card that says how to start](../assets/design/core-5/dark/18-empty.png#only-dark)
 
-- The card goes away with the first node. Until then, **See beliefs** is off.
+- The card goes away with the first node, and comes back when the network is empty again. Until there is a node, **See beliefs** is off.
 - *Chance* is ready after **Add a node**: a click on the canvas places *Node 1* with the states *yes* and *no*, half and half, and its name is selected, ready to type.
+- **A new node's name is its full name.** For *Rain?*, the short name `Rain` is made from it, or `Rain_2` when there is one already. A name without Latin letters or numbers, such as *雨*, keeps the short name `Node_1`. It is the same for a decision and a utility.
+- **Without a mouse:** with a node's tool chosen, Enter on the canvas places the node in the middle of what is visible.
 - With no arcs, the last line of the node's panel says *Draw an arc from what influences it.*
 
 ## Editing: Model
@@ -244,7 +246,12 @@ view as long as one of its columns is.
 ![After: the same table in the whole window, one case on each line (Core 5.1)](../assets/design/core-5/light/13-large-table.png#only-light)
 ![After: the same table in the whole window, one case on each line (Core 5.1)](../assets/design/core-5/dark/13-large-table.png#only-dark)
 
-**Every number of a wide table is there at once,** by scrolling. With *Use paged CPTs* on, the title line has today's two arrows as buttons, with the cases between them: **‹** *Cases 1 to 512 of 4,096* **›** ([#2039](https://github.com/UnBBayes/unbbayes/issues/2039)). Their names for screen readers are *Previous cases* and *Next cases*. The number of a marked column counts from the start of the table, not of the page.
+**Every number of a wide table is there at once,** by scrolling. With *Use paged CPTs* on, the title line has today's two arrows as buttons, with the cases between them: **‹** *Cases* [1] *to 100 of 4,096* **›**, and then *Cases on a page* [100] ([#2039](https://github.com/UnBBayes/unbbayes/issues/2039)). Both numbers in [ ] are fields, as today:
+
+- **Go to any case:** type its number in the first field, and Enter opens the page that has it. A number that is too large opens the last page.
+- **Cases on a page:** 100 to begin with. The user's number is remembered for all tables. Today both fields count cells, 32 to begin with, so with two states a page has only 16 cases.
+- **⌥← and ⌥→** turn the page, as today (Alt on Windows and Linux). The arrows are called *Previous cases* and *Next cases* for screen readers. Enter and Tab go on to the next page after the last cell of a page.
+- The number of a marked column counts from the start of the table, not of the page. **See beliefs** and the list open the page with the marked column.
 
 ### Typing and pasting
 
@@ -256,33 +263,53 @@ view as long as one of its columns is.
 | What the user does | What happens |
 |---|---|
 | Types in a selected cell | The number is replaced. A double-click or F2 opens the number that is there |
-| Enter, or an arrow ↑ ↓ | Counts, and goes down. After the last row, Enter goes to the top of the next column |
+| Enter, or an arrow | Counts. Enter goes down, and after the last row to the top of the next column. An arrow goes to the next cell in its direction. After a double-click or F2, ← and → move inside the number |
 | Tab, ⇧Tab | Counts, and goes to the next or the previous cell. After the last cell, Tab leaves the table. F6 leaves it from any cell |
 | Esc | While typing, the old number is back. Otherwise it closes the table |
 | Leaves the cell empty | The old number is back |
-| A comma or a point | Both work, in every language. The table shows the one of the language |
+| A comma or a point as the decimal sign | Both work, in every language. The table shows the one of the language. For 1,000 and more, see [Large numbers](#large-numbers) |
 | Text that isn't a number, also *50%* | Not used: *“50%” isn't a number. The cell keeps 0.8.* |
 | A probability below 0 | Not used: *A probability can't be below 0. The cell keeps 0.8.* Such a number can still come from a file, and [it is marked](#the-probability-table) |
 | A number above 1 | Used, because the column may hold counts that **Make it add up to 1** divides. The column is marked. With two states, the other number stays as it is, because it would fall below 0 |
 
 **A cell shows up to four decimals, and keeps all of them.** What would round to 0 or to 1 shows as *<0.0001* or *>0.9999*. The tooltip has the whole number, and so does the cell while it is edited. A cell that was only opened keeps its number, digit for digit.
 
-**Several cells:** drag, or ⇧ with the arrows. ⌘C copies them with all their decimals, and ⌘V pastes from the selected cell on, to and from a spreadsheet as today. A paste is one step for *Undo*. It is all or nothing:
+#### Large numbers
+
+**A cell never groups the digits:** *250000*, not *250,000*. So a large number can be copied and pasted back, or typed as it is shown, and stays the same. Today a copied 250,000 comes back as 250, without a word ([#4426](https://github.com/UnBBayes/unbbayes/issues/4426)). The panel and *Beliefs* write the values of a utility in the same way.
+
+Text from a spreadsheet can have groups. These rules are the same for typing and pasting, in every table:
+
+| Text | In English | In Portuguese |
+|---|---|---|
+| *1,234.50* or *1.234,50*: both signs | 1234.5. The last sign is the decimal one | The same |
+| *1,250,000* or *1.250.000*: the same sign more than once | 1250000 | The same |
+| *250.000*: one point, three digits after it | 250. The point is the language's decimal sign | **Not used:** it can be read in two ways |
+| *250,000*: one comma, three digits after it | **Not used:** it can be read in two ways | 250. The comma is the language's decimal sign |
+| *0,250* · *12,5* · *1234,500*: can't be a group | 0.25 · 12.5 · 1234.5 | The same |
+
+- **The sentence has both readings:** *“250,000” can mean 250000 or 250. The cell keeps 120.* For a paste: *Not pasted: “250,000” can mean 250000 or 250.*
+- **The language's own decimal sign always counts as one,** also before three digits. Without that, 12.345 couldn't be copied and pasted in English. The price: *250.000* from a Portuguese spreadsheet becomes 250 in an English window. The cell shows it at once, and Undo takes the paste back.
+- A group has three digits, and one to three stand before the first group. Anything else with more than one sign isn't a number: *1,23,4*.
+
+#### Several cells
+
+**Drag, or ⇧ with the arrows.** It is always one block; ⌘ and a click doesn't add a cell. ⌘C copies the cells with all their decimals (today only the four that show), and ⌘V pastes from the selected cell on, to and from a spreadsheet as today. A paste is one step for *Undo*. It is all or nothing:
 
 - *Not pasted: “abc” isn't a number.*
 - *Not pasted: 5 columns were copied, and there is room for 4.* Today the rest is left out without a word. It is the same for rows.
 - A paste never fills in other cells. Columns that don't add up are marked.
 
-**A state can be renamed in the table,** by a double-click on its name, as today. An empty name isn't used. States are added and removed with *Edit…* in the panel.
+**A state can be renamed in the table,** by a double-click on its name, as today. An empty name isn't used, and neither is one that another state of the node has: *“yes” is a state already.* Today the second one is accepted, and then an observation can't tell the two apart. States are added and removed with *Edit…* in the panel.
 
-**A table that can't be changed,** because it is calculated from a distribution, has today's sentence on its title line. **Fill** is off, and the cells can be selected and copied.
+**A table that can't be changed,** because it is calculated from a distribution, has today's sentence on its title line. **Fill** is off, and the cells can be selected and copied. It is the same for the averages and standard deviations of a node without states (Naive Bayes on numbers): *These numbers come from the data and can't be changed here.* Today they can be typed over, but the change isn't kept.
 
 ### Fill
 
 ![After: the open menu Fill, over a table whose third column is not finished](../assets/design/core-5/light/31-fill.png#only-light)
 ![After: the open menu Fill, over a table whose third column is not finished](../assets/design/core-5/dark/31-fill.png#only-dark)
 
-The menu works on the whole table, and says so in its first line. Each entry has a line that says what will happen. It is one step for *Undo*, with the name of the entry.
+The menu works on the whole table, and says so in its first line. It opens right above its button, and the button stays outlined in blue while it is open. It is the same for every button with a menu. Each entry has a line that says what will happen. It is one step for *Undo*, with the name of the entry.
 
 | Entry | What it does | It is off when |
 |---|---|---|
@@ -364,6 +391,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 | An observed node | The same, and its state is chosen under *What do you know about it?* |
 | Several nodes | *3 nodes selected*, and a list of them with their most likely state. A click on one selects only that one |
 
+- **The whole row of a state takes the click,** from its name to its percentage, and has a tint under the pointer.
 - **When two states are equally likely,** both bars are blue. A list that has room for one shows the first in the order of the file.
 - **A right-click on a state** has *Observe “yes”*, or *Take back “yes”* on the observed one, then *Not this state* and *Uncertain evidence…*. The menu key and ⇧F10 open it for the state with the focus. After a line come [the node's own entries](#one-node-as-a-shape).
 - ***Not this state*, more than once.** A node with more than two states can have several. The list then says *not low, not high*, and from three on *3 states ruled out*, with their names in the tooltip. *Observe* on another state takes their place. On an observed state, *Not this state* takes the place of the observation. When only one state is left, it isn't marked as observed: the list still says what the user entered.
@@ -557,8 +585,8 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
     - *Window › Tile top to bottom* stays, because it is there today.
     - With fewer than two files open, both are off, and the tooltip says *Open two files to see them side by side.*
 - **Two files with the same name** have their folder after the name, in the tab and in the title. A file that is opened twice doesn't.
-- To compare two sets of evidence, *More › Open a copy* opens the same network with the same evidence, uncertain evidence too, in a new tab. The copy isn't linked to the file and counts as unsaved: *Save* asks for a name, and closing it asks first.
-- *Open a copy* is off when no file format can hold everything in the network, such as a plug-in's nodes. Its tooltip says *This network has parts that can't be copied: …* and names them.
+- To compare two sets of evidence, *More › Open a copy* opens the same network with the same evidence, uncertain evidence too, in a new tab. The copy is called *asia (copy)*, the next one *asia (copy 2)*, also a copy of a copy. It isn't linked to the file and counts as unsaved: *Save* asks for a name and offers the copy's own, and closing it asks first.
+- *Open a copy* is off when no file format can hold everything in the network, such as a plug-in's nodes. Its tooltip says *This network has parts that can't be copied: …* and names up to five of them.
 - A tile narrower than 1000 px has its list and its panel behind the buttons **List** and **Details**.
 - Tiles don't scroll or zoom together. *Compare*, with the differences marked, is for 5.1.
 
@@ -691,7 +719,7 @@ waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *T
 | Table: zeros in grey, the column under the mouse tinted | The same |
 | Table of a utility; list of a decision's options | [The same place](#utilities-and-decisions), with their own titles |
 | A plug-in's tabs next to *Table* | The same tabs, on the table's title line |
-| Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
+| Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays, with the arrows and both fields. They count cases, not cells (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
 | Right-click on a node: *Resize to fit text*, colour, align, distribute | The same menu, with *Size to the name* and *Colour…*. Colour and size are also in the panel on the right |
 | Move, align or distribute nodes while the network is compiled | The same, for this view only. In *Model* it changes the network. See [Where the cards stand](#where-the-cards-stand) |
 | Right-click on an arc: three thicknesses, two kinds of dashes, *Invert Edge* | The same menu, with *Invert arc* |
@@ -898,6 +926,10 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Every column adds up to 1 already. · No column has zeros to fill. · Correct column 3 first. | Todas as colunas já somam 1. · Nenhuma coluna tem zeros para preencher. · Corrija antes a coluna 3. |
 | “{0}” isn't a number. The cell keeps {1}. | “{0}” não é um número. A célula continua com {1}. |
 | A probability can't be below 0. The cell keeps {0}. | Uma probabilidade não pode ser menor que 0. A célula continua com {0}. |
+| “{0}” can mean {1} or {2}. The cell keeps {3}. | “{0}” pode ser {1} ou {2}. A célula continua com {3}. |
+| Not pasted: “{0}” can mean {1} or {2}. | Não colado: “{0}” pode ser {1} ou {2}. |
+| “{0}” is a state already. | “{0}” já é um estado. |
+| These numbers come from the data and can't be changed here. | Estes números vêm dos dados e não podem ser mudados aqui. |
 | Not pasted: “{0}” isn't a number. | Não colado: “{0}” não é um número. |
 | Not pasted: 5 columns were copied, and there is room for 4. (the same with rows) | Não colado: foram copiadas 5 colunas, e há lugar para 4. (o mesmo com linhas) |
 | Type a number to fill in the rest of the column. · Paste works from a spreadsheet. | Digite um número para completar o resto da coluna. · Você pode colar de uma planilha. |
@@ -906,7 +938,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | 6 cases, from −70 to 200 | 6 casos, de −70 a 200 |
 | A decision has no probabilities: you decide. Beliefs shows which option is best. | Uma decisão não tem probabilidades: quem decide é você. Crenças mostra qual opção é a melhor. |
 | Options · Known when deciding | Opções · Conhecido ao decidir |
-| Cases 1 to 512 of 4,096 · Previous cases · Next cases | Casos 1 a 512 de 4.096 · Casos anteriores · Próximos casos |
+| Cases 1 to 100 of 4,096 · Cases on a page · Previous cases · Next cases | Casos 1 a 100 de 4.096 · Casos por página · Casos anteriores · Próximos casos |
 | Not compiled: a column doesn't add up to 1 · Make it add up to 1 and compile | Rede não compilada: uma coluna não soma 1 · Fazer somar 1 e compilar |
 | Not compiled: 5 columns don't add up to 1 · Make them add up to 1 and compile | Rede não compilada: 5 colunas não somam 1 · Fazer somar 1 e compilar |
 | Not compiled: 5 columns in 3 tables don't add up to 1 | Rede não compilada: 5 colunas em 3 tabelas não somam 1 |
@@ -943,7 +975,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Nothing is observed yet. Observe something, and every number here changes to fit it. | Nada foi observado ainda. Observe algo, e todos os números mudam de acordo. |
 | Click a node's name to see more about it. · These numbers count your 3 observations. | Clique no nome de um nó para saber mais sobre ele. · Estes números contam com as suas 3 observações. |
 | 3 nodes selected | 3 nós selecionados |
-| Compiling… · Updating… · 8 seconds. Beliefs opens when it's done. | Compilando… · Atualizando… · 8 segundos. Crenças abre quando terminar. |
+| Compiling… · Updating… · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 8 segundos até agora. Crenças abre quando terminar. |
 | The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |
@@ -970,6 +1002,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
 
+![The menu Fill in Portuguese](../assets/design/core-5/light-pt/31-fill.png)
+
 ![A new network in Portuguese](../assets/design/core-5/light-pt/18-empty.png)
 
 ![Quitting, in Portuguese](../assets/design/core-5/light-pt/24-quit.png)
@@ -989,7 +1023,7 @@ keyboard. *View › Keys* hides it.
 | ↑ ↓ on a card | Next state |
 | ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction |
 | Space | Observes the state, or takes it back, when the key is let go. Held while dragging, it moves the canvas, as today, and changes no evidence |
-| Enter | Opens the table in *Model* |
+| Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
 | Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
 
 **Focus** is an outline 2 px wide in the text colour, 3 px outside the part, so it is never mistaken for the blue of
