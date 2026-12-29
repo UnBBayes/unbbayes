@@ -221,6 +221,17 @@ public class OpenCopyTest {
 		NetworkWindow window = compiled(soft, each -> in(each, "Effect").addLikeliHood(new float[] { .7f, .3f }));
 		assertEquals(.7f, in(window, "Effect").getMarginalAt(0), 1e-4f);
 		assertSameAnswer(window);
+		// also after the Assistant changes another finding in the copy (#4361)
+		NetworkWindow copy = copy(window);
+		EdtTestSupport.runOnEdt(() -> {
+			SENController there = copy.getController().getSENController();
+			assertTrue(there.getEvidence().isNewProbabilities());
+			there.showOnly(there.getEvidence().with(in(copy, "Last"), unbbayes.controller.Observation.is(0)));
+			assertEquals(1, in(copy, "Last").getMarginalAt(0), 1e-4f);
+			assertEquals(.7f, in(copy, "Effect").getMarginalAt(0), 1e-4f);
+			assertArrayEquals(new float[] { .7f, .3f }, there.getEvidence().getUncertain((Node) in(copy, "Effect")), 0);
+			assertFalse("the original has no part in it", in(window, "Last").hasEvidence());
+		});
 	}
 
 	@Test

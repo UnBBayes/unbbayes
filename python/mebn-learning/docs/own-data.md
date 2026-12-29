@@ -210,6 +210,8 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `rows`, `empty`, `different` | The rows kept, how many of them are empty, and how many different values the others have |
 | `states` | What is learned. `is` says what each one is: a `value`, a `group` of numbers, `other` or `missing`. So a value of yours called *other* isn't mistaken for the rest |
 | `cuts` | A number: its cut points. Each group holds the values over `over` and up to `up_to`; `null` is no limit. There are up to three groups (below) |
+| `edges`, `whole` | A number: where each group but the first begins in [the model](export-mtheory.md#columns-of-numbers), and whether all numbers are whole |
+| `smallest`, `largest` | A number: the smallest and the largest in the rows kept |
 | `can_depend_on` | Only for what is learned: the columns that it could depend on, as `Table.column`, at most two links away. The order still decides: only those above it count |
 | `years` | `true` when the numbers are years, so that they are shown without a comma (below) |
 | `other` | A category with more than 6 different values: how many became *other*, in how many rows, and which. It names the 100 most frequent of them |

@@ -379,6 +379,8 @@ Os dois arcos que chegam a `late` fazem sentido: mais tarde no dia, e na chuva, 
 nunca que é a causa.
 
 Você pode abrir o `learned.ubf` no UnBBayes, com o plug-in de MEBN. Deixe o `learned.owl` ao lado, porque os dois arquivos andam juntos.
+Uma coluna de números sem células vazias, como `seats`, tem dois nós ali: `planes__seats` recebe o próprio número, como 149, e
+`planes__seats_group`, o grupo dele. Se você só sabe o grupo, use o segundo.
 
 Se você acrescentar uma linha ali à mão, **dê a ela todas as ligações que você sabe.** O que acontece com um voo sem avião:
 

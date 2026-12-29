@@ -79,6 +79,7 @@ public class ExampleLibraryTest {
 			BaseIO io = path.endsWith(".net") ? new NetIO() : path.endsWith(".dne") ? new DneIO() : new XMLBIFIO();
 			Graph graph = io.load(file);
 			assertTrue(path + " opened empty", graph.getNodeCount() > 0);
+			assertEquals(path + ": the start page says how many nodes it has", graph.getNodeCount(), entry.getInt("nodes"));
 		}
 	}
 

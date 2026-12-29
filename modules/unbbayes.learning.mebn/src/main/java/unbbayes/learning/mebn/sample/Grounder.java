@@ -521,6 +521,11 @@ public final class Grounder {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters) {
 			@Override
+			public boolean isAnsweringNumbers() {
+				return false; // a sample would have the steps of a number, not its value
+			}
+
+			@Override
 			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
 				// no junction tree: a whole-world network is large, and forward sampling needs only the tables
 			}
