@@ -501,7 +501,7 @@ Sections, top to bottom:
 4. **Your data:** `Download my data` (JSON plus each network as `.net`).
 5. **Delete account,** at the bottom, as a danger button that opens a dialog. Its words are below.
 
-`Download my data`, and handing shared networks to somebody who can edit them before the account goes, come later (#3825).
+How shared networks are handed over to somebody who can edit them before the account goes is below (#3825).
 
 **The words of Delete account** (#3824, [approved on #1341](https://github.com/UnBBayes/unbbayes/issues/1341#issuecomment-8046371448)).
 From top to bottom:
