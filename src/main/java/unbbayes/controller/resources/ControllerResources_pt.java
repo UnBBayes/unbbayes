@@ -102,6 +102,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"loading","Carregando "},
 		{"cancel","Cancelar"},
 		{"fitting","Ajustando a rede aos seus n\u00fameros\u2026 {0} s"},
+		{"calculatingProbabilities","Calculando as probabilidades\u2026 {0} s"},
 		{"evidenceTakenBackTitle","Evidência incerta retirada"},
 		{"newProbabilitiesTakenBack","As novas probabilidades de {0} foram retiradas, porque o algoritmo escolhido agora entende esses números como verossimilhanças. As outras evidências continuam. Para usar evidência incerta de novo, insira verossimilhanças."},
 		{"likelihoodsTakenBack","As verossimilhanças de {0} foram retiradas, porque o algoritmo escolhido agora entende esses números como novas probabilidades. As outras evidências continuam. Para usar evidência incerta de novo, insira novas probabilidades."},

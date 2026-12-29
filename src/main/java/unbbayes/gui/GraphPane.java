@@ -2703,7 +2703,8 @@ public class GraphPane extends UCanvas {
 			return false;
 		}
 		if (refusal == ArcTurnEdit.Refusal.ARC_EXISTS) {
-			message = parent.getChildren().contains(child) ? "drawArcExists" : "drawArcOtherWay";
+			message = parent.getChildren().contains(child) ? "drawArcExists"
+					: WindowStyle.current() == WindowStyle.NEW ? "drawArcOtherWayNew" : "drawArcOtherWay";
 		}
 		tellArcRefused("drawArcRefusedTitle", message, drawn);
 		return true;
@@ -2755,7 +2756,7 @@ public class GraphPane extends UCanvas {
 		ArcTurnEdit edit = null;
 		if (message == null) {
 			try {
-				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString("invertArcEdit"), afterUndoOrRedo);
+				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString(WindowStyle.current() == WindowStyle.NEW ? "invertArcStep" : "invertArcEdit"), afterUndoOrRedo);
 			} catch (IllegalArgumentException e) {
 				Debug.println(GraphPane.class, "A node refused its new parent", e); // a rule of a plug-in's node
 				message = messageKey(ArcTurnEdit.Refusal.PARENT_NOT_ALLOWED);

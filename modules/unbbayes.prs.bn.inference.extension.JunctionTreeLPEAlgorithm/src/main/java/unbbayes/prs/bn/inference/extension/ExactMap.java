@@ -1,13 +1,17 @@
 package unbbayes.prs.bn.inference.extension;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.bn.Clique;
@@ -57,6 +61,29 @@ class ExactMap {
 		}
 	}
 
+	/** What a node's elimination used and built, for the way back. */
+	private static class Bucket {
+		/** The factors that had the node. */
+		final List<Factor> factors;
+		/** Their product; the node is the first. */
+		final Factor product;
+		/** The product without the node. */
+		final Factor message;
+		final boolean isMaximum;
+		/** What the nodes that were taken out later know, set on the way back; null for the last of a part. */
+		Factor back;
+
+		Bucket(List<Factor> factors, Factor product, Factor message, boolean isMaximum) {
+			this.factors = factors;
+			this.product = product;
+			this.message = message;
+			this.isMaximum = isMaximum;
+		}
+	}
+
+	/** True when the user wants to stop. */
+	private final BooleanSupplier canceled;
+
 	private final List<Factor> factors = new ArrayList<>();
 
 	/** Every node of the factors, in the order of the tables. */
@@ -80,6 +107,16 @@ class ExactMap {
 	 */
 	ExactMap(Collection<Clique> cliques, Collection<Separator> separators, Collection<INode> ignored, boolean isPrior,
 			Map<INode, double[]> findings) {
+		this(cliques, separators, ignored, isPrior, findings, () -> false);
+	}
+
+	/**
+	 * As the constructor above, for a calculation that the user can stop.
+	 * @param canceled : true when the user wants to stop; then the calculations throw {@link CancellationException}
+	 */
+	ExactMap(Collection<Clique> cliques, Collection<Separator> separators, Collection<INode> ignored, boolean isPrior,
+			Map<INode, double[]> findings, BooleanSupplier canceled) {
+		this.canceled = canceled;
 		this.ignored = ignored;
 		for (Clique clique : cliques) {
 			add(clique.getProbabilityFunction(), isPrior, false);
@@ -165,35 +202,139 @@ class ExactMap {
 	}
 
 	/**
-	 * @return for each state of the node, how probable it is, to a factor that is the same for all of its states: for a
-	 *         selected node the most probable combination of the selected nodes that has the state, for another node the
-	 *         state's own probability
+	 * How probable each state of each node is, to a factor that is the same for all states of the node: for a selected node
+	 * the most probable combination of the selected nodes that has the state, for another node the state's own probability.
+	 * <p>
+	 * All nodes are calculated together (#4649), with one pass there and one back for the sums, and one of each for the
+	 * maxima. One elimination for each node took a minute in a network of 400 nodes.
 	 */
-	double[] of(INode node) {
-		if (fixed.containsKey(node)) {
+	Map<INode, double[]> of(Collection<INode> nodes) {
+		Map<INode, double[]> sums = new HashMap<>(), maxima = new HashMap<>();
+		boolean isSumPossible = marginals(new LinkedHashSet<>(), sums);
+		boolean isMaximumPossible = selected.isEmpty() || marginals(selected, maxima);
+		Map<INode, double[]> ret = new HashMap<>();
+		for (INode node : nodes) {
 			double[] values = new double[node.getStatesSize()];
-			values[fixed.get(node)] = 1;
-			return values;
+			if (fixed.containsKey(node)) {
+				values[fixed.get(node)] = 1;
+			} else if (selected.contains(node)) {
+				if (isMaximumPossible) {
+					values = maxima.get(node);
+				}
+			} else if (isSumPossible) {
+				if (sums.containsKey(node)) {
+					values = sums.get(node);
+				} else {
+					Arrays.fill(values, 1); // in no table
+				}
+			}
+			ret.put(node, values);
 		}
+		return ret;
+	}
+
+	/**
+	 * Takes all nodes out (the way there), and then goes back from the last to the first, so that each node's table gets what
+	 * the tables after it know.
+	 * @param maximized : empty for ordinary probabilities; else the nodes to calculate, by maxima, after the others are
+	 *        summed out
+	 * @param marginals : gets the values of the states of the maximized nodes, or of all nodes if that is empty
+	 * @return false if the findings leave no combination possible
+	 */
+	private boolean marginals(Set<INode> maximized, Map<INode, double[]> marginals) {
+		boolean isMaximum = !maximized.isEmpty();
 		List<Factor> left = new ArrayList<>(factors);
-		Set<INode> rest = new LinkedHashSet<>(all);
-		rest.remove(node);
-		boolean isSelected = selected.contains(node);
-		eliminate(left, rest, isSelected ? selected : new LinkedHashSet<>(), null);
-		return multiply(left, new INode[] { node }).values;
+		List<Bucket> buckets = new ArrayList<>();
+		eliminate(left, new LinkedHashSet<>(all), maximized, buckets, new double[1]);
+		for (Factor constant : left) {
+			if (constant.values[0] == 0) {
+				return false;
+			}
+		}
+		Map<Factor, Bucket> source = new IdentityHashMap<>();
+		for (Bucket bucket : buckets) {
+			source.put(bucket.message, bucket);
+		}
+		for (int i = buckets.size() - 1; i >= 0; i--) {
+			Bucket bucket = buckets.get(i);
+			if (bucket.isMaximum != isMaximum) {
+				continue; // a node that is summed out before the maxima: not asked for
+			}
+			Factor belief = bucket.product;
+			if (bucket.back != null) {
+				belief = multiply(Arrays.asList(belief, bucket.back), belief.nodes);
+			}
+			INode node = belief.nodes[0];
+			marginals.put(node, project(belief, new INode[] { node }, isMaximum).values);
+			for (Factor incoming : bucket.factors) {
+				Bucket before = source.get(incoming);
+				if (before == null || before.isMaximum != isMaximum) {
+					continue;
+				}
+				double[] back = project(belief, incoming.nodes, isMaximum).values;
+				double largest = 0;
+				for (int c = 0; c < back.length; c++) {
+					back[c] = incoming.values[c] == 0 ? 0 : back[c] / incoming.values[c]; // it has the message already
+					largest = Math.max(largest, back[c]);
+				}
+				for (int c = 0; largest > 0 && c < back.length; c++) {
+					back[c] /= largest;
+				}
+				before.back = new Factor(incoming.nodes, back);
+			}
+		}
+		return true;
+	}
+
+	/** @return the sum, or the maximum, of the factor over the nodes that aren't in the list; its nodes include the list */
+	private Factor project(Factor factor, INode[] onto, boolean isMaximum) {
+		int cells = 1;
+		int[] step = new int[factor.nodes.length];
+		for (INode node : onto) {
+			for (int n = 0; n < factor.nodes.length; n++) {
+				if (factor.nodes[n] == node) {
+					step[n] = cells;
+				}
+			}
+			cells *= node.getStatesSize();
+		}
+		double[] values = new double[cells];
+		int[] states = new int[factor.nodes.length];
+		for (int i = 0, cell = 0; i < factor.values.length; i++) {
+			stopIfCanceled(i);
+			values[cell] = isMaximum ? Math.max(values[cell], factor.values[i]) : values[cell] + factor.values[i];
+			for (int n = 0; n < states.length; n++) { // the next cell of the factor: the first node changes fastest
+				cell += step[n];
+				if (++states[n] < factor.nodes[n].getStatesSize()) {
+					break;
+				}
+				cell -= step[n] * states[n];
+				states[n] = 0;
+			}
+		}
+		return new Factor(onto, values);
+	}
+
+	/** Every so many cells, and before each node, the user's <i>Cancel</i> is looked at. */
+	private void stopIfCanceled(int cell) {
+		if ((cell & 0xfff) == 0 && canceled.getAsBoolean()) {
+			throw new CancellationException();
+		}
 	}
 
 	/** @return the state of each selected node, in one most probable combination */
 	Map<INode, Integer> explanation() {
 		List<Factor> left = new ArrayList<>(factors);
-		Map<INode, Factor> before = new LinkedHashMap<>();
-		eliminate(left, new LinkedHashSet<>(all), selected, before);
+		List<Bucket> buckets = new ArrayList<>();
+		eliminate(left, new LinkedHashSet<>(all), selected, buckets, new double[1]);
 		// backwards: each node's table only has nodes that were taken out after it
-		List<INode> order = new ArrayList<>(before.keySet());
 		Map<INode, Integer> states = new HashMap<>();
-		for (int i = order.size() - 1; i >= 0; i--) {
-			INode node = order.get(i);
-			Factor factor = before.get(node);
+		for (int i = buckets.size() - 1; i >= 0; i--) {
+			if (!buckets.get(i).isMaximum) {
+				continue;
+			}
+			Factor factor = buckets.get(i).product;
+			INode node = factor.nodes[0];
 			int best = 0;
 			double value = -1;
 			for (int s = 0; s < node.getStatesSize(); s++) {
@@ -217,21 +358,18 @@ class ExactMap {
 	double probability() {
 		List<Factor> left = new ArrayList<>(factors);
 		double[] logScale = { 0 };
-		eliminate(left, new LinkedHashSet<>(all), new LinkedHashSet<>(), null, logScale);
+		eliminate(left, new LinkedHashSet<>(all), new LinkedHashSet<>(), new ArrayList<>(), logScale);
 		return multiply(left, new INode[0]).values[0] * Math.exp(logScale[0]);
 	}
 
-	private static void eliminate(List<Factor> factors, Set<INode> nodes, Set<INode> maximized, Map<INode, Factor> before) {
-		eliminate(factors, nodes, maximized, before, new double[1]);
-	}
-
 	/** Takes the nodes out of the factors: first by sums those that are not maximized, then the others by maxima. */
-	private static void eliminate(List<Factor> factors, Set<INode> nodes, Set<INode> maximized, Map<INode, Factor> before,
+	private void eliminate(List<Factor> factors, Set<INode> nodes, Set<INode> maximized, List<Bucket> buckets,
 			double[] logScale) {
 		for (boolean isMaximum : new boolean[] { false, true }) {
 			Set<INode> now = new LinkedHashSet<>(nodes);
 			now.removeIf(node -> maximized.contains(node) != isMaximum);
 			while (!now.isEmpty()) {
+				stopIfCanceled(0);
 				INode next = smallest(factors, now);
 				now.remove(next);
 				List<Factor> withIt = new ArrayList<>();
@@ -247,9 +385,6 @@ class ExactMap {
 				ordered.add(next); // fastest, so its cells are next to each other
 				ordered.addAll(scope);
 				Factor product = multiply(withIt, ordered.toArray(new INode[0]));
-				if (isMaximum && before != null) {
-					before.put(next, product);
-				}
 				double[] values = new double[product.values.length / next.getStatesSize()];
 				double largest = 0;
 				for (int i = 0; i < values.length; i++) {
@@ -265,7 +400,9 @@ class ExactMap {
 					}
 					logScale[0] += Math.log(largest);
 				}
-				factors.add(new Factor(scope.toArray(new INode[0]), values));
+				Factor message = new Factor(scope.toArray(new INode[0]), values);
+				factors.add(message);
+				buckets.add(new Bucket(withIt, product, message, isMaximum));
 			}
 		}
 	}
@@ -304,7 +441,7 @@ class ExactMap {
 	}
 
 	/** @return the product of the factors over these nodes, which have all nodes of the factors */
-	private static Factor multiply(List<Factor> factors, INode[] nodes) {
+	private Factor multiply(List<Factor> factors, INode[] nodes) {
 		long cells = 1;
 		for (INode node : nodes) {
 			cells *= node.getStatesSize();
@@ -315,6 +452,7 @@ class ExactMap {
 		double[] values = new double[(int) cells];
 		Map<INode, Integer> states = new HashMap<>();
 		for (int i = 0; i < values.length; i++) {
+			stopIfCanceled(i);
 			int rest = i;
 			for (INode node : nodes) {
 				states.put(node, rest % node.getStatesSize());

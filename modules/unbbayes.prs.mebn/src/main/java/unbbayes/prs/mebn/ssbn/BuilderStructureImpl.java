@@ -253,13 +253,26 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		node.setMFragInstance(mFragInstance); 
 		
 		//Evaluate the mFragInstances and create its nodes.
+		isSetRefused = false;
 		if (evaluateNodeWithSearch(node)) { // #4183
 			node.setFinished(true);
 			return;
 		}
 		List<LinkCases.Case> cases = linkCases(node, new LinkedHashMap<LinkCases.Link, Entity>(), getArguments(node)); // #4173
 		if (cases.size() == 1 && cases.get(0).links.isEmpty()) {
-			evaluateMFragInstance(mFragInstance, node);
+			try {
+				evaluateMFragInstance(mFragInstance, node);
+			} catch (UnknownContextNodeException e) {
+				if (!isSetRefused) {
+					throw e;
+				}
+				// the search would have answered without the finding (#4192)
+				UnknownContextNodeException more = new UnknownContextNodeException(e.getMessage() + ". Or change the script of "
+						+ node.getResidentNode().getName() + ": a set in it asks about several variables. Without the finding, MEBN can only answer such a set"
+						+ " if one parent has all its variables, or if it starts with the variable that MEBN searches for");
+				more.initCause(e);
+				throw more;
+			}
 			// a variable that a search found can be the argument of an unknown link
 			cases = splitFurther(node, cases.get(0), mFragInstance);
 		}
@@ -450,6 +463,8 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	/** for tests of what happens without the search */
 	static boolean searchByDefault = true;
 	private boolean searching = searchByDefault;
+	/** whether the script of the node that is evaluated now has a set that the helper nodes can't answer (#4192) */
+	private boolean isSetRefused;
 	private boolean searched;
 
 	/** @return whether the last network has parents that a search through unknown links found (#4183) */
@@ -552,6 +567,11 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		if (!searching) {
 			return false;
 		}
+		SearchedSets sets = SearchedSets.of(resident, getArguments(node), wanted, before == null ? null : before.getOrdinaryVariableList(), found);
+		if (sets == null) {
+			isSetRefused = true;
+			return false; // the script asks for something that the helper nodes can't say (#4192)
+		}
 		searched = true;
 		setFinding(node);
 		MFragInstance instance = newMFragInstance(node);
@@ -559,35 +579,36 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		node.setMFragInstance(instance);
 		NodeSearch search = new NodeSearch();
 		SimpleSSBNNode step = before == null ? null : createRecursiveParents(node, node.getOvArray(), node.getEntityArray(), before, true);
+		if (!sets.families.isEmpty()) {
+			addTogether(node, search, sets, wanted);
+			if (step != null) {
+				search.addOwn(step, before.getOrdinaryVariableList());
+				step = null;
+			}
+		}
+		Map<ResidentNode, List<List<OrdinaryVariable>>> counted = new LinkedHashMap<ResidentNode, List<List<OrdinaryVariable>>>();
+		wanted.forEach((parent, names) -> names.stream().filter(variables -> sets.isCounted(parent, variables))
+				.forEach(variables -> counted.computeIfAbsent(parent, key -> new ArrayList<List<OrdinaryVariable>>()).add(variables)));
 		// a parent that one flight leads to for sure doesn't depend on the links of the others
 		java.util.Set<String> sure = new java.util.HashSet<String>();
 		for (SearchedLinks.Found each : found) {
-			wanted.forEach((parent, names) -> names.stream().filter(each::isSure).forEach(variables -> sure.add(nameOf(parent, variables, each.ways.get(0)))));
+			counted.forEach((parent, names) -> names.stream().filter(each::isSure).forEach(variables -> sure.add(nameOf(parent, variables, each.ways.get(0)))));
 		}
 		boolean isStepSure = found.stream().anyMatch(each -> each.ways.size() == each.combinations);
 		for (SearchedLinks.Found each : found) {
-			boolean allSure = wanted.values().stream().allMatch(names -> names.stream().allMatch(each::isSure)) && (step == null || isStepSure);
+			boolean allSure = counted.values().stream().allMatch(names -> names.stream().allMatch(each::isSure)) && (step == null || isStepSure);
 			for (SearchedLinks.Way way : allSure ? each.ways.subList(0, 1) : each.ways) {
 				Map<SimpleSSBNNode, String> links = new LinkedHashMap<SimpleSSBNNode, String>();
-				if (step != null && !isStepSure || wanted.entrySet().stream().anyMatch(parent -> parent.getValue().stream()
+				if (step != null && !isStepSure || counted.entrySet().stream().anyMatch(parent -> parent.getValue().stream()
 						.anyMatch(variables -> !sure.contains(nameOf(parent.getKey(), variables, way))))) {
-					for (Map.Entry<LinkCases.Link, Entity> link : way.links.entrySet()) {
-						search.unknown.add(link.getKey());
-						links.put(parent(node, link.getKey().node, link.getKey().arguments, link.getKey()), link.getValue().getName());
-					}
+					links = links(node, search, way);
 				}
-				for (Map.Entry<ResidentNode, List<List<OrdinaryVariable>>> parent : wanted.entrySet()) {
-					boolean inside = parent.getKey().getMFrag() == resident.getMFrag();
+				for (Map.Entry<ResidentNode, List<List<OrdinaryVariable>>> parent : counted.entrySet()) {
 					for (List<OrdinaryVariable> variables : parent.getValue()) {
-						List<String> arguments = new ArrayList<String>();
-						variables.forEach(variable -> arguments.add(way.values.get(variable)));
-						LinkCases.Link reason = way.links.isEmpty() ? null : way.links.keySet().iterator().next();
-						SimpleSSBNNode made = parent(node, parent.getKey(), arguments, reason);
+						SimpleSSBNNode made = parent(node, parent.getKey(), variables, way);
 						if (made != null) {
-							if (!inside) {
-								made.setOVArrayForMFrag(resident.getMFrag(), variables.toArray(new OrdinaryVariable[0]));
-							}
-							search.add(made, inside ? null : variables, sure.contains(nameOf(parent.getKey(), variables, way)) ? new LinkedHashMap<SimpleSSBNNode, String>() : links);
+							search.add(made, namesOf(node, parent.getKey(), variables),
+									sure.contains(nameOf(parent.getKey(), variables, way)) ? new LinkedHashMap<SimpleSSBNNode, String>() : links);
 						}
 					}
 				}
@@ -596,8 +617,95 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				}
 			}
 		}
+		for (java.util.Set<OrdinaryVariable> set : sets.known) {
+			Map<ResidentNode, List<List<OrdinaryVariable>>> parents = sets.parentsOf(set);
+			for (SearchedLinks.Found each : found) {
+				for (SearchedLinks.Way way : each.ways) {
+					search.addKnown(set, Combinations.entities(way.values, set), parents(node, parents, way));
+				}
+			}
+		}
 		node.setSearch(search);
 		return true;
+	}
+
+	/** Makes a helper for each flight, with the values of the flight and of its crew, for the sets that ask about both (#4192). */
+	private void addTogether(SimpleSSBNNode node, NodeSearch search, SearchedSets sets, Map<ResidentNode, List<List<OrdinaryVariable>>> wanted)
+			throws SSBNNodeGeneralException {
+		List<OrdinaryVariable> own = java.util.Arrays.asList(node.getOvArray());
+		for (Map.Entry<ResidentNode, List<List<OrdinaryVariable>>> parent : wanted.entrySet()) {
+			for (List<OrdinaryVariable> variables : parent.getValue()) {
+				if (own.containsAll(variables)) {
+					SimpleSSBNNode made = parent(node, parent.getKey(), variables, sets.families.get(0).members.values().iterator().next().found.get(0).ways.get(0));
+					if (made != null) {
+						search.addOwn(made, namesOf(node, parent.getKey(), variables));
+					}
+				}
+			}
+		}
+		for (SearchedSets.Family family : sets.families) {
+			Map<ResidentNode, List<List<OrdinaryVariable>>> parents = sets.parentsOf(family.variables);
+			for (Map.Entry<String, SearchedSets.Member> each : family.members.entrySet()) {
+				ssbn.stopIfCancelled();
+				SearchedSets.Member member = each.getValue();
+				NodeSearch.Together together = new NodeSearch.Together(member.found.get(0).ways.get(0).values.get(family.searched), member.isAlways);
+				for (Map.Entry<Map<String, String>, List<SearchedLinks.Way>> row : member.rows.entrySet()) {
+					Map<NodeSearch.Named, SimpleSSBNNode> made = parents(node, parents, row.getValue().get(0));
+					java.util.Set<Map<SimpleSSBNNode, String>> ways = new java.util.LinkedHashSet<Map<SimpleSSBNNode, String>>();
+					if (member.isSure()) { // the parents themselves have the values
+						ways.add(new LinkedHashMap<SimpleSSBNNode, String>());
+						made.forEach((names, parent) -> search.add(parent, names.names, new LinkedHashMap<SimpleSSBNNode, String>()));
+					} else {
+						for (SearchedLinks.Way way : row.getValue()) {
+							ways.add(links(node, search, way));
+						}
+					}
+					together.add(row.getKey(), made, ways);
+				}
+				search.add(family.variables, together);
+			}
+		}
+	}
+
+	/** @return the parents that a way leads to, by what the MFrag calls them */
+	private Map<NodeSearch.Named, SimpleSSBNNode> parents(SimpleSSBNNode node, Map<ResidentNode, List<List<OrdinaryVariable>>> parents, SearchedLinks.Way way)
+			throws SSBNNodeGeneralException {
+		Map<NodeSearch.Named, SimpleSSBNNode> out = new LinkedHashMap<NodeSearch.Named, SimpleSSBNNode>();
+		for (Map.Entry<ResidentNode, List<List<OrdinaryVariable>>> parent : parents.entrySet()) {
+			for (List<OrdinaryVariable> variables : parent.getValue()) {
+				SimpleSSBNNode made = parent(node, parent.getKey(), variables, way);
+				if (made != null) {
+					out.put(new NodeSearch.Named(parent.getKey(), variables, namesOf(node, parent.getKey(), variables)), made);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** @return the unknown links of a way as parents, each with its state */
+	private Map<SimpleSSBNNode, String> links(SimpleSSBNNode node, NodeSearch search, SearchedLinks.Way way) throws SSBNNodeGeneralException {
+		Map<SimpleSSBNNode, String> links = new LinkedHashMap<SimpleSSBNNode, String>();
+		for (Map.Entry<LinkCases.Link, Entity> link : way.links.entrySet()) {
+			search.unknown.add(link.getKey());
+			links.put(parent(node, link.getKey().node, link.getKey().arguments, link.getKey()), link.getValue().getName());
+		}
+		return links;
+	}
+
+	/** @return what the node's MFrag calls the arguments of a parent; none for a node of the same MFrag */
+	private static List<OrdinaryVariable> namesOf(SimpleSSBNNode node, ResidentNode parent, List<OrdinaryVariable> variables) {
+		return parent.getMFrag() == node.getResidentNode().getMFrag() ? new ArrayList<OrdinaryVariable>() : variables;
+	}
+
+	/** @return the parent that a way leads to, or null if it would be the node itself and no unknown link leads there */
+	private SimpleSSBNNode parent(SimpleSSBNNode node, ResidentNode resident, List<OrdinaryVariable> variables, SearchedLinks.Way way) throws SSBNNodeGeneralException {
+		List<String> arguments = new ArrayList<String>();
+		variables.forEach(variable -> arguments.add(way.values.get(variable)));
+		SimpleSSBNNode made = parent(node, resident, arguments, way.links.isEmpty() ? null : way.links.keySet().iterator().next());
+		if (made != null && resident.getMFrag() != node.getResidentNode().getMFrag()) {
+			made.setOVArrayForMFrag(node.getResidentNode().getMFrag(), variables.toArray(new OrdinaryVariable[0]));
+		}
+		return made;
 	}
 
 	/** @return a parent and what the MFrag calls its arguments */

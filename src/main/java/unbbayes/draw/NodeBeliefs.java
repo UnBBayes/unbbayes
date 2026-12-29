@@ -1,6 +1,7 @@
 package unbbayes.draw;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.IntToDoubleFunction;
@@ -23,6 +24,44 @@ public interface NodeBeliefs {
 
 	/** @return the states to show, in the order to show them */
 	List<Integer> getStates(Node node);
+
+	/** @return the rows of a decision that show expected values or best choices in the place of the states; null for any other node */
+	default List<ChoiceRows.Row> getChoices(Node node) {
+		return null;
+	}
+
+	/** @return whether the node has a number for each state; false while a decision that changes them is open */
+	default boolean hasNumbers(Node node) {
+		return true;
+	}
+
+	/** @return fewer words than {@link #getTitleNote}, for a card that would get too wide with them */
+	default String getShortTitleNote(Node node) {
+		return getTitleNote(node);
+	}
+
+	/**
+	 * @return the sentences among the title notes that the node's card can get, which make way for their short form when they are too long for a
+	 *         card
+	 */
+	default List<String> getPossibleTitleSentences(Node node) {
+		return Collections.emptyList();
+	}
+
+	/** @return every other title note that the node's card can get, each shown whole, so that it has room for them from the start */
+	default List<String> getPossibleTitleNotes(Node node) {
+		return Collections.emptyList();
+	}
+
+	/** @return rows as long and as many as a decision's card can ever have; null for another node */
+	default List<ChoiceRows.Row> getPossibleChoices(Node node) {
+		return null;
+	}
+
+	/** @return a few words beside the name about what the numbers are, such as <i>expected value</i>; null for none */
+	default String getTitleNote(Node node) {
+		return null;
+	}
 
 	/** @return the probability of a state, from 0 to 1 */
 	double getBelief(Node node, int state);

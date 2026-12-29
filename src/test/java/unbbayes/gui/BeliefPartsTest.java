@@ -658,6 +658,34 @@ public class BeliefPartsTest {
 		assertTrue(count(paint(canvas), card, palette.warning()) > 0);
 	}
 
+	/** On a sharper screen the words are drawn a little wider than they are measured: the last letter of a link was cut. */
+	@Test
+	public void aLinkShowsItsLastLetterOnASharperScreen() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			for (String words : new String[] {"Edit in Model", "Editar no Modelo", "See all 72"}) {
+				javax.swing.JButton link = NodeValueList.link(words);
+				int width = link.getPreferredSize().width;
+				assertEquals(words, ink(link, width + 40), ink(link, width));
+			}
+		});
+	}
+
+	/** @return how many pixels the button paints at two pixels to the point, at this width */
+	private static int ink(javax.swing.JButton button, int width) {
+		button.setSize(width, button.getPreferredSize().height);
+		java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(width * 2, button.getHeight() * 2,
+				java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		java.awt.Graphics2D g = image.createGraphics();
+		g.scale(2, 2);
+		button.print(g);
+		g.dispose();
+		int painted = 0;
+		for (int pixel : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) {
+			painted += pixel >>> 24 > 128 ? 1 : 0;
+		}
+		return painted;
+	}
+
 	/** The card is a class of its own: the shape of today's window keeps its colours, and painting a card changes nothing of its node. */
 	@Test
 	public void theCardOfTodaysWindowLooksAsBefore() {
