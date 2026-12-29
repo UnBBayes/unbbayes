@@ -198,15 +198,16 @@ public class StartPageTest {
 	public void theLineAtTheBottomSaysWhatWasChanged() throws Throwable {
 		show(examples(2));
 		EdtTestSupport.runOnEdt(() -> {
-			assertNull("nothing to say", named(page, "startNews"));
-			page.setNews("6 plug-ins were changed.", "Show", () -> done.add("show"));
 			StatusLine line = (StatusLine) named(page, "startNews");
+			assertEquals("nothing to say", WORDS.getString("statusReadyLabel"), line.getText());
+			page.setNews("6 plug-ins were changed.", "Show", () -> done.add("show"));
 			assertEquals("6 plug-ins were changed.", line.getText());
 			((javax.swing.JButton) named(line, "statusAction")).doClick(0);
-			assertNull(named(page, "startNews"));
+			assertEquals(WORDS.getString("statusReadyLabel"), line.getText());
 			page.setNews("1 plug-in was changed.", "Show", () -> done.add("show"));
 			page.setNews(null, "Show", () -> done.add("show"));
-			assertNull(named(page, "startNews"));
+			assertEquals(WORDS.getString("statusReadyLabel"), line.getText());
+			assertFalse(named(line, "statusAction").isVisible());
 		});
 		assertEquals(java.util.Collections.singletonList("show"), done);
 	}

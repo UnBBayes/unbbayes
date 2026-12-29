@@ -142,27 +142,28 @@ class StartPage extends JPanel {
 		add(scroll);
 		news = new StatusLine(words);
 		news.setName("startNews"); // the same in every language, for tests and picture scenarios
+		setNews(null, null, null);
+		add(news, java.awt.BorderLayout.SOUTH);
 		refresh();
 	}
 
 	/**
-	 * Says something in a line at the bottom of the page, with a link for what there is to do about it (#4558). The line goes away when the link is
-	 * used.
+	 * Says something in the line at the bottom of the page, with a link for what there is to do about it (#4558). The line says <i>Ready</i> again
+	 * when the link is used.
 	 *
-	 * @param message the text; null or empty takes the line away
+	 * @param message the text; null or empty for <i>Ready</i>
 	 * @param label   what the link says
 	 * @param run     what it does, on the interface thread
 	 */
 	void setNews(String message, String label, Runnable run) {
 		boolean has = message != null && !message.isEmpty();
-		news.setText(has ? message : null, label, !has ? null : () -> {
-			setNews(null, null, null);
-			run.run();
-		});
 		if (has) {
-			add(news, java.awt.BorderLayout.SOUTH);
+			news.setText(message, label, () -> {
+				setNews(null, null, null);
+				run.run();
+			});
 		} else {
-			remove(news);
+			news.setText(words.getString("statusReadyLabel"));
 		}
 		revalidate();
 		repaint();
@@ -558,8 +559,8 @@ class StartPage extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		private static final int SIDE = 14, ABOVE = 11, LINE_GAP = 2, SHAPE_GAP = 12;
-		/** Around the small picture, and how high it is at any size of text. */
-		private static final int PICTURE_SIDE = 11, PICTURE_HEIGHT = 185, PICTURE_GAP = 9;
+		/** How high the small picture is at 100%, and the room below it. */
+		private static final int PICTURE_HEIGHT = 185, PICTURE_GAP = 9;
 
 		private transient ExamplePicture picture;
 		/** Whether the card keeps room for a picture above its name: its row has one. */
@@ -605,7 +606,7 @@ class StartPage extends JPanel {
 		}
 
 		private int textTop() {
-			return scaled(ABOVE) + (pictureRoom ? PICTURE_HEIGHT + scaled(PICTURE_GAP) : 0);
+			return scaled(ABOVE) + (pictureRoom ? scaled(PICTURE_HEIGHT) + scaled(PICTURE_GAP) : 0);
 		}
 
 		int heightFor(int width) {
@@ -648,9 +649,9 @@ class StartPage extends JPanel {
 		}
 
 		private void paintPicture(Graphics2D g, CanvasPalette palette) {
-			int side = scaled(PICTURE_SIDE);
+			int side = scaled(SIDE); // the name starts where the picture does
 			java.awt.geom.Rectangle2D area = new java.awt.geom.Rectangle2D.Double(side, scaled(ABOVE), getWidth() - 2 * side,
-					PICTURE_HEIGHT);
+					scaled(PICTURE_HEIGHT));
 			Graphics2D to = (Graphics2D) g.create();
 			to.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
 			to.setColor(palette.canvas());

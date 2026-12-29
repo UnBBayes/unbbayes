@@ -16,6 +16,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import com.formdev.flatlaf.util.UIScale;
+
 import unbbayes.draw.CanvasPalette;
 
 /**
@@ -106,9 +108,16 @@ final class ExamplePicture {
 		return start + (high > low ? (value - low) / (high - low) : 0.5) * length;
 	}
 
-	/** Paints the picture in the area, in the colours of the theme of now. */
+	/**
+	 * Paints the picture in the area, in the colours of the theme of now. Nodes, margin and lines grow with the rest of the
+	 * interface ({@link UIScale}).
+	 */
 	void paint(Graphics2D g, Rectangle2D area, CanvasPalette palette) {
+		float scale = UIScale.scale(1f);
 		Graphics2D to = (Graphics2D) g.create();
+		to.translate(area.getX(), area.getY());
+		to.scale(scale, scale);
+		area = new Rectangle2D.Double(0, 0, area.getWidth() / scale, area.getHeight() / scale);
 		to.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		to.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 		List<Point2D> there = placesIn(area);
