@@ -15,6 +15,8 @@ import org.junit.Assume;
 import org.junit.Test;
 
 import unbbayes.controller.NetworkController;
+import unbbayes.controller.resources.ControllerResources;
+import unbbayes.util.ResourceController;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -28,6 +30,40 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * moved out of {@link JunctionTreeAlgorithm} (issue #40).
  */
 public class JunctionTreeAlgorithmGUIListenerTest {
+
+	private static String text(String key) {
+		return ResourceController.newInstance().getBundle(ControllerResources.class.getName()).getString(key);
+	}
+
+	/**
+	 * A junction tree that no option panel made has no window of its own: the controller that compiles it gives its window
+	 * to the listener (#54). Needs a display.
+	 */
+	@Test
+	public void testCompileGivesTheWindow() throws Exception {
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
+
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(
+				new File(getClass().getResource("/testCases/asia.net").toURI()));
+		NetworkWindow window = new NetworkWindow(net);
+		try {
+			NetworkController controller = window.getController();
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm();
+			JunctionTreeAlgorithmGUIListener.install(algorithm, () -> null); // one that knows no window yet
+			controller.setInferenceAlgorithm(algorithm);
+			window.getContentPane().remove(window.getNetWindowCompilation());
+
+			assertTrue("Compilation failed", controller.compileNetwork());
+			assertTrue("Compilation pane was not re-added to the window",
+					window.getContentPane().getComponentZOrder(window.getNetWindowCompilation()) >= 0);
+			assertEquals(1, countGUIListeners(algorithm));
+			((TreeVariable) algorithm.getNet().getNode("A")).addFinding(0);
+			algorithm.propagate();
+			assertTrue(window.getStatus().getText(), window.getStatus().getText().startsWith(text("statusEvidenceProbabilistic")));
+		} finally {
+			window.dispose();
+		}
+	}
 
 	/**
 	 * @return how many {@link JunctionTreeAlgorithmGUIListener} are registered in the algorithm.
@@ -51,26 +87,26 @@ public class JunctionTreeAlgorithmGUIListenerTest {
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm();
 		int listenersBefore = algorithm.getInferenceAlgorithmListeners().size();
 
-		assertTrue(JunctionTreeAlgorithmGUIListener.install(algorithm));
-		assertFalse("Second install must be a no-op", JunctionTreeAlgorithmGUIListener.install(algorithm));
+		assertTrue(JunctionTreeAlgorithmGUIListener.install(algorithm, () -> null));
+		assertFalse("Second install adds nothing", JunctionTreeAlgorithmGUIListener.install(algorithm, () -> null));
 		assertEquals(1, countGUIListeners(algorithm));
 		assertEquals(listenersBefore + 1, algorithm.getInferenceAlgorithmListeners().size());
 		// must be the first one, because the former inline code ran before any listener
-		assertSame(JunctionTreeAlgorithmGUIListener.getInstance(), algorithm.getInferenceAlgorithmListeners().get(0));
+		assertTrue(algorithm.getInferenceAlgorithmListeners().get(0) instanceof JunctionTreeAlgorithmGUIListener);
 
 		// unmodifiable list
 		JunctionTreeAlgorithm algorithm2 = new JunctionTreeAlgorithm();
 		algorithm2.setInferenceAlgorithmListeners(Collections.<IInferenceAlgorithmListener>emptyList());
-		assertTrue(JunctionTreeAlgorithmGUIListener.install(algorithm2));
+		assertTrue(JunctionTreeAlgorithmGUIListener.install(algorithm2, () -> null));
 		assertEquals(1, countGUIListeners(algorithm2));
 
 		// other algorithms and null are ignored
-		assertFalse(JunctionTreeAlgorithmGUIListener.install(new GaussianMixture()));
-		assertFalse(JunctionTreeAlgorithmGUIListener.install(null));
+		assertFalse(JunctionTreeAlgorithmGUIListener.install(new GaussianMixture(), () -> null));
+		assertFalse(JunctionTreeAlgorithmGUIListener.install(null, () -> null));
 	}
 
 	/**
-	 * With no mediator (no GUI), the listener must do nothing, so that the algorithm
+	 * With no window, the listener must do nothing, so that the algorithm
 	 * can run headless even if the listener was registered.
 	 */
 	@Test
@@ -78,7 +114,7 @@ public class JunctionTreeAlgorithmGUIListenerTest {
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(
 				new File(getClass().getResource("/testCases/asia.net").toURI()));
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
-		JunctionTreeAlgorithmGUIListener.install(algorithm);
+		JunctionTreeAlgorithmGUIListener.install(algorithm, () -> null);
 		algorithm.run();
 		((TreeVariable) net.getNode("A")).addFinding(0);
 		algorithm.propagate();
@@ -104,7 +140,6 @@ public class JunctionTreeAlgorithmGUIListenerTest {
 			JunctionTreeOptionPanel panel = new JunctionTreeOptionPanel();
 			panel.setMediator(controller);
 			JunctionTreeAlgorithm algorithm = (JunctionTreeAlgorithm) panel.getInferenceAlgorithm();
-			assertSame(controller, algorithm.getMediator());
 			assertEquals("setMediator must register the GUI listener", 1, countGUIListeners(algorithm));
 			controller.setInferenceAlgorithm(algorithm);
 
@@ -123,11 +158,11 @@ public class JunctionTreeAlgorithmGUIListenerTest {
 			String text = window.getStatus().getText();
 			assertNotNull(text);
 			assertTrue("Unexpected status after propagation: " + text, text.startsWith(
-					JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")));
+					text("statusEvidenceProbabilistic")));
 
 			// reset sets the status to "ready"
 			algorithm.reset();
-			assertEquals(JunctionTreeAlgorithm.getResource().getString("statusReady"), window.getStatus().getText());
+			assertEquals(text("statusReady"), window.getStatus().getText());
 
 			// the listener is registered only once, even after several compilations
 			assertTrue(controller.compileNetwork());

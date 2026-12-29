@@ -130,8 +130,7 @@ public class CompileOnEdtTest {
 				JunctionTreeOptionPanel panel = new JunctionTreeOptionPanel();
 				panel.setMediator(window.getController());
 				window.getController().setInferenceAlgorithm(panel.getInferenceAlgorithm());
-				assertNotNull("the algorithm has a mediator",
-						window.getController().getInferenceAlgorithm().getMediator());
+				assertNotNull("the panel has the window", panel.getMediator());
 			}
 		});
 		EdtTestSupport.settle();

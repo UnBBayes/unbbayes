@@ -22,6 +22,8 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
+import unbbayes.controller.resources.ControllerResources;
+import unbbayes.util.ResourceController;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -148,7 +150,8 @@ public class StatusNoticeWindowTest {
 			assertNotice(FIRST);
 			notice = null;
 			window.getController().initialize();
-			assertEquals(time, shown());
+			// without a notice, initialize says "ready", also for a junction tree that no option panel made (#54)
+			assertEquals(ResourceController.newInstance().getBundle(ControllerResources.class.getName()).getString("statusReady"), shown());
 		});
 	}
 

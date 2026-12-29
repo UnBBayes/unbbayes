@@ -597,7 +597,7 @@ public class SENController {
 	private void clearFindingsStatus() {
 		String status = screen.getStatus().getText();
 		if (bnText("statusWithoutFindings").equals(status) || impossibleOptionsStatus != null && impossibleOptionsStatus.equals(status)) {
-			screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusReady"));
+			screen.setStatus(resource.getString("statusReady"));
 		}
 	}
 
@@ -678,8 +678,8 @@ public class SENController {
 		}
 		if (!answer.getObserved().isEmpty()) {
 			String probability = answer.writeProbability(Locale.getDefault()); // the status line has the one of the other evidence alone
-			screen.setStatus(probability == null ? JunctionTreeAlgorithm.getResource().getString("statusReady")
-					: JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic") + probability);
+			screen.setStatus(probability == null ? resource.getString("statusReady")
+					: resource.getString("statusEvidenceProbabilistic") + probability);
 		}
 	}
 
@@ -1033,8 +1033,6 @@ public class SENController {
 				same = algorithm.getClass().getDeclaredConstructor().newInstance();
 				if (same instanceof JunctionTreeAlgorithm) {
 					((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
-				} else {
-					same.setMediator(screen.getController()); // a junction tree has it from its option panel, if it has one
 				}
 			}
 			return same.takesNewProbabilities() == algorithm.takesNewProbabilities() ? same : null; // throws if it lacks one that it wraps
@@ -1542,7 +1540,9 @@ public class SENController {
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
-		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
+		// only a window of a single network has a compiled view and a status line to update; that of a MEBN has neither
+		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm(),
+				() -> screen == null || !(screen.getController().getNetwork() instanceof SingleEntityNetwork) ? null : screen.getController());
 		long start = System.nanoTime();
 		this.getInferenceAlgorithm().run();
 		compilationMillis = (System.nanoTime() - start) / 1000000;

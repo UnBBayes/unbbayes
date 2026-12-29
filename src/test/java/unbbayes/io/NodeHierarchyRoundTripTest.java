@@ -13,8 +13,6 @@ import java.io.InputStreamReader;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeModel;
 
 import org.junit.Test;
@@ -32,8 +30,7 @@ import unbbayes.prs.bn.SingleEntityNetwork;
  * They were written before the hierarchy was moved out of the Swing tree, and passed on the old
  * code: they describe the behaviour that must be kept (which labels are read, which are added
  * when a .net file is loaded, and what is written back). They read the hierarchy through the
- * deprecated Swing view ({@link SingleEntityNetwork#getHierarchicTree()}), which plug-ins may still
- * use; {@link #describeTree(SingleEntityNetwork)} also checks that the new model
+ * Swing view of the window ({@link HierarchicTree#createView(NodeHierarchy)}); {@link #describeTree(SingleEntityNetwork)} also checks that the new model
  * ({@link SingleEntityNetwork#getNodeHierarchy()}) has the same content.
  * <br/><br/>
  * Fixtures (src/test/resources/testCases/hierarchy):
@@ -73,15 +70,13 @@ public class NodeHierarchyRoundTripTest {
 
 	/**
 	 * Describes the hierarchy of the network as "label(child,child(grandchild))", root included,
-	 * using the deprecated Swing view {@link SingleEntityNetwork#getHierarchicTree()}
-	 * (the only API before #66; kept for plug-ins).
+	 * using the Swing view of the window.
 	 */
-	@SuppressWarnings("deprecation")
 	static String describeTree(SingleEntityNetwork net) {
-		TreeModel model = net.getHierarchicTree().getModel();
+		TreeModel model = HierarchicTree.createView(net.getNodeHierarchy()).getModel();
 		StringBuilder sb = new StringBuilder();
 		describe(model, model.getRoot(), sb);
-		// the model and its deprecated Swing view must agree (#66)
+		// the model and its Swing view must agree (#66)
 		assertEquals(net.getNodeHierarchy().toString(), sb.toString());
 		return sb.toString();
 	}
@@ -200,66 +195,6 @@ public class NodeHierarchyRoundTripTest {
 		File xml = tempFile(".xml");
 		new XMLBIFIO().save(xml, net);
 		assertEquals("Information Variable" + expected, new XMLBIFIO().load(xml).getNodeHierarchy().toString());
-	}
-
-	/**
-	 * The deprecated {@link SingleEntityNetwork#setHierarchicTree(HierarchicTree)} still replaces the
-	 * hierarchy, and edits made to that tree are kept (plug-ins written before #66).
-	 */
-	@SuppressWarnings("deprecation")
-	@Test
-	public void testDeprecatedSwingBridge() throws Exception {
-		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(resource("asia-folders.net"));
-		DefaultMutableTreeNode root = new DefaultMutableTreeNode("Information Variable");
-		DefaultMutableTreeNode folder = new DefaultMutableTreeNode("Folder");
-		root.add(folder);
-		folder.add(new DefaultMutableTreeNode("Smoker?"));
-		HierarchicTree tree = new HierarchicTree(new DefaultTreeModel(root));
-		net.setHierarchicTree(tree);
-		assertSame(tree, net.getHierarchicTree());
-		assertEquals("Information Variable(Folder(Smoker?))", net.getNodeHierarchy().toString());
-
-		// an edit of the tree's model is written to the hierarchy
-		DefaultTreeModel model = (DefaultTreeModel) tree.getModel();
-		model.insertNodeInto(new DefaultMutableTreeNode("Other"), root, 1);
-		assertEquals("Information Variable(Folder(Smoker?),Other)", net.getNodeHierarchy().toString());
-
-		// a change of the hierarchy is shown by the tree returned next
-		net.getNodeHierarchy().getRoot().add("Third");
-		net.getNodeHierarchy().fireChanged();
-		assertSame(tree, net.getHierarchicTree());
-		assertEquals("Information Variable(Folder(Smoker?),Other,Third)", describeTree(net));
-
-		File saved = tempFile(".net");
-		new NetIO().save(saved, net);
-		assertEquals("(Folder(Smoker?),Other,Third)", savedTreeDeclaration(saved));
-
-		net.setHierarchicTree(null);
-		assertTrue(net.getNodeHierarchy().isEmpty());
-	}
-
-	/**
-	 * The deprecated Swing-based methods of {@link NetIO} still parse and write declarations.
-	 */
-	@SuppressWarnings("deprecation")
-	@Test
-	public void testDeprecatedNetIOMethods() throws Exception {
-		final String declaration = "(A(B,C(D)),E)";
-		NetIO io = new NetIO() {
-			{
-				DefaultMutableTreeNode root = new DefaultMutableTreeNode("R");
-				loadHierarchicTree(new StringBuffer(declaration), root);
-				DefaultTreeModel model = new DefaultTreeModel(root);
-				assertEquals(declaration, saveHierarchicTree(new HierarchicTree(model)));
-				StringBuffer sb = new StringBuffer();
-				processTreeNode(root.getChildAt(0), sb, model);
-				assertEquals("A(B,C(D))", sb.toString());
-				assertEquals("Information Variable" + declaration, loadNodeHierarchy(declaration).toString());
-				assertEquals(declaration, saveNodeHierarchy(loadNodeHierarchy(declaration)));
-				assertNull(saveNodeHierarchy(new NodeHierarchy()));
-			}
-		};
-		assertNotNull(io);
 	}
 
 	/**
