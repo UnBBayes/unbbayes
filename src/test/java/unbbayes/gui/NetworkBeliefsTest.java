@@ -777,6 +777,76 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** Opening a file never changes its network: the evidence that it has waits like any other. */
+	@Test
+	public void evidenceOfTheFileWaitsToo() throws Throwable {
+		File file = File.createTempFile("found", ".dne");
+		try {
+			java.nio.file.Files.write(file.toPath(), ("bnet found {\nnode A {\n kind = NATURE;\n discrete = TRUE;\n states = (yes, no);\n parents = ();\n"
+					+ " probs = (0.3, 0.7);\n evidence = yes;\n };\nnode B {\n kind = NATURE;\n discrete = TRUE;\n states = (yes, no);\n parents = (A);\n"
+					+ " probs = ((0.9, 0.1), (0.2, 0.8));\n };\n};\n").getBytes("US-ASCII"));
+			unbbayes.io.DneIO io = new unbbayes.io.DneIO();
+			open((ProbabilisticNetwork) io.load(file));
+			Changing algorithm = new Changing();
+			EdtTestSupport.runOnEdt(() -> {
+				algorithm.setNetwork(window.getSingleEntityNetwork());
+				window.getController().setInferenceAlgorithm(algorithm);
+				window.getController().getSENController().setFileEvidence(io.getEvidence());
+			});
+			seeBeliefs();
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(0, algorithm.updates);
+				assertEquals(2, beliefs().getNodes().size());
+				assertEquals(1, observed().size());
+				assertEquals(0.3, belief("A", 0), 1e-6);
+				assertTrue(beliefs().getUpdateLine().isVisible());
+			});
+			updateHere();
+			EdtTestSupport.runOnEdt(() -> {
+				assertNull(node("A"));
+				assertEquals(0.9, belief("B", 0), 1e-6);
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	/** <i>Undo</i> is off after it, and says why, until there is something to undo again. */
+	@Test
+	public void undoSaysThatTheUpdateStays() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		updateHere();
+		EdtTestSupport.runOnEdt(() -> {
+			window.setSelected(true);
+			WordTool undo = undoTool(frame.getContentPane());
+			((MainToolBar) SwingUtilities.getAncestorOfClass(MainToolBar.class, undo)).refresh();
+			assertFalse(undo.isEnabled());
+			assertEquals(word("undoNotUpdate"), undo.getToolTipText());
+		});
+		click("D", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			WordTool undo = undoTool(frame.getContentPane());
+			((MainToolBar) SwingUtilities.getAncestorOfClass(MainToolBar.class, undo)).refresh();
+			assertTrue(undo.isEnabled());
+			assertNotEquals(word("undoNotUpdate"), undo.getToolTipText());
+		});
+	}
+
+	private WordTool undoTool(Container in) {
+		for (Component each : in.getComponents()) {
+			WordTool found = each instanceof WordTool && word("undoItem").equals(((WordTool) each).getText())
+					&& SwingUtilities.getAncestorOfClass(MainToolBar.class, each) != null ? (WordTool) each
+					: each instanceof Container ? undoTool((Container) each) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	/** The menu can't switch <i>Update while I work</i> on, and has no key for an update that nobody can take back. */
 	@Test
 	public void theMenuLeavesTheUpdateToTheLine() throws Throwable {
