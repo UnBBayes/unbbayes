@@ -1002,11 +1002,17 @@ public class SENController {
 	/** @return a new object of the same class, which counts uncertain evidence the same way; null if it can't be made */
 	private IInferenceAlgorithm newAlgorithmLike(IInferenceAlgorithm algorithm) {
 		try {
-			IInferenceAlgorithm same = algorithm.getClass().getDeclaredConstructor().newInstance();
-			if (same instanceof JunctionTreeAlgorithm) {
-				((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
-			} else {
-				same.setMediator(screen.getController()); // a junction tree has it from its option panel, if it has one
+			IInferenceAlgorithm same = null;
+			if (!(algorithm instanceof JunctionTreeAlgorithm)) {
+				same = screen.getOfferedAlgorithm(algorithm.getClass()); // its option panel listens to it (#54)
+			}
+			if (same == null) {
+				same = algorithm.getClass().getDeclaredConstructor().newInstance();
+				if (same instanceof JunctionTreeAlgorithm) {
+					((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
+				} else {
+					same.setMediator(screen.getController()); // a junction tree has it from its option panel, if it has one
+				}
 			}
 			return same.takesNewProbabilities() == algorithm.takesNewProbabilities() ? same : null; // throws if it lacks one that it wraps
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) { // a plug-in's may need more than a constructor

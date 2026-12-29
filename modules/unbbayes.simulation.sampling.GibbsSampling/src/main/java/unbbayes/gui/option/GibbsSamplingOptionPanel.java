@@ -3,6 +3,10 @@
  */
 package unbbayes.gui.option;
 
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
+import javax.swing.SwingUtilities;
+import javax.swing.JOptionPane;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.util.ResourceBundle;
 
@@ -105,6 +109,48 @@ public class GibbsSamplingOptionPanel extends InferenceAlgorithmOptionPanel {
 	 */
 	public void setGibbsAlgorithm(GibbsSampling gibbsAlgorithm) {
 		this.gibbsAlgorithm = gibbsAlgorithm;
+		gibbsAlgorithm.addInferencceAlgorithmListener(warner);
+	}
+
+	/** Shows the warning of an unreliable run over the network window (#54: the algorithm doesn't know the window). */
+	private final IInferenceAlgorithmListener warner = new IInferenceAlgorithmListener() {
+		public void onBeforeRun(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onAfterRun(IInferenceAlgorithm algorithm) {
+			warnIfUnreliable((GibbsSampling) algorithm);
+		}
+
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onAfterReset(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onAfterPropagate(IInferenceAlgorithm algorithm) {
+			warnIfUnreliable((GibbsSampling) algorithm);
+		}
+	};
+
+	private void warnIfUnreliable(GibbsSampling gibbs) {
+		if (!gibbs.isWarningShown() || getMediator() == null) {
+			return;
+		}
+		String warning = gibbs.getReliabilityWarning();
+		if (warning != null) {
+			showWarning(warning);
+		}
+	}
+
+	/** Shows the warning in a dialog, after what the window does about the run; nothing without a display. */
+	protected void showWarning(String warning) {
+		if (!GraphicsEnvironment.isHeadless()) {
+			SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(getMediator().getScreen(), warning,
+					GibbsSampling.resources().getString("gibbsUnreliableTitle"), JOptionPane.WARNING_MESSAGE));
+		}
 	}
 
 	/**
