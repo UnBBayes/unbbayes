@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use) — **Updated:** 2026-12-24
+claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use), #3892 (minimum age) — **Updated:** 2026-12-29
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -57,6 +57,8 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
  │                                            │
  │  Keep your networks on any browser, share  │
  │  them, and use the API.                    │
+ │  To make an account, you must be at        │
+ │  least 17.                                 │
  │                                            │
  │  [ G  Continue with Google              ]  │
  │  [ ◯  Continue with GitHub              ]  │
@@ -82,11 +84,13 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
   - A provider that isn't configured isn't shown.
 - **The privacy line** is always visible, never behind a link. `Privacy notice` opens `/privacy`
   in a new tab. Until that page exists (#1341), it opens the privacy section of the user guide.
+- **The age** is in normal text above the buttons (§11c).
 - **The line about the terms of use** is below it (§11b).
 - **`Keep using as a guest`** closes the dialog and is a text button.
   - When a limit opened the dialog, it reads `Not now`.
 - **Return:** after the provider, the user lands back on the same page (the same-origin return
-  path, ADR §1), with a toast: `Signed in as {name}.`
+  path, ADR §1), with a toast: `Signed in as {name}.` If the window *Keep the networks you made here?* opens, it says so below
+  its title instead (§5).
   - **From a gallery model** (`/open?gallery=<id>`, and from web 1.3.0 [the model's own page](web-gallery.md)), the way back is the same address, on the licence step ([#3375](https://github.com/UnBBayes/unbbayes/issues/3375)). Until that is
     built, the text before the click says `You'll come back to the start page. Open the model again there.`
 - **States:**
@@ -468,6 +472,14 @@ The paragraph shows on every server with sharing, also without terms of use (§1
 
 **When the role changes** while the network is open: a toast, `You can now edit this network.` or `You can now only view this network.` Edits that were not yet accepted are listed as in §12.
 
+**Class mode** ([#3888](https://github.com/UnBBayes/unbbayes/issues/3888), web 1.3.0; the words are in the issue). A switch at the top of this dialog, `Everybody else only watches`, lets nobody but the owner edit. It only
+takes away, and stays on until the owner switches it off.
+
+- **The owner** has a chip `Others only watch` beside the network's name while it is on, with `[Switch off]`. *Find* has both commands. In the dialog, a screen reader says what the switch did; it is shown only where the text above it doesn't say the same. Up to 1760 px wide, the bar leaves out *UnBBayes*, the account's name and Find's shortcut while the chip is there, so that the network's name keeps its room. Below 1400 px the chip is only an eye, with its words as a tooltip.
+- **Whoever could edit** gets the chip `View only` with a text of its own, a strip that says `You can only watch for now.`, and a toast each time it changes. Whoever may only view notices nothing.
+- **Edits:** one that the server refused is listed (`1 change wasn't saved.`). Kept ones (§12) wait until editing is back.
+- **With a window open,** the message that editing is off shows at once in the window, above its buttons, and `You can edit this network again.` waits until the window is closed. A window for soft evidence stays open with what was typed. *Apply* is off meanwhile.
+
 ## 9. Account and sign-in page (`/account`)
 
 **Signed out, or when the sign-in ends here:** `Sign in to see your account.` or `You've been signed out. Sign in again to go on.`, with `[Sign in]`. The same on `/account/tokens`.
@@ -508,7 +520,7 @@ From top to bottom:
 | Below the field, with networks | `Your name and the IDs from your sign-in providers are deleted now, and your networks after {d} days.` | `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e suas redes, depois de {d} dias.` |
 | Below the field, without | `Your name and the IDs from your sign-in providers are deleted now.` | `Seu nome e os IDs dos provedores com que você entra são excluídos agora.` |
 | Buttons | `Delete account`, `Cancel` | `Excluir conta`, `Cancelar` |
-| Afterwards, on the start page | `Your account was deleted.` | `Sua conta foi excluída.` |
+| Afterwards, at the top of the start page until it is closed | `Your account was deleted. Your share links and API tokens no longer work.` | `Sua conta foi excluída. Seus links de compartilhamento e tokens de API não funcionam mais.` |
 
 - **Shared** is a network that somebody has joined, or one with a share link that still works.
 - **The shared networks are named,** because without a step to hand them over this is the only place where the person sees whose work goes too. `"Chest clinic", "Fire alarm"`: the first 5, then `and {m} more` / `e mais {m}`. The server gives the list, since asking for each network would be too many requests.
@@ -664,6 +676,27 @@ The link opens a new tab, in the editor's language. **It is there only if the se
 someone else, the operator can give the address of their own terms, as with the notice. There is no link in the account menu, at the top of `/account` or in the cookie bar: the
 footer is on those pages already.
 
+## 11c. The minimum age ([#3892](https://github.com/UnBBayes/unbbayes/issues/3892))
+
+**An account is for people of 17 and older** ([Rommel, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169071346)). It was 16 before. Today only the privacy notice says an age, and nobody has to read that before signing in. So the age stands in three places:
+
+| Where | English | Português |
+|---|---|---|
+| The sign-in dialog, above the buttons | To make an account, you must be at least 17. | Para criar uma conta, é preciso ter pelo menos 17 anos. |
+| The terms of use, a new part *Your age* · *A sua idade* after *The site* | You must be at least 17 to make an account. If you are under 18, read these terms with a parent or guardian first. | Você precisa ter pelo menos 17 anos para criar uma conta. Se você tem menos de 18 anos, leia estes termos primeiro com a sua mãe, o seu pai ou outro responsável. |
+| The privacy notice, *Age* · *Idade*, the whole part | You must be at least 17 to make an account. | Você precisa ter pelo menos 17 anos para criar uma conta. |
+
+**These words are a proposal.** Rommel approves them, and the day from which they apply, before they go live. They are proposed for Web 1.3.0.
+
+- **Everybody who isn't signed in sees it,** also somebody who has an account and is signed out, because the page can't tell the two apart. The sentence fits both: it says *To make an account*. When a signed-in person signs in again, links another way in or deletes the account, it isn't there.
+- **It is a rule of web.unbbayes.org.** The dialog shows the line only with the site's own terms (`/terms`). Whoever runs their own server decides about ages in their own terms.
+- **No box to tick, and no date of birth.** The server couldn't check either, and we would keep one more thing about everybody.
+- **The user guide says it too,** in *Guests and accounts* · *Visitantes e contas*, with the same version of the site: *On web.unbbayes.org, you must be at least 17 to make an account.* · *Em web.unbbayes.org, é preciso ter pelo menos 17 anos para criar uma conta.*
+- **Accounts that exist already stay** (proposed; Rommel decides it together with the words). We can't tell how old their owners are: an account has a name, an ID from Google or GitHub, and two times. The new words are about *making* an account, so they ask nothing of somebody who has one.
+- **The notice's sentence about guests goes:** *Younger people can use the editor as guests.* · *Quem é mais novo pode usar o editor como visitante.* It reads like an invitation to people under the minimum age ([Rommel, 2026-12-28](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8169148245)). Who can use the editor stays the same.
+- **Why 17, and what we think about Brazil's law on children online:** [our own assessment](../developer/web-young-people.md).
+- **With homework (Web 1.4.0)** the sentences in the terms and the notice become *to make an account, and to give or do homework* · *para criar uma conta e para dar ou fazer tarefas*.
+
 ## 12. Session ends while editing (WebSocket 4401, 4403)
 
 - **4401 for a user whose session ended** (signed out elsewhere, or expired):
@@ -787,6 +820,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | Too many people have this link open. Try again later, or ask for a new link. | Há pessoas demais com este link aberto. Tente de novo mais tarde ou peça um link novo. |
 | View only · You can view this network, not change it. To try evidence, open a copy. · Open a copy | Só leitura · Você pode ver esta rede, mas não mudá-la. Para testar evidências, abra uma cópia. · Abrir uma cópia |
 | You can now edit this network. · You can now only view this network. | Agora você pode editar esta rede. · Agora você só pode ver esta rede. |
+| Everybody else only watches · Others only watch · You can only watch for now. (#3888) | Os outros só assistem · Os outros só assistem · Por enquanto você só pode assistir. |
 | **Account and tokens (§9, §10)** |  |
 | Your data · Download my data · Delete account | Seus dados · Baixar meus dados · Excluir conta |
 | Download my data first | Baixar meus dados antes |
@@ -797,6 +831,8 @@ For everything on this page that isn't built yet. What is built has its words in
 | **Terms of use (§11b)** |  |
 | By signing in, you accept the Terms of use. | Ao entrar, você aceita os Termos de uso. |
 | By using this site, you accept the Terms of use. | Ao usar este site, você aceita os Termos de uso. |
+| **The minimum age (§11c)** |  |
+| To make an account, you must be at least 17. | Para criar uma conta, é preciso ter pelo menos 17 anos. |
 | **Cookies (§11a)** |  |
 | UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
 | Learn more | Saiba mais |
@@ -835,6 +871,23 @@ All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434);
 | The lists of networks include deleted ones, with the date | The rows with `Restore` (§3, §6). Today the lists leave them out, so `Restore` is there only until the page is loaded again. Until this is built, that is what the page does, without the date |
 | The owner's name isn't sent to someone without an account | §8. Today everyone who opens a link gets it |
 | The owner's providers are sent to someone who is signed in | §8, the strip with `[Join]`. Today nobody gets them |
+
+## 14a. Where the short messages show ([#4039](https://github.com/UnBBayes/unbbayes/issues/4039#issuecomment-8165085784))
+
+**Nothing lies over a window.** A window is one that blocks the page behind it (`aria-modal="true"`). Without one, a message shows at the
+bottom for 6 seconds, and a problem until it is closed. While one is open:
+
+| The message | Where it shows |
+|---|---|
+| The window's own action worked or failed | In the window, below what was pressed, until the next action there |
+| Something went wrong, a wait after going too fast, or something was taken away from the person | At once, inside the window above its buttons (`WindowNotices`). If the window closes first, it goes on at the bottom |
+| Anything else | It waits until the window is closed, and then has its full time |
+| It was there before the window opened | It steps aside, and comes back with the time it had left. A wait goes on counting |
+
+- **One message at a time.** A newer one replaces the older one, wherever that is.
+- **A deleted account** is confirmed at the top of the start page instead (§9). The line for guests comes after it is closed.
+- **The region is in the page before its text,** so that a screen reader reads it, also for a message that the page before has left.
+- The notices over the canvas don't follow this rule: they stand behind every window and stay until they are closed.
 
 ## Light and dark
 

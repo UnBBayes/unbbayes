@@ -49,8 +49,30 @@ final class ReviewWords extends PageWords {
 		return !tested || helps ? learned : join(learned, say(few ? "status.few" : "status.unclear"));
 	}
 
+	/** @return what a number was learned from, <i>learned from 32 to 99.7</i>, or null for a column that isn't a number in the model */
+	String learnedFrom(String column) {
+		States s = model.states(column);
+		return s.smallest == null ? null : say("learnedFrom", exact(s.smallest, s.years, locale), exact(s.largest, s.years, locale));
+	}
+
+	/** @return {@link #learnedFrom} of each column that has it: the second line of its card */
+	Map<String, String> cardLines() {
+		Map<String, String> lines = new HashMap<String, String>();
+		for (String c : model.columns) {
+			if (learnedFrom(c) != null) {
+				lines.put(c, learnedFrom(c));
+			}
+		}
+		return lines;
+	}
+
 	/** @return which MEBN plug-in opens the model, or null when any that this window works with does. Somebody who only gets the file can't know (#3684) */
 	String opensWith() {
+		for (String c : model.columns) {
+			if (model.states(c).groupNode != null) {
+				return say("opensWith.numbers", model.states(c).groupNode);
+			}
+		}
 		for (Joined a : model.arcs) {
 			if (a.mostCommon()) {
 				return say("opensWith");
@@ -135,6 +157,11 @@ final class ReviewWords extends PageWords {
 			if (w.atLeastOne || w.mostCommon) {
 				String s = plain(looksAt(w));
 				parts.add(s.substring(0, 1).toLowerCase(Locale.ROOT) + s.substring(1, s.length() - 1)); // inside a sentence
+			}
+		}
+		for (String c : new LinkedHashSet<String>(Arrays.asList(a.parent, a.child))) {
+			if (learnedFrom(c) != null) {
+				parts.add(name(c) + " " + learnedFrom(c));
 			}
 		}
 		parts.add(say("spoken.support", support(a.support())));

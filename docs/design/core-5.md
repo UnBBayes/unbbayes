@@ -1,6 +1,6 @@
 # Core 5.0 windows: UX spec
 
-**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-28 (the planned functions; Core reviewer 2 checks them) — **Owner:** Org · Product designer
+**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-29 (the table for every kind of node, typing and pasting, *Beliefs* before any evidence, a long compile; Core reviewer 2 checks them) — **Owner:** Org · Product designer
 
 **Context.** Core is the main window of UnBBayes and its editor for *Bayesian networks*: nodes, the arcs between them,
 and a probability table for each node (*conditional probability table*, CPT). Compiling a network calculates what to
@@ -100,7 +100,7 @@ outside, where rounding would hide it, it is *>100.0%* or *<0.0%*. One that isn'
 - What needs several values before it makes sense has **Apply**: uncertain evidence and scripts.
 - A dialog has **OK** and **Cancel**.
 
-**Undo** covers *Model* and *Beliefs*, and its tooltip names the step: *Undo: observe Dyspnoea? = yes*. **Clear evidence**
+**Undo** covers *Model* and *Beliefs*, and its tooltip names the step: *Undo: observe Dyspnoea? = “yes”*. **Clear evidence**
 is one step, so one undo brings all of it back.
 
 **Undo goes to where the step was made, and takes it back there.** There is one list of steps for both views.
@@ -123,7 +123,7 @@ is one step, so one undo brings all of it back.
 
 - It is the first tab and stays there. It has no ×, and ⌘W doesn't close it.
 - *Other kinds of model…* lists what the plug-ins can create. Its last line, *More plug-ins…*, opens [the plug-in manager](plugin-manager.md), so it is there also when no plug-in is.
-- Recent files show their folder as a tooltip. A file that no longer exists stays in grey, with *Remove from the list*.
+- Recent files show their whole path as a tooltip, because a long name is cut in the middle. A file that no longer exists stays in grey, with *Remove from the list*.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
 
@@ -138,8 +138,10 @@ is one step, so one undo brings all of it back.
 ![After: a new network, with one card that says how to start](../assets/design/core-5/light/18-empty.png#only-light)
 ![After: a new network, with one card that says how to start](../assets/design/core-5/dark/18-empty.png#only-dark)
 
-- The card goes away with the first node. Until then, **See beliefs** is off.
+- The card goes away with the first node, and comes back when the network is empty again. Until there is a node, **See beliefs** is off.
 - *Chance* is ready after **Add a node**: a click on the canvas places *Node 1* with the states *yes* and *no*, half and half, and its name is selected, ready to type.
+- **A new node's name is its full name.** For *Rain?*, the short name `Rain` is made from it, or `Rain_2` when there is one already. A name without Latin letters or numbers, such as *雨*, keeps the short name `Node_1`. It is the same for a decision and a utility.
+- **Without a mouse:** with a node's tool chosen, Enter on the canvas places the node in the middle of what is visible.
 - With no arcs, the last line of the node's panel says *Draw an arc from what influences it.*
 
 ## Editing: Model
@@ -152,7 +154,7 @@ is one step, so one undo brings all of it back.
 | **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
 | **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter, which looks in names and short names. Choosing a node brings it into view. The order is *As on the canvas*: top to bottom, and left to right in each row |
-| **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
+| **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. It is the same after one arc. Space on a chosen tool keeps it on too, and Esc puts it down. A plug-in's nodes come after *Utility* |
 | **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100%. Scroll bars show only when there is more to see. A network that is narrower than the window stands at the left, also after *Fit* |
 | **Node panel**, right | 284 px, can be resized or closed. It can't be made narrower than 240 px. With nothing selected: the network's name, its size and its notes |
 
@@ -208,7 +210,9 @@ used only while its text stays readable; if not, the text turns black or white.
 
 - *Edit table*, or a double-click on a node, opens it under the network. It stays open for the next node, and the line above it can be dragged.
 - Typing a number in a node with two states fills in the other one. With more states, or after a paste, a column may be left that doesn't add up. See below.
-- **Fill** has today's three functions: make each column add up to 1, the same probability for every state, and share what is left of a column among its zeros.
+- **Fill** has [today's three functions](#fill).
+- It shows the node that was selected last. A click on the empty canvas leaves it as it is. It closes with ×, with Esc, and when its node is deleted. In *Beliefs* it is hidden, and it is there again on the way back.
+- It opens as high as its rows need, up to half of the window. A higher table scrolls, and the names of the parents stay at the top. The height that the user drags stays until the window is closed.
 - A plug-in's tabs stand on the title line, before **Fill**. When a tab needs more height than there is, the table's area grows to fit it, up to half of the window.
 - What is wrong stays marked in the table, and the title line says it. No message box.
 
@@ -242,6 +246,98 @@ view as long as one of its columns is.
 ![After: the same table in the whole window, one case on each line (Core 5.1)](../assets/design/core-5/light/13-large-table.png#only-light)
 ![After: the same table in the whole window, one case on each line (Core 5.1)](../assets/design/core-5/dark/13-large-table.png#only-dark)
 
+**Every number of a wide table is there at once,** by scrolling. With *Use paged CPTs* on, the title line has today's two arrows as buttons, with the cases between them: **‹** *Cases* [1] *to 100 of 4,096* **›**, and then *Cases on a page* [100] ([#2039](https://github.com/UnBBayes/unbbayes/issues/2039)). Both numbers in [ ] are fields, as today:
+
+- **Go to any case:** type its number in the first field, and Enter opens the page that has it. A number that is too large opens the last page.
+- **Cases on a page:** 100 to begin with. The user's number is remembered for all tables. Today both fields count cells, 32 to begin with, so with two states a page has only 16 cases.
+- **⌥← and ⌥→** turn the page, as today (Alt on Windows and Linux). The arrows are called *Previous cases* and *Next cases* for screen readers. Enter and Tab go on to the next page after the last cell of a page.
+- The number of a marked column counts from the start of the table, not of the page. **See beliefs** and the list open the page with the marked column.
+
+### Typing and pasting
+
+![After: text that is not a number was typed, and the title line says so](../assets/design/core-5/light/32-not-a-number.png#only-light)
+![After: text that is not a number was typed, and the title line says so](../assets/design/core-5/dark/32-not-a-number.png#only-dark)
+
+**No message box.** What can't be used is said on the title line, in the place of *Every column adds up to 1*, and a screen reader reads it. The sentence goes away with the next key.
+
+| What the user does | What happens |
+|---|---|
+| Types in a selected cell | The number is replaced. A double-click or F2 opens the number that is there |
+| Enter, or an arrow | Counts. Enter goes down, and after the last row to the top of the next column. An arrow goes to the next cell in its direction. After a double-click or F2, ← and → move inside the number |
+| Tab, ⇧Tab | Counts, and goes to the next or the previous cell. After the last cell, Tab leaves the table. F6 leaves it from any cell |
+| Esc | While typing, the old number is back. Otherwise it closes the table |
+| Leaves the cell empty | The old number is back |
+| A comma or a point as the decimal sign | Both work, in every language. The table shows the one of the language. For 1,000 and more, see [Large numbers](#large-numbers) |
+| Text that isn't a number, also *50%* | Not used: *“50%” isn't a number. The cell keeps 0.8.* |
+| A probability below 0 | Not used: *A probability can't be below 0. The cell keeps 0.8.* Such a number can still come from a file, and [it is marked](#the-probability-table) |
+| A number above 1 | Used, because the column may hold counts that **Make it add up to 1** divides. The column is marked. With two states, the other number stays as it is, because it would fall below 0 |
+
+**A cell shows up to four decimals, and keeps all of them.** What would round to 0 or to 1 shows as *<0.0001* or *>0.9999*. The tooltip has the whole number, and so does the cell while it is edited. A cell that was only opened keeps its number, digit for digit.
+
+#### Large numbers
+
+**A cell never groups the digits:** *250000*, not *250,000*. So a large number can be copied and pasted back, or typed as it is shown, and stays the same. Today a copied 250,000 comes back as 250, without a word ([#4426](https://github.com/UnBBayes/unbbayes/issues/4426)). The panel and *Beliefs* write the values of a utility in the same way.
+
+Text from a spreadsheet can have groups. These rules are the same for typing and pasting, in every table:
+
+| Text | In English | In Portuguese |
+|---|---|---|
+| *1,234.50* or *1.234,50*: both signs | 1234.5. The last sign is the decimal one | The same |
+| *1,250,000* or *1.250.000*: the same sign more than once | 1250000 | The same |
+| *250.000*: one point, three digits after it | 250. The point is the language's decimal sign | **Not used:** it can be read in two ways |
+| *250,000*: one comma, three digits after it | **Not used:** it can be read in two ways | 250. The comma is the language's decimal sign |
+| *0,250* · *12,5* · *1234,500*: can't be a group | 0.25 · 12.5 · 1234.5 | The same |
+
+- **The sentence has both readings:** *“250,000” can mean 250000 or 250. The cell keeps 120.* For a paste: *Not pasted: “250,000” can mean 250000 or 250.*
+- **The language's own decimal sign always counts as one,** also before three digits. Without that, 12.345 couldn't be copied and pasted in English. The price: *250.000* from a Portuguese spreadsheet becomes 250 in an English window. The cell shows it at once, and Undo takes the paste back.
+- A group has three digits, and one to three stand before the first group. Anything else with more than one sign isn't a number: *1,23,4*.
+
+#### Several cells
+
+**Drag, or ⇧ with the arrows.** It is always one block; ⌘ and a click doesn't add a cell. ⌘C copies the cells with all their decimals (today only the four that show), and ⌘V pastes from the selected cell on, to and from a spreadsheet as today. A paste is one step for *Undo*. It is all or nothing:
+
+- *Not pasted: “abc” isn't a number.*
+- *Not pasted: 5 columns were copied, and there is room for 4.* Today the rest is left out without a word. It is the same for rows.
+- A paste never fills in other cells. Columns that don't add up are marked.
+
+**A state can be renamed in the table,** by a double-click on its name, as today. An empty name isn't used, and neither is one that another state of the node has: *“yes” is a state already.* Today the second one is accepted, and then an observation can't tell the two apart. States are added and removed with *Edit…* in the panel.
+
+**A table that can't be changed,** because it is calculated from a distribution, has today's sentence on its title line. **Fill** is off, and the cells can be selected and copied. It is the same for the averages and standard deviations of a node without states (Naive Bayes on numbers): *These numbers come from the data and can't be changed here.* Today they can be typed over, but the change isn't kept.
+
+### Fill
+
+![After: the open menu Fill, over a table whose third column is not finished](../assets/design/core-5/light/31-fill.png#only-light)
+![After: the open menu Fill, over a table whose third column is not finished](../assets/design/core-5/dark/31-fill.png#only-dark)
+
+The menu works on the whole table, and says so in its first line. It opens right above its button, and the button stays outlined in blue while it is open. It is the same for every button with a menu. Each entry has a line that says what will happen. It is one step for *Undo*, with the name of the entry.
+
+| Entry | What it does | It is off when |
+|---|---|---|
+| **Make every column add up to 1** | Divides each column by its total. A column of zeros gets the same probability for every state | Every column adds up to 1: *Every column adds up to 1 already.* |
+| **Share what is left among the zeros** | In a column that adds up to less than 1, the rest is shared equally among its zeros. Other columns stay as they are | No column has both a zero and something left: *No column has zeros to fill.* |
+| **Same probability for every state** | Replaces all numbers | Never |
+
+- With one column to change, the second entry's line has its numbers: *Column 3 becomes 0.3, 0.35, 0.35.* With more, it has how many: *Changes 5 columns.*
+- **A column that adds up to more than 1 has nothing left to share,** so the second entry leaves it alone. Today it would get numbers below 0 there.
+- A table with a number below 0, or one that isn't a number, has only the third entry. The others say *Correct column 3 first.*
+- [#4116](https://github.com/UnBBayes/unbbayes/issues/4116) (a large table from a few numbers) and the functions of plug-ins come below these three, later.
+
+### Utilities and decisions
+
+![After: the values of a utility node](../assets/design/core-5/light/33-utility-table.png#only-light)
+![After: the values of a utility node](../assets/design/core-5/dark/33-utility-table.png#only-dark)
+
+**A utility has values, not probabilities.** The title is *Values of Payoff of drilling*. There is one row, *Value*, and no total, no check mark and no **Fill**. Every number counts, also one below zero. The line below says what they mean: *More is better, so a cost is a number below zero.* A cost that is typed as a positive number is a common mistake, and then the most expensive choice is recommended. In the panel, *Values* has the number of cases, the lowest and the highest value.
+
+![After: the options of a decision](../assets/design/core-5/light/34-decision-options.png#only-light)
+![After: the options of a decision](../assets/design/core-5/dark/34-decision-options.png#only-dark)
+
+**A decision has options, and no numbers.** They can be renamed here, as today. The words are *Options* and *Known when deciding*, in the place of *States* and *Depends on*.
+
+**Other nodes:** a plug-in's node shows its own panel here, with its own name in the title. A node that is a number has *Distribution*, by [its own page](numeric-nodes.md).
+
+### A whole table in one window
+
 **Open large (5.1)** gives the table the whole window. More than 8 cases start as lines, and the user's choice is
 remembered. The filters above the parents show only some cases, and **Fill** then changes only those. It replaces the
 paged tables.
@@ -256,7 +352,7 @@ paged tables.
 - **Update:** beliefs change at once. *More › Update while I work* turns that off. It starts off when compiling took more than 2 seconds, and with any algorithm but Core's junction tree, and the status line says so.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
-- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed *and counted*. In the list *Evidence*, an observation that waits for **Update** has an empty grey circle instead, and *not counted*. When all of them wait, the list's title says it once: *not counted yet*. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
+- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed *and counted*. In the list *Evidence*, an observation that waits for **Update** has an empty grey circle instead, with the tooltip *Waits for Update*, and *not counted*. When all of them wait, the list's title says it once: *not counted yet*. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
 - **A long name gives way.** *uncertain* and the check mark keep their room in the title line. The card gets wider for a long name, up to its limit, and then the name is cut in the middle: *Tem cân…pulmão*. The tooltip has the whole name.
 - **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
@@ -265,17 +361,53 @@ paged tables.
 
 | State | What it shows |
 |---|---|
-| No evidence | *Click a state on the canvas to say what you observed.* |
-| Compiling, or an update that takes more than 0.2 s | *Compiling…* and a bar in the status line. After 1 second, also in the middle of the canvas |
+| No evidence | *Click a state on the canvas to say what you observed.* **Clear evidence** is off. See [Before any evidence](#before-any-evidence) |
+| Compiling, or an update that takes more than 0.2 s | *Compiling…* and a bar in the status line. After 1 second, also in the middle of the canvas. See [A long compile](#a-long-compile) |
 | An observation is impossible with the others | It isn't added, and a line above the canvas says so. The beliefs stay as they were. The line goes away with the next observation, when another node is selected, or with Esc |
 | The algorithm has no answer for this evidence | **?** in place of each probability, without a bar, and *No answer for this evidence.* in the status line. The tooltip names the node. Decisions have [their own reasons](#impossible-evidence) for a **?** |
 | Sampling stopped before all samples were drawn | The beliefs show, and the status line says *Sampling stopped after 60 seconds, with 1,234,567 of 3,000,000 samples* in the place of the calculation's time ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). Its tooltip: *The numbers come from these samples, so they are less exact than you asked for.* |
 | An observation is possible, but too improbable to calculate | The same, with its own words: *too unlikely*, never *can't be true* |
-| The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet has an empty circle in the list, and says so. [With absorption](#options) the line says more |
+| The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet has an empty circle in the list, and says so. When [an update changes the network for good](#options), the line says more |
 | The network was edited since | Compiles again on the way back to *Beliefs* |
 
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/light/20-contradiction.png#only-light)
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/dark/20-contradiction.png#only-dark)
+
+### Before any evidence
+
+![After: Beliefs as it opens, before anything was observed](../assets/design/core-5/light/35-no-evidence.png#only-light)
+![After: Beliefs as it opens, before anything was observed](../assets/design/core-5/dark/35-no-evidence.png#only-dark)
+
+This is the first thing that people see after **See beliefs**. The list and the panel say the two things to do: click a state, or click a node's name.
+
+**What the panel shows in *Beliefs***
+
+| Selected | The panel |
+|---|---|
+| Nothing, no evidence | The network's name and size, and *Nothing is observed yet. Observe something, and every number here changes to fit it.* |
+| Nothing, with evidence | The network's name and size, and *These numbers count your 3 observations.* |
+| A node, no evidence | Its states with their bars, under *How probable each state is*. No line, because nothing changed. Then *What do you know about it?* and *Depends on* |
+| A node, with evidence | *What the evidence changed*, as in the picture above |
+| An observed node | The same, and its state is chosen under *What do you know about it?* |
+| Several nodes | *3 nodes selected*, and a list of them with their most likely state. A click on one selects only that one |
+
+- **The whole row of a state takes the click,** from its name to its percentage, and has a tint under the pointer.
+- **When two states are equally likely,** both bars are blue. A list that has room for one shows the first in the order of the file.
+- **A right-click on a state** has *Observe “yes”*, or *Take back “yes”* on the observed one, then *Not this state* and *Uncertain evidence…*. The menu key and ⇧F10 open it for the state with the focus. After a line come [the node's own entries](#one-node-as-a-shape).
+- ***Not this state*, more than once.** A node with more than two states can have several. The list then says *not low, not high*, and from three on *3 states ruled out*, with their names in the tooltip. *Observe* on another state takes their place. On an observed state, *Not this state* takes the place of the observation. When only one state is left, it isn't marked as observed: the list still says what the user entered.
+
+**The status line says what the last action did,** in the user's language, and then how it was calculated: *Observed: Dyspnoea? = “yes” · junction tree, 0.02 s*. The words for each action are under [Words](#words). Today the Portuguese window says *Ready* after an observation is taken back ([#3446](https://github.com/UnBBayes/unbbayes/issues/3446)).
+
+### A long compile
+
+![After: the network is compiling for some seconds, and Model stays until it is done](../assets/design/core-5/light/36-compiling.png#only-light)
+![After: the network is compiling for some seconds, and Model stays until it is done](../assets/design/core-5/dark/36-compiling.png#only-dark)
+
+- ***Model* stays, faded, until the beliefs are there.** So a network that can't be compiled never shows an empty *Beliefs*, and the [line above the canvas](#the-probability-table) comes where the user already is.
+- The seconds count from 1 on. How long it will take isn't known, so the bar never shows a share.
+- **When it compiles for another algorithm,** or for an edit made while *Beliefs* was open, *Beliefs* stays in the place of *Model*, faded in the same way.
+- An update after an observation looks the same, with *Updating…*. The old numbers are faded, so nobody reads them as new.
+- There is no **Cancel** in 5.0, except where an algorithm has one today ([#2913](https://github.com/UnBBayes/unbbayes/issues/2913) brings it in 5.2). Quitting [names what still calculates](#closing-and-quitting).
 
 ### Where the cards stand
 
@@ -453,8 +585,8 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
     - *Window › Tile top to bottom* stays, because it is there today.
     - With fewer than two files open, both are off, and the tooltip says *Open two files to see them side by side.*
 - **Two files with the same name** have their folder after the name, in the tab and in the title. A file that is opened twice doesn't.
-- To compare two sets of evidence, *More › Open a copy* opens the same network with the same evidence, uncertain evidence too, in a new tab. The copy isn't linked to the file and counts as unsaved: *Save* asks for a name, and closing it asks first.
-- *Open a copy* is off when no file format can hold everything in the network, such as a plug-in's nodes. Its tooltip says *This network has parts that can't be copied: …* and names them.
+- To compare two sets of evidence, *More › Open a copy* opens the same network with the same evidence, uncertain evidence too, in a new tab. The copy is called *asia (copy)*, the next one *asia (copy 2)*, also a copy of a copy. It isn't linked to the file and counts as unsaved: *Save* asks for a name and offers the copy's own, and closing it asks first.
+- *Open a copy* is off when no file format can hold everything in the network, such as a plug-in's nodes. Its tooltip says *This network has parts that can't be copied: …* and names up to five of them.
 - A tile narrower than 1000 px has its list and its panel behind the buttons **List** and **Details**.
 - Tiles don't scroll or zoom together. *Compare*, with the differences marked, is for 5.1.
 
@@ -505,6 +637,10 @@ off while a setting is not valid, and the field says why.
 **The evidence that stays counts at once,** as today: if it counted before, it counts again after the network was compiled with the new algorithm, also with *Update while I work* off. It waits in two cases: with *absorption*, whose update removes the observed nodes from the network, and if it was
 waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *These beliefs don't count your evidence yet.* and **Update**, also when nothing was taken back.
 
+**A section of an MSBN** (a large network made of sections that share nodes) has no choice of algorithm. It would calculate that section alone, and the numbers would be wrong. *Calculation* shows the one in use, and says *This network is a section of a larger one. All sections are calculated together.*
+
+**Choosing another algorithm in *Beliefs*** compiles in the background, as [a long compile](#a-long-compile) does. If it fails, the old algorithm and its beliefs stay, and the line above the canvas says why.
+
 **An update that changes the network for good.** Absorption takes the observed nodes out of the network and writes their effect into the tables. Where two nodes now depend on each other, it adds an arc between them ([#4306](https://github.com/UnBBayes/unbbayes/issues/4306) has the arcs that are still missing today). *Not this state* and uncertain evidence are written in as well, and those nodes stay. *Undo* can't bring any of it back. So the line says it before, and the safe way is the blue button:
 
 ![After: what an update does with absorption, with the choice to do it in a copy](../assets/design/core-5/light/30-absorption.png#only-light)
@@ -512,13 +648,21 @@ waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *T
 
 - **Update a copy** is *Open a copy* and the update there, in one step. ⌘↩ does it too. The copy opens in its own tab, with the new beliefs, and isn't linked to the file. The first network stays as it was: its evidence still waits, and its line stays.
 - **Update here** is what the button does today. It has no key and asks nothing more, because the line has said what happens. The file keeps the old network until the user saves.
-- **After either,** the status line names what went: *Removed: Visit to Asia?, Positive X-ray?. Their effect is in the tables and arcs.* The list *Evidence* is empty. After *Update here*, **Undo** is off until the next step, and its tooltip says why: *The update with absorption can't be undone.*
+- **After either,** the status line names what went: *Removed: Visit to Asia?, Positive X-ray?. Their effect is in the tables and arcs.* The list *Evidence* is empty. After *Update here*, **Undo** is off until the next step, and its tooltip says why: *This update can't be undone.*
 - **Without a node to remove,** when all evidence is uncertain or *not this state*, the line says *an update writes your evidence into the network*.
 - **Evidence that can't all be true** is found before anything changes, with the [check for observations that wait](#impossible-evidence): *These observations can't all be true together.* No node is removed, and *Update a copy* opens no copy. Today absorption removes the nodes and leaves every probability at 0 ([#4352](https://github.com/UnBBayes/unbbayes/issues/4352)).
+- **When a table would get too large,** the line says *Not updated: a table would get too large. Nothing was changed.* No node is removed, the evidence still waits, and **Update** stays. *Update a copy* opens no copy. The tooltip names the node whose table it is, when the algorithm knows it.
 - **When the network can't be copied,** *Update a copy* is off with the tooltip of [*Open a copy*](#two-networks-side-by-side), and no button is blue.
 - **What comes when:** [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) builds the line with **Update here**, not blue. [#3001](https://github.com/UnBBayes/unbbayes/issues/3001), which builds the out-of-date state, adds **Update a copy**, after *Open a copy* ([#2991](https://github.com/UnBBayes/unbbayes/issues/2991)).
-- **Update while I work** is off with such an algorithm and can't be switched on: *Not with absorption: each update removes nodes.* Observing and taking back only change the list until the update, and both can be undone.
-- **For which algorithms:** all that say so themselves (`propagationChangesNetwork()`, [#4295](https://github.com/UnBBayes/unbbayes/issues/4295)). That method answers only yes or no, and absorption is in a plug-in. So until an algorithm can also say which nodes will go, the line has the general words: *An update with this algorithm changes the network. Undo can't take that back.* Afterwards the status line says *The update changed the network.* The words with *absorption* and the number need one more method, which returns those nodes. For absorption they are the nodes with an observed state.
+- **Update while I work** is off with such an algorithm and can't be switched on: *Not with this algorithm: each update changes the network.* Observing and taking back only change the list until the update, and both can be undone.
+- **For which algorithms:** all that say so themselves (`propagationChangesNetwork()`, [#4295](https://github.com/UnBBayes/unbbayes/issues/4295)). Which nodes will go, the algorithm says too (`getNodesToBeRemoved()`, [the Uber TL's decision](https://github.com/UnBBayes/unbbayes/pull/4368#issuecomment-8167567636)). Core doesn't know the word *absorption*: the pictures and sentences here have it as an example, and the program always says *this algorithm*.
+
+    | The algorithm says | The line | Afterwards, in the status line |
+    |---|---|---|
+    | These nodes | *With this algorithm, an update removes the 2 observed nodes and changes tables and arcs. Undo can't bring them back.* | *Removed: {0}. Their effect is in the tables and arcs.* |
+    | No node | *With this algorithm, an update writes your evidence into the network. Undo can't take that back.* | *The update changed the network.* |
+    | It can't say | *An update with this algorithm changes the network. Undo can't take that back.* | *The update changed the network.* |
+
 - **Later,** *Remove and keep its effect* ([#275](https://github.com/UnBBayes/unbbayes/issues/275)) does this for one node in *Model*, as one step of *Undo*.
 
 ## Where every function goes
@@ -569,9 +713,13 @@ waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *T
 | Expand canvas size | **More › Canvas size…**, with today's window |
 | Double-click a node: rename it | Opens its table. The name is in the panel on the right |
 | Name, description, add and remove state | The panel on the right, and *Edit…* next to *States* |
-| Table, its function list and *Apply* | The table under the network. The list becomes **Fill** |
+| Table, its function list and *Apply* | The table under the network. The list becomes [**Fill**](#fill): *Normalize table* is *Make every column add up to 1*, *Create uniform distribution* is *Same probability for every state*, *Replace zeros with uniform distribution* is *Share what is left among the zeros* |
+| Table: rename a state in its first column, copy and paste cells (⌘C, ⌘V) | The same. See [Typing and pasting](#typing-and-pasting) |
+| Table: a message box for text that isn't a number | A sentence on the title line |
+| Table: zeros in grey, the column under the mouse tinted | The same |
+| Table of a utility; list of a decision's options | [The same place](#utilities-and-decisions), with their own titles |
 | A plug-in's tabs next to *Table* | The same tabs, on the table's title line |
-| Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
+| Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays, with the arrows and both fields. They count cases, not cells (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
 | Right-click on a node: *Resize to fit text*, colour, align, distribute | The same menu, with *Size to the name* and *Colour…*. Colour and size are also in the panel on the right |
 | Move, align or distribute nodes while the network is compiled | The same, for this view only. In *Model* it changes the network. See [Where the cards stand](#where-the-cards-stand) |
 | Right-click on an arc: three thicknesses, two kinds of dashes, *Invert Edge* | The same menu, with *Invert arc* |
@@ -748,6 +896,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Evidence · 3 observations · observe | Evidências · 3 observações · observar |
 | Ask… · question (MEBN and Learning) | Perguntar… · pergunta |
 | Select · Chance · Decision · Utility · Arc · Delete | Seleção · Probabilidade · Decisão · Utilidade · Arco · Excluir |
+| Click the canvas to add a node. Double-click here to add several. (tooltip of a node tool) | Clique na área da rede para adicionar um nó. Clique duas vezes aqui para adicionar vários. |
+| Drag from a cause to its effect. Double-click here to draw several arcs. (tooltip of *Arc*) | Arraste de uma causa até seu efeito. Clique duas vezes aqui para desenhar vários arcos. |
 | Edit table · Fill · Open large | Editar tabela · Preencher · Abrir grande |
 | Every column adds up to 1 | Todas as colunas somam 1 |
 | What the evidence changed | O que as evidências mudaram |
@@ -772,6 +922,25 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | The network · The table of {0} · The tables of the {0} selected nodes | A rede · A tabela de {0} · As tabelas dos {0} nós selecionados |
 | A table: select its node first · A table: {0} shows none | Uma tabela: selecione antes o nó dela · Uma tabela: {0} não mostra nenhuma |
 | Column 3 adds up to 0.9 · Make it add up to 1 | A coluna 3 soma 0,9 · Fazer somar 1 |
+| In the whole table · Make every column add up to 1 · Divides each column by its total. | Na tabela inteira · Fazer cada coluna somar 1 · Divide cada coluna pelo seu total. |
+| Share what is left among the zeros · Column 3 becomes 0.3, 0.35, 0.35. · Changes 5 columns. | Dividir o que falta entre os zeros · A coluna 3 fica 0,3, 0,35, 0,35. · Muda 5 colunas. |
+| Same probability for every state · Replaces all numbers with 0.3333. | Mesma probabilidade para todos os estados · Troca todos os números por 0,3333. |
+| Every column adds up to 1 already. · No column has zeros to fill. · Correct column 3 first. | Todas as colunas já somam 1. · Nenhuma coluna tem zeros para preencher. · Corrija antes a coluna 3. |
+| “{0}” isn't a number. The cell keeps {1}. | “{0}” não é um número. A célula continua com {1}. |
+| A probability can't be below 0. The cell keeps {0}. | Uma probabilidade não pode ser menor que 0. A célula continua com {0}. |
+| “{0}” can mean {1} or {2}. The cell keeps {3}. | “{0}” pode ser {1} ou {2}. A célula continua com {3}. |
+| Not pasted: “{0}” can mean {1} or {2}. | Não colado: “{0}” pode ser {1} ou {2}. |
+| “{0}” is a state already. | “{0}” já é um estado. |
+| These numbers come from the data and can't be changed here. | Estes números vêm dos dados e não podem ser mudados aqui. |
+| Not pasted: “{0}” isn't a number. | Não colado: “{0}” não é um número. |
+| Not pasted: 5 columns were copied, and there is room for 4. (the same with rows) | Não colado: foram copiadas 5 colunas, e há lugar para 4. (o mesmo com linhas) |
+| Type a number to fill in the rest of the column. · Paste works from a spreadsheet. | Digite um número para completar o resto da coluna. · Você pode colar de uma planilha. |
+| Table of {0} · Values of {0} · Value · Options of {0} | Tabela de {0} · Valores de {0} · Valor · Opções de {0} |
+| Any number. More is better, so a cost is a number below zero. | Qualquer número. Quanto maior, melhor: um custo é um número abaixo de zero. |
+| 6 cases, from −70 to 200 | 6 casos, de −70 a 200 |
+| A decision has no probabilities: you decide. Beliefs shows which option is best. | Uma decisão não tem probabilidades: quem decide é você. Crenças mostra qual opção é a melhor. |
+| Options · Known when deciding | Opções · Conhecido ao decidir |
+| Cases 1 to 100 of 4,096 · Cases on a page · Previous cases · Next cases | Casos 1 a 100 de 4.096 · Casos por página · Casos anteriores · Próximos casos |
 | Not compiled: a column doesn't add up to 1 · Make it add up to 1 and compile | Rede não compilada: uma coluna não soma 1 · Fazer somar 1 e compilar |
 | Not compiled: 5 columns don't add up to 1 · Make them add up to 1 and compile | Rede não compilada: 5 colunas não somam 1 · Fazer somar 1 e compilar |
 | Not compiled: 5 columns in 3 tables don't add up to 1 | Rede não compilada: 5 colunas em 3 tabelas não somam 1 |
@@ -786,16 +955,29 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | These observations can't all be true together. | Estas observações não podem ser todas verdadeiras ao mesmo tempo. |
 | These beliefs are from before your last change. | Estas crenças são de antes da sua última mudança. |
 | These beliefs don't count your evidence yet. | Estas crenças ainda não contam com as suas evidências. |
-| With absorption, an update removes the 2 observed nodes and changes tables and arcs. Undo can't bring them back. | Com absorção, a atualização remove os 2 nós observados e muda tabelas e arcos. Não dá para desfazer. |
-| With absorption, an update removes the observed node and changes tables and arcs. Undo can't bring it back. | Com absorção, a atualização remove o nó observado e muda tabelas e arcos. Não dá para desfazer. |
-| With absorption, an update writes your evidence into the network. Undo can't take that back. | Com absorção, a atualização grava suas evidências na rede. Não dá para desfazer. |
+| With this algorithm, an update removes the 2 observed nodes and changes tables and arcs. Undo can't bring them back. | Com este algoritmo, a atualização remove os 2 nós observados e muda tabelas e arcos. Não dá para desfazer. |
+| With this algorithm, an update removes the observed node and changes tables and arcs. Undo can't bring it back. | Com este algoritmo, a atualização remove o nó observado e muda tabelas e arcos. Não dá para desfazer. |
+| With this algorithm, an update writes your evidence into the network. Undo can't take that back. | Com este algoritmo, a atualização grava suas evidências na rede. Não dá para desfazer. |
 | An update with this algorithm changes the network. Undo can't take that back. | A atualização com este algoritmo muda a rede. Não dá para desfazer. |
 | Update a copy · Update here | Atualizar uma cópia · Atualizar aqui |
 | Removed: {0}. Their effect is in the tables and arcs. · Removed: {0}. Its effect is in the tables and arcs. | Removidos: {0}. O efeito deles está nas tabelas e nos arcos. · Removido: {0}. O efeito dele está nas tabelas e nos arcos. |
 | The update changed the network. | A atualização mudou a rede. |
 | not counted · not counted yet | não contada · ainda não contadas |
-| The update with absorption can't be undone. | A atualização com absorção não pode ser desfeita. |
-| Not with absorption: each update removes nodes. | Com absorção não é possível: cada atualização remove nós. |
+| This update can't be undone. | Esta atualização não pode ser desfeita. |
+| Not with this algorithm: each update changes the network. | Com este algoritmo não é possível: cada atualização muda a rede. |
+| Not updated: a table would get too large. Nothing was changed. | Não atualizado: uma tabela ficaria grande demais. Nada foi alterado. |
+| Waits for Update | Espera por Atualizar |
+| This network is a section of a larger one. All sections are calculated together. | Esta rede é uma seção de uma rede maior. Todas as seções são calculadas juntas. |
+| Observed: {0} = “{1}” · Observed: {0} is not “{1}” · Uncertain evidence: {0} | Observado: {0} = “{1}” · Observado: {0} não é “{1}” · Evidência incerta: {0} |
+| Taken back: {0} · All evidence was cleared | Desfeito: {0} · Todas as evidências foram retiradas |
+| Undo: observe {0} = “{1}” · observe that {0} is not “{1}” | Desfazer: observar {0} = “{1}” · observar que {0} não é “{1}” |
+| Observe “{0}” · Take back “{0}” | Observar “{0}” · Desfazer “{0}” |
+| not low, not high · 3 states ruled out | não é baixo, não é alto · 3 estados excluídos |
+| How probable each state is | A probabilidade de cada estado |
+| Nothing is observed yet. Observe something, and every number here changes to fit it. | Nada foi observado ainda. Observe algo, e todos os números mudam de acordo. |
+| Click a node's name to see more about it. · These numbers count your 3 observations. | Clique no nome de um nó para saber mais sobre ele. · Estes números contam com as suas 3 observações. |
+| 3 nodes selected | 3 nós selecionados |
+| Compiling… · Updating… · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 8 segundos até agora. Crenças abre quando terminar. |
 | The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |
@@ -822,6 +1004,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
 
+![The menu Fill in Portuguese](../assets/design/core-5/light-pt/31-fill.png)
+
 ![A new network in Portuguese](../assets/design/core-5/light-pt/18-empty.png)
 
 ![Quitting, in Portuguese](../assets/design/core-5/light-pt/24-quit.png)
@@ -841,7 +1025,7 @@ keyboard. *View › Keys* hides it.
 | ↑ ↓ on a card | Next state |
 | ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction |
 | Space | Observes the state, or takes it back, when the key is let go. Held while dragging, it moves the canvas, as today, and changes no evidence |
-| Enter | Opens the table in *Model* |
+| Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
 | Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
 
 **Focus** is an outline 2 px wide in the text colour, 3 px outside the part, so it is never mistaken for the blue of
@@ -863,7 +1047,7 @@ on the selected row, or on the first row when none is selected.
 - **Contrast:** text has at least 4.5:1 in both themes, and outlines and bars at least 3:1. Measured on the mockups' colours: the lowest text is blue on the canvas, 4.8:1, and the lowest mark is the observed green on the canvas, 3.07:1, both in light. Bars are measured on the card, not on their grey track, because the number stands beside every bar. A selected row has no link and no green mark without a white disc behind it: both are too weak there in light.
 - **Two colours of today are too weak** and aren't used for controls: the node border (1.5:1 in light, 1.4:1 in dark) and the dot of a chance node in light (2.97:1). The border stays only for lines inside tables.
 - **Never colour alone:** observed has a check mark, *best choice* is written, and the most likely state comes first or has the highest number.
-- **Screen readers:** a card reads *Has lung cancer: yes 44.4%, no 55.6%*, and *observed* when it is.
+- **Screen readers:** a card reads *Has lung cancer: yes 44.4%, no 55.6%*, and *observed* when it is. A cell of a table reads its state, its number and its case, in this order: *yes, 0.8. Has bronchitis = yes, Tuberculosis or cancer = no*. In a marked column it adds *This column adds up to 0.9*.
 
 ## Risks
 
@@ -901,5 +1085,5 @@ They are Swing components painted off screen, not a working program. They show t
 networks that come with it: *asia*, *oil-wildcatter*, *Pathfinder* (with *SINUSES* and *FCB* observed) and *alarm*. The
 decisions screen has the numbers of *oil-wildcatter* with *Seismic test?* = yes, as its section explains. The
 recent files and their dates are illustrative, and the numbers typed as uncertain evidence are made up. In the grid,
-*After* is *Now* times the typed column, scaled to add up to 1. The MEBN and Learning pictures come from their own pages. The *before*
+*After* is *Now* times the typed column, scaled to add up to 1. In the picture of **Fill**, two numbers of the third column were set to 0. The MEBN and Learning pictures come from their own pages. The *before*
 picture is UnBBayes 4.50.0. Source: `tools/design-mockups/`.

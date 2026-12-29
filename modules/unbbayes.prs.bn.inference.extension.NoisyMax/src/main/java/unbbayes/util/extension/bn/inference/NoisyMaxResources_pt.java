@@ -33,5 +33,8 @@ public class NoisyMaxResources_pt extends ListResourceBundle {
 		{ "negativeInfluenceToolTip", "Abre um formulário para selecionar os pais com influência negativa." },
 		{ "iciJunctionTreeName", "Árvore de Junção com ICI" },
 		{ "iciJunctionTreeDescription", "Algoritmo de árvore de junção otimizado para nós ICI." },
+		{ "errorMarginLabel", "Maior diferença do Noisy-MAX (ε): " },
+		{ "errorMarginToolTip", "<html>Uma tabela conta como Noisy-MAX se nenhum número dela difere do Noisy-MAX mais do que isto.<br>"
+			+ "Com um valor maior, mais tabelas contam, mas as probabilidades podem ficar erradas, sobretudo as de eventos raros.</html>" },
 	};
 }

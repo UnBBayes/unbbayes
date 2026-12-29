@@ -55,13 +55,56 @@ public final class PluginExchange {
 
 	static final String JOURNAL = "exchange.json";
 	static final String REPLACED = ".replaced";
+	/** How many starts in a row couldn't put things in order. It is there only while that is so. */
+	static final String UNFINISHED = "unfinished";
 	private static final int FORMAT = 1;
+
+	/**
+	 * Why nothing can be changed until it is repaired. It is told by the files alone, so the start and the window, which opens later, say the
+	 * same.
+	 */
+	public static final class Trouble {
+
+		private final boolean readable;
+		private final boolean again;
+		private final List<String> missing;
+
+		private Trouble(boolean readable, boolean again, List<String> missing) {
+			this.readable = readable;
+			this.again = again;
+			this.missing = missing;
+		}
+
+		/**
+		 * @return true if the last start couldn't finish or take back its changes, mostly because a file is in use. The next start tries again.
+		 *         False if what it wrote down can't be read: then no start can go on, until {@link PutAside#run} was called
+		 */
+		public boolean isReadable() {
+			return readable;
+		}
+
+		/** @return whether more than one start in a row has tried it */
+		public boolean isAgain() {
+			return again;
+		}
+
+		/** @return the names of the plug-ins that may be missing now; empty if nobody knows */
+		public List<String> getMissing() {
+			return Collections.unmodifiableList(missing);
+		}
+	}
 
 	/** What the start did. */
 	public static final class Result {
 
 		private final List<WaitingChange> done = new ArrayList<WaitingChange>();
 		private final List<WaitingChange> notDone = new ArrayList<WaitingChange>();
+		private Trouble trouble;
+
+		/** @return why nothing can be changed any more before it is repaired; null if all is in order */
+		public Trouble getTrouble() {
+			return trouble;
+		}
 
 		/** @return what was changed: updated, new or removed */
 		public List<WaitingChange> getDone() {
@@ -95,7 +138,7 @@ public final class PluginExchange {
 	 * @param core the version of the UnBBayes that is starting
 	 * @param lock of the same folder. If it isn't {@linkplain PluginFolderLock#isAlone() alone}, nothing is changed
 	 * @return what was done
-	 * @throws IOException if what waits can't be read, or the disk can't be written at all. UnBBayes can start in any case
+	 * @throws IOException if the folder can't be read. UnBBayes can start in any case
 	 */
 	public static Result run(File plugins, Collection<PluginCopy> others, Version core, PluginFolderLock lock) throws IOException {
 		return run(plugins, others, core, lock.isAlone(), new Disk());
@@ -109,23 +152,86 @@ public final class PluginExchange {
 		} else {
 			exchange.allNotDone(null);
 		}
+		exchange.result.trouble = getTrouble(plugins);
 		return exchange.result;
 	}
 
-	private void allNotDone(Failure why) throws IOException {
-		WaitingChanges.read(arriving).forEach(each -> result.notDone.add(each.withFailure(why)));
+	/**
+	 * @param plugins the folder for the user's plug-ins
+	 * @return what stops all changes in it; null if nothing does. It only reads
+	 */
+	public static Trouble getTrouble(File plugins) {
+		Path folder = plugins.toPath().toAbsolutePath().normalize();
+		Path arriving = folder.resolve(PluginInstaller.ARRIVING);
+		try {
+			List<WaitingChange> waiting = WaitingChanges.read(arriving);
+			if (!Files.exists(arriving.resolve(JOURNAL))) {
+				return null;
+			}
+			Journal journal = new Journal(folder);
+			// one that is new wasn't there before, and nobody misses one that goes
+			List<String> missing = waiting.stream().filter(each -> !journal.done && journal.isOf(each) && each.getFrom() != null && each.getRelease() != null)
+					.map(WaitingChange::getName).collect(Collectors.toList());
+			return new Trouble(true, getStarts(arriving) > 1, missing);
+		} catch (IOException e) {
+			Debug.println(PluginExchange.class, "What the last start left can't be read", e);
+			return new Trouble(false, false, Collections.<String>emptyList());
+		}
+	}
+
+	private static int getStarts(Path arriving) {
+		Path file = arriving.resolve(UNFINISHED);
+		try {
+			return Files.exists(file) ? Integer.parseInt(new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim()) : 0;
+		} catch (IOException | NumberFormatException e) { // then it is told as if it were the first time
+			Debug.println(PluginExchange.class, "Can't read " + file, e);
+			return 0;
+		}
+	}
+
+	/** Counts this start if it leaves something for the next one. */
+	private void count() {
+		Path file = arriving.resolve(UNFINISHED);
+		try {
+			if (Files.exists(arriving.resolve(JOURNAL))) {
+				disk.write(file, String.valueOf(getStarts(arriving) + 1));
+			} else if (Files.exists(file)) {
+				disk.delete(file);
+			}
+		} catch (IOException e) {
+			Debug.println(PluginExchange.class, "Can't count this start", e);
+		}
+	}
+
+	private void allNotDone(Failure why) {
+		try {
+			WaitingChanges.read(arriving).forEach(each -> result.notDone.add(each.withFailure(why)));
+		} catch (IOException e) { // the trouble tells it
+			Debug.println(PluginExchange.class, "Nobody knows what waits", e);
+		}
 	}
 
 	private void run() throws IOException {
-		if (Files.exists(arriving.resolve(JOURNAL))) {
+		Trouble before = getTrouble(plugins.toFile());
+		if (before != null && !before.isReadable()) {
+			allNotDone(Failure.BLOCKED);
+			return;
+		}
+		if (before != null) {
 			try {
 				recover();
 			} catch (IOException e) {
 				Debug.println(PluginExchange.class, "What the last start left can't be put in order now. The next start tries again", e);
-				allNotDone(Failure.IN_USE);
+				allNotDone(Failure.BLOCKED);
+				count();
 				return;
 			}
 		}
+		exchange();
+		count();
+	}
+
+	private void exchange() throws IOException {
 		List<WaitingChange> waiting = WaitingChanges.read(arriving);
 		if (waiting.isEmpty()) {
 			return;
@@ -166,7 +272,8 @@ public final class PluginExchange {
 				result.done.addAll(step);
 			} catch (IOException e) {
 				Debug.println(PluginExchange.class, "Not changed now, and tried again at the next start: " + step, e);
-				step.forEach(each -> failures.put(each.getKey(), Failure.IN_USE));
+				Failure why = canWrite() ? Failure.IN_USE : Failure.NOT_WRITABLE;
+				step.forEach(each -> failures.put(each.getKey(), why));
 				if (Files.exists(arriving.resolve(JOURNAL))) { // it couldn't be taken back, or not written down. The next start has to do it
 					break;
 				}
@@ -185,6 +292,17 @@ public final class PluginExchange {
 			} catch (IOException e) { // what is done is written down already, only the reasons aren't
 				Debug.println(PluginExchange.class, "Can't write down why something wasn't changed", e);
 			}
+		}
+	}
+
+	/** @return whether a file can be made in the folder. The rights that a system names don't tell it everywhere, so this tries it */
+	private boolean canWrite() {
+		try {
+			Files.delete(Files.createTempFile(plugins, ".try", null));
+			return true;
+		} catch (IOException e) {
+			Debug.println(PluginExchange.class, "Can't write in " + plugins, e);
+			return false;
 		}
 	}
 
@@ -314,6 +432,10 @@ public final class PluginExchange {
 
 	/** Somebody can have put another plug-in into a folder with this name. It stays, and the loader takes the newest of each plug-in. */
 	private Path getFreePlace(String name, Set<Path> leaving, Set<Path> taken) {
+		return getFreePlace(plugins, name, leaving, taken);
+	}
+
+	static Path getFreePlace(Path plugins, String name, Set<Path> leaving, Set<Path> taken) {
 		Path place = plugins.resolve(name);
 		for (int i = 2; taken.contains(place) || Files.exists(place, LinkOption.NOFOLLOW_LINKS) && !leaving.contains(place); i++) {
 			place = plugins.resolve(name + "-" + i);
@@ -352,56 +474,93 @@ public final class PluginExchange {
 		disk.delete(arriving.resolve(JOURNAL));
 	}
 
-	/** Undoes the moves that were made, the last one first. It can be stopped too, and done again. */
 	private void takeBack(List<Path[]> moves) throws IOException {
+		takeBack(moves, disk);
+	}
+
+	/** Undoes the moves that were made, the last one first. It can be stopped too, and done again. */
+	static void takeBack(List<Path[]> moves, Disk disk) throws IOException {
 		for (int i = moves.size() - 1; i >= 0; i--) {
 			Path from = moves.get(i)[0];
 			Path to = moves.get(i)[1];
 			// the same name can be there twice: as an old folder that goes, and as the new one. Only a move that was made left its first place
-			if (Files.exists(to, LinkOption.NOFOLLOW_LINKS) && !Files.exists(from, LinkOption.NOFOLLOW_LINKS)) {
+			if (Files.exists(to, LinkOption.NOFOLLOW_LINKS) && !Files.exists(from, LinkOption.NOFOLLOW_LINKS) && !isOldThere(moves, i)) {
+				// somebody can have deleted the downloads since then. Without their folder, no start would come to the old version (#4070)
+				Files.createDirectories(from.getParent());
 				disk.move(to, from);
 			}
 		}
 	}
 
+	/**
+	 * If the downloads were deleted, a new folder is missing in its first place although it was never moved. What has its name in the
+	 * plug-ins' folder is then the old one, which must stay.
+	 *
+	 * @return whether the old folder that had to leave the target of this move first is still there, or there again
+	 */
+	private static boolean isOldThere(List<Path[]> moves, int move) {
+		Path place = moves.get(move)[1];
+		for (Path[] earlier : moves.subList(0, move)) {
+			if (earlier[0].equals(place)) {
+				// the folder that it goes to is made before the first move. If that is gone too, nothing can be told from it
+				return !Files.exists(earlier[1], LinkOption.NOFOLLOW_LINKS) && Files.isDirectory(earlier[1].getParent());
+			}
+		}
+		return false;
+	}
+
 	/** What the last start, which was stopped, left to do. */
 	private void recover() throws IOException {
-		Path file = arriving.resolve(JOURNAL);
-		boolean done;
-		Map<String, String> made = new LinkedHashMap<String, String>();
-		List<Path[]> moves = new ArrayList<Path[]>();
-		try {
-			JSONObject text = new JSONObject(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-			if (text.getInt("format") != FORMAT) {
-				throw new JSONException("format " + text.getInt("format"));
-			}
-			done = text.getBoolean("done");
-			for (Object each : text.getJSONArray("changes")) {
-				made.put(((JSONArray) each).getString(0), ((JSONArray) each).getString(1));
-			}
-			for (Object each : text.getJSONArray("moves")) {
-				moves.add(new Path[] { inside(((JSONArray) each).getString(0)), inside(((JSONArray) each).getString(1)) });
-			}
-		} catch (JSONException | ClassCastException | IllegalArgumentException e) {
-			throw new IOException(file + " can't be read: " + e.getMessage(), e);
-		}
-		if (done) {
+		Journal journal = new Journal(plugins);
+		if (journal.done) {
 			List<WaitingChange> waiting = WaitingChanges.read(arriving);
-			List<WaitingChange> group = waiting.stream()
-					.filter(each -> (each.getTo() == null ? "" : each.getTo()).equals(made.get(each.getKey()))).collect(Collectors.toList());
+			List<WaitingChange> group = waiting.stream().filter(journal::isOf).collect(Collectors.toList());
 			finish(group, waiting);
 			result.done.addAll(group);
 		} else {
-			takeBack(moves);
-			disk.delete(file);
+			takeBack(journal.moves);
+			disk.delete(arriving.resolve(JOURNAL));
 		}
 	}
 
-	private Path inside(String name) {
-		Path path = plugins.resolve(name).normalize();
-		if (!path.startsWith(plugins) || path.equals(plugins)) {
-			throw new IllegalArgumentException(name + " is outside");
+	/** What {@link PluginExchange#writeJournal} wrote. */
+	static final class Journal {
+
+		final boolean done;
+		final List<Path[]> moves = new ArrayList<Path[]>();
+		private final Map<String, String> made = new LinkedHashMap<String, String>();
+
+		/** @throws IOException if it can't be read */
+		Journal(Path plugins) throws IOException {
+			Path file = plugins.resolve(PluginInstaller.ARRIVING).resolve(JOURNAL);
+			try {
+				JSONObject text = new JSONObject(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+				if (text.getInt("format") != FORMAT) {
+					throw new JSONException("format " + text.getInt("format"));
+				}
+				done = text.getBoolean("done");
+				for (Object each : text.getJSONArray("changes")) {
+					made.put(((JSONArray) each).getString(0), ((JSONArray) each).getString(1));
+				}
+				for (Object each : text.getJSONArray("moves")) {
+					moves.add(new Path[] { inside(plugins, ((JSONArray) each).getString(0)), inside(plugins, ((JSONArray) each).getString(1)) });
+				}
+			} catch (JSONException | ClassCastException | IllegalArgumentException e) {
+				throw new IOException(file + " can't be read: " + e.getMessage(), e);
+			}
 		}
-		return path;
+
+		/** @return whether this change, to this version, was being made */
+		boolean isOf(WaitingChange change) {
+			return (change.getTo() == null ? "" : change.getTo()).equals(made.get(change.getKey()));
+		}
+
+		private static Path inside(Path plugins, String name) {
+			Path path = plugins.resolve(name).normalize();
+			if (!path.startsWith(plugins) || path.equals(plugins)) {
+				throw new IllegalArgumentException(name + " is outside");
+			}
+			return path;
+		}
 	}
 }

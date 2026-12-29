@@ -276,6 +276,28 @@ public class HandlesAndArcsTest {
 		});
 	}
 
+	/** No event comes after the release then (review of #4365). */
+	@Test
+	public void theHandlesGoWhenADragEndsBeyondTheEdgeOfTheCanvas() throws Throwable {
+		open("new", new FlatLightLaf());
+		for (double zoom : new double[] {1, 0.5, 2}) {
+			EdtTestSupport.runOnEdt(() -> {
+				window.getGraphPane().setZoom(zoom);
+				window.getGraphPane().selectNode(node("E"));
+				UShape e = shape("E");
+				send(e, MouseEvent.MOUSE_ENTERED, e.getWidth() / 2, e.getHeight() / 2);
+				UShapeSizeBtn corner = handles(e).get(0);
+				send(corner, MouseEvent.MOUSE_PRESSED, 5, 5);
+				send(corner, MouseEvent.MOUSE_DRAGGED, -5000, 5);
+				assertEquals("while it is dragged", 8, handles(e).size());
+				send(corner, MouseEvent.MOUSE_RELEASED, -5000, 5);
+				assertEquals("at zoom " + zoom, 0, handles(shape("E")).size());
+				window.getGraphPane().getUndoManager().undo();
+			});
+			EdtTestSupport.settle();
+		}
+	}
+
 	@Test
 	public void theHandlesOfTheClassicWindowDoNotChange() throws Throwable {
 		open("classic", new FlatLightLaf());

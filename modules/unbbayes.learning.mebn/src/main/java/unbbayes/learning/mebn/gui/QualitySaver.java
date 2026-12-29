@@ -46,10 +46,14 @@ interface QualitySaver {
 
 	/** @return the question before a file is replaced: <i>Replace</i> or <i>Cancel</i>, which has the focus */
 	static JOptionPane replace(ResourceBundle words, Locale locale, String name) {
+		return question(words, locale, QualityWords.say(words, locale, "export.replace", name));
+	}
+
+	static JOptionPane question(ResourceBundle words, Locale locale, String text) {
 		String cancel = words.getString("cancel");
 		JLabel question = new JLabel();
 		question.putClientProperty("html.disable", Boolean.TRUE); // the name is the user's
-		question.setText(QualityWords.say(words, locale, "export.replace", name));
+		question.setText(text);
 		return new JOptionPane(question, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[] { QualityWords.say(words, locale, "export.replaceIt"), cancel }, cancel);
 	}
 

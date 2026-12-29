@@ -217,6 +217,7 @@ nav:
           - Como contribuir: pt/contribuir.md
           - Arquitetura: pt/arquitetura.md
           - Plug-ins: pt/plugins.md
+          - Leve seu plug-in do UnBBayes 4 para o 5: pt/migrar-plug-in-para-5.md
           - Como citar o UnBBayes: pt/como-citar.md
           - História: pt/historia.md
           - Novidades:
@@ -331,6 +332,7 @@ nav:
       - Safety limits of the web server: developer/web-limits.md
       - How the web server stores networks (op log and snapshots): developer/web-storage.md
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
+      - Young people and the web editor: developer/web-young-people.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - MEBN golden tests: developer/mebn-golden-tests.md
@@ -339,6 +341,7 @@ nav:
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - "Plug-ins: overview": developer/plugins.md
+          - From UnBBayes 4 to 5: developer/migrate-plug-in-to-5.md
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
       - Running in debug mode: wiki/running-unbbayes-in-debug-mode.md
@@ -402,6 +405,7 @@ nav:
       - Evaluation notes:
           - "Language models recall Asia": research/evaluation/llm-memorization.md
           - "Bounded discretization": research/evaluation/bounded-discretization.md
+          - "Huge MEBN tables, and a formula for them": research/evaluation/mebn-summary-nodes.md
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
           - "MEBN structure learning: a go or no-go for 2027": research/strategy/mebn-structure-learning.md

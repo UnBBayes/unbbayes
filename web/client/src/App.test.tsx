@@ -12,7 +12,7 @@ describe('App', () => {
     const info = { service: 'unbbayes-web-server', actions: ['query', 'add_node', 'set_evidence'], staticBuffersOff: true };
     render(<App messages={messagesFor('en')} fetcher={answering(Response.json(info))} />);
 
-    expect(screen.getByRole('status').textContent).toBe('Connecting to the service…');
+    expect(screen.getByText('Connecting to the service…').closest('[role=status]')).toBeTruthy();
     expect(await screen.findByText('Connected to the service: 3 actions available.')).toBeTruthy();
   });
 

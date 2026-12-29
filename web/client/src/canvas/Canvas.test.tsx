@@ -1485,6 +1485,129 @@ describe('Canvas', () => {
     afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
 
+    describe('on a phone (#3658)', () => {
+      let width = 375;
+      /** Answers the two queries about the window's width for a window of this many pixels. */
+      const windowOf = (px: number) => {
+        width = px;
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          get matches() {
+            const [, side, limit] = /\((min|max)-width: (\d+)px\)/.exec(query) ?? [];
+            return side === 'min' ? width >= Number(limit) : side === 'max' && width <= Number(limit);
+          },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      };
+      const shown = () => screen.queryByRole('complementary', { name: 'Evidence and nodes' }) !== null;
+      const remembered = () => localStorage.getItem('unbbayes.leftPanel');
+      const load = () => {
+        render(<Canvas store={store} messages={messagesFor('en')} />);
+        join();
+      };
+      afterEach(() => vi.unstubAllGlobals());
+
+      it.each([
+        [375, null, false], [375, 'open', false], [375, 'closed', false], [599, 'open', false],
+        [600, null, true], [600, 'open', true], [600, 'closed', false], [1280, null, true],
+      ])('at %d px with %s remembered, the panel is there at the start: %s', (px, kept, there) => {
+        windowOf(px);
+        if (kept) {
+          localStorage.setItem('unbbayes.leftPanel', kept);
+        }
+        load();
+        expect(shown()).toBe(there);
+        expect(remembered()).toBe(kept);
+      });
+
+      it.each(['open', 'closed'])('opens and closes there without changing the choice of a wide window (%s)', (kept) => {
+        localStorage.setItem('unbbayes.leftPanel', kept);
+        windowOf(375);
+        load();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Show the evidence panel' })[0]);
+        expect(shown()).toBe(true);
+        expect(remembered()).toBe(kept);
+        fireEvent.click(panel().getByRole('button', { name: 'Hide the evidence panel' }));
+        expect(shown()).toBe(false);
+        expect(remembered()).toBe(kept);
+        fireEvent.keyDown(document.body, { key: 'l', ctrlKey: true });
+        expect(shown()).toBe(true);
+        expect(remembered()).toBe(kept);
+      });
+
+      it('counts the width at the moment of the click: a window made wide remembers again', () => {
+        windowOf(375);
+        load();
+        width = 1280;
+        fireEvent.click(screen.getAllByRole('button', { name: 'Show the evidence panel' })[0]);
+        expect(remembered()).toBe('open');
+      });
+    });
+
+    describe('one side panel at a time below 960 px (#3745)', () => {
+      const load = (width: number) => {
+        vi.stubGlobal('matchMedia', (query: string) => {
+          const [, side, limit] = /\((min|max)-width: (\d+)px\)/.exec(query) ?? [];
+          return { matches: side === 'min' ? width >= Number(limit) : side === 'max' && width <= Number(limit), addEventListener: () => {}, removeEventListener: () => {} };
+        });
+        render(<Canvas store={store} messages={messagesFor('en')} />);
+        join();
+      };
+      afterEach(() => vi.unstubAllGlobals());
+      /** The panels in sight; one that waits is hidden, so it has no role. */
+      const inSight = () => screen.queryAllByRole('complementary').map((panel) => panel.getAttribute('aria-label'));
+      const choose = (node: string, more = {}) => fireEvent.click(screen.getByTestId(`node-${node}`).querySelector('.belief-title')!, more);
+      const rail = (name: string) => fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name }));
+
+      it.each([[959, ['Node Rain']], [960, ['Evidence and nodes', 'Node Rain']]])('at %d px, choosing a node leaves in sight: %s', (width, there) => {
+        load(width);
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        choose('Rain');
+        expect(inSight()).toEqual(there);
+      });
+
+      it('brings the evidence panel back when the chosen node is deleted, by anybody, or a second one is chosen', () => {
+        load(800);
+        choose('Rain');
+        expect(inSight()).toEqual(['Node Rain']);
+        socket.push({ type: 'state', ...garden, version: 4, nodes: [{ ...garden.nodes[1], parents: [] }], edges: [] });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        socket.push({ type: 'state', ...garden, version: 5 });
+        choose('Rain');
+        expect(inSight()).toEqual(['Node Rain']);
+        fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+      });
+
+      it.each(['Enter', ' '])('brings the panel of a node that is chosen already into sight with the key "%s" on its card, not on a state', (key) => {
+        load(800);
+        choose('Rain');
+        rail('Show the evidence panel');
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        const card = screen.getByTestId('node-Rain');
+        fireEvent.keyDown(card.querySelector('.belief-state-button')!, { key });
+        fireEvent.keyDown(card.closest('.react-flow__node')!, { key: 'ArrowRight' });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        fireEvent.keyDown(card.closest('.react-flow__node')!, { key });
+        expect(inSight()).toEqual(['Node Rain']);
+      });
+
+      it('remembers a panel that is opened or closed, not one that waits or comes back', () => {
+        localStorage.removeItem('unbbayes.leftPanel');
+        load(800);
+        const kept = () => localStorage.getItem('unbbayes.leftPanel');
+        choose('Rain');
+        rail('Show the evidence panel');
+        choose('Rain');
+        fireEvent.keyDown(window, { key: 'l', ctrlKey: true });
+        expect(inSight()).toEqual(['Evidence and nodes']);
+        expect(kept()).toBeNull();
+        rail('Hide the evidence panel');
+        expect(kept()).toBe('closed');
+        expect(inSight()).toEqual(['Node Rain']);
+      });
+    });
+
     it('lists every node with its beliefs; click observes, Alt-click rules out, Clear all clears', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       join();

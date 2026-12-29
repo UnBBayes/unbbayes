@@ -86,8 +86,8 @@ public class ApproximateMutualInformationAlgorithmWrapper
 
 			// extract the states of nodes X and Y
 			int[] coord = jointTable.getMultidimensionalCoord(cell);
-			int stateNode1 = coord[jointTable.getVariableIndex((Node) node1)];
-			int stateNode2 = coord[jointTable.getVariableIndex((Node) node2)];
+			int stateNode1 = coord[jointTable.requireVariableIndex((Node) node1)];
+			int stateNode2 = coord[jointTable.requireVariableIndex((Node) node2)];
 
 			// P(X,Y)log(P(X,Y) / P(X)P(Y))
 			float probNode1 = ((ProbabilisticNode) node1)
@@ -504,5 +504,11 @@ public class ApproximateMutualInformationAlgorithmWrapper
 	@Override
 	public boolean propagationChangesNetwork() {
 		return getWrappedAlgorithm().propagationChangesNetwork();
+	}
+
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		getWrappedAlgorithm().evidenceRemoved(node);
 	}
 }

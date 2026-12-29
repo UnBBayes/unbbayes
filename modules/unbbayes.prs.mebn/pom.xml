@@ -149,6 +149,9 @@
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
 		<unbbayes.core.release>4.53.0</unbbayes.core.release>
+		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
+		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
+		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- The time of every entry of the jar and of the plug-in ZIP, so that the same commit always gives the same ZIP
 		     (#3058). It is not the release's date and never needs to change. -->
@@ -322,7 +325,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>${unbbayes.core.release}</version>
+			<version>${unbbayes.core.version}</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/mebn.md (#420, #443) -->
@@ -416,6 +419,8 @@
 			<id>release</id>
 			<properties>
 				<release.allowSnapshots>false</release.allowSnapshots>
+				<!-- a release is built on the released core only (see unbbayes.core.version above) -->
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 			</properties>
 			<build>
 				<plugins>

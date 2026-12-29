@@ -2,7 +2,7 @@
 
 <!-- #3025. Pictures and numbers: tools/docs-screenshots/MebnLearningOwnData.java, which presses the window's own buttons on python/mebn-learning/examples/flights.
      python/mebn-learning/tests/test_tutorial_own_data.py compares this page's numbers, and the Portuguese one's, with a run of the program.
-     Part 7: tools/docs-screenshots/MebnLearningMostCommon.java, on python/mebn-learning/examples/towns. -->
+     Part 7, and the picture of the settings: tools/docs-screenshots/MebnLearningMostCommon.java, on python/mebn-learning/examples/towns. -->
 
 You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
 tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
@@ -209,7 +209,7 @@ table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows wha
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/light/07-review-not-tried.png#only-light)
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/dark/07-review-not-tried.png#only-dark)
 
-**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor.
+**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor. [Part 9](#9-take-your-rows-to-the-mebn-editor) shows how to take your rows along.
 
 ??? tip "Remove an arc that makes no sense"
     The test can't tell you whether an arc makes sense. Only you can. *humid → hour* got a ✓, because evenings and mornings differ in humidity. But the
@@ -285,6 +285,65 @@ Your own tables rarely come with a known rule. So compare on **Quality**, and ex
     - **It needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with *'if' or '[' expected, but found 'l'*. Update the plug-in then. If you give the file to somebody else, tell them, too: *Review* says it beside **Save as…**, and so does `report.md`.
     - **You can add houses to a town, up to a limit.** With 3 paints, the learner uses the most common value for up to 11 houses in a town. With a few more, UnBBayes may still answer, and rightly. With many
       more, it says at once that the table *would have* too many *cells*, and gives no answer.
+
+## 8. When you have little data: the prior
+
+*New in version 0.5.0.*
+
+With few rows, a table has cells with hardly any cases. The **prior** decides how the learner fills them, and so also which links it accepts. You choose it on **Columns**, under **Learning settings…** ([picture](#7-when-most-of-the-rows-matter)):
+
+- **BDeu1 (usual):** more cautious with few rows. It may miss a link that is really there.
+- **CELL1:** often accepts a link with fewer rows. That can find more of the real links when you have little data, but it can also accept a link that isn't there.
+
+**Several rows for each person, customer or patient? Keep BDeu1.** The learner counts every row as separate evidence, although the rows of one person are alike. `CELL1` can then
+take something that only tells the people in your table apart for a real influence, such as a favourite colour. For new people, the model can then be wrong.
+`BDeu1` makes this mistake less often, but it can make it too, above all when the rows of one person are much alike. So check a link from a column about the person before you rely on it.
+
+**With a lot of data, and rows that aren't grouped by person,** the two often give nearly the same model. If you aren't sure, learn with both and compare on **Quality** how well each predicts the rows it hasn't seen.
+If the gains of the two runs are close, keep `BDeu1`. Each gain has a range, but there is none for the difference between two runs.
+Use one or the other, and say in your report that you tried both. The second run counts as another use of the test rows.
+
+**With several rows for each person, that comparison only helps if whole people are held out.** Otherwise a person's rows are on both sides, and a model that only knows
+the people looks good. Look on **Quality** under *Tested on*, at the line of the column that has several rows for each person, such as the score of a rating. A column of the person itself can have other groups:
+
+| *Tested on* says | Are whole people held out? |
+|---|---|
+| groups **by Person**, or by a table that only Person points to, such as City | Yes |
+| groups by another table, such as Restaurant | No, a person rates several restaurants. The fewest groups that are at least 30 make the test, and here those are the restaurants |
+| only the rows of that table, such as *300 rows of Rating*, because the people aren't a table of their own, or there are fewer than 10 of them | No. If they have no table, give them one with a key, link the rows to it, and then look here again |
+| days | No. The test is on later rows, also of people it knows. *None: test on random rows* under **Dates to use** tests on groups |
+
+Where the answer is *No*, the comparison can't tell you which one is better for new people. Keep `BDeu1`.
+
+The start page and **Quality** name `CELL1` when a run used it. If you remove an arc from such a run and learn again, the new run uses `CELL1` too. A model that you learned before stays as it is.
+
+## 9. Take your rows to the MEBN editor
+
+*New in version 0.5.0. The editor needs the MEBN plug-in 1.26.0 or later for most tables.*
+
+The model alone knows none of your rows. **Save as…** can write them into a second file, and then you can ask about them in the MEBN editor. We go on with the towns of part 7.
+
+**Did you try *at least one* at the end of part 7?** That model gives another answer. Go back to **Columns**, tick *Also try the most common value of linked rows* again under **Learning settings…**, and click **Learn**.
+
+1. On **Review**, click **Save as…** and tick **Also save the data**. Below the tick you see what the file gets: 907 rows, 160 of `town` and 747 of `house`. Save as `towns.ubf`. The rows are then in `towns.plm`, beside it.
+
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/light/12-save-data.png#only-light)
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/dark/12-save-data.png#only-dark)
+
+2. In UnBBayes, open `towns.ubf`. In the editor's toolbar, click **Load Knowledge Base** and choose `towns.plm`.
+3. Click **Show findings editing pane** and select `town__style`. The list below has the style of every town. Select `town__style(t12 (town))=blue`, and click **Remove selected finding**. Your file stays as it is.
+4. Click **Execute Query**. Select `town__style`, click the button that goes on, choose `t12`, and start the question.
+
+The editor says *blue, 99.81%*, the same as **Ask** in part 7. It also shows where the answer comes from: the seven houses of the town, their most common paint, and the climate.
+
+**Why step 3?** The file says that `t12` is blue, so without that step the editor answers *blue, 100%*. It takes what it is told as certain. **Ask** leaves the value out by itself.
+
+!!! warning "These are your rows"
+    `towns.plm` is a text file with the keys, the links and the learned values of all your rows. Look through it before you share it. Its first lines say what it has, and `;` marks them as notes.
+
+??? note "The flights are too many"
+    With the flights of this tutorial, the tick is off: they have 13,862 rows, and the MEBN editor gets slow with more than about 10,000. A single question can then take minutes. **Ask** works with larger tables too, because it takes only the rows that matter.
+    To write the file all the same, use the command [`save-data`](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/save-data.md) with `--all-rows`.
 
 ## What to take with you
 

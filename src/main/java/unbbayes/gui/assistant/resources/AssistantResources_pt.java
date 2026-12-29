@@ -120,6 +120,8 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "evidenceLine", "{0} = {1}" },
 			{ "evidenceNotLine", "{0} não é \"{1}\"" },
 			{ "evidenceRangeLine", "{0}: {1}" },
+			{ "evidenceUncertainLine", "{0}: evidência incerta" },
+			{ "evidenceNotAndUncertainLine", "{0} não é \"{1}\", e evidência incerta" },
 			{ "clearedLine", "{0} limpo" },
 			{ "noEvidence", "Sem evidências: as barras mostram as probabilidades a priori" },
 			{ "clearEvidence", "Limpar" },

@@ -157,6 +157,11 @@ abstract class PartButton extends JToggleButton {
 		return sizeWith(shownWord());
 	}
 
+	/** @return the measures of a word that isn't bold, as it is drawn: on macOS a derived font can be wider than the one it comes from */
+	FontMetrics drawnMetrics() {
+		return getFontMetrics(getFont().deriveFont(Font.PLAIN));
+	}
+
 	/** @return the size with this word, or with the shape alone if it is null */
 	Dimension sizeWith(String word) {
 		int width = 2 * UIScale.scale(side) + widthAfter();

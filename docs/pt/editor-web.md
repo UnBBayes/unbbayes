@@ -16,7 +16,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Novidades da 1.3.0
 
-Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120), menos o último.
+Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
   decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
@@ -26,6 +26,11 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
   Se você usou esses números da 1.2.0 ou de uma versão anterior, abra a rede de novo e confira.
 - **Você pode descartar uma opção de uma decisão** (#3675), e as outras continuam em aberto.
 - **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
+- **Mostre uma rede a uma turma** (#3888): o dono pode deixar os outros só assistirem e, depois, trabalharem na mesma rede.
+  [Com uma turma](#com-uma-turma) tem os passos.
+- **Ver a galeria** (#4042), na página inicial, está sempre lá, também quando você já tem redes suas. **De uma URL…**, abaixo dos cartões, abre um arquivo de qualquer endereço.
+- **No celular, a rede vem primeiro** (#3658): o painel de evidências começa fechado. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel.
+- **No celular ou no tablet, escolher um nó não esconde mais a rede** (#3745): [um painel por vez](#no-celular-ou-no-tablet) abre embaixo da rede ou ao lado dela.
 - **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
@@ -58,7 +63,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 
 ### Limites conhecidos da 1.2.0
 
-A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige, menos o último.
+A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige.
 
 - **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
 - **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
@@ -151,8 +156,9 @@ rede, 1000 por padrão).
 - **Nova rede** começa uma rede vazia.
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
-- **Da galeria ou de uma URL…** abre um de 11 modelos clássicos, com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o
-  seu navegador, nunca o servidor. O menu **Arquivo** do editor também tem essa opção.
+- **Ver a galeria** mostra redes prontas: um clique abre uma cópia só sua. Abaixo delas, **Da galeria ou de uma URL…** abre um de 11 modelos clássicos,
+  com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o seu navegador, nunca o servidor. **De uma URL…**, abaixo dos
+  cartões, e o menu **Arquivo** do editor abrem a mesma janela. Até a 1.2.0, o próprio cartão se chama **Da galeria ou de uma URL…**.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
   que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você
@@ -186,6 +192,8 @@ rede, 1000 por padrão).
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
+  O navegador lembra se o painel de evidências estava aberto. No celular ele sempre começa fechado, para você ver primeiro a
+  rede toda, e o que você faz ali não muda o que encontra em uma tela larga.
 - **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
@@ -204,10 +212,23 @@ Vários toques seguidos são um só passo para **Desfazer**.
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
 
+Uma rede grande pode levar alguns minutos para abrir em uma conexão lenta. O que outras pessoas mudam enquanto isso já aparece quando ela abre.
+
 Em uma rede muito grande, uma edição pode ser grande demais para desfazer de uma vez. Antes de remover ou recortar
 tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
 tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
 faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
+
+### No celular ou no tablet
+
+Em uma janela com menos de 960 pixels de largura, o painel de evidências, a análise e o painel do nó escolhido aparecem um por vez, para a
+rede manter o seu espaço: ao lado dela, ou embaixo dela em uma janela com menos de 600 pixels.
+
+- **Escolha um nó** pelo nome no canvas, no painel de evidências ou com **Buscar**: o painel dele abre, e o nó continua à vista.
+  No canvas, aproxime com dois dedos até conseguir ler os nomes antes de tocar em um.
+- **O último painel que você abriu fica à vista.** Os outros esperam: **Fechar**, ou um toque no canvas vazio, traz de volta o painel de evidências como você o
+  deixou, com a mesma aba, o mesmo lugar na lista e o que você digitou.
+- **Os botões da barra de ferramentas** trazem um painel de volta ou ocultam o que está à vista.
 
 ### Quando uma alteração ainda não foi salva
 
@@ -409,6 +430,26 @@ linha da rede na página inicial.
   versões anteriores, [exporte a rede](#copiar-colar-exportar-e-imprimir), abra o arquivo como uma rede nova e compartilhe essa.
 
 Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evidências.
+
+#### Com uma turma
+
+Desde a 1.3.0, você pode primeiro mostrar uma rede e depois deixar a turma trabalhar nela (#3888). Um link basta:
+
+1. Clique em **Compartilhar** e ligue **Os outros só assistem**. Agora só você pode mudar a rede.
+2. Crie um link com **Pode editar** que termine depois da aula e mande-o para todos. Eles veem na hora o que você faz, inclusive as evidências, e não precisam de conta.
+3. Quando for a vez deles, clique em **Os outros só assistem**, ao lado do nome da rede, e depois em **Desligar**. Todos trabalham na mesma rede.
+   Para voltar a mostrar, ligue de novo.
+4. Depois da aula, use **Revogar** no link, se ele ainda não tiver terminado.
+
+Bom saber:
+
+- **A chave só tira.** Os links e os papéis ficam como estão. Quando você desliga, cada pessoa pode fazer o que podia antes, e nada mais.
+- **A chave fica ligada até você desligar,** mesmo que você feche o navegador. **Buscar** (⌘K / Ctrl+K) também tem os comandos: **Deixar os outros só assistirem** e **Liberar a edição**.
+- **O que alguém estava fazendo** não é salvo por cima do seu trabalho. Uma alteração que o servidor ainda não tinha aparece em uma lista na página da pessoa. O que ela digitou
+  no painel do nó continua lá, e ela pode aplicar quando puder editar de novo.
+- **Para testar algo por conta própria,** o aluno clica em **Só leitura** e em **Abrir uma cópia**. A cópia é dele.
+- **Uma turma grande atrás de uma só conexão de internet:** no máximo 60 editores podem ficar abertos ali ao mesmo tempo, e as pessoas sem conta podem fazer, juntas, 100 edições
+  por segundo. Quem mantém o servidor pode [mudar esses limites](#limites-de-segurança).
 
 ### Sua conta
 

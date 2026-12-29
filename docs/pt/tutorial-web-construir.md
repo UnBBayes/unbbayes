@@ -61,7 +61,8 @@ nós copiados e a tabela. Recortar (⌘X / Ctrl+X) move os nós. Desfazer desfaz
    branco, ajustada à página. **Imprimir tabela…** na busca imprime a tabela de um nó.
 2. Volte à página inicial, clique em **Abrir um arquivo…** (ou solte um arquivo na página) e escolha `asia.net` da pasta
    `examples/bn/net` do repositório. A importação lê os mesmos formatos, e o editor lista os avisos do arquivo.
-3. Na página inicial, clique em **Da galeria ou de uma URL…**. A lista tem 11 modelos clássicos, cada um com o número de nós, a licença e um link para a
+3. Na página inicial, clique em **Ver a galeria** e depois, abaixo dos exemplos, em **Da galeria ou de uma URL…** (até a 1.2.0, o próprio cartão tem esse
+   nome). A lista tem 11 modelos clássicos, cada um com o número de nós, a licença e um link para a
    fonte. Clique em **Asia (chest clinic)**: a página seguinte diz quem fez o modelo e de onde ele vem. **Abrir modelo** abre uma cópia só sua.
    Sete dos modelos vêm com o UnBBayes. Os outros quatro aparecem como **não informada**, porque a fonte não diz a licença: se o seu navegador não conseguir
    baixar o arquivo de lá, a janela pede que você o baixe pela página da fonte e depois o abra. O UnBBayes confere se é o arquivo esperado.
@@ -157,10 +158,14 @@ Para alterar um nó contínuo, ou calcular crenças para uma rede assim, abra o 
 
 Abra o mesmo endereço no celular, ou deixe a janela do navegador estreita.
 
-1. No começo o painel de evidências cobre quase tudo. Feche-o com **Ocultar o painel de evidências**, o botão no canto dele: a rede então ocupa a tela.
-2. A barra superior mantém o nome da rede. O botão com três pontos tem o resto: **Buscar**, **Desfazer**, **Refazer**, **Limpar evidências**, **Organizar**,
+1. A rede ocupa a tela. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel embaixo dela, e **Ocultar o painel de evidências**,
+   o botão no canto dele, fecha o painel. (Até a 1.2.0, o painel começa aberto e cobre quase tudo.)
+2. Aproxime com dois dedos até conseguir ler os nomes e toque no nome de um nó: o painel dele abre embaixo da rede, e o nó continua à vista.
+   **Fechar**, na primeira linha do painel, traz de volta o que estava ali antes.
+   (Até a 1.2.0, o painel cobre a rede.)
+3. A barra superior mantém o nome da rede. O botão com três pontos tem o resto: **Buscar**, **Desfazer**, **Refazer**, **Limpar evidências**, **Organizar**,
    **Arquivo**, **Exportar**, o tema e **Ajuda**.
-3. Se você perder a rede de vista, toque em **Ajustar a rede à tela**, o último botão à esquerda. Aproxime um cartão com dois dedos.
+4. Se você perder a rede de vista, toque em **Ajustar a rede à tela**, o último botão à esquerda. Aproxime um cartão com dois dedos.
 
 ![O editor no celular, com o menu aberto](../assets/tutorials/web-build-pt/10-phone.png)
 

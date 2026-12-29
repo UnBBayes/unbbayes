@@ -211,7 +211,7 @@ tabela com um lugar para cada um. A [parte 7](#7-quando-importa-a-maioria-das-li
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/light/07-review-not-tried.png#only-light)
 ![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/dark/07-review-not-tried.png#only-dark)
 
-**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes.
+**Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes. A [parte 9](#9-leve-as-suas-linhas-para-o-editor-mebn) mostra como levar as suas linhas junto.
 
 ??? tip "Remover um arco que não faz sentido"
     O teste não sabe dizer se um arco faz sentido. Só você sabe. *humid → hour* recebeu um ✓, porque a noite e a manhã têm umidades diferentes. Mas não é
@@ -287,6 +287,65 @@ As suas próprias tabelas raramente vêm com uma regra conhecida. Então compare
     - **Ele precisa do plug-in MEBN 1.25.0 ou mais novo.** A versão 1.24.0 abre o arquivo, mas uma pergunta termina com *'if' or '[' expected, but found 'l'*. Nesse caso, atualize o plug-in. Se você der o arquivo a outra pessoa, avise também: *Revisar* diz isso ao lado de **Salvar como…**, e o `report.md` também.
     - **Você pode acrescentar casas a uma cidade, até um limite.** Com 3 cores, o aprendiz usa o valor mais comum para até 11 casas numa cidade. Com algumas a mais, o UnBBayes talvez ainda responda, e certo. Com muitas
       a mais, ele diz logo que a tabela teria células demais (*would have … cells*), e não dá resposta.
+
+## 8. Quando você tem poucos dados: o prior
+
+*Novidade da versão 0.5.0.*
+
+Com poucas linhas, uma tabela tem células com quase nenhum caso. O **prior** decide como o aprendiz as preenche e, por isso, também quais ligações ele aceita. Você o escolhe em **Colunas**, em **Configurações do aprendizado…** ([imagem](#7-quando-importa-a-maioria-das-linhas)):
+
+- **BDeu1 (usual):** mais cauteloso com poucas linhas. Pode deixar de encontrar uma ligação que existe de verdade.
+- **CELL1:** muitas vezes aceita uma ligação com menos linhas. Assim pode encontrar mais das ligações reais quando há poucos dados, mas também pode aceitar uma ligação que não existe.
+
+**Várias linhas para cada pessoa, cliente ou paciente? Fique com BDeu1.** O aprendiz conta cada linha como uma evidência separada, embora as linhas de uma mesma pessoa sejam parecidas. `CELL1` pode então
+tomar por influência real algo que só distingue as pessoas da sua tabela, como a cor favorita. Para pessoas novas, o modelo pode errar.
+`BDeu1` comete esse erro com menos frequência, mas também pode cometê-lo, principalmente quando as linhas de uma mesma pessoa são muito parecidas. Por isso, confira uma ligação que vem de uma coluna sobre a pessoa antes de confiar nela.
+
+**Com muitos dados, e linhas que não são agrupadas por pessoa,** os dois muitas vezes dão quase o mesmo modelo. Se você não tiver certeza, aprenda com os dois e compare em **Qualidade** como cada um prevê as linhas que não viu.
+Se os ganhos das duas execuções forem próximos, fique com `BDeu1`. Cada ganho tem uma faixa, mas não há uma para a diferença entre duas execuções.
+Use um dos dois e diga no seu relatório que testou ambos. A segunda execução conta como mais um uso das linhas de teste.
+
+**Com várias linhas para cada pessoa, essa comparação só ajuda se pessoas inteiras ficam fora do aprendizado.** Senão, há linhas da mesma pessoa dos dois lados, e um modelo que só conhece
+as pessoas parece bom. Olhe em **Qualidade**, em *Testado em*, a linha da coluna que tem várias linhas para cada pessoa, como a nota de uma avaliação. Uma coluna da própria pessoa pode ter outros grupos:
+
+| *Testado em* diz | Pessoas inteiras ficam de fora? |
+|---|---|
+| grupos **por Person** (a pessoa), ou por uma tabela para a qual só Person aponta, como City (a cidade) | Sim |
+| grupos por outra tabela, como Restaurant | Não, uma pessoa avalia vários restaurantes. O teste usa o menor número de grupos que chega a 30, e aqui esses são os restaurantes |
+| só as linhas dessa tabela, como *300 linhas de Rating* (a avaliação), porque as pessoas não têm uma tabela própria, ou são menos de 10 | Não. Se as pessoas não têm tabela, crie uma com uma chave, ligue as linhas a ela e olhe aqui de novo |
+| dias | Não. O teste usa linhas posteriores, também de pessoas que o modelo conhece. A opção *Nenhuma: testar em linhas sorteadas*, em **Datas a usar**, testa em grupos |
+
+Onde a resposta é *Não*, a comparação não diz qual dos dois é melhor para pessoas novas. Fique com `BDeu1`.
+
+A página inicial e **Qualidade** mostram `CELL1` quando uma execução o usou. Se você remover um arco de uma execução assim e aprender de novo, a nova execução também usa `CELL1`. Um modelo que você aprendeu antes fica como está.
+
+## 9. Leve as suas linhas para o editor MEBN
+
+*Novidade da versão 0.5.0. Para a maioria das tabelas, o editor precisa do plug-in MEBN 1.26.0 ou mais novo.*
+
+O modelo sozinho não conhece nenhuma das suas linhas. **Salvar como…** pode gravá-las num segundo arquivo, e então você pode perguntar sobre elas no editor MEBN. Continuamos com as cidades da parte 7.
+
+**Você testou *ao menos uma* no fim da parte 7?** Aquele modelo dá outra resposta. Volte a **Colunas**, marque de novo *Tentar também o valor mais comum das linhas ligadas* em **Configurações do aprendizado…** e clique em **Aprender**.
+
+1. Em **Revisar**, clique em **Salvar como…** e marque **Salvar também os dados**. Embaixo aparece o que o arquivo recebe: 907 linhas, 160 de `town` e 747 de `house`. Salve como `towns.ubf`. As linhas ficam em `towns.plm`, ao lado dele.
+
+    ![A janela que salva o modelo aprendido, com Salvar também os dados marcado: 907 linhas](../assets/tutorials/mebn-learning-own-data-pt/light/12-save-data.png#only-light)
+    ![A janela que salva o modelo aprendido, com Salvar também os dados marcado: 907 linhas](../assets/tutorials/mebn-learning-own-data-pt/dark/12-save-data.png#only-dark)
+
+2. No UnBBayes, abra `towns.ubf`. Na barra do editor, clique em **Carregar Base de Conhecimento** e escolha `towns.plm`.
+3. Clique em **Evidências** e selecione `town__style`. A lista embaixo tem o estilo de cada cidade. Selecione `town__style(t12 (town))=blue` e clique em **Remover evidência selecionada**. O seu arquivo fica como está.
+4. Clique em **Executar Query**. Selecione `town__style`, clique no botão que segue adiante, escolha `t12` e comece a pergunta.
+
+O editor diz *blue, 99,81%*, o mesmo que **Perguntar** na parte 7. Ele também mostra de onde vem a resposta: as sete casas da cidade, a cor mais comum delas e o clima.
+
+**Por que o passo 3?** O arquivo diz que `t12` é `blue`. Então, sem esse passo, o editor responde *blue, 100%*: para ele, o que foi informado é certo. **Perguntar** deixa o valor de fora sozinho.
+
+!!! warning "São as suas linhas"
+    `towns.plm` é um arquivo de texto com as chaves, as ligações e os valores aprendidos de todas as suas linhas. Olhe o arquivo antes de compartilhá-lo. As primeiras linhas dele dizem, em inglês, o que ele tem, e começam com `;`.
+
+??? note "Os voos são linhas demais"
+    Com os voos deste tutorial, não dá para marcar a opção: são 13.862 linhas, e o editor MEBN fica lento com mais de umas 10.000. Uma única pergunta pode levar minutos. **Perguntar** funciona também com tabelas maiores, porque usa só as linhas que importam.
+    Para gravar o arquivo mesmo assim, use o comando [`save-data`](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/save-data.md) com `--all-rows`.
 
 ## O que levar daqui
 

@@ -310,6 +310,8 @@ public final class RoundTrip {
 	private static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
 			boolean alwaysCheck, String resident, String... arguments) throws Exception {
 		resident = Identifiers.of(resident); // the learner's name or the MTheory's (#2700)
+		ResidentNode learned = NumberNodes.learned(mebn, resident);
+		resident = learned == null ? resident : learned.getName(); // a column of numbers is asked for its group (#3398)
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
@@ -319,12 +321,22 @@ public final class RoundTrip {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = pruneProbe != null ? new LaskeySSBNGenerator(parameters) {
 			@Override
+			public boolean isAnsweringNumbers() {
+				return true; // its tables are the engine's own
+			}
+
+			@Override
 			protected void pruneStruture(SSBN ssbn) {
 				unbbayes.prs.mebn.ssbn.pruner.impl.BarrenNodePruner.newInstance().prune(ssbn);
 				pruneProbe.accept(ssbn);
 				throw new ProbeDone();
 			}
 		} : sizesOnly ? new LaskeySSBNGenerator(parameters) {
+			@Override
+			public boolean isAnsweringNumbers() {
+				return true; // its tables are the engine's own
+			}
+
 			@Override
 			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
 				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
@@ -605,9 +617,9 @@ public final class RoundTrip {
 	}
 
 	/**
-	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. UnBBayes reads such
-	 * a relation as UNKNOWN and sums over the entities it could point to, except in an ANY or MODE over a hub's rows (#4050); the learner has no such case (a key is never null in its data, #2118),
-	 * so the answer is the open-world one, not the learner's. The query still runs.
+	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. Nobody knows such a
+	 * link: UnBBayes counts every entity that it could be, each as much as it explains the other findings (#4173, #4190). It doesn't mean that there is no link; the
+	 * learner never saw an entity without one (a key is never null in its data, #2118). The query still runs.
 	 */
 	static final int MAX_RELATION_WARNINGS = 10;
 
@@ -634,9 +646,9 @@ public final class RoundTrip {
 					}
 				}
 				if (!seen && ++missing <= MAX_RELATION_WARNINGS) {
-					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: 'any' and the most common value of "
-							+ "related rows count as no related row in a file exported since 0.4.0 (#4050), and UnBBayes reads anything else over it as unknown "
-							+ "(it sums over every entity it could point to); the learner's data has no null keys, so this answer is not the learner's (#2118)");
+					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding, so nobody knows this link. Where the "
+							+ "question needs it, every entity that it could be counts, as much as it explains the other findings. If there is really no link, "
+							+ "the model has no answer: it was learned from data where every link is known");
 				}
 			}
 		}

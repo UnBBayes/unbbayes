@@ -68,6 +68,7 @@ final class AskModel {
 	private Matches matching;
 	private int row = -1;
 	private AskResult known, answer;
+	private boolean everLeftOut;
 	/** The answer without any known value. No change can alter it, so it is asked for once for a row. */
 	private AskResult before;
 	private boolean changedSince;
@@ -143,6 +144,11 @@ final class AskModel {
 			matching = table().matching(typed);
 		}
 		return matching;
+	}
+
+	/** @return whether a question had to leave out linked rows since the run was opened */
+	boolean hasEverLeftOut() {
+		return everLeftOut;
 	}
 
 	/** @return why the row whose whole key was typed was left out in Data, or null when it wasn't, or a row with this key is there. Other rows can still match a part of what was typed */
@@ -323,6 +329,7 @@ final class AskModel {
 					known = said;
 				} else {
 					answer = said;
+					everLeftOut |= said.leftOut > 0;
 					changedSince = false;
 					before = question.before ? said : before;
 				}

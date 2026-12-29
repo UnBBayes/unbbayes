@@ -12,6 +12,7 @@ import { isFolder } from '../protocol/hierarchy';
 import type { HierarchyItem } from '../protocol/types';
 import { Icon } from '../shell/Icon';
 import { Tip } from '../shell/Tip';
+import { waits } from '../shell/waiting';
 import { EVIDENCE_ORDERS, loadEvidenceOrder, orderNodes, saveEvidenceOrder, type EvidenceOrder } from './order';
 import './evidence-panel.css';
 import './soft-evidence.css';
@@ -35,6 +36,8 @@ export interface EvidencePanelProps {
   /** Selects a node and brings it into view. */
   onFind: (node: string) => void;
   onClose: () => void;
+  /** Another panel has its place (#3745). */
+  waiting?: boolean;
 }
 
 function percent(p: number | null): string {
@@ -95,7 +98,7 @@ function Tree({ level, render }: { level: Level; render: (node: BeliefFlowNode) 
   );
 }
 
-export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose }: EvidencePanelProps) {
+export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose, waiting = false }: EvidencePanelProps) {
   const blocked = evidence.explain && onlyExplains(evidence.explain);
   const picker = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('evidence');
@@ -113,7 +116,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
   };
 
   return (
-    <aside className="evidence-panel" aria-label={messages.leftPanelLabel}>
+    <aside className="evidence-panel" aria-label={messages.leftPanelLabel} {...waits(waiting)}>
       <div className="evidence-tabs" role="tablist" aria-label={messages.leftPanelLabel}>
         <button type="button" role="tab" aria-selected={tab === 'evidence'} onClick={() => setTab('evidence')}>
           {messages.evidenceTab}
@@ -123,7 +126,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
         </button>
         <span className="ub-spacer" />
         <Tip label={messages.hideLeftPanel}>
-          <button type="button" className="ub-icon-button" aria-label={messages.hideLeftPanel} onClick={onClose}>
+          <button type="button" className="ub-icon-button panel-close" aria-label={messages.hideLeftPanel} onClick={onClose}>
           <Icon name="columns-2" />
         </button>
         </Tip>
@@ -186,7 +189,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
               }}
             />
           </div>
-          <p className="evidence-hint">{blocked ? messages.account.viewOnlyWhy : messages.evidenceHint}</p>
+          <p className="evidence-hint">{blocked ? evidence?.why ?? messages.account.viewOnlyWhy : messages.evidenceHint}</p>
           <ul className="evidence-tree" role="tabpanel" aria-label={messages.evidenceTab}>
             <Tree level={tree} render={(n) => <EvidenceNode key={n.id} node={n} evidence={evidence} />} />
           </ul>
@@ -197,7 +200,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
             level={tree}
             render={(n) => (
               <li key={n.id}>
-                <button type="button" className={`kind-${n.data.type}`} onClick={() => onFind(n.data.name)}>
+                <button type="button" className={`kind-${n.data.type}`} data-node={n.data.name} onClick={() => onFind(n.data.name)}>
                   <span className="belief-dot" aria-hidden="true" />
                   <span>{n.data.name}</span>
                   {n.data.finding !== null && <Icon name="check" size={10} />}

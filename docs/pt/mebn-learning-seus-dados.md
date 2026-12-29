@@ -379,19 +379,18 @@ Os dois arcos que chegam a `late` fazem sentido: mais tarde no dia, e na chuva, 
 nunca que é a causa.
 
 Você pode abrir o `learned.ubf` no UnBBayes, com o plug-in de MEBN. Deixe o `learned.owl` ao lado, porque os dois arquivos andam juntos.
+Uma coluna de números sem células vazias, como `seats`, tem dois nós ali: `planes__seats` recebe o próprio número, como 149, e
+`planes__seats_group`, o grupo dele. Se você só sabe o grupo, use o segundo.
 
-Se você acrescentar uma linha ali à mão, **dê a ela todas as ligações.** A janela MEBN não avisa quando falta uma. O que acontece com um voo sem avião depende
-do que o modelo usa:
+Se você acrescentar uma linha ali à mão, **dê a ela todas as ligações que você sabe.** O que acontece com um voo sem avião:
 
-| O modelo usa | Um voo sem avião |
-|---|---|
-| os outros voos do avião, por exemplo se algum deles atrasou | não tem outros voos |
-| um valor do avião, como o ano | tem um valor desconhecido: a resposta é uma média de todos os aviões |
-| um valor a duas ligações de distância, como o país do fabricante do avião | recebe uma resposta fixa, que não quer dizer nada |
+- **Ninguém sabe qual é o avião,** então o UnBBayes conta todos os aviões possíveis. Contam mais os que explicam melhor as outras evidências. A resposta vem
+  com uma mensagem que começa com *Ninguém sabe*.
+- **Com muitos aviões, o UnBBayes pode parar** e dizer que uma tabela seria grande demais. Pergunte então uma vez para cada avião possível.
+- **Isso não quer dizer que o voo não tem avião.** Para um voo assim o modelo não tem resposta, porque só aprendeu com voos que têm avião.
 
-Se você não sabe qual é o avião, pergunte uma vez para cada avião possível.
-
-A primeira linha é nova na versão 0.4.0. Um modelo salvo por uma versão anterior também responde com uma média nesse caso, até você aprender ou exportar de novo.
+Isso precisa do plug-in de MEBN 1.26.0 ou posterior. As versões anteriores podiam dar uma resposta errada sem nenhuma mensagem: se você salvou alguma, pergunte de novo. Mais sobre
+isso: [Quando ninguém sabe uma ligação no MEBN](mebn-ligacoes-desconhecidas.md).
 
 ## 8. Deixe de fora o que não faz sentido
 

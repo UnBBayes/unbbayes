@@ -158,11 +158,12 @@ public class StrongTreeOrderTest {
 	@Test
 	public void theOrderFindsTheSamePositionsAsAList() {
 		List<INode> nodes = new ArrayList<INode>();
-		for (String name : new String[] { "a", "b", "c", "b", "d" }) {	// two nodes named b: they are equal
+		for (String name : new String[] { "a", "b", "c", "d" }) {
 			ProbabilisticNode node = new ProbabilisticNode();
 			node.setName(name);
 			nodes.add(node);
 		}
+		nodes.add(nodes.get(1));	// the same node twice: the first position counts
 		List<INode> order = new JunctionTreeAlgorithm.IndexedOrder(nodes);
 		assertEquals(nodes, order);
 		for (INode node : nodes) {

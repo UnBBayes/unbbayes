@@ -35,6 +35,10 @@ import unbbayes.prs.mebn.ResidentNode;
 /**
  * The editor's window with the real keyboard focus and real keys (issue #2877). It runs only on the virtual display of CI, so
  * that it never takes the keyboard of somebody who works; {@link EditorWindowTest} has the tests for every computer.
+ * <p>
+ * For now it runs only in the nightly Build, which sets <code>-Dunbbayes.test.full=true</code>: now and then no component has the
+ * focus, and that threw other people's pull requests out of the merge queue. It goes back to every Build when the cause is
+ * repaired (issue #4447), before the release candidate of MEBN 2.0.
  */
 public class EditorRealFocusTest {
 
@@ -48,6 +52,7 @@ public class EditorRealFocusTest {
 	public void openStarTrek() throws Exception {
 		Assume.assumeTrue("takes the keyboard, so only on CI's own display",
 				"true".equals(System.getenv("CI")) && System.getProperty("os.name").startsWith("Linux"));
+		Assume.assumeTrue("only in the nightly Build until #4447 is repaired", Boolean.getBoolean("unbbayes.test.full"));
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		robot = new Robot();
 		MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));

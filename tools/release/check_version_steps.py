@@ -55,7 +55,9 @@ versions and older ones: on ``release/4.51.1``, a 4.52.0 that is cut or released
 ``plugins-v<x.y.z>-p<n>``, a component that another product releases from its own branches may be at an older released number
 too: the plug-ins team doesn't ship MEBN or Learning, so their lines only say what the branch was cut with (#3232). Which
 components those are comes from ``PRODUCT_COMPONENTS``. The number must be one that was really released, and each case is
-printed. Every other plug-in keeps the full check.
+printed. So may a plug-in whose line is still the one of the core tag that the branch is named after, ``v<x.y.z>``: this release
+didn't raise it, so it doesn't ship it, and another plug-ins release may have cut a newer one meanwhile (#4274). Every other
+plug-in keeps the full check.
 
 Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``release_checks.py pull-request``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
@@ -86,7 +88,7 @@ FINAL_TAG = re.compile(r"^(?:[a-z][a-z0-9-]*-)?v\d+\.\d+\.\d+(?:-p\d+|\.\d+)?$")
 #: dash and a version that starts with a digit
 PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-\d")
 #: a plug-ins release branch or its tag: release/plugins-4.50.0-p4, plugins-v4.50.0-p4; not a helper branch (-commit)
-PLUGINS_RELEASE = re.compile(r"^(?:release/plugins-|(?:refs/tags/)?plugins-v)\d+\.\d+\.\d+(?:-p\d+)?$")
+PLUGINS_RELEASE = re.compile(r"^(?:release/plugins-|(?:refs/tags/)?plugins-v)(\d+\.\d+\.\d+)(?:-p\d+)?$")
 #: product -> predicate on a versions.txt component name; a product not in this table is checked in full (fail safe)
 PRODUCT_COMPONENTS = {
     "web": lambda name: False,
@@ -135,13 +137,21 @@ def released_elsewhere(name: str) -> bool:
     return any(keep(name) for product, keep in PRODUCT_COMPONENTS.items() if product != "plugins")
 
 
-def may_carry(argv, env) -> "callable":
+def at_core_tag(version: str) -> dict[str, str]:
+    """The lines of ``versions.txt`` at the core tag ``v<version>``; none when that tag isn't here."""
+    return read_versions(git("show", f"v{version}:{VERSIONS}")) if f"v{version}" in core_tags() else {}
+
+
+def may_carry(argv, env, current) -> "callable":
     """The predicate for the components that may be at an older released number in this run: every plug-in on a core
-    release (#2856), those of another product on a plug-ins release (#3232), none anywhere else."""
+    release (#2856); on a plug-ins release those of another product (#3232) and those that ``current`` has as the core
+    tag of that release does (#4274); none anywhere else."""
     if carries_plugins(argv, env):
         return lambda name: name != set_versions.CORE
-    if PLUGINS_RELEASE.match(next(iter(run_branches(argv, env)), "")):
-        return released_elsewhere
+    plugins = PLUGINS_RELEASE.match(next(iter(run_branches(argv, env)), ""))
+    if plugins:
+        cut_with = at_core_tag(plugins[1])
+        return lambda name: released_elsewhere(name) or (name in current and cut_with.get(name) == current[name])
     return lambda name: False
 
 
@@ -325,10 +335,11 @@ def main(argv=None) -> int:
     current = read_versions((ROOT / VERSIONS).read_text(encoding="utf-8"))
     if scope is not None:
         current = {n: v for n, v in current.items() if scope(n)}
-    allowed = may_carry(argv, os.environ)
+    allowed = may_carry(argv, os.environ, current)
     carried = {n: v for n, v in carried_versions(current, released, sources).items() if allowed(n)}
-    kind, issue = ("core", "#2856") if carries_plugins(argv, os.environ) else ("plug-ins", "#3232")
+    core = carries_plugins(argv, os.environ)
     for name, version in carried.items():
+        kind, issue = ("core", "#2856") if core else ("plug-ins", "#3232" if released_elsewhere(name) else "#4274")
         print(f"note: {name}: this {kind} release carries {version}; {'.'.join(map(str, released[name]))} is newer ({issue})")
     bad, old = wrong_steps({n: v for n, v in current.items() if n not in carried}, released), []
     if "--base" in argv[:-1]:

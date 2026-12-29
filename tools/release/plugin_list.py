@@ -26,8 +26,9 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(Path(__file__).resolve().parent / "announce"))
+sys.path[:0] = [str(Path(__file__).resolve().parent / "announce"), str(Path(__file__).resolve().parent)]
 import check_published  # noqa: E402
+import plugin_pictures  # noqa: E402
 import render  # noqa: E402
 
 FORMAT = 1
@@ -151,6 +152,11 @@ def make(root: Path, found: dict, first_core: str = FIRST_CORE, get=download, co
         if not (folder / "page.json").is_file():
             raise Problem(f"plugin-pages/{name}/page.json isn't there: every plug-in needs its texts first")
         page = json.loads((folder / "page.json").read_text(encoding="utf-8"))  # with its own format: that of its texts
+        if "screenshots" in page:  # UnBBayes finds a picture by its SHA-256, so its path stays here
+            try:
+                page["screenshots"] = plugin_pictures.read(folder, page["screenshots"])
+            except plugin_pictures.Wrong as wrong:
+                raise Problem(f"plugin-pages/{name}: {wrong}") from wrong
         entry = {**page, "versions": versions(name, found.get(name, {}), first_core, get)}
         for version in entry["versions"]:
             news = folder / "whats-new" / f"{version['version']}.json"
@@ -197,11 +203,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=render.REPO)
     args = parser.parse_args(argv)
     try:
-        new = text(make(ROOT, check_published.zips(recent(check_published.fetch(args.repo)))))
+        made = make(ROOT, check_published.zips(recent(check_published.fetch(args.repo))))
     except Problem as problem:
         print(f"::error::{problem}")
         return 1
-    count = new.count('"sha256"')
+    new = text(made)
+    count = sum(len(plugin["versions"]) for plugin in made["plugins"].values())
     if args.what == "make":
         FILE.write_text(new, encoding="utf-8")
         print(f"{FILE.relative_to(ROOT)}: {count} versions")

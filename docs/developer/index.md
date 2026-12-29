@@ -33,6 +33,8 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
 - [Plug-ins: overview](plugins.md): JPF, `plugin.xml`, the extension points, the modules and how to
   build them ([em português](../pt/plugins.md)).
+- [Move your plug-in from UnBBayes 4 to 5](migrate-plug-in-to-5.md): Java 21, the line in `plugin.xml`, and what changed in
+  the core ([em português](../pt/migrar-plug-in-para-5.md)).
 - [My first plug-in](../wiki/my-first-plug-in.md)
 - [Building a plug-in with Maven](../wiki/building-a-plug-in-with-eclipse.md)
 

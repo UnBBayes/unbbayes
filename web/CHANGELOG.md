@@ -25,7 +25,20 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | 3675 | Influence diagrams: evidence that rules out one option of a decision leaves the others open. It was refused as too improbable. |
 | 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
 | 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
+| 3809 | A large network also opens over a slow connection, at the first attempt, and the changes that others make while it loads are there afterwards. The page used to connect again and again without getting further. |
+| 3809 | A connection that hangs is noticed. After at most a minute the page connects again by itself, and at once when the computer is online again, and sends the changes that waited. It used to say *Connected* and wait. When the Wi-Fi of a whole class fails, every page gets its own place back, also when no other is free. |
 | 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
+| 4378 | The canvas no longer goes on scrolling by itself after a drag at its edge that a second finger ended, or whose node somebody else deleted meanwhile. |
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
+| 4039 | A deleted account is confirmed at the top of the start page, in colour, until you close the message. And no message lies over an open window any more: what went wrong shows in the window, and the rest waits until you close it. After signing in, *Keep the networks you made here?* says who signed in, and *Link copied* stands in the **Share** window. |
+| 4042 | **Browse the gallery** on the start page is always there and opens the *Gallery* tab, which is now the second one and says how many models it has. Below the models, a line leads to nine more. **From a URL…** has a place of its own below the cards. |
+| 3658 | On a phone, or in any window narrower than 600 pixels, the evidence panel starts closed, so you see the network first. Opening or closing it there isn't remembered: your choice on a wide screen stays. |
+| 3745 | On a phone, choosing a node no longer hides the network. The node's panel, the evidence panel and the analysis open under the network, or beside it on a phone held sideways and on a tablet, one at a time, and the chosen node stays in sight. The others wait and come back as you left them, with what you typed. The node's panel has a **Close** button there. In a window of any width, what you typed in a node's panel is still there after a look at the analysis, the analysis panel no longer makes the page wider than the window, and a button of the tool rail that is on stays blue under the pointer. |
 
 ## 1.2.0 (2026-12-25)
 

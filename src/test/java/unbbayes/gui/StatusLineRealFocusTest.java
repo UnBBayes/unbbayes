@@ -151,7 +151,7 @@ public class StatusLineRealFocusTest {
 		waitFor("the first click opens it", this::listHasTheFocus);
 		clickTheCount();
 		waitFor("the second closes it", () -> !isOpen());
-		robot.waitForIdle(); // the click's last event could open it again
+		EdtTestSupport.settle(); // the click's last event could open it again
 		assertFalse("and doesn't open it again", on(this::isOpen));
 		assertTrue("the number has the focus", on(() -> line.getWarningCount().isFocusOwner()));
 	}

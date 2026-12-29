@@ -40,10 +40,35 @@ public class HeadlessMebnFamilyCapTest {
 		lahore35 = HeadlessMebn.load(new File(LAHORE, "LahoreBombing35.ubf"), new File(LAHORE, "LahoreBombing35.plm"));
 	}
 
-	/** A table over the cap: refused at once, naming the node, its parents and its size. */
+	/** A table over the cap: refused at once, naming the node, its parents and its size. Without chains, which would replace the table. */
 	@Test
 	public void aTableOverTheCapIsRefusedBeforeItIsBuilt() throws Exception {
+		String before = System.getProperty(CountingChains.MODE_PROPERTY);
+		System.setProperty(CountingChains.MODE_PROPERTY, "off");
+		try {
+			String message = refusal();
+			assertTrue(message, message.contains("IsAgentOf"));
+			assertTrue(message, message.contains("has 387420489 cells (18 variables)"));
+		} finally {
+			if (before == null) {
+				System.clearProperty(CountingChains.MODE_PROPERTY);
+			} else {
+				System.setProperty(CountingChains.MODE_PROPERTY, before);
+			}
+		}
+	}
+
+	/** With chains the same node has small tables (#3227), and the junction tree is refused as early. */
+	@Test
+	public void withAChainTheJunctionTreeIsRefusedBeforeItIsBuilt() throws Exception {
+		String message = refusal();
+		assertTrue(message, message.contains("junction tree"));
+	}
+
+	/** @return why the question about IsAgentOf(AD, ConfAtk) in LahoreBombing33 is refused; it must not take as long as filling the table */
+	private static String refusal() throws Exception {
 		long start = System.nanoTime();
+		String message = null;
 		try {
 			HeadlessMebn.query(lahore33, Collections.<Finding>emptyList(),
 					Collections.singletonList(new Question("IsAgentOf", "AD", "ConfAtk")),
@@ -51,11 +76,11 @@ public class HeadlessMebnFamilyCapTest {
 			fail("IsAgentOf(AD, ConfAtk) needs a table of 387,420,489 cells");
 		} catch (HeadlessMebnException e) {
 			assertEquals(e.getMessage(), ErrorCode.CELL_CAP_EXCEEDED, e.getCode());
-			assertTrue(e.getMessage(), e.getMessage().contains("IsAgentOf"));
-			assertTrue(e.getMessage(), e.getMessage().contains("has 387420489 cells (18 variables)"));
+			message = e.getMessage();
 		}
 		long seconds = (System.nanoTime() - start) / 1000000000L;
 		assertTrue("refused after " + seconds + " s: the table was built first?", seconds < 60);
+		return message;
 	}
 
 	/**

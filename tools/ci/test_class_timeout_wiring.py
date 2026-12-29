@@ -11,14 +11,16 @@ AGENT = ("-javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target
 class ClassTimeoutWiringTest(unittest.TestCase):
 
     def steps(self):
-        return re.split(r"\n      - name: ", BUILD.read_text(encoding="utf-8"))
+        """The steps of build.yml, then those of the workflow for the released core, which it calls (#1438)."""
+        return [step for name in ("build.yml", "modules-released-core.yml")
+                for step in re.split(r"\n      - name: ", (BUILD.parent / name).read_text(encoding="utf-8"))]
 
     def test_the_four_test_steps_load_the_agent_with_the_budget_file(self):
         """Without the agent a hanging class holds its job until the job's own timeout."""
         # several jobs have a step called "Test" (newer-java's are not wired), so go by the steps that load the agent
         loading = [s.split("\n", 1)[0] for s in self.steps() if "JAVA_TOOL_OPTIONS: " + AGENT in s]
         self.assertEqual(["Test", "Test headless", "Test the shard's modules",
-                          "Test the pinned modules on main's own core"], loading)
+                          "Test the modules on the released core"], loading)
 
     def test_the_agent_is_built_right_before_each_step_that_loads_it(self):
         """A step that names a jar nobody built would fail every test JVM at start."""

@@ -51,6 +51,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NamesPreference;
 import unbbayes.prs.Node;
 
 /**
@@ -151,6 +152,7 @@ public class NodeListPanel extends JPanel {
 		filter.addActionListener(e -> {
 			if (!shown.isEmpty()) {
 				choose(shown.get(0));
+				whenDone.run();
 			}
 		});
 		onKey(filter, KeyEvent.VK_DOWN, new AbstractAction() {
@@ -187,6 +189,16 @@ public class NodeListPanel extends JPanel {
 			public void actionPerformed(ActionEvent e) {
 				if (!shown.isEmpty()) {
 					choose(shown.get(list.rowWithFocus()));
+					whenDone.run();
+				}
+			}
+		});
+		list.addMouseListener(new java.awt.event.MouseAdapter() {
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				int row = list.locationToIndex(e.getPoint());
+				if (SwingUtilities.isLeftMouseButton(e) && row >= 0 && list.getCellBounds(row, row).contains(e.getPoint())) {
+					SwingUtilities.invokeLater(() -> whenDone.run()); // later, because the row may be chosen after this
 				}
 			}
 		});
@@ -198,6 +210,13 @@ public class NodeListPanel extends JPanel {
 			}
 		});
 		look();
+	}
+
+	private Runnable whenDone = () -> { };
+
+	/** @param whenDone runs after a click on a row and after Enter, but not after the arrow keys: with them, somebody still looks */
+	void setWhenDone(Runnable whenDone) {
+		this.whenDone = whenDone;
 	}
 
 	private static void onKey(JComponent c, int key, AbstractAction action) {
@@ -360,8 +379,7 @@ public class NodeListPanel extends JPanel {
 		if (names != null) {
 			return names.apply(node);
 		}
-		String name = node.getDescription();
-		return name == null || name.trim().isEmpty() ? String.valueOf(node.getName()) : name;
+		return String.valueOf(NamesPreference.fullNameOf(node));
 	}
 
 	@Override

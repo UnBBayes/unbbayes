@@ -57,6 +57,9 @@ HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("ci_baseline", HERE / "ci_baseline.py")
 cb = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cb)
+_spec = importlib.util.spec_from_file_location("time_notice", HERE / "time_notice.py")
+notice = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(notice)
 
 
 def current(run):
@@ -303,6 +306,7 @@ def main(argv=None):
     ap.add_argument("--thresholds", default=str(HERE / "time-guard.json"))
     ap.add_argument("--labels", default="", help="the PR's labels, comma-separated")
     ap.add_argument("--summary", help="append the Markdown here too (the job summary file)")
+    ap.add_argument("--found", metavar="FILE", help="append found=<JSON> here (GITHUB_OUTPUT): the slow and the good test classes, for time_notice.py")
     ap.add_argument("--enforce", action="store_true")
     a = ap.parse_args(argv)
     if a.enforce and not a.newest:
@@ -326,6 +330,9 @@ def main(argv=None):
     if a.summary:
         with open(a.summary, "a", encoding="utf-8") as f:
             f.write(text)
+    if a.found:
+        with open(a.found, "a", encoding="utf-8") as f:
+            f.write(f"found={json.dumps(notice.handover(flags, cur['classes'], baseline, t))}\n")
     return code
 
 

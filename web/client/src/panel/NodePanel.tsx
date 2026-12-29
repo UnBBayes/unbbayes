@@ -15,6 +15,7 @@ import type { ContinuousDistribution, EvidenceType, ExplanationPhrase, Finding, 
 import { likelihoodText } from '../evidence/softEvidence';
 import { Icon } from '../shell/Icon';
 import { useNetwork } from '../canvas/useNetwork';
+import { whyViewOnly } from '../account/ViewOnly';
 import {
   changed,
   descriptionOf,
@@ -45,6 +46,7 @@ import {
 import { folderOf, folderPaths, inHierarchy, moveTo, parsePath } from '../protocol/hierarchy';
 import { addPhrase, duplicatePhrase, evidenceNodes, explanationDraft, explanationOp, nextEvidenceNode, sameExplanation, type ExplanationDraft } from './explanation';
 import { Tip } from '../shell/Tip';
+import { waits } from '../shell/waiting';
 
 /** How the table is laid out: the desktop's (states as rows) or one row per parent combination. */
 export type CptLayout = 'desktop' | 'rows';
@@ -76,28 +78,39 @@ export interface NodePanelProps {
   onSoftEvidence?: (node: string) => void;
   /** Opens the conditional likelihood dialog (#966). */
   onConditional?: (node: string) => void;
+  /** Ends the choice of the node; set where the first line has the button for it (#3745). */
+  onClose?: () => void;
+  /** Another panel has its place (#3745). */
+  waiting?: boolean;
 }
 
-export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional }: NodePanelProps) {
-  const { doc, status, viewOnly } = useNetwork(store);
+export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional, onClose, waiting = false }: NodePanelProps) {
+  const { doc, status, viewOnly, watching } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} watching={watching} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClose={onClose} waiting={waiting} />;
 }
 
-function Panel({ store, messages, doc, node, closed, viewOnly, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
+function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenamed, onSoftEvidence, onConditional, onClose, waiting }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; watching: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClose?: () => void; waiting: boolean }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
-    <aside className="node-panel" aria-label={messages.panelLabel(node.name)}>
+    <aside className="node-panel" aria-label={messages.panelLabel(node.name)} {...waits(waiting)}>
       <header className={`panel-head kind-${node.type}`}>
         <span className="belief-dot" aria-hidden="true" />
         <span className="panel-title">{node.name}</span>
         <span className="panel-kind">{messages.nodeKind(node.type)}</span>
+        {onClose && (
+          <Tip label={messages.close}>
+            <button type="button" className="ub-icon-button panel-close" aria-label={messages.close} onClick={onClose}>
+              <span aria-hidden="true">✕</span>
+            </button>
+          </Tip>
+        )}
       </header>
-      {viewOnly && <p className="panel-view-only">{messages.account.viewOnlyWhy}</p>}
+      {viewOnly && <p className="panel-view-only">{whyViewOnly(messages, watching)}</p>}
       {/* no edit can be made any more: signed out, no access or deleted (#3075), or none may be made (#1349). What was typed stays, to copy it */}
       <fieldset className="panel-fields" disabled={closed}>
       <DetailsSection node={node} messages={messages} onSave={(newName, description) => {

@@ -17,7 +17,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ## What's new in 1.3.0
 
-Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120), except the last one.
+Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
   decisions each one shows the best expected utility you can still reach (#3531).
@@ -27,6 +27,11 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
   If you used such numbers from 1.2.0 or earlier, open the network again and check them.
 - **You can rule out one option of a decision** (#3675), and the others stay open.
 - **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
+- **Show a network to a class** (#3888): the owner can let everybody else only watch, and later let them work in the same network.
+  [With a class](#with-a-class) has the steps.
+- **Browse the gallery** (#4042) on the start page is always there, also when you have networks of your own. **From a URL…**, below the cards, opens a file from any address.
+- **On a phone, the network comes first** (#3658): the evidence panel starts closed. **Show the evidence panel**, a button on the left, opens it.
+- **On a phone or a tablet, choosing a node keeps the network in sight** (#3745): [one panel at a time](#on-a-phone-or-a-tablet) opens under the network or beside it.
 - **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
@@ -59,7 +64,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
 
 ### Known limits of 1.2.0
 
-Web 1.1.0 has these limits too. Version 1.3.0 repairs them, except the last one.
+Web 1.1.0 has these limits too. Version 1.3.0 repairs them.
 
 - **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
 - **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
@@ -152,8 +157,9 @@ may have, 1000 by default).
 - **New network** starts an empty network.
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
-- **From the gallery or a URL…** opens one of 11 classic models, with its authors, licence and source, or a file at any `https` address. Your browser
-  downloads it, never the server. The **File** menu of the editor has it too.
+- **Browse the gallery** shows ready-made networks: a click opens a copy of your own. Below them, **From the gallery or a URL…** opens one of 11 classic
+  models, with its authors, licence and source, or a file at any `https` address. Your browser downloads it, never the server. **From a URL…**, below the
+  cards, and the **File** menu of the editor open the same window. Up to 1.2.0, the card itself is called **From the gallery or a URL…**.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
   Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
   who opens the same example. Opening it again in this browser reopens your copy as long as you have not
@@ -185,6 +191,8 @@ may have, 1000 by default).
   (**More**) has the other commands. On a phone, **Undo** and **Redo** are in there too.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
+  The browser remembers whether the evidence panel was open. On a phone it always starts closed, so that you see all of
+  the network first, and what you do there doesn't change what you find on a wide screen.
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
   **Beliefs** and **Compact** switch between full cards and names only.
 - **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
@@ -203,10 +211,23 @@ in a row are one step for **Undo**.
 Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
 the same network in two tabs, both see every change.
 
+A large network can take a few minutes to open over a slow connection. What others change meanwhile is there once it is open.
+
 In a very large network, an edit can be too large to undo in one step. Before you delete or cut that much, the
 editor asks, and you can cancel and export the network first. After any other edit like that, it says that undo
 starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use
 the desktop app. The changes after it are saved as usual.
+
+### On a phone or a tablet
+
+In a window narrower than 960 pixels the evidence panel, the analysis and the panel of the chosen node show one at a time, so that the
+network keeps its room: beside it, or below it in a window narrower than 600 pixels.
+
+- **Choose a node** by its name on the canvas, in the evidence panel or with **Find**: its panel opens, and the node stays in sight.
+  On the canvas, zoom in with two fingers until you can read the names before you tap one.
+- **The panel that you opened last is in sight.** The others wait: **Close**, or a tap on the empty canvas, brings back the evidence panel as you left it,
+  with the same tab, the same place in the list and what you typed.
+- **The buttons in the tool rail** bring a panel into sight, or hide the one that is.
 
 ### When a change isn't saved yet
 
@@ -406,6 +427,26 @@ network's row on the start page.
   the earlier versions, [export the network](#copy-paste-export-and-print), open the file as a new network, and share that one.
 
 Everyone who has the network open sees each change at once, evidence included.
+
+#### With a class
+
+Since 1.3.0 you can show a network first and let the class work in it later (#3888). One link is enough:
+
+1. Click **Share** and switch on **Everybody else only watches**. Now only you can change the network.
+2. Make a link with **Can edit** that ends after the class, and send it to everybody. They see what you do at once, evidence included, and don't need an account.
+3. When it is their turn, click **Others only watch** beside the network's name, and then **Switch off**. Everybody works in the same network.
+   To go on showing, switch it on again.
+4. After the class, **Revoke** the link, unless it has ended by itself.
+
+Good to know:
+
+- **It only takes away.** Links and roles stay as they are. When you switch it off, everybody can do what they could before, and no more.
+- **It stays on until you switch it off,** also when you close the browser. **Find** (⌘K / Ctrl+K) has it too: **Let everybody else only watch** and **Let people edit again**.
+- **What somebody was just doing** isn't saved over your work. A change that the server didn't have yet is listed on their page. What they typed in the node panel stays there,
+  and they can apply it when they may edit again.
+- **To try something alone,** a student clicks **View only** and **Open a copy**. The copy is theirs.
+- **A large class behind one internet connection:** at most 60 editors can be open there at once, and people without an account can together make 100 edits a second.
+  Whoever runs the server can [change these limits](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).
 
 ### Your account
 

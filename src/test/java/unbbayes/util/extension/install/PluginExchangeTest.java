@@ -254,6 +254,46 @@ public class PluginExchangeTest {
 		assertTrue("the next start was stopped too", nextStarts > counter.steps / 2);
 	}
 
+	/**
+	 * The program is stopped before each step, and then somebody deletes the downloads. The new files have no folder to go back to, but the
+	 * next start has to come to the old version all the same (review of #4468).
+	 */
+	@Test
+	public void theDownloadsAreDeletedAfterAStop() throws Exception {
+		prepareAll();
+		Path original = root.getRoot().toPath().resolve("5");
+		Map<String, String> old = byPlugin(folder.files());
+		Folder finished = new Folder(new File(root.getRoot(), "finished"));
+		copyTo(original, finished);
+		StoppingDisk counter = new StoppingDisk(0);
+		finished.restart(counter);
+		Map<String, String> now = byPlugin(finished.files());
+		int begun = 0;
+		for (int step = 1; step <= counter.steps; step++) {
+			String where = "stopped before step " + step;
+			Folder one = new Folder(new File(root.getRoot(), "deleted-" + step));
+			copyTo(original, one);
+			stop(one, new StoppingDisk(step));
+			if (new File(one.plugins, ".arriving/exchange.json").exists()) {
+				begun++;
+			}
+			PluginInstaller.deleteQuietly(one.plugins.toPath().resolve(PluginInstaller.ARRIVING).resolve(PluginInstaller.READY));
+			if (step % 2 == 0) { // the next start is stopped too, at a step that moves on
+				stop(one, new StoppingDisk(1 + step % 7));
+			}
+
+			one.restart(new QuickDisk());
+			assertNull(where, PluginExchange.getTrouble(one.plugins));
+			byPlugin(one.files()).forEach((name, files) -> assertTrue(where + ": " + name + " is half of one:\n" + files,
+					files.equals(old.get(name)) || files.equals(now.get(name))));
+			for (String name : new String[] { "alone", "base", "user" }) {
+				assertTrue(where + ": " + name + " is gone from " + one.installed(), one.installed().contains(name + " "));
+			}
+			assertEquals(where + ": base and user belong together", one.installed().contains("base 1.0.0"), one.installed().contains("user 1.0.0"));
+		}
+		assertTrue("stopped in the middle " + begun + " times", begun > 10);
+	}
+
 	private static void copyTo(Path from, Folder to) throws IOException {
 		Files.createDirectories(to.plugins.getParentFile().getParentFile().toPath());
 		copy(from, to.plugins.getParentFile().toPath());
@@ -715,12 +755,8 @@ public class PluginExchangeTest {
 		prepareAll();
 		Path file = folder.plugins.toPath().resolve(".arriving/changes.json");
 		Files.write(file, "{\"format\": 2}".getBytes());
-		try {
-			folder.restart();
-			fail("read");
-		} catch (IOException e) {
-			assertEquals(BEFORE, folder.installed());
-			assertTrue("it is left for the UnBBayes that wrote it", Files.exists(file));
-		}
+		assertFalse(folder.restart().getTrouble().isReadable());
+		assertEquals(BEFORE, folder.installed());
+		assertTrue("it is left for the UnBBayes that wrote it", Files.exists(file));
 	}
 }

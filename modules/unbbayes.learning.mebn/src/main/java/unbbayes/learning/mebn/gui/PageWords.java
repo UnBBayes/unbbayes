@@ -27,6 +27,8 @@ abstract class PageWords {
 
 	/** How many names a list has are named before <i>and 9 more</i>. */
 	static final int NAMED = 6;
+	/** A limit with so many digits at most is written in full. */
+	private static final int FULL_DIGITS = 12;
 
 	final ResourceBundle words;
 	final Locale locale;
@@ -99,7 +101,17 @@ abstract class PageWords {
 	}
 
 	private List<String> edges(List<Double> limits, boolean years) {
-		return edges(limits, years, 6);
+		return edges(limits, years, digits(limits));
+	}
+
+	/** @return how many digits the limits need, as in owndata.py: six, or more when a rounded one has more, but not for a long quantile */
+	static int digits(List<Double> limits) {
+		int most = 6;
+		for (Double x : limits) {
+			int own = x == null ? 0 : new BigDecimal(x.toString()).stripTrailingZeros().precision();
+			most = own > most && own <= FULL_DIGITS ? own : most;
+		}
+		return most;
 	}
 
 	/** The limits with this many digits, or as many as it takes to tell two of them apart (owndata.py's {@code group_names}). */
@@ -128,6 +140,18 @@ abstract class PageWords {
 		f.setGroupingUsed(!year);
 		f.setMaximumFractionDigits(30);
 		return f.format(whole ? exact : exact.round(new MathContext(room, RoundingMode.HALF_EVEN)));
+	}
+
+	/** @return a number of the user's tables with all its digits, in this language; a year has no separator of thousands */
+	static String exact(double x, boolean year, Locale locale) {
+		BigDecimal all = new BigDecimal(Double.toString(x)).stripTrailingZeros();
+		if (all.scale() > 20 || all.precision() - all.scale() > 15) {
+			return all.toString().replace('.', new DecimalFormatSymbols(locale).getDecimalSeparator());
+		}
+		NumberFormat f = NumberFormat.getNumberInstance(locale);
+		f.setGroupingUsed(!year);
+		f.setMaximumFractionDigits(Math.max(0, all.scale()));
+		return f.format(all);
 	}
 
 	private char separator() {

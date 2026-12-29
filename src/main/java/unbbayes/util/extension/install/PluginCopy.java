@@ -62,9 +62,15 @@ public final class PluginCopy {
 	private final PluginNeed unbbayes;
 	private final Map<String, Version> contains;
 	private final Map<String, PluginNeed> needs;
+	/** the folder that has its folders */
+	private final Path root;
+	/** whether it is in the folder that UnBBayes 4 uses too */
+	private final boolean shared;
+	/** as its <code>plugin.xml</code> names it; null if it names nobody */
+	private final String author;
 
 	private PluginCopy(String key, String name, String version, boolean installed, boolean changeable, List<String> folders,
-			PluginNeed unbbayes, Map<String, Version> contains, Map<String, PluginNeed> needs) {
+			PluginNeed unbbayes, Map<String, Version> contains, Map<String, PluginNeed> needs, Path root, boolean shared, String author) {
 		this.key = key;
 		this.name = name;
 		this.version = version;
@@ -74,6 +80,9 @@ public final class PluginCopy {
 		this.unbbayes = unbbayes;
 		this.contains = Collections.unmodifiableMap(contains);
 		this.needs = Collections.unmodifiableMap(needs);
+		this.root = root;
+		this.shared = shared;
+		this.author = author;
 	}
 
 	/**
@@ -82,15 +91,20 @@ public final class PluginCopy {
 	 *         <code>plugin.xml</code> can't be read is left out, as UnBBayes doesn't load it either
 	 */
 	public static List<PluginCopy> readUserFolder(File plugins) throws IOException {
-		return read(plugins.toPath().toAbsolutePath().normalize(), true);
+		return read(plugins.toPath().toAbsolutePath().normalize(), true, false);
 	}
 
 	/** Reads a folder that this package never changes, such as the one of the UnBBayes download. */
 	public static List<PluginCopy> readOtherFolder(File plugins) throws IOException {
-		return read(plugins.toPath().toAbsolutePath().normalize(), false);
+		return read(plugins.toPath().toAbsolutePath().normalize(), false, false);
 	}
 
-	private static List<PluginCopy> read(Path plugins, boolean changeable) throws IOException {
+	/** Reads the folder that UnBBayes 4 uses too. This package never changes it either. */
+	public static List<PluginCopy> readSharedFolder(File plugins) throws IOException {
+		return read(plugins.toPath().toAbsolutePath().normalize(), false, true);
+	}
+
+	private static List<PluginCopy> read(Path plugins, boolean changeable, boolean shared) throws IOException {
 		List<PluginCopy> copies = new ArrayList<PluginCopy>();
 		if (!Files.isDirectory(plugins)) {
 			return copies;
@@ -106,7 +120,7 @@ public final class PluginCopy {
 				each.forEach(one -> notes.put(one.getFileName().toString(), one));
 			}
 			for (Path note : notes.values()) {
-				PluginCopy copy = readInstalled(note, all);
+				PluginCopy copy = readInstalled(note, all, plugins);
 				if (copy != null) {
 					copies.add(copy);
 					noted.addAll(copy.folders);
@@ -121,14 +135,14 @@ public final class PluginCopy {
 				// a slash is in no name of a ZIP, so the keys of the two kinds are never the same
 				copies.add(new PluginCopy((changeable ? each.getKey() : each.getValue().toString()) + "/", plugin.getId(),
 						plugin.getVersion().toString(), false, changeable, Collections.singletonList(each.getKey()), reader.unbbayes,
-						reader.contains, reader.needs));
+						reader.contains, reader.needs, plugins, shared, getAuthor(plugin)));
 			}
 		}
 		return copies;
 	}
 
 	/** @return null if the note doesn't fit what is there: then the folders count as added by hand */
-	private static PluginCopy readInstalled(Path note, Map<String, Path> all) {
+	private static PluginCopy readInstalled(Path note, Map<String, Path> all, Path root) {
 		try {
 			JSONObject text = new JSONObject(new String(Files.readAllBytes(note), StandardCharsets.UTF_8));
 			JSONObject folders = text.getJSONObject("folders");
@@ -154,7 +168,45 @@ public final class PluginCopy {
 			if (!note.getFileName().toString().equals(name + ".json")) {
 				throw new JSONException("the note is for " + name);
 			}
-			return new PluginCopy(name, name, text.getString("version"), true, true, names, reader.unbbayes, reader.contains, reader.needs);
+			return new PluginCopy(name, name, text.getString("version"), true, true, names, reader.unbbayes, reader.contains, reader.needs, root, false, null);
+		} catch (IOException | JSONException e) {
+			Debug.println(PluginCopy.class, "Can't read " + note, e);
+			return null;
+		}
+	}
+
+	private static String getAuthor(PluginDescriptor plugin) {
+		String name = plugin.getVendor();
+		return name == null || name.trim().isEmpty() ? null : name.trim();
+	}
+
+	/** @return where its folders are, each with one plug-in */
+	List<File> getFiles() {
+		List<File> all = new ArrayList<File>();
+		folders.forEach(each -> all.add(root.resolve(each).toFile()));
+		return all;
+	}
+
+	/** @return whether it is in the folder that UnBBayes 4 uses too */
+	boolean isShared() {
+		return shared;
+	}
+
+	/** @return whether it is in the folder of UnBBayes itself */
+	boolean isInProgram() {
+		return !changeable && !shared;
+	}
+
+	/** @return who made it, for one that was added by hand; null if it doesn't say so */
+	String getAuthor() {
+		return author;
+	}
+
+	/** @return the name of the ZIP that a note is about; null if it can't be read, or if that is no name for a file */
+	static String getNameIn(Path note) {
+		try {
+			String name = new JSONObject(new String(Files.readAllBytes(note), StandardCharsets.UTF_8)).getString("name");
+			return name.matches("[A-Za-z0-9._-]+") ? name : null;
 		} catch (IOException | JSONException e) {
 			Debug.println(PluginCopy.class, "Can't read " + note, e);
 			return null;

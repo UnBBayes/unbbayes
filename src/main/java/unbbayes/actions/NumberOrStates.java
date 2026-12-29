@@ -127,7 +127,7 @@ public final class NumberOrStates {
 	private static void write(Map<ProbabilisticNode, double[]> averages, Node parent) {
 		averages.forEach((child, average) -> {
 			PotentialTable table = child.getProbabilityFunction();
-			int step = step(table, table.getVariableIndex(parent));
+			int step = step(table, table.requireVariableIndex(parent));
 			for (int cell = 0; cell < table.tableSize(); cell++) {
 				table.setValue(cell, (float) average[withoutParent(cell, step, parent.getStatesSize())]);
 			}

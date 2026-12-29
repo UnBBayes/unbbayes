@@ -493,8 +493,11 @@ def test_groups_are_named_in_one_place_and_two_limits_never_look_the_same():
     assert names([10.0, 16.5]) == ["up to 10", "10 to 16.5", "over 16.5"]
     assert names([71.6]) == ["up to 71.6", "over 71.6"] and names([]) == ["any number"]
     assert names([1.0000001, 1.0000002]) == ["up to 1.0000001", "1.0000001 to 1.0000002", "over 1.0000002"]
-    assert names([0.123456789]) == ["up to 0.123457", "over 0.123457"]
-    assert names([1234567.5]) == ["up to 1,234,568", "over 1,234,568"]  # and not 1.23457e+06
+    assert names([1 / 3]) == ["up to 0.333333", "over 0.333333"]
+    assert names([1234567.25 + 1 / 3]) == ["up to 1,234,568", "over 1,234,568"]  # and not 1.23457e+06
+    # a limit that was rounded is written in full, so the words and the file say the same (#4392)
+    assert names([0.123456789]) == ["up to 0.123456789", "over 0.123456789"]
+    assert names([1234567.5]) == ["up to 1,234,567.5", "over 1,234,567.5"]
     assert names([-0.5, 0.0, None]) == ["up to -0.5", "-0.5 to 0", "0 to infinity", "over infinity"]
     assert owndata.group_limits([1.5]) == [{"over": None, "up_to": 1.5}, {"over": 1.5, "up_to": None}]
 
@@ -947,3 +950,110 @@ def test_no_file_of_the_run_names_the_users_folders(spoiled, tmp_path):
     check_to_folder(spoiled, tmp_path / "run")
     for f in (tmp_path / "run").rglob("*"):
         assert f.is_dir() or str(tmp_path) not in f.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("cut", "values", "whole", "edge"),
+    [
+        (12, [3, 12, 40], True, 13),
+        (12, [3, 12, 13], True, 13),
+        (12.5, [12, 13], True, 13),
+        (0, [-3, 0, 4], True, 1),
+        (-5, [-7, -5, 2], True, -4),
+        (1234567, [1234567, 1300000], True, 1234570),
+        (1234567, [1234567, 1234569], True, 1234568),
+        (86.84198, [86.84198, 90.1], False, 86.842),
+        (86.84198, [86.84198, 86.842], False, 86.84199),
+        (-86.84198, [-86.84198, 3.5], False, -86.8419),
+        (1.5, [1.5, 2.5], False, 1.50001),
+        (72.5, [72.5, 80.0], False, 72.5001),
+        (0, [-1.5, 0, 2.5], False, 0.00001),
+        (3e-7, [3e-7, 1.5], False, 3.00001e-7),
+    ],
+)
+def test_the_edge_of_a_group_is_a_round_number_that_moves_no_row(cut, values, whole, edge):
+    """A cut can be a value of the user's tables, so the model has a rounded one (#3398)."""
+    found = owndata.group_edges([cut], values, whole)[0]
+    assert found == pytest.approx(edge, rel=1e-15) and float(f"{found:.15g}") == found
+    assert all((x > cut) == (x >= found) for x in values)
+    assert found not in values or whole
+
+
+def test_every_row_stays_in_its_group_with_the_edges():
+    rng = np.random.default_rng(3398)
+    for k in range(400):
+        whole = k % 2 == 0
+        scale = 10.0 ** rng.integers(-6, 9)
+        values = rng.normal(0, scale, 30)
+        values = np.rint(values) if whole else np.round(values, int(rng.integers(0, 12)))
+        for cut in (float(np.quantile(values, 1 / 3)), float(rng.choice(values))):
+            edge = owndata.group_edges([cut], [float(x) for x in values], whole)[0]
+            assert ((values > cut) == (values >= edge)).all(), (cut, edge)
+            assert not whole or edge.is_integer()
+
+
+@pytest.mark.parametrize(
+    ("values", "cuts", "whole", "edges"),
+    [
+        ([12, 13, 14], [12, 13], True, [13, 14]),
+        ([72.5, 72.50001, 72.50002], [72.5, 72.50001], False, [72.500001, 72.500011]),
+    ],
+)
+def test_two_cuts_close_together_keep_their_order(values, cuts, whole, edges):
+    found = owndata.group_edges(cuts, values, whole)
+    assert found == edges and cuts[0] < found[0] <= cuts[1] < found[1]
+
+
+def test_a_cut_without_a_number_has_no_edge():
+    assert owndata.group_edges([1.5, float("inf")], [1.0, 2.0], False) == [1.50001, None]
+
+
+@pytest.mark.parametrize(
+    ("cut", "values", "whole", "limit"),
+    [
+        (86.84198, [86.84198, 90.0], False, 86.842),
+        (86.84132, [86.84132, 90.0], False, 86.8414),  # up, also where the nearest one is below
+        (-86.84198, [-86.84198, 3.0], False, -86.8419),
+        (72.5, [72.5, 80.0], False, 72.5),  # short already
+        (0.0, [0.0, 4.0], False, 0.0),
+        (5.0, [5.0, 6.0], True, 5.0),
+        (5980757.0, [5980757.0, 6000000.0], True, 5980760.0),
+        (5980757.0, [5980757.0, 5980758.0], True, 5980757.0),  # nothing lies between the two
+        (86.84198, [86.84198, 86.842], False, 86.84199),  # a value is on the six digits, and seven are the cut itself
+        (86.84132, [86.84132, 86.84139], False, 86.84133),
+        (86.84132, [86.84132, 86.84133], False, 86.841321),
+        (5980757.0, [5980757.0, 5980759.0], True, 5980758.0),
+        (86.841981, [86.841981, 86.842], False, 86.84199),
+        (0.1234567, [0.1234567], False, 0.123457),
+        (float("inf"), [1.0], False, None),
+    ],
+)
+def test_a_limit_that_is_shared_is_rounded_and_moves_no_row(cut, values, whole, limit):
+    """``report.json`` may be given to others. A group includes its limit there, so a short one stays as it is (#4392)."""
+    found = owndata.shared_limits([cut], values, whole)[0]
+    assert found == limit
+    assert found is None or all((x > cut) == (x > found) for x in values)
+
+
+def test_every_row_stays_in_its_group_with_the_limits_that_are_shared():
+    """Also when the value after the limit is so close to it that six digits can't tell them apart."""
+    rng = np.random.default_rng(4392)
+    for k in range(400):
+        whole = k % 2 == 0
+        values = rng.normal(0, 10.0 ** rng.integers(-6, 9), 30)
+        values = np.rint(values) if whole else np.round(values, int(rng.integers(0, 12)))
+        row = float(rng.choice(values))
+        near = row + 2 if whole else row + abs(row) * 3e-7
+        for cut, column in ((float(np.quantile(values, 1 / 3)), values), (row, values), (row, np.append(values, near))):
+            limit = owndata.shared_limits([cut], column.tolist(), whole)[0]
+            assert limit >= cut and ((column > cut) == (column > limit)).all(), (cut, limit)
+            if limit in column:  # a row's number: it is short, or the next whole number is a row's too
+                assert float(f"{limit:.6g}") == limit or (whole and limit + 1 in column), (cut, limit)
+
+
+def test_check_data_names_the_groups_by_the_limits_that_are_shared():
+    column = {"learn": True, "treat": "number", "reason": "numbers", "empty": 0, "different": 9, "cuts": [86.84132]}
+    column |= {"limits": [86.8414], "states": [{"state": "a", "is": "group"}, {"state": "b", "is": "group"}]}
+    assert "2 groups: up to 86.8414, over 86.8414." in owndata.column_text(column)
+    del column["limits"]  # a check of an older version
+    assert "up to 86.84132, over 86.84132." in owndata.column_text(column)
