@@ -1221,6 +1221,255 @@ public class NetworkBeliefsTest {
 		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, window.getNetWindowCompilation().getCenterPanel()));
 	}
 
+	// ---- moving a card
+
+	/** Presses on a card, 5 px from its top or in a row, drags it so far on the screen, and lets go. @param row -1 for its name */
+	private void drag(String node, int row, int right, int down) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			Rectangle box = canvas.boxOf(node(node));
+			Point2D place = canvas.toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT));
+			Point from = new Point((int) place.getX(), (int) place.getY());
+			mouse(canvas, MouseEvent.MOUSE_PRESSED, from, 1, InputEvent.BUTTON1_DOWN_MASK, false);
+			for (int step = 1; step <= 4; step++) {
+				Point at = new Point(from.x + right * step / 4, from.y + down * step / 4);
+				canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
+						at.x, at.y, 0, false, MouseEvent.NOBUTTON));
+			}
+			mouse(canvas, MouseEvent.MOUSE_RELEASED, new Point(from.x + right, from.y + down), 1, 0, false);
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+	}
+
+	private Map<String, Rectangle> cards() {
+		Map<String, Rectangle> cards = new TreeMap<String, Rectangle>();
+		for (Node node : window.getSingleEntityNetwork().getNodes()) {
+			cards.put(node.getName(), beliefs().getCanvas().boxOf(node));
+		}
+		return cards;
+	}
+
+	/** @return the entry <i>Put the cards back</i> of a new menu */
+	private AbstractButton putBack() {
+		return named(((BeliefsHeader) find(window.getNetWindowCompilation(), "beliefsHeader")).menu(window.getNetWindowCompilation(), beliefs(),
+				unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.gui.resources.GuiResources.class.getName())), "morePutCardsBack");
+	}
+
+	/** The canvas is as large as the window lets it be, at 100%. */
+	private void seeBeliefsInALargeWindow() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(1600, 1000);
+			window.setBounds(0, 0, 1500, 900);
+			frame.validate();
+		});
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getCanvas().setZoom(1));
+		EdtTestSupport.settle();
+	}
+
+	/** D14: a move changes neither the network nor its file, and no other card. */
+	@Test
+	public void aMoveChangesOnlyTheView() throws Throwable {
+		ProbabilisticNetwork network = load(ASIA);
+		open(network);
+		Map<String, String> before = places(network);
+		seeBeliefsInALargeWindow();
+		Map<String, Rectangle> cards = cards();
+		assertFalse(putBack().isEnabled());
+		drag("X", -1, 40, 30);
+		Map<String, Rectangle> expected = new TreeMap<String, Rectangle>(cards);
+		expected.get("X").translate(40, 30);
+		assertEquals(expected, cards());
+		assertSame(node("X"), beliefs().getCanvas().getSelectedNode());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before, places(network));
+			assertFalse("it doesn't count as a change", window.hasUnsavedChanges());
+			assertFalse("Undo doesn't list it", window.getGraphPane().getUndoManager().canUndo());
+			window.changeToPNEditionPane();
+			assertEquals(before, places(network));
+			File saved = File.createTempFile("moved", ".net");
+			new NetIO().save(saved, network);
+			assertEquals(before, places(load(saved.getPath())));
+			assertTrue(saved.delete());
+		});
+	}
+
+	/** The canvas would lose the panel's width, and the cards would slide under the pointer. */
+	@Test
+	public void aDragLeavesThePanelAsItIs() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		for (int row : new int[] {-1, 0}) {
+			EdtTestSupport.runOnEdt(() -> {
+				beliefs().getColumns().setPanelOpen(false);
+				frame.validate();
+			});
+			Map<String, Rectangle> before = cards();
+			drag("X", row, 40, 30);
+			drag("D", row, 10, 10);
+			assertFalse(beliefs().getColumns().isPanelOpen());
+			assertEquals("nothing slides", before.get("S"), cards().get("S"));
+			assertSame(node("D"), beliefs().getCanvas().getSelectedNode());
+			click("D", -1);
+			assertTrue("a click opens it", beliefs().getColumns().isPanelOpen());
+			drag("X", row, 10, 10);
+			assertTrue("an open one stays", beliefs().getColumns().isPanelOpen());
+			assertEquals("and shows the node", nameOf("X"), beliefs().getBars().getAccessibleContext().getAccessibleName());
+		}
+	}
+
+	/** A card is mostly states, so it can be dragged by them. A hand that isn't quite still observes. */
+	@Test
+	public void draggingAStateObservesNothing() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Rectangle before = cards().get("A");
+		drag("A", 0, 3, 2);
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals("still a click", Collections.singleton(node("A")), observed().keySet());
+		assertEquals(before, cards().get("A"));
+		drag("A", 1, 30, 20);
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(Collections.singletonMap(node("A"), Observation.is(0)), observed());
+		before.translate(30, 20);
+		assertEquals(before, cards().get("A"));
+		click("A", 0);
+		assertTrue("a click goes to where the card is now", observed().isEmpty());
+	}
+
+	@Test
+	public void theStatusLineExplainsTheFirstMove() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		EdtTestSupport.runOnEdt(() -> window.setStatus("before"));
+		drag("X", -1, 10, 10);
+		assertEquals(GuiWords.of("cardsMoved"), window.getStatus().getText());
+		assertEquals("a screen reader reads it", GuiWords.of("cardsMoved"), statusLine(window.getNetWindowCompilation()).getText());
+		drag("X", -1, 10, 10);
+		assertEquals("the same node", GuiWords.of("cardsMoved"), window.getStatus().getText());
+		click("D", -1);
+		assertEquals("another node", "before", window.getStatus().getText());
+		drag("D", -1, 10, 10);
+		assertEquals("once for each network", "before", window.getStatus().getText());
+	}
+
+	@Test
+	public void escAndAnObservationTakeTheExplanationAway() throws Throwable {
+		for (boolean esc : new boolean[] {true, false}) {
+			if (frame != null) {
+				EdtTestSupport.runOnEdt(() -> frame.dispose());
+				EdtTestSupport.settle();
+			}
+			open(load(ASIA));
+			seeBeliefsInALargeWindow();
+			drag("X", -1, 10, 10);
+			assertEquals(GuiWords.of("cardsMoved"), window.getStatus().getText());
+			javax.swing.Action hide = beliefs().getActionMap().get("hideNotice");
+			assertTrue(hide.isEnabled());
+			if (esc) {
+				EdtTestSupport.runOnEdt(() -> {
+					Object bound = beliefs().getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+							.get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+					beliefs().getActionMap().get(bound).actionPerformed(null);
+				});
+			} else {
+				click("A", 0);
+			}
+			assertFalse(window.getStatus().getText(), GuiWords.of("cardsMoved").equals(window.getStatus().getText()));
+			assertFalse("Esc is free for something else", hide.isEnabled());
+		}
+	}
+
+	@Test
+	public void theCardsGoBack() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Map<String, Rectangle> cards = cards();
+		drag("X", -1, 40, 30);
+		drag("A", -1, 5000, 5000); // no further than the edge
+		drag("D", -1, -5000, -5000);
+		EdtTestSupport.runOnEdt(() -> {
+			Rectangle canvas = new Rectangle(beliefs().getCanvas().getModelSize());
+			assertTrue(canvas.contains(cards().get("A")));
+			assertTrue(canvas.contains(cards().get("D")));
+			assertEquals("the others stay", cards.get("S"), cards().get("S"));
+			assertTrue(putBack().isEnabled());
+			putBack().doClick(0);
+			assertFalse(putBack().isEnabled());
+			frame.validate();
+		});
+		assertEquals(cards, cards());
+	}
+
+	/** Until the places are worked out again. */
+	@Test
+	public void aMoveLastsUntilAnEditInModel() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Map<String, Rectangle> cards = cards();
+		drag("X", -1, 40, 30);
+		Map<String, Rectangle> moved = cards();
+		click("A", 0);
+		assertEquals("evidence", moved, cards());
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		seeBeliefs();
+		assertEquals("nothing was edited", moved, cards());
+		EdtTestSupport.runOnEdt(() -> {
+			window.changeToPNEditionPane();
+			window.getSingleEntityNetwork().removeEdge(window.getSingleEntityNetwork().getEdge(node("A"), node("T")));
+		});
+		seeBeliefs();
+		assertEquals("an arc less", cards, cards());
+		assertFalse(putBack().isEnabled());
+	}
+
+	/** Where the canvas scrolls, it gets larger for a card that leaves it, and the other cards stay where they are. */
+	@Test
+	public void aCanvasThatScrollsGetsLarger() throws Throwable {
+		open(load("examples/bn/net/alarm.net"));
+		seeBeliefsInALargeWindow();
+		BeliefCanvas canvas = beliefs().getCanvas();
+		Map<String, Rectangle> before = cards();
+		String[] last = new String[1];
+		before.forEach((name, box) -> last[0] = last[0] == null || box.getMaxX() > before.get(last[0]).getMaxX() ? name : last[0]);
+		int width = canvas.getModelPreferredSize().width;
+		drag(last[0], -1, 200, 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(canvas.getModelPreferredSize().width > width);
+			Map<String, Rectangle> expected = new TreeMap<String, Rectangle>(before);
+			Rectangle right = new Rectangle(before.get(last[0]));
+			right.translate(200, 0);
+			expected.put(last[0], right);
+			assertEquals(expected, cards());
+		});
+		drag(last[0], -1, -200, 0);
+		assertEquals("the room stays, so that nothing slides", before, cards());
+		EdtTestSupport.runOnEdt(() -> {
+			canvas.zoomToFit(1);
+			canvas.setZoom(1);
+			assertEquals(width, canvas.getModelPreferredSize().width);
+		});
+	}
+
+	/** One card can cover another one now: the one on top gets the click. */
+	@Test
+	public void theCardOnTopGetsTheClick() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		for (String[] pair : new String[][] {{"A", "S"}, {"S", "A"}}) {
+			Rectangle from = cards().get(pair[0]), to = cards().get(pair[1]);
+			drag(pair[0], -1, to.x - from.x, to.y - from.y);
+			click(pair[1], 0);
+			assertEquals(Collections.singleton(node(pair[0])), observed().keySet());
+			EdtTestSupport.runOnEdt(() -> {
+				named(window, "clearEvidence").doClick(0);
+				beliefs().putCardsBack();
+			});
+			await(() -> !beliefs().getUpdates().isRunning());
+		}
+	}
+
 	// ---- while the updates wait
 
 	/** The node held the old state, so the new one looked like nothing new. */
@@ -1341,6 +1590,30 @@ public class NetworkBeliefsTest {
 			click("D", 0);
 			click("B", 0);
 			picture(look, "waiting-");
+		}
+	}
+
+	/** The first move, and a card that was moved in rows, for the pull request. */
+	@Test
+	public void picturesOfAMove() throws Throwable {
+		for (String name : new String[] {"asia", "Football"}) {
+			if (frame != null) {
+				EdtTestSupport.runOnEdt(() -> frame.dispose());
+				EdtTestSupport.settle();
+			}
+			FlatLaf look = name.equals("asia") ? new FlatLightLaf() : new FlatDarkLaf();
+			open("new", look, load("examples/bn/net/" + name + ".net"));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			if (name.equals("asia")) {
+				drag("X", -1, -60, 20);
+			} else {
+				drag(window.getSingleEntityNetwork().getNodes().get(0).getName(), -1, 60, 25);
+			}
+			picture(look, "moved-" + name + "-");
 		}
 	}
 

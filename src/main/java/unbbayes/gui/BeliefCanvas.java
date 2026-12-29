@@ -47,7 +47,8 @@ import unbbayes.util.PercentText;
 /**
  * Shows some of a network's nodes as {@linkplain BeliefCard belief cards}, with the arcs between them (MEBN editor 2.0,
  * #2881; made so that Core 5.0's <i>Beliefs</i>, #2989, can use its parts). It arranges the cards itself, and changes nothing in the network:
- * the nodes keep their positions, and nothing can be edited or moved here.
+ * the nodes keep their positions, and nothing can be edited here. In Core 5.0 the user can drag a card to another place, which only this view
+ * knows ({@link #setMoveListener(Runnable)}).
  * <p>
  * A click on a state tells the {@linkplain #setObserver observer}, which decides what it means. Clicks that follow it
  * quickly are ignored, because a double-click counts as one. A click anywhere else on a card selects its node, and the change listeners are
@@ -101,6 +102,11 @@ public class BeliefCanvas extends UCanvas {
 		}
 	}
 
+	/** What stays free between a card that is dragged and the edge of the canvas. */
+	private static final int EDGE = 8;
+	/** From so many pixels on the screen, the pointer drags. */
+	private static final int DRAG_FROM = 5;
+
 	private transient StateMenu menu;
 	private final transient NodeBeliefs beliefs;
 	private final transient ResourceBundle words;
@@ -112,6 +118,16 @@ public class BeliefCanvas extends UCanvas {
 	private transient BeliefLayout layout;
 	/** How high each card is now. The layout has room for the most that it can be. */
 	private transient Map<Node, Integer> heights = new IdentityHashMap<Node, Integer>();
+	/** How far the user has moved cards from their places in the layout. */
+	private final transient Map<Node, Point> moves = new IdentityHashMap<Node, Point>();
+	/** What the canvas has to have room for, in the layout's coordinates: the layout, and the cards that were moved out of it. */
+	private transient Rectangle reach;
+	/** The nodes from the lowest card to the top one: a card that was moved can cover others. */
+	private transient List<Node> stack = new ArrayList<Node>();
+	private transient Runnable moveListener, clickListener;
+	/** Where the button went down, on the canvas at 100%, and how far from the corner of the card that is. */
+	private transient Point pressedAt, grip;
+	private boolean dragging;
 	private transient Observer observer;
 	private transient Node selected;
 	private transient Node pressed;
@@ -135,6 +151,7 @@ public class BeliefCanvas extends UCanvas {
 		this.words = words;
 		card = new BeliefCard(beliefs, percent, words);
 		layout = new BeliefLayout(nodes, parents, node -> card.getLargestSize(node));
+		reach = new Rectangle(layout.size);
 		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
 		addFocusListener(new FocusListener() {
 			@Override
@@ -204,11 +221,12 @@ public class BeliefCanvas extends UCanvas {
 		this.middles = middles;
 		this.nodes = new ArrayList<Node>(nodes);
 		this.parents = parents;
+		stopDragging();
+		hovered = pressed = null;
+		arrange();
 		if (!shows(selected)) {
 			selected = null;
 		}
-		hovered = pressed = null;
-		arrange();
 	}
 
 	/**
@@ -238,11 +256,123 @@ public class BeliefCanvas extends UCanvas {
 		for (Node node : nodes) {
 			sizes.put(node, card.getLargestSize(node));
 		}
+		BeliefLayout before = layout;
 		layout = middles == null ? new BeliefLayout(nodes, parents, sizes::get) : BeliefLayout.of(nodes, parents, sizes::get, middles);
+		if (!layout.isLike(before)) { // otherwise nothing was edited, and what the user moved stays there
+			forgetMoves();
+		}
 		measure();
 		setModelPreferredSize(layout.size);
 		revalidate();
 		repaint();
+	}
+
+	// ---- moving a card
+
+	/**
+	 * Lets the user drag the cards. A move changes only this canvas, and lasts until the cards are arranged in another way.
+	 *
+	 * @param listener is told after each move; null if the cards can't be moved
+	 */
+	void setMoveListener(Runnable listener) {
+		moveListener = listener;
+	}
+
+	/** @param listener is told when the user has clicked a card beside its states: the button was let go, and the card wasn't dragged */
+	void setClickListener(Runnable listener) {
+		clickListener = listener;
+	}
+
+	/** @return whether the mouse button is down on the canvas, so that a selection can still become a drag */
+	boolean isPressed() {
+		return clicking;
+	}
+
+	/** @return whether a card stands at a place that the user gave it */
+	boolean hasMovedCards() {
+		return !moves.isEmpty();
+	}
+
+	/** Takes back all moves. */
+	void putCardsBack() {
+		stopDragging();
+		forgetMoves();
+		setModelPreferredSize(layout.size);
+		revalidate();
+		repaint();
+	}
+
+	private void forgetMoves() {
+		moves.clear();
+		stack = new ArrayList<Node>(nodes);
+		reach = new Rectangle(layout.size);
+	}
+
+	/** @return what the canvas has to have room for now */
+	private Rectangle getReach() {
+		Rectangle all = new Rectangle(layout.size);
+		for (Node node : moves.keySet()) {
+			Rectangle box = placeOf(node);
+			box.grow(EDGE, EDGE);
+			all.add(box);
+		}
+		return all;
+	}
+
+	/** @return the room of a node's card, in the layout's coordinates, where the user has it */
+	private Rectangle placeOf(Node node) {
+		Rectangle box = new Rectangle(layout.boxes.get(node));
+		Point move = moves.get(node);
+		if (move != null) {
+			box.translate(move.x, move.y);
+		}
+		return box;
+	}
+
+	/**
+	 * Moves a card, and no other one: neither does the drawing slide while a card is dragged, nor when it is let go.
+	 *
+	 * @param x where its left side should be on the canvas. The card stops at the left and the upper edge, and at the others too as
+	 *          long as the whole canvas can be seen. A canvas that scrolls gets larger instead
+	 */
+	private void move(Node node, int x, int y) {
+		Rectangle box = layout.boxes.get(node);
+		Dimension room = getModelSize();
+		Point shift = shift();
+		JViewport viewport = getScrollViewport();
+		Dimension seen = viewport == null ? getSize() : viewport.getExtentSize();
+		if (getWidth() <= seen.width) {
+			x = Math.min(x, room.width - EDGE - box.width);
+		}
+		if (getHeight() <= seen.height) {
+			y = Math.min(y, room.height - EDGE - box.height);
+		}
+		moves.put(node, new Point(Math.max(EDGE, x) - shift.x - box.x, Math.max(EDGE, y) - shift.y - box.y));
+		reach = reach.union(getReach()); // it only grows: with less room, the other cards would slide
+		setModelPreferredSize(layout.size);
+		revalidate();
+		repaint();
+	}
+
+	private void stopDragging() {
+		if (dragging) {
+			dragging = false;
+			setAutoscrolls(false);
+			setCursor(null);
+		}
+	}
+
+	private void raise(Node node) {
+		if (stack.removeIf(other -> other == node)) { // two nodes with the same name are equal
+			stack.add(node);
+		}
+	}
+
+	/** Without the room that a moved card has left again. */
+	@Override
+	public void zoomToFit(double largest) {
+		reach = getReach();
+		super.zoomToFit(largest);
 	}
 
 	/** A change of the look and feel changes the fonts, and so the cards. */
@@ -267,6 +397,7 @@ public class BeliefCanvas extends UCanvas {
 	/** Selects a node without telling the change listeners. @param node one that isn't on the canvas selects none */
 	public void setSelectedNode(Node node) {
 		selected = shows(node) ? node : null;
+		raise(selected);
 		getAccessibleContext().setAccessibleDescription(selected == null ? null : beliefs.getName(selected));
 		repaint();
 	}
@@ -341,35 +472,46 @@ public class BeliefCanvas extends UCanvas {
 	 */
 	@Override
 	protected void setModelPreferredSize(Dimension model, Dimension reach) {
-		Dimension size = layout == null ? model : layout.size; // null while the constructor of the superclass calls this
-		super.setModelPreferredSize(size, layout == null ? reach : size);
+		Dimension size = this.reach == null ? model : this.reach.getSize(); // null while the constructor of the superclass calls this
+		super.setModelPreferredSize(size, this.reach == null ? reach : size);
 	}
 
-	/** What is smaller than the canvas stands in its middle. */
+	/** What is smaller than the canvas stands in its middle, as far as there is room for the cards that were moved. */
 	private Point shift() {
 		Dimension room = getModelSize();
-		return new Point(Math.max(0, (room.width - layout.size.width) / 2), Math.max(0, (room.height - layout.size.height) / 2));
+		return new Point(shift(room.width, layout.size.width, reach.x, reach.x + reach.width),
+				shift(room.height, layout.size.height, reach.y, reach.y + reach.height));
+	}
+
+	private static int shift(int room, int size, int from, int to) {
+		return Math.max(-from, Math.min((room - size) / 2, room - to));
 	}
 
 	/** @return where a node's card is, in the canvas's own coordinates at 100%; null if it isn't shown */
 	public Rectangle boxOf(Node node) {
-		Rectangle box = layout.boxes.get(node);
-		if (box == null) {
+		if (!shows(node)) {
 			return null;
 		}
+		Rectangle box = placeOf(node);
 		Point shift = shift();
 		return new Rectangle(box.x + shift.x, box.y + shift.y, box.width, heights.get(node));
 	}
 
 	@Override
 	public Rectangle getContentBounds() {
-		return nodes.isEmpty() ? null : new Rectangle(shift(), layout.size);
+		if (nodes.isEmpty()) {
+			return null;
+		}
+		Rectangle all = new Rectangle(reach);
+		Point shift = shift();
+		all.translate(shift.x, shift.y);
+		return all;
 	}
 
 	private Node nodeAt(Point point) {
-		for (Node node : nodes) {
-			if (boxOf(node).contains(point)) {
-				return node;
+		for (int i = stack.size() - 1; i >= 0; i--) {
+			if (boxOf(stack.get(i)).contains(point)) {
+				return stack.get(i);
 			}
 		}
 		return null;
@@ -387,6 +529,7 @@ public class BeliefCanvas extends UCanvas {
 		focusShown = false;
 		repaint();
 		requestFocusInWindow(FocusEvent.Cause.MOUSE_EVENT);
+		stopDragging();
 		pressed = null;
 		if (opensMenu(e)) {
 			return;
@@ -407,6 +550,11 @@ public class BeliefCanvas extends UCanvas {
 		Node node = nodeAt(e.getPoint());
 		pressedState = stateAt(node, e.getPoint());
 		pressed = node;
+		if (node != null) {
+			Rectangle box = boxOf(node);
+			pressedAt = e.getPoint();
+			grip = new Point(e.getX() - box.x, e.getY() - box.y);
+		}
 		if (node != null && pressedState < 0) {
 			select(node);
 		} else if (node == null && words != null && selected != null) {
@@ -422,20 +570,47 @@ public class BeliefCanvas extends UCanvas {
 	@Override
 	public void mouseReleased(MouseEvent e) {
 		clicking = false;
+		if (dragging) {
+			move(pressed, e.getX() - grip.x, e.getY() - grip.y); // while Swing scrolls by itself, it leaves out the last drags
+			stopDragging();
+			pressed = null;
+			mouseMoved(e); // the pointer may be on a state now
+			moveListener.run();
+			return;
+		}
 		if (opensMenu(e)) {
 			pressed = null;
 			return;
 		}
 		Node node = pressed;
 		pressed = null;
+		if (node != null && pressedState < 0 && clickListener != null) {
+			clickListener.run();
+		}
 		if (node != null && pressedState >= 0 && boxOf(node).contains(e.getPoint()) && stateAt(node, e.getPoint()) == pressedState) {
 			observer.stateClicked(node, pressedState);
 		}
 	}
 
+	/** Drags a card, also by one of its states, which then isn't observed. There is no rubber band: one node is selected at a time. */
 	@Override
 	public void mouseDragged(MouseEvent e) {
-		// there is no rubber band: one node is selected at a time
+		if (moveListener == null || pressed == null || !SwingUtilities.isLeftMouseButton(e)) {
+			return;
+		}
+		if (!dragging) {
+			if (e.getPoint().distance(pressedAt) * getZoom() < DRAG_FROM) {
+				return; // a hand that isn't quite still clicks
+			}
+			dragging = true;
+			hover(null, -1);
+			setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+			setAutoscrolls(true);
+			if (pressed != selected) {
+				select(pressed);
+			}
+		}
+		move(pressed, e.getX() - grip.x, e.getY() - grip.y);
 	}
 
 	@Override
@@ -513,7 +688,7 @@ public class BeliefCanvas extends UCanvas {
 
 	/** @return the card as it is now, in the layout's coordinates */
 	private Rectangle getCard(Node node) {
-		Rectangle box = new Rectangle(layout.boxes.get(node));
+		Rectangle box = placeOf(node);
 		box.height = heights.get(node);
 		return box;
 	}
@@ -529,7 +704,8 @@ public class BeliefCanvas extends UCanvas {
 			g.translate(shift.x, shift.y);
 			for (int pass = 0; pass < 2; pass++) { // those of the selected node last, so that no other arc covers them
 				for (BeliefLayout.Arc each : layout.arcs) {
-					BeliefLayout.Arc arc = each.straight // to the cards as they are now, which can be lower than their room
+					BeliefLayout.Arc arc = each.straight || moves.containsKey(each.parent) || moves.containsKey(each.child)
+							// to the cards as they are now, which can be lower than their room
 							? BeliefLayout.Arc.straight(each.parent, each.child, getCard(each.parent), getCard(each.child)) : each;
 					boolean marked = arc.child == selected || arc.parent == selected;
 					if (marked == (pass == 1)) {
@@ -544,7 +720,7 @@ public class BeliefCanvas extends UCanvas {
 					}
 				}
 			}
-			for (Node node : nodes) {
+			for (Node node : stack) {
 				Rectangle box = getCard(node);
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
 					card.paint(g, node, box, node == selected, node == hovered ? hoveredState : -1);

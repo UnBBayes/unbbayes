@@ -216,6 +216,30 @@ final class BeliefLayout {
 		size = all;
 	}
 
+	/** @return whether the same cards stand at the same places, with the same arcs between them */
+	boolean isLike(BeliefLayout other) {
+		if (boxes.size() != other.boxes.size() || arcs.size() != other.arcs.size()) {
+			return false;
+		}
+		for (Map.Entry<Node, Rectangle> box : boxes.entrySet()) {
+			if (!box.getValue().equals(other.boxes.get(box.getKey()))) {
+				return false;
+			}
+		}
+		for (Map.Entry<Node, List<Node>> each : parents.entrySet()) { // both have the same nodes; lists compare nodes with equals, which is by name
+			List<Node> others = other.parents.get(each.getKey());
+			if (each.getValue().size() != others.size()) {
+				return false;
+			}
+			for (Node parent : each.getValue()) {
+				if (others.stream().noneMatch(o -> o == parent)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	private void join(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents) {
 		for (Node node : nodes) {
 			this.parents.put(node, new ArrayList<Node>());
