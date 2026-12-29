@@ -44,6 +44,7 @@ import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.gui.util.SwingThreads;
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -1642,8 +1643,8 @@ public class SENController {
 	/**
 	 * Removes the nodes that a junction tree algorithm added to the network for likelihood evidence (#3938). The junction tree
 	 * algorithms do it themselves when they compile (#3967), but another algorithm may be next, and it would take them for nodes
-	 * of the user. The network knows them, so it doesn't matter which algorithm object added them. The window also calls it on
-	 * the way back to edit mode, so that they are neither drawn nor saved there (#3972).
+	 * of the user. The network knows them, so it doesn't matter which algorithm object added them.
+	 * @see #moveEvidenceToItsNodes()
 	 */
 	public void clearEvidenceNodes() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
@@ -1652,6 +1653,47 @@ public class SENController {
 		} else if (singleEntityNetwork instanceof ProbabilisticNetwork) {
 			new JunctionTreeAlgorithm((ProbabilisticNetwork) singleEntityNetwork).clearVirtualNodes();
 		}
+	}
+
+	/**
+	 * For the way back to edit mode, where the added nodes are neither drawn nor saved (#3972): their evidence moves to the nodes that
+	 * it is about, where the samplers leave it. <i>Evaluate</i> reads it there; it used to depend on the algorithm whether uncertain
+	 * evidence counted (#4342). Compiling takes it back, as all evidence.
+	 */
+	public void moveEvidenceToItsNodes() {
+		EnteredEvidence uncertain = EnteredEvidence.inAddedNodes(singleEntityNetwork);
+		clearEvidenceNodes();
+		uncertain.enterIntoNodes(getInferenceAlgorithm());
+	}
+
+	/**
+	 * Takes back the uncertain evidence whose numbers are for other states than the nodes have now, because the user has added or removed
+	 * some in edit mode, or has deleted a node that it depends on. A message names the nodes. <i>Evaluate</i> failed on it (#4342).
+	 */
+	void takeBackEvidenceOfOldStates() {
+		List<Node> takenBack = new ArrayList<Node>();
+		for (Node node : singleEntityNetwork.getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasLikelihood() && !fits((TreeVariable) node)) {
+				((TreeVariable) node).resetEvidence();
+				takenBack.add(node);
+			}
+		}
+		if (!takenBack.isEmpty()) {
+			getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"),
+					broken(MessageFormat.format(resource.getString("uncertainOfOldStatesTakenBack"), names(takenBack))));
+		}
+	}
+
+	/** @return whether a node's uncertain evidence has a number for each combination of the states that it is about */
+	private boolean fits(TreeVariable node) {
+		int numbers = node.getStatesSize();
+		for (INode condition : node.getLikelihoodParents()) {
+			if (singleEntityNetwork.getNode(condition.getName()) != condition) {
+				return false;
+			}
+			numbers *= condition.getStatesSize();
+		}
+		return node.getLikelihood().length == numbers;
 	}
 
 	/**
