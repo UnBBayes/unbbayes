@@ -72,6 +72,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		
 		//MainController
 		{"NewPNName","Nova BN"},
+		{"newNetworkName","Nova rede"},
 		{"NewMSBNName","Nova MSBN"},
 		
 		{"probabilisticNodeName","C"},
