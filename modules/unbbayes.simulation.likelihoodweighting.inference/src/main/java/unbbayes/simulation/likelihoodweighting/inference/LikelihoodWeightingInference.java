@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.text.NumberFormat;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import unbbayes.io.BaseIO;
@@ -20,12 +22,14 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.likelihoodweighting.ILikelihoodWeightingSampling;
+import unbbayes.simulation.likelihoodweighting.SampleWeights;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
+import unbbayes.util.extension.bn.inference.StatusNotice;
 
 /**
  * Inference algorithm that performs sampling/simulation
@@ -35,6 +39,9 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * @see unbbayes.simulation.likelihoodweighting.sampling.SecondOrderLikelihoodWeightingSampling
  */
 public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm implements IAlgorithmChainEntry {
+
+	/** What each node showed before the last evidence that no sample agrees with (#4153) */
+	private final Map<Node, float[]> numbersBefore = new IdentityHashMap<Node, float[]>();
 	
 	private ILikelihoodWeightingSampling sampler;
 	
@@ -45,6 +52,9 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 	protected int nTrials;
 	
 	private long timeMillis = 60000;
+	
+	/** see {@link #getStatusNotice()} */
+	private StatusNotice statusNotice;
 	
 	private String dataSplitter = "\t";
 	
@@ -155,18 +165,41 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 	}
 	
 	/**
-	 * Runs the actual sampling
+	 * Runs the actual sampling. If it ends early, the numbers come from the samples that were drawn (#4259), see
+	 * {@link #getStatusNotice()}.
+	 * @throws IllegalStateException if no sample agrees with the evidence: it is impossible, or too unlikely for this number of
+	 *         samples. No node has numbers then (#4153). The same if the time was over before there was a sample.
 	 * @see #run()
 	 * @see #propagate()
 	 */
 	public void runSampler() {
+		statusNotice = null;
+		SampleWeights.restoreFindings(getProbabilisticNetwork(), numbersBefore);
+		long startTime = System.currentTimeMillis();
 		getLikelihoodWeightingSampler().start(getProbabilisticNetwork(), getNTrials(), getTimeMillis());
+		boolean isTimeOver = SampleWeights.isTimeLimitReached(getLikelihoodWeightingSampler(), getTimeMillis(), startTime);
+		int drawn = getLikelihoodWeightingSampler().getSampledStatesMatrix().length;
+		if (drawn == 0 && isTimeOver) {
+			SampleWeights.clearNumbers(getProbabilisticNetwork(), numbersBefore);
+			throw SampleWeights.noSampleInTime(getTimeMillis());
+		}
+		if (!SampleWeights.isAnyAboveZero(getLikelihoodWeightingSampler().getFullStatesSetWeight())) {
+			SampleWeights.clearNumbers(getProbabilisticNetwork(), numbersBefore);
+			throw SampleWeights.refusal();
+		}
 		for (int i = 0; i < getProbabilisticNetwork().getNodeCount(); i++) {
-			Node node = getProbabilisticNetwork().getNodeAt(i);
-			if (!((TreeVariable)node).hasEvidence()) {
-				updateMarginal(node);
+			TreeVariable node = (TreeVariable)getProbabilisticNetwork().getNodeAt(i);
+			if (!node.hasEvidence() || node.isNegativeFinding() || node.hasLikelihood()) {
+				updateMarginal(node); // "not this state" and uncertain evidence leave states open (#4260)
 			}
 		}
+		statusNotice = SampleWeights.stoppedEarly(isTimeOver, getTimeMillis(), drawn, getNTrials());
+	}
+	
+	/** @return that the last sampling ended early, at the time limit or by a listener, and with how many samples (#4259); null if it didn't */
+	@Override
+	public StatusNotice getStatusNotice() {
+		return statusNotice;
 	}
 	
 	/**
@@ -174,19 +207,11 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 	 * @param node
 	 */
 	protected void updateMarginal(Node node) {
-		float[] marginal = new float[node.getStatesSize()];
-		
 		ILikelihoodWeightingSampling lwSampling = getLikelihoodWeightingSampler();
 		byte[][] sampledMatrix = lwSampling.getSampledStatesMatrix();
 		float[] probEvdGivenPar = lwSampling.getFullStatesSetWeight();
 		int nodeIndex = lwSampling.getSamplingNodeOrderQueue().indexOf(node);
-		int state;
-		for (int i = 0; i < sampledMatrix.length; i++) {
-			// Get the corresponding state for this trial.
-			state = sampledMatrix[i][nodeIndex];
-			// Add this trial associated probability for its corresponding state. 
-			marginal[state] += probEvdGivenPar[i];
-		}
+		float[] marginal = SampleWeights.addUp(sampledMatrix, nodeIndex, probEvdGivenPar, node.getStatesSize());
 		
 		normalize(marginal);
 		
@@ -202,18 +227,10 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 	 * Normalizes an array so that sum will be 1.
 	 * @param floatList
 	 * array to be normalized
+	 * @throws IllegalStateException if the sum is 0: no sample agrees with the evidence (#4153)
 	 */
 	protected void normalize(float[] floatList) {
-		
-		double total = 0;
-		for (int i = 0; i < floatList.length; i++) {
-			total += floatList[i];
-		}
-		
-		for (int i = 0; i < floatList.length; i++) {
-			floatList[i] /= total;
-		}
-		
+		SampleWeights.normalize(floatList);
 	}
 	
 
@@ -282,8 +299,9 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 	}
 	
 	/**
-	 * Creates a file containing samples generated by this class.
+	 * Creates a file containing samples generated by this class: about as many as were drawn, also after an early stop (#4259).
 	 * @param file
+	 * @throws IllegalStateException if there are no samples, or none agrees with the evidence (#4153). No file is written then.
 	 * @throws FileNotFoundException 
 	 */
 	public void backupSamplesToFile(File file) throws IOException {
@@ -337,7 +355,7 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 			
 			// calculate how many times current sample should repeat, 
 			// based on the likelihood weight
-			int numRepetition = Math.round(normalizedWeights[row] * getNTrials());
+			int numRepetition = Math.round(normalizedWeights[row] * sampledMatrix.length);
 			
 			// current sample should repeat this number of times
 			for (int i = 0; i < numRepetition; i++) {
