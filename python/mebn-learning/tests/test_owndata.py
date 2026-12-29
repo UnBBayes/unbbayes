@@ -493,8 +493,11 @@ def test_groups_are_named_in_one_place_and_two_limits_never_look_the_same():
     assert names([10.0, 16.5]) == ["up to 10", "10 to 16.5", "over 16.5"]
     assert names([71.6]) == ["up to 71.6", "over 71.6"] and names([]) == ["any number"]
     assert names([1.0000001, 1.0000002]) == ["up to 1.0000001", "1.0000001 to 1.0000002", "over 1.0000002"]
-    assert names([0.123456789]) == ["up to 0.123457", "over 0.123457"]
-    assert names([1234567.5]) == ["up to 1,234,568", "over 1,234,568"]  # and not 1.23457e+06
+    assert names([1 / 3]) == ["up to 0.333333", "over 0.333333"]
+    assert names([1234567.25 + 1 / 3]) == ["up to 1,234,568", "over 1,234,568"]  # and not 1.23457e+06
+    # a limit that was rounded is written in full, so the words and the file say the same (#4392)
+    assert names([0.123456789]) == ["up to 0.123456789", "over 0.123456789"]
+    assert names([1234567.5]) == ["up to 1,234,567.5", "over 1,234,567.5"]
     assert names([-0.5, 0.0, None]) == ["up to -0.5", "-0.5 to 0", "0 to infinity", "over infinity"]
     assert owndata.group_limits([1.5]) == [{"over": None, "up_to": 1.5}, {"over": 1.5, "up_to": None}]
 
@@ -1038,3 +1041,11 @@ def test_every_row_stays_in_its_group_with_the_limits_that_are_shared():
         for cut in (float(np.quantile(values, 1 / 3)), float(rng.choice(values))):
             limit = owndata.shared_limits([cut], values.tolist(), whole)[0]
             assert limit >= cut and ((values > cut) == (values > limit)).all(), (cut, limit)
+
+
+def test_check_data_names_the_groups_by_the_limits_that_are_shared():
+    column = {"learn": True, "treat": "number", "reason": "numbers", "empty": 0, "different": 9, "cuts": [86.84132]}
+    column |= {"limits": [86.8414], "states": [{"state": "a", "is": "group"}, {"state": "b", "is": "group"}]}
+    assert "2 groups: up to 86.8414, over 86.8414." in owndata.column_text(column)
+    del column["limits"]  # a check of an older version
+    assert "up to 86.84132, over 86.84132." in owndata.column_text(column)

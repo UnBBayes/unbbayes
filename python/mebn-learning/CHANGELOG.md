@@ -17,6 +17,11 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
   - **An exported model** has the condition of an *any* once again (#4050). A file from 0.4.0 gives the same answers. The message of `query` now says what happens.
   - **Something that really has no link** gets no right answer from a learned model, because the model never saw one.
   - **If MEBN couldn't count all unknown links,** the answer can be wrong. `ask-both`, the report and the window now say so (`left_out` in the files).
+- **`report.json` and `report.md` have rounded limits for the groups of numbers** (#4392). The guide said that they have no exact numbers, but a limit could be the exact number of one of your rows: any number in `report.json`, and in `report.md` a whole number with more than six digits.
+  - **If you gave one of these files to others,** check the limits of its groups against your table. To get new files, learn again with this version.
+  - **The words follow the same limits,** in the report, in `ask` and in the window: *up to 86.8414*, where it was *up to 86.8413*. A new number that you give to a question in the window is compared with this limit. No row of your tables changes its group.
+  - **What can still appear** is a number that is short already, such as 72.5: see [what you can share](docs/own-data.md#what-it-writes).
+  - **For programs:** `check.json` and `data/groups.json` have the rounded `limits` beside the exact `cuts`. `scores.json` has the rounded ones too.
 - **For programs: `ForwardSampler` refuses evidence that isn't one observed state** (#4288). It took "not this state" for that very state, and a number for each state for the first state, with no message. Now it names the node and stops. No command of this package could meet this, because the worlds that `e2e` samples have no evidence, so no result changes. See [docs/sampling.md](docs/sampling.md#what-is-grounded-and-drawn).
 
 ## 0.4.0 (2026-12-26)

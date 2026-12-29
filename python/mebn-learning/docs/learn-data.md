@@ -20,7 +20,7 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `check/` | what [`check-data`](own-data.md) writes: the problems, how each column is treated, and the rows left out |
 | `scores.json`, `uses.json`, `halves.json`, `reversed.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, [how often the test rows were used](#how-often-the-test-rows-were-used), how often each arc was found again, how many are left with the column order reversed, the [progress](events.md), what is [finished](#going-on-after-a-stop) and the export's log |
 
-`check/` has your rows, with their keys and exact numbers: see [before you share a run folder](own-data.md#what-it-writes).
+`check/` has your rows, with their keys and exact numbers: see [before you share a run folder](own-data.md#what-it-writes). Only `report.md`, `report.json` and `learned/` are for others.
 
 | Option | What it is |
 |---|---|
@@ -275,7 +275,7 @@ such table, the entry of `choices.json` that confirms its links and the one that
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
 percent. `score` says which gain `label` is about: `given_all`, given everything else that is known. `parents` is the gain from the parents only, with `label_from_parents`, and `over_one_row` compares that
 with the one-row method. The three gains are missing when no row was tested. `picks` has, for each value, the top 10% of the rows, how many of those have it (`found`, or `null` for a group of numbers that the rounds don't have), and how many a random 10% would have.
-For numbers, a pick also has its `group`: the exact limits, more than `over` and not more than `up_to` (`null` where it is open), and `years` when they are shown without a comma. `value` is what the saved model calls it.
+For numbers, a pick also has its `group`: the limits, [rounded](own-data.md#what-it-writes), more than `over` and not more than `up_to` (`null` where it is open), and `years` when they are shown without a comma. `value` is what the saved model calls it.
 `columns` and `arcs` are in the order of your columns. `report.md` shows them with the largest gain first, and those that weren't tested at the end.
 `reversed_order` says how many `of` the arcs still join the same two columns with the order reversed.
 `test_uses` is how often the test rows were used, `0` when nothing could be tested, or `null` when this use couldn't be counted.

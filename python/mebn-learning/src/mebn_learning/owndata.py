@@ -1271,6 +1271,7 @@ def column_facts(
                 if known:
                     fact["whole"] = all(x.is_integer() for x in known)
                     fact["edges"] = group_edges(col.cuts, known, fact["whole"])
+                    fact["limits"] = shared_limits(col.cuts, known, fact["whole"])
                     fact["smallest"], fact["largest"] = min(known), max(known)
                 if are_years(c, written):
                     fact["years"] = True
@@ -1645,12 +1646,23 @@ def _number(x: float | None, year: bool = False, digits: int = 6) -> str:
     return f"{Decimal(f'{x:.{digits}g}'):,f}"
 
 
+FULL_DIGITS = 12  # a limit with so many digits at most is written in full
+
+
+def _digits(cuts: Sequence[float | None]) -> int:
+    """How many digits the limits need: six, or more when one that was rounded has more (#4392). A quantile such as 71.00065333333333 doesn't count."""
+    needed = [
+        len(Decimal(repr(x)).normalize().as_tuple().digits) for x in map(float, (c for c in cuts if c is not None))
+    ]
+    return max([6, *(n for n in needed if n <= FULL_DIGITS)])
+
+
 def group_names(cuts: Sequence[float | None], years: bool = False) -> list[str]:
     """The groups of a column of numbers in words, the lowest first. The one place that names them, for ``check-data``, the report
     and ``ask`` (#3575). A number that is exactly a cut point is in the lower group."""
     if not cuts:
         return ["any number"]
-    for digits in range(6, 18):  # as many as it takes to tell two limits apart
+    for digits in range(_digits(cuts), 18):  # as many as it takes to tell two limits apart
         edges = [_number(x, years, digits) for x in cuts]
         if len(set(edges)) == len(edges):
             break
@@ -1658,7 +1670,7 @@ def group_names(cuts: Sequence[float | None], years: bool = False) -> list[str]:
 
 
 def group_limits(cuts: Sequence[float | None]) -> list[dict]:
-    """The exact limits of each group: more than ``over``, and not more than ``up_to``. ``None`` where the group is open."""
+    """The limits of each group: more than ``over``, and not more than ``up_to``. ``None`` where the group is open."""
     return [{"over": low, "up_to": high} for low, high in pairwise([None, *cuts, None])]
 
 
@@ -1680,7 +1692,9 @@ def column_text(c: dict) -> str:
     states = c.get("states", [])
     groups = [s for s in states if s["is"] == "group"]
     if groups:
-        said.append(f"{len(groups)} groups: {', '.join(group_names(c['cuts'], c.get('years', False)))}.")
+        said.append(
+            f"{len(groups)} groups: {', '.join(group_names(c.get('limits', c['cuts']), c.get('years', False)))}."
+        )
     if other := c.get("other"):
         k = other["different"]
         many = f"The {k:,} other values, in {_rows(other['rows'])}, become" if k > 1 else ""
@@ -1941,7 +1955,7 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
             (data / MERGED_FILE).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         groups = {
             f"{c['table']}.{c['column']}": {
-                k: c[k] for k in ("cuts", "years", "whole", "edges", "smallest", "largest") if k in c
+                k: c[k] for k in ("cuts", "limits", "years", "whole", "edges", "smallest", "largest") if k in c
             }
             for c in done.report["columns"]
             if "cuts" in c

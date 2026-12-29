@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from test_learn_data import exported, write
 
-from mebn_learning import learndata
+from mebn_learning import cli, learndata
 
 RARE = {7: "onlyonce", 80: "seldom", 81: "seldom"}  # these become *other*, whose values aren't named
 
@@ -38,13 +38,34 @@ def held(text: str, numbers: set[float]) -> set[float]:
     return {float(x) for x in re.findall(r"\d+(?:\.\d+)?(?:e[+-]?\d+)?", text)} & numbers
 
 
+WINDOW = [
+    "--max-parents",
+    "2",
+    "--no-most-common",
+    "--seed",
+    "0",
+    "--min-support",
+    "20",
+    "--go-ahead",
+    "--progress",
+    "json",
+]
+
+
 @pytest.mark.parametrize("java", [False, True])
-def test_nothing_exact_is_in_the_files_that_can_be_shared(java, tmp_path):
+@pytest.mark.parametrize("window", [False, True])
+def test_nothing_exact_is_in_the_files_that_can_be_shared(window, java, tmp_path, monkeypatch):
+    """By the command as a person types it, and as UnBBayes' window starts it (``OwnDataRequest``, ``LearnSettings``)."""
     if java and not os.environ.get("MEBN_LEARNING_CLASSPATH"):
         pytest.skip("needs the Java side ($MEBN_LEARNING_CLASSPATH)")
+    if not java:
+        run_it = learndata.run
+        monkeypatch.setattr(learndata, "run", lambda *a, **k: run_it(*a, **(k | {"runner": exported})))
     source, numbers, keys = made_parts(tmp_path / "mine")
     run = tmp_path / "run"
-    assert learndata.run(source, run, **({} if java else {"runner": exported})) == 0
+    (tmp_path / "choices.json").write_text('{"v": 1, "choices": []}')
+    more = ["--choices", str(tmp_path / "choices.json"), *WINDOW] if window else []
+    assert cli.main(["learn-data", str(source), str(run), *more]) == 0
     groups = json.loads((run / "check/data/groups.json").read_text())
     assert set(groups) == {"Part.Weight", "Part.Length"}
     assert all(

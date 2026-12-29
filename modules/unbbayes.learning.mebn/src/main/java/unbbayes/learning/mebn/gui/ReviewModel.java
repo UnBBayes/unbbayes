@@ -184,8 +184,9 @@ final class ReviewModel {
 		private States(List<String> names, JSONObject cuts) {
 			this.names = names;
 			List<Double> read = cuts == null ? null : new ArrayList<Double>();
-			for (int i = 0; cuts != null && i < cuts.getJSONArray("cuts").length(); i++) {
-				read.add(cuts.getJSONArray("cuts").getDouble(i));
+			JSONArray shown = cuts == null ? new JSONArray() : cuts.getJSONArray(cuts.has("limits") ? "limits" : "cuts"); // an older program has the cuts only
+			for (int i = 0; i < shown.length(); i++) {
+				read.add(shown.getDouble(i));
 			}
 			limits = read;
 			years = cuts != null && cuts.optBoolean("years");
