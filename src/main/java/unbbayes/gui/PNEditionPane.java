@@ -2102,10 +2102,6 @@ public class PNEditionPane extends JPanel {
 		if (before != null && before != canvas) {
 			canvasPlace.remove(before);
 		}
-		Component before = ((BorderLayout) canvasPlace.getLayout()).getLayoutComponent(BorderLayout.CENTER);
-		if (before != null && before != canvas) {
-			canvasPlace.remove(before);
-		}
 		canvasPlace.add(canvas, BorderLayout.CENTER);
 		if (centerPanel.getBottomComponent() != modelColumns) {
 			centerPanel.setBottomComponent(modelColumns);
