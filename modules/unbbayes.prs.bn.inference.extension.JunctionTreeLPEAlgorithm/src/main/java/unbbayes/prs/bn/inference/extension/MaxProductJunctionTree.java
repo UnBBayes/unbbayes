@@ -1,14 +1,17 @@
 package unbbayes.prs.bn.inference.extension;
 
 
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
@@ -216,6 +219,10 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 			IInferenceAlgorithm algorithm) {
 		// TODO return more than 1 MPE
 		Debug.println("Current version returns only 1 MPE");
+		if (hasNodesToSumOut()) {
+			// the explanation of the other nodes only: the cliques take maxima and sums in an order that is wrong (#3105)
+			return Collections.singletonList(exactMap().explanation());
+		}
 		Map<INode, Integer> stateMap = new HashMap<INode, Integer>();
 		for (Clique clique : getCliquesFromRoot()) {
 			PotentialTable table = clique.getProbabilityFunction();
@@ -466,6 +473,9 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	 */
 	public double calculateMPEJointProb() {
 		Map<INode, Integer> explanation = calculateExplanation(null, null).get(0);
+		if (hasNodesToSumOut()) {
+			return probabilityOfSome(explanation);
+		}
 		double product = 1;
 		// multiply 1 clique and divide with 1 separator iteratively
 		// to avoid underflow/overflow of long products.
@@ -483,6 +493,71 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 			}
 		}
 		return product;
+	}
+
+	/** @return true if the explanation is of some of the nodes only, so the others are summed out */
+	boolean hasNodesToSumOut() {
+		if (getClass() != MaxProductJunctionTree.class) {
+			return false; // the other trees have no nodes to ignore
+		}
+		for (Clique clique : getCliques()) {
+			PotentialTable table = clique.getProbabilityFunction();
+			for (int i = 0; i < table.getVariablesSize(); i++) {
+				if (getNodesToIgnore().contains(table.getVariableAt(i))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return the calculation over some nodes, with the tables as they are */
+	ExactMap exactMap() {
+		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), false, findings(), canceled);
+	}
+
+	/** True when the user wants to stop the calculation over some nodes. */
+	private transient BooleanSupplier canceled = () -> false;
+
+	/** @param canceled : true when the user wants to stop; null if nobody can */
+	void setCanceled(BooleanSupplier canceled) {
+		this.canceled = canceled != null ? canceled : () -> false;
+	}
+
+	/** @return the states that each node's finding leaves possible; likelihood evidence isn't a finding */
+	private Map<INode, double[]> findings() {
+		Map<INode, double[]> findings = new HashMap<INode, double[]>();
+		for (Clique clique : getCliques()) {
+			for (Node node : clique.getNodesList()) {
+				TreeVariable variable = node instanceof TreeVariable ? (TreeVariable) node : null;
+				if (variable == null || !variable.hasEvidence() || variable.hasLikelihood() || variable.getVectorFinding() != null) {
+					continue;
+				}
+				double[] possible = new double[variable.getStatesSize()];
+				if (variable.isNegativeFinding()) {
+					Arrays.fill(possible, 1);
+					possible[variable.getEvidence()] = 0;
+				} else {
+					possible[variable.getEvidence()] = 1;
+				}
+				findings.put(node, possible);
+			}
+		}
+		return findings;
+	}
+
+	/**
+	 * @return the probability of the states of the explanation and of the findings on the other nodes; as for all nodes,
+	 *         likelihood is left out
+	 */
+	private double probabilityOfSome(Map<INode, Integer> explanation) {
+		Map<INode, double[]> known = findings(); // of the nodes that are summed out
+		for (Map.Entry<INode, Integer> named : explanation.entrySet()) {
+			double[] only = new double[named.getKey().getStatesSize()];
+			only[named.getValue()] = 1;
+			known.put(named.getKey(), only);
+		}
+		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), true, known, canceled).probability();
 	}
 
 	/** @return the value, before the findings, of the cell with these states */

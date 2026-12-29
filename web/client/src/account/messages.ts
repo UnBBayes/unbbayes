@@ -44,14 +44,6 @@ const timeOf = (at: Date, locale: string) => at.toLocaleTimeString(locale, { tim
 /** How many times larger an account's networks may be; at least 1. */
 const times = (g: GuestAllowance) => Math.max(1, Math.floor(g.signedInLimits.compileCells / g.limits.compileCells));
 
-/** How many shared networks are named before the rest is only counted. */
-const MOST_NAMED = 5;
-
-/** The names in quotes, the first few only; a network without a name has `untitled`. */
-function quoted(names: (string | null)[], untitled: string, more: (rest: number) => string): string {
-  const shown = names.slice(0, MOST_NAMED).map((name) => `"${name || untitled}"`).join(', ');
-  return names.length > MOST_NAMED ? `${shown} ${more(names.length - MOST_NAMED)}` : shown;
-}
 
 export interface AccountMessages {
   signIn: string;
@@ -92,6 +84,8 @@ export interface AccountMessages {
   unlinked: (provider: string) => string;
   lastMethod: string;
   sessionsTitle: string;
+  yourData: string;
+  downloadData: string;
   sessionsLead: string;
   sessionsCheck: string;
   /** After sessionsCheck: signing out ends no API token (#3335). `link` goes to the tokens page. */
@@ -105,12 +99,35 @@ export interface AccountMessages {
   deletes: (networks: number) => string;
   deletesNow: string;
   deletedBefore: string;
-  sharedLost: (names: (string | null)[]) => string;
-  exportShared: string;
-  exportFirst: string;
+  /** Handing shared networks over (#3825), docs/design/web-sign-in-ux.md §9. */
+  sharedTitle: string;
+  sharedLead: string;
+  choose: string;
+  giveTo: (name: string, providers: string) => string;
+  sinceWhen: (entry: string, date: string) => string;
+  deleteForAll: string;
+  deleteOthers: (n: number) => string;
+  deletedForAll: string;
+  /** `name` of the only network nobody can edit, or how many there are. */
+  nobodyCanEdit: (which: string | number) => string;
+  stillToChoose: (n: number) => string;
+  goesTo: (n: number) => string;
+  stopSome: string;
+  stopTokens: string;
+  keepCopy: string;
+  /** Why the server refused what was chosen for a network. */
+  roomless: (name: string) => string;
+  choiceMissing: string;
+  notAnEditor: string;
+  accountGave: (n: number) => string;
+  /** The new owner's strip and the line in My networks. */
+  givenStrip: string;
+  givenToYou: string;
   confirmName: (name: string) => string;
   /** `days` until the networks are deleted for good; null if the account has none. */
   deletedWhen: (days: number | null) => string;
+  /** The same, where shared networks are given away or deleted: `days` is null to leave the networks out. */
+  deletedWhenShared: (days: number | null) => string;
   accountDeleted: string;
   accountDeletedMore: string;
   notSaved: (n: number) => string;
@@ -327,6 +344,8 @@ const en: AccountMessages = {
   unlinked: (provider) => `${provider} no longer signs you in.`,
   lastMethod: "This is your only way in, so it can't be unlinked. Link another first.",
   sessionsTitle: 'Sessions',
+  yourData: 'Your data',
+  downloadData: 'Download my data',
   sessionsLead: 'Sign out this browser and every other one that is signed in to your account.',
   sessionsCheck: "If you think someone else got in, first check the sign-in methods above and unlink any you don't recognise: a linked method still works after signing out.",
   sessionsTokens: { before: 'API tokens still work too: check your ', link: 'API tokens', after: " and revoke any you don't recognise." },
@@ -337,10 +356,30 @@ const en: AccountMessages = {
   deletes: (n) => (n === 0 ? 'This deletes your account.' : `This deletes your account and ${n === 1 ? '1 network' : `${n} networks`}.`),
   deletesNow: "Share links and API tokens stop working now. This can't be undone.",
   deletedBefore: "Networks you deleted before can't be restored any more.",
-  sharedLost: (names) =>
-    `The people you shared ${names.length === 1 ? "this one with can't open it" : "these with can't open them"} any more: ${quoted(names, 'Untitled', (m) => `and ${m} more`)}.`,
-  exportShared: 'If someone still needs one, ask them to export it first.',
-  exportFirst: 'To keep a network, export it first.',
+  sharedTitle: 'The networks you shared',
+  sharedLead: "Give each one to somebody who can edit it, or delete it for everybody. The person you choose isn't asked first.",
+  choose: 'Choose…',
+  giveTo: (name, providers) => `Give to ${name} (${providers})`,
+  sinceWhen: (entry, date) => `${entry}, joined ${date}`,
+  deleteForAll: 'Delete for everybody',
+  deleteOthers: (n) => `Delete the other ${n} for everybody`,
+  deletedForAll: 'Will be deleted for everybody',
+  nobodyCanEdit: (which) =>
+    typeof which === 'string'
+      ? `Nobody who joined ${which} can edit it, so you can't give it to anybody. To change that, first give somebody "Can edit" under Share.`
+      : `Nobody who joined the last ${which} networks can edit them, so you can't give them to anybody. To change that, first give somebody "Can edit" under Share.`,
+  stillToChoose: (n) => (n === 1 ? '1 network still needs a choice.' : `${n} networks still need a choice.`),
+  goesTo: (n) => (n === 1 ? '1 network goes to the person you chose.' : `${n} networks go to the people you chose.`),
+  stopSome: "Your API tokens and the share links of the deleted networks stop working now. This can't be undone.",
+  stopTokens: "Your API tokens stop working now. This can't be undone.",
+  keepCopy: 'To keep a copy of your networks, download your data first.',
+  roomless: (name) => `${name} has no room for another network. Choose somebody else, or delete it.`,
+  choiceMissing: 'Somebody can edit this network now. Choose what happens to it.',
+  notAnEditor: "The person you chose can't edit this network any more. Choose again.",
+  accountGave: (n) =>
+    `${n === 1 ? '1 network went to the person you chose.' : `${n} networks went to the people you chose.`} Your API tokens and your other share links no longer work.`,
+  givenStrip: 'This network is yours now. Its owner deleted their account and chose you. Everybody who could open it still can, and those who are signed in see your name.',
+  givenToYou: 'Given to you',
   confirmName: (name) => `To confirm, type your display name: ${name}`,
   deletedWhen: (days) =>
     days === null
@@ -348,6 +387,10 @@ const en: AccountMessages = {
       : days === 0
         ? 'Your name, your networks and the IDs from your sign-in providers are deleted now.'
         : `Your name and the IDs from your sign-in providers are deleted now, and your networks after ${days === 1 ? '1 day' : `${days} days`}.`,
+  deletedWhenShared: (days) =>
+    days === null
+      ? 'Your name and the IDs from your sign-in providers are deleted now.'
+      : `Your name and the IDs from your sign-in providers are deleted now, and the deleted networks after ${days === 1 ? '1 day' : `${days} days`}.`,
   accountDeleted: 'Your account was deleted.',
   accountDeletedMore: 'Your share links and API tokens no longer work.',
   notSaved: (n) => (n === 1 ? "1 change wasn't saved." : `${n} changes weren't saved.`),
@@ -595,6 +638,8 @@ const pt: AccountMessages = {
   unlinked: (provider) => `Você não entra mais com ${provider}.`,
   lastMethod: 'É sua única forma de entrar, então não pode ser desvinculada. Vincule outra antes.',
   sessionsTitle: 'Sessões',
+  yourData: 'Seus dados',
+  downloadData: 'Baixar meus dados',
   sessionsLead: 'Sair deste navegador e de todos os outros em que sua conta está aberta.',
   sessionsCheck: 'Se você acha que outra pessoa entrou, confira antes as formas de entrar acima e desvincule as que não reconhece: uma forma vinculada continua funcionando depois de sair.',
   sessionsTokens: { before: 'Os tokens de API também continuam funcionando: confira seus ', link: 'tokens de API', after: ' e revogue os que não reconhece.' },
@@ -605,10 +650,30 @@ const pt: AccountMessages = {
   deletes: (n) => (n === 0 ? 'Isto exclui sua conta.' : `Isto exclui sua conta e ${n === 1 ? '1 rede' : `${n} redes`}.`),
   deletesNow: 'Os links de compartilhamento e os tokens de API deixam de funcionar agora. Não é possível desfazer.',
   deletedBefore: 'As redes que você excluiu antes não podem mais ser restauradas.',
-  sharedLost: (names) =>
-    `As pessoas com quem você compartilhou ${names.length === 1 ? 'esta rede não conseguem mais abri-la' : 'estas redes não conseguem mais abri-las'}: ${quoted(names, 'Sem título', (m) => `e mais ${m}`)}.`,
-  exportShared: 'Se alguém ainda precisar de uma delas, peça que a exporte antes.',
-  exportFirst: 'Para guardar uma rede, exporte-a antes.',
+  sharedTitle: 'As redes que você compartilhou',
+  sharedLead: 'Passe cada uma para alguém que possa editá-la ou exclua-a para todos. A pessoa escolhida não é consultada antes.',
+  choose: 'Escolha…',
+  giveTo: (name, providers) => `Passar para ${name} (${providers})`,
+  sinceWhen: (entry, date) => `${entry}, participa desde ${date}`,
+  deleteForAll: 'Excluir para todos',
+  deleteOthers: (n) => `Excluir as outras ${n} para todos`,
+  deletedForAll: 'Será excluída para todos',
+  nobodyCanEdit: (which) =>
+    typeof which === 'string'
+      ? `Ninguém que participa de ${which} pode editá-la, então você não pode passá-la para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.`
+      : `Ninguém que participa das últimas ${which} redes pode editá-las, então você não pode passá-las para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.`,
+  stillToChoose: (n) => (n === 1 ? 'Falta escolher o que fazer com 1 rede.' : `Falta escolher o que fazer com ${n} redes.`),
+  goesTo: (n) => (n === 1 ? '1 rede passa para a pessoa que você escolheu.' : `${n} redes passam para as pessoas que você escolheu.`),
+  stopSome: 'Seus tokens de API e os links de compartilhamento das redes excluídas deixam de funcionar agora. Não é possível desfazer.',
+  stopTokens: 'Seus tokens de API deixam de funcionar agora. Não é possível desfazer.',
+  keepCopy: 'Para guardar uma cópia das suas redes, baixe seus dados antes.',
+  roomless: (name) => `${name} não tem espaço para mais uma rede. Escolha outra pessoa ou exclua a rede.`,
+  choiceMissing: 'Agora há alguém que pode editar esta rede. Escolha o que fazer com ela.',
+  notAnEditor: 'A pessoa que você escolheu não pode mais editar esta rede. Escolha de novo.',
+  accountGave: (n) =>
+    `${n === 1 ? '1 rede passou para a pessoa que você escolheu.' : `${n} redes passaram para as pessoas que você escolheu.`} Seus tokens de API e seus outros links de compartilhamento não funcionam mais.`,
+  givenStrip: 'Esta rede agora é sua. O dono dela excluiu a conta e escolheu você. Quem podia abri-la ainda pode, e quem entrou em uma conta vê seu nome.',
+  givenToYou: 'Passada para você',
   confirmName: (name) => `Para confirmar, digite seu nome de exibição: ${name}`,
   deletedWhen: (days) =>
     days === null
@@ -616,6 +681,10 @@ const pt: AccountMessages = {
       : days === 0
         ? 'Seu nome, suas redes e os IDs dos provedores com que você entra são excluídos agora.'
         : `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e suas redes, depois de ${days === 1 ? '1 dia' : `${days} dias`}.`,
+  deletedWhenShared: (days) =>
+    days === null
+      ? 'Seu nome e os IDs dos provedores com que você entra são excluídos agora.'
+      : `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e as redes excluídas, depois de ${days === 1 ? '1 dia' : `${days} dias`}.`,
   accountDeleted: 'Sua conta foi excluída.',
   accountDeletedMore: 'Seus links de compartilhamento e tokens de API não funcionam mais.',
   notSaved: (n) => (n === 1 ? '1 alteração não foi salva.' : `${n} alterações não foram salvas.`),

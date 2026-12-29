@@ -19,6 +19,8 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
+- **Delete your account without taking a shared network from the others** (#3825): give it to somebody who can edit it, or delete it for everybody.
+  **Download my data** saves everything the account holds in one file. [Delete your account](#delete-your-account) has the steps.
 - **Netica files:** evidence saved in the file counts in the answers, and the page shows what the reader says about a file, for example
   that a node has no probability table. Up to 1.2.0 it opened such files without a word (#4185).
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
@@ -34,10 +36,20 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 - **Browse the gallery** (#4042) on the start page is always there, also when you have networks of your own. **From a URL…**, below the cards, opens a file from any address.
 - **On a phone, the network comes first** (#3658): the evidence panel starts closed. **Show the evidence panel**, a button on the left, opens it.
 - **On a phone or a tablet, choosing a node keeps the network in sight** (#3745): [one panel at a time](#on-a-phone-or-a-tablet) opens under the network or beside it.
-- **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
+
+## What's new in 1.2.1
+
+- **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
   [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
+
+### Known limits of 1.2.1
+
+The [limits of 1.2.0](#known-limits-of-120) stay, except the two that 1.2.1 repairs (moving a node with the arrow keys, and changes lost by a reload). Also:
+
+- A connection that hangs is noticed only when the browser reports it or you reload the page. Your changes wait in the browser until then.
+- A tab that was offline while your account was deleted doesn't say so (#3848). Close it.
 
 ## What's new in 1.2.0
 
@@ -463,7 +475,7 @@ Good to know:
 
 ### Your account
 
-**Account and sign-in** in the account menu has four parts:
+**Account and sign-in** in the account menu has five parts:
 
 ![The account page](../assets/user-guide/web/account.png#only-light)
 ![The account page](../assets/user-guide/web/account-dark.png#only-dark)
@@ -472,6 +484,12 @@ Good to know:
 - **Sign-in methods:** link a second one. If you lose your Google or GitHub account and have no other way in, nobody can open your
   UnBBayes account for you.
 - **Sessions:** **Sign out everywhere** signs out this browser and all others. API tokens go on working until you revoke them.
+- **Your data:** **Download my data** (#3825) saves a ZIP file. `data.json` holds your name, your sign-in methods, your API tokens (not their
+  secrets), your networks with their share links and people, the deleted networks that can still be restored, and the networks shared with you. Each of
+  your networks is a `.net` file under `networks/`, which UnBBayes opens. A `.net` file holds no evidence and not where table numbers came from (source,
+  reference, range, counts), so `data.json` lists both with the network. Networks that others shared with you are listed, not included, with the date
+  you joined. `data.json` also has your signed-in sessions (when you signed in and last used them). Your own edits are in `edits.json`, network by
+  network, with their times. It doesn't say who else edited or what they did.
 - **Delete account** (#3824): see below.
 
 #### Delete your account
@@ -479,9 +497,13 @@ Good to know:
 **Delete account…** can't be undone. A dialog first says what goes with the account, and you type your display name to confirm. If you signed in more than 10 minutes ago,
 it asks you to sign in again.
 
-- **To keep a network,** [export it](#copy-paste-export-and-print) first. Deleting the account deletes all your networks. The people you shared them with
-  can't open them any more, and the dialog names those networks.
-- **At once,** your name, the IDs from your sign-in providers, your share links and your API tokens are deleted. You leave the networks that others shared with you;
+- **To keep a copy,** click **Download my data** in the dialog first, or [export a network](#copy-paste-export-and-print).
+- **A network that you shared** (#3825) has a row in the dialog. If somebody has **Can edit** there, you choose: give the network to that person, or delete
+  it for everybody. Nothing is chosen for you, and the button works once every row has a choice. If nobody can edit it, it is deleted. To give it away instead,
+  first give somebody **Can edit** under **Share**. The person you choose isn't asked first.
+- **A network that you give away** stays as it is, with its people, share links and history. Its new owner sees a line that says so, and **Given to you** in
+  **My networks**, until they close it. Those who open it see the new owner's name.
+- **At once,** your name, the IDs from your sign-in providers, your share links (except those of networks you give away) and your API tokens are deleted. You leave the networks that others shared with you;
   what you changed there stays.
 - **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
 - **You can sign in again** later with the same Google or GitHub account. You then get a new, empty account.
@@ -526,7 +548,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program. You also
   can't delete a parent of a continuous node or change its states, or add or delete an arc of a continuous node: the
   editor says why, and nothing changes. (Up to 1.2.0, the message is in English and **Undo** can lose the earlier changes.)
-- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
+- **Up to 1.2.0, deleting your account deletes your shared networks too.** You can't hand them over to somebody else there, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)

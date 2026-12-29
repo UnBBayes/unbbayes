@@ -142,27 +142,28 @@ class StartPage extends JPanel {
 		add(scroll);
 		news = new StatusLine(words);
 		news.setName("startNews"); // the same in every language, for tests and picture scenarios
+		setNews(null, null, null);
+		add(news, java.awt.BorderLayout.SOUTH);
 		refresh();
 	}
 
 	/**
-	 * Says something in a line at the bottom of the page, with a link for what there is to do about it (#4558). The line goes away when the link is
-	 * used.
+	 * Says something in the line at the bottom of the page, with a link for what there is to do about it (#4558). The line says <i>Ready</i> again
+	 * when the link is used.
 	 *
-	 * @param message the text; null or empty takes the line away
+	 * @param message the text; null or empty for <i>Ready</i>
 	 * @param label   what the link says
 	 * @param run     what it does, on the interface thread
 	 */
 	void setNews(String message, String label, Runnable run) {
 		boolean has = message != null && !message.isEmpty();
-		news.setText(has ? message : null, label, !has ? null : () -> {
-			setNews(null, null, null);
-			run.run();
-		});
 		if (has) {
-			add(news, java.awt.BorderLayout.SOUTH);
+			news.setText(message, label, () -> {
+				setNews(null, null, null);
+				run.run();
+			});
 		} else {
-			remove(news);
+			news.setText(words.getString("statusReadyLabel"));
 		}
 		revalidate();
 		repaint();
@@ -342,8 +343,10 @@ class StartPage extends JPanel {
 				for (Example example : examples) {
 					String nodes = example.getNodes() <= 0 ? ""
 							: MessageFormat.format(words.getString("startNodes"), example.getNodes());
-					cards.add(put(new Card(null, example.getName(), nodes, example.getDescription(), false,
-							() -> actions.openExample(example))));
+					Card card = put(new Card(null, example.getName(), nodes, example.getDescription(), false,
+							() -> actions.openExample(example)));
+					card.picture = example.getPicture();
+					cards.add(card);
 				}
 			}
 			revalidate();
@@ -437,7 +440,9 @@ class StartPage extends JPanel {
 			for (int first = 0; first < cards.size(); first += columns) {
 				List<Card> line = cards.subList(first, Math.min(cards.size(), first + columns));
 				int high = 0;
+				boolean pictures = line.stream().anyMatch(card -> card.picture != null);
 				for (Card card : line) {
+					card.pictureRoom = pictures; // so that the names of a row stand in one line
 					high = Math.max(high, card.heightFor(wide));
 				}
 				for (int i = 0; i < line.size(); i++) {
@@ -554,6 +559,12 @@ class StartPage extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		private static final int SIDE = 14, ABOVE = 11, LINE_GAP = 2, SHAPE_GAP = 12;
+		/** How high the small picture is at 100%, and the room below it. */
+		private static final int PICTURE_HEIGHT = 185, PICTURE_GAP = 9;
+
+		private transient ExamplePicture picture;
+		/** Whether the card keeps room for a picture above its name: its row has one. */
+		private boolean pictureRoom;
 
 		private final String name, count, line;
 		private final boolean main;
@@ -594,8 +605,12 @@ class StartPage extends JPanel {
 			return line.isEmpty() ? new ArrayList<String>() : wrap(lineMetrics(), line, width - textAt() - scaled(SIDE));
 		}
 
+		private int textTop() {
+			return scaled(ABOVE) + (pictureRoom ? scaled(PICTURE_HEIGHT) + scaled(PICTURE_GAP) : 0);
+		}
+
 		int heightFor(int width) {
-			return 2 * scaled(ABOVE) + scaled(LINE_GAP) + nameLines(width).size() * nameMetrics().getHeight()
+			return textTop() - scaled(ABOVE) + 2 * scaled(ABOVE) + scaled(LINE_GAP) + nameLines(width).size() * nameMetrics().getHeight()
 					+ lines(width).size() * lineMetrics().getHeight();
 		}
 
@@ -633,13 +648,31 @@ class StartPage extends JPanel {
 			}
 		}
 
+		private void paintPicture(Graphics2D g, CanvasPalette palette) {
+			int side = scaled(SIDE); // the name starts where the picture does
+			java.awt.geom.Rectangle2D area = new java.awt.geom.Rectangle2D.Double(side, scaled(ABOVE), getWidth() - 2 * side,
+					scaled(PICTURE_HEIGHT));
+			Graphics2D to = (Graphics2D) g.create();
+			to.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			to.setColor(palette.canvas());
+			to.fill(new java.awt.geom.RoundRectangle2D.Double(area.getX(), area.getY(), area.getWidth(), area.getHeight(),
+					scaled(10), scaled(10)));
+			if (picture != null) {
+				picture.paint(to, area, palette);
+			}
+			to.dispose();
+		}
+
 		@Override
 		void paintAfter(Graphics2D g, CanvasPalette palette) {
 			painting = false;
 			if (getIcon() != null) {
 				getIcon().paintIcon(this, g, scaled(SIDE), (getHeight() - getIcon().getIconHeight()) / 2);
 			}
-			int x = textAt(), y = scaled(ABOVE);
+			if (pictureRoom) {
+				paintPicture(g, palette);
+			}
+			int x = textAt(), y = textTop();
 			FontMetrics names = nameMetrics(), texts = lineMetrics();
 			g.setColor(palette.text());
 			g.setFont(names.getFont());

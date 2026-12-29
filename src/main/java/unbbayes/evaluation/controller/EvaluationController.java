@@ -341,14 +341,7 @@ public class EvaluationController {
 				findings.likelihoods.add(likelihood == null ? null : likelihood.clone());
 				List<INode> parents = variable.getLikelihoodParents();
 				findings.likelihoodParents.add(parents == null ? null : new ArrayList<INode>(parents));
-				float[] marginal = null;
-				if (variable.isMarginalList()) {
-					marginal = new float[variable.getStatesSize()];
-					for (int i = 0; i < marginal.length; i++) {
-						marginal[i] = variable.getMarginalAt(i);
-					}
-				}
-				findings.marginals.add(marginal);
+				findings.marginals.add(variable.getMarginalProbabilities());
 			}
 			return findings;
 		}

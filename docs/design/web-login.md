@@ -559,7 +559,9 @@ leave room for it.
     What the person typed there stays too. `unbbayes.web.account.purge` says what happens to the row
     `unbbayes.web.account.delete.retention` (7 days) later: `off` (the default: nothing), `list` (the log says once an hour how
     many there are) or `delete`. The networks are purged as any deleted network, whatever this says;
-  - **later (#3825):** a data export (JSON plus each network as `.net`), and handing shared networks to one of their editors.
+  - **from Web 1.4.0 (#3825):** a data export (JSON plus each network as `.net`), and a shared network can go to one of its editors in the same
+    transaction. Its members and share links stay, and the links are the new owner's. If one network can't be handed over (the person is no editor any more, or
+    is at the limit), or has an editor and no choice came for it, nothing changes: a missing choice never means delete. The screens: [Handing shared networks over](web-sign-in-ux.md#handing-shared-networks-over-3825-web-140).
 - **Recovery:** there is none beyond the provider. The account page asks users to link a second
   provider, and says why.
 - **The data notice** (`/privacy`, #1341) covers all of the above. Rommel approves the text.

@@ -6,8 +6,10 @@ package unbbayes.prs.prm.compiler;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import unbbayes.controller.prm.IDatabaseController;
 import unbbayes.prs.Edge;
@@ -15,6 +17,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -24,8 +27,10 @@ import unbbayes.prs.builder.impl.DefaultProbabilisticNetworkBuilder;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.prm.IAttributeDescriptor;
 import unbbayes.prs.prm.IAttributeValue;
+import unbbayes.prs.prm.IDependencyChain;
 import unbbayes.prs.prm.IDependencyChainSolver;
 import unbbayes.prs.prm.IPRM;
+import unbbayes.prs.prm.IPRMDependency;
 import unbbayes.prs.prm.IPRMObject;
 import unbbayes.prs.prm.cpt.compiler.IPRMCPTCompiler;
 import unbbayes.prs.prm.cpt.compiler.PRMCPTCompiler;
@@ -45,6 +50,8 @@ public class PRMToBNCompiler implements IPRMCompiler,
 	private IPRMCPTCompiler cptCompiler;
 
 	private IInferenceAlgorithm bnCompilationAlgorithm;
+
+	private int objectsWithUnknownParents;
 
 	/**
 	 * At least one constructor must be visible to subclasses to allow
@@ -148,17 +155,51 @@ public class PRMToBNCompiler implements IPRMCompiler,
 					workingNode.getBnNode(), inverseWorkingNodesMap);
 		}
 
+		objectsWithUnknownParents = countObjectsWithUnknownParents(workingNodes.values());
+
 		// set up findings of the resulting BN
 		try {
 			compileBN(resultNet);
 			fillFindings(workingNodes.values(), resultNet);
 			propagateFindings(resultNet);
+			// values that can't all be true give a network of zeros: say so instead (#535)
+			JunctionTreeAlgorithm.checkEvidence(bnCompilationAlgorithm);
+		} catch (ImpossibleEvidenceException e) {
+			throw e; // the window shows its message
 		} catch (Exception e) {
 			// ignore any exception, because we can still show the uncompiled BN
 			e.printStackTrace();
 		}
 
 		return resultNet;
+	}
+
+	/**
+	 * @return in how many objects of the last compilation a parent was unknown, so that an average over its values was
+	 *         used (#535)
+	 */
+	public int getObjectsWithUnknownParents() {
+		return objectsWithUnknownParents;
+	}
+
+	private int countObjectsWithUnknownParents(Collection<PRMNode> nodes) {
+		Set<IPRMObject> objects = new HashSet<IPRMObject>();
+		for (PRMNode node : nodes) {
+			IPRMDependency dependency = node.getAttributeDescriptor().getPRMDependency();
+			if (dependency == null) {
+				continue;
+			}
+			Set<IPRMDependency> known = new HashSet<IPRMDependency>();
+			for (INode parent : node.getParentNodes()) {
+				known.add(((IAttributeValue) parent).getAttributeDescriptor().getPRMDependency());
+			}
+			for (IDependencyChain chain : dependency.getIncomingDependencyChains()) {
+				if (!known.contains(chain.getDependencyFrom())) {
+					objects.add(node.getContainerObject());
+				}
+			}
+		}
+		return objects.size();
 	}
 
 	/**

@@ -23,6 +23,7 @@ import javax.swing.JToolBar;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.table.DefaultTableModel;
 
+import unbbayes.gui.WindowStyle;
 import unbbayes.controller.IconController;
 import unbbayes.gui.StepNames;
 import unbbayes.prs.Node;
@@ -282,7 +283,7 @@ public class PagedGUIPotentialTableFactoryImpl
 				 * | Parent 1     |
 				 * |--------------- 
 				 */
-				column[0] = firstParent.getName();
+				column[0] = headingNameOf(firstParent);
 				
 				// Obtain the state associated with current page.
 				// First parent is the node at index 1
@@ -426,13 +427,13 @@ public class PagedGUIPotentialTableFactoryImpl
 					// create a new root
 					ColumnGroup temp = rootNodeGroup;
 					rootNodeGroup = new ColumnGroup(
-							new GroupableTableCellRenderer(), currentParent.getName());
+							new GroupableTableCellRenderer(), headingNameOf(currentParent));
 					// and previous root as child of the new one.
 					rootNodeGroup.add(temp);
 				} else {
 					// create the root group for the 1st time
 					rootNodeGroup = new ColumnGroup(
-							new GroupableTableCellRenderer(), currentParent.getName());
+							new GroupableTableCellRenderer(), headingNameOf(currentParent));
 					// and add previous root (already included in column model) 
 					// as children of the new one.
 					rootNodeGroup.add(cModel.getColumn(0));
@@ -493,6 +494,9 @@ public class PagedGUIPotentialTableFactoryImpl
 				cModel.addColumnGroup(group);
 			}
 			table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+			if (WindowStyle.current() == WindowStyle.NEW) {
+				fitNamesColumn(table, potentialTable);
+			}
 
 			// the following code was migrated from SEN controller to here
 			// (feature:3315773) Allow copy/paste between JTable and Excel
@@ -566,7 +570,13 @@ public class PagedGUIPotentialTableFactoryImpl
 			topComponent.setViewport(null);
 			
 			JScrollPane tablePane = new JScrollPane(table);
-			tablePane.setPreferredSize(table.getSize());
+			if (WindowStyle.current() == WindowStyle.NEW) {
+				// the new window takes its height from the rows; a table that was just built has no size yet
+				table.setPreferredScrollableViewportSize(new Dimension(table.getPreferredScrollableViewportSize().width,
+						table.getPreferredSize().height));
+			} else {
+				tablePane.setPreferredSize(table.getSize());
+			}
 			// force the frozen table and the corner table to "disappear",
 			// or else the ones form previously selected node may be shown
 			tablePane.setAlignmentX(Component.LEFT_ALIGNMENT);

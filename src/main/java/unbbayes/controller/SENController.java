@@ -44,6 +44,7 @@ import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.gui.util.SwingThreads;
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -683,7 +684,7 @@ public class SENController {
 	private void calculate() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		answer.getObserved().keySet().forEach(NumberRefusals::checkDecided);
-		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes()) {
+		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isPropagationLong()) {
 			LongPropagation.run((JunctionTreeAlgorithm) algorithm, screen, this::calculate); // can take a while (#3494)
 		} else {
 			calculate(() -> false);
@@ -841,6 +842,8 @@ public class SENController {
 	 */
 	public void showOnly(EnteredEvidence wanted) {
 		EnteredEvidence before = getEvidence();
+		Map<TreeVariable, float[]> beliefs = beliefs();
+		boolean wasFailed = failed;
 		try {
 			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
 			wanted.enter(getInferenceAlgorithm());
@@ -852,6 +855,10 @@ public class SENController {
 			});
 			answer.observe(wanted.getNumbers());
 			calculate();
+		} catch (CancellationException e) {
+			putBack(before, beliefs, wasFailed); // without calculating it, which could be canceled too (#4649)
+			screen.getEvidenceTree().updateTree(false);
+			throw e;
 		} catch (RuntimeException e) {
 			showAgain(before);
 			throw e;
@@ -909,6 +916,11 @@ public class SENController {
 	 * If its findings are impossible together, none is entered. A message says what wasn't entered.
 	 */
 	public void enterFileEvidence() {
+		enterEvidence();
+		sayCopySettings();
+	}
+
+	private void enterEvidence() {
 		if (copiedEvidence != null) {
 			enterCopiedEvidence();
 			return;
@@ -942,6 +954,7 @@ public class SENController {
 		}
 		if (entered > 0 && getInferenceAlgorithm().propagationChangesNetwork()) {
 			showFindings(false); // it waits, as in enterCopiedEvidence: opening a file never changes the network (#2989)
+			sayThatEvidenceWaits("fileEvidenceWaits");
 			screen.getEvidenceTree().updateTree(false);
 		} else if (entered > 0) {
 			String problem = calculateFileEvidence(entered);
@@ -954,6 +967,39 @@ public class SENController {
 			SwingUtilities.invokeLater(() -> getErrorReporter().showError(resource.getString("fileEvidenceTitle"),
 					String.join("\n\n", problems))); // later, so that the compiled network shows behind it
 		}
+	}
+
+	/** What the status line of a copy says about its algorithm after the first compilation (#4415); null for nothing. */
+	private String copyNotice;
+
+	/** Puts {@link #copyNotice} before the status text, once. The next change of the evidence takes it away. */
+	private void sayCopySettings() {
+		if (copyNotice == null) {
+			return;
+		}
+		String status = screen.getStatus().getText();
+		if (!status.equals(enteredStatus)) {
+			compiledStatus = status;
+		} // else it says that the evidence waits, and goes with this notice at the next change of the evidence
+		enteredStatus = copyNotice + " " + status;
+		copyNotice = null;
+		screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
+	}
+
+	/**
+	 * The settings of an algorithm don't go over to a copy, and a plug-in's may have any. Only the junction tree of Core has none
+	 * but the meaning of uncertain evidence, which does go over.
+	 * @param used the algorithm of the copy
+	 * @return what the copy says about that; null if there is nothing to say
+	 */
+	private String noticeForCopy(IInferenceAlgorithm used) {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		if (algorithm == null || algorithm.getClass() == JunctionTreeAlgorithm.class) {
+			return null;
+		}
+		return used.getClass() == algorithm.getClass()
+				? MessageFormat.format(resource.getString("copyUsualSettings"), algorithm.getName())
+				: MessageFormat.format(resource.getString("copyOtherAlgorithm"), used.getName(), algorithm.getName());
 	}
 
 	/** The evidence of the window that this one is a copy of, until this network is compiled for the first time (#2991). */
@@ -983,7 +1029,17 @@ public class SENController {
 		}
 		answer.observe(all.getNumbers());
 		showFindings(false);
+		if (!all.isEmpty() && getInferenceAlgorithm().propagationChangesNetwork()) {
+			sayThatEvidenceWaits("fileEvidenceWaits");
+		}
 		screen.getEvidenceTree().updateTree(false);
+	}
+
+	/** Writes it in the status line, where it stays until the next change of the evidence, see {@link #showFindings}. */
+	private void sayThatEvidenceWaits(String key) {
+		compiledStatus = screen.getStatus().getText();
+		enteredStatus = resource.getString(key);
+		screen.setStatus(enteredStatus);
 	}
 
 	private void forgetCopiedEvidence() {
@@ -1008,7 +1064,8 @@ public class SENController {
 	 * Gives the window of a copy of this network the same evidence (#2991): what is entered here, or what the file has as long as
 	 * this network wasn't compiled. The copy enters it when it shows its compiled network. It also gets an algorithm of the same
 	 * kind, so that the two answers can be compared. If that can't be made, the copy keeps its own, and uncertain evidence stays
-	 * out where its numbers would mean something else.
+	 * out where its numbers would mean something else. The status line of the copy says if it has another algorithm, or the usual
+	 * settings of the same one (#4415): after the compilation, or right away if there is none yet.
 	 * @param copy the controller of the copy, whose nodes have the same names and states
 	 */
 	public void copyEvidenceTo(SENController copy) {
@@ -1016,6 +1073,12 @@ public class SENController {
 		IInferenceAlgorithm same = copy.newAlgorithmLike(getInferenceAlgorithm());
 		if (same != null) {
 			copy.inferenceAlgorithm = same;
+		}
+		String notice = noticeForCopy(copy.getInferenceAlgorithm());
+		if (screen.isCompiled()) {
+			copy.copyNotice = notice;
+		} else if (notice != null) {
+			copy.screen.setStatus(notice); // the user can still change the settings before compiling
 		}
 		if (screen.isCompiled()) {
 			EnteredEvidence here = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
@@ -1063,6 +1126,12 @@ public class SENController {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
 			calculate();
+		} catch (CancellationException e) {
+			// not a failure: the findings stay, and wait for the next propagation (#4649)
+			showFindings(false);
+			screen.setStatus(resource.getString("fitCanceled"));
+			screen.getEvidenceTree().updateTree(false);
+			return null;
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "Error when propagating the evidence of the file", e);
 			getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
@@ -1309,9 +1378,19 @@ public class SENController {
 		}
 		EnteredEvidence there = steps.get(index);
 		List<Node> selected = screen.getGraphPane().getSelectedGroup();
+		EnteredEvidence before = getEvidence();
+		Map<TreeVariable, float[]> beliefs = beliefs();
+		boolean wasFailed = failed;
 		try {
 			changeNetwork(step, index);
 			enter(there);
+		} catch (CancellationException e) {
+			changeNetwork(index, step);
+			putBack(before, beliefs, wasFailed);
+			screen.getEvidenceTree().updateTree(true);
+			screen.getGraphPane().selectAgain(selected);
+			screen.setStatus(resource.getString("fitCanceled"));
+			return;
 		} catch (RuntimeException e) {
 			// back to where it was, without calculating it again: propagating it does that
 			changeNetwork(index, step);
@@ -1319,17 +1398,21 @@ public class SENController {
 			showFindings(false);
 			screen.getEvidenceTree().updateTree(true);
 			screen.getGraphPane().selectAgain(selected);
-			if (!(e instanceof CancellationException)) {
-				throw e;
-			}
-			screen.setStatus(resource.getString("fitCanceled"));
-			return;
+			throw e;
 		}
 		step = index;
 		failed = false;
 		showFindings(!there.isEmpty());
 		screen.getEvidenceTree().updateTree(false); // draws the canvas anew
 		screen.getGraphPane().selectAgain(selected);
+	}
+
+	/** After <i>Cancel</i>: the evidence and the probabilities as they were, without calculating anything (#4649). */
+	private void putBack(EnteredEvidence before, Map<TreeVariable, float[]> beliefs, boolean wasFailed) {
+		enterOnly(before);
+		beliefs.forEach(SENController::setBeliefs);
+		failed = wasFailed;
+		showFindings(!wasFailed && !before.isEmpty());
 	}
 
 	/**
@@ -1498,7 +1581,7 @@ public class SENController {
 	private boolean isShowingWhileItCalculates() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		return !answer.getObserved().isEmpty()
-				|| algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes();
+				|| algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isPropagationLong();
 	}
 
 	private void propagationStarts() {
@@ -1639,8 +1722,8 @@ public class SENController {
 	/**
 	 * Removes the nodes that a junction tree algorithm added to the network for likelihood evidence (#3938). The junction tree
 	 * algorithms do it themselves when they compile (#3967), but another algorithm may be next, and it would take them for nodes
-	 * of the user. The network knows them, so it doesn't matter which algorithm object added them. The window also calls it on
-	 * the way back to edit mode, so that they are neither drawn nor saved there (#3972).
+	 * of the user. The network knows them, so it doesn't matter which algorithm object added them.
+	 * @see #moveEvidenceToItsNodes()
 	 */
 	public void clearEvidenceNodes() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
@@ -1649,6 +1732,47 @@ public class SENController {
 		} else if (singleEntityNetwork instanceof ProbabilisticNetwork) {
 			new JunctionTreeAlgorithm((ProbabilisticNetwork) singleEntityNetwork).clearVirtualNodes();
 		}
+	}
+
+	/**
+	 * For the way back to edit mode, where the added nodes are neither drawn nor saved (#3972): their evidence moves to the nodes that
+	 * it is about, where the samplers leave it. <i>Evaluate</i> reads it there; it used to depend on the algorithm whether uncertain
+	 * evidence counted (#4342). Compiling takes it back, as all evidence.
+	 */
+	public void moveEvidenceToItsNodes() {
+		EnteredEvidence uncertain = EnteredEvidence.inAddedNodes(singleEntityNetwork);
+		clearEvidenceNodes();
+		uncertain.enterIntoNodes(getInferenceAlgorithm());
+	}
+
+	/**
+	 * Takes back the uncertain evidence whose numbers are for other states than the nodes have now, because the user has added or removed
+	 * some in edit mode, or has deleted a node that it depends on. A message names the nodes. <i>Evaluate</i> failed on it (#4342).
+	 */
+	void takeBackEvidenceOfOldStates() {
+		List<Node> takenBack = new ArrayList<Node>();
+		for (Node node : singleEntityNetwork.getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasLikelihood() && !fits((TreeVariable) node)) {
+				((TreeVariable) node).resetEvidence();
+				takenBack.add(node);
+			}
+		}
+		if (!takenBack.isEmpty()) {
+			getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"),
+					broken(MessageFormat.format(resource.getString("uncertainOfOldStatesTakenBack"), names(takenBack))));
+		}
+	}
+
+	/** @return whether a node's uncertain evidence has a number for each combination of the states that it is about */
+	private boolean fits(TreeVariable node) {
+		int numbers = node.getStatesSize();
+		for (INode condition : node.getLikelihoodParents()) {
+			if (singleEntityNetwork.getNode(condition.getName()) != condition) {
+				return false;
+			}
+			numbers *= condition.getStatesSize();
+		}
+		return node.getLikelihood().length == numbers;
 	}
 
 	/**
@@ -1665,6 +1789,7 @@ public class SENController {
 			Debug.println(getClass(), "The network was not put back", fault); // the error of the compile is reported below
 		}
 		forgetCopiedEvidence(); // the network can change before it is compiled again
+		copyNotice = null; // the user can pick another algorithm, or other settings, before that
 		if (e instanceof TablesRefusedException) {
 			TablesRefusedException refused = (TablesRefusedException) e;
 			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {
@@ -1909,8 +2034,8 @@ public class SENController {
 		
 		// Create the distribution pane
 		final ContinuousNormalDistributionPane distributionPane = new ContinuousNormalDistributionPane(discreteNodeNameList, continuousNodeNameList);
+		screen.setTableOwner(node); // first: the window titles the panel with its node
 		screen.setDistributionPane(distributionPane);
-		screen.setTableOwner(node);
 		
 		// Fill discrete parent node states
 		for (Node n : discreteNodeList) {

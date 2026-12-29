@@ -20,7 +20,8 @@ import unbbayes.prs.Node;
 
 /**
  * The columns of <i>Model</i> in the window of Core 5.0 (#2985): the list of the nodes, which follows the canvas and is followed
- * by it, the canvas, and a closed panel for the node that is selected, which is still empty (#2986).
+ * by it, the canvas, and a panel for the node that is selected (#2986). With no one node
+ * selected, the panel says the network's name and size; closed with its button, it stays closed until another node is selected.
  */
 final class ModelColumns extends EditorColumns {
 
@@ -33,6 +34,9 @@ final class ModelColumns extends EditorColumns {
 	private transient List<Node> shown = new ArrayList<Node>();
 	private List<String> texts = new ArrayList<String>();
 	private boolean waiting;
+	private final transient NodePanel about;
+	/** The node the panel was last opened or closed for. */
+	private transient Node panelNode;
 
 	/**
 	 * @param canvas the network's canvas
@@ -47,7 +51,8 @@ final class ModelColumns extends EditorColumns {
 		this.canvas = canvas;
 		this.nodes = nodes;
 		this.nodePanel = nodePanel;
-		setPanelOpen(false);
+		this.about = new NodePanel(canvas, words);
+		nodePanel.setContent(about);
 		nodes.addChangeListener(e -> canvas.showNode(nodes.getSelectedNode()));
 		nodes.setWhenDone(() -> {
 			if (isListFolded()) { // it lies over the canvas, where it may cover the node
@@ -101,7 +106,7 @@ final class ModelColumns extends EditorColumns {
 		return nodes;
 	}
 
-	/** @return the panel for the node that is selected; it is closed, and empty until #2986 */
+	/** @return the panel for the node that is selected */
 	SidePanel getNodePanel() {
 		return nodePanel;
 	}
@@ -136,6 +141,22 @@ final class ModelColumns extends EditorColumns {
 		if (nodes.getSelectedNode() != one) {
 			nodes.setSelectedNode(one);
 		}
+		describe(NodePanel.shows(one) ? one : null);
+	}
+
+	/** @return what the node's panel holds */
+	NodePanel getNodeFields() {
+		return about;
+	}
+
+	/** Puts the selected node, or else the network, in the panel; another node opens a panel that was closed. */
+	private void describe(Node one) {
+		about.show(one);
+		nodePanel.setTitle(one == null ? null : about.shapeOf(one), about.titleOf(one));
+		if (one != panelNode && one != null && !isPanelFolded()) { // in a narrow window it would lie over the canvas
+			setPanelOpen(true);
+		}
+		panelNode = one;
 	}
 
 	/** By identity: two nodes with the same name are equal. */

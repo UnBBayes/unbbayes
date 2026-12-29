@@ -211,6 +211,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		graphPane = new GraphPane(controller, graphViewport);
 		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
 		graphPane.setHandlesUnderMouseOnly(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setSecondLines(WindowStyle.current() == WindowStyle.NEW ? ModelNodeLines::of : null);
 		graphPane.setNamesPreferred(WindowStyle.current() == WindowStyle.NEW);
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
@@ -457,7 +458,16 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	void applyTypedText() {
 		if (pnEditionPane != null) {
 			pnEditionPane.getNumbers().applyTypedText();
+			if (pnEditionPane.getModelColumns() != null) {
+				pnEditionPane.getModelColumns().getNodeFields().applyTypedText(); // the names in the node's panel (#2986)
+			}
 		}
+	}
+
+	/** @return why a name typed in the node's panel can't be taken, or null; first {@link #applyTypedText()} */
+	String getRefusedName() {
+		return pnEditionPane == null || pnEditionPane.getModelColumns() == null ? null
+				: pnEditionPane.getModelColumns().getNodeFields().getRefused();
 	}
 
 	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
@@ -612,6 +622,38 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		return numberWindow.open(node);
 	}
 
+	/**
+	 * Opens the table of a node under the canvas of Core 5.0 (#2987), while the network is edited.
+	 *
+	 * @return false if nothing opened: in today's window, in a compiled network, and without a node
+	 */
+	boolean openTable(Node node) {
+		if (node == null || isCompiled() || pnEditionPane == null || pnEditionPane.getTableDock() == null) {
+			return false;
+		}
+		if (getTableOwner() != node && !graphPane.showPanelOf(node)) {
+			return false;
+		}
+		return pnEditionPane.openTable();
+	}
+
+	/**
+	 * Ends the editing of a cell of the table under the canvas, so that what was typed goes into the table that shows. In today's
+	 * window it does nothing.
+	 */
+	public void endTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().endEditing();
+		}
+	}
+
+	/** Ends the editing of a cell of the table under the canvas without what was typed, as before an <i>Undo</i>. */
+	void dropTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().dropEditing();
+		}
+	}
+
 	/** If the small window is open and this is a number, the window shows this one. */
 	void followNumber(Node node) {
 		numberWindow.follow(node);
@@ -694,7 +736,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 				getBeliefs().close();
 			}
 			if (controller.getSENController() != null) {
-				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+				controller.getSENController().moveEvidenceToItsNodes(); // edit mode has only the user's nodes (#3972)
 				if (bCompiled) {
 					controller.getSENController().returnToEditing(); // before the editing shows (#54)
 				}
@@ -1428,11 +1470,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void showProbabilityDistributionPanel(
 			IProbabilityFunctionPanelBuilder builder) {
 		
+		// the owner first: the window titles the panel with its node
+		this.setTableOwner(builder.getProbabilityFunctionOwner());
+		
 		// building the panel using associated node
 		this.setDistributionPane(builder.buildProbabilityFunctionEditionPanel());
-		
-		// the below line is a requisite from inherited code, so, it is not very important for plugin context
-		this.setTableOwner(builder.getProbabilityFunctionOwner());
 		
 		// update the name/description text fields at tool box
 		this.getTxtDescription().setText(builder.getProbabilityFunctionOwner().getDescription());

@@ -372,6 +372,7 @@ nav:
       - Web sign-in screens: design/web-sign-in-ux.md
       - Gallery and its models: design/web-gallery.md
       - Homework: design/web-homework.md
+      - "Homework: the words": design/web-homework-words.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md

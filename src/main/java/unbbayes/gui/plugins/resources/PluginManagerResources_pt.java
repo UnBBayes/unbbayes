@@ -172,6 +172,8 @@ public class PluginManagerResources_pt extends ListResourceBundle {
 		{"hearTryAgain", "Tentar de novo com {0}"},
 		{"openFolder", "Abrir minha pasta de plug-ins"},
 		{"folderNotOpened", "Sua pasta de plug-ins fica aqui: {0}"},
+		{"keptNotOpened", "Os arquivos guardados ficam aqui: {0}"},
+		{"otherFolderNotOpened", "A pasta fica aqui: {0}"},
 		{"checking", "Verificando atualizações…"},
 		{"upToDate", "Tudo está atualizado"},
 		{"checked", "Atualizações verificadas agora"},

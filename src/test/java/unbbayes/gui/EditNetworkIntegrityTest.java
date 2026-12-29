@@ -498,6 +498,27 @@ public class EditNetworkIntegrityTest {
 		assertEquals(3, messages.size());
 	}
 
+	/** What the Core 5.0 window says in the Undo step and about an arc that is there already: arc, not edge (#2986). */
+	@Test
+	public void theNewWindowSaysArcInTheUndoStepAndTheRefusal() throws Throwable {
+		List<String> messages = new ArrayList<String>();
+		window.getGraphPane().setRefusalHandler((title, message) -> messages.add(title + ": " + message));
+		String style = System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			draw("LungCancer", "Smoker");
+			window.getGraphPane().turnArc(arc("Smoker", "LungCancer"));
+		} finally {
+			if (style == null) {
+				System.clearProperty(WindowStyle.PROPERTY);
+			} else {
+				System.setProperty(WindowStyle.PROPERTY, style);
+			}
+		}
+		assertEquals(Arrays.asList("Arc not added: There is already an arc from Smoker to LungCancer."
+				+ " To turn it around, right-click it and choose Invert arc."), messages);
+		assertEquals("Invert arc", window.getGraphPane().getUndoManager().getUndoPresentationName().replace("Undo ", ""));
+	}
+
 	/** A file can have a cycle already. The user can still draw, invert and delete arcs in it. */
 	@Test
 	public void aNetworkThatHasACycleCanBeRepaired() throws Throwable {

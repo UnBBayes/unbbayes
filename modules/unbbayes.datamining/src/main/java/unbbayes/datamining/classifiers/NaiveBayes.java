@@ -56,7 +56,6 @@ public class NaiveBayes extends DistributionClassifier implements Serializable {
 	private int attIndex;
 	private byte nominalCounter;
 	private byte numericCounter;
-	private float MISSING_VALUE;
 
 	private boolean normalize = true;
 
@@ -72,7 +71,6 @@ public class NaiveBayes extends DistributionClassifier implements Serializable {
 		attributes = instanceSet.attributes;
 		attributeType = instanceSet.attributeType;
 		classIndex = instanceSet.classIndex;
-		MISSING_VALUE = Instance.MISSING_VALUE;
 		byte[] attributeType = instanceSet.attributeType;
 		numAttributes = instanceSet.numAttributes;
 
@@ -282,7 +280,16 @@ public class NaiveBayes extends DistributionClassifier implements Serializable {
 			nominalCounter = 0;
 			for (int att = 0; att < numAttributes; att++) {
 				/* Skip class attribute missing value */
-				if (att != classIndex && inst[att] != MISSING_VALUE) {
+				if (att != classIndex) {
+					// a missing clue is left out; its tables still count as passed (#3108)
+					if (Instance.isMissingValue(inst[att])) {
+						if (attributeType[att] == InstanceSet.NOMINAL) {
+							++nominalCounter;
+						} else {
+							++numericCounter;
+						}
+						continue;
+					}
 					if (attributeType[att] == InstanceSet.NOMINAL) {
 						/* Nominal attribute */
 						probsAux[k] *= nominalCounts[k][nominalCounter]
@@ -363,7 +370,16 @@ public class NaiveBayes extends DistributionClassifier implements Serializable {
 			nominalCounter = 0;
 			for (int att = 0; att < numAttributes; att++) {
 				/* Skip class attribute missing value */
-				if (att != classIndex && inst[att] != MISSING_VALUE) {
+				if (att != classIndex) {
+					// a missing clue is left out; its tables still count as passed (#3108)
+					if (Instance.isMissingValue(inst[att])) {
+						if (attributeType[att] == InstanceSet.NOMINAL) {
+							++nominalCounter;
+						} else {
+							++numericCounter;
+						}
+						continue;
+					}
 					if (attributeType[att] == InstanceSet.NOMINAL) {
 						/* Nominal attribute */
 						probsAux[k] *= nominalCounts[k][nominalCounter]

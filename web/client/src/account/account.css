@@ -748,6 +748,53 @@
   margin-bottom: 6px;
 }
 
+/* the shared networks, each with its list beside the name, below it on a phone (#3825) */
+.delete-shared {
+  border: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  min-width: 0;
+}
+
+.delete-shared legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.delete-shared ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.delete-shared li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+
+.delete-shared li > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.delete-account .delete-shared label {
+  margin: 0;
+}
+
+.delete-shared select {
+  width: 100%;
+  min-height: 32px;
+}
+
+@media (max-width: 480px) {
+  .delete-shared li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* who signed in, right below the title (#4039) */
 .sign-in > .keep-who {
   margin: 0 0 12px;

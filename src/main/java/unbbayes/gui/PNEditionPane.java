@@ -161,6 +161,8 @@ public class PNEditionPane extends JPanel {
 
 	/** The list of the nodes, {@link #canvasPlace} and the place for the node's panel; null in today's window. */
 	private ModelColumns modelColumns;
+	/** In the window of Core 5.0, the canvas with the node's table under it (#2987). */
+	private ModelTableDock tableDock;
 
 	/** The canvas with the tools above it, and room for the table below; null in today's window. */
 	private JPanel canvasPlace;
@@ -464,6 +466,7 @@ public class PNEditionPane extends JPanel {
 					return; // one compilation at a time (issue #121)
 				}
 				checkIfFilterIsOn();
+				netWindow.applyTypedText(); // a shortcut doesn't leave the field
 				if (numbers.showsUnfinished()) {
 					return; // a field has text that isn't a number yet (issue #2804)
 				}
@@ -797,7 +800,7 @@ public class PNEditionPane extends JPanel {
 		// the center panel was forced to be a scroll pane since the edition
 		// pane may be larger than monitor...
 		JScrollPane scrollPane = new JScrollPane(distributionPane);
-		this.centerPanel.setTopComponent(scrollPane);
+		putTable(scrollPane);
 
 		this.fitCPFDividerLocationToComponent(distributionPane);
 	}
@@ -1031,7 +1034,7 @@ public class PNEditionPane extends JPanel {
 
 		// this.centerPanel.setTopComponent(jspTable);
 		int divider = centerPanel.getDividerLocation(); // another component moves it
-		this.centerPanel.setTopComponent(cpfPane);
+		putTable(cpfPane);
 
 		// ajusting divider's locationint location =
 		// table.getPreferredSize().height + centerPanel.getDividerSize() + 30;
@@ -1428,6 +1431,32 @@ public class PNEditionPane extends JPanel {
 		gapAfterValues.setVisible(numbers.getValues().isVisible());
 	}
 
+	/**
+	 * Puts the table of a node where this window shows tables: above the canvas in today's window, under it in the window of
+	 * Core 5.0, where it is seen only once it is opened (#2987).
+	 */
+	private void putTable(Component table) {
+		if (tableDock == null) {
+			centerPanel.setTopComponent(table);
+			return;
+		}
+		tableDock.show(table, getTableOwner());
+	}
+
+	/**
+	 * Opens the table of the node that is shown, under the canvas of Core 5.0.
+	 *
+	 * @return false in today's window, where the table is always there, and if no node's table is there to open
+	 */
+	boolean openTable() {
+		return tableDock != null && tableDock.open();
+	}
+
+	/** @return the canvas with the table under it, or null in today's window */
+	ModelTableDock getTableDock() {
+		return tableDock;
+	}
+
 	/** @return the part of this pane that edits numbers */
 	NumberEditing getNumbers() {
 		return numbers;
@@ -1464,7 +1493,7 @@ public class PNEditionPane extends JPanel {
 		this.cpfPane = null;
 		// keep the divider where the user left it
 		int divider = centerPanel.getDividerLocation();
-		centerPanel.setTopComponent(this.table.getTopComponent());
+		putTable(this.table.getTopComponent());
 		centerPanel.setDividerLocation(divider);
 		txtName.setText("");
 		txtDescription.setText("");
@@ -2101,7 +2130,16 @@ public class PNEditionPane extends JPanel {
 		if (canvasPlace == null) {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
-			modelColumns = new ModelColumns(netWindow.getGraphPane(), canvasPlace, resource);
+			tableDock = new ModelTableDock(canvasPlace, resource);
+			tableDock.setRepair(columns -> netWindow.getGraphPane().makeColumnsAddUpTo1(columns));
+			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
+			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
+			Component above = centerPanel.getTopComponent();
+			if (above != null) { // the constructor put the empty table there
+				centerPanel.setTopComponent(null);
+				tableDock.show(above, getTableOwner());
+			}
+			centerPanel.setDividerSize(0);
 			modelColumns.findIn(this);
 			modelHeader.follow(modelColumns);
 		}

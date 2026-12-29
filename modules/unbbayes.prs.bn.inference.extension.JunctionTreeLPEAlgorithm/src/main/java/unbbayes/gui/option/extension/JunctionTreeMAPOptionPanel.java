@@ -19,6 +19,7 @@ import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
+import unbbayes.controller.LongPropagation;
 import unbbayes.prs.bn.inference.extension.LPEText;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Network;
@@ -248,8 +249,13 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 		this.algorithm = algorithm;
 		if (algorithm != null) {
 			algorithm.setStatusLine(text -> {
-				if (getMediator() != null) {
-					getMediator().getScreen().setStatus(text);
+				Runnable show = () -> {
+					if (getMediator() != null) {
+						getMediator().getScreen().setStatus(text);
+					}
+				};
+				if (!LongPropagation.runAfterwards(show)) { // a long calculation runs on another thread (#4649)
+					show.run();
 				}
 			});
 		}

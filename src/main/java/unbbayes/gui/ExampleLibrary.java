@@ -40,16 +40,27 @@ final class ExampleLibrary {
 		private final String description;
 
 		private final int nodes;
+		private final ExamplePicture picture;
 
 		Example(File file, String name, String description) {
 			this(file, name, description, 0);
 		}
 
 		Example(File file, String name, String description, int nodes) {
+			this(file, name, description, nodes, null);
+		}
+
+		Example(File file, String name, String description, int nodes, ExamplePicture picture) {
+			this.picture = picture;
 			this.file = file;
 			this.name = name;
 			this.description = description;
 			this.nodes = nodes;
+		}
+
+		/** @return the small picture of its network, or null if its list has none */
+		ExamplePicture getPicture() {
+			return picture;
 		}
 
 		/** @return how many nodes it has, or 0 if its list doesn't say */
@@ -141,7 +152,7 @@ final class ExampleLibrary {
 			}
 			String name = text(entry, "name", locale);
 			examples.add(new Example(file, name.isEmpty() ? file.getName() : name, text(entry, "description", locale),
-					entry.optInt("nodes")));
+					entry.optInt("nodes"), ExamplePicture.of(entry.optJSONObject("picture"))));
 		}
 		return examples;
 	}

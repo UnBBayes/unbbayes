@@ -17,6 +17,8 @@ import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -292,11 +294,39 @@ public class NodeValueList extends JPanel {
 	}
 
 	static JButton link(String words) {
-		JButton link = new JButton(words);
+		JButton link = new LinkButton(words);
 		link.putClientProperty("JButton.buttonType", "borderless");
 		link.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:1,0,1,0");
 		link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		return link;
+	}
+
+	/**
+	 * A link with room for its words on a sharper screen too: letters are measured at one pixel to the point, and drawn at two
+	 * they can be a little wider, so that the last one was cut.
+	 */
+	private static class LinkButton extends JButton {
+
+		private static final long serialVersionUID = 1L;
+
+		private static final FontRenderContext SHARP = new FontRenderContext(AffineTransform.getScaleInstance(2, 2), true, false);
+
+		LinkButton(String words) {
+			super(words);
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension size = super.getPreferredSize();
+			double sharp = getFont().getStringBounds(getText(), SHARP).getWidth();
+			size.width += Math.max(0, (int) Math.ceil(sharp) - getFontMetrics(getFont()).stringWidth(getText()));
+			return size;
+		}
+
+		@Override
+		public Dimension getMinimumSize() {
+			return getPreferredSize();
+		}
 	}
 
 	/** The ✕ of a row. A double-click is one click: after the first one, the ✕ of the next row is under the pointer. */

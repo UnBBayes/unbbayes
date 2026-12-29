@@ -18,6 +18,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.TreeSet;
 
+import javax.swing.JDialog;
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JTable;
@@ -160,6 +161,13 @@ public class FilterWindowTest {
 		return String.join("", names);
 	}
 
+	private static void assertTitleNames(NetworkWindow window) {
+		String name = window.getSingleEntityNetwork().getName();
+		String title = ((JDialog) window.getGraphPane().getSearchPopup()).getTitle();
+		assertFalse(name.trim().isEmpty());
+		assertTrue(title, title.endsWith(" \u2013 " + name));
+	}
+
 	private void eachNetworkHasItsOwnFilter(String style) throws Throwable {
 		start(style);
 		NetworkWindow first = open(ASIA), second = open("examples/bn/net/alarm.net");
@@ -177,6 +185,8 @@ public class FilterWindowTest {
 			assertNotSame(first.getGraphPane().getSearchPopup(), second.getGraphPane().getSearchPopup());
 			assertEquals(37, rows(second));
 			assertEquals(8, rows(first));
+			assertTitleNames(first);
+			assertTitleNames(second);
 			first.getGraphPane().getSearchPopup().dispose();
 		});
 		EdtTestSupport.settle();

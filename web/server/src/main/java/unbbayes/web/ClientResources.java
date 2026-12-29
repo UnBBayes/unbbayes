@@ -17,6 +17,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 
+import unbbayes.web.auth.AuthProperties;
+
 /**
  * Serves the editor (web/client, built into the jar's {@code static/} by {@code -Pclient}; issue
  * #782). Its files are served as they are; any other path without a file extension is a route of
@@ -25,8 +27,8 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
  * <p>
  * The resource chain's cache is off: with the fallback, every made-up route would resolve to
  * index.html and add an entry to that unbounded cache. {@code index.html} is sent with
- * {@code Cache-Control: no-cache}, so a browser never keeps one that points to assets an older
- * jar had; the hashed files under {@code assets/} may be cached.
+ * {@code Cache-Control: no-store}, so a browser never keeps one that points to assets another jar
+ * had; the hashed files under {@code assets/} may be cached.
  */
 @Configuration
 public class ClientResources implements WebMvcConfigurer {
@@ -41,9 +43,14 @@ public class ClientResources implements WebMvcConfigurer {
 				.addResolver(new EditorRoutes());
 	}
 
-	/** {@code Cache-Control: no-cache} on whatever answers an editor route, which is index.html. */
+	/**
+	 * {@code Cache-Control: no-store} on whatever answers an editor route, which is index.html.
+	 * {@code no-cache} is not enough: the file is dated as the jar's entry, so after a return to an
+	 * older release the server would answer the browser's "has it changed since" with 304, and the
+	 * browser would keep a start page that names files the older jar does not have.
+	 */
 	@Bean
-	public FilterRegistrationBean<OncePerRequestFilter> indexRevalidates() {
+	public FilterRegistrationBean<OncePerRequestFilter> indexIsNotStored() {
 		OncePerRequestFilter filter = new OncePerRequestFilter() {
 			@Override
 			protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -51,7 +58,7 @@ public class ClientResources implements WebMvcConfigurer {
 				String path = request.getRequestURI().substring(request.getContextPath().length());
 				String relative = path.startsWith("/") ? path.substring(1) : path;
 				if (isEditorRoute(relative) || relative.equals("index.html")) {
-					response.setHeader("Cache-Control", "no-cache");
+					response.setHeader("Cache-Control", isServerPage(path) ? "no-cache" : "no-store");
 				}
 				chain.doFilter(request, response);
 			}
@@ -59,6 +66,19 @@ public class ClientResources implements WebMvcConfigurer {
 		FilterRegistrationBean<OncePerRequestFilter> registration = new FilterRegistrationBean<>(filter);
 		registration.addUrlPatterns("/*");
 		return registration;
+	}
+
+	/**
+	 * True for the pages the server writes itself, which look like editor routes: the privacy notice
+	 * and the terms. They name no file of the editor, so a browser may keep them and ask again.
+	 */
+	private static boolean isServerPage(String path) {
+		for (String page : List.of(AuthProperties.OWN_NOTICE, AuthProperties.OWN_TERMS)) {
+			if (path.equals(page) || path.equals(page + "/")) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** True if {@code path} (no leading slash) may be a route of the editor. */

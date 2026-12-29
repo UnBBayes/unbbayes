@@ -966,6 +966,7 @@ public class GraphPane extends UCanvas {
 	}
 
 	public boolean insertEdge(Edge edge) {
+		endTableEditing(); // before the tables change under a number that is being typed
 
 		// Ask the controller to insert the following edge
 		try {
@@ -1426,10 +1427,14 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** In a compiled network, a number opens its small window (#4031). */
+	/**
+	 * In a compiled network, a number opens its small window (#4031). While the network is edited in the window of Core 5.0, a
+	 * double-click opens the node's table (#2987).
+	 */
 	@Override
 	protected boolean onShapeOpened(UShape shape) {
-		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		return screen != null && (screen.openNumber(shape.getNode()) || screen.openTable(shape.getNode()));
 	}
 
 	/** In the new window the arc tool stays on when a key is let go; otherwise the next drag would move the node (#2985). */
@@ -1465,7 +1470,8 @@ public class GraphPane extends UCanvas {
 		}
 		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
 				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
-				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode()))) {
+				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode())
+						|| controller.getScreen().openTable(controller.getSelectedNode()))) {
 			return true;
 		}
 		return super.processKeyBinding(stroke, e, condition, pressed);
@@ -2108,6 +2114,7 @@ public class GraphPane extends UCanvas {
 	 * nodes had (issue #9).
 	 */
 	public void cutSelection() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2144,6 +2151,7 @@ public class GraphPane extends UCanvas {
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2215,6 +2223,7 @@ public class GraphPane extends UCanvas {
 
 	/** Deletes the selected nodes and arcs; does nothing in compiled mode. */
 	public void deleteSelection() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2254,11 +2263,24 @@ public class GraphPane extends UCanvas {
 		return isStructureEditable() && undoManager.canRedo();
 	}
 
+	private void endTableEditing() {
+		if (controller != null && controller.getScreen() != null) {
+			controller.getScreen().endTableEditing();
+		}
+	}
+
+	private void dropTableEditing() {
+		if (controller != null && controller.getScreen() != null) {
+			controller.getScreen().dropTableEditing();
+		}
+	}
+
 	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. Does nothing while the network compiles. */
 	public void undo() {
 		if (isCompiling()) {
 			return; // also before the typed text is applied, which changes the network too
 		}
+		dropTableEditing(); // a number that is being typed into the table would otherwise land on top of the step
 		applyTypedText(); // it is the last thing the user did
 		ViewSteps steps = stepsOfBothViews();
 		if (steps != null) {
@@ -2309,6 +2331,7 @@ public class GraphPane extends UCanvas {
 		if (isCompiling()) {
 			return;
 		}
+		dropTableEditing(); // a number that is being typed into the table would otherwise land on top of the step
 		applyTypedText();
 		ViewSteps steps = stepsOfBothViews();
 		if (steps != null) {
@@ -2680,7 +2703,8 @@ public class GraphPane extends UCanvas {
 			return false;
 		}
 		if (refusal == ArcTurnEdit.Refusal.ARC_EXISTS) {
-			message = parent.getChildren().contains(child) ? "drawArcExists" : "drawArcOtherWay";
+			message = parent.getChildren().contains(child) ? "drawArcExists"
+					: WindowStyle.current() == WindowStyle.NEW ? "drawArcOtherWayNew" : "drawArcOtherWay";
 		}
 		tellArcRefused("drawArcRefusedTitle", message, drawn);
 		return true;
@@ -2732,7 +2756,7 @@ public class GraphPane extends UCanvas {
 		ArcTurnEdit edit = null;
 		if (message == null) {
 			try {
-				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString("invertArcEdit"), afterUndoOrRedo);
+				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString(WindowStyle.current() == WindowStyle.NEW ? "invertArcStep" : "invertArcEdit"), afterUndoOrRedo);
 			} catch (IllegalArgumentException e) {
 				Debug.println(GraphPane.class, "A node refused its new parent", e); // a rule of a plug-in's node
 				message = messageKey(ArcTurnEdit.Refusal.PARENT_NOT_ALLOWED);
@@ -2943,6 +2967,7 @@ public class GraphPane extends UCanvas {
 	 * (part of it may have been done), and the exception then goes on to the caller.
 	 */
 	public void recordingNodeEdit(Node node, String resourceKey, Runnable change) {
+		endTableEditing(); // a number that is being typed counts first, while the table still is the one it was typed into
 		NodeEdit.State before = captureNodeForUndo(node);
 		try {
 			change.run();
@@ -3592,6 +3617,13 @@ public class GraphPane extends UCanvas {
 			}
 		}
 
+		private void nameTheNetworkInTheTitle(String popupName) {
+			String name = controller.getNetwork().getName();
+			if (name != null && !name.trim().isEmpty()) {
+				((JDialog) searchPopup).setTitle(resource.getString(popupName) + " \u2013 " + name);
+			}
+		}
+
 		/**
 		 * Common functionality of the search and filter pop up
 		 * @param popupName indicates name of the window
@@ -3600,6 +3632,9 @@ public class GraphPane extends UCanvas {
 			if (searchPopup != null) {
 				// reset the table before showing it again.
 				resetNodeTable();
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					nameTheNetworkInTheTitle(popupName); // it may have been renamed
+				}
 				searchPopup.setVisible(true);
 			} else {
 				// instantiate the pop-up
@@ -3609,6 +3644,9 @@ public class GraphPane extends UCanvas {
 					searchPopup = new JDialog((JFrame) null, resource.getString(popupName), true);
 				}
 				searchPopup.setLayout(new BorderLayout());
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					nameTheNetworkInTheTitle(popupName); // each network has its own filter, and two can be open
+				}
 			
 				// the main panel
 				mainPanel = new JPanel(new BorderLayout());

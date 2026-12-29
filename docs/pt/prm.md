@@ -85,19 +85,20 @@ O UnBBayes monta uma rede bayesiana a partir das células relacionadas a essa: u
 `<tabela>_<id>_<coluna>` e as probabilidades da dependência. Ele abre a rede já compilada. Os nós são
 posicionados ao acaso ([#536](https://github.com/UnBBayes/unbbayes/issues/536)): arraste-os para onde quiser.
 
-![A rede compilada: os nós do tipo sanguíneo de Augustine e de Mary acima do de George Washington, que é A com 60,94 % e O com 39,06 %](../assets/tutorials/prm-pt/light/03-compiled.png#only-light)
-![A rede compilada: os nós do tipo sanguíneo de Augustine e de Mary acima do de George Washington, que é A com 60,94 % e O com 39,06 %](../assets/tutorials/prm-pt/dark/03-compiled.png#only-dark)
+![A rede compilada: os nós do tipo sanguíneo de Augustine e de Mary acima do de George Washington, que é A com 29,03 %, B com 29,03 %, AB com 10,88 % e O com 31,06 %](../assets/tutorials/prm-pt/light/03-compiled.png#only-light)
+![A rede compilada: os nós do tipo sanguíneo de Augustine e de Mary acima do de George Washington, que é A com 29,03 %, B com 29,03 %, AB com 10,88 % e O com 31,06 %](../assets/tutorials/prm-pt/dark/03-compiled.png#only-dark)
 
 | Nó | A | B | AB | O |
 |---|---|---|---|---|
-| Person_Augustine_BloodType | 75,00 % | 0,00 % | 0,00 % | 25,00 % |
-| Person_Mary_BloodType | 75,00 % | 0,00 % | 0,00 % | 25,00 % |
-| AuxPerson_Mary_BloodType | 75,00 % | 0,00 % | 0,00 % | 25,00 % |
-| Person_George Washington_BloodType | 60,94 % | 0,00 % | 0,00 % | 39,06 % |
+| Person_Augustine_BloodType | 30,73 % | 30,73 % | 13,54 % | 25,00 % |
+| Person_Mary_BloodType | 30,73 % | 30,73 % | 13,54 % | 25,00 % |
+| AuxPerson_Mary_BloodType | 30,73 % | 30,73 % | 13,54 % | 25,00 % |
+| Person_George Washington_BloodType | 29,03 % | 29,03 % | 10,88 % | 31,06 % |
 
-Os pais de Augustine e de Mary não estão na tabela, então o plug-in dá a eles a primeira coluna da tabela da
-dependência, a de pai e mãe do tipo A: 75 % A e 25 % O, sem chance de B ou AB
-([#535](https://github.com/UnBBayes/unbbayes/issues/535)). O tipo de George Washington decorre dos deles.
+Os pais de Augustine e de Mary não estão na tabela. O plug-in então considera igualmente provável cada valor
+de um pai desconhecido: esses dois recebem a média da tabela da dependência sobre todos os tipos sanguíneos que
+os pais deles poderiam ter. Depois de compilar, a janela diz para quantos objetos havia um pai desconhecido
+(aqui, dois) e o que foi suposto. O tipo de George Washington decorre dos deles.
 
 ## 3. Informe o tipo sanguíneo de Mary
 
@@ -110,19 +111,19 @@ dependência, a de pai e mãe do tipo A: 75 % A e 25 % O, sem chance de B ou AB
 
 A nova rede tem o nó de Mary fixado em O, e o tipo sanguíneo de George Washington muda:
 
-![A rede compilada de novo: o nó de Mary é O com 100 %, o de George Washington é A com 37,5 % e O com 62,5 %](../assets/tutorials/prm-pt/light/05-given-mary.png#only-light)
-![A rede compilada de novo: o nó de Mary é O com 100 %, o de George Washington é A com 37,5 % e O com 62,5 %](../assets/tutorials/prm-pt/dark/05-given-mary.png#only-dark)
+![A rede compilada de novo: o nó de Mary é O com 100 %, o de George Washington é A com 22,13 %, B com 22,13 % e O com 55,73 %](../assets/tutorials/prm-pt/light/05-given-mary.png#only-light)
+![A rede compilada de novo: o nó de Mary é O com 100 %, o de George Washington é A com 22,13 %, B com 22,13 % e O com 55,73 %](../assets/tutorials/prm-pt/dark/05-given-mary.png#only-dark)
 
 | Tipo sanguíneo | Sem evidência | Dado que o de Mary é O |
 |---|---|---|
-| A | 60,94 % | 37,50 % |
-| B | 0,00 % | 0,00 % |
-| AB | 0,00 % | 0,00 % |
-| O | 39,06 % | 62,50 % |
+| A | 29,03 % | 22,13 % |
+| B | 29,03 % | 22,13 % |
+| AB | 10,88 % | 0,00 % |
+| O | 31,06 % | 55,73 % |
 
-Uma mãe do tipo O transmite um gene O, e O passa a ser o tipo mais provável. Digite só A ou O nas células dos
-pais: B ou AB têm probabilidade 0 aqui, e a rede mostra então 0 % em tudo, sem mensagem
-([#535](https://github.com/UnBBayes/unbbayes/issues/535)).
+Uma mãe do tipo O transmite um gene O, e O passa a ser o tipo mais provável. Com evidências que
+a tabela descarta, como pai e mãe do tipo O e um filho do tipo A, a compilação diz que as evidências não podem
+ser todas verdadeiras.
 
 ## O outro plug-in de PRM: PRM - RU
 
@@ -222,8 +223,6 @@ qual for o arquivo. Antes do PRM - RU 0.3.0, ele mostrava primeiro o diálogo **
 
 - [#533](https://github.com/UnBBayes/unbbayes/issues/533): o outro exemplo, `BloodType.sql`, abre, mas não
   compila: o plug-in só aceita uma dependência do mesmo atributo. Use `BloodType_AUX.sql`.
-- [#535](https://github.com/UnBBayes/unbbayes/issues/535): uma pessoa de pais desconhecidos recebe a primeira
-  coluna da tabela (B e AB impossíveis), e uma evidência impossível dá 0 % em tudo, sem mensagem.
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): a rede compilada posiciona os nós ao acaso.
 
 ## Próximos passos

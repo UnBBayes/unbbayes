@@ -144,6 +144,11 @@ public final class TableCheck {
 		return negative ? Kind.NEGATIVE : addsUpTo1(sum, column.length) ? null : zeros ? Kind.ZEROS : Kind.SUM;
 	}
 
+	/** @return the columns of this table that aren't distributions, in their order; empty if all of them are */
+	public static List<Column> wrongColumnsOf(PotentialTable table) {
+		return columnsOf(table);
+	}
+
 	/** @return the columns of this table that aren't distributions, in their order */
 	static List<Column> columnsOf(PotentialTable table) {
 		if (table instanceof ProbabilisticTableProxy && !((ProbabilisticTableProxy) table).isInitialized()

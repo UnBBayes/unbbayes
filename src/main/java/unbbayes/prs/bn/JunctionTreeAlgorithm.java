@@ -3708,6 +3708,22 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
+	 * If so, a window propagates on another thread and, after a second, shows a dialog with <i>Cancel</i>, which is told
+	 * through {@link #setFitCanceled(BooleanSupplier)}. An algorithm that says so throws
+	 * {@link java.util.concurrent.CancellationException} when canceled.
+	 *
+	 * @return true if the next propagation can take long; here, when new probabilities on several nodes are fitted
+	 */
+	public boolean isPropagationLong() {
+		return isFitOfSeveralNodes();
+	}
+
+	/** @return the key, in the controller's texts, of what the dialog of a long propagation says; {0} is the seconds */
+	public String getLongPropagationText() {
+		return "fitting";
+	}
+
+	/**
 	 * With {@link JeffreyRuleLikelihoodExtractor}, before a propagation: finds the vectors that put every node with new
 	 * probabilities on its numbers, those propagated earlier included. They then wait in the nodes, as if all of them had just
 	 * been entered. So the order in which evidence was entered doesn't change the answer (#3494), and an answer never keeps
@@ -5477,6 +5493,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 */
 	public boolean isAlgorithmWithNormalization() {
 		return true;
+	}
+
+	/**
+	 * @return for an algorithm for explanation, which is one without {@link #isAlgorithmWithNormalization()}: whether it marks
+	 *         the least probable combination of states, and not the most probable one
+	 */
+	public boolean isLeastProbableExplanation() {
+		return false;
 	}
 
 	/**

@@ -15,6 +15,7 @@ import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.prm.AttributeValue;
+import unbbayes.prs.prm.IAttributeDescriptor;
 import unbbayes.prs.prm.IAttributeValue;
 import unbbayes.prs.prm.IDependencyChain;
 import unbbayes.prs.prm.IPRMDependency;
@@ -115,7 +116,13 @@ public class PRMCPTCompiler implements IPRMCPTCompiler {
 					.getParentStateMapByTargetCPTColumnNumber(parentMap,
 							prmCPT, tableToFill, columnNumber);
 			List<Float> columnValues = null;
-			if (parentStateMap == null || parentStateMap.isEmpty()) {
+			List<IDependencyChain> unknown = unknownParents(prmCPT, parentStateMap);
+			if (!unknown.isEmpty()) {
+				columnValues = averageColumn(prmCPT, parentStateMap, unknown, targetRowSize);
+			}
+			if (columnValues != null) {
+				// averaged over the unknown parents
+			} else if (parentStateMap == null || parentStateMap.isEmpty()) {
 				Debug.println(this.getClass(),
 						"Could not obtain parent's states map for "
 								+ probabilityFunctionOwner
@@ -208,6 +215,66 @@ public class PRMCPTCompiler implements IPRMCPTCompiler {
 
 		// TODO Auto-generated method stub
 		return tableToFill;
+	}
+
+	/**
+	 * @return the dependencies of the table that have no parent object in this compilation, such as the father of a
+	 *         person whose father is not in the data
+	 */
+	private List<IDependencyChain> unknownParents(IPRMCPT prmCPT, Map<IPRMDependency, String> known) {
+		List<IDependencyChain> unknown = new ArrayList<IDependencyChain>();
+		for (IDependencyChain chain : prmCPT.getPRMDependency().getIncomingDependencyChains()) {
+			if (known == null || !known.containsKey(chain.getDependencyFrom())) {
+				unknown.add(chain);
+			}
+		}
+		return unknown;
+	}
+
+	/**
+	 * The column for a node with unknown parents (#535): each value of an unknown parent is equally likely, so this is
+	 * the average of the table's columns over all their values, with the known parents fixed. A column left empty
+	 * (all zeros) is not part of the average, which would then add to less than 1 and leave every state at 0 %.
+	 *
+	 * @return the average, or null if all those columns are empty: the node is then filled as one without this rule
+	 */
+	private List<Float> averageColumn(IPRMCPT prmCPT, Map<IPRMDependency, String> known, List<IDependencyChain> unknown,
+			int rows) {
+		int columns = 1;
+		for (IDependencyChain chain : unknown) {
+			columns *= chain.getDependencyFrom().getAttributeDescriptor().getStatesSize();
+		}
+		double[] sum = new double[rows];
+		Map<IPRMDependency, String> parents = new HashMap<IPRMDependency, String>();
+		if (known != null) {
+			parents.putAll(known);
+		}
+		int filled = 0;
+		for (int column = 0; column < columns; column++) {
+			int rest = column;
+			for (IDependencyChain chain : unknown) {
+				IAttributeDescriptor attribute = chain.getDependencyFrom().getAttributeDescriptor();
+				parents.put(chain.getDependencyFrom(), attribute.getStateAt(rest % attribute.getStatesSize()));
+				rest /= attribute.getStatesSize();
+			}
+			List<Float> values = prmCPT.getTableValuesByColumn(parents);
+			float total = 0;
+			for (int row = 0; row < rows; row++) {
+				sum[row] += values.get(row);
+				total += values.get(row);
+			}
+			if (total > 0) {
+				filled++;
+			}
+		}
+		if (filled == 0) {
+			return null;
+		}
+		List<Float> average = new ArrayList<Float>(rows);
+		for (int row = 0; row < rows; row++) {
+			average.add((float) (sum[row] / filled));
+		}
+		return average;
 	}
 
 	/**
