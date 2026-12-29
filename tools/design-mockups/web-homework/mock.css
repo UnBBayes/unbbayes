@@ -8,7 +8,7 @@
 .hw-hint{color:var(--ub-muted)}.hw-dialog .ub-dialog-buttons{flex-wrap:wrap}
 .hw-copy{display:flex;gap:8px;margin:10px 0}.hw-copy input{flex:1;min-width:0}
 .hw-page{max-width:560px;margin:0 auto;padding:44px 24px;text-align:left}.hw-page h1{font-size:24px;margin:4px 0 14px}.hw-task{white-space:pre-line;border-left:3px solid var(--ub-divider);padding:2px 0 2px 14px;margin:0 0 20px}
-.hw-page .hw-field{max-width:320px}.hw-page>.ub-button{margin:16px 0 14px}
+.hw-page .hw-field{max-width:320px}.hw-page>.ub-button{margin:10px 0 14px}.hw-accept{margin:16px 0 0}
 .hw-panel{width:300px;box-sizing:border-box;flex:none;font-size:13px;padding:8px 16px}.hw-panel .panel-head{display:flex;align-items:center}
 .hw-listpage{max-width:960px;margin:0 auto;padding:30px 24px}.hw-listpage h1{font-size:22px;margin:0 0 4px}.hw-top{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}.hw-top>div{flex:1;min-width:260px}
 .hw-tools{display:flex;align-items:center;gap:16px;margin:20px 0 8px;flex-wrap:wrap}.hw-tools [role=group]{display:flex;gap:6px}.hw-tools label{display:flex;align-items:center;gap:6px}.hw-tools input[type=search]{margin-left:auto;font:inherit;color:inherit;background:var(--ub-surface);border:1px solid var(--ub-divider);border-radius:6px;padding:6px 9px}

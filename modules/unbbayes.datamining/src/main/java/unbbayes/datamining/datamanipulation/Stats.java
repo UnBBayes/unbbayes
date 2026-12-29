@@ -63,7 +63,6 @@ public class Stats {
 	 * @return standard deviation estimate of the sample.
 	 */
 	private void compute() {
-		float MISSING_VALUE = Instance.MISSING_VALUE;
 		int counterIndex = instanceSet.counterIndex;
 		count = instanceSet.numInstances;
 		
@@ -87,20 +86,13 @@ public class Stats {
 			value = instanceSet.instances[i].data[attributeIndex];
 			
 			/* Check if current value is a missing value */
-			if (value == MISSING_VALUE) {
+			if (Instance.isMissingValue((float) value)) {
 				/* Skip to the next value */
 				continue;
 			}
 			
-			if (i == 0) {
-				/* First loop. Initiate 'avg' with first value and skip it */
-				avg = instanceSet.instances[0].data[attributeIndex];
-				w = 1;
-			} else {
-				w = 0;
-			}
 			weight = instanceSet.instances[i].data[counterIndex];
-			for (; w < weight; w++) {
+			for (w = 0; w < weight; w++) { // every row counts, the first one too (#3108)
 				newavg = avg + (value - avg) / (inst + 1);
 				aux += (value - avg) * (value - newavg);
 				avg = newavg;
@@ -124,7 +116,6 @@ public class Stats {
 	}
 
 	private void compute2() {
-		float MISSING_VALUE = Instance.MISSING_VALUE;
 		int counterIndex = instanceSet.counterIndex;
 		count = instanceSet.numInstances;
 		
@@ -145,7 +136,7 @@ public class Stats {
 			value = instanceSet.instances[i].data[attributeIndex];
 			
 			/* Check if current value is a missing value */
-			if (value == MISSING_VALUE) {
+			if (Instance.isMissingValue((float) value)) {
 				/* Skip to the next value */
 				continue;
 			}
@@ -162,7 +153,7 @@ public class Stats {
 			value = instanceSet.instances[i].data[attributeIndex];
 			
 			/* Check if current value is a missing value */
-			if (value == MISSING_VALUE) {
+			if (Instance.isMissingValue((float) value)) {
 				/* Skip to the next value */
 				continue;
 			}

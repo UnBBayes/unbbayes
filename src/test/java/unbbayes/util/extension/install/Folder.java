@@ -3,6 +3,7 @@ package unbbayes.util.extension.install;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,15 +20,30 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.java.plugin.registry.Version;
+import org.json.JSONObject;
 
 import com.sun.net.httpserver.HttpServer;
 
-/** A folder for plug-ins, for the tests of what waits for the restart. */
+/**
+ * A folder for plug-ins, for the tests of what waits for the restart.
+ * <p>
+ * It uses a {@link QuickDisk}: these tests change thousands of files, and forcing each one to the disk took much of their time (#4583).
+ * The tests of the installer and of the kept files use a real {@link Disk}.
+ */
 final class Folder {
 
+	/** Doesn't force files to the disk, which is slow. The power doesn't fail in these tests. */
+	static class QuickDisk extends Disk {
+
+		@Override
+		void flush(FileChannel file) {
+			// the power doesn't fail here
+		}
+	}
+
 	static final Version CORE = Version.parse("5.0.0");
-	private static final Map<String, byte[]> SERVED = new ConcurrentHashMap<String, byte[]>();
-	private static final String ADDRESS;
+	static final Map<String, byte[]> SERVED = new ConcurrentHashMap<String, byte[]>();
+	static final String ADDRESS;
 
 	static {
 		try {
@@ -102,30 +118,45 @@ final class Folder {
 				ADDRESS + path, zip(name, version, needs));
 	}
 
+	/** @return a text that becomes a ZIP of about 8 MB */
+	private static String large() {
+		StringBuilder text = new StringBuilder();
+		new java.util.Random(1).ints(9_200_000, 0, 128).forEach(each -> text.append((char) each));
+		return text.toString();
+	}
+
 	/** The same with one plug-in only, for a ZIP that lost the other one, or for that one. */
-	private static String oneInList(String name, String version, String... needs) throws IOException {
+	private static String oneInList(String name, String version, boolean isLarge, String... needs) throws IOException {
 		String need = Stream.of(needs).map(each -> "'" + each.split(" ")[0] + "': " + Zips.from(each.split(" ")[1])).collect(Collectors.joining(", "));
 		String path = "v1/one-" + name + "-" + version + ".zip";
 		byte[] zip = Zips.zip(withExamples(name, version, name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt",
-				name + " " + version));
+				isLarge ? large() : name + " " + version));
 		SERVED.put("/" + path, zip);
 		return Zips.version(version, "5.0.0", "'" + name + "': '" + version + "'", need, ADDRESS + path, zip);
 	}
 
 	/**
 	 * @param releases a name, a version and what it needs, with commas between: <code>user, 2.0.0, base 2.0.0</code>. With a <code>!</code>
-	 *            after the name, the ZIP has only this one plug-in
+	 *            after the name, the ZIP has only this one plug-in, and with <code>+</code> it has about 8 MB
 	 */
 	static PluginList list(String... releases) throws IOException {
+		return PluginList.read(listText(releases).toString());
+	}
+
+	/** The same as a text. <code>alone@5.1.0</code> needs UnBBayes 5.1.0 */
+	static JSONObject listText(String... releases) throws IOException {
 		Map<String, List<String>> all = new TreeMap<String, List<String>>();
 		for (String each : releases) {
 			String[] parts = each.split(", ");
-			String name = parts[0].replace("!", "");
+			String unbbayes = parts[0].contains("@") ? parts[0].substring(parts[0].indexOf('@') + 1) : null;
+			parts[0] = parts[0].replaceAll("@.*", "");
+			String name = parts[0].replaceAll("[!+]", "");
 			String[] needs = Arrays.copyOfRange(parts, 2, parts.length);
-			all.computeIfAbsent(name, one -> new ArrayList<String>())
-					.add(parts[0].equals(name) ? inList(name, parts[1], needs) : oneInList(name, parts[1], needs));
+			String version = parts[0].equals(name) ? inList(name, parts[1], needs) : oneInList(name, parts[1], parts[0].contains("+"), needs);
+			all.computeIfAbsent(name, one -> new ArrayList<String>()).add(unbbayes == null ? version
+					: version.replace("'unbbayes': " + Zips.from("5.0.0"), "'unbbayes': " + Zips.from(unbbayes)));
 		}
-		return PluginList.read(Zips.list(all.entrySet().stream().map(each -> "'" + each.getKey() + "': {'versions': [" + String.join(", ", each.getValue()) + "]}")
+		return new JSONObject(Zips.list(all.entrySet().stream().map(each -> "'" + each.getKey() + "': {'versions': [" + String.join(", ", each.getValue()) + "]}")
 				.collect(Collectors.joining(", "))));
 	}
 
@@ -136,15 +167,22 @@ final class Folder {
 
 	/** Gets a release ready with the real code, from a server on this computer. */
 	void prepare(PluginRelease release) throws IOException {
-		new PluginInstaller(plugins, new PluginDownload(ADDRESS, ADDRESS), new PluginUnpacker(), new Disk()).prepare(release, null);
+		new PluginInstaller(plugins, new PluginDownload(ADDRESS, ADDRESS), new PluginUnpacker(), new QuickDisk()).prepare(release, null);
 	}
 
 	List<PluginCopy> others() throws IOException {
-		return PluginCopy.readOtherFolder(program);
+		List<PluginCopy> others = new ArrayList<PluginCopy>(PluginCopy.readOtherFolder(program));
+		others.addAll(PluginCopy.readSharedFolder(getShared()));
+		return others;
+	}
+
+	/** @return the folder that UnBBayes 4 uses too. It is only there if a test makes it */
+	File getShared() {
+		return new File(program.getParentFile().getParentFile(), "shared");
 	}
 
 	WaitingChanges waiting() throws IOException {
-		return new WaitingChanges(plugins, others(), CORE);
+		return new WaitingChanges(plugins, others(), CORE, new QuickDisk());
 	}
 
 	/** Adds an update or an installation with all that it brings, ready for the restart. */
@@ -162,7 +200,7 @@ final class Folder {
 	}
 
 	PluginExchange.Result restart() throws IOException {
-		return restart(new Disk());
+		return restart(new QuickDisk());
 	}
 
 	PluginExchange.Result restart(Disk disk) throws IOException {

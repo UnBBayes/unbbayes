@@ -215,6 +215,44 @@ public class UnknownLinksTest {
 		assertEquals(10, utilities.get("stay"), 1e-3);
 	}
 
+	/** Go is bad if a loaded flight has a senior crew. A table that asks about both takes each flight with its own crew (#4192), in any order. */
+	@Test
+	public void eachFlightWithItsOwnCrew() throws Exception {
+		String old = "if any f.c have ( Loaded = true & Senior = true ) [ if any x have ( Act = go ) [ utility = 0 - 100 ] else [ utility = 10 ] ]"
+				+ " else [ if any x have ( Act = go ) [ utility = 100 ] else [ utility = 10 ] ]";
+		for (String table : new String[] { old, old.replace("f.c", "c.f") }) {
+			for (boolean loadedHasSenior : new boolean[] { true, false }) {
+				emptyModel();
+				type("Thing", false, "X1");
+				type("Flight", false, "F1", "F2");
+				type("Crew", false, "C1", "C2");
+				link(mfrag("Goal_MFrag", "g:Flight"), "Goal", "Thing", "[X1 = 1]", "g");
+				link(mfrag("Team_MFrag", "h:Flight"), "Team", "Crew", "[C1 = 0.5, C2 = 0.5]", "h");
+				bool(mfrag("Loaded_MFrag", "l:Flight"), "Loaded", "[true = 0.5, false = 0.5]", "l");
+				bool(mfrag("Senior_MFrag", "s:Crew"), "Senior", "[true = 0.5, false = 0.5]", "s");
+				MFrag cost = mfrag("Cost_MFrag", "x:Thing", "f:Flight", "c:Crew");
+				ResidentNode act = decision(cost, "Act", "x");
+				ResidentNode utility = utility(cost, "Cost", table, "x");
+				cost.addEdge(new Edge(act, utility));
+				input(cost, utility, "Loaded", "f");
+				input(cost, utility, "Senior", "c");
+				condition(cost, "x", "Goal", "f");
+				condition(cost, "c", "Team", "f");
+				find("Goal", "X1", "F1");
+				find("Goal", "X1", "F2");
+				find("Team", loadedHasSenior ? "C1" : "C2", "F1");
+				find("Team", loadedHasSenior ? "C2" : "C1", "F2");
+				find("Loaded", "true", "F1");
+				find("Loaded", "false", "F2");
+				find("Senior", "true", "C1");
+				find("Senior", "false", "C2");
+				Map<String, Double> utilities = ask("Act", "X1");
+				assertEquals(table + loadedHasSenior, loadedHasSenior ? -100 : 100, utilities.get("go"), 1e-3);
+				assertEquals(10, utilities.get("stay"), 1e-3);
+			}
+		}
+	}
+
 	/** The deprecated generator can't answer this model (#4241). It has to stop and name the utility: a number would be worse than no answer. */
 	@Test
 	@SuppressWarnings("deprecation")

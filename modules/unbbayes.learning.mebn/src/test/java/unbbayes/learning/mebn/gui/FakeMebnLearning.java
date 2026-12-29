@@ -121,6 +121,12 @@ public final class FakeMebnLearning {
 			tables(rest, "tables-wait".equals(mode));
 			return;
 		}
+		if ("saves".equals(mode)) { // save-data RUN --facts JSON, or save-data RUN OUT --model-name NAME
+			boolean facts = "--facts".equals(rest[2]);
+			String said = new org.json.JSONObject().put("arguments", rest).toString();
+			Files.write(new File(rest[facts ? 3 : 2]).toPath(), said.getBytes(StandardCharsets.UTF_8));
+			return;
+		}
 		File out = new File("learn-data".equals(rest[0]) ? rest[2] : arg(rest, "--out"));
 		if ("asks".equals(mode)) {
 			org.json.JSONObject all = new org.json.JSONObject().put("arguments", rest).put("folder", out.getParent());

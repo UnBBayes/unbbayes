@@ -165,6 +165,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "given": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -786,6 +789,16 @@
             },
             "description": "No network with this id (code unknown_network)"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many reads from this account or address (code rate_limited); see Retry-After"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -1229,7 +1242,7 @@
     "/api/v1/networks/{id}/editing": {
       "put": {
         "description": "With onlyOwner true, nobody but the network's owner can change it, whatever their link or role says, their access tokens included; they read the current version only. Links and roles stay as they are, so with false everybody may do again what they could before. It counts at once in the editors that are open, and stays until it is switched back. Only the network's owner may, in the browser.",
-        "operationId": "change",
+        "operationId": "switchEditing",
         "parameters": [
           {
             "in": "path",
@@ -1416,6 +1429,31 @@
               }
             },
             "description": "No network with this id (code unknown_network)"
+          },
+          "429": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many reads from this account or address (code rate_limited); see Retry-After"
           },
           "503": {
             "content": {
@@ -1668,7 +1706,7 @@
       },
       "patch": {
         "description": "Takes effect at once, in the editors they have open too. Only the network's owner may. Whoever still has a link for editors that works can edit with it, and join again as an editor: revoke that link too.",
-        "operationId": "change_1",
+        "operationId": "change",
         "parameters": [
           {
             "in": "path",

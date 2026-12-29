@@ -221,6 +221,9 @@ final class OptionsDialog extends JDialog {
 
 	/** Puts the algorithms of the window into {@link #algorithms}. @return the one that the network has, or null */
 	private Algorithm findAlgorithms() {
+		if (options.isSection()) {
+			return null; // no other algorithm, and no settings
+		}
 		IInferenceAlgorithm now = controller.getInferenceAlgorithm();
 		Algorithm found = null;
 		ButtonGroup group = new ButtonGroup();
@@ -255,6 +258,15 @@ final class OptionsDialog extends JDialog {
 	}
 
 	private JPanel calculationPage() {
+		if (options.isSection()) {
+			JTextArea now = message("sectionAlgorithm");
+			now.setText(controller.getInferenceAlgorithm().getName());
+			now.setVisible(true);
+			JTextArea why = message("sectionTogether");
+			why.setText(words.getString("optionsSection"));
+			why.setVisible(true);
+			return page("optionsHowToCalculate", now, why);
+		}
 		JPanel page = page("optionsHowToCalculate");
 		for (Map.Entry<JRadioButton, Algorithm> each : algorithms.entrySet()) {
 			addTo(page, new Choice(each.getKey(), each.getValue().getLine(words)), 4);
@@ -427,7 +439,12 @@ final class OptionsDialog extends JDialog {
 		window.setDecimals(readDecimals());
 		close();
 		if (calculates) { // last, because it may calculate and show messages
-			controller.setInferenceAlgorithm(chosen.panel.getInferenceAlgorithm());
+			NetworkBeliefs beliefs = window.getBeliefs();
+			if (beliefs != null && beliefs.isOpen()) {
+				beliefs.setInferenceAlgorithm(chosen.panel.getInferenceAlgorithm());
+			} else {
+				controller.setInferenceAlgorithm(chosen.panel.getInferenceAlgorithm());
+			}
 		}
 	}
 

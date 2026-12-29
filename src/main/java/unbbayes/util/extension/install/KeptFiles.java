@@ -19,6 +19,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -284,6 +285,15 @@ public final class KeptFiles {
 				moves.add(getExample(each, folders));
 			}
 		}
+		// a model of two files directly in examples, such as or.ubf and or.owl, only opens with both (#4072)
+		Set<String> models = moves.stream().filter(KeptFiles::isDirectlyInExamples).map(KeptFiles::withoutSuffix).collect(Collectors.toSet());
+		for (Iterator<String> all = same.iterator(); all.hasNext();) {
+			String each = all.next();
+			if (note.containsKey(each) && isDirectlyInExamples(each) && models.contains(withoutSuffix(each))) {
+				moves.add(each);
+				all.remove();
+			}
+		}
 		if (!moves.isEmpty()) {
 			plan.write(); // before the first move: a file that was moved isn't found again
 		}
@@ -315,6 +325,18 @@ public final class KeptFiles {
 			}
 		}
 		return file;
+	}
+
+	private static boolean isDirectlyInExamples(String file) {
+		List<String> parts = Arrays.asList(file.split("/"));
+		return parts.size() > 1 && parts.get(parts.size() - 2).equals(EXAMPLES);
+	}
+
+	/** @return the folder and the name up to the first dot */
+	private static String withoutSuffix(String file) {
+		int name = file.lastIndexOf('/') + 1;
+		int dot = file.indexOf('.', name);
+		return dot < 0 ? file : file.substring(0, dot);
 	}
 
 	private static boolean isSame(Path file, String published) {
@@ -358,6 +380,30 @@ public final class KeptFiles {
 			copyAll(together, part);
 			disk.move(part, to);
 			deleteAll(together);
+		}
+		return to;
+	}
+
+	/**
+	 * Moves a whole folder to <code>kept</code>, also if that is on another disk. Nothing there is written over.
+	 * @param name what it is called there; with <code>-2</code> after it if that is taken, then <code>-3</code>
+	 * @return where it is now
+	 */
+	static Path bring(Path folder, Path kept, String name, Disk disk) throws IOException {
+		Files.createDirectories(kept);
+		Path to = kept.resolve(name);
+		for (int i = 2; Files.exists(to, LinkOption.NOFOLLOW_LINKS); i++) {
+			to = kept.resolve(name + "-" + i);
+		}
+		try {
+			disk.move(folder, to);
+		} catch (AtomicMoveNotSupportedException e) {
+			KeptFiles files = new KeptFiles(folder.toFile(), kept.toFile(), disk);
+			Path part = kept.resolve(PART + name);
+			files.deleteAll(part); // from one that was stopped
+			files.copyAll(folder, part);
+			disk.move(part, to);
+			files.deleteAll(folder);
 		}
 		return to;
 	}

@@ -52,6 +52,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	};
 
 
+	/** See {@link #getJunctionTreeBuilder()}. No initial value: the superclass' constructor may set it. */
+	private IJunctionTreeBuilder ownJunctionTreeBuilder;
+
 	/** {@link #run()} will use dynamic junction tree compilation if number of nodes is above this value */
 	private int dynamicJunctionTreeNetSizeThreshold = 100;//Integer.MAX_VALUE;	// setting to large values will disable dynamic junction tree compilation
 	
@@ -88,6 +91,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * nodes' tables (e.g. the Markov Engine, whose cliques hold the trades): the dynamic compilation then
 	 * keeps the cliques it does not need to rebuild, as before issue #578. */
 	private boolean isToCompileNormallyWhenTablesChange = true;
+
+	/** Differences of probabilities up to this are rounding: the Markov Engine calculates the tables that it writes. */
+	private static final float ROUNDING = 1e-6f;
 	
 
 	/**
@@ -255,7 +261,14 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	public void setNetPreviousRun(ProbabilisticNetwork netPreviousRun) {
 		this.netPreviousRun = netPreviousRun;
+		absorbedSincePreviousRun.clear();
 	}
+
+	/**
+	 * The nodes that {@link #setAsPermanentEvidence(Map, boolean)} deleted after the previous run. What they said stays in the
+	 * cliques on purpose, so the junction tree can still be reused, unlike after the removal of a node.
+	 */
+	private final Set<String> absorbedSincePreviousRun = new HashSet<String>();
 	
 
 	/**
@@ -300,7 +313,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									|| getJunctionTree().getCliques().isEmpty()
 									// the dynamic compilation only looks at nodes and arcs: it would keep the old
 									// potentials of a node whose table changed, and gets new nodes with parents wrong (issue #578)
-									|| (isToCompileNormallyWhenTablesChange() && isAnyTableChangedSincePreviousRun());
+									// with the protection off, the tables aren't compared, but not all changes of arcs can be reused (issue #4470)
+									|| (isToCompileNormallyWhenTablesChange() ? isAnyTableChangedSincePreviousRun()
+											: isAnyArcChangeSincePreviousRunNotReusable());
 		
 		// TODO run incremental JT compilation for influence diagrams as well
 //		if (!isToCompileNormally
@@ -328,6 +343,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				}
 				
 				this.runDynamicJunctionTreeCompilation();
+				
+				// a caller that keeps the clique potentials itself (MarkovEngine) sets this to false
+				if (isToCompileNormallyWhenTablesChange()) {
+					this.initBeliefsOfTree();
+				}
 				
 
 				for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
@@ -358,6 +378,60 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			this.fillNetPreviousRun();
 		}
 		
+		checkNumbers();
+	}
+
+	/**
+	 * With {@link #setToSplitVirtualNodeClique(boolean)} and {@link #setToUseAgressiveLoopyBP(boolean)}, likelihood evidence
+	 * whose clique would be split is refused before anything changes (issue #3881).
+	 *
+	 * @throws IllegalStateException for such evidence, or if the experimental mode of
+	 * {@link #setToUseAgressiveLoopyBP(boolean)} ends without numbers
+	 */
+	public void propagate() {
+		if (isToSplitVirtualNodeClique() && isToUseAgressiveLoopyBP() && getNet() != null) {
+			for (Node node : getNet().getNodes()) {
+				if (node instanceof TreeVariable && isSplitNeeded((TreeVariable) node)) { // not a utility node
+					throw new IllegalStateException("Evidence on " + node.getName() + " depends on other nodes, and its clique "
+							+ "would be split. setToSplitVirtualNodeClique(true) can't do that in the experimental aggressive "
+							+ "loopy mode (issue #3881). Switch one of the two off.");
+				}
+			}
+		}
+		super.propagate();
+		checkNumbers();
+	}
+
+	/** @return true if the node has likelihood evidence with conditions, and a clique of it and them is above the limit */
+	private boolean isSplitNeeded(TreeVariable node) {
+		if (!node.hasLikelihood() || node.getLikelihoodParents() == null || node.getLikelihoodParents().isEmpty()) {
+			return false;
+		}
+		long size = node.getStatesSize();
+		for (INode condition : node.getLikelihoodParents()) {
+			size *= condition.getStatesSize();
+		}
+		return size > getLoopyBPCliqueSizeThreshold();
+	}
+
+	/** The experimental aggressive mode can end in <i>not a number</i>: that must not pass as an answer (issue #3881). */
+	private void checkNumbers() {
+		if (!isToUseAgressiveLoopyBP()) {
+			return;
+		}
+		for (Node node : getNet().getNodes()) {
+			if (!(node instanceof TreeVariable)) {
+				continue;
+			}
+			TreeVariable variable = (TreeVariable) node;
+			for (int state = 0; state < variable.getStatesSize(); state++) {
+				if (Float.isNaN(variable.getMarginalAt(state))) {
+					throw new IllegalStateException("No probability could be computed for " + node.getName()
+							+ ": setToUseAgressiveLoopyBP(true) is experimental and doesn't work in this network (issue #3881). "
+							+ "Switch it off.");
+				}
+			}
+		}
 	}
 	
 
@@ -554,7 +628,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	/**
 	 * @param isToCompileNormallyWhenTablesChange : set to false only if the caller keeps the clique potentials
 	 * itself and does not read them from the nodes' tables. The dynamic compilation then reuses the cliques
-	 * it does not need to rebuild even if a table changed (issue #578).
+	 * it does not need to rebuild even if a table changed (issue #578). A removed arc, and a new arc on which the
+	 * child's table depends, still compile normally (issue #4470).
 	 */
 	public void setToCompileNormallyWhenTablesChange(boolean isToCompileNormallyWhenTablesChange) {
 		this.isToCompileNormallyWhenTablesChange = isToCompileNormallyWhenTablesChange;
@@ -601,6 +676,122 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * What {@link #run()} asks when {@link #isToCompileNormallyWhenTablesChange()} is false. The reused cliques keep their numbers, so
+	 * the tables aren't compared then (the caller may hold other numbers in the cliques). But after these changes of the arcs the
+	 * reused numbers are wrong (issue #4470):
+	 * <ul>
+	 * <li>a node with children was removed: what it said about them stays in the cliques (not so for a node that
+	 * {@link #setAsPermanentEvidence(Map, boolean)} absorbed);</li>
+	 * <li>an arc is gone, its child is still there, and the child's old table depended on that parent. The reused numbers keep
+	 * the probabilities the child had. That is right only if the child now has no parents and no children, and its new table says
+	 * just those probabilities, which is how the Markov Engine removes an arc;</li>
+	 * <li>a new arc into a node of the previous run, also from a new node, and the child's table depends on the new parent. A table that repeats
+	 * itself for each state of the new parent says nothing new: that is how the Markov Engine adds an arc.</li>
+	 * </ul>
+	 * New nodes are left to {@link #runDynamicJunctionTreeCompilation()}.
+	 * @return true if such a change was made, or if there is no previous run to compare with
+	 */
+	protected boolean isAnyArcChangeSincePreviousRunNotReusable() {
+		ProbabilisticNetwork previous = getNetPreviousRun();
+		if (previous == null || getNet() == null) {
+			return true;
+		}
+		for (Node node : getNet().getNodes()) {
+			Node old = previous.getNode(node.getName());
+			if (old == null) {
+				continue;
+			}
+			Set<String> parents = new HashSet<String>();
+			for (INode parent : node.getParentNodes()) {
+				parents.add(parent.getName());
+			}
+			Set<String> oldParents = new HashSet<String>();
+			for (INode parent : old.getParentNodes()) {
+				oldParents.add(parent.getName());
+				if (parents.contains(parent.getName()) || absorbedSincePreviousRun.contains(parent.getName())) {
+					continue;
+				}
+				// a node that is gone, or an arc that said something, unless the child only keeps its probabilities
+				if (getNet().getNode(parent.getName()) == null
+						|| (isDependingOn(old, parent.getName()) && !isKeepingItsProbabilities(node))) {
+					return true;
+				}
+			}
+			for (String parent : parents) {
+				if (!oldParents.contains(parent) && isDependingOn(node, parent)) {
+					return true;	// a new arc that changes probabilities
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return true if the node has no parents and no children, and its table is the probabilities it shows now */
+	private static boolean isKeepingItsProbabilities(Node node) {
+		if (!node.getParentNodes().isEmpty() || !node.getChildNodes().isEmpty() || !(node instanceof TreeVariable)
+				|| !(((IRandomVariable) node).getProbabilityFunction() instanceof PotentialTable)) {
+			return false;
+		}
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		for (int state = 0; state < table.tableSize(); state++) {
+			if (!(Math.abs(table.getValue(state) - ((TreeVariable) node).getMarginalAt(state)) <= ROUNDING)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @return true if the node's table has other values for other states of the parent, or if this can't be told
+	 */
+	private static boolean isDependingOn(Node node, String parent) {
+		if (!(node instanceof IRandomVariable)
+				|| !(((IRandomVariable) node).getProbabilityFunction() instanceof PotentialTable)) {
+			return true;
+		}
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		for (int i = 0; i < table.getVariablesSize(); i++) {
+			if (!table.getVariableAt(i).getName().equals(parent)) {
+				continue;
+			}
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				int[] states = table.getMultidimensionalCoord(cell);
+				states[i] = 0;
+				if (!(Math.abs(table.getValue(cell) - table.getValue(table.getLinearCoord(states))) <= ROUNDING)) { // NaN counts too
+					return true;
+				}
+			}
+			return false;
+		}
+		return true;	// the table doesn't have the parent
+	}
+
+	/**
+	 * Gives the tables of the tree the numbers of the network as it is now. The dynamic compilation only changes the parts of
+	 * the tree whose nodes or arcs changed: the other ones kept the last evidence, and a node that was added or removed left
+	 * the copy used by {@link #reset()} as it was before (issue #3923).
+	 */
+	private void initBeliefsOfTree() throws Exception {
+		IJunctionTree tree = getJunctionTree();
+		getNet().resetNodesCopy(); // a new node gets its clique only if it is in this list
+		getNet().resetEvidences(); // as after a normal compilation
+		associateCliques(getNet(), tree);
+		if (tree instanceof JunctionTree) {
+			((JunctionTree) tree).setInitialized(false); // don't start from the copy of the previous compilation
+		}
+		tree.initBeliefs();
+		updateMarginals(getNet());
+		List<IRandomVariable> parts = new ArrayList<IRandomVariable>(tree.getCliques());
+		parts.addAll(tree.getSeparators());
+		for (IRandomVariable part : parts) {
+			((PotentialTable) part.getProbabilityFunction()).copyData(); // what reset() goes back to
+		}
+		for (Node node : getNet().getNodes()) {
+			((TreeVariable) node).copyMarginal();
+		}
 	}
 
 	/**
@@ -1355,6 +1546,15 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			return;
 		}
 		
+		// The dynamic compilation puts a new node into a clique of its own, which has no place for the node's parents:
+		// its table would lose them. Decide that here, before the junction tree is touched (issue #37).
+		for (INode includedNode : nodesToAdd) {
+			if (!includedNode.getParentNodes().isEmpty()) {
+				super.run();
+				return;
+			}
+		}
+		
 		// obtain the maximum prime subgraph decomposition tree, which will be used to isolate modifications 
 		// (i.e. check which portion of JT can be reused, and which portions shall be recompiled)
 		IJunctionTree decompositionTree = null;
@@ -1429,6 +1629,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		
 		// for each connected marked clusters, retrieve the nodes in prime subnet decomposition and compile junction tree for each of subnets
 		Map<IJunctionTree, Collection<Clique>> compiledSubnetToClusterMap = this.getCompiledPrimeDecompositionSubnets(clustersToModify, decompositionTree, originalCliqueToClusterMap);
+		if (compiledSubnetToClusterMap == null) {
+			// a part can't be compiled alone, because parents of its nodes are outside; no table was changed yet (issue #37)
+			super.run();
+			return;
+		}
 
 		// this shall change the ids of the separators in the newly generated junction trees, so that the ids are globally unique (this shall improve code safety)
 		this.setUniqueIDsToCliquesAndSeparators(compiledSubnetToClusterMap, junctionTree);
@@ -1616,7 +1821,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * (by doing this, we can check whether {@link TreeVariable#getAssociatedClique()} shall be re-mapped to new junction cliques generated by this method).
      * @return map from the generated junction trees to clusters that has generated the respective junction tree. 
      * By extracting the keys, you can obtain the set of junction trees generated from the argument.
-     * By obtaining the values, you can obtain which cluster originated the junction tree
+     * By obtaining the values, you can obtain which cluster originated the junction tree.
+     * It is null if a node in one of the parts has a parent outside of it: the table of that node fits into no clique of the part,
+     * so the caller has to compile the whole network. The junction tree of the network isn't changed here in any case.
      * @throws InvalidParentException  when failing to clone arcs while generating a clone of the subnetwork.
      * @see #runDynamicJunctionTreeCompilation()
      * @see IJunctionTree#initBeliefs()
@@ -1779,9 +1986,10 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 						for (int i = 1; i < originalTable.getVariablesSize(); i++) { // make sure we add variables without braking ordering
 							// check if we can find this variable in subnet
 							INode nodeToAdd = subnet.getNode(originalTable.getVariableAt(i).getName()); 
-							if (nodeToAdd == null) { // No equivalent node in subnet.
-								// I'm adding nodes from original net, but this should be fine given the way JunctionTree#initBeliefs() works.
-								nodeToAdd  = originalTable.getVariableAt(i);
+							if (nodeToAdd == null) {
+								// This parent is outside of the subnet, so no clique of the subnet could hold the table: it would lose
+								// the parent, and the probabilities would be wrong. The caller compiles the whole network (issue #37).
+								return null;
 							}
 							tableToOverwrite.addVariable(nodeToAdd);
 						}
@@ -3646,12 +3854,41 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		
 	}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setNet(unbbayes.prs.bn.ProbabilisticNetwork)
+	/**
+	 * This algorithm brings its own tree. It doesn't set it on the network, so that another algorithm doesn't go on with
+	 * it (#4434).
+	 *
+	 * @return the builder of this algorithm: {@link #DEFAULT_LOOPY_JT_BUILDER}, unless another one was set
 	 */
-	public void setNet(ProbabilisticNetwork net) {
-		super.setNet(net);
-		net.setJunctionTreeBuilder(DEFAULT_LOOPY_JT_BUILDER);
+	@Override
+	public IJunctionTreeBuilder getJunctionTreeBuilder() {
+		return ownJunctionTreeBuilder == null ? DEFAULT_LOOPY_JT_BUILDER : ownJunctionTreeBuilder;
+	}
+
+	/**
+	 * @param junctionTreeBuilder the builder of this algorithm only. The network's builder stays as it is (#4434).
+	 */
+	@Override
+	public void setJunctionTreeBuilder(IJunctionTreeBuilder junctionTreeBuilder) {
+		this.ownJunctionTreeBuilder = junctionTreeBuilder;
+	}
+
+	/**
+	 * The copy gets a tree of the same class as the one of this algorithm, but its builder is that of the original network
+	 * (#4434).
+	 */
+	@Override
+	public ProbabilisticNetwork cloneProbabilisticNetwork(ProbabilisticNetwork originalProbabilisticNetwork) {
+		IJunctionTreeBuilder ofNetwork = originalProbabilisticNetwork.getJunctionTreeBuilder();
+		// the core copies the tree with the builder of the network
+		originalProbabilisticNetwork.setJunctionTreeBuilder(getJunctionTreeBuilder());
+		try {
+			ProbabilisticNetwork copy = super.cloneProbabilisticNetwork(originalProbabilisticNetwork);
+			copy.setJunctionTreeBuilder(ofNetwork);
+			return copy;
+		} finally {
+			originalProbabilisticNetwork.setJunctionTreeBuilder(ofNetwork);
+		}
 	}
 
 	/**
@@ -3699,6 +3936,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	public void setAsPermanentEvidence(Map<INode, List<Float>> evidences, boolean isToDeleteNode) {
 		super.setAsPermanentEvidence(evidences, isToDeleteNode);
+		if (isToDeleteNode) {
+			for (INode node : evidences.keySet()) {
+				absorbedSincePreviousRun.add(node.getName());
+			}
+		}
 		
 		// if we are using loopy BP, check condition to return to exact inference
 		returnToExactJunctionTree();
@@ -3827,7 +4069,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				}
 			}
 			if (best == null) {
-				throw new IllegalArgumentException(getResource().getString("noCliqueForNodes") + parentNodes);
+				throw new IllegalArgumentException(resource.getString("noCliqueForNodes") + parentNodes);
 			}
 			nodesOfNeighbors.put(best, nodesOfBest);
 			nodesToConnect.removeAll(nodesOfBest);
@@ -4049,8 +4291,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * If true, {@link #createCliqueAndSeparatorForVirtualNode(ProbabilisticNode, List, SingleEntityNetwork)} will
 	 * also attempt to split cliques that were temporary created for soft evidence.
 	 * <p>
-	 * <b>Known fault:</b> together with {@link #setToUseAgressiveLoopyBP(boolean)}, likelihood evidence with two conditions or
-	 * more stops with an exception (#3881).
+	 * <b>Experimental</b>, and it does something only together with {@link #setToUseAgressiveLoopyBP(boolean)}. Then likelihood
+	 * evidence whose clique would be split (with conditions, above {@link #getLoopyBPCliqueSizeThreshold()}) can't be
+	 * propagated: {@link #propagate()} stops with a message (issue #3881).
 	 */
 	public void setToSplitVirtualNodeClique(boolean isToSplitVirtualNodeClique) {
 		this.isToSplitVirtualNodeClique = isToSplitVirtualNodeClique;
@@ -4113,7 +4356,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		
 		// if could not find smallest clique, the arguments are inconsistent
 		if (smallestCliqueContainingAllParents == null) {
-			throw new IllegalArgumentException(getResource().getString("noCliqueForNodes") + parentNodes);
+			throw new IllegalArgumentException(resource.getString("noCliqueForNodes") + parentNodes);
 		}
 		
 		// extract the clique potential, so that we can multiply it with the table we created in this method
@@ -4180,6 +4423,11 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	/**
 	 * @param isToUseAgressiveLoopyBP : If true, the loopy BP algorithm and JT compilation does not guarantee that a node and all its parents will be in the same clique.
 	 * If false, then only cliques resulting from new chords added during triangulation will be potentially split.
+	 * <p>
+	 * <b>Experimental: don't rely on it (issue #3881).</b> Some networks get <i>not a number</i>, even before any evidence,
+	 * and then {@link #run()} or {@link #propagate()} stops with a message. After evidence, some answers differ from those of
+	 * a new network with the same evidence.
+	 *
 	 * @see #splitCliqueAndAddToJT(Clique, LoopyJunctionTree, int)
 	 * @see #addChordAndEliminateNode(Node, List, ProbabilisticNetwork)
 	 * @see #run()

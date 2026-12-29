@@ -18,10 +18,13 @@ import javax.swing.undo.UndoableEdit;
 
 import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.Observation;
+import unbbayes.draw.NamesPreference;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.ResourceController;
@@ -88,9 +91,12 @@ final class ViewSteps extends UndoManager {
 	private static final class ObservationStep extends AbstractUndoableEdit {
 		private static final long serialVersionUID = 1L;
 		private final String name;
+		/** What the status line says when it was done. */
+		private final String said;
 
-		private ObservationStep(String name) {
+		private ObservationStep(String name, String said) {
 			this.name = name;
+			this.said = said;
 		}
 
 		@Override
@@ -118,7 +124,12 @@ final class ViewSteps extends UndoManager {
 	private transient Map<String, KeptObservation> given = kept;
 	/** What the user just did in <i>Beliefs</i>, until the update that belongs to it ends; and its name. */
 	private transient Change pending;
-	private transient String pendingName;
+	private transient String pendingName, pendingSaid;
+	/** What the last step in <i>Beliefs</i> did, or taking one back; null after an edit. */
+	private transient String lastSaid;
+
+	/** Whether an update has changed the network for good, and there was no step after it. */
+	private transient boolean networkUpdated;
 
 	/** @param network gives the network, or null while there is none */
 	ViewSteps(Supplier<? extends Graph> network) {
@@ -159,6 +170,11 @@ final class ViewSteps extends UndoManager {
 			}
 
 			@Override
+			public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+				beliefs.unusable(node, observation, why);
+			}
+
+			@Override
 			public void failed(Throwable why) {
 				beliefs.failed(why);
 			}
@@ -173,35 +189,109 @@ final class ViewSteps extends UndoManager {
 	 * @return false if nothing happened
 	 */
 	boolean observe(TreeVariable node, Observation observation) {
-		String title = node.getDescription() == null || node.getDescription().trim().isEmpty() ? node.getName()
-				: node.getDescription();
-		String name;
-		if (observation == null) {
-			name = text("stepTakeBack", title);
-		} else if (observation.getLikelihood() != null) {
-			name = text("stepObserveUncertain", title);
-		} else {
-			name = text(observation.isNot() ? "stepObserveNot" : "stepObserve", title, node.getStateAt(observation.getState()));
-		}
 		Map<String, KeptObservation> after = new LinkedHashMap<String, KeptObservation>(kept);
 		after.remove(node.getName()); // a new one comes last
 		if (observation != null) {
 			after.put(node.getName(), new KeptObservation(node, observation));
 		}
-		return act(name, after, () -> updates.observe(node, observation));
+		return act(nameOf(node, observation), saidOf(node, observation), after, () -> updates.observe(node, observation));
+	}
+
+	/** @return what the status line says about an observation, with the node's name as the cards have it */
+	private static String saidOf(TreeVariable node, Observation observation) {
+		String title = NamesPreference.isFull() ? NamesPreference.fullNameOf(node) : node.getName();
+		if (observation == null) {
+			return text("statusTakenBack", title);
+		}
+		if (observation.getNumber() != null) {
+			return text(observation.getNumber().isValue() ? "statusObservedNumber" : "statusObservedRange", title, numberOf(node, observation));
+		}
+		if (observation.getLikelihood() != null) {
+			return text("statusUncertain", title);
+		}
+		List<Integer> not = observation.getExcluded();
+		if (not.size() == 2) {
+			return text("statusObservedNotTwo", title, node.getStateAt(not.get(0)), node.getStateAt(not.get(1)));
+		}
+		if (not.size() > 2) {
+			return text("statusRuledOut", title, not.size());
+		}
+		if (node instanceof DecisionNode && !observation.isNot()) {
+			return text("statusDecided", title, node.getStateAt(observation.getState()));
+		}
+		return text(observation.isNot() ? "statusObservedNot" : "statusObserved", title, node.getStateAt(observation.getState()));
+	}
+
+	private static String numberOf(TreeVariable node, Observation observation) {
+		return NumberTexts.observedCaption(observation.getNumber(), ((ProbabilisticNode) node).getNumericPart().getType());
+	}
+
+	/** <i>Model</i> shows: when the user comes back, the last action was to open <i>Beliefs</i>. */
+	void forgetLastSaid() {
+		lastSaid = null;
+	}
+
+	/** @return what the last step in <i>Beliefs</i> did, for the status line; null if the last step was an edit, or there is none */
+	String getLastSaid() {
+		return lastSaid;
+	}
+
+	private static String nameOf(TreeVariable node, Observation observation) {
+		String title = node.getDescription() == null || node.getDescription().trim().isEmpty() ? node.getName()
+				: node.getDescription();
+		if (observation == null) {
+			return text("stepTakeBack", title);
+		}
+		if (observation.getNumber() != null) {
+			return text(observation.getNumber().isValue() ? "stepObserve" : "stepObserveRange", title, numberOf(node, observation));
+		}
+		if (observation.getLikelihood() != null) {
+			return text("stepObserveUncertain", title);
+		}
+		List<Integer> not = observation.getExcluded();
+		if (not.size() == 2) {
+			return text("stepObserveNotTwo", title, node.getStateAt(not.get(0)), node.getStateAt(not.get(1)));
+		}
+		if (not.size() > 2) {
+			return text("stepRuleOut", title, not.size());
+		}
+		return text(observation.isNot() ? "stepObserveNot" : "stepObserve", title, node.getStateAt(observation.getState()));
 	}
 
 	/** <i>Clear evidence</i>, which is one step. @return false if nothing happened */
 	boolean clear() {
-		return act(text("stepClearEvidence"), new LinkedHashMap<String, KeptObservation>(), updates::clear);
+		return act(text("stepClearEvidence"), text("statusCleared"), new LinkedHashMap<String, KeptObservation>(), updates::clear);
 	}
 
-	private boolean act(String name, Map<String, KeptObservation> after, Supplier<Boolean> action) {
+	/**
+	 * Something other than a click on a state changed the evidence: the file, the Assistant, a plug-in. That is one step too.
+	 * @param observations everything that is observed now
+	 * @return false if nothing happened
+	 */
+	boolean observeOnly(Map<TreeVariable, Observation> observations) {
+		Map<String, KeptObservation> after = new LinkedHashMap<String, KeptObservation>();
+		observations.forEach((node, observation) -> after.put(node.getName(), new KeptObservation(node, observation)));
+		List<TreeVariable> changed = new ArrayList<TreeVariable>();
+		observations.forEach((node, observation) -> {
+			if (!after.get(node.getName()).equals(kept.get(node.getName()))) {
+				changed.add(node);
+			}
+		});
+		long gone = kept.keySet().stream().filter(name -> !after.containsKey(name)).count();
+		TreeVariable only = changed.size() == 1 && gone == 0 ? changed.get(0) : null;
+		String name = after.isEmpty() ? text("stepClearEvidence")
+				: only != null ? nameOf(only, observations.get(only)) : text("stepChangeEvidence");
+		String said = after.isEmpty() ? text("statusCleared") : only != null ? saidOf(only, observations.get(only)) : text("statusChanged");
+		return act(name, said, after, () -> updates.observeOnly(observations));
+	}
+
+	private boolean act(String name, String said, Map<String, KeptObservation> after, Supplier<Boolean> action) {
 		if (updates.isRunning()) {
 			return false;
 		}
 		pending = new Change(kept, after);
 		pendingName = name;
+		pendingSaid = said;
 		boolean done = action.get();
 		if (!done) {
 			pending = null;
@@ -221,7 +311,9 @@ final class ViewSteps extends UndoManager {
 			if (now.equals(kept)) {
 				return; // refused, so nothing happened, and what was undone before can still be done again
 			}
-			ObservationStep step = new ObservationStep(pendingName);
+			ObservationStep step = new ObservationStep(pendingName, pendingSaid);
+			lastSaid = step.said;
+			networkUpdated = false;
 			changes.put(step, change);
 			super.addEdit(step);
 			keep(change.after);
@@ -347,6 +439,8 @@ final class ViewSteps extends UndoManager {
 	@Override
 	public synchronized boolean addEdit(UndoableEdit edit) {
 		boolean added = super.addEdit(edit);
+		lastSaid = null;
+		networkUpdated = false;
 		Map<String, KeptObservation> before = kept;
 		kept = fitting(renamed(kept));
 		UndoableEdit step = lastEdit(); // an edit can join the one before it, as in typing
@@ -423,6 +517,50 @@ final class ViewSteps extends UndoManager {
 		return dropped;
 	}
 
+	/**
+	 * An update has changed the network for good (#2989). The evidence is in it, so nothing is observed any more, and no step before that
+	 * can be taken back: its nodes may be gone, and its tables are others.
+	 */
+	synchronized void networkUpdated() {
+		discardAllEdits();
+		changes.clear();
+		pending = null;
+		lastSaid = null;
+		keep(new LinkedHashMap<String, KeptObservation>());
+		shown = new ArrayList<Shown>();
+		networkUpdated = true;
+	}
+
+	/** @return whether <i>Undo</i> is off because the last thing was an update that changed the network for good */
+	boolean isNetworkUpdated() {
+		return networkUpdated;
+	}
+
+	/**
+	 * The algorithm now takes other numbers for uncertain evidence: new probabilities in the place of likelihoods, or the other way round. So
+	 * evidence that is entered as numbers is forgotten, also in the steps: undoing one would bring back numbers that mean something else.
+	 * @return whether some was observed
+	 */
+	boolean forgetNumbers() {
+		for (Change change : changes.values()) {
+			change.before = withoutNumbers(change.before);
+			change.after = withoutNumbers(change.after);
+		}
+		Map<String, KeptObservation> left = withoutNumbers(kept);
+		boolean found = left.size() < kept.size();
+		if (found) {
+			keep(left);
+			shown = byNode(kept);
+		}
+		return found;
+	}
+
+	private static Map<String, KeptObservation> withoutNumbers(Map<String, KeptObservation> all) {
+		Map<String, KeptObservation> left = new LinkedHashMap<String, KeptObservation>(all);
+		left.values().removeIf(KeptObservation::isWithNumbers);
+		return left;
+	}
+
 	// ---- undo and redo
 
 	/** An update that runs belongs to the last step, so nothing is taken back until it ends. */
@@ -446,6 +584,7 @@ final class ViewSteps extends UndoManager {
 		if (change != null) {
 			kept = change.before;
 		}
+		lastSaid = step instanceof ObservationStep ? text("statusUndone", step.getPresentationName()) : null;
 		look(); // also without a change of what is observed: the tables can be other ones
 		if (change != null) {
 			show(step);
@@ -461,6 +600,7 @@ final class ViewSteps extends UndoManager {
 		if (change != null) {
 			kept = change.after;
 		}
+		lastSaid = step instanceof ObservationStep ? ((ObservationStep) step).said : null;
 		look();
 		if (change != null) {
 			show(step);
@@ -475,6 +615,21 @@ final class ViewSteps extends UndoManager {
 				updates.observeOnly(getObservations());
 			}
 		}
+	}
+
+	/** @return whether it knows the two views, so that {@link #undoWhereMade()} and {@link #redoWhereMade()} work */
+	boolean isConnected() {
+		return window != null;
+	}
+
+	/** @return whether the last step was made in the other view */
+	boolean isUndoElsewhere() {
+		return super.canUndo() && window != null && viewOf(editToBeUndone()) != window.getView();
+	}
+
+	/** @return whether the next step was made in the other view */
+	boolean isRedoElsewhere() {
+		return super.canRedo() && window != null && viewOf(editToBeRedone()) != window.getView();
 	}
 
 	/** Goes to where the last step was made, and takes it back there. Does nothing while an update runs. */

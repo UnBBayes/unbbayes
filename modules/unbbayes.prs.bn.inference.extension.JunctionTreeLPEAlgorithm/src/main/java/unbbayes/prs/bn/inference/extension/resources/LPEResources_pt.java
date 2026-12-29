@@ -21,6 +21,7 @@ public class LPEResources_pt extends ListResourceBundle {
 		{"lpeComplementAlgorithmName", "Árvore de Junção - LPE, Compl"},
 		{"lpeComplementAlgorithmDescription", "Explicação Menos Provável com Árvore de Junção usando a MPE com valor complementar"},
 		{"mapAlgorithmName", "Máximo a Posteriori"},
+		{"mapTooLarge", "O Máximo a Posteriori sobre estes nós é grande demais para calcular. Selecione mais nós ou todos."},
 		{"mapAlgorithmDescription", "Explicação Mais Provável com Árvore de Junção"},
 		{"entropyArcExplanationName", "Explicação de arco baseada em entropia ({0})"},
 		{"bayesFactorArcExplanationName", "Explicação de arco por fator de Bayes ({0})"},

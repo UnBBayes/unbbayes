@@ -55,7 +55,8 @@ export function Tip({ label, shortcut, side = 'bottom', children }: TipProps) {
   const trigger = canDisable ? <span className="ub-tip-wrap">{control}</span> : control;
   const tip = (
     <Tooltip.Root>
-      <Tooltip.Trigger asChild>{trigger}</Tooltip.Trigger>
+      {/* not for a focus that a tap or a click moved here, which would leave the tooltip open over the page (#3745) */}
+      <Tooltip.Trigger asChild onFocus={(event) => !event.target.matches(':focus-visible') && event.preventDefault()}>{trigger}</Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Content className="ub-tip" side={side} sideOffset={6} collisionPadding={8}>
           {label}

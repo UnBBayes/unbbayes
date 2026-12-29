@@ -632,6 +632,30 @@ final class Ui {
 		};
 	}
 
+	/** The sign beside something that is good to know and needs nothing. */
+	static Icon info() {
+		return new Icon() {
+			public int getIconWidth() {
+				return 16;
+			}
+
+			public int getIconHeight() {
+				return 16;
+			}
+
+			public void paintIcon(Component c, Graphics g0, int x, int y) {
+				Graphics2D g = smooth(g0);
+				g.translate(x, y);
+				g.setColor(palette().accent());
+				g.setStroke(line(1.4f));
+				g.draw(new Ellipse2D.Double(1, 1, 14, 14));
+				g.draw(new Line2D.Double(8, 7.4, 8, 11.4));
+				g.fill(new Ellipse2D.Double(7, 3.9, 2, 2));
+				g.dispose();
+			}
+		};
+	}
+
 	static void arrow(Graphics2D g, double x1, double y1, double x2, double y2, Color color, Stroke stroke) {
 		double a = Math.atan2(y2 - y1, x2 - x1);
 		g.setColor(color);

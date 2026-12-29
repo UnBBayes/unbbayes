@@ -21,6 +21,7 @@ import {
   type ServiceInfo,
 } from '../api';
 import { useAccount } from '../account/AccountProvider';
+import { DeletedStrip } from '../account/DeletedStrip';
 import { GuestBanner } from '../account/GuestBanner';
 import { KeepStrip } from '../account/KeepDialog';
 import { fileSize } from '../account/messages';
@@ -31,15 +32,18 @@ import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
 import { BrandMark } from '../shell/BrandMark';
-import type { GalleryModel } from '../gallery/gallery';
+import { GALLERY, type GalleryModel } from '../gallery/gallery';
 import { GalleryDialog } from '../gallery/GalleryDialog';
-import { AccountNetworks } from './AccountNetworks';
+import { AccountNetworks, rememberTab } from './AccountNetworks';
 import { EXAMPLES, type Example } from './examples';
 import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
 import './home.css';
 
 /** The largest file the service takes from anyone who is not a guest. */
 const IMPORT_BYTES = 5 * 1024 * 1024;
+
+/** The classic models that are not among the examples, so only the window has them (#4042). */
+const MORE_MODELS = GALLERY.filter((model) => !EXAMPLES.some((example) => example.id === model.id)).length;
 
 /** What the page is doing with a new network or a file. */
 type Work =
@@ -65,6 +69,18 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
   const { notice } = usePrivacy();
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  /** How often *Browse the gallery* was pressed: each time the tab opens and has the focus, also when it is open already. */
+  const [browsed, setBrowsed] = useState(0);
+  const examplesHeading = useRef<HTMLHeadingElement>(null);
+  const browse = () => {
+    rememberTab('gallery');
+    setBrowsed((n) => n + 1);
+    // without tabs: a server without sign-in, or one that has not said yet. Then the tabs take over when they come
+    if (state !== 'on') {
+      examplesHeading.current?.scrollIntoView?.();
+      examplesHeading.current?.focus({ preventScroll: true });
+    }
+  };
   // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
   // counts and stores (#2137). A local or self-hosted copy sends nothing, so it shows no such line.
   const [counting, setCounting] = useState(false);
@@ -118,7 +134,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
     setWork({ kind: 'busy' });
     try {
       const network = await importNetwork(file, fetcher, example);
-      const warnings = importWarnings(network);
+      const warnings = importWarnings(network, messages);
       if (warnings.length === 0) {
         open(network.id);
       } else {
@@ -158,7 +174,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
   const busy = work.kind === 'busy';
   const examples = (
     <section aria-labelledby="home-examples">
-      <h2 id="home-examples" className="home-section">
+      <h2 ref={examplesHeading} id="home-examples" className="home-section" tabIndex={-1}>
         <Icon name="layers-2" />
         {messages.examplesHeading}
       </h2>
@@ -178,6 +194,12 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
           );
         })}
       </ul>
+      <p className="home-more">
+        {messages.gallery.more(MORE_MODELS)}{' '}
+        <button type="button" className="home-link" onClick={() => setGallery(true)} disabled={busy}>
+          {messages.gallery.open}
+        </button>
+      </p>
     </section>
   );
   return (
@@ -209,6 +231,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
       )}
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
+        <DeletedStrip messages={messages} />
         <GuestBanner messages={messages} count />
         <KeepStrip messages={messages} />
         <div className="home-hero">
@@ -260,13 +283,13 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
           </div>
           <div className="home-card">
             <span className="home-card-icon" aria-hidden="true">
-              <Icon name="search" size={18} />
+              <Icon name="layers-2" size={18} />
             </span>
             <div>
-              <button type="button" className="home-card-action" onClick={() => setGallery(true)} disabled={busy}>
-                {messages.gallery.open}
+              <button type="button" className="home-card-action" onClick={browse} disabled={busy}>
+                {messages.account.browseGallery}
               </button>
-              <p>{messages.gallery.openHint}</p>
+              <p>{messages.gallery.browseHint}</p>
             </div>
           </div>
           <div className="home-card home-drop" aria-hidden="true">
@@ -279,7 +302,12 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
             </div>
           </div>
         </div>
-        <p className="home-hint">{messages.openFileHint(fileSize(account?.guest?.limits.importBytes ?? IMPORT_BYTES))}</p>
+        <p className="home-hint">
+          {messages.openFileHint(fileSize(account?.guest?.limits.importBytes ?? IMPORT_BYTES))}{' '}
+          <button type="button" className="home-link" onClick={() => setGallery(true)} disabled={busy}>
+            {messages.gallery.fromUrl}
+          </button>
+        </p>
 
         {busy && <p aria-live="polite">{messages.working}</p>}
         {work.kind === 'failed' && (
@@ -302,7 +330,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
         )}
 
         {state === 'on' ? (
-          <AccountNetworks messages={messages} fetcher={fetcher} gallery={examples} onBrowse={() => setGallery(true)} />
+          <AccountNetworks messages={messages} fetcher={fetcher} gallery={examples} models={EXAMPLES.length} browsed={browsed} onBrowse={browse} />
         ) : (
           <>
             {examples}

@@ -163,6 +163,8 @@ os mesmos números que uma rede grande com todos os nós daria.
 - Uma MSBN sempre usa o algoritmo de árvore de junção. Uma evidência incerta é inserida como verossimilhança, não como novas
   probabilidades, e não é possível observar um número: escolha um dos passos dele.
 - Uma seção não pode ter decisões nem utilidades: *Compilar* diz qual é o nó e para.
+- As seções não podem compartilhar os nós em círculo: *Compilar* diz o nome de um nó e das seções em que ele falta. Adicione-o ali ou
+  junte seções ([#4407](https://github.com/UnBBayes/unbbayes/issues/4407)).
 - As probabilidades foram comparadas com as da rede inteira em redes aleatórias com até 12 nós e quatro seções. Redes maiores não
   foram conferidas assim.
 

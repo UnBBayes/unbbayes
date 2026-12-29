@@ -38,6 +38,8 @@ public class CanvasNavigator implements MouseWheelListener, KeyEventDispatcher {
 
 	/** True while Space is held with the pointer over the canvas. */
 	private boolean spaceDown = false;
+	/** Whether the canvas was dragged since Space went down. */
+	private boolean spacePanned = false;
 
 	/** True between the press and the release of a panning drag. */
 	private boolean panning = false;
@@ -203,6 +205,7 @@ public class CanvasNavigator implements MouseWheelListener, KeyEventDispatcher {
 	private void startPan(MouseEvent e) {
 		JViewport viewport = canvas.getScrollViewport();
 		panning = true;
+		spacePanned = true;
 		swallowNextClick = false;
 		panButton = e.getButton();
 		panStartScreen = e.getLocationOnScreen();
@@ -248,6 +251,7 @@ public class CanvasNavigator implements MouseWheelListener, KeyEventDispatcher {
 			}
 			if (acceptsSpace(e.getComponent())) {
 				spaceDown = true;
+				spacePanned = panning;
 				if (!panning) {
 					showCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 				}
@@ -259,6 +263,9 @@ public class CanvasNavigator implements MouseWheelListener, KeyEventDispatcher {
 				spaceDown = false;
 				if (!panning) {
 					restoreCursor();
+				}
+				if (!spacePanned && canvas.isFocusOwner()) {
+					canvas.spaceTapped();
 				}
 				return true;
 			}

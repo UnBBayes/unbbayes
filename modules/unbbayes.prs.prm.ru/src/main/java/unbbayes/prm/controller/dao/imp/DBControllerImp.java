@@ -618,7 +618,8 @@ public class DBControllerImp implements IDBController {
 	 * 
 	 * @param attributeStates
 	 *            the attribute and its states
-	 * @return for each state, the share of the rows whose value is that state
+	 * @return for each state, the share of the rows whose value is that state; if no row has any of them, the same
+	 *         share for each
 	 */
 	public double[] getStateProbability(AttributeStates attributeStates) {
 		Attribute attribute = attributeStates.getAttribute();
@@ -657,7 +658,7 @@ public class DBControllerImp implements IDBController {
 			}
 		} else {
 			for (int i = 0; i < probs.length; i++) {
-				probs[i] = 1 / probs.length;
+				probs[i] = 1.0 / probs.length; // no row has any state: each is as likely as the others (#1413)
 			}
 		}
 

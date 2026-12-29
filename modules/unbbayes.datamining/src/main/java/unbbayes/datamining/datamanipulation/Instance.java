@@ -147,7 +147,7 @@ public class Instance implements Serializable {
 			throw new UnassignedClassException(resource.getString("" +
 					"runtimeException2"));
 		}
-		return data[instanceSet.classIndex] == MISSING_VALUE;
+		return isMissingValue(data[instanceSet.classIndex]); // NaN is never == NaN (#3108)
 	}
 
 	/**
@@ -173,7 +173,7 @@ public class Instance implements Serializable {
 	 * @param attIndex Attribute's index
 	 */
 	public final boolean isMissing(int attIndex) {
-		return data[attIndex] == MISSING_VALUE;
+		return isMissingValue(data[attIndex]);
 	}
 
 	/**
@@ -183,7 +183,7 @@ public class Instance implements Serializable {
 	 * @param att Attribute
 	 */
 	public final boolean isMissing(Attribute att) {
-		return data[att.getIndex()] == MISSING_VALUE;
+		return isMissingValue(data[att.getIndex()]);
 	}
 
 	/**
@@ -255,6 +255,9 @@ public class Instance implements Serializable {
 	 * @return The value as a string
 	 */
 	public String stringValue(int attIndex) {
+		if (isMissingValue(data[attIndex])) {
+			return "?"; // as ARFF writes it
+		}
 //		if (instanceSet.attributeType[attIndex] == instanceSet.NOMINAL) {
 //			return instanceSet.attributes[attIndex].value((int) data[attIndex]);
 //		}
@@ -288,7 +291,7 @@ public class Instance implements Serializable {
 				if (i != 0) {
 					text.append(",");
 				}
-				if (data[i] == MISSING_VALUE) {
+				if (isMissingValue(data[i])) {
 					text.append("?");
 				} else {
 					text.append(stringValue(i));

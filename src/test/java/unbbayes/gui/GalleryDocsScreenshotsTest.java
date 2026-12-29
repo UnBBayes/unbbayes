@@ -73,7 +73,12 @@ public class GalleryDocsScreenshotsTest {
 			}
 		};
 		GalleryOpenDialog open = new GalleryOpenDialog(null, cat.get(), new GalleryFetcher(), f -> { });
+		SwingUtilities.invokeAndWait(() -> open.searchFor("brown trout"));
+		SwingUtilities.invokeAndWait(() -> open.searchFor("")); // the whole list again, with Brown trout selected
 		shoot(open, 720, 520, new File(folder, "open-from-gallery-" + suffix + ".png"));
+		// not in the docs: what a search shows that finds nothing
+		SwingUtilities.invokeAndWait(() -> open.searchFor("xyz"));
+		shoot(open, 720, 520, new File(folder, "no-model-" + suffix + ".png"));
 		open.dispose();
 		GalleryGetAllDialog all = new GalleryGetAllDialog(null, cat.get(), new GalleryFetcher(), new File("~/.unbbayes/examples/gallery"));
 		shoot(all, 640, 480, new File(folder, "get-all-" + suffix + ".png"));

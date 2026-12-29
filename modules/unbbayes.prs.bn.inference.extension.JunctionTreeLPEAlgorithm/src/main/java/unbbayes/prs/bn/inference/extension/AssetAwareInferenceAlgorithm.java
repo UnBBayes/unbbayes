@@ -14,10 +14,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
-import javax.swing.JComponent;
 
-import unbbayes.controller.INetworkMediator;
-import unbbayes.gui.AssetCompilationPanelBuilder;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -255,13 +252,6 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 			}
 		}
 		
-		// TODO migrate these GUI code to the plugin infrastructure
-		if (this.getMediator() != null && isToChangeGUI() ) {
-			AssetCompilationPanelBuilder builder = new AssetCompilationPanelBuilder();
-			JComponent component = builder.buildCompilationPanel(this, this.getMediator());
-			this.getMediator().getScreen().getContentPane().add(component, this.getMediator().getScreen().PN_PANE_PN_COMPILATION_PANE);
-			this.getMediator().getScreen().getCardLayout().addLayoutComponent(component, this.getMediator().getScreen().PN_PANE_PN_COMPILATION_PANE);
-		}
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListener()) {
 			listener.onAfterRun(this);
 		}
@@ -474,6 +464,14 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 	 */
 	public void revertLastProbabilityUpdate() {
 		this.getAssetPropagationDelegator().revertLastProbabilityUpdate();
+	}
+
+	/** Passes it on to the algorithm which propagates the probabilities: that one may have changed the network. */
+	@Override
+	public void returnToEditing() {
+		if (getProbabilityPropagationDelegator() != null) {
+			getProbabilityPropagationDelegator().returnToEditing();
+		}
 	}
 
 	/* (non-Javadoc)
@@ -815,25 +813,6 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 		
 		return ret;
 	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.getProbabilityPropagationDelegator().setMediator(mediator);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return this.getProbabilityPropagationDelegator().getMediator();
-	}
-
-
-	
 
 	/**
 	 * @return the assetPropagationDelegator
@@ -1530,7 +1509,10 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 
 	private boolean propagationChangesNetwork = false;
 
-	/** @param changes true if a listener changes the network for good at each propagation, as absorption does (#4295) */
+	/**
+	 * @param changes true if a listener deletes the nodes with a finding at each propagation, as absorption does (#4295).
+	 * {@link #getNodesToBeRemoved()} counts on that.
+	 */
 	public void setPropagationChangesNetwork(boolean changes) {
 		this.propagationChangesNetwork = changes;
 	}
@@ -1538,6 +1520,28 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 	@Override
 	public boolean propagationChangesNetwork() {
 		return propagationChangesNetwork;
+	}
+
+	/**
+	 * With {@link #propagationChangesNetwork()}, absorption deletes every node that has a state as its finding. A node with
+	 * "not this state", with a likelihood or with new probabilities stays (#4296, #4599).
+	 * @return the nodes that the next {@link #propagate()} deletes; empty if none
+	 */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		List<INode> nodes = new ArrayList<INode>();
+		if (!propagationChangesNetwork() || getNetwork() == null) {
+			return nodes;
+		}
+		for (Node node : getRelatedProbabilisticNetwork().getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				ProbabilisticNode variable = (ProbabilisticNode) node;
+				if (variable.hasEvidence() && !variable.hasLikelihood() && !variable.isNegativeFinding()) {
+					nodes.add(variable);
+				}
+			}
+		}
+		return nodes;
 	}
 
 	/**

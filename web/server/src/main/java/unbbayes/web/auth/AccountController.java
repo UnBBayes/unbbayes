@@ -1,14 +1,18 @@
 package unbbayes.web.auth;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.unit.DataSize;
@@ -22,8 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.limits.AccountLimits;
+import unbbayes.web.limits.ReadRates;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.rest.ApiError;
 
@@ -36,8 +42,10 @@ import unbbayes.web.rest.ApiError;
  * <li>{@code GET /api/account}: who is signed in, how, and which providers there are; for a visitor, a guest's limits;</li>
  * <li>{@code PATCH /api/account}: a new display name;</li>
  * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
- * <li>{@code GET /api/account/deletion}: what deleting the account would delete (#3824);</li>
+ * <li>{@code GET /api/account/deletion}: what deleting the account would delete (#3824), and who could take each shared
+ * network over (#3825);</li>
  * <li>{@code DELETE /api/account}: delete it, after a recent sign-in; this cannot be undone;</li>
+ * <li>{@code GET /api/account/data}: everything the account has, as a ZIP (#3825);</li>
  * <li>{@code POST /api/account/claimable}: the networks this browser made before, which the account can claim (#1348);</li>
  * <li>{@code POST /api/account/sign-out-everywhere}.</li>
  * </ul>
@@ -58,12 +66,16 @@ class AccountController {
 	private final DataSize largestImport;
 	private final Authorizer authorizer;
 	private final AccountDeletion deletion;
+	private final DataDownload download;
+	private final ReadRates reads;
 
 	AccountController(UserStore users, AccountSessions sessions, SignInProviders providers, GuestCookies guests,
-			NetworkService networks, AccountLimits limits, Authorizer authorizer, AccountDeletion deletion,
+			NetworkService networks, AccountLimits limits, Authorizer authorizer, AccountDeletion deletion, DataDownload download, ReadRates reads,
 			@Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize largestImport) {
 		this.authorizer = authorizer;
 		this.deletion = deletion;
+		this.download = download;
+		this.reads = reads;
 		this.guests = guests;
 		this.networks = networks;
 		this.limits = limits;
@@ -157,19 +169,80 @@ class AccountController {
 		};
 	}
 
+	/**
+	 * <i>Download my data</i> (#3825): the account and its networks as one ZIP. One download is made at a time, and each
+	 * counts as a read of the account.
+	 */
+	@GetMapping("/api/account/data")
+	ResponseEntity<Object> data(HttpServletRequest request, HttpServletResponse response) throws IOException {
+		Optional<SignedInSession> session = signedIn(request);
+		if (session.isEmpty()) {
+			return signedOut();
+		}
+		UUID user = session.get().userId();
+		long wait = reads.tryAcquire("user:" + user);
+		if (wait > 0) {
+			return later((wait + 999) / 1000);
+		}
+		if (!download.start()) {
+			return later(10);
+		}
+		try {
+			// written as it is made, so that the server never holds it whole
+			response.setContentType("application/zip");
+			response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+					ContentDisposition.attachment().filename("unbbayes-my-data.zip").build().toString());
+			response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
+			download.write(user, response.getOutputStream());
+			return null; // the response is written
+		} finally {
+			download.finished();
+		}
+	}
+
+	private static ResponseEntity<Object> later(long seconds) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+				.cacheControl(CacheControl.noStore())
+				.body(new ApiError("rate_limited", "too many downloads", "Try again in " + seconds + " s."));
+	}
+
 	/** What the page says before the person confirms: {@link AccountDeletion.Preview}. */
 	@GetMapping("/api/account/deletion")
 	ResponseEntity<Object> deletion(HttpServletRequest request) {
 		Optional<SignedInSession> session = signedIn(request);
-		return session.isEmpty() ? signedOut() : answer(HttpStatus.OK, deletion.preview(session.get().userId()));
+		if (session.isEmpty()) {
+			return signedOut();
+		}
+		// asked here already, so that nobody chooses who gets each network and is then sent away to sign in (#3825)
+		return SignedInSession.isRecent(request, Instant.now())
+				? answer(HttpStatus.OK, deletion.preview(session.get().userId()))
+				: notRecent();
+	}
+
+	/**
+	 * The body of {@code DELETE /api/account}, which may be left out.
+	 *
+	 * @param handOver who takes a shared network over, by the network's id (#3825)
+	 * @param delete   the ids of the shared networks to delete for everybody: each network that somebody can edit is in one
+	 *                 of the two, and the others are deleted without being named
+	 */
+	record Deletion(Map<String, UUID> handOver, Set<String> delete) {
+	}
+
+	/**
+	 * Why {@code DELETE /api/account} changed nothing: {@link ApiError}'s fields and the network concerned, so that the page
+	 * can say it beside that one.
+	 */
+	record NetworkRefusal(String code, String message, String hint, String network) {
 	}
 
 	/**
 	 * Deletes the account. It does not ask whether this server lets networks be deleted ({@code unbbayes.web.allow-delete}):
-	 * that protects networks from people they don't belong to, and this account is the caller's own.
+	 * that protects networks from people they don't belong to, and this account is the caller's own. If a network can't be
+	 * handed over as asked, or one that somebody can edit has no choice, the answer is 409 and nothing is deleted.
 	 */
 	@DeleteMapping("/api/account")
-	ResponseEntity<Object> delete(HttpServletRequest request) {
+	ResponseEntity<Object> delete(HttpServletRequest request, @RequestBody(required = false) Deletion body) {
 		Optional<SignedInSession> session = signedIn(request);
 		if (session.isEmpty()) {
 			return signedOut();
@@ -178,10 +251,19 @@ class AccountController {
 			return notRecent();
 		}
 		UUID user = session.get().userId();
-		if (!deletion.delete(user, Instant.now())) {
-			return signedOut(); // another tab was faster
+		Map<String, UUID> handOver = body == null || body.handOver() == null ? Map.of() : body.handOver();
+		Set<String> delete = body == null || body.delete() == null ? Set.of() : body.delete();
+		try {
+			if (!deletion.delete(user, Instant.now(), handOver, delete)) {
+				return signedOut(); // another tab was faster
+			}
+		} catch (AccountDeletion.Refused refused) {
+			return answer(HttpStatus.CONFLICT, new NetworkRefusal(refused.code(),
+					"network " + refused.network() + " can't be handed over or deleted as asked",
+					"Load the page again and choose again.", refused.network()));
 		}
 		sessions.accountDeleted(request, user);
+		deletion.handedOver(handOver.keySet());
 		return answer(HttpStatus.NO_CONTENT, null);
 	}
 

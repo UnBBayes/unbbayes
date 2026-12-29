@@ -1,7 +1,8 @@
 
 package unbbayes.util.extension.bn.inference;
 
-import unbbayes.controller.INetworkMediator;
+import java.util.List;
+
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 
@@ -90,6 +91,28 @@ public interface IInferenceAlgorithm {
 	}
 	
 	/**
+	 * The nodes that {@link #propagate()} will delete, with the evidence as it is entered now, so that the window can say it
+	 * before the user updates (#2989). Asking changes nothing and has to be quick: the window asks on the event thread, after
+	 * each finding, and only if {@link #propagationChangesNetwork()} is true.
+	 * An algorithm that hands the evidence to another one has to pass on its answer.
+	 * @return the nodes; empty if none goes; null, unless an algorithm overrides this, if it can't say
+	 */
+	public default List<INode> getNodesToBeRemoved() {
+		return null;
+	}
+	
+	/**
+	 * The user took the evidence of a node away. The node itself was reset before. An algorithm that keeps something about the
+	 * evidence elsewhere, such as the node that it added to the network for uncertain evidence, takes that away here. The next
+	 * {@link #propagate()} then doesn't count it (#4294).
+	 * An algorithm that hands the evidence to another one has to pass this on.
+	 * @param node the node that had the evidence
+	 */
+	public default void evidenceRemoved(INode node) {
+		// nothing is kept elsewhere
+	}
+	
+	/**
 	 * Obtains the name of this algorithm
 	 * @return : name of this algorithm.
 	 */
@@ -132,14 +155,16 @@ public interface IInferenceAlgorithm {
 	public void removeInferencceAlgorithmListener(IInferenceAlgorithmListener listener);
 	
 	/**
-	 * This is a link to main controller.
-	 * @param mediator
+	 * The user goes back to editing the network, or another algorithm takes it over. An algorithm that changes the network
+	 * when it compiles (adds states or nodes, turns arcs) puts it back here. The window calls this before the editing shows,
+	 * and before it gives the network to another algorithm; a program without a window can call it too.
+	 * <p>
+	 * It is also called after a compile that failed, so it must put back whatever was changed until then: don't depend on a
+	 * note that is written only at the end of {@link #run()}. A second call, or one when nothing was changed, must do
+	 * nothing. An algorithm that hands the work to another one passes it on. The network of {@link #getNetwork()} stays the
+	 * same.
 	 */
-	public void setMediator(INetworkMediator mediator);
-	
-	/**
-	 * This is a link to main controller.
-	 * @return
-	 */
-	public INetworkMediator getMediator();
+	public default void returnToEditing() {
+	}
+
 }

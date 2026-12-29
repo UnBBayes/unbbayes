@@ -382,16 +382,24 @@ public class AssistantScreenshots {
 		model.calls(pt ? "Passo 3: as tabelas. Os números são decisão sua, então aqui vai uma sugestão."
 				: "Step 3: the tables. The numbers are your call, so here is a suggestion.",
 				"suggest_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
-				"suggest_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
-				"suggest_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
+				"suggest_cpt", "{'node': 'Sprinkler', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.01, 0.99]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.4, 0.6]}]}",
+				"suggest_cpt", "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes', 'Sprinkler': 'on'}, 'probabilities': [0.99, 0.01]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'on'}, 'probabilities': [0.8, 0.2]}, "
+						+ "{'given': {'Rain': 'yes', 'Sprinkler': 'off'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'off'}, 'probabilities': [0.0, 1.0]}]}");
 		model.text(pt ? "Chuva é incomum; quase ninguém rega quando chove; e a grama quase sempre fica molhada com "
 				+ "chuva ou com o irrigador. Uso esses números, ou você me diz os seus?"
 				: "Rain is uncommon, people rarely water when it rains, and the grass is almost always wet when "
 						+ "either is on. Shall I use these numbers, or would you give me your own?");
 		model.calls(pt ? "Combinado: escrevo os números nas tabelas." : "Agreed: I'll write them into the tables.",
 				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
-				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
-				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
+				"set_cpt", "{'node': 'Sprinkler', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.01, 0.99]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.4, 0.6]}]}",
+				"set_cpt", "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes', 'Sprinkler': 'on'}, 'probabilities': [0.99, 0.01]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'on'}, 'probabilities': [0.8, 0.2]}, "
+						+ "{'given': {'Rain': 'yes', 'Sprinkler': 'off'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'off'}, 'probabilities': [0.0, 1.0]}]}");
 		model.text(pt ? "Pronto: **Rain** afeta **Sprinkler** e as duas molham a grama. Mude qualquer número no "
 				+ "editor de tabelas. Quer perguntar algo à rede?"
 				: "Done: **Rain** affects **Sprinkler** and both wet the grass. Change any number in the table "
@@ -628,7 +636,10 @@ public class AssistantScreenshots {
 				: "Now my estimates for the three tables, then the result in the window.",
 				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8], 'source': 'llm'}",
 				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [0.3, 0.7], 'source': 'llm'}",
-				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.05, 0.95]], "
+				"set_cpt", "{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes', 'Sprinkler': 'on'}, 'probabilities': [0.99, 0.01]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'on'}, 'probabilities': [0.8, 0.2]}, "
+						+ "{'given': {'Rain': 'yes', 'Sprinkler': 'off'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no', 'Sprinkler': 'off'}, 'probabilities': [0.05, 0.95]}], "
 						+ "'source': 'llm'}",
 				"show_in_window", "{}");
 		model.text(pt ? "Montei **Sprinkler** com 3 nós e compilei. As barras na janela são as crenças sem "

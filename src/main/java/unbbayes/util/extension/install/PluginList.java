@@ -3,6 +3,7 @@ package unbbayes.util.extension.install;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,12 +37,14 @@ public final class PluginList {
 	/** Names and versions become names of folders. */
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]");
 	private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+)+([-.][A-Za-z0-9]+)*");
-	private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
+	static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
 
 	private final Map<String, List<PluginRelease>> plugins;
+	private final Map<String, PluginPage> pages;
 
-	private PluginList(Map<String, List<PluginRelease>> plugins) {
+	private PluginList(Map<String, List<PluginRelease>> plugins, Map<String, PluginPage> pages) {
 		this.plugins = plugins;
+		this.pages = pages;
 	}
 
 	/**
@@ -61,7 +64,12 @@ public final class PluginList {
 				throw new JSONException("format " + format + " with " + plugins.length() + " plug-ins");
 			}
 			Map<String, List<PluginRelease>> all = new TreeMap<String, List<PluginRelease>>();
+			Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
 			for (String name : plugins.keySet()) {
+				PluginPage page = plugins.getJSONObject(name).has("format") ? PluginPage.read(plugins.getJSONObject(name)) : null;
+				if (page != null) { // texts that can't be read never keep anybody from an update
+					pages.put(name, page);
+				}
 				List<PluginRelease> releases = new ArrayList<PluginRelease>();
 				JSONArray versions = plugins.getJSONObject(name).getJSONArray("versions");
 				for (int i = 0; i < versions.length(); i++) {
@@ -70,7 +78,7 @@ public final class PluginList {
 				releases.sort((a, b) -> Version.parse(b.getVersion()).compareTo(Version.parse(a.getVersion())));
 				all.put(name, Collections.unmodifiableList(releases));
 			}
-			return new PluginList(all);
+			return new PluginList(all, pages);
 		} catch (JSONException e) {
 			throw new PluginInstallException(Kind.LIST_UNREADABLE, "The list of plug-ins can't be read: " + e.getMessage(), e);
 		}
@@ -92,7 +100,7 @@ public final class PluginList {
 			throw new JSONException(name + ": a ZIP with " + size + " bytes and " + contains.size() + " plug-ins");
 		}
 		return new PluginRelease(name, matching(VERSION, from.getString("version")), from.getString("file"), size,
-				matching(SHA256, from.getString("sha256")), need(from.getJSONObject("unbbayes")), contains, needs);
+				matching(SHA256, from.getString("sha256")), need(from.getJSONObject("unbbayes")), contains, needs, from.optJSONObject("whatsNew"));
 	}
 
 	private static PluginNeed need(JSONObject from) {
@@ -124,7 +132,7 @@ public final class PluginList {
 			each.getNeeds().forEach((id, need) -> needs.put(id, write(need)));
 			plugins.getJSONObject(each.getName()).getJSONArray("versions").put(new JSONObject().put("version", each.getVersion())
 					.put("unbbayes", write(each.getUnBBayes())).put("contains", contains).put("needs", needs).put("file", each.getFile())
-					.put("size", each.getSize()).put("sha256", each.getSha256()));
+					.put("size", each.getSize()).put("sha256", each.getSha256()).putOpt("whatsNew", each.getWhatsNew()));
 		}
 		return new JSONObject().put("format", FORMAT).put("plugins", plugins);
 	}
@@ -137,6 +145,11 @@ public final class PluginList {
 	/** @return the names of all plug-ins in the list, also of those without a version for UnBBayes 5 */
 	public Collection<String> getNames() {
 		return Collections.unmodifiableSet(plugins.keySet());
+	}
+
+	/** @return the newest texts of a plug-in; null if there are none that this UnBBayes can read */
+	PluginPage getPage(String name) {
+		return pages.get(name);
 	}
 
 	/** @return all versions of a plug-in, newest first; empty if there is none for UnBBayes 5 or newer, or no such plug-in */

@@ -1,5 +1,11 @@
 package unbbayes.gui;
 
+import static org.junit.Assert.fail;
+import java.util.Collections;
+import java.util.ResourceBundle;
+import java.util.concurrent.CancellationException;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -19,6 +25,7 @@ import org.junit.rules.TemporaryFolder;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.controller.SENController;
+import unbbayes.controller.resources.ControllerResources;
 import unbbayes.gui.assistant.EditorWorkspace;
 import unbbayes.io.DneEvidenceTest;
 import unbbayes.io.DneIO;
@@ -28,6 +35,7 @@ import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.ResourceController;
 
 /** The window enters the evidence of a Netica file with the first <i>Compile</i> (#4119). The values are by hand, see {@link DneEvidenceTest}. */
 public class FileEvidenceInWindowTest {
@@ -116,6 +124,86 @@ public class FileEvidenceInWindowTest {
 				assertAnswer("Sick", which == 2 ? 4 / 13. : .1, which == 2 ? 9 / 13. : .9);
 			});
 		}
+	}
+
+	/** <i>Cancel</i> (#4649) isn't a failure: the file's findings stay entered, without a message, and wait. */
+	@Test
+	public void cancelKeepsTheEvidenceOfTheFile() throws Throwable {
+		ResourceBundle texts = ResourceController.newInstance().getBundle(ControllerResources.class.getName());
+		open("evidence = positive;\n", "", () -> {
+			boolean[] cancels = { true };
+			sen.setInferenceAlgorithm(canceledWhile(cancels));
+			compile();
+			assertEquals(texts.getString("fitCanceled"), window.getStatus().getText());
+			assertTrue(((TreeVariable) node("Test")).hasEvidence());
+			cancels[0] = false;
+			sen.propagate();
+			assertAnswer("Sick", 4 / 13., 9 / 13.);
+		});
+		assertEquals("[]", messages.toString());
+	}
+
+	/** After <i>Cancel</i> in <i>Undo</i>, <i>Redo</i> and what the assistant uses, the probabilities are those from before (#4649). */
+	@Test
+	public void cancelInTheHistoryKeepsTheProbabilities() throws Throwable {
+		open("evidence = positive;\n", "", () -> {
+			boolean[] cancels = { false };
+			sen.setInferenceAlgorithm(canceledWhile(cancels));
+			compile();
+			cancels[0] = true;
+			sen.undoEvidence();
+			assertAnswer("Sick", 4 / 13., 9 / 13.);
+			assertTrue("can be tried again", sen.canUndoEvidence());
+			cancels[0] = false;
+			sen.undoEvidence();
+			assertAnswer("Sick", .1, .9);
+			cancels[0] = true;
+			sen.redoEvidence();
+			assertAnswer("Sick", .1, .9);
+			try {
+				sen.showOnly(Collections.singletonMap(node("Test"), 0), Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+				fail("canceled");
+			} catch (CancellationException expected) {
+				assertAnswer("Sick", .1, .9);
+				assertFalse(((TreeVariable) node("Test")).hasEvidence());
+			}
+			cancels[0] = false;
+			sen.redoEvidence();
+			assertAnswer("Sick", 4 / 13., 9 / 13.);
+		});
+	}
+
+	/** @return an algorithm whose propagation the user cancels while the flag is set */
+	private static JunctionTreeAlgorithm canceledWhile(boolean[] cancels) {
+		return new JunctionTreeAlgorithm() {
+			@Override
+			public void propagate() {
+				if (cancels[0]) {
+					throw new CancellationException();
+				}
+				super.propagate();
+			}
+		};
+	}
+
+	/** With an algorithm whose update changes the network the evidence waits, and the status line says so (#2989). */
+	@Test
+	public void theStatusLineSaysThatEvidenceWaits() throws Throwable {
+		String waits = ResourceController.newInstance().getBundle(ControllerResources.class.getName()).getString("fileEvidenceWaits");
+		open("evidence = positive;\n", "", () -> {
+			sen.setInferenceAlgorithm(new JunctionTreeAlgorithm() {
+				@Override
+				public boolean propagationChangesNetwork() {
+					return true;
+				}
+			});
+			compile();
+			assertAnswer("Sick", .1, .9);
+			assertEquals(waits, window.getStatus().getText());
+			sen.propagate();
+			assertFalse(window.getStatus().getText(), window.getStatus().getText().contains(waits));
+		});
+		assertEquals("[]", messages.toString());
 	}
 
 	@Test

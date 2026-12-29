@@ -2,6 +2,7 @@ package unbbayes.draw;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -19,6 +20,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
 import unbbayes.controller.NetworkController;
+import unbbayes.gui.WindowStyle;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
@@ -283,6 +285,43 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	}
 
+	/** So many pixels of the screen beside its line, an arc still gets the mouse, at every zoom: enough for an unsteady hand. */
+	static final int REACH = 6;
+
+	/**
+	 * Only near the line, and not in the whole rectangle around it, where other arcs and empty canvas are too. Where several arcs are
+	 * near, the mouse belongs to the nearest one, and not to the one that happens to be on top (issue #4369).
+	 */
+	@Override
+	public boolean contains(int x, int y) {
+		if (pSource == null || pTarget == null || getCanvas() == null) {
+			return super.contains(x, y);
+		}
+		Point2D model = UCanvas.toModelLocal(this, x, y);
+		double canvasX = getGlobalX() + (model == null ? x : model.getX());
+		double canvasY = getGlobalY() + (model == null ? y : model.getY());
+		double distance = distanceTo(canvasX, canvasY);
+		// a line that was made very thick in the arc's menu can be wider than the reach
+		if (distance > Math.max(REACH / getCanvas().getZoom(), getStroke().getLineWidth() / 2)) {
+			return false;
+		}
+		for (Component other : getCanvas().getComponents()) {
+			if (other != this && other instanceof UShapeLine && other.isVisible()
+					&& ((UShapeLine) other).distanceTo(canvasX, canvasY) < distance) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** How far a place on the canvas is from the line, as long as the canvas isn't zoomed. */
+	private double distanceTo(double canvasX, double canvasY) {
+		if (pSource == null || pTarget == null) {
+			return Double.MAX_VALUE;
+		}
+		return Line2D.ptSegDist(pSource.x, pSource.y, pTarget.x, pTarget.y, canvasX - getGlobalX(), canvasY - getGlobalY());
+	}
+
 	public void changeDirection() {
 		UShape shapeTemp1;
 		UShape shapeTemp2;
@@ -392,7 +431,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			if (controller != null && (controller.getNetwork() instanceof ProbabilisticNetwork)
 					&& getEdge() != null && getEdge().isChangeDirectionSupported()
 					&& !getLearningLineSelection()) {
-				JMenuItem invertEdgeItem = new JMenuItem(resource.getString("popupInvertEdge"));
+				JMenuItem invertEdgeItem = new JMenuItem(resource.getString(WindowStyle.current() == WindowStyle.NEW ? "popupInvertArc" : "popupInvertEdge"));
 				invertEdgeItem.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent ae) {
 						Edge edge = getEdge();

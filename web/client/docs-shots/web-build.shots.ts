@@ -121,7 +121,7 @@ test('screenshots of the tutorial "Build, organise and share"', async ({ page, c
   // 10. On a phone (#3645), last: it changes the window
   await page.setViewportSize({ width: 375, height: 812 });
   await openExample(page, 'asia');
-  await page.getByRole('button', { name: m.hideLeftPanel }).first().click();
+  await expect(page.locator('.evidence-panel')).toHaveCount(0); // closed at first on a phone (#3658)
   await page.getByRole('banner').getByRole('button', { name: pt ? 'Mais' : 'More' }).click();
   await expect(page.getByRole('menu')).toBeVisible();
   await shot(page, '10-phone');

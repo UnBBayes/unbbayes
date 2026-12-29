@@ -96,6 +96,21 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
         self.assertIn("refs/tags/", checkout["with"]["ref"])
 
+    def test_a_pull_request_builds_the_composed_site_with_its_own_pages(self):
+        """#4551: for pull requests into main that change the docs, beside the plain build, and a failure fails the step."""
+        steps = self.jobs["build"]["steps"]
+        build = [s for s in steps if s.get("name") == "Build (strict)"]
+        self.assertEqual(len(build), 1)
+        self.assertEqual(build[0]["env"]["COMPOSE"],
+                         "${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}")
+        run = build[0]["run"]
+        self.assertIn("git diff --quiet HEAD^1 HEAD -- docs mkdocs.yml tools/mkdocs", run)
+        self.assertIn("--site-ref HEAD", run)
+        self.assertIn('wait "$pid" || status=$?', run)
+        self.assertIn('exit "$status"', run)
+        # HEAD^1 is there: a pull request's checkout has two commits.
+        self.assertIn("'pull_request' && '2'", steps[0]["with"]["fetch-depth"])
+
     def test_docs_release_must_be_on_main_or_a_release_branch(self):
         """#1032: a docs-v* release is built only from a commit on main or release/* (the guard runs before the build)."""
         steps = self.jobs["build"]["steps"]

@@ -15,6 +15,7 @@ when it starts.
 | `create-per-minute` | 10 | per account, and per address for everybody there without one, for create and import (and, separately, per address for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
 | `address.create-burst` | 60 | how many networks people without an account behind one address can make or import in a row, so that a class gets in at once; then `create-per-minute` applies to them together (from Web 1.2.0) |
 | `edits-per-second` / `edit-burst` | 20 / 50 | per person, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs`. The editor sends the edit again by itself. With sign-in on, a call to the REST API that edits, renames, queries or runs an action with `POST` takes from the same rate, and gets `429` with `Retry-After` (from Web 1.2.0). A batch counts as one |
+| `reads-per-second` / `read-burst` | 20 / 100 | per account, and else per address, for the `GET` calls that reach a network: opening it, exporting it and the read actions, all from the same allowance. Past it: `429` with `Retry-After`, code `rate_limited`. An answer of `304` is free, and so is a remembered result of a read action. 100 in a row lets a class of 30 behind one address open and export at once (from Web 1.3.0; before, opening and exporting had no limit) |
 | `address.edits-per-second` / `address.edit-burst` | 100 / 300 | the same answer, for all the people without an account behind one address together (from Web 1.2.0) |
 | `connections-per-client` | 10 | open editors per person: the connection is closed (4429) with the reason |
 | `connections-per-address` | 60 | open editors of all the people behind one address together, with or without an account: closed with 4430 (from Web 1.2.0) |
@@ -160,3 +161,72 @@ publishes the port on `127.0.0.1` only. The image and `compose.yaml` also set
 `UNBBAYES_WEB_EXPOSURE_ACK=container`, so the start-up warning "Listening on 0.0.0.0 with no sign-in" is an
 info line there; any other start with `allow-remote` keeps the warning. Change the published address only
 on a private network you trust, and set the acknowledgement to empty then.
+
+## What fits on the public copy
+
+Measured on 29 December 2026 (#3892, #1339) with `tools/web/load_trial.py` on a developer's computer, never on the public
+copy: the server of `main` (1.3.0 in development) and PostgreSQL 17 in Docker, the server with **1 GiB, 1 processor and
+the limits of the public copy**, sign-in off. A processor of the public copy is slower than the one used here, so read the
+times as the best case. Memory is the server's container, sampled about every two seconds.
+
+```bash
+python3 tools/web/load_trial.py --jar web/server/target/unbbayes-web-server-*.jar \
+    --models asia,child,insurance,hailfinder,large
+```
+
+`large` is a made-up network near the most a guest may import: 40 nodes of 8 states, each with the two before it. The tables below leave out what
+wasn't measured or adds nothing: Child was only measured for the size of a copy, and Hailfinder only as a model that a class
+opens.
+
+**A class that opens one model.** 40 people behind one address, all at the same moment, each getting a copy made from the
+model's file and opening it. Nobody was refused.
+
+| Model | Seconds until the probabilities show (the slowest) | Most memory |
+|---|---|---|
+| Asia, 8 nodes | 0.7 | 285 MiB |
+| Insurance, 27 nodes | 1.8 | 347 MiB |
+| Hailfinder, 56 nodes | 2.2 | 352 MiB |
+| `large` | 6.9 | 467 MiB |
+
+**Open editors**, each on a copy of its own: the server stopped at its limit of 180 and kept running, with 311 MiB
+(Asia), 552 MiB (Insurance) and 514 MiB (`large`). On this server the limit of 180 is reached before the memory is.
+
+**One copy**, after 20 moves of a node (40 copies of each model):
+
+| Model | Counted by `storage-bytes` | Growth of the database's tables | 1,500 copies, counted |
+|---|---|---|---|
+| Asia | 13 KB | 17 KB | 19 MB |
+| Child, 20 nodes | 23 KB | 20 KB | 34 MB |
+| Insurance | 38 KB | 23 KB | 57 MB |
+| `large` | 183 KB | 22 KB | 275 MB |
+
+The database compresses long texts, so `large`, whose table is one number repeated, says little about it there: the
+counted bytes are the ones the limit goes by. A move is a small edit. An edit of a table is logged with the whole table, so
+a student who works on a large table adds far more than this.
+
+### The share of homework
+
+Decided from these numbers (the Uber TL, [#3892](https://github.com/UnBBayes/unbbayes/issues/3892)), for part 1 of
+[homework](../design/web-homework.md). None of it is in the server yet.
+
+| What | The server's limit, public copy | Homework may take | Left for everybody else |
+|---|---|---|---|
+| Networks | 3,000 | a half, 1,500 | 1,500 |
+| Counted storage | 400 MB | a half, 200 MB | 200 MB |
+| Open editors | 180 | two thirds, 120 | 60, a class in one address |
+
+A half and two thirds, not numbers of their own, so that the shares also fit a server with other limits (200 networks
+by default). 120 editors are two classes of 45 working at the same time, with 30 to spare. With copies like
+the real models above, the 1,500 networks run out long before the 200 MB; with copies like `large`, the 200 MB run out
+first, at about 1,100 copies. So both are needed.
+
+**What a full share refuses.**
+
+- **Networks or storage:** only the start of a new copy, with *There is no room for another copy right now.* It never
+  refuses opening a copy that exists, an edit in it, or *Restore*: for those only the server's own limits count, as for
+  every network. So nobody loses work because other classes are large.
+- **Open editors:** only another homework editor, a student's or a teacher's, as the server's own limit on open editors
+  does. Edits that the server doesn't have yet stay in the open tab.
+
+So copies that exist can still grow past the 200 MB: these measurements have small edits only, and an edit of a large
+table counts with the whole table.

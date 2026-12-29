@@ -270,7 +270,7 @@ final class SearchedLinks {
 		}
 	}
 
-	private static void variables(NodeFormulaTree part, Set<OrdinaryVariable> out) {
+	static void variables(NodeFormulaTree part, Set<OrdinaryVariable> out) {
 		if (part.getNodeVariable() instanceof OrdinaryVariable) {
 			out.add((OrdinaryVariable) part.getNodeVariable());
 		} else if (part.getNodeVariable() instanceof ResidentNodePointer) {

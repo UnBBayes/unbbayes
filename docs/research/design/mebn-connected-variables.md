@@ -1,6 +1,6 @@
 # Conditions over two variables in a MEBN table
 
-**Status:** Agreed with the Research lead and the Uber TL, nothing is built — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
+**Status:** Agreed with the Research lead and the Uber TL, both parts are built and in review — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** A table can ask about two things at once: *is there a flight and a crew where the flight is loaded and the crew is senior?* MEBN tries
@@ -12,7 +12,7 @@ meet the model's conditions count. This note says how to build that, and what it
 - **MEBN already knows the combinations.** It works them out to find a node's parents, and then drops them. The table should get them too.
 - **With known links, no table changes its size,** and the extra time is too small to notice.
 - **With unknown links, one new kind of helper node is needed.** In the example, the tables get smaller than today. They can get larger if a parent has
-  many states, or if a script also asks about crews alone (section 3).
+  many states, or if a script also asks about crews alone: then 3 flights fit in 2 GB of memory, and 4 need 3 GB (section 3).
 - **Some scripts keep a warning** if links are unknown: those that compare the name of a crew, for example (section 1).
 - **30 or 100 flights stay too many,** as today. This change neither causes that nor repairs it.
 - **Two pull requests.**
@@ -74,6 +74,21 @@ message. The rule is asked of **each set, together with the sets inside it,** an
     4. **The set doesn't use the value of a number,** as `mean` over the crew's hours does. This is today's limit too
        ([design for unknown links](mebn-unknown-links.md)).
 
+**Added in the build: a parent with all variables of the set.** If none of the above applies, but one parent has all variables of the set and of the sets inside
+it, such as `Trained(c, f)`, the set uses today's helpers. A crew and a flight count exactly if that parent counts for them, so nothing is missing, not even for
+scripts that compare names or count a shared crew. The Uber TL agreed on 28 December 2026.
+
+- **The helper of that parent decides,** also if the script never uses the parent. A parent with a variable outside the set doesn't decide.
+- **The value of a number still gets today's warning.**
+- **If a script needs today's helper of that parent anyway,** because of `parent_count` or another set, the set uses only today's helpers. Both kinds would make the
+  table larger and say nothing more.
+- **The same parent under two names,** such as `Knows(x, y)` and `Knows(y, x)`: its helper says under which names it counts, so each pair is told apart.
+
+The shipped example `CGU/Licitacao.ubf` has such a set. A question about it needs this case.
+
+**A refused set can also stop the question.** Without the search, a condition that only tests what others found must be observed, as in
+[the design for unknown links](mebn-unknown-links.md). The message then names the missing finding, and says what helps in the script.
+
 A script with both kinds of set gets both kinds of helper. So does a script with a set of the new kind and `parent_count`: that is the number of
 parents, and only today's helpers say whether two flights have the same crew.
 
@@ -102,7 +117,8 @@ the helpers always give the same answer? They do wherever the table says *the ne
 a shared crew. A condition on a variable outside the set needs care: with `p = Plan(f)` and `p = Shift(c)`, both known, and an unknown condition on
 `p` alone, today's helpers aren't enough. That is why the variable has to be in the set.
 
-*Today's warning* means that the entities behind the unknown link are left out, and the user is told. The names of the crews could be put into the
+*Today's warning* means that the entities behind the unknown link are left out, and the user is told, or that the question stops as above. The refused rows hold
+for a table without a parent that has all variables of the set. The names of the crews could be put into the
 helper later ([#4339](https://github.com/UnBBayes/unbbayes/issues/4339)). That would also help the sets over a shared crew. Some models that get an answer today, by the old rule, will get this warning.
 
 ## 2. What it costs with known links
@@ -134,27 +150,36 @@ Cells in the table of `Busy(A1)`, with two airports and as many crews as flights
 | 3 | 432 | 128 | 512 | 1,458 | 250 | 1,000 |
 | 4 | 2,592 | 512 | 4,096 | 13,122 | 1,250 | 10,000 |
 | 5 | 15,552 | 2,048 | 32,768 | left out, with a warning | 6,250 | 100,000 |
-| 6 | 93,312 | 8,192 | 262,144 | left out | not run | not run |
-| 7 | left out | not run | not run | left out | not run | not run |
+| 6 | 93,312 | 8,192 | 262,144 | left out | 31,250 | 1,000,000 |
+| 7 | left out | 32,768 | 2,097,152 | left out | 156,250 | 10,000,000 |
 
-The new networks were built by hand and calculated with UnBBayes. **All nine give the exact answer** to six decimals. If only `Goal` is unknown, nothing
+The new sizes were run with the finished code and 2 GB of memory. **All twelve give the exact answer** to six decimals. If only `Goal` is unknown, nothing
 changes: up to 5 flights, with the same tables.
 
 **Where it does get larger.** If a script asks about flight and crew together *and* about crews alone, such as `count { c : Senior(c) }`, or uses `parent_count`, it needs the new helpers
-and today's. The size is then calculated, not run: 6,750 cells for 3 flights (today 1,458), 101,250 for 4 (today 13,122), and too many for 5. The flights that
-don't fit are left out with today's warning.
+and today's. With `Goal` and `Team` unknown:
+
+| Flights | Table today | New | Largest today | Largest, new | Memory |
+|---:|---:|---:|---:|---:|---|
+| 3 | 1,458 | 6,750 | 17,496 | 233,280 | 2 GB is enough |
+| 4 | 13,122 | 101,250 | 995,328 | 26,542,080 | left out with 2 GB, runs with 3 GB |
+| 5 | left out | left out | | | left out also with 30 GB |
+
+**So 4 flights fitted in 2 GB before and don't now.** They gave 0.443 where 0.374 is right, so the Uber TL accepted this: a refusal with a warning is better than a
+wrong number. With 2 GB, knowing the airport of one flight or the crews of two is enough to get an answer.
+A smaller calculation is [#4374](https://github.com/UnBBayes/unbbayes/issues/4374), for after MEBN 2.0.
 
 **More parents, or more states, make the helper larger,** because it has a state for each combination of its parents' values. So *smaller than today* isn't a
-general promise. Calculated, not run, with `Goal` and `Team` unknown:
+general promise. Run with 2 GB of memory, with `Goal` and `Team` unknown:
 
 | Parents | Flights | Table today | New | Largest |
 |---|---:|---:|---:|---:|
 | `Loaded(f)` and a rank of the crew with five states | 3 | 11,664 | 2,662 | 166,375 |
-| | 4 | 209,952 | 29,282 | about 9 million: too large |
+| | 4 | 209,952 | 29,282 | 9,150,625 |
 | Three parents: `Loaded(f)`, `Urgent(f)`, `Senior(c)` | 3 | 39,366 | 1,458 | 5,832 |
 | | 4 | 1,062,882: too large | 13,122 | 104,976 |
 
-With the rank, the new way stops at 3 flights, where today's table for 4 would still fit. Whether today's whole network fits wasn't run.
+With the rank, 4 flights still fit, as they do today. 5 are left out, also with 4 GB.
 
 ## 4. What the trial showed
 

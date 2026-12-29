@@ -14,8 +14,9 @@ import javax.swing.JOptionPane;
 /**
  * The file window of Save and Save as. It asks before a file is replaced (#2905): <i>Replace</i> accepts the choice,
  * <i>Cancel</i> goes back to the file window. Saving a window's own file again needs no question.
+ * It is public only for the controllers of Core, which save pictures with it (#4581).
  */
-class SaveFileChooser extends JFileChooser {
+public class SaveFileChooser extends JFileChooser {
 
 	private static final long serialVersionUID = 1L;
 
@@ -28,7 +29,7 @@ class SaveFileChooser extends JFileChooser {
 	 * @param replaced the existing files that saving to a chosen file would replace, without the window's own: some
 	 *            formats add an extension, or write a second file beside it (#3047)
 	 */
-	SaveFileChooser(File folder, ResourceBundle texts, Function<File, List<File>> replaced) {
+	public SaveFileChooser(File folder, ResourceBundle texts, Function<File, List<File>> replaced) {
 		super(folder);
 		this.texts = texts;
 		this.replaced = replaced;

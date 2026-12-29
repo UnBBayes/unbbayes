@@ -7,7 +7,7 @@ import { useAccount } from '../account/AccountProvider';
 import { Ask } from '../account/Ask';
 import { ClaimDialog } from '../account/LegacyBanner';
 import { ShareDialog } from '../account/ShareDialog';
-import { listLinks, listMembers } from '../account/sharing';
+import { listLinks, listMembers, switchEditing } from '../account/sharing';
 import type { Messages } from '../i18n';
 import { clearOpened, forgetNetwork, recentNetworks, type RecentNetwork } from './recent';
 
@@ -16,12 +16,18 @@ const ALL = 200;
 /** How many rows a list shows at first, and how many more each time. */
 const STEP = 50;
 
-const TABS = ['networks', 'shared', 'gallery'] as const;
+// the gallery is second, so that it is on the first line on a phone (#4042)
+const TABS = ['networks', 'gallery', 'shared'] as const;
 type Tab = (typeof TABS)[number];
 
 /** The tab that the address names, `#home-networks` and so on; links to the page use it. */
 function namedTab(): Tab | null {
   return TABS.find((tab) => location.hash === `#home-${tab}`) ?? null;
+}
+
+/** So that loading the page again keeps the tab, and that it opens when the tabs come. */
+export function rememberTab(tab: Tab) {
+  history.replaceState(history.state, '', `#home-${tab}`);
 }
 
 /** For comparing what is typed with a name: neither capitals nor accents count. */
@@ -30,9 +36,11 @@ const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').to
 export interface AccountNetworksProps {
   messages: Messages;
   fetcher: typeof fetch;
-  /** The examples, for the last tab. */
+  /** The examples, for their tab, and how many there are. */
   gallery: ReactNode;
-  /** Opens the gallery's dialog. */
+  models: number;
+  /** Goes up each time the person asks for the gallery (#4042). It may have happened before the tabs were there. */
+  browsed: number;
   onBrowse: () => void;
 }
 
@@ -41,7 +49,7 @@ type Lists = { mine: ListedNetwork[]; shared: ListedNetwork[]; recent: RecentNet
 /** What the person is asked, or the dialog that is open, for one network. */
 type Open = { kind: 'delete'; id: string; name: string; shared: boolean } | { kind: 'claim' | 'share'; id: string; name: string } | { kind: 'clear' };
 
-export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: AccountNetworksProps) {
+export function AccountNetworks({ messages, fetcher, gallery, models, browsed, onBrowse }: AccountNetworksProps) {
   const { account, claimable, claimed, keptTimes, notify, openSignIn, refresh, refused } = useAccount();
   const words = messages.account;
   const accountId = account?.signedIn ? account.id : undefined;
@@ -132,7 +140,24 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
     }
   }, [lists, failed]);
 
-  const live = lists?.mine.filter((n) => !n.deletedAt) ?? [];
+  const wasThere = useRef(false);
+  useEffect(() => {
+    const late = !wasThere.current; // the tabs come only now
+    wasThere.current = true;
+    if (browsed === 0) {
+      return;
+    }
+    if (late && document.activeElement !== document.body) {
+      arriving.current = false; // the person has gone on to something else
+      return;
+    }
+    setChosen('gallery');
+    frame.current?.scrollIntoView?.();
+    document.getElementById('home-tab-gallery')?.focus({ preventScroll: true });
+  }, [browsed]);
+
+  // what somebody gave this account stands at the top until its note is closed (#3825)
+  const live = [...(lists?.mine.filter((n) => !n.deletedAt) ?? [])].sort((a, b) => Number(b.given === true) - Number(a.given === true));
   const deleted = lists?.mine.filter((n) => n.deletedAt) ?? [];
   const known = new Set([...(lists?.mine ?? []), ...(lists?.shared ?? [])].map((n) => n.id));
   const here = (lists?.recent ?? []).filter((n) => !known.has(n.id));
@@ -148,11 +173,11 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
   const tabs = TABS.filter((t) => t !== 'shared' || signedIn);
   const label = (t: Tab) =>
     t === 'gallery'
-      ? words.galleryTab
+      ? `${words.galleryTab} (${models})`
       : `${t === 'shared' ? words.sharedWithMe : signedIn ? words.myNetworks : words.guestNetworksHeading}${lists ? ` (${t === 'shared' ? lists.shared.length : count})` : ''}`;
   const choose = (t: Tab) => {
     setChosen(t);
-    history.replaceState(history.state, '', `#home-${t}`); // so that loading the page again keeps the tab
+    rememberTab(t);
   };
   const onTabKey = (event: KeyboardEvent) => {
     const at = tabs.indexOf(tab);
@@ -317,9 +342,9 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
                       </Row>
                     );
                   }
-                  const { id, lastChange, version } = row.n;
+                  const { id, lastChange, version, onlyOwnerEdits, given } = row.n;
                   return (
-                    <Row key={id} id={id} name={name} opens detail={words.edited(messages.changedAgo(lastChange))} title={`${messages.editCount(version)} · ${new Date(lastChange).toLocaleString()}`}>
+                    <Row key={id} id={id} name={name} opens detail={[given && words.givenToYou, words.edited(messages.changedAgo(lastChange)), onlyOwnerEdits && words.onlyWatchRow].filter(Boolean).join(' · ')} title={`${messages.editCount(version)} · ${new Date(lastChange).toLocaleString()}`}>
                       <>
                         {signedIn && (
                           <button type="button" className="ub-button" aria-label={`${words.share}: ${name}`} onClick={() => setOpen({ kind: 'share', id, name })}>
@@ -379,7 +404,21 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
           onNo={() => setOpen(null)}
         />
       )}
-      {open?.kind === 'share' && account && <ShareDialog messages={messages} networkId={open.id} name={open.name} account={account} fetcher={fetcher} onClose={() => setOpen(null)} />}
+      {open?.kind === 'share' && account && (
+        <ShareDialog
+          messages={messages}
+          networkId={open.id}
+          name={open.name}
+          account={account}
+          fetcher={fetcher}
+          onlyOwnerEdits={lists?.mine.find((n) => n.id === open.id)?.onlyOwnerEdits === true}
+          onSwitch={async (onlyOwner) => {
+            await switchEditing(open.id, onlyOwner, fetcher);
+            setLists((all) => all && { ...all, mine: all.mine.map((n) => (n.id === open.id ? { ...n, onlyOwnerEdits: onlyOwner } : n)) });
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {open?.kind === 'claim' && (
         <ClaimDialog
           messages={messages}

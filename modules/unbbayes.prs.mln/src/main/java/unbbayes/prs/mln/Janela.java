@@ -18,20 +18,16 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.lang.annotation.Annotation;
 import java.lang.management.ManagementFactory;
-import java.lang.reflect.Field;
 import java.net.UnknownHostException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Map.Entry;
-import java.util.Set;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -143,8 +139,6 @@ public class Janela extends JPanel implements KeyListener{
 	private JButton evdLoadButton = null;
 	private JButton qryLoadButton = null;
 	private JButton mlnSaveButton = null;
-	private JButton EvdSaveButton = null;
-	private JButton QrySaveButton = null;
 	private JButton sendQryButton = null;
 	private JButton paramApplyButton = null;
 	private JButton paramSaveButton = null;
@@ -283,6 +277,11 @@ public class Janela extends JPanel implements KeyListener{
 		try {
 			parametersFile = DatabaseConfiguration.findPluginFile(ParametersFile.NAME);
 			parameters.addAll(ParametersFile.read(parametersFile));
+			if (parameters.isEmpty()) {
+				// as a missing file: with nowhere to write, Apply and Save leave it as it is (#3096)
+				parametersProblem = Texts.get("parametersMissing", parametersFile.getPath());
+				parametersFile = null;
+			}
 		} catch (IOException ex) {
 			ex.printStackTrace();
 			parametersFile = null;
@@ -304,12 +303,8 @@ public class Janela extends JPanel implements KeyListener{
 		}
 	}
 
-	/** Writes the values of the Parameters tab to the file they were read from, for the next time (#3096). */
-	private void saveParameters() {
-		if (parametersFile == null) {
-			showError(Texts.get("parametersMissing", ParametersFile.NAME), Texts.get("operationError"));
-			return;
-		}
+	/** Puts the values that the Parameters tab shows into {@link #parameters}. */
+	private void readParametersTab() {
 		for (Parameter parameter : parameters) {
 			JComponent field = parameterGuiMap.get(parameter.getLabel());
 			if (field instanceof JTextField) {
@@ -317,6 +312,28 @@ public class Janela extends JPanel implements KeyListener{
 			} else if (field instanceof JCheckBox) {
 				parameter.setDefaultValue(String.valueOf(((JCheckBox) field).isSelected()));
 			}
+		}
+	}
+
+	/**
+	 * Gives Tuffy the values that the Parameters tab shows (#4411). Infer, Apply and Save call it, so it doesn't matter
+	 * which button was clicked last, or whether the values come from the file and nothing was clicked.
+	 * @return false after a message, if a value can't be used
+	 */
+	private boolean takeParameters() {
+		readParametersTab();
+		List<String> wrong = ParametersFile.apply(parameters, options);
+		if (!wrong.isEmpty()) {
+			showError(Texts.get("parameterNotNumber", String.join(", ", wrong)), Texts.get("operationError"));
+		}
+		return wrong.isEmpty();
+	}
+
+	/** Writes the values of the Parameters tab to the file they were read from, for the next time (#3096). */
+	private void saveParameters() {
+		if (parametersFile == null) {
+			showError(Texts.get("parametersMissing", ParametersFile.NAME), Texts.get("operationError"));
+			return;
 		}
 		try {
 			ParametersFile.write(parametersFile, parameters);
@@ -483,14 +500,6 @@ public class Janela extends JPanel implements KeyListener{
 		mlnSaveButton = getJButton(Texts.get("save"));
 		loadPanel.add(mlnSaveButton, c);
 		
-		c.gridx = 6; c.gridy = 1;
-		EvdSaveButton = getJButton(Texts.get("save"));
-		loadPanel.add(EvdSaveButton, c);
-		
-		c.gridx = 6; c.gridy = 2;
-		QrySaveButton = getJButton(Texts.get("save"));
-		loadPanel.add(QrySaveButton, c);
-		
 		addPredButton = getJButton(Texts.get("addPredicate"));
 		addPredButton.setEnabled(false);
 		buttonsPanel.add(addPredButton);
@@ -517,6 +526,22 @@ public class Janela extends JPanel implements KeyListener{
 		
 	}
 	
+	/**
+	 * Shows an inference's answer, with a line above it that says how far its numbers can be trusted: Tuffy samples,
+	 * and can be far off (#663).
+	 *
+	 * @param answer the text of the answer, empty to clear it
+	 */
+	void showAnswer(String answer) {
+		jTAInfer.setText(answer);
+		JLabel note = null;
+		if (!answer.isEmpty()) {
+			note = new JLabel(Texts.get("estimateNote"));
+			note.setToolTipText(note.getText());
+		}
+		jSPinfer.setColumnHeaderView(note);
+	}
+
 	private void createTabbedPane(){
 		
 		tabbedPane1.addTab(Texts.get("textTab"), null, jSPMLNTree,	Texts.get("textTabTip"));
@@ -656,6 +681,9 @@ public class Janela extends JPanel implements KeyListener{
 				String[] argsArray;
 				argsArray = args.split(" ");
 				
+				if (!takeParameters()) {
+					return;
+				}
 				options.marginal = false;
 				options.dual = false;
 				
@@ -726,7 +754,7 @@ public class Janela extends JPanel implements KeyListener{
 				
 				// Tuffy's errors end this run, not UnBBayes (#654). No earlier answer stays, as it isn't this run's.
 				result = "";
-				jTAInfer.setText(result);
+				showAnswer(result);
 				try {
 				if(!options.isDLearningMode){
 					System.out.println("disablePartition" + options.disablePartition);
@@ -759,7 +787,7 @@ public class Janela extends JPanel implements KeyListener{
 					return;
 				}
 //				janela.criarPopup(container);
-				jTAInfer.setText(result);
+				showAnswer(result);
 			}
 
 			private DatabaseConfiguration getDataBaseConfiguration() throws IOException {
@@ -1216,160 +1244,17 @@ public class Janela extends JPanel implements KeyListener{
 		});
 		
 		
-		paramApplyButton.addActionListener(new ActionListener() {
+		// both give Tuffy the values and write them to the file
+		ActionListener keepParameters = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				saveParameters();
-				System.out.println("*****************************************************");
-//				CommandOptions options = new CommandOptions();
-				int k=0;
-				Field[] fields = options.getClass().getDeclaredFields();
-				for(Field f : fields){
-					Annotation[] annotations = f.getDeclaredAnnotations();
-				
-					for(Annotation annotation : annotations){
-					    if(annotation instanceof Option){
-					    	Option option = (Option) annotation;
-					        System.out.println("annotation: " + option.name());
-					    }
-					}
-					System.out.println("name: " + f.getName());
-//					System.out.println(f.get
+				if (takeParameters()) {
+					saveParameters();
 				}
-				System.out.println("*****************************************************");
 			}
-		});
-	
+		};
+		paramApplyButton.addActionListener(keepParameters);
+		paramSaveButton.addActionListener(keepParameters);
 		
-		paramSaveButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				{
-					Field[] fields = options.getClass().getDeclaredFields();
-					
-//					out.write("Escreveu");
-					Set<Map.Entry<String,Parameter>> sParam = parameterMap.entrySet();
-					Iterator itParam = sParam.iterator();
-					System.out.println(sParam.getClass());
-					
-					Set<Map.Entry<String,JComponent>> sGui = parameterGuiMap.entrySet();
-					Iterator itGui = sGui.iterator();
-					System.out.println(sGui.getClass());
-					
-					while(itParam.hasNext()){
-						Map.Entry mParam = (Map.Entry)itParam.next();
-						System.out.println("mParam -> "+mParam.getKey());
-						while(itGui.hasNext()){
-							Map.Entry mGui = (Map.Entry)itGui.next();
-							System.out.println("paramKey "+mParam.getKey()+", GuiKey "+mGui.getKey());
-							if(mParam.getKey().equals(mGui.getKey())){
-								System.out.println("entrou");
-								Parameter param =  ((Entry<String,Parameter>) mParam).getValue();
-								if(mGui.getValue().getClass().equals(textField.getClass())){
-									JTextField value = ((Entry<String,JTextField>) mGui).getValue();
-									
-									for(Field field : fields){
-										Annotation[] annotations = field.getDeclaredAnnotations();
-									
-										for(Annotation annotation : annotations){
-										    if(annotation instanceof Option){
-										    	option = (Option) annotation;
-//										        System.out.println("annotation: " + option.name());
-										    }
-										}
-//										System.out.println("name: " + field.getName());
-
-										Object fieldValue = null;
-										try {
-											fieldValue = field.get(options);
-										} catch (IllegalArgumentException e2) {
-											e2.printStackTrace();
-										} catch (IllegalAccessException e2) {
-											e2.printStackTrace();
-										} 
-										if(option.name().equals(param.getLabel())){
-											if(param.getVariableType().equals(Parameter.VariableType.String)){
-												try {
-													field.set(options, value.getText());
-												} catch (IllegalArgumentException e1) {
-													e1.printStackTrace();
-												} catch (IllegalAccessException e1) {
-													e1.printStackTrace();
-												}
-	//											System.out.println("++++++++++++++++++ -marginal: "+options.marginal);
-											}
-											else if(param.getVariableType().equals(Parameter.VariableType.Integer)){
-												try {
-													field.set(options, Integer.parseInt(value.getText()));
-												} catch (IllegalArgumentException e1) {
-													e1.printStackTrace();
-												} catch (IllegalAccessException e1) {
-													e1.printStackTrace();
-												}
-	//											System.out.println("++++++++++++++++++ -marginal: "+options.marginal);
-											}
-										}
-//									    if (fieldValue != null) {
-//									        System.out.println(field.getName() + "=" + fieldValue);
-//									    }
-									}
-									
-								}
-								else if(mGui.getValue().getClass().equals(checkBox.getClass())){
-									JCheckBox value = ((Entry<String,JCheckBox>) mGui).getValue();
-
-									for(Field field : fields){
-										Annotation[] annotations = field.getDeclaredAnnotations();
-									
-										for(Annotation annotation : annotations){
-										    if(annotation instanceof Option){
-										    	option = (Option) annotation;
-//										        System.out.println("annotation: " + option.name());
-										    }
-										}
-//										System.out.println("name: " + field.getName());
-
-										Object fieldValue = null;
-										try {
-											fieldValue = field.get(options);
-										} catch (IllegalArgumentException e2) {
-											e2.printStackTrace();
-										} catch (IllegalAccessException e2) {
-											e2.printStackTrace();
-										} 
-										if(option.name().equals(param.getLabel())){
-											try {
-												if(value.isSelected()){
-													field.set(options, true);
-												}
-												else{
-													field.set(options, false);
-												}
-											} catch (IllegalArgumentException e1) {
-												e1.printStackTrace();
-											} catch (IllegalAccessException e1) {
-												e1.printStackTrace();
-											}
-//											System.out.println("++++++++++++++++++ -marginal: "+options.marginal);
-										}
-//									    if (fieldValue != null) {
-//									        System.out.println(field.getName() + "=" + fieldValue);
-//									    }
-									}
-									
-								}
-								else System.out.println(mGui.getValue().getClass());
-								System.out.println("passou");
-							}
-						}
-						itGui = sGui.iterator();
-					}
-						
-				}
-				saveParameters();
-				System.out.println("*****************************************************");
-				
-			}
-		});
-
 		search.addKeyListener(this);
 			if((!MLNFile.equals("")) || (!EvdFile.equals(""))){
 				search.setEnabled(true);

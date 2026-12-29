@@ -698,7 +698,8 @@ public class InstanceSet implements Serializable {
 	 * @param attIndex Attribute's index
 	 */
 	public final void deleteWithMissing(int attIndex) {
-		for (int inst = 0; inst < numInstances; inst++) {
+		// from the end: removing a row moves the following ones up
+		for (int inst = numInstances - 1; inst >= 0; inst--) {
 			if (getInstance(inst).isMissing(attIndex)) {
 				removeInstance(inst);
 			}
@@ -1609,6 +1610,9 @@ public class InstanceSet implements Serializable {
 		} else if (attributes[attIndex].isNominal()) {
 			counts = new int[attributes[attIndex].numValues()];
 			for (int j = 0; j < numInstances(); j++) {
+				if (instances[j].isMissing(attIndex)) {
+					continue;
+				}
 				value = instances[j].data[attIndex];
 				weight = instances[j].data[counterIndex];
 				counts[(int) value] += weight;
@@ -1818,7 +1822,7 @@ public class InstanceSet implements Serializable {
 		}
 		
 		attIndex = 0;
-		for (int att = 0; att < numNumericAttributes; att++) {
+		for (int att = 0; att < numAttributes; att++) { // every column: a number can come after a category (#3109)
 			if (attributeType[att] != NUMERIC) {
 				continue;
 			}
@@ -1829,8 +1833,8 @@ public class InstanceSet implements Serializable {
 			
 			distinct = 0;
 			deltaSum = 0;
-			lastValue = instances[pos[0]].data[att];
-			for (int i = 1; i < numInstances; i++) {
+			lastValue = Float.NaN; // no value seen yet
+			for (int i = 0; i < numInstances; i++) {
 				inst = pos[i];
 				
 				if (!validInstances.containsKey(inst)) {
@@ -1839,7 +1843,12 @@ public class InstanceSet implements Serializable {
 				
 				value = instances[inst].data[att];
 				
-				if (value != lastValue) {
+				if (Instance.isMissingValue(value)) {
+					continue;
+				}
+				if (Instance.isMissingValue(lastValue)) {
+					lastValue = value;
+				} else if (value != lastValue) {
 					deltaSum += value - lastValue;
 					lastValue = value;
 					++distinct;

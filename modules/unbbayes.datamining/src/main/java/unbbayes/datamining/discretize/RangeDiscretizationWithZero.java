@@ -69,7 +69,7 @@ public class RangeDiscretizationWithZero extends RangeDiscretization {
 		}
 		
 		// do nothing if there is no data
-		if (dataSet.numInstances() == 0) {	
+		if (rowsWithValue(dataSet, att).length == 0) {	
 			return;
 		}
 		

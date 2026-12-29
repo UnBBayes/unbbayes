@@ -290,6 +290,8 @@ behind edits, and a fix to the engine must never leave stale numbers in a cache.
   - Reads get a new **`reads-per-second` / `read-burst`** bucket. A 304 revalidation and a memo hit
     don't count, so cached traffic is free; anything that reaches the executor does.
   - Both answer **429 `rate_limited`** with `Retry-After` and `details.retryAfterSeconds`.
+  - Opening a network (`GET /networks/{id}`) and exporting it take from the same bucket (#3778), so the
+    burst is 100: a class of 30 behind one address can do both at once.
   - Changing `args` to bust the cache only spends the caller's own read bucket.
 - **Hook, not policy:** whether a CDN sits in front is the hosting decision. v1 guarantees the headers
   that make one safe.

@@ -100,7 +100,7 @@ jobs:
           java-version: '21'
           scope: modules
 
-      # MEBN is compiled with the core of this commit, whatever its own pin says: a release candidate isn't on Maven Central.
+      # MEBN is compiled with the core of this commit, whatever its own pom.xml says: a release candidate isn't on Maven Central.
       - name: Build the core and MEBN of this commit
         id: local
         if: steps.mebn.outputs.take == 'commit'
@@ -110,7 +110,7 @@ jobs:
         run: |
           assembly=org.apache.maven.plugins:maven-assembly-plugin:single
           mvn -B -q -DskipTests install "$assembly"
-          own=$(python3 tools/ci/own_core.py args)
+          own=-Dunbbayes.core.version=$(tools/release/central/pom-version.sh pom.xml)
           mvn -B -q -DskipTests "$own" -f modules/pom.xml -pl unbbayes.prs.mebn -am install
           mvn -B -q "$own" -f modules/unbbayes.prs.mebn/pom.xml "$assembly"
           zips="--mebn-from-commit $(ls "$PWD"/modules/unbbayes.prs.mebn/target/unbbayes.prs.mebn-*-dist.zip)"

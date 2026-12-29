@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
+import { WindowNotices } from '../account/WindowNotices';
 import type { Messages } from '../i18n';
 import { keys } from './commands';
 import './palette.css';
@@ -69,6 +70,7 @@ export function ShortcutsDialog({ messages, onClose }: { messages: Messages; onC
             ))}
           </tbody>
         </table>
+        <WindowNotices />
         <div className="ub-dialog-buttons">
           <a className="ub-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer">
             {messages.userGuide}

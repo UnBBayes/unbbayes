@@ -399,6 +399,10 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 		JLabel apart = small(say.apart(a));
 		apart.setToolTipText(PageWords.format(say.words, say.locale, "compare.tip"));
 		card.add(apart);
+		if (say.leftOut(a) != null) {
+			card.add(Ui.gap(8));
+			card.add(Ui.flowing(PageWords.html(say.leftOut(a)).replace("\n", " <br>"), Font.PLAIN, Ui.BODY, Ui.palette().warning()));
+		}
 	}
 
 	/** For each value the original's probability and the learned model's, one above the other. */

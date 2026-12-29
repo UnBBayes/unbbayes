@@ -63,6 +63,8 @@ import javax.swing.undo.AbstractUndoableEdit;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.controller.NetworkController;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
@@ -91,7 +93,6 @@ import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.mebn.MEBNStorageImplementorDecorator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -118,7 +119,6 @@ import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.util.IBridgeImplementor;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
-import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 import unbbayes.util.clipboard.InternalClipboard;
 import unbbayes.util.extension.dto.INodeClassDataTransferObject;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
@@ -2082,14 +2082,8 @@ public class MEBNEditor extends JPanel {
 		window.setTitle(question);
 		IInferenceAlgorithm algorithm = answer.getAlgorithm();
 		window.getController().setInferenceAlgorithm(algorithm);
-		if (algorithm instanceof JunctionTreeAlgorithm) { // it takes the window from its options, and works without one
-			InferenceAlgorithmOptionPanel options = ((JunctionTreeAlgorithm) algorithm).getOptionPanel();
-			if (options != null && options.getInferenceAlgorithm() == algorithm) {
-				options.setMediator(window.getController());
-			}
-		} else {
-			algorithm.setMediator(window.getController());
-		}
+		NetworkController controller = window.getController();
+		JunctionTreeAlgorithmGUIListener.install(algorithm, () -> controller); // a junction tree updates the window
 		window.getEvidenceTree().resetTree();
 		window.changeToPNCompilationPane();
 		openAnswer.accept(window);

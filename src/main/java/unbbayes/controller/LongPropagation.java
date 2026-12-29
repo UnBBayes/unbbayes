@@ -212,7 +212,7 @@ public final class LongPropagation {
 		return ret;
 	}
 
-	private static String seconds(ResourceBundle texts, long seconds) {
-		return MessageFormat.format(texts.getString("fitting"), String.valueOf(seconds));
+	private String seconds(ResourceBundle texts, long seconds) {
+		return MessageFormat.format(texts.getString(algorithm.getLongPropagationText()), String.valueOf(seconds));
 	}
 }

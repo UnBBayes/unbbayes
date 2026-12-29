@@ -51,9 +51,10 @@ public final class GalleryCatalogue {
 			for (int i = 0; i < models.length(); i++) {
 				JSONObject m = models.getJSONObject(i);
 				out.add(new GalleryEntry(m.getString("id"), m.getString("title"), m.getString("url"), pin(m),
-						m.getInt("nodes"), m.getInt("arcs"), m.optString("citation", null), str(m, "doi"), str(m, "modelBy"),
+						m.getInt("nodes"), m.getInt("arcs"), str(m, "citation"), str(m, "doi"), str(m, "modelBy"),
 						m.optString("source", null), str(m, "sourcePage"), m.optString("licence", null), str(m, "licenceEvidence"),
-						str(m, "licencePages"), str(m, "note")));
+						str(m, "licencePages"), str(m, "note"), str(m, "originalTitle"), str(m, "authors"),
+						m.optInt("decisions"), str(m, "about"), str(m, "aboutPt"), str(m, "notePt"), str(m, "changes"), str(m, "terms")));
 			}
 			return new GalleryCatalogue(out);
 		} catch (org.json.JSONException e) {

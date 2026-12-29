@@ -45,6 +45,8 @@ public final class NodeStyle {
 	public static final double CARD_RADIUS = 8;
 	/** Corner radius of decision nodes: small, so they still read as rectangles. */
 	public static final double DECISION_RADIUS = 3;
+	/** Width of the coloured outline of a node in <i>Model</i>'s look (#4514). */
+	static final float OUTLINE_WIDTH = 1.5f;
 	/** Width of a node's hairline border. */
 	public static final float BORDER_WIDTH = 1f;
 	/** Width of the border of a hovered, selected or observed node. */

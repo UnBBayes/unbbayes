@@ -34,6 +34,7 @@ public class DataManipulationResource_pt extends ListResourceBundle {
 		{"getLastTokenException1", "fim de linha esperado"},
 		{"getNextTokenException1", "Fim de linha prematuro."},
 		{"getNextTokenException2", "Fim de arquivo prematuro."},
+		{"notANumber", "\"{0}\" não é um número (linha {1}, coluna {2}). Use ? onde falta um valor."},
 		{"getInstanceException1", "Nenhuma informação no cabeçalho disponível"},
 		{"getInstanceAuxException1", "uma String foi lida quando se esperava um número"},
 		{"getInstanceFullException1", "Valor inválido"},

@@ -73,11 +73,13 @@ def _side_by_side(run: compare.Run, node: str, row: Mapping) -> dict:
         return {"error": {"learned": {"code": "STATE_MISMATCH", "message": "the two models have different states"}}}
     learned = compare.in_original_names(run, node, row["learned"])
     states = row["original"]["states"]
+    left = {k: row[k]["left_out"] for k in ("original", "learned") if "left_out" in row[k]}
     return {
         "states": states,
         "original": row["original"]["marginals"],
         "learned": [learned[s] for s in states],
         "tv": row["tv"],
+        **({"left_out": left} if left else {}),
     }
 
 
@@ -143,7 +145,8 @@ def line(answers: Mapping) -> str:
     def apart(a: Mapping) -> str:
         if "error" in a:
             return "no answer from " + " and ".join(f"the {k} model ({e['message']})" for k, e in a["error"].items())
-        return f"{100 * a['tv']:.1f}% apart"
+        left = "; ".join(f"the {k} model: {said}" for k, said in a.get("left_out", {}).items())
+        return f"{100 * a['tv']:.1f}% apart" + (f" ({left})" if left else "")
 
     said = f"{q['node']} of {q['arguments'][0]}: {apart(answers['links_known'])} with only the links known"
     n = len(answers["values"])

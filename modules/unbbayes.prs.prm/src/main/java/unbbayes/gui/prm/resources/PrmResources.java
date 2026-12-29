@@ -40,6 +40,8 @@ public class PrmResources extends ListResourceBundle {
 		{ "mandatoryTitle", "Mandatory column" },
 		{ "randomFkMessage", "Random foreign key is not supported by ALPHA version." },
 		{ "alphaRestriction", "ALPHA restriction" },
+		{ "unknownParents", "Objects with an unknown parent: {0}. Each value of an unknown parent was taken as equally likely." },
+		{ "unknownParentsTitle", "Unknown parents" },
 		{ "compileError", "Compile error" },
 		{ "queriedProbability", "Probability of the queried cell" },
 		{ "noQueryNode", "Could not obtain the query node from generated BN. Try checking the \"show BN\" checkbox." },

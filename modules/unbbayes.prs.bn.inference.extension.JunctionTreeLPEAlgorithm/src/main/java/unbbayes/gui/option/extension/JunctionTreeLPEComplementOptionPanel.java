@@ -22,7 +22,6 @@ public class JunctionTreeLPEComplementOptionPanel extends JunctionTreeMAPOptionP
 	 */
 	public JunctionTreeLPEComplementOptionPanel() {
 		JunctionTreeLPEComplementAlgorithm algToSet = new JunctionTreeLPEComplementAlgorithm();
-		algToSet.setOptionPanel(this);
 		this.setInferenceAlgorithm(algToSet);
 		this.setName("JunctionTreeComplementLPE");
 	}

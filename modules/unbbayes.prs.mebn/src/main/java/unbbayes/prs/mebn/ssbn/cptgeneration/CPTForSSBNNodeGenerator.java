@@ -305,6 +305,7 @@ public class CPTForSSBNNodeGenerator {
 	private PotentialTable part(SSBNNode node, LinkCase links, SSBNNode part) throws MEBNException, SSBNNodeGeneralException {
 		part.setArguments(new ArrayList<OVInstance>(node.getArgumentsAsList()));
 		part.setUsingDefaultCPT(links.isUsingDefaultDistribution());
+		part.setCombinations(links.getCombinations());
 		links.enter(node.getResident().getMFrag());
 		ICompiler compiler = part.getCompiler();
 		try {

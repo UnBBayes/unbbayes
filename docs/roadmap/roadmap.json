@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -57,15 +57,9 @@
       "column": "Now"
     },
     {
-      "id": "core-4.54.1",
-      "project": "core",
-      "name": "Core 4.54.1 · Likelihood weighting gives the right answers",
-      "column": "Now"
-    },
-    {
       "id": "learning-1.18.1",
       "project": "learning",
-      "name": "Learning 1.18.1, Incremental Learning 1.3.3 and Monte Carlo 1.2.2, built on Core 4.54.1 · With MLN 1.0.9",
+      "name": "Learning 1.18.1 · Virtual Evidence Learning works again",
       "column": "Now"
     },
     {
@@ -121,16 +115,16 @@
       "column": "Now"
     },
     {
-      "id": "mebn-learning-0.5.0",
-      "project": "mebn-learning",
-      "name": "MEBN Learning 0.5.0 · Numeric columns",
-      "column": "Now"
-    },
-    {
       "id": "mebn-1.27.0",
       "project": "mebn",
-      "name": "MEBN 1.27.0 · One PR-OWL reader, and models as text",
+      "name": "MEBN 1.27.0 · Repairs of wrong and missing answers",
       "column": "Next"
+    },
+    {
+      "id": "mebn-2.1.0",
+      "project": "mebn",
+      "name": "MEBN 2.1 · One PR-OWL reader, and models as text",
+      "column": "Later"
     },
     {
       "id": "core-5.1",
@@ -242,10 +236,38 @@
       "column": "Later"
     },
     {
+      "id": "libraries-central",
+      "project": "learning",
+      "name": "Libraries on Maven Central · Core, Learning and Monte Carlo",
+      "column": "Later"
+    },
+    {
       "id": "mebn-learning-research",
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.5.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.5.0 · Numeric columns",
+      "column": "Shipped",
+      "tracking": 4510,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-4.54.2",
+      "project": "core",
+      "name": "Core 4.54.2 · Two repairs for Java programs",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-4.54.1",
+      "project": "core",
+      "name": "Core 4.54.1 · Likelihood weighting gives the right answers",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "docs-4.54.0.1",

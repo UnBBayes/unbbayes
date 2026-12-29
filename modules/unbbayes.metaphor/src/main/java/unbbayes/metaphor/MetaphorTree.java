@@ -17,6 +17,7 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 
+import unbbayes.gui.HierarchicTree;
 import unbbayes.controller.IconController;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -142,7 +143,7 @@ public class MetaphorTree extends JTree
 	{   this.net = net;
 	root.removeAllChildren();
 	objectsMap.clear();
-	DefaultTreeModel model = new DefaultTreeModel((DefaultMutableTreeNode)net.getHierarchicTree().getModel().getRoot());
+	DefaultTreeModel model = new DefaultTreeModel((DefaultMutableTreeNode)HierarchicTree.createView(net.getNodeHierarchy()).getModel().getRoot());
 	this.setModel(model);
 	root = (DefaultMutableTreeNode) getModel().getRoot();
 	List<Node> nos = getNodesToShow(net);

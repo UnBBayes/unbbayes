@@ -44,10 +44,13 @@ import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.JViewport;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.draw.UCanvas;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
@@ -104,6 +107,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** What the last save could not write of the user's changes; see {@link NetworkContent#lost}. */
 	private Set<String> notKept = Collections.emptySet();
+
+	/** Whether this is a copy that was never saved (#2991): it counts as unsaved, also without a change. */
+	private boolean unsavedCopy;
 
 	/** The network when its compilation started, or null while it does not compile or if it could not be taken. */
 	private NetworkContent contentBeforeCompiling = null;
@@ -184,6 +190,14 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		card = new CardLayout();
 		contentPane.setLayout(card);
 		setDefaultCloseOperation(JInternalFrame.DISPOSE_ON_CLOSE);
+		addInternalFrameListener(new InternalFrameAdapter() {
+			@Override
+			public void internalFrameClosed(InternalFrameEvent e) {
+				if (graphPane != null) {
+					graphPane.closeFilter(); // a window of its own would stay (#4580)
+				}
+			}
+		});
 
 		// instancia variaveis de instancia
 		graphViewport = new JViewport();
@@ -197,6 +211,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		graphPane = new GraphPane(controller, graphViewport);
 		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
 		graphPane.setHandlesUnderMouseOnly(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setSecondLines(WindowStyle.current() == WindowStyle.NEW ? ModelNodeLines::of : null);
 		graphPane.setNamesPreferred(WindowStyle.current() == WindowStyle.NEW);
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
@@ -257,8 +272,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			markUnchanged(); // also for a window that a plug-in adds without UnBBayesFrame.addWindow
 
 			// inicia com a tela de edicao de rede(PNEditionPane)
-			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			pnEditionPane.showCanvas(jspGraph);
 			card.show(getContentPane(), PN_PANE_PN_EDITION_PANE);
+			if (jspGraph instanceof CanvasScrollPane) {
+				sayHowToStart((CanvasScrollPane) jspGraph);
+			}
 		} else {
 			throw new IllegalArgumentException("net != SingleEntityNetwork");
 		}
@@ -440,7 +458,16 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	void applyTypedText() {
 		if (pnEditionPane != null) {
 			pnEditionPane.getNumbers().applyTypedText();
+			if (pnEditionPane.getModelColumns() != null) {
+				pnEditionPane.getModelColumns().getNodeFields().applyTypedText(); // the names in the node's panel (#2986)
+			}
 		}
+	}
+
+	/** @return why a name typed in the node's panel can't be taken, or null; first {@link #applyTypedText()} */
+	String getRefusedName() {
+		return pnEditionPane == null || pnEditionPane.getModelColumns() == null ? null
+				: pnEditionPane.getModelColumns().getNodeFields().getRefused();
 	}
 
 	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
@@ -517,7 +544,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			graphPane.removeKeyListener(controller);
 
 			rememberEditDividerLocation();
-			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
+			if (getBeliefs() == null || !getBeliefs().fits()) {
+				pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
+			}
 			pnCompilationPane.setStatus(status.getText());
 			pnCompilationPane.explainStatus(status.getToolTipText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
@@ -534,10 +563,54 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			
 			pnCompilationPane.updateToPreferredSize();
 			controller.getSENController().enterFileEvidence();
+			showCompiledNetwork(false);
 		}
 
 	}
 	
+	/** @return the cards of <i>Beliefs</i> in Core 5.0 (#2989); null if this window has none */
+	NetworkBeliefs getBeliefs() {
+		return pnCompilationPane == null ? null : pnCompilationPane.getBeliefs();
+	}
+
+	/** @return the canvas that shows now: the cards of <i>Beliefs</i>, or the network's own */
+	UCanvas getShownCanvas() {
+		return getBeliefs() != null && getBeliefs().isOpen() ? getBeliefs().getCanvas() : graphPane;
+	}
+
+	/**
+	 * Shows the compiled network with the cards of Core 5.0 if they can show it, else as today. Without the new window, it does nothing.
+	 * @param fromNodes whether only the evidence in the nodes counts, see {@link NetworkBeliefs#open(boolean)}
+	 */
+	void showCompiledNetwork(boolean fromNodes) {
+		NetworkBeliefs beliefs = getBeliefs();
+		if (beliefs == null) {
+			return;
+		}
+		boolean cards = beliefs.fits();
+		pnCompilationPane.showCards(cards);
+		if (!cards) {
+			rememberEditDividerLocation();
+			pnCompilationPane.showCanvas(jspGraph);
+			beliefs.close();
+		} else if (compiling) {
+			afterCompiling = () -> { // an update can't close the window to input while the compilation still does
+				if (isCompiled()) {
+					beliefs.open(fromNodes);
+				}
+			};
+		} else {
+			beliefs.open(fromNodes);
+		}
+	}
+
+	/** Call it when evidence was entered into a node without an update. <i>Beliefs</i> of Core 5.0 counts it at once, if it may. */
+	void evidenceEntered() {
+		if (getBeliefs() != null) {
+			getBeliefs().lookLater();
+		}
+	}
+
 	/** The small window about a number of the compiled network (#4031). */
 	private final NumberWindow numberWindow = new NumberWindow(this);
 
@@ -547,6 +620,38 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 */
 	boolean openNumber(Node node) {
 		return numberWindow.open(node);
+	}
+
+	/**
+	 * Opens the table of a node under the canvas of Core 5.0 (#2987), while the network is edited.
+	 *
+	 * @return false if nothing opened: in today's window, in a compiled network, and without a node
+	 */
+	boolean openTable(Node node) {
+		if (node == null || isCompiled() || pnEditionPane == null || pnEditionPane.getTableDock() == null) {
+			return false;
+		}
+		if (getTableOwner() != node && !graphPane.showPanelOf(node)) {
+			return false;
+		}
+		return pnEditionPane.openTable();
+	}
+
+	/**
+	 * Ends the editing of a cell of the table under the canvas, so that what was typed goes into the table that shows. In today's
+	 * window it does nothing.
+	 */
+	public void endTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().endEditing();
+		}
+	}
+
+	/** Ends the editing of a cell of the table under the canvas without what was typed, as before an <i>Undo</i>. */
+	void dropTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().dropEditing();
+		}
 	}
 
 	/** If the small window is open and this is a number, the window shows this one. */
@@ -565,6 +670,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** Call it when the answer about the numbers has changed. */
 	public void refreshNumber() {
 		numberWindow.refresh();
+		if (getBeliefs() != null) {
+			getBeliefs().numbersChanged();
+		}
 	}
 
 	/** @return the small window about a number */
@@ -624,12 +732,18 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		if (mode == NetworkWindow.PN_MODE) {
 			numberWindow.close();
+			if (getBeliefs() != null) {
+				getBeliefs().close();
+			}
 			if (controller.getSENController() != null) {
-				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+				controller.getSENController().moveEvidenceToItsNodes(); // edit mode has only the user's nodes (#3972)
+				if (bCompiled) {
+					controller.getSENController().returnToEditing(); // before the editing shows (#54)
+				}
 			}
 			graphPane.addKeyListener(controller);
 
-			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			pnEditionPane.showCanvas(jspGraph);
 			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
 			pnEditionPane.explainStatus(status.getToolTipText());
@@ -675,7 +789,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 */
 	private void rememberEditDividerLocation() {
 		JSplitPane split = pnEditionPane.getCenterPanel();
-		if (split.getBottomComponent() == jspGraph) {
+		if (pnEditionPane.hasCanvas(jspGraph)) {
 			editDividerLocation = split.getDividerLocation();
 		}
 	}
@@ -721,6 +835,31 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** Transparent layer over the window that takes its input while it compiles. */
 	private JComponent inputBlocker = null;
+
+	/** What this window shows while it is closed to input; null without the new window of Core 5.0. */
+	private transient WindowWait wait;
+
+	/** @param wait what to show about an update of the beliefs that runs */
+	void showWait(unbbayes.controller.BeliefUpdates.Wait wait) {
+		if (this.wait != null) {
+			this.wait.show(wait);
+		}
+	}
+
+	/** @return what this window shows while it is closed to input; null before the first time, and without the new window */
+	WindowWait getWait() {
+		return wait;
+	}
+
+	/** @param text what the status line says, with a bar, until it is called with null */
+	void setStatusWait(String text) {
+		if (pnCompilationPane != null) {
+			pnCompilationPane.setStatusWait(text);
+		}
+		if (pnEditionPane != null) {
+			pnEditionPane.setStatusWait(text);
+		}
+	}
 
 	/** What had the focus in this window when the compilation started. */
 	private Component focusBeforeCompiling = null;
@@ -782,6 +921,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		if (!compiling && afterCompiling != null) {
 			SwingUtilities.invokeLater(afterCompiling);
 			afterCompiling = null;
+		} else if (!compiling && isCompiled()) {
+			evidenceEntered(); // another algorithm has compiled it: Beliefs couldn't open meanwhile
 		}
 	}
 
@@ -825,13 +966,22 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		if (closed) {
 			if (inputBlocker == null) {
 				inputBlocker = createInputBlocker(layers);
+				if (WindowStyle.current() == WindowStyle.NEW && graphPane != null) {
+					wait = new WindowWait(this, resource);
+				}
 			}
 			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 			focusBeforeCompiling = focused != null && isAncestorOf(focused) ? focused : null;
 			inputBlocker.setBounds(0, 0, layers.getWidth(), layers.getHeight());
 			layers.add(inputBlocker, JLayeredPane.MODAL_LAYER);
+			if (wait != null) {
+				wait.begin(inputBlocker, updating);
+			}
 			inputBlocker.requestFocusInWindow();
 		} else {
+			if (wait != null) {
+				wait.end();
+			}
 			layers.remove(inputBlocker);
 			layers.repaint();
 			if (focusBeforeCompiling != null && focusBeforeCompiling.isShowing()) {
@@ -843,6 +993,55 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** True once {@link #closeToInput(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
 	private boolean vetoesCloseWhileCompiling = false;
+
+	/** Shows a card on the canvas while the network has no nodes; until then there are no beliefs to see either (#2985). */
+	private void sayHowToStart(CanvasScrollPane pane) {
+		EmptyNetworkCard start = new EmptyNetworkCard(graphPane, resource,
+				() -> {
+					pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick();
+					graphPane.requestFocusInWindow(); // so that Enter adds the node, for who has no mouse
+				}, () -> {
+					java.awt.Window frame = javax.swing.SwingUtilities.getWindowAncestor(this);
+					if (frame instanceof UnBBayesFrame) {
+						((UnBBayesFrame) frame).showExamples();
+					}
+				});
+		Runnable look = () -> {
+			boolean empty = controller.getNetwork().getNodeCount() == 0;
+			if (empty && pane.getMiddle() == null) {
+				graphPane.zoomToFit(1); // forgets the room of the nodes that were there, so no scroll bar comes for it
+			}
+			pane.setMiddle(empty ? start : null);
+			if (!isCompiling()) { // meanwhile it is off, and comes back with the end
+				pnEditionPane.getBtnCompile().setEnabled(!empty);
+			}
+		};
+		look.run();
+		// the canvas takes all shapes off and puts them back to draw a network again, so look when it is done
+		graphPane.addContainerListener(new java.awt.event.ContainerListener() {
+			private boolean waiting;
+
+			@Override
+			public void componentAdded(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			@Override
+			public void componentRemoved(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			private void lookLater() {
+				if (!waiting) {
+					waiting = true;
+					javax.swing.SwingUtilities.invokeLater(() -> {
+						waiting = false;
+						look.run();
+					});
+				}
+			}
+		});
+	}
 
 	/**
 	 * Shows the whole network once the canvas has its size, never above 100% (#2985). A window gets its size in several steps
@@ -859,7 +1058,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 					jspGraph.removeComponentListener(this);
 					return;
 				}
-				if (jspGraph.isShowing() && graphPane.getContentBounds() != null) {
+				if (jspGraph.isShowing()) {
 					graphPane.zoomToFit(1);
 					fitted[0] = graphPane.getZoom();
 				}
@@ -872,6 +1071,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** For how long after its last change of size a window that opens still fits its network. In milliseconds. */
 	private static final int FITS_FOR = 300;
+
+	/** Makes this window count as unsaved until it is saved: it is a copy of another one (#2991). */
+	void markUnsavedCopy() {
+		unsavedCopy = true;
+	}
 
 	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
 	void markUnchanged() {
@@ -886,6 +1090,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 * @param written the file
 	 */
 	void markSaved(BaseIO io, File written) {
+		unsavedCopy = false;
 		NetworkContent now = content();
 		if (now == null || savedContent == null || now.equals(savedContent)) {
 			savedContent = now;
@@ -925,7 +1130,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			return false;
 		}
 		NetworkContent now = content();
-		return now == null || !now.equals(savedContent); // not known: ask, never lose something silently
+		return unsavedCopy || now == null || !now.equals(savedContent); // not known: ask, never lose something silently
 	}
 
 	/** @return what the network holds now, or null if that cannot be told */
@@ -982,8 +1187,25 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	}
 
 	/** A transparent component that swallows mouse and key events and follows the size of {@code layers}. */
-	private static JComponent createInputBlocker(final JLayeredPane layers) {
-		final JPanel blocker = new JPanel();
+	private JComponent createInputBlocker(final JLayeredPane layers) {
+		final JPanel blocker = new JPanel(null) { // the box in the middle has its own place
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void paintComponent(java.awt.Graphics g) {
+				super.paintComponent(g);
+				if (wait != null) {
+					wait.paintVeil(g);
+				}
+			}
+
+			@Override
+			public void doLayout() {
+				if (wait != null) {
+					wait.layOut();
+				}
+			}
+		};
 		blocker.setOpaque(false);
 		blocker.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 		MouseAdapter swallowMouse = new MouseAdapter() {
@@ -1248,11 +1470,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void showProbabilityDistributionPanel(
 			IProbabilityFunctionPanelBuilder builder) {
 		
+		// the owner first: the window titles the panel with its node
+		this.setTableOwner(builder.getProbabilityFunctionOwner());
+		
 		// building the panel using associated node
 		this.setDistributionPane(builder.buildProbabilityFunctionEditionPanel());
-		
-		// the below line is a requisite from inherited code, so, it is not very important for plugin context
-		this.setTableOwner(builder.getProbabilityFunctionOwner());
 		
 		// update the name/description text fields at tool box
 		this.getTxtDescription().setText(builder.getProbabilityFunctionOwner().getDescription());
@@ -1348,11 +1570,25 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** What this window keeps for {@link OptionsDialog}; null until it is asked for. */
 	private transient NetworkOptions options;
 
-	private NetworkOptions getOptions() {
+	NetworkOptions getOptions() {
 		if (options == null) {
-			options = new NetworkOptions(controller);
+			options = new NetworkOptions(getController()); // OOBN's window has its own
 		}
 		return options;
+	}
+
+	/**
+	 * @return the algorithm of this class that this window's options offer, or null. Its option panel has the window and
+	 *         listens to it, so it can show what it has to say (#54)
+	 */
+	public IInferenceAlgorithm getOfferedAlgorithm(Class<? extends IInferenceAlgorithm> type) {
+		for (NetworkOptions.Algorithm each : getOptions().getAlgorithms()) {
+			IInferenceAlgorithm offered = each.panel.getInferenceAlgorithm();
+			if (offered != null && offered.getClass() == type) {
+				return offered;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1361,7 +1597,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 */
 	void showOptions() {
 		if (OptionsDialog.canOpen(this)) {
-			new OptionsDialog(SwingUtilities.getWindowAncestor(this), this, getOptions()).setVisible(true);
+			// a plug-in such as MSBN shows only the content of this window, in a window of its own
+			new OptionsDialog(SwingUtilities.getWindowAncestor(getContentPane()), this, getOptions()).setVisible(true);
 		}
 	}
 
@@ -1371,6 +1608,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** @return how this window writes percentages, with the decimals of <i>Options &rsaquo; Nodes and names</i> (#3000) */
 	PercentText getPercentText() {
 		return options == null ? new PercentText() : options.getPercentText();
+	}
+
+	int getDecimals() {
+		return getOptions().getDecimals();
 	}
 
 	/** Chooses the decimals, from 0 to 4, and tells the listeners of {@link #PERCENT_TEXT}. */

@@ -13,6 +13,9 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.MouseAdapter;
@@ -177,11 +180,8 @@ public class GraphPane extends UCanvas {
 	/* Icon Controller */
 	public final IconController iconController = IconController.getInstance();
 
-	/**
-	 * @deprecated do not access attribute publicly. Use {@link #getGraph()} instead.
-	 */
-	@Deprecated
-	public ProbabilisticNetwork net;
+	/** The network shown. Other classes ask {@link #getGraph()}. */
+	private ProbabilisticNetwork net;
 
 	private JPopupMenu popup = new JPopupMenu();
 
@@ -200,9 +200,51 @@ public class GraphPane extends UCanvas {
 	
 	private List<LabelUpdaterCommand> labelHandlers;
 	
-	private static Boolean filterNodeFunctionality = false;
+	/** Whether the filter is on, and not the search. Each network has its own, like the window below (#4580). */
+	private Boolean filterNodeFunctionality = false;
+
+	/** Is told which nodes the filter shows, for a view that shows the same network in its own way (#2989). */
+	interface FilterListener {
+
+		/**
+		 * @param shown the nodes that the filter leaves; null when it shows all of them again
+		 * @param links the lines between two of them that are connected through hidden nodes only
+		 */
+		void filtered(List<Node> shown, List<Edge> links);
+	}
+
+	private transient FilterListener filterListener;
+
+	/** @param listener is told what the filter shows, each time it changes */
+	void setFilterListener(FilterListener listener) {
+		filterListener = listener;
+	}
+
+	/** Closes the filter's window, and all nodes show again. A search's window, which is hidden after use, goes too. */
+	void closeFilter() {
+		if (searchPopup != null) {
+			searchPopup.dispose();
+			if (!filterNodeFunctionality) { // the filter does this when its window has closed
+				searchPopup = null;
+				tableScrollPane = null;
+			}
+		}
+	}
+
+	private void tellFiltered(List<Node> shown, List<Component> lines) {
+		if (filterListener != null) {
+			List<Edge> links = new ArrayList<Edge>();
+			for (Component line : lines) {
+				if (line.isVisible()) { // those of the choice before are only hidden
+					links.add(((UShapeLine) line).getEdge());
+				}
+			}
+			filterListener.filtered(shown, links);
+		}
+	}
 	
-	private static Window searchPopup = null;
+	/** The window of the filter or of the search. */
+	private transient Window searchPopup = null;
 	
 	private JPanel mainPanel;
 
@@ -730,8 +772,8 @@ public class GraphPane extends UCanvas {
 			}
 				break;
 			case CREATE_PROBABILISTIC_NODE: {
-				newNode = controller
-						.insertProbabilisticNode(e.getX(), e.getY());
+				newNode = isNamesPreferred() ? controller.insertChanceNode(e.getX(), e.getY())
+						: controller.insertProbabilisticNode(e.getX(), e.getY());
 				UShapeProbabilisticNode shape = new UShapeProbabilisticNode(
 						this,
 						newNode,
@@ -741,7 +783,6 @@ public class GraphPane extends UCanvas {
 				addShape(shape);
 				showCPT(newNode);
 				shape.setState(UShape.STATE_SELECTED, null);
-
 			}
 				break;
 			case CREATE_DECISION_NODE: {
@@ -829,10 +870,48 @@ public class GraphPane extends UCanvas {
 			if (newNode != null) {
 				// the new node's shape is selected: tell the controller (#95)
 				onSelectionChanged();
+				if (isNamesPreferred()) { // its box is around the click: say so before the canvas can be drawn again from the network
+					newNode.setPosition((int) newNode.getPosition().x - newNode.getWidth() / 2,
+							(int) newNode.getPosition().y - newNode.getHeight() / 2);
+				}
 				recordAddedNode(newNode);
+				if (toolListener != null) {
+					toolListener.toolUsed();
+				}
+				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
+					javax.swing.JTextField name = controller.getScreen().getTxtName();
+					SwingUtilities.invokeLater(() -> {
+						name.requestFocusInWindow();
+						name.selectAll();
+					});
+				}
 			}
 		}
 
+	}
+
+	/**
+	 * In the new window, does with the chosen node tool what a click in the middle of the visible canvas does (#2985), so that a
+	 * node can be added with the keyboard.
+	 *
+	 * @return false if no node tool is chosen
+	 */
+	private boolean addNodeInTheMiddle() {
+		GraphAction tool = getAction();
+		if (!isNamesPreferred() || tool != GraphAction.CREATE_PROBABILISTIC_NODE && tool != GraphAction.CREATE_DECISION_NODE
+				&& tool != GraphAction.CREATE_UTILITY_NODE && tool != GraphAction.ADD_PLUGIN_NODE) {
+			return false;
+		}
+		java.awt.Rectangle visible = getVisibleRect();
+		Point2D middle = toModel(new Point2D.Double(visible.getCenterX(), visible.getCenterY()));
+		int x = (int) middle.getX();
+		int y = (int) middle.getY();
+		while (hasNodeAt(x, y)) { // the next one doesn't cover it
+			x += 20;
+			y += 20;
+		}
+		mouseClicked(new MouseEvent(this, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, x, y, 1, false, MouseEvent.BUTTON1));
+		return true;
 	}
 
 	public void mouseReleased(MouseEvent e) {
@@ -887,6 +966,7 @@ public class GraphPane extends UCanvas {
 	}
 
 	public boolean insertEdge(Edge edge) {
+		endTableEditing(); // before the tables change under a number that is being typed
 
 		// Ask the controller to insert the following edge
 		try {
@@ -1038,6 +1118,118 @@ public class GraphPane extends UCanvas {
 		}
 
 		this.action = action;
+		if (toolListener != null) {
+			toolListener.toolChanged(action);
+		}
+	}
+
+	/** Hears about the tool that the canvas has, see {@link #setToolListener(ToolListener)}. */
+	interface ToolListener {
+
+		/** The canvas has this tool now; {@link GraphAction#NONE} also when it drew the network again. */
+		void toolChanged(GraphAction action);
+
+		/** The user has added a node or an arc with the tool. */
+		void toolUsed();
+
+		/** <i>Esc</i> on the canvas. @return false if there is no tool to put down */
+		boolean toolCancelled();
+	}
+
+	private ToolListener toolListener;
+
+	/** @param listener who shows which tool the canvas has (#2985); null for none */
+	void setToolListener(ToolListener listener) {
+		this.toolListener = listener;
+		removeFocusListener(keyboardGone);
+		if (listener != null) {
+			addFocusListener(keyboardGone);
+		}
+	}
+
+	/**
+	 * Without the keyboard, the canvas doesn't hear that Ctrl or ⌘ is let go, as after the find key. The next click would then
+	 * still add to the selection, and the node couldn't be dragged (#2985).
+	 */
+	private final transient FocusListener keyboardGone = new FocusAdapter() {
+		@Override
+		public void focusLost(FocusEvent e) {
+			if (STATE_CTRL.equals(getState())) {
+				endKey();
+			}
+		}
+	};
+
+	private Runnable selectionListener;
+
+	/** @param listener is told when other nodes are selected, and when nodes were moved (#2985); null for none */
+	void setSelectionListener(Runnable listener) {
+		this.selectionListener = listener;
+	}
+
+	private void selectionOrPlacesChanged() {
+		if (selectionListener != null) {
+			selectionListener.run();
+		}
+	}
+
+	private Runnable finder;
+
+	/** @param finder what the find key does while the network isn't compiled (#2985); null for today's search window */
+	void setFinder(Runnable finder) {
+		this.finder = finder;
+	}
+
+	/**
+	 * Selects this node alone, as a click on it does, and brings it into view, but the keyboard stays where it is. A node that isn't
+	 * on the canvas is left alone.
+	 */
+	void showNode(Node node) {
+		UShape shape = node == null ? null : getNodeUShape(node);
+		if (shape == null) {
+			return;
+		}
+		if (shape.getState() != UShape.STATE_SELECTED || getSelectedGroup().size() > 1) {
+			boolean before = keyboardStays;
+			keyboardStays = true;
+			try {
+				setShapeStateAll(UShape.STATE_NONE, null);
+				shape.setState(UShape.STATE_SELECTED, null);
+				onShapeChanged(shape);
+				onSelectionChanged();
+			} finally {
+				keyboardStays = before;
+			}
+		}
+		SwingUtilities.invokeLater(() -> bringIntoView(node)); // the node's table has its height then, and the canvas what is left
+	}
+
+	void bringIntoView(Node node) {
+		UShape shape = getNodeUShape(node);
+		JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+		if (shape == null || pane == null) {
+			return;
+		}
+		Rectangle place = shape.getBounds();
+		place.grow(ROOM_AROUND_NODE, ROOM_AROUND_NODE);
+		place = place.intersection(new Rectangle(getModelSize()));
+		Point2D corner = toView(new Point2D.Double(place.x, place.y));
+		Point2D end = toView(new Point2D.Double(place.getMaxX(), place.getMaxY()));
+		Rectangle seen = new Rectangle();
+		seen.setFrameFromDiagonal(corner, end);
+		// not scrollRectToVisible of the canvas: it is in a viewport of its own inside the pane's, which never has to scroll
+		pane.getViewport().scrollRectToVisible(SwingUtilities.convertRectangle(this, seen, pane.getViewport()));
+	}
+
+	/** How much of the canvas shows around a node that is brought into view. */
+	private static final int ROOM_AROUND_NODE = 20;
+
+	/** Puts the tool down and, unlike {@link #setAction(GraphAction)}, leaves what is selected. */
+	void putToolDown() {
+		action = GraphAction.NONE;
+		setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		setState(STATE_NONE);
+		setShapeStateAll(UShape.STATE_CHANGECURSOR, new Cursor(Cursor.MOVE_CURSOR));
 	}
 
 	/**
@@ -1235,18 +1427,51 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** In a compiled network, a number opens its small window (#4031). */
+	/**
+	 * In a compiled network, a number opens its small window (#4031). While the network is edited in the window of Core 5.0, a
+	 * double-click opens the node's table (#2987).
+	 */
 	@Override
 	protected boolean onShapeOpened(UShape shape) {
-		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		return screen != null && (screen.openNumber(shape.getNode()) || screen.openTable(shape.getNode()));
 	}
 
-	/** <i>Enter</i> opens the small window of the selected number, as a double-click does. */
+	/** In the new window the arc tool stays on when a key is let go; otherwise the next drag would move the node (#2985). */
+	@Override
+	public void keyReleased(KeyEvent e) {
+		endKey();
+	}
+
+	private void endKey() {
+		setState(toolListener != null && getAction() == GraphAction.CREATE_EDGE ? STATE_CONNECT_COMP : STATE_NONE);
+	}
+
+	/** @return whether the middle of a node is there, or almost */
+	private boolean hasNodeAt(int x, int y) {
+		for (Node node : controller.getNetwork().getNodes()) {
+			if (Math.abs(node.getPosition().getX() + node.getWidth() / 2 - x) < 10
+					&& Math.abs(node.getPosition().getY() + node.getHeight() / 2 - y) < 10) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * <i>Enter</i> adds a node with the chosen tool, or opens the small window of the selected number, as a double-click does.
+	 * <i>Esc</i> puts the tool down, but not while an arc is being drawn: the mouse would then move the node.
+	 */
 	@Override
 	protected boolean processKeyBinding(javax.swing.KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
+		if (pressed && condition == WHEN_FOCUSED && e.getKeyCode() == KeyEvent.VK_ESCAPE && e.getModifiersEx() == 0
+				&& toolListener != null && dragPoint.x == 0 && dragPoint.y == 0 && toolListener.toolCancelled()) {
+			return true;
+		}
 		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
 				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
-				&& controller.getScreen().openNumber(controller.getSelectedNode())) {
+				&& (addNodeInTheMiddle() || controller.getScreen().openNumber(controller.getSelectedNode())
+						|| controller.getScreen().openTable(controller.getSelectedNode()))) {
 			return true;
 		}
 		return super.processKeyBinding(stroke, e, condition, pressed);
@@ -1272,7 +1497,8 @@ public class GraphPane extends UCanvas {
 		}
 		Component keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 		// a shape that has the keyboard, as a name being typed, is about to be removed: the canvas takes it then, as before
-		redrawing = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
+		boolean before = keyboardStays;
+		keyboardStays = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
 		try {
 			update();
 			for (Node node : selected) {
@@ -1282,21 +1508,22 @@ public class GraphPane extends UCanvas {
 				}
 			}
 		} finally {
-			redrawing = false;
+			keyboardStays = before;
 		}
 	}
 
-	/** True while {@link #updateKeepingSelection()} draws the shapes again. */
-	private boolean redrawing;
+	/** True while shapes are selected without a click on them, so that the canvas doesn't take the keyboard. */
+	private boolean keyboardStays;
 
 	/**
 	 * Every shape asks the canvas to take the keyboard when it is selected. That is right after a click, but not when the canvas
 	 * only draws itself again, because it was scrolled or the panel above it got another height: the keyboard then went away from
-	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130).
+	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130). Nor when a node
+	 * is chosen in the list: the next arrow key is for the list (#2985).
 	 */
 	@Override
 	public void requestFocus() {
-		if (!redrawing) {
+		if (!keyboardStays) {
 			super.requestFocus();
 		}
 	}
@@ -1442,92 +1669,6 @@ public class GraphPane extends UCanvas {
 		repaint();
 	}
 
-	/**
-	 * @deprecated use {@link #setLabelUpdaterChain(List)} instead.
-	 * @see #UPDATE_LABEL_WITH_NAME
-	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
-	 */
-	@Deprecated
-	public void updateAllNodesName() {
-//		if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME)
-//			useNameAllShape();
-//		else if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC)
-//			useDescAllShape();
-
-		for (Node n : nodeList) {
-			// Following code substitutes n.updateLabel();
-			for (LabelUpdaterCommand command : getLabelUpdaterChain()) {
-				try {
-					if (command.isCompatible(n)) {
-						command.updateLabel(n);
-						// chain of responsibility stops at first successful
-						// run.
-						break;
-					}
-				} catch (Exception t) {
-					Debug.println(getClass(),
-							"Failed to update label of " + n + " with handler "
-									+ command + ". Trying next handler...",
-							t);
-				}
-			}
-		}
-	}
-
-	/**
-	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
-	 * @see #UPDATE_LABEL_WITH_NAME
-	 */
-	@Deprecated
-	public void useNameAllShape() {
-//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
-//		controller.getScreen().getEvidenceTree()
-//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
-//
-//		int n = this.getComponentCount();
-//		for (int i = 0; i < n; i++) {
-//			UShape shape = (UShape) this.getComponent(i);
-//
-//			Node node = shape.getNode();
-//			if (node != null)
-//				shape.setLabel(node.getName());
-//		}
-//
-//		repaint();
-
-		this.setLabelUpdaterChain(
-				Collections.singletonList(UPDATE_LABEL_WITH_NAME));
-
-		update();
-	}
-
-
-	/**
-	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
-	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
-	 */
-	@Deprecated
-	public void useDescAllShape() {
-//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
-//		controller.getScreen().getEvidenceTree()
-//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
-//
-//		int n = this.getComponentCount();
-//		for (int i = 0; i < n; i++) {
-//			UShape shape = (UShape) this.getComponent(i);
-//
-//			Node node = shape.getNode();
-//			if (node != null)
-//				shape.setLabel(node.getDescription());
-//		}
-//
-//		repaint();
-
-		this.setLabelUpdaterChain(
-				Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
-
-		update();
-	}
 
 	public void resetPopup() {
 		popup.removeAll();
@@ -1535,14 +1676,16 @@ public class GraphPane extends UCanvas {
 		JMenuItem item1 = new JMenuItem("View Name");
 		item1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				useNameAllShape();
+				setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_NAME));
+				update();
 			}
 		});
 
 		JMenuItem item2 = new JMenuItem("View Description");
 		item2.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				useDescAllShape();
+				setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
+				update();
 			}
 		});
 
@@ -1576,6 +1719,9 @@ public class GraphPane extends UCanvas {
 					line.setEdge(e);
 					line.setLearningLineSelection(this
 							.isToUseSelectionForLines());
+					if (toolListener != null && getAction() == GraphAction.CREATE_EDGE) {
+						toolListener.toolUsed();
+					}
 				} else {
 					delShape(line);
 					repaint();
@@ -1666,6 +1812,7 @@ public class GraphPane extends UCanvas {
 
 	/** The small window of a number, if it is open, goes to the selected number. */
 	private void followSelection() {
+		selectionOrPlacesChanged();
 		if (controller.getScreen() != null) {
 			controller.getScreen().followNumber(controller.getSelectedNode());
 		}
@@ -1910,6 +2057,10 @@ public class GraphPane extends UCanvas {
 	 * does, so the rest of the window (e.g. the evidence tree) follows (CORE-26).
 	 */
 	public void selectAllNodes() {
+		if (isCompiled() && stepsOfBothViews() != null) { // Beliefs of Core 5.0 shows them as cards
+			controller.getScreen().getBeliefs().getCanvas().selectAll();
+			return;
+		}
 		for (Node node : controller.getGraph().getNodes()) {
 			UShape shape = getNodeUShape(node);
 			if (shape != null) {
@@ -1963,6 +2114,7 @@ public class GraphPane extends UCanvas {
 	 * nodes had (issue #9).
 	 */
 	public void cutSelection() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -1999,6 +2151,7 @@ public class GraphPane extends UCanvas {
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2070,6 +2223,7 @@ public class GraphPane extends UCanvas {
 
 	/** Deletes the selected nodes and arcs; does nothing in compiled mode. */
 	public void deleteSelection() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2109,13 +2263,35 @@ public class GraphPane extends UCanvas {
 		return isStructureEditable() && undoManager.canRedo();
 	}
 
+	private void endTableEditing() {
+		if (controller != null && controller.getScreen() != null) {
+			controller.getScreen().endTableEditing();
+		}
+	}
+
+	private void dropTableEditing() {
+		if (controller != null && controller.getScreen() != null) {
+			controller.getScreen().dropTableEditing();
+		}
+	}
+
 	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. Does nothing while the network compiles. */
 	public void undo() {
 		if (isCompiling()) {
 			return; // also before the typed text is applied, which changes the network too
 		}
+		dropTableEditing(); // a number that is being typed into the table would otherwise land on top of the step
 		applyTypedText(); // it is the last thing the user did
-		if (evidence() != null) {
+		ViewSteps steps = stepsOfBothViews();
+		if (steps != null) {
+			try {
+				steps.undoWhereMade();
+			} catch (CannotUndoException e) {
+				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
+				undoManager.discardAllEdits();
+			}
+			showInNumbers();
+		} else if (evidence() != null) {
 			evidence().undoEvidence();
 		} else if (canUndo()) {
 			try {
@@ -2128,6 +2304,14 @@ public class GraphPane extends UCanvas {
 			}
 			showInNumbers();
 		}
+	}
+
+	/** @return the steps of <i>Model</i> and <i>Beliefs</i> of Core 5.0 (#2989); null if this window has no cards, or doesn't show them now */
+	ViewSteps stepsOfBothViews() {
+		if (!(undoManager instanceof ViewSteps) || !((ViewSteps) undoManager).isConnected()) {
+			return null;
+		}
+		return isCompiled() && !controller.getScreen().getBeliefs().isOpen() ? null : (ViewSteps) undoManager;
 	}
 
 	/** @return who takes evidence back in a compiled window, where the network can't be edited (#4031); else null */
@@ -2147,8 +2331,18 @@ public class GraphPane extends UCanvas {
 		if (isCompiling()) {
 			return;
 		}
+		dropTableEditing(); // a number that is being typed into the table would otherwise land on top of the step
 		applyTypedText();
-		if (evidence() != null) {
+		ViewSteps steps = stepsOfBothViews();
+		if (steps != null) {
+			try {
+				steps.redoWhereMade();
+			} catch (CannotRedoException e) {
+				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
+				undoManager.discardAllEdits();
+			}
+			showInNumbers();
+		} else if (evidence() != null) {
 			evidence().redoEvidence();
 		} else if (canRedo()) {
 			try {
@@ -2433,6 +2627,7 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		copyShapeBoundsToNodes();
+		selectionOrPlacesChanged();
 		NodeBoundsEdit edit = NodeBoundsEdit.between(before, graph.getNodes(),
 				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
 		if (edit != null) {
@@ -2508,7 +2703,8 @@ public class GraphPane extends UCanvas {
 			return false;
 		}
 		if (refusal == ArcTurnEdit.Refusal.ARC_EXISTS) {
-			message = parent.getChildren().contains(child) ? "drawArcExists" : "drawArcOtherWay";
+			message = parent.getChildren().contains(child) ? "drawArcExists"
+					: WindowStyle.current() == WindowStyle.NEW ? "drawArcOtherWayNew" : "drawArcOtherWay";
 		}
 		tellArcRefused("drawArcRefusedTitle", message, drawn);
 		return true;
@@ -2560,7 +2756,7 @@ public class GraphPane extends UCanvas {
 		ArcTurnEdit edit = null;
 		if (message == null) {
 			try {
-				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString("invertArcEdit"), afterUndoOrRedo);
+				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString(WindowStyle.current() == WindowStyle.NEW ? "invertArcStep" : "invertArcEdit"), afterUndoOrRedo);
 			} catch (IllegalArgumentException e) {
 				Debug.println(GraphPane.class, "A node refused its new parent", e); // a rule of a plug-in's node
 				message = messageKey(ArcTurnEdit.Refusal.PARENT_NOT_ALLOWED);
@@ -2771,12 +2967,27 @@ public class GraphPane extends UCanvas {
 	 * (part of it may have been done), and the exception then goes on to the caller.
 	 */
 	public void recordingNodeEdit(Node node, String resourceKey, Runnable change) {
+		endTableEditing(); // a number that is being typed counts first, while the table still is the one it was typed into
 		NodeEdit.State before = captureNodeForUndo(node);
 		try {
 			change.run();
 		} finally {
 			recordNodeEdit(before, resourceKey, null);
 		}
+	}
+
+	/**
+	 * In the new window, gives a node that was just added the full name that was typed, as one <i>Rename</i> step (#2985).
+	 *
+	 * @return whether it did, see {@link NetworkController#nameNewNode(Node, String)}
+	 */
+	public boolean nameNewNode(Node node, String typed) {
+		if (!isNamesPreferred() || controller == null) {
+			return false;
+		}
+		boolean[] named = new boolean[1];
+		recordingNodeEdit(node, "renameEdit", () -> named[0] = controller.nameNewNode(node, typed));
+		return named[0];
 	}
 
 	/**
@@ -3209,11 +3420,21 @@ public class GraphPane extends UCanvas {
 		public void keyPressed(KeyEvent e) {
 			// Capture ⌘F / Ctrl+F = Search nodes, ⌘L / Ctrl+L = Filter nodes
 			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_F) {
-				showSearchPopup();
+				if (finder != null && getPaneMode() != PANEMODE_COMPILE) {
+					finder.run();
+					e.consume();
+				} else {
+					showSearchPopup();
+				}
 			} else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_L) {
-				setFilterNodeButtonOn();
-				showFilterNodePopup();
+				showFilterFromMenu();
 			}
+		}
+
+		/** What the key for the filter does, for a menu too. */
+		void showFilterFromMenu() {
+			setFilterNodeButtonOn();
+			showFilterNodePopup();
 		}
 
 		/**
@@ -3396,6 +3617,13 @@ public class GraphPane extends UCanvas {
 			}
 		}
 
+		private void nameTheNetworkInTheTitle(String popupName) {
+			String name = controller.getNetwork().getName();
+			if (name != null && !name.trim().isEmpty()) {
+				((JDialog) searchPopup).setTitle(resource.getString(popupName) + " \u2013 " + name);
+			}
+		}
+
 		/**
 		 * Common functionality of the search and filter pop up
 		 * @param popupName indicates name of the window
@@ -3404,6 +3632,9 @@ public class GraphPane extends UCanvas {
 			if (searchPopup != null) {
 				// reset the table before showing it again.
 				resetNodeTable();
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					nameTheNetworkInTheTitle(popupName); // it may have been renamed
+				}
 				searchPopup.setVisible(true);
 			} else {
 				// instantiate the pop-up
@@ -3413,6 +3644,9 @@ public class GraphPane extends UCanvas {
 					searchPopup = new JDialog((JFrame) null, resource.getString(popupName), true);
 				}
 				searchPopup.setLayout(new BorderLayout());
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					nameTheNetworkInTheTitle(popupName); // each network has its own filter, and two can be open
+				}
 			
 				// the main panel
 				mainPanel = new JPanel(new BorderLayout());
@@ -3534,10 +3768,12 @@ public class GraphPane extends UCanvas {
 				JTable table = (JTable) eventSource;
 				int[] selectedRows = table.getSelectedRows();
 				int rowCount = selectedRows.length;
+				List<Node> shownNodes = null;
 
 				if (rowCount > 0) {
 				
 					List<Node> filteredNodes = getFilteredNodes(table);
+					shownNodes = filteredNodes;
 					disableFilteredOutNodes(filteredNodes);
 					
 					for (int sourceNode = 0; sourceNode < rowCount; sourceNode++) {
@@ -3559,6 +3795,7 @@ public class GraphPane extends UCanvas {
 						
 					}
 				}
+				tellFiltered(shownNodes, addedComponent);
 					
 			} catch (Exception e) {
 				handleCommonException(e);
@@ -3769,6 +4006,7 @@ public class GraphPane extends UCanvas {
 				filterNodeFunctionality = false;
 				searchPopup = null;
 				tableScrollPane = null;
+				tellFiltered(null, new ArrayList<Component>());
 			}
 		}
 		

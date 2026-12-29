@@ -2,11 +2,29 @@
 
 The `mebn-learning` package: the reference learner and generator of relational data with planted structure (research code of the
 MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository. Release pages:
-[docs/release-0.4.0.md](docs/release-0.4.0.md), [docs/release-0.3.1.md](docs/release-0.3.1.md), [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
+[docs/release-0.5.0.md](docs/release-0.5.0.md), [docs/release-0.4.0.md](docs/release-0.4.0.md), [docs/release-0.3.1.md](docs/release-0.3.1.md), [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-29)
 
+- **The learn-back worlds, asked again with an engine that checks its answers: no answer changed** (#2567, amendment 5). The decision-quality numbers still can't be cited: both engines ignore the earlier time step in Vehicle Identification (repaired in MEBN by #3574), so they will be computed once more. See [the report](docs/l-back/report.md#the-same-worlds-with-an-engine-that-checks-its-answers).
+  - `lback_run evaluate` keeps every answer and records its engine, and `lback_run compare` shows two engines side by side on the same worlds, with the number of answers that moved. `EVIDENCE_UNDERFLOW` now reads "the engine's check could not run".
 - **MEBN Learning needs UnBBayes 4.53.0 or later (but not 5.0) and the MEBN plug-in 1.26.0 or later** (#3398); it was 4.50.0 and 1.25.0. The Java part brings both, so the command line needs nothing new. **An answer can differ from 0.4.0's when nobody knows a link** (#4173): MEBN now averages over all rows that the link could lead to. When MEBN had to leave some of them out, `query` says so.
+- **In the model that `learn-data` saves, a column of numbers is a number** (#3398). Enter 149 seats in UnBBayes, and it finds the group. A second node has the groups, for when you know only that. All
+  answers are those of the model with groups. A column with empty cells keeps its groups as states, and the export report says so. See [columns of numbers](docs/export-mtheory.md#columns-of-numbers).
+  - **`check-data`** writes where each group begins (`edges`), whether the numbers are `whole`, and the `smallest` and the `largest`. They stay in the data folder. The model has the limits rounded to six digits, or to more if two values are very close. A number of your tables that is that short, such as 13, can still be in `learned/`: see [what you can share](docs/own-data.md#what-it-writes).
+  - **`query`** takes numbers in the findings file (`numbers`), and answers with the groups.
+  - **`export --data`** does the same with a data folder of `check-data`. To export a model that was learned with 0.4.0, check the data again first.
+- **`save-data` writes your rows for the MEBN editor** (#4121). `mebn-learning save-data RUN my-rows.plm` takes the folder of a `learn-data` run. In UnBBayes, open the model, then the file with *Load Knowledge Base*, and ask about your rows. The answers are those of `ask`, once the finding that you ask about is taken out. It needs no Java, and writes up to 10,000 rows, or all with `--all-rows`. See [docs/save-data.md](docs/save-data.md).
+- **A missing link means that nobody knows it, everywhere** (#4178). In a findings file or a population, leave a link out only if you don't know it. Every entity that it could be then counts, each as much as it explains the other findings.
+  - **`e2e` and `ask-both`** gave a wrong answer of the original model, with no message, when the population left out a link. Ask again if you saved any. In the example of Vehicle Identification without the objects' places, one probability was 0.1000 and is now 0.0420, the right one.
+  - **An exported model** has the condition of an *any* once again (#4050). A file from 0.4.0 gives the same answers. The message of `query` now says what happens.
+  - **Something that really has no link** gets no right answer from a learned model, because the model never saw one.
+  - **If MEBN couldn't count all unknown links,** the answer can be wrong. `ask-both`, the report and the window now say so (`left_out` in the files).
+- **`report.json` and `report.md` have rounded limits for the groups of numbers** (#4392). The guide said that they have no exact numbers, but a limit could be the exact number of one of your rows: any number in `report.json`, and in `report.md` a whole number with more than six digits.
+  - **If you gave one of these files to others,** check the limits of its groups against your table. To get new files, learn again with this version.
+  - **The words follow the same limits,** in the report, in `ask` and in the window: *up to 86.8414*, where it was *up to 86.8413*. A new number that you give to a question in the window is compared with this limit. No row of your tables changes its group.
+  - **What can still appear** is a number that is short already, such as 72.5: see [what you can share](docs/own-data.md#what-it-writes).
+  - **For programs:** `check.json` and `data/groups.json` have the rounded `limits` beside the exact `cuts`. `scores.json` has the rounded ones too.
 - **You can choose how `learn-data` treats small counts** (#3399). `--prior CELL1` often accepts a link with fewer rows than the usual `BDeu1`. That can find more of the real links when you have little data, but it can also accept a link that isn't there. With several rows for each person, customer or patient, keep `BDeu1`. Without the option, `BDeu1` is used, and the same tables give the same model as in 0.4.0. The report names the prior. See [docs/learn-data.md](docs/learn-data.md#how-the-learner-treats-small-counts).
 - **For programs: `ForwardSampler` refuses evidence that isn't one observed state** (#4288). It took "not this state" for that very state, and a number for each state for the first state, with no message. Now it names the node and stops. No command of this package could meet this, because the worlds that `e2e` samples have no evidence, so no result changes. See [docs/sampling.md](docs/sampling.md#what-is-grounded-and-drawn).
 

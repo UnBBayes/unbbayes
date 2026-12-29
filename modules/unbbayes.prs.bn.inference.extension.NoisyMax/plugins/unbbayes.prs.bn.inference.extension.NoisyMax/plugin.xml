@@ -3,8 +3,8 @@
 <!-- This is a plugin descriptor for noisy-max feature -->
 <plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.2.1">
     <requires>
-        <!-- the .svg icons below are drawn by core 4.38.64 or later (CoreCPFPluginManager loads them with SvgIcons.fromUrl; #1808), which 4.48.85 is -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.48.85"/>
+        <!-- the .svg icons below are drawn by core 4.38.64 or later (CoreCPFPluginManager loads them with SvgIcons.fromUrl; #1808), which 4.48.85 is; 4.55.0 is the first with unbbayes.gui.table.TableNumber (#4474) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.55.0"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">

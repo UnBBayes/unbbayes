@@ -74,7 +74,6 @@ public class UniformMarkovNetJunctionTreeOptionPanel extends JunctionTreeOptionP
 	public UniformMarkovNetJunctionTreeOptionPanel() {
 		super();
 		UniformMarkovNetJunctionTreeAlgorithm algorithmToSet = new UniformMarkovNetJunctionTreeAlgorithm();
-		algorithmToSet.setOptionPanel(this);
 		this.setInferenceAlgorithm(algorithmToSet);
 		this.setName("UniformMarkovNetJunctionTree");
 	}
