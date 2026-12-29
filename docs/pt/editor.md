@@ -135,7 +135,7 @@ cabeçalho da tabela. Cada coluna deve somar 1. A coluna que não soma 1 fica ma
 
 Para mudar um valor, dê um duplo clique na célula, digite o número e tecle **Enter**.
 
-**Como os números são lidos.** A vírgula e o ponto servem como sinal decimal. A partir do UnBBayes 5.0:
+**Como os números são lidos.** A vírgula e o ponto servem como sinal decimal. A partir do UnBBayes 4.54.2:
 
 - Um número grande aparece sem separador de milhar, por exemplo 250000 em uma utilidade. Você pode copiá-lo e colá-lo de volta.
 - Os separadores de milhar de uma planilha funcionam quando só há uma leitura possível: *1.234,50* é 1234,5, e *1.250.000* é
