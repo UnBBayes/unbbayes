@@ -283,4 +283,18 @@ public class AssistantLiveEditsTest {
 		assertTrue(new SessionWorkspace(session, registry).read("suggest_cpt",
 				new JSONObject("{\"node\": \"Fatigue\", \"probabilities\": [[0.5, 0.5], [0.5, 0.5]]}")).isOk());
 	}
+
+	/** create_network builds in a session of its own, which must keep the rule about row names (#4387). */
+	@Test
+	public void createNetworkNeedsRowNamesToo() {
+		String nodes = "{'name': 'N', 'nodes': [{'name': 'A', 'states': ['yes', 'no'], 'cpt': [0.2, 0.8]}, "
+				+ "{'name': 'B', 'states': ['yes', 'no'], 'parents': ['A'], 'cpt': [[0.2, 0.8], [0.7, 0.3]]}]}";
+		JSONObject args = new JSONObject(nodes.replace('\'', '"'));
+		session.setNamedRowsOnly(true);
+		ActionResult refused = registry.run(session, "create_network", args);
+		assertTrue(refused.toJSON().toString(), refused.toJSON().toString().contains("which row of B is which"));
+		session.setNamedRowsOnly(false);
+		ActionResult built = registry.run(session, "create_network", args);
+		assertTrue(built.toJSON().toString(), built.isOk());
+	}
 }
