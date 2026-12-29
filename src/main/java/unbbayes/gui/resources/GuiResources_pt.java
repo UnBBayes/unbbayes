@@ -765,9 +765,9 @@ public class GuiResources_pt extends ListResourceBundle {
         {"statesAreSteps","{0} é um número: seus estados são os passos de cálculo. Não é possível adicionar, remover nem renomear esses passos."},
         // os números de uma tabela (#4426)
         {"tableNumberNone","“{0}” não é um número."},
-        {"tableNumberTwoReadings","“{0}” pode significar {1} ou {2}."},
-        {"tableCellKeeps","{0} A célula mantém {1}."},
-        {"tableNotPasted","Não foi colado: {0}"},
+        {"tableNumberTwoReadings","“{0}” pode ser {1} ou {2}."},
+        {"tableCellKeeps","{0} A célula continua com {1}."},
+        {"tableNotPasted","Não colado: {0}"},
         {"tableBelowZero","Uma probabilidade não pode ser menor que 0."},
         {"tableStateTaken","\u201c{0}\u201d já é um estado."},
         {"tableTooManyColumns","foram copiadas {0} colunas, e há lugar para {1}."},

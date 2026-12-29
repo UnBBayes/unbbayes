@@ -140,6 +140,7 @@ class ModelTableDock extends JPanel {
 		JPanel head = new JPanel(new BorderLayout(UIScale.scale(8), 0));
 		head.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
 		problem.setName("modelTableProblem");
+		problem.addPropertyChangeListener("text", e -> problem.setToolTipText(problem.getText())); // whole, when it is cut
 		problem.setVisible(false);
 		repair.setName("modelTableRepair");
 		repair.putClientProperty("JButton.buttonType", "borderless");
@@ -224,13 +225,15 @@ class ModelTableDock extends JPanel {
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
 		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
-			problem.setText(said);
+			problem.setText("! " + said);
+			problem.getAccessibleContext().setAccessibleName(said); // a screen reader gets the sentence without the sign
 			problem.setForeground(CanvasPalette.current().warning());
 			problem.setVisible(true);
 			repair.setVisible(false);
 			place.repaint();
 			return;
 		}
+		problem.getAccessibleContext().setAccessibleName(null); // the other sentences are read as they stand
 		String calculated = calculated();
 		if (calculated != null) { // nothing to repair: the numbers can only be read and copied
 			problem.setText(calculated);
@@ -284,14 +287,14 @@ class ModelTableDock extends JPanel {
 				hint.setName("modelTableHint");
 				hint.setToolTipText(hint.getText()); // whole, also when the window cuts it
 				hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
-				hint.setForeground(CanvasPalette.current().tableHeaderText());
+				hint.setForeground(CanvasPalette.current().mutedText());
 				if (calculated() == null) {
 					under.add(hint, BorderLayout.SOUTH);
 				}
 				place.add(under, BorderLayout.SOUTH);
 				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
 					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
-						totals.setVisible(table.isShowing());
+						under.setVisible(table.isShowing());
 					}
 				});
 			}

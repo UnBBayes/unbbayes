@@ -33,9 +33,13 @@ public abstract class CptTableListener implements TableModelListener {
 	 */
 	public static final String SAY = "unbbayes.gui.table.say";
 
+	/** A client property of the table, set when something that was typed or pasted didn't count: the keys then stay there. */
+	static final String REFUSED = "unbbayes.gui.table.refused";
+
 	/** Says why nothing changed: beside the table if it has a place for that, otherwise as before. */
 	@SuppressWarnings("unchecked")
 	static void tell(JTable table, String why) {
+		table.putClientProperty(REFUSED, Boolean.TRUE);
 		Object place = table.getClientProperty(SAY);
 		if (place instanceof Consumer) {
 			((Consumer<String>) place).accept(why);

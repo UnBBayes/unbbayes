@@ -156,7 +156,7 @@ public class TableNumbersInTableTest {
 			assertEquals(1, potentials.getValue(0), 0);
 			assertEquals(2, potentials.getValue(1), 0);
 			assertEquals("1", table.getValueAt(0, 1));
-			assertEquals(Arrays.asList("Não foi colado: “250.000” pode significar 250000 ou 250."), told);
+			assertEquals(Arrays.asList("Não colado: “250.000” pode ser 250000 ou 250."), told);
 		}
 	}
 

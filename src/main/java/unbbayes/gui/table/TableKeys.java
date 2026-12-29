@@ -49,11 +49,17 @@ public final class TableKeys {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (!table.isEditing() || table.getCellEditor().stopCellEditing()) {
+				if (!table.isEditing() || counted(table)) {
 					run.run();
 				}
 			}
 		});
+	}
+
+	/** @return whether what was typed counts; after a refusal the selection stays on that cell, to type again */
+	private static boolean counted(JTable table) {
+		table.putClientProperty(CptTableListener.REFUSED, null);
+		return table.getCellEditor().stopCellEditing() && table.getClientProperty(CptTableListener.REFUSED) == null;
 	}
 
 	private static void below(JTable table) {
@@ -122,7 +128,7 @@ public final class TableKeys {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (table.isEditing() && table.getCellEditor().stopCellEditing()) {
+				if (table.isEditing() && counted(table)) {
 					then.run();
 				}
 			}

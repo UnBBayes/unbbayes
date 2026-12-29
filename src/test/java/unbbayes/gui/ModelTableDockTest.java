@@ -567,12 +567,12 @@ public class ModelTableDockTest {
 				assertEquals(part.getName() + " is in sight", part.getHeight(), part.getVisibleRect().height);
 			}
 			JTable table = window.getTable().getTable();
-			Component totals = named(dock().getPlace(), "modelTableTotals");
-			assertTrue(totals.isVisible());
+			Component under = named(dock().getPlace(), "modelTableTotals").getParent(); // the totals and the line under them
+			assertTrue(under.isVisible());
 			table.getParent().getParent().setVisible(false); // as under another tab
-			assertFalse(totals.isVisible());
+			assertFalse(under.isVisible());
 			table.getParent().getParent().setVisible(true);
-			assertTrue(totals.isVisible());
+			assertTrue(under.isVisible());
 		});
 	}
 
@@ -625,7 +625,9 @@ public class ModelTableDockTest {
 			EdtTestSupport.runOnEdt(() -> {
 				assertEquals(0.9f, tableOf("D").getValue(0), 1e-6f);
 				assertTrue(problem().getText(), problem().isVisible() && problem().getText().contains(typed[1]));
-				assertTrue("a screen reader is told", read.contains(problem().getText()));
+				assertTrue(problem().getText(), problem().getText().startsWith("! "));
+				assertEquals(problem().getText(), problem().getToolTipText());
+				assertTrue("a screen reader is told, without the sign", read.contains(problem().getText().substring(2)));
 				pressEscape(window.getTable().getTable());
 			});
 			settle();
@@ -801,6 +803,26 @@ public class ModelTableDockTest {
 			assertFalse(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0,
 					InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_P, (char) 16)));
 			assertFalse(table.isEditing());
+		});
+	}
+
+	@Test
+	public void afterARefusedTextTheSelectionStays() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			for (int key : new int[] { KeyEvent.VK_ENTER, KeyEvent.VK_TAB, KeyEvent.VK_RIGHT }) {
+				table.changeSelection(0, 1, false, false);
+				assertTrue(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_5, '5')));
+				JTextField field = (JTextField) table.getEditorComponent();
+				field.setText("50%");
+				press(key == KeyEvent.VK_TAB ? table : field, key); // Tab is the table's key, also while typing
+				assertFalse(table.isEditing());
+				assertCell(table, 0, 1);
+			}
 		});
 	}
 
