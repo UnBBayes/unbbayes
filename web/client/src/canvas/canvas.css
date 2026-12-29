@@ -342,6 +342,7 @@ button.belief-soft:hover {
   display: flex;
   min-width: 0;
   min-height: 0;
+  position: relative; /* for the panels that wait */
 }
 
 .node-panel {

@@ -31,6 +31,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
   [With a class](#with-a-class) has the steps.
 - **Browse the gallery** (#4042) on the start page is always there, also when you have networks of your own. **From a URL…**, below the cards, opens a file from any address.
 - **On a phone, the network comes first** (#3658): the evidence panel starts closed. **Show the evidence panel**, a button on the left, opens it.
+- **On a phone or a tablet, choosing a node keeps the network in sight** (#3745): [one panel at a time](#on-a-phone-or-a-tablet) opens under the network or beside it.
 - **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
@@ -190,8 +191,8 @@ may have, 1000 by default).
   (**More**) has the other commands. On a phone, **Undo** and **Redo** are in there too.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
-  The browser remembers whether the evidence panel was open. On a phone it always starts closed, since it would cover nearly all of
-  the network, and what you do there doesn't change what you find on a wide screen.
+  The browser remembers whether the evidence panel was open. On a phone it always starts closed, so that you see all of
+  the network first, and what you do there doesn't change what you find on a wide screen.
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
   **Beliefs** and **Compact** switch between full cards and names only.
 - **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
@@ -216,6 +217,16 @@ In a very large network, an edit can be too large to undo in one step. Before yo
 editor asks, and you can cancel and export the network first. After any other edit like that, it says that undo
 starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use
 the desktop app. The changes after it are saved as usual.
+
+### On a phone or a tablet
+
+In a window narrower than 960 pixels the evidence panel, the analysis and the panel of the chosen node show one at a time, so that the
+network keeps its room: beside it, or below it in a window narrower than 600 pixels.
+
+- **Choose a node** by its name on the canvas, in the evidence panel or with **Find**: its panel opens, and the node stays in sight.
+- **The panel that you opened last is in sight.** The others wait: **Close**, or a tap on the empty canvas, brings back the evidence panel as you left it,
+  with the same tab, the same place in the list and what you typed.
+- **The buttons in the tool rail** bring a panel into sight, or hide the one that is.
 
 ### When a change isn't saved yet
 

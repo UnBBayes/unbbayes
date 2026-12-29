@@ -171,6 +171,24 @@ From left to right:
   the bad ones in the warning colour, and **Apply** / **Revert**. Below, the node's belief.
 - **Status bar:** connection, size, algorithm and time, evidence summary, language.
 
+**Side panels in a narrow window (#3745).** Every panel follows this, also one that comes later, such as the Assistant.
+
+| Window | Panels | Room for the network |
+|---|---|---|
+| Less than 600 px | One at a time, under the network, as wide as the canvas | 45% of the height that the two share |
+| 600 to 959 px | One at a time, beside the network | At least half of the width that the two share |
+| 960 px or more | The *Evidence* panel at the left, and at the right the analysis or the panel of the chosen node | What is left |
+
+- Below 960 px the panel that was opened last is in sight, and the others wait. A panel that waits stays mounted and keeps its tab, filter, scroll place and unapplied typing; Tab
+  doesn't reach it. The panel of the chosen node also waits behind the analysis in a wide window.
+- Closing the *Evidence* panel brings back the analysis, or else the node's panel. Closing the analysis brings back the node's panel, or else the *Evidence* panel. Closing the
+  node's panel ends the choice of the node and brings back the *Evidence* panel.
+- The rail's buttons and the commands in ⌘K say *Hide* only for the panel in sight. Only opening and closing the *Evidence* panel is remembered, not waiting.
+- The whole card of the chosen node stays in sight, not behind the view switch or the minimap, and the zoom stays. While a node is dragged, no panel opens or closes.
+- Below 600 px the minimap is hidden while a panel is open, and the buttons that close a panel are 40 px in size.
+- The focus goes to the button that closes the panel after a choice in the list or with ⌘K, and stays on the canvas after a choice there. `Close` leads back to the node in the list
+  or to its card, and closing one of the other two panels leads to its button in the tool rail.
+
 The home page lists the networks on the server, the examples, and recent files:
 
 ![Mockup: home page with New, Open, Drop, Examples and Recent](../assets/design/web-editor/home-light.png)

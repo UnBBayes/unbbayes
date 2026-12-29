@@ -11,6 +11,7 @@ import { TOO_LARGE_TO_SEND, type NetworkStore } from '../protocol/store';
 import type { NetworkDoc } from '../protocol/types';
 import { Icon } from '../shell/Icon';
 import { Tip } from '../shell/Tip';
+import { waits } from '../shell/waiting';
 import { download } from '../canvas/exportImage';
 import { MAX_FILE_BYTES, parseScenarioCsv, resultsCsv, type ScenarioFile, type ScenariosData } from './scenarios';
 import { treeRows, type JunctionTreeData } from './junctionTree';
@@ -46,6 +47,8 @@ export interface AnalysisPanelProps {
   onClose: () => void;
   /** What to show, e.g. from the command palette: a tab and the node to ask about; a new seq applies it again. */
   focus?: AnalysisFocus;
+  /** Another panel has its place (#3745). */
+  waiting?: boolean;
 }
 
 export interface AnalysisFocus {
@@ -74,7 +77,7 @@ function useRead<T>(store: NetworkStore, doc: NetworkDoc, messages: Messages) {
   return { run, start, clear: () => setRun(null), outdated: run !== null && run.version !== doc.version };
 }
 
-export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlight, onClose, focus }: AnalysisPanelProps) {
+export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlight, onClose, focus, waiting = false }: AnalysisPanelProps) {
   const [tab, setTab] = useState<AnalysisTab>(focus?.tab ?? 'impact');
   useEffect(() => {
     if (focus) {
@@ -95,7 +98,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
     ['tree', messages.treeTab],
   ];
   return (
-    <aside className="analysis-panel" aria-label={messages.analysisLabel}>
+    <aside className="analysis-panel" aria-label={messages.analysisLabel} {...waits(waiting)}>
       <div className="evidence-tabs" role="tablist" aria-label={messages.analysisLabel}>
         {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); onHighlight([]); }}>
@@ -104,7 +107,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
         ))}
         <span className="ub-spacer" />
         <Tip label={messages.hideAnalysis}>
-          <button type="button" className="ub-icon-button" aria-label={messages.hideAnalysis} onClick={onClose}>
+          <button type="button" className="ub-icon-button panel-close" aria-label={messages.hideAnalysis} onClick={onClose}>
           <Icon name="scan-eye" />
         </button>
         </Tip>
@@ -121,7 +124,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
   );
 }
 
-type TabProps = Omit<AnalysisPanelProps, 'onClose' | 'focus'> & { node?: string };
+type TabProps = Omit<AnalysisPanelProps, 'onClose' | 'focus' | 'waiting'> & { node?: string };
 
 function NodeLink({ name, onFind }: { name: string; onFind: (n: string) => void }) {
   return (

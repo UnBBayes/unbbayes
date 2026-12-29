@@ -156,11 +156,13 @@ To change a continuous node, or to compute beliefs for such a network, open the 
 
 Open the same address on your phone, or make the browser window narrow.
 
-1. The network fills the screen. **Show the evidence panel**, a button on the left, opens the Evidence panel over nearly all of it, and **Hide the evidence panel**,
-   the button in its corner, closes it. (Up to 1.2.0, the panel is open at first.)
-2. The top bar keeps the network's name. The button with three dots has the rest: **Find**, **Undo**, **Redo**, **Clear evidence**, **Arrange**,
+1. The network fills the screen. **Show the evidence panel**, a button on the left, opens the Evidence panel below it, and **Hide the evidence panel**,
+   the button in its corner, closes it. (Up to 1.2.0, the panel is open at first and covers nearly everything.)
+2. Tap the name of a node: its panel opens below the network, and the node stays in sight. **Close**, in the panel's first line, brings back what was there before.
+   (Up to 1.2.0, the panel covers the network.)
+3. The top bar keeps the network's name. The button with three dots has the rest: **Find**, **Undo**, **Redo**, **Clear evidence**, **Arrange**,
    **File**, **Export**, the theme and **Help**.
-3. If you lose sight of the network, tap **Fit the network on screen**, the last button on the left. Pinch to zoom in on a card.
+4. If you lose sight of the network, tap **Fit the network on screen**, the last button on the left. Pinch to zoom in on a card.
 
 ![The editor on a phone, with the menu open](../assets/tutorials/web-build/10-phone.png)
 
