@@ -755,7 +755,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return node.getStateAt(shown.getMostLikely(node)); // taken back, and not counted yet
 		}
 		List<String> lines = ModelNodeLines.of(node);
-		return lines.isEmpty() ? "" : lines.get(lines.size() > 1 && node.getStatesSize() > 5 ? 1 : 0);
+		for (String line : lines) { // as in Model: the names, or their number where they would be cut
+			if (canvas.fitsShape(node, line)) {
+				return line;
+			}
+		}
+		return lines.isEmpty() ? "" : lines.get(lines.size() - 1);
 	}
 
 	/** The user selected a node, or none. In a narrow window the panel waits for the button <i>Details</i>, because it would cover the canvas. */

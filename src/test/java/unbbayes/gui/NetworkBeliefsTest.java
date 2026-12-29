@@ -3006,7 +3006,50 @@ public class NetworkBeliefsTest {
 		assertEquals(before.get("X"), cards().get("X"));
 	}
 
-	/** The entry is for every selected chance node, and a moved shape lands where it is dragged to. */
+	/** A drag of a shape stops at the edges as a card does: it never jumps back, and no other node moves. */
+	@Test
+	public void aDraggedShapeStopsAtTheEdgesAndMovesNothingElse() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		choose("X", "cardShape");
+		for (int way : new int[] {1, -1}) {
+			Map<String, Rectangle> before = cards();
+			dragShape("X", way * 6, way * 6);
+			assertFalse("it follows the drag", way * (cards().get("X").x - before.get("X").x) < 0);
+			dragShape("X", way * 3000, way * 3000);
+			Map<String, Rectangle> after = cards();
+			assertTrue("in the drag's direction", way * (after.get("X").x - before.get("X").x) > 0);
+			assertEquals("a node that wasn't dragged", before.get("S"), after.get("S"));
+			assertEquals(before.get("A"), after.get("A"));
+		}
+	}
+
+	/** Names that don't fit under a shape's name are counted, as in Model. */
+	@Test
+	public void aShapeCountsStateNamesThatDoNotFit() throws Throwable {
+		ProbabilisticNetwork network = load(ASIA);
+		Node x = network.getNode("X"); // two states, so it is the width that decides
+		x.setStateAt("a very long name of the first state", 0);
+		x.setStateAt("a very long name of the second state", 1);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(ModelNodeLines.of(node("X")).get(1), beliefs().getShapeText(node("X")));
+			assertEquals(ModelNodeLines.of(node("S")).get(0), beliefs().getShapeText(node("S")));
+		});
+	}
+
+	private void dragShape(String node, int right, int down) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			Rectangle box = canvas.boxOf(node(node));
+			Point2D place = canvas.toView(new Point2D.Double(box.getCenterX(), box.getCenterY()));
+			drag(new Point((int) place.getX(), (int) place.getY()), right, down);
+		});
+		runQueued();
+	}
+
+	/** The entry is for every selected chance node, and shapes can be aligned. */
 	@Test
 	public void severalSelectedNodesBecomeShapes() throws Throwable {
 		open(load(ASIA));

@@ -466,6 +466,11 @@ public class BeliefCanvas extends UCanvas {
 		shapeText = text;
 	}
 
+	/** @return whether the node's shape can write this line under its name without cutting it */
+	boolean fitsShape(Node node, String line) {
+		return card.fitsShape(node, line);
+	}
+
 	boolean isShape(Node node) {
 		return shapes.contains(node);
 	}
@@ -503,16 +508,18 @@ public class BeliefCanvas extends UCanvas {
 		Dimension seen = viewport == null ? getSize() : viewport.getExtentSize();
 		for (Map.Entry<Node, Point> each : dragged.entrySet()) {
 			Rectangle box = layout.boxes.get(each.getKey());
+			Rectangle inside = inside(each.getKey()); // the limits hold for the whole room, also around a shape
 			if (getWidth() <= seen.width) {
-				x = Math.min(x, room.width - EDGE - box.width - each.getValue().x);
+				x = Math.min(x, room.width - EDGE - box.width - (each.getValue().x - inside.x));
 			}
 			if (getHeight() <= seen.height) {
-				y = Math.min(y, room.height - EDGE - box.height - each.getValue().y);
+				y = Math.min(y, room.height - EDGE - box.height - (each.getValue().y - inside.y));
 			}
 		}
-		for (Point from : dragged.values()) { // after the other edges: these two always hold
-			x = Math.max(x, EDGE - from.x);
-			y = Math.max(y, EDGE - from.y);
+		for (Map.Entry<Node, Point> each : dragged.entrySet()) { // after the other edges: these two always hold
+			Rectangle inside = inside(each.getKey());
+			x = Math.max(x, EDGE - (each.getValue().x - inside.x));
+			y = Math.max(y, EDGE - (each.getValue().y - inside.y));
 		}
 		Map<Node, Point> places = new IdentityHashMap<Node, Point>();
 		for (Map.Entry<Node, Point> each : dragged.entrySet()) {
@@ -545,6 +552,16 @@ public class BeliefCanvas extends UCanvas {
 		Rectangle all = null;
 		for (Node node : selection) {
 			all = all == null ? boxOf(node) : all.union(boxOf(node));
+		}
+		for (Node node : selection) { // no room goes past the left or the upper edge: the canvas would slide
+			Rectangle inside = inside(node);
+			if (side == SwingConstants.LEFT && all.x < EDGE + inside.x) {
+				all.width -= EDGE + inside.x - all.x;
+				all.x = EDGE + inside.x;
+			} else if (side == SwingConstants.TOP && all.y < EDGE + inside.y) {
+				all.height -= EDGE + inside.y - all.y;
+				all.y = EDGE + inside.y;
+			}
 		}
 		Map<Node, Point> places = new IdentityHashMap<Node, Point>();
 		for (Node node : selection) {

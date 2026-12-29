@@ -191,6 +191,11 @@ public final class BeliefCard {
 		return new Dimension(width, getShapeLines(node, width).length * bold.getHeight() + small.getHeight() + 2 * SHAPE_PAD);
 	}
 
+	/** @return whether a shape of the node can write this line under its name without cutting it */
+	public boolean fitsShape(Node node, String second) {
+		return metrics(NodeStyle.stateFont().deriveFont(Font.BOLD)).stringWidth(second) <= getSize(node).width - 2 * SHAPE_INSET;
+	}
+
 	/** @return the name on one line or two, as a shape of this width writes it */
 	private String[] getShapeLines(Node node, int width) {
 		return NameBox.lines(metrics(NodeStyle.titleFont()), beliefs.getName(node), width - 2 * (SHAPE_INSET + CHECK), 2);
