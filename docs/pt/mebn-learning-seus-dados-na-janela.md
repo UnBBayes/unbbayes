@@ -326,6 +326,10 @@ A página inicial e **Qualidade** mostram `CELL1` quando uma execução o usou. 
 O modelo sozinho não conhece nenhuma das suas linhas. **Salvar como…** pode gravá-las num segundo arquivo, e então você pode perguntar sobre elas no editor MEBN. Continuamos com as cidades da parte 7.
 
 1. Em **Revisar**, clique em **Salvar como…** e marque **Salvar também os dados**. Embaixo aparece o que o arquivo recebe: 907 linhas, 160 de `town` e 747 de `house`. Salve como `towns.ubf`. As linhas ficam em `towns.plm`, ao lado dele.
+
+    ![A janela que salva o modelo aprendido, com Salvar também os dados marcado: 907 linhas](../assets/tutorials/mebn-learning-own-data-pt/light/12-save-data.png#only-light)
+    ![A janela que salva o modelo aprendido, com Salvar também os dados marcado: 907 linhas](../assets/tutorials/mebn-learning-own-data-pt/dark/12-save-data.png#only-dark)
+
 2. No UnBBayes, abra `towns.ubf`. Na barra do editor, clique em **Carregar Base de Conhecimento** e escolha `towns.plm`.
 3. Clique em **Evidências** e selecione `town__style`. A lista embaixo tem o estilo de cada cidade. Selecione `town__style(t12 (town))=blue` e clique em **Remover evidência selecionada**. O seu arquivo fica como está.
 4. Clique em **Executar Query**. Selecione `town__style`, clique no botão que segue adiante, escolha `t12` e comece a pergunta.

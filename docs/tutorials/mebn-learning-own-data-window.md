@@ -324,6 +324,10 @@ The start page and **Quality** name `CELL1` when a run used it. If you remove an
 The model alone knows none of your rows. **Save as…** can write them into a second file, and then you can ask about them in the MEBN editor. We go on with the towns of part 7.
 
 1. On **Review**, click **Save as…** and tick **Also save the data**. Below the tick you see what the file gets: 907 rows, 160 of `town` and 747 of `house`. Save as `towns.ubf`. The rows are then in `towns.plm`, beside it.
+
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/light/12-save-data.png#only-light)
+    ![The dialog Save the learned model, with Also save the data ticked: 907 rows](../assets/tutorials/mebn-learning-own-data/dark/12-save-data.png#only-dark)
+
 2. In UnBBayes, open `towns.ubf`. In the editor's toolbar, click **Load Knowledge Base** and choose `towns.plm`.
 3. Click **Show findings editing pane** and select `town__style`. The list below has the style of every town. Select `town__style(t12 (town))=blue`, and click **Remove selected finding**. Your file stays as it is.
 4. Click **Execute Query**. Select `town__style`, click the button that goes on, choose `t12`, and start the question.
