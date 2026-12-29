@@ -35,17 +35,14 @@ The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core rep
 | 3528 | Influence diagrams: a decision whose expected utilities can be wrong, because evidence depends on another open decision, shows **?** instead, and the status bar says what to do. |
 | 3675 | Influence diagrams: evidence that rules out one option of a decision leaves the others open. It was refused as too improbable. |
 | 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
-| 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
 | 3809 | A large network also opens over a slow connection, at the first attempt, and the changes that others make while it loads are there afterwards. The page used to connect again and again without getting further. |
 | 3809 | A connection that hangs is noticed. After at most a minute the page connects again by itself, and at once when the computer is online again, and sends the changes that waited. It used to say *Connected* and wait. When the Wi-Fi of a whole class fails, every page gets its own place back, also when no other is free. |
 | 3791 | An *Undo* that the server refuses as too large is told as an *Undo*, also when you edit right after it. *Undo* then offers that edit and nothing older. Before, the notice spoke of a change, and *Undo* could skip to an older step. |
-| 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
 | 4378 | The canvas no longer goes on scrolling by itself after a drag at its edge that a second finger ended, or whose node somebody else deleted meanwhile. |
 | 3742 | In a network with continuous nodes, an edit that such a node doesn't allow, such as deleting it or one of its parents, is no longer sent: the page says why, in English or Portuguese, and nothing leaves the canvas. An edit that the server refuses no longer empties **Undo** and **Redo**. When **Undo** brings back a deleted node, its colour, explanation and finding come back too. |
 | 3777 | In Portuguese, **Salvar evidências** in the evidence panel is no longer cut at the panel's edge: it stands below **Carregar evidências…** where the two don't fit side by side. |
 | 3848 | A tab that was offline while you deleted your account in the same browser says, when it is back, that the account was deleted and how many changes weren't saved, and keeps none. It used to promise to keep them until you sign in with the same account, which is gone. |
 | 3609 | Influence diagrams: once you have made a decision, the option you chose is no longer marked as the best one, on its card or in the evidence panel. It was, also when another option had a higher expected utility. It still shows its expected utility and that it is observed. |
-| 4622 | If a server goes back to an earlier release, a browser now loads that release's editor with a normal reload. Before, it could show a blank page until a hard reload, because it had kept the start page of the newer release. |
 
 ### Features
 
@@ -58,7 +55,26 @@ The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core rep
 | 3658 | On a phone, or in any window narrower than 600 pixels, the evidence panel starts closed, so you see the network first. Opening or closing it there isn't remembered: your choice on a wide screen stays. |
 | 3745 | On a phone, choosing a node no longer hides the network. The node's panel, the evidence panel and the analysis open under the network, or beside it on a phone held sideways and on a tablet, one at a time, and the chosen node stays in sight. The others wait and come back as you left them, with what you typed. The node's panel has a **Close** button there. In a window of any width, what you typed in a node's panel is still there after a look at the analysis, the analysis panel no longer makes the page wider than the window, and a button of the tool rail that is on stays blue under the pointer. |
 
-## 1.2.0 (2026-12-25)
+## 1.2.1 (2026-12-29)
+
+A repair of Web 1.2.0: your last changes are no longer lost when you reload the page, and nodes moved with the arrow keys are saved.
+Nothing else changes.
+
+Built on the released core 4.52.1 and MCP module 1.3.0, as 1.2.0 is. **Operators:** no database migration; going back to 1.2.0 needs nothing.
+Edits that a browser still holds then wait there, for 30 days at most.
+
+**Known limits:** a connection that hangs is noticed only when the browser reports it or the page is reloaded. A tab that was offline while its
+account was deleted doesn't say so (#3848). The limits of 1.2.0 stay.
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
+| 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
+| 4622 | If a server goes back to an earlier release, a browser now loads that release's editor with a normal reload. Before, it could show a blank page until a hard reload, because it had kept the start page of the newer release. |
+
+## 1.2.0 (2026-12-26)
 
 Web 1.2.0 adds accounts: people sign in with Google, GitHub or another OpenID Connect provider, and their networks are
 private until they share them. Guests can still work without an account, with limits. Sign-in is off by default, and with it off a
