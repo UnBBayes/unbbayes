@@ -786,10 +786,19 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [layingOut, setLayingOut] = useState(false);
   /** The view that the last fit gave, until then null: somebody who moved the canvas since then keeps their view. */
   const fitted = useRef<Viewport | null>(null);
-  /** Brings the whole network on screen, in the next frame, when the cards are where they belong. */
+  const latestDoc = useRef(doc);
+  latestDoc.current = doc;
+  /**
+   * Brings the whole network on screen, in the next frame, when the cards are where they belong. A network with no nodes is
+   * left alone: React Flow would keep the fit waiting and run it on the first node added, which jumps the view (#3783). That
+   * is also why the canvas doesn't use React Flow's own `fitView` prop.
+   */
   const fit = useCallback(
     (duration = 0) => {
       requestAnimationFrame(() => {
+        if (!latestDoc.current?.nodes.length) {
+          return;
+        }
         void flow.fitView({ padding: FIT_MARGIN, duration }).then(() => {
           fitted.current = flow.getViewport();
         });
@@ -847,8 +856,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // compact to beliefs), scale the file's positions about their centre until the cards clear each
   // other. If even the capped factor leaves overlaps, lay the network out (once per change) when
   // editing is allowed, else show the capped spread. Then fit the network on screen.
-  const latestDoc = useRef(doc);
-  latestDoc.current = doc;
   const spreadView = useRef<NodeView | null>(null);
   const [fellBack, setFellBack] = useState(false);
   useEffect(() => {
@@ -875,7 +882,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     if (!first) {
       fit(200);
     } else if (fitView) {
-      fit(); // again: React Flow's own first fit can come before the cards are spread
+      fit(); // the first fit, once the cards are spread
     }
   }, [doc, view, status, canEdit, fellBack, autoLayout, fit, fitView]);
 
@@ -1629,8 +1636,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               nodeOrigin={nodeOrigin}
               zoomOnDoubleClick={false}
               nodesConnectable={canEdit}
-              fitView={fitView}
-              fitViewOptions={{ padding: FIT_MARGIN }}
               minZoom={MIN_ZOOM}
               proOptions={{ hideAttribution: true }}
             >
