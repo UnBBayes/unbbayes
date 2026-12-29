@@ -1,7 +1,5 @@
 package unbbayes.util.extension.install;
 
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,13 +10,9 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
-
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
+import java.util.function.Function;
 
 import unbbayes.util.Debug;
 import unbbayes.util.extension.install.PluginInstallException.Kind;
@@ -31,8 +25,9 @@ import unbbayes.util.extension.install.PluginInstallException.Kind;
  * decoded, and only as a PNG. A kept one is compared again, because anybody can change a file in the home folder.
  * <p>
  * Every method can take long, so don't call it on the interface thread. <b>Not yet public API.</b>
+ * @param <T> what a picture is for the window. Nothing in this package needs a window, so it doesn't know
  */
-public final class PluginPictures {
+public final class PluginPictures<T> {
 
 	private static final long PNG = 0x89504E470D0A1A0AL;
 	private static final long HEAD = 0x0000000D49484452L; // 13 bytes, IHDR
@@ -40,17 +35,20 @@ public final class PluginPictures {
 	private final PluginDownload download;
 	private final Path kept;
 	private final Collection<PluginPage> inside;
+	private final Function<byte[], ? extends T> reader;
 	/** the pictures inside UnBBayes, by SHA-256; null until somebody asks */
 	private Map<String, String> paths;
 
 	/**
 	 * @param kept the folder for pictures that were loaded; null to keep none
 	 * @param inside the texts that UnBBayes came with
+	 * @param reader makes the picture from the bytes of a PNG, or null if it is damaged
 	 */
-	PluginPictures(PluginDownload download, File kept, Collection<PluginPage> inside) {
+	PluginPictures(PluginDownload download, File kept, Collection<PluginPage> inside, Function<byte[], ? extends T> reader) {
 		this.download = download;
 		this.kept = kept == null ? null : kept.toPath();
 		this.inside = inside;
+		this.reader = reader;
 	}
 
 	/** @return <code>~/.unbbayes/plugin-pictures</code>; null if the home folder is unknown */
@@ -60,7 +58,7 @@ public final class PluginPictures {
 	}
 
 	/** @return the picture, if it is on this computer; null if the internet is needed */
-	public BufferedImage find(PluginScreenshot wanted) {
+	public T find(PluginScreenshot wanted) {
 		if (wanted.getPath() != null) {
 			byte[] found = readInside(wanted.getPath());
 			return found == null ? null : decode(found);
@@ -75,8 +73,8 @@ public final class PluginPictures {
 	 * @throws PluginInstallException {@link Kind#OFFLINE} or {@link Kind#DOWNLOAD_STOPPED}, and then it can work later; {@link Kind#WRONG_FILE}
 	 *             if it isn't what the list says, and then the page is shown without it
 	 */
-	public BufferedImage get(PluginScreenshot wanted) throws PluginInstallException {
-		BufferedImage found = find(wanted);
+	public T get(PluginScreenshot wanted) throws PluginInstallException {
+		T found = find(wanted);
 		if (found != null) {
 			return found;
 		}
@@ -84,7 +82,7 @@ public final class PluginPictures {
 			throw new PluginInstallException(Kind.OFFLINE, wanted + " isn't inside UnBBayes");
 		}
 		byte[] bytes = download.getPicture(wanted);
-		BufferedImage picture = fits(bytes, wanted) ? decode(bytes) : null;
+		T picture = fits(bytes, wanted) ? decode(bytes) : null;
 		if (picture == null) {
 			throw new PluginInstallException(Kind.WRONG_FILE, wanted + " isn't the picture that the list says");
 		}
@@ -182,23 +180,7 @@ public final class PluginPictures {
 	}
 
 	/** @return null if it can't be shown */
-	private static BufferedImage decode(byte[] bytes) {
-		if (!isPng(bytes)) {
-			return null;
-		}
-		Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("png");
-		if (!readers.hasNext()) {
-			return null;
-		}
-		ImageReader reader = readers.next();
-		try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-			reader.setInput(in, true, true);
-			return reader.read(0);
-		} catch (IOException | RuntimeException e) { // Java's reader answers some damaged files with others than IOException
-			Debug.println(PluginPictures.class, "Can't show a picture", e);
-			return null;
-		} finally {
-			reader.dispose();
-		}
+	private T decode(byte[] bytes) {
+		return isPng(bytes) ? reader.apply(bytes) : null;
 	}
 }

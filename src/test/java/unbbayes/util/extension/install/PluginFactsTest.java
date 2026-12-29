@@ -221,7 +221,7 @@ public class PluginFactsTest {
 		open("alone, 2.0.0");
 		assertFalse("nobody looked yet", new java.io.File(folder.plugins.getParentFile(), "plugin-pictures").exists());
 		assertEquals(Picture.Kind.READY, look(shot));
-		assertEquals(30, shelf.shelf.getPicture(shot).getImage().getWidth());
+		assertEquals(30, ((BufferedImage) shelf.shelf.getPicture(shot).getImage()).getWidth());
 		shelf.close();
 		shelf = new Shelf(folder, null, true, "alone, 2.0.0");
 		shelf.check();

@@ -108,7 +108,8 @@ public final class Shelf {
 		});
 		server.start();
 		String listAddress = offline ? "http://plugins.invalid/plugins.json" : address + "list";
-		shelf = new PluginShelf(folder.plugins, folder.others(), Folder.CORE, new PluginDownload(listAddress, address), pages, new File(folder.plugins.getParentFile(), "plugin-pictures"), around, ui);
+		shelf = new PluginShelf(folder.plugins, folder.others(), Folder.CORE, new PluginDownload(listAddress, address), pages, new File(folder.plugins.getParentFile(), "plugin-pictures"),
+				unbbayes.gui.plugins.ScreenshotReader::read, around, ui);
 	}
 
 	private static Executor daemon() {

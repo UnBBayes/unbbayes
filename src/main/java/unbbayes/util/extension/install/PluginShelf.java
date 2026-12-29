@@ -1,6 +1,5 @@
 package unbbayes.util.extension.install;
 
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -25,6 +24,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -89,9 +89,9 @@ public final class PluginShelf {
 		}
 
 		private final Kind kind;
-		private final BufferedImage image;
+		private final Object image;
 
-		private Picture(Kind kind, BufferedImage image) {
+		private Picture(Kind kind, Object image) {
 			this.kind = kind;
 			this.image = image;
 		}
@@ -100,8 +100,8 @@ public final class PluginShelf {
 			return kind;
 		}
 
-		/** @return null if it isn't {@link Kind#READY} */
-		public BufferedImage getImage() {
+		/** @return what the reader of {@link PluginShelf#open} made of it; null if it isn't {@link Kind#READY} */
+		public Object getImage() {
 			return image;
 		}
 	}
@@ -165,7 +165,7 @@ public final class PluginShelf {
 	/** reads files for the page of a plug-in: how large it is, and its pictures */
 	private final ExecutorService pages = Executors.newFixedThreadPool(3, work -> daemon(work, "plug-in page"));
 	private final Map<String, PluginPage> inside;
-	private final PluginPictures pictures;
+	private final PluginPictures<?> pictures;
 	/** how large a folder is, by path; null while it is counted */
 	private final Map<File, Long> sizes = new HashMap<File, Long>();
 	/** by what names the file */
@@ -213,10 +213,11 @@ public final class PluginShelf {
 	 * @param folder the folder for the user's plug-ins, see {@link PluginInstaller#getFolder(int)}
 	 * @param others the plug-ins in the other folders that UnBBayes loads
 	 * @param core the version of the UnBBayes that is running
+	 * @param reader makes a picture from the bytes of a PNG, or null if it is damaged. It isn't called on the interface thread
 	 * @param ui runs something on the interface thread, later
 	 */
-	public static PluginShelf open(File folder, Collection<PluginCopy> others, Version core, Executor ui) throws IOException {
-		return new PluginShelf(folder, others, core, new PluginDownload(), PluginPage.readAll(), PluginPictures.getFolder(), new Around() {
+	public static PluginShelf open(File folder, Collection<PluginCopy> others, Version core, Function<byte[], ?> reader, Executor ui) throws IOException {
+		return new PluginShelf(folder, others, core, new PluginDownload(), PluginPage.readAll(), PluginPictures.getFolder(), reader, new Around() {
 			@Override
 			public Blocked getBlocked() {
 				try {
@@ -253,8 +254,8 @@ public final class PluginShelf {
 	}
 
 	/** For tests: with a server on this computer and other texts. @param kept the folder for the screenshots */
-	PluginShelf(File folder, Collection<PluginCopy> others, Version core, PluginDownload download, Map<String, PluginPage> texts, File kept, Around around,
-			Executor ui) throws IOException {
+	PluginShelf(File folder, Collection<PluginCopy> others, Version core, PluginDownload download, Map<String, PluginPage> texts, File kept,
+			Function<byte[], ?> reader, Around around, Executor ui) throws IOException {
 		this.folder = folder;
 		this.others = new ArrayList<PluginCopy>(others);
 		this.around = around;
@@ -263,7 +264,7 @@ public final class PluginShelf {
 		this.installer = new PluginInstaller(folder, download, new PluginUnpacker(), new Disk());
 		this.ui = ui;
 		this.inside = texts;
-		this.pictures = new PluginPictures(download, kept, texts.values());
+		this.pictures = new PluginPictures<Object>(download, kept, texts.values(), reader);
 		texts.forEach((name, page) -> entry(name).page = page);
 		read(around.getBlocked());
 		anotherOpen = blocked == Blocked.ANOTHER_OPEN || around.isAnotherOpen();
@@ -1320,7 +1321,7 @@ public final class PluginShelf {
 
 	private Picture load(PluginScreenshot wanted, boolean canLoad) {
 		try {
-			BufferedImage image = canLoad ? pictures.get(wanted) : pictures.find(wanted);
+			Object image = canLoad ? pictures.get(wanted) : pictures.find(wanted);
 			return new Picture(image == null ? Picture.Kind.NEEDS_INTERNET : Picture.Kind.READY, image);
 		} catch (PluginInstallException e) {
 			Debug.println(getClass(), "Can't get the picture " + wanted, e);

@@ -397,7 +397,7 @@ final class PluginPagePanel extends JPanel implements Scrollable {
 				captions.add(new FlowText());
 				captions.get(shownShots).setName("caption" + shownShots);
 			}
-			shots.get(shownShots).show(now.getImage(), words.get("loadingPicture"));
+			shots.get(shownShots).show((BufferedImage) now.getImage(), words.get("loadingPicture"));
 			set(captions.get(shownShots), each.getCaption(), 12, false, CanvasPalette::mutedText);
 			next.add(shots.get(shownShots));
 			next.add(captions.get(shownShots));

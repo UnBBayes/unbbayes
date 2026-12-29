@@ -33,6 +33,7 @@ import org.junit.rules.TemporaryFolder;
 
 import com.sun.net.httpserver.HttpServer;
 
+import unbbayes.gui.plugins.ScreenshotReader;
 import unbbayes.util.extension.install.PluginInstallException.Kind;
 
 /** The screenshots of a plug-in's page (#4071): which are shown at all, where they come from, and that a wrong one costs nothing else. */
@@ -48,7 +49,7 @@ public class PluginPicturesTest {
 	private int asked;
 	private HttpServer server;
 	private File kept;
-	private PluginPictures pictures;
+	private PluginPictures<BufferedImage> pictures;
 
 	@Before
 	public void start() throws Exception {
@@ -67,8 +68,8 @@ public class PluginPicturesTest {
 		pictures = pictures("http://127.0.0.1:" + server.getAddress().getPort() + "/");
 	}
 
-	private PluginPictures pictures(String address) {
-		return new PluginPictures(new PluginDownload(address + "list", address), kept, Collections.<PluginPage>emptyList());
+	private PluginPictures<BufferedImage> pictures(String address) {
+		return new PluginPictures<BufferedImage>(new PluginDownload(address + "list", address), kept, Collections.<PluginPage>emptyList(), ScreenshotReader::read);
 	}
 
 	@After
@@ -289,7 +290,7 @@ public class PluginPicturesTest {
 				+ "\"sentence\": {\"en\": \"Does it.\"}}").put("screenshots", new JSONArray().put(entry("One", "screenshots/one.png")).put(entry("Two", "screenshots/two.png")));
 		PluginPage inside = PluginPage.read(text, folder);
 		String address = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
-		pictures = new PluginPictures(new PluginDownload(address + "list", address), kept, Collections.singleton(inside));
+		pictures = new PluginPictures<BufferedImage>(new PluginDownload(address + "list", address), kept, Collections.singleton(inside), ScreenshotReader::read);
 		assertNotNull("by its path", pictures.get(inside.getScreenshots(EN).get(0)));
 		assertNotNull("by its SHA-256", pictures.get(read(EN, entry("One", about(png, 8, 5))).get(0)));
 		assertEquals(0, asked);
