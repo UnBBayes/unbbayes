@@ -58,7 +58,8 @@ starts with it ([sampling](sampling.md)). Without `--population`, the rows are l
 and every relation counts as given.
 
 A relation that the population doesn't give is drawn like an attribute, and then links nothing. `describe` names it, and the arcs that need it can't be
-learned. The report of a run counts them the same way. A type without entities gives no column, so its attributes
+learned. The report of a run counts them the same way. Its questions don't tell the original model what was drawn for the relation, so there it is a link that
+nobody knows: [every entity that it could be counts](comparison-report.md#a-link-that-the-population-left-out). A type without entities gives no column, so its attributes
 aren't learned either. A relation that is given for only some entities or pairs is named too: the sampler refuses that when it needs the others.
 
 A variable whose values are entities of a type that has none is named: a run stops there.

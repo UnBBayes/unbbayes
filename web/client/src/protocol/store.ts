@@ -14,9 +14,10 @@
 import type { Shared } from '../account/sharing';
 import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
-import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
+import { changedSince, footprint, inverseOf, leftOut, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
-import { BROWSER, forgetAccount, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
+import { FIRST_MS, SILENT_MS, Silence } from './silence';
+import { BROWSER, forgetAccount, isDeletedHere, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
 export interface SocketLike {
@@ -56,6 +57,8 @@ export interface PendingOp {
 /** An edit that could not be made, and why if the page knows: also too large to send, or in need of one that was not made (#3670). */
 export interface DroppedEdit extends PendingOp {
   why?: Lost | 'too-large' | 'needed';
+  /** It was made on this page just now, and the owner had switched editing off for everybody else (#3888). */
+  refused?: true;
 }
 
 /** Changes that were too large to send, until the person has read it (#3670). */
@@ -117,10 +120,17 @@ export type AccessEnd = 'signed-out' | 'unavailable' | 'no-access' | 'account-de
 /** One edit this tab made and can take back (or put back), and how it left the nodes it touched. */
 interface Step {
   op: Op;
-  /** The op that takes it back; for a redo step, worked out again when it is redone. */
-  inverse: Op;
+  /**
+   * The op that takes it back; for a redo step, worked out again when it is redone. Null while an edit that this tab can't
+   * take back waits for its answer: undo stops at it, and the server may send a way back (#3742).
+   */
+  inverse: Op | null;
   print: Footprint;
   clientOpId: string;
+  /** What the server's way back leaves out, to send after it: folders, colours, explanations and findings. */
+  leftOut: Op[];
+  /** For a step without an inverse: the person already agreed that it can't be undone. */
+  told?: boolean;
 }
 
 /**
@@ -132,6 +142,9 @@ const SERVER_INVERSE = new Set(['remove_edge', 'set_cpt', 'set_states', 'remove_
 
 /** How long a move with the keys waits for the next press (#4038): a key held down repeats within half a second. */
 export const NUDGE_MS = 600;
+
+/** The code of the server's answer to an edit by somebody who may not edit, or not now. */
+const FORBIDDEN_ROLE = 'forbidden_role';
 
 /** The action that names the network; the server may ask for the owner token with it. */
 const RENAME = 'rename_network';
@@ -170,7 +183,7 @@ export interface UndoCounts {
   /** False while the step undo would take back is still waiting for the service. */
   undoReady: boolean;
   redoReady: boolean;
-  /** Goes up each time an edit that can't be taken back emptied the undo stack. */
+  /** Goes up each time the server made an edit that can't be taken back, so that undo starts again after it. */
   resets: number;
 }
 
@@ -189,6 +202,14 @@ export function defaultId(): string {
   const bytes = (crypto as Crypto).getRandomValues(new Uint8Array(16));
   return `op-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
+
+/**
+ * This page's random id, by which the server knows that a new connection takes the place of a silent one (#3809). Only in
+ * memory and new at every load, so a duplicated tab has one of its own.
+ */
+const PAGE_ID = defaultId();
+/** The page connects again at most this often because the browser says that the computer is online. */
+const ONLINE_EVERY_MS = 10_000;
 
 export class NetworkStore {
   status: StoreStatus = 'connecting';
@@ -220,7 +241,7 @@ export class NetworkStore {
   private lateTimer: ReturnType<typeof setTimeout> | null = null;
   /** Goes up when edits kept for longer than a reload takes were all made (#3809). */
   keptMade = 0;
-  /** How many edits wait in this browser for the account whose sign-in ended (#3376). */
+  /** How many edits wait in this browser after the sign-in ended: for the account (#3376), or made without it (#3848). */
   keptCount = 0;
   /** How many edits were not sent when the account was deleted (#3824): there is nobody left to make them. */
   lostCount = 0;
@@ -265,10 +286,33 @@ export class NetworkStore {
 
   /** Set if it is somebody else's private network, by a share link or joined (#1349). */
   shared: Shared | null = null;
+  /** A deleted account gave this network to the one signed in, which has not closed the note about it yet (#3825). */
+  given = false;
 
   /** True if this browser may look at the network but not change it (#1349). */
   get viewOnly(): boolean {
     return this.shared?.role === 'viewer';
+  }
+
+  /** True while the owner has switched editing off for everybody else (#3888); not set for somebody who may only view anyway. */
+  onlyOwnerEdits = false;
+  /** Goes up each time the server says who may edit, so that an older answer can be told from it. */
+  editingHeard = 0;
+
+  /** True if this browser could edit if the owner had not switched editing off (#3888). */
+  get watching(): boolean {
+    return this.viewOnly && this.onlyOwnerEdits;
+  }
+
+  /**
+   * The server did what the owner asked for. It also says so to every open page, and what it said after {@code heard}, the
+   * value of {@link editingHeard} before the question, is newer than this answer.
+   */
+  editingSwitched(onlyOwner: boolean, heard: number): void {
+    if (heard === this.editingHeard) {
+      this.onlyOwnerEdits = onlyOwner;
+      this.notify();
+    }
   }
 
   /** True if the server lets only the holder of the network's owner token rename it (#2972). */
@@ -293,6 +337,13 @@ export class NetworkStore {
   private undoSteps: Step[] = [];
   private resets = 0;
   private redoSteps: Step[] = [];
+  /**
+   * The ids of the edits that undo sent. Its step in redoSteps can't say it, since the next edit empties that list (#3791).
+   * An id is used once, so none has to be taken out.
+   */
+  private readonly undos = new Set<string>();
+  /** What redo had before the latest edit, for when that edit is refused; null once anything else was done (#3742). */
+  private redoBefore: { clientOpId: string; steps: Step[] } | null = null;
   /** Set while there is something to say about changes that were too large to send (#3670). */
   notMade: NotMade | null = null;
   /** The largest message the server takes, as far as the page knows. */
@@ -306,11 +357,20 @@ export class NetworkStore {
   private oneByOne = false;
   /** The id of the message sent alone on this connection. */
   private alone: string | null = null;
+  /** The ids of the edits sent on this connection that have no answer yet. */
+  private readonly onTheWay = new Set<string>();
   /** The last op the server rejected, for the UI to show with its hint. */
   lastRejection: Rejection | null = null;
 
   private readonly options: Required<Omit<StoreOptions, 'url' | 'socketFactory' | 'locks'>> & Pick<StoreOptions, 'url' | 'socketFactory'>;
   private socket: SocketLike | null = null;
+  /** The pieces so far of a long message (#3809). */
+  private pieces: string[] = [];
+  private readonly silence = new Silence(() => this.comeBack());
+  /** Something has come on this connection, so a network may be loading. */
+  private begun = false;
+  private onlineAt = -Infinity;
+  private listening = false;
   private attempts = 0;
   private resyncing = false;
   private readonly waiters = new Map<string, Waiter>();
@@ -342,13 +402,49 @@ export class NetworkStore {
   /** Opens the connection. */
   connect(): void {
     this.unsent.enter();
+    this.listen(true);
     this.open(this.confirmed && !this.resyncing ? this.confirmed.version : 0);
+  }
+
+  /** Listens to the browser for as long as the store is open. */
+  private listen(on: boolean): void {
+    if (on !== this.listening) {
+      this.listening = on;
+      const change = on ? 'addEventListener' : 'removeEventListener';
+      window[change]('online', this.online);
+      document[change]('visibilitychange', this.shown);
+    }
+  }
+
+  /** The computer is online again: the connection from before is most likely dead, though nothing says so. */
+  private readonly online = () => {
+    const loading = this.status === 'connecting' && this.socket !== null && this.begun;
+    if (!loading && Date.now() - this.onlineAt >= ONLINE_EVERY_MS) {
+      this.onlineAt = Date.now();
+      this.comeBack();
+    }
+  };
+
+  private readonly shown = () => {
+    if (document.visibilityState === 'visible') {
+      this.silence.look();
+    }
+  };
+
+  /** Gives up a connection that went silent and opens a new one, as after a lost one. */
+  private comeBack(): void {
+    if (this.status !== 'closed') {
+      this.open(this.confirmed && !this.resyncing ? this.confirmed.version : 0);
+      this.notify();
+    }
   }
 
   /** Closes the connection for good. */
   close(): void {
     this.endNudge();
     this.status = 'closed';
+    this.listen(false);
+    this.silence.stop();
     this.full = null; // it won't connect by itself any more
     this.detach()?.close(1000, 'closed by the client');
     this.stopSorting();
@@ -460,7 +556,9 @@ export class NetworkStore {
     this.held = this.held.filter((k) => !there.has(k.op.clientOpId));
     if (this.viewOnly) {
       const mine = this.pending.filter((op) => !there.has(op.clientOpId));
-      this.dropHeld();
+      if (!this.watching) {
+        this.dropHeld(); // else they wait until the owner lets people edit again (#3888)
+      }
       this.refuseOwn(mine);
     } else {
       this.makeKept(this.confirmed);
@@ -537,9 +635,15 @@ export class NetworkStore {
     }
   }
 
-  /** The waiting edits that somebody made here without an account, before this page, go back to waiting in the browser. */
+  /**
+   * The waiting edits that somebody made here without an account, before this page, go back to waiting in the browser. While
+   * only the owner may edit, so do the account's (#3888).
+   */
   private putBack(): void {
-    const back = this.pending.filter((op) => this.fromBefore.get(op.clientOpId)?.owner === BROWSER);
+    const back = this.pending.filter((op) => {
+      const kept = this.fromBefore.get(op.clientOpId);
+      return kept && (kept.owner === BROWSER || this.watching);
+    });
     if (back.length > 0) {
       this.held = [...this.held, ...back.map((op) => this.fromBefore.get(op.clientOpId)!)];
       this.pending = this.pending.filter((op) => !back.includes(op));
@@ -550,7 +654,8 @@ export class NetworkStore {
   /** Lists these edits, and stops showing any that waits as made. */
   private refuseOwn(edits: PendingOp[]): void {
     this.putBack();
-    this.drop(edits.filter((op) => this.pending.includes(op)));
+    const own = edits.filter((op) => this.pending.includes(op));
+    this.drop(this.watching ? own.map((op) => ({ ...op, refused: true })) : own);
     this.discard(this.pending);
   }
 
@@ -560,24 +665,67 @@ export class NetworkStore {
     this.refuseOwn(this.pending);
   }
 
-  /** The account is gone, so nobody can make its edits here any more: they are counted, and not kept for a sign-in. */
+  /**
+   * The account is gone, so nobody can make its edits here any more: they are counted, and not kept for a sign-in. Those made
+   * after the network opened again without it are not the account's: they stay in the browser, and are still shown (#3848).
+   */
   private loseAll(): void {
     this.putBack();
-    this.lostCount = this.pending.length;
+    const nobodys = this.pending.filter((op) => this.withoutAccount.has(op));
+    const kept = this.unsent.put(BROWSER, nobodys.map((op) => this.withTouched(op))) ? nobodys : [];
+    this.unsent.handOver(); // as for a sign-in that ended: this page never makes them
     if (this.account !== null) {
       forgetAccount(this.account);
     }
-    this.discard(this.pending);
+    const lost = this.pending.filter((op) => !kept.includes(op));
+    this.lostCount = lost.length;
+    this.keptCount = kept.length;
+    this.discard(lost);
+    this.pending = kept;
   }
 
   /** Stops showing the waiting edits as made, and answers those made on this page. */
   private discard(own: PendingOp[]): void {
     this.pending = [];
     // what was not made can't be taken back, should this browser be allowed to edit again
-    this.undoSteps = [];
-    this.redoSteps = [];
+    if (this.watching) {
+      this.forgetSteps(new Set(own.map((op) => op.clientOpId)));
+    } else {
+      this.undoSteps = [];
+      this.redoSteps = [];
+      this.redoBefore = null;
+    }
     this.countSteps();
     own.forEach((op) => this.settle(this.closedAnswer(op.clientOpId)));
+  }
+
+  /**
+   * These edits were not made: undo and redo go on without their steps. If the latest edit is one of them, redo has again
+   * what it had before it (#3742).
+   */
+  private forgetSteps(ids: Set<string>): void {
+    if (this.redoBefore && ids.has(this.redoBefore.clientOpId)) {
+      this.redoSteps = this.redoBefore.steps;
+      this.redoBefore = null;
+    }
+    const left = (steps: Step[]) => steps.filter((step) => !ids.has(step.clientOpId));
+    this.undoSteps = left(this.undoSteps);
+    this.redoSteps = left(this.redoSteps);
+    if (this.redoBefore) {
+      this.redoBefore = { ...this.redoBefore, steps: left(this.redoBefore.steps) };
+    }
+  }
+
+  /** The edit was made. If there is still no way back, undo starts again after it, and the page says so (#3742). */
+  private made(clientOpId: string): void {
+    if (this.redoBefore?.clientOpId === clientOpId) {
+      this.redoBefore = null;
+    }
+    const at = this.undoSteps.findIndex((step) => step.clientOpId === clientOpId);
+    if (at >= 0 && this.undoSteps[at].inverse === null) {
+      this.resets += this.undoSteps[at].told ? 0 : 1;
+      this.undoSteps = this.undoSteps.slice(at + 1);
+    }
   }
 
   /**
@@ -596,6 +744,12 @@ export class NetworkStore {
     return ret;
   }
 
+  /** Whether the waiting edit is the account's: made while it was signed in, here or on an earlier page. */
+  private isAccounts(op: PendingOp): boolean {
+    const before = this.fromBefore.get(op.clientOpId);
+    return before ? before.owner !== BROWSER : this.account !== null && !this.withoutAccount.has(op);
+  }
+
   /** Keeps this page's waiting edits in the browser. False if it can't: storage is off or full, or nobody knows yet for whom. */
   private keep(): boolean {
     const own = this.pending.filter((op) => !this.fromBefore.has(op.clientOpId));
@@ -606,10 +760,9 @@ export class NetworkStore {
       return false;
     }
     const { account } = this;
-    const nobodys = (op: PendingOp) => account === null || this.withoutAccount.has(op);
     const put = (owner: string, ops: PendingOp[]) => this.unsent.put(owner, ops.map((op) => this.withTouched(op)));
-    const forBrowser = put(BROWSER, own.filter(nobodys));
-    return (account === null || put(account, own.filter((op) => !nobodys(op)))) && forBrowser;
+    const forBrowser = put(BROWSER, own.filter((op) => !this.isAccounts(op)));
+    return (account === null || put(account, own.filter((op) => this.isAccounts(op)))) && forBrowser;
   }
 
   /**
@@ -623,7 +776,8 @@ export class NetworkStore {
       return false;
     }
     if (this.status === 'closed') {
-      return this.keptCount === 0; // the sign-in ended, and the strip has said what is kept
+      // the sign-in ended, and the strip has said what is kept; the account's is gone if it was deleted since (#3848)
+      return this.keptCount === 0 || (this.account !== null && isDeletedHere(this.account) && this.pending.some((op) => this.isAccounts(op)));
     }
     return !this.keep() || Date.now() - this.oldest() >= LATE_MS;
   }
@@ -663,8 +817,8 @@ export class NetworkStore {
       const gone = this.pending.filter((op) => lost.has(op.clientOpId));
       this.held = this.held.filter((k) => !lost.has(k.op.clientOpId));
       this.pending = this.pending.filter((op) => !gone.includes(op));
-      this.undoSteps = this.undoSteps.filter((step) => !lost.has(step.clientOpId));
-      this.redoSteps = this.redoSteps.filter((step) => !lost.has(step.clientOpId));
+      gone.forEach((op) => this.made(op.clientOpId)); // by the other page, whose answer this one doesn't get
+      this.forgetSteps(lost);
       gone.forEach((op) => this.settle(this.closedAnswer(op.clientOpId)));
       this.stayed();
       this.sendEdits();
@@ -699,6 +853,18 @@ export class NetworkStore {
         this.notify();
       }, left);
     }
+  }
+
+  /**
+   * Why the account's sign-in is over. A tab that was offline while the account was deleted hears only that nobody is signed
+   * in, so it looks for the note of the page that deleted it (#3848). If the page went on without the account, and only edits
+   * made since then wait, nothing of the account's is lost: they are kept, as after any sign-in that ended.
+   */
+  private signInGone(): AccessEnd {
+    if (this.pending.some((op) => this.withoutAccount.has(op)) && !this.pending.some((op) => this.isAccounts(op))) {
+      return 'signed-out';
+    }
+    return this.accountDeleted || (this.account !== null && isDeletedHere(this.account)) ? 'account-deleted' : 'signed-out';
   }
 
   /** Stops for good, since connecting again would be refused again. */
@@ -773,22 +939,28 @@ export class NetworkStore {
     const before = this.view();
     const { clientOpId, answer } = this.enqueue(action, args, id);
     const after = this.view();
-    const op = { action, args: args ?? {} };
-    const inverse = before ? inverseOf(before, op) : null;
-    if (inverse && this.tooLarge(inverse)) {
-      this.undoSteps = [];
-      this.resets += told ? 0 : 1;
-    } else if (before && after && inverse) {
-      this.undoSteps = [...this.undoSteps, { op, inverse, print: footprint(before, after), clientOpId }].slice(-UNDO_LIMIT);
-    } else if (before && after !== before && this.undoSteps.length > 0) {
-      // an edit this tab can't take back: undo must not skip over it to an older one
-      this.undoSteps = [];
-      this.resets++;
-    }
+    this.addStep({ action, args: args ?? {} }, before, after, clientOpId, told);
+    this.redoBefore = { clientOpId, steps: this.redoSteps };
     this.redoSteps = [];
     this.countSteps();
     this.notify();
     return answer;
+  }
+
+  /**
+   * Adds an edit that waits for its answer to what undo can take back. One without a way back is there too until the answer
+   * comes, so that undo doesn't skip over it to an older one (#3742).
+   */
+  private addStep(op: Op, before: NetworkDoc | null, after: NetworkDoc | null, clientOpId: string, told = false): void {
+    if (!before || !after) {
+      return;
+    }
+    const own = inverseOf(before, op);
+    const inverse = own && !this.tooLarge(own) ? own : null;
+    if (own || after !== before) {
+      const step: Step = { op, inverse, print: footprint(before, after), clientOpId, leftOut: leftOut(before, after, op), ...(inverse ? {} : { told }) };
+      this.undoSteps = [...this.undoSteps, step].slice(-UNDO_LIMIT);
+    }
   }
 
   /**
@@ -849,6 +1021,7 @@ export class NetworkStore {
   private takeBackNudge(step: Step, now: NetworkDoc): void {
     clearTimeout(this.nudged!.timer);
     this.nudged = null;
+    this.redoBefore = null;
     this.undoSteps = this.undoSteps.slice(0, -1);
     this.pending = this.pending.filter((op) => op.clientOpId !== step.clientOpId);
     this.redoSteps = [...this.redoSteps, { ...step, print: footprint(now, this.view()!) }];
@@ -886,12 +1059,13 @@ export class NetworkStore {
       return null;
     }
     this.endNudge();
-    if (!step || !now) {
+    if (!step || !now || this.viewOnly) {
       return { kind: 'nothing' };
     }
-    if (this.isPending(step.clientOpId)) {
+    if (this.isPending(step.clientOpId) || !step.inverse) {
       return { kind: 'pending' };
     }
+    this.redoBefore = null;
     this.undoSteps = this.undoSteps.slice(0, -1);
     const node = changedSince(step.print, now);
     if (node !== null) {
@@ -909,6 +1083,7 @@ export class NetworkStore {
       return null;
     }
     const { clientOpId } = this.enqueue(step.inverse.action, step.inverse.args);
+    this.undos.add(clientOpId);
     const after = this.view()!;
     this.redoSteps = [...this.redoSteps, { ...step, print: footprint(now, after), clientOpId }];
     this.countSteps();
@@ -921,7 +1096,7 @@ export class NetworkStore {
     this.endNudge();
     const step = this.redoSteps[this.redoSteps.length - 1];
     const now = this.view();
-    if (!step || !now) {
+    if (!step || !now || this.viewOnly) {
       return { kind: 'nothing' };
     }
     if (this.isPending(step.clientOpId)) {
@@ -943,15 +1118,8 @@ export class NetworkStore {
       this.notify();
       return null;
     }
-    const inverse = inverseOf(now, step.op);
     const { clientOpId } = this.enqueue(step.op.action, step.op.args);
-    const after = this.view()!;
-    if (inverse && this.tooLarge(inverse)) {
-      this.undoSteps = [];
-      this.resets++;
-    } else if (inverse) {
-      this.undoSteps = [...this.undoSteps, { op: step.op, inverse, print: footprint(now, after), clientOpId }];
-    }
+    this.addStep(step.op, now, this.view(), clientOpId);
     this.countSteps();
     this.notify();
     return null;
@@ -1045,16 +1213,24 @@ export class NetworkStore {
     }
     const last = this.pending[this.pending.length - 1] === op;
     const gone = [op, ...needed];
-    const isUndo = (p: PendingOp) => this.redoSteps.some((s) => s.clientOpId === p.clientOpId);
-    const undo = isUndo(op);
-    this.undoSteps = gone.some(isUndo) ? [] : this.undoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId));
-    this.redoSteps = undo ? this.redoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId)) : [];
+    const undo = this.undos.has(op.clientOpId);
+    // an undo that is not made leaves its change made, and undo must not skip over it to an older step
+    const notUndone = this.pending.map((p) => gone.includes(p) && this.undos.has(p.clientOpId)).lastIndexOf(true);
+    if (notUndone >= 0) {
+      // the edits made after it keep their steps
+      const later = new Set(this.pending.slice(notUndone + 1).map((p) => p.clientOpId));
+      this.undoSteps = this.undoSteps.filter((step) => later.has(step.clientOpId));
+    }
+    if (!undo) {
+      this.redoSteps = []; // unless the latest edit is one of them, see forgetSteps
+    }
+    this.forgetSteps(new Set(gone.map((p) => p.clientOpId)));
     this.pending = this.pending.filter((p) => !gone.includes(p));
     if (this.fromBefore.has(op.clientOpId)) {
       // the list of the kept edits says it, and there is no notice for the ones that needed it
       this.drop([{ ...op, why: 'too-large' }, ...needed.map((p) => ({ ...p, why: 'needed' as const }))]);
     } else {
-      this.addNotMade(undo ? 'undo' : 'change', last ? null : op, needed.length);
+      this.addNotMade(undo ? 'undo' : 'change', last || undo ? null : op, needed.length);
     }
     gone.forEach((p) => this.settle(this.tooLargeAnswer(p.clientOpId)));
   }
@@ -1068,9 +1244,13 @@ export class NetworkStore {
     }
     [...this.reads.values()].filter((op) => this.tooLarge(op)).forEach((op) => this.refuseRead(op));
     // a step that can't be sent, and those behind it
-    const usable = (steps: Step[], sent: (s: Step) => Op) => steps.slice(steps.map((s) => this.tooLarge(sent(s))).lastIndexOf(true) + 1);
+    const usable = (steps: Step[], sent: (s: Step) => Op | null) =>
+      steps.slice(steps.map((s) => sent(s)).map((op) => op !== null && this.tooLarge(op)).lastIndexOf(true) + 1);
     this.undoSteps = usable(this.undoSteps, (s) => s.inverse);
     this.redoSteps = usable(this.redoSteps, (s) => s.op);
+    if (this.redoBefore) {
+      this.redoBefore = { ...this.redoBefore, steps: usable(this.redoBefore.steps, (s) => s.op) };
+    }
   }
 
   private refuseRead(op: PendingOp): void {
@@ -1103,12 +1283,13 @@ export class NetworkStore {
     if (this.oneByOne) {
       this.sendNext();
     } else {
-      this.pending.forEach((op) => this.sendOp(op));
+      // one that is on its way already gets its answer
+      this.pending.filter((op) => !this.onTheWay.has(op.clientOpId)).forEach((op) => this.sendOp(op));
     }
   }
 
   private sendNext(): void {
-    if (this.sorting || this.away) {
+    if (this.sorting || this.away || this.onTheWay.has(this.alone ?? '')) {
       return; // it goes on after that
     }
     const next = this.pending[0] ?? [...this.reads.values()][0];
@@ -1129,7 +1310,7 @@ export class NetworkStore {
       return this.options.url(since);
     }
     const { protocol, host } = window.location;
-    const query = new URLSearchParams({ since: String(since), author: this.options.author });
+    const query = new URLSearchParams({ since: String(since), author: this.options.author, pieces: '1', page: PAGE_ID });
     return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws/networks/${encodeURIComponent(this.options.networkId)}?${query}`;
   }
 
@@ -1138,10 +1319,19 @@ export class NetworkStore {
     this.stopSorting();
     this.tableReads.clear();
     this.alone = null;
+    this.onTheWay.clear();
     this.status = 'connecting';
+    this.pieces = [];
+    this.begun = false;
+    this.silence.heard();
+    this.silence.allow(FIRST_MS);
     const socket = (this.options.socketFactory ?? ((url: string) => new WebSocket(url) as unknown as SocketLike))(this.url(since));
     this.socket = socket;
-    socket.onmessage = (event) => this.receive(event.data);
+    socket.onmessage = (event) => {
+      this.begun = true;
+      this.silence.heard();
+      this.receive(event.data);
+    };
     socket.onclose = (event) => {
       if (this.socket !== socket || this.status === 'closed') {
         return;
@@ -1168,10 +1358,11 @@ export class NetworkStore {
           return;
         }
         // also for someone who never signed in, when a network open to anyone with the link was claimed (#3083)
-        this.end(this.confirmed && this.accountDeleted ? 'account-deleted' : this.confirmed && this.account !== null ? 'signed-out' : 'unavailable');
+        this.end(this.confirmed && (this.accountDeleted || this.account !== null) ? this.signInGone() : 'unavailable');
         return;
       }
       this.socket = null;
+      this.silence.stop();
       this.stopSorting();
       this.tableReads.clear();
       this.status = 'connecting';
@@ -1222,6 +1413,9 @@ export class NetworkStore {
     if (this.status === 'ready' && this.socket && !waits && (!this.oneByOne || op.clientOpId === this.alone)) {
       const token = this.renameNeedsToken && flatten({ action: op.action, args: op.args ?? {} }).some((o) => o.action === RENAME)
         ? this.options.ownerToken() : null;
+      if (this.isPending(op.clientOpId)) {
+        this.onTheWay.add(op.clientOpId);
+      }
       this.socket.send(JSON.stringify({ type: 'op', ...op, ...(token ? { ownerToken: token } : {}) }));
     }
   }
@@ -1253,14 +1447,51 @@ export class NetworkStore {
   // ----------------------------------------------------------------------------------------
   // messages
 
+  /**
+   * Puts a long message together, which comes in pieces so that it also gets through a slow connection (#3809): each starts
+   * with a `+`, or a `.` if it is the last one. The server sends more only as they are confirmed. An older server sends every
+   * message whole, and a whole message starts with a `{`.
+   *
+   * @returns the whole message, or null while more is to come
+   */
+  private whole(text: string): string | null {
+    const last = text.startsWith('.');
+    if (!last && !text.startsWith('+')) {
+      return text;
+    }
+    this.pieces.push(text.slice(1));
+    this.keepsComing();
+    this.socket?.send('{"type":"piece"}');
+    if (!last) {
+      return null;
+    }
+    const whole = this.pieces.join('');
+    this.pieces = [];
+    return whole;
+  }
+
+  /** This server sends small messages or pieces, so while it loads the network a shorter silence is too long. `ready` says how it goes on. */
+  private keepsComing(): void {
+    if (this.status === 'connecting') {
+      this.silence.allow(SILENT_MS);
+    }
+  }
+
   private receive(data: unknown): void {
+    const text = this.whole(String(data));
+    if (text === null) {
+      return;
+    }
     let message: ServerMessage;
     try {
-      message = JSON.parse(String(data)) as ServerMessage;
+      message = JSON.parse(text) as ServerMessage;
     } catch {
       return;
     }
     switch (message.type) {
+      case 'alive':
+        this.keepsComing();
+        return; // nothing to show
       case 'state': {
         const { type: _type, ...doc } = message;
         this.confirmed = doc;
@@ -1276,14 +1507,18 @@ export class NetworkStore {
         this.legacy = message.legacy === true;
         this.linkEnds = message.linkEnds ?? null;
         this.shared = message.shared ?? null;
+        this.given = message.given === true;
+        this.onlyOwnerEdits = message.onlyOwnerEdits === true;
+        this.editingHeard++;
         this.maxMessage = message.maxMessage ?? DEFAULT_MAX_MESSAGE;
         this.answersLogged = message.logged === true;
+        this.silence.allow(message.alive === true ? SILENT_MS : null);
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;
           if (message.shared?.role === 'viewer' && this.pending.length > 0) {
             // what is left is a link to look at it, which would refuse the edits: they wait for the account
-            this.end(this.accountDeleted ? 'account-deleted' : 'signed-out');
+            this.end(this.signInGone());
             break;
           }
         }
@@ -1293,6 +1528,10 @@ export class NetworkStore {
           this.refuseTooLarge();
         }
         this.sendWaiting();
+        break;
+      case 'editing':
+        this.editingHeard++;
+        this.nowEditing(message.onlyOwnerEdits === true, message.role);
         break;
       case 'op':
         this.remoteOp(message);
@@ -1311,6 +1550,32 @@ export class NetworkStore {
         break;
     }
     this.notify();
+  }
+
+  /** The new owner closed the note about the network that was given to them (#3825): off here, and on the server for every device. */
+  closeGiven(fetcher: typeof fetch = fetch): void {
+    this.given = false;
+    this.notify();
+    // if this fails the note comes back with the next connection
+    void fetcher(`/api/networks/${encodeURIComponent(this.networkId)}/given`, { method: 'DELETE' }).catch(() => undefined);
+  }
+
+  /**
+   * The owner switched editing off or on for everybody else (#3888). Edits on their way get their own answers: some were
+   * made before the switch. Kept ones that can be made again now are.
+   */
+  private nowEditing(onlyOwner: boolean, role: string | undefined): void {
+    const watched = this.watching;
+    this.onlyOwnerEdits = onlyOwner;
+    if (role !== undefined && this.shared) {
+      this.shared = { ...this.shared, role };
+    }
+    if (this.watching) {
+      this.endNudge();
+    } else if (watched && !this.viewOnly) {
+      this.refuseTooLarge();
+      this.takeUpKept();
+    }
   }
 
   /** An accepted op from another client, or one of this client's replayed after a reconnect. */
@@ -1334,7 +1599,10 @@ export class NetworkStore {
    * sign-in on the server logs it under an author of its own choosing (#2973).
    */
   private dropPending(op: OpMessage): void {
-    this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
+    if (this.isPending(op.clientOpId)) {
+      this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
+      this.made(op.clientOpId); // its answer was lost, and with it any way back
+    }
   }
 
   /** Applies an accepted op to the confirmed network; resyncs and returns false if it can't. */
@@ -1364,6 +1632,7 @@ export class NetworkStore {
     const op = this.pending.find((p) => p.clientOpId === id);
     if (id) {
       this.reads.delete(id);
+      this.onTheWay.delete(id);
     }
     if (answer.type === 'busy') {
       if (op) {
@@ -1376,7 +1645,9 @@ export class NetworkStore {
     }
     if (op) {
       this.pending = this.pending.filter((p) => p !== op);
-      const wasKept = this.fromBefore.has(op.clientOpId);
+      const kept = this.fromBefore.get(op.clientOpId);
+      // the owner may have switched editing off, or this person has another role: the next message says which (#3888)
+      const mayNotNow = answer.type === 'rejected' && answer.error?.code === FORBIDDEN_ROLE && this.shared !== null;
       if (answer.type === 'accepted' && answer.logged && this.confirmed) {
         if (answer.version === this.confirmed.version + 1) {
           this.confirm(op.action, op.args, answer.version);
@@ -1384,18 +1655,24 @@ export class NetworkStore {
           this.resync();
         }
         // version <= confirmed: already in, from the state or a replay
-      } else if (answer.type === 'rejected' && wasKept) {
+      } else if (mayNotNow && kept) {
+        this.held = [...this.held, kept];
+        this.making = null;
+      } else if (mayNotNow) {
+        this.drop([{ ...op, refused: true }]);
+      } else if (answer.type === 'rejected' && kept) {
         this.drop([op]);
       } else if (answer.type === 'rejected' && answer.error) {
         this.lastRejection = { clientOpId: op.clientOpId, action: op.action, error: answer.error };
+      }
+      if (answer.type === 'accepted') {
+        this.adoptServerInverse(op, answer);
+        this.made(op.clientOpId);
+      } else {
         // a refused edit (or undo, or redo) never happened, so there is nothing to take back
-        this.undoSteps = this.undoSteps.filter((s) => s.clientOpId !== op.clientOpId);
-        this.redoSteps = this.redoSteps.filter((s) => s.clientOpId !== op.clientOpId);
-        this.countSteps();
+        this.forgetSteps(new Set([op.clientOpId]));
       }
-      if (answer.type === 'accepted' && SERVER_INVERSE.has(op.action)) {
-        this.adoptServerInverse(op.clientOpId, answer);
-      }
+      this.countSteps();
     }
     this.settle(answer);
     this.answered(id);
@@ -1411,20 +1688,18 @@ export class NetworkStore {
   /**
    * Puts the inverse the server sent in place of the one worked out here, for the undo step of this
    * edit if it is still there (#1395). The local one stays when the server sent none, or one too large to send (#3670).
+   * A step without a local one takes the server's for any action (#3742).
    */
-  private adoptServerInverse(clientOpId: string, answer: OpAnswer): void {
+  private adoptServerInverse({ clientOpId, action }: PendingOp, answer: OpAnswer): void {
     const inverse = answer.result?.inverse;
     if (!inverse || typeof inverse.action !== 'string' || !inverse.args) {
       return;
     }
     this.undoSteps = this.undoSteps.map((s) => {
-      if (s.clientOpId !== clientOpId) {
+      if (s.clientOpId !== clientOpId || (s.inverse && !SERVER_INVERSE.has(action))) {
         return s;
       }
-      // the server's remove_node inverse does not put the node back in its folder (#969), which this
-      // tab's own does: keep that part, after the node is back
-      const folders = flatten(s.inverse).filter((o) => o.action === 'set_hierarchy');
-      const theirs = folders.length > 0 ? withAfter(inverse, folders) : { action: inverse.action, args: inverse.args };
+      const theirs = s.leftOut.length > 0 ? withAfter(inverse, s.leftOut) : { action: inverse.action, args: inverse.args };
       return this.tooLarge(theirs) ? s : { ...s, inverse: theirs };
     });
   }

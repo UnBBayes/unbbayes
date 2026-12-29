@@ -86,6 +86,8 @@ final class LinkCases {
 		final Map<SimpleSSBNNode, List<OrdinaryVariable[]>> parents = new LinkedHashMap<SimpleSSBNNode, List<OrdinaryVariable[]>>();
 		/** the parents that belong to the same MFrag */
 		final Set<SimpleSSBNNode> sameMFrag = new LinkedHashSet<SimpleSSBNNode>();
+		/** which entities belong together (#4192); null if the table can't depend on it */
+		Combinations combinations;
 		/** the nodes of the network for the links */
 		final Map<SimpleSSBNNode, Entity> nodes = new LinkedHashMap<SimpleSSBNNode, Entity>();
 
@@ -121,7 +123,8 @@ final class LinkCases {
 		}
 
 		private boolean isLike(Case other) {
-			if (instance.isUsingDefaultDistribution() != other.instance.isUsingDefaultDistribution() || !parents.keySet().equals(other.parents.keySet())) {
+			if (instance.isUsingDefaultDistribution() != other.instance.isUsingDefaultDistribution() || !parents.keySet().equals(other.parents.keySet())
+					|| !java.util.Objects.equals(combinations, other.combinations)) {
 				return false;
 			}
 			for (SimpleSSBNNode parent : parents.keySet()) {
@@ -300,6 +303,7 @@ final class LinkCases {
 			Case one = new Case(group.getKey(), first.conditions);
 			one.instance = first.instance;
 			one.parents.putAll(first.parents);
+			one.combinations = first.combinations;
 			out.add(one);
 		}
 		return out;

@@ -142,7 +142,8 @@ class AccuracyPage extends PartPanel {
 				Text user = new Text(words.get("endFor", names), Font.PLAIN, -1, true);
 				user.setName("endFor");
 				user.setToolTipText(user.getText());
-				user.setPreferredSize(new Dimension(Math.min(user.getPreferredSize().width, UIScale.scale(150)), user.getPreferredSize().height));
+				user.setPreferredSize(new Dimension(Math.min(user.getPreferredSize().width, UIScale.scale(150)),
+						Look.link("removeEnd", words.get("remove")).getPreferredSize().height)); // all rows are as high as one with Remove
 				box.add(user, BorderLayout.EAST);
 				addTo(why, why.getComponentCount() == 0 ? 0 : 4, note("endStays", words.get("endStays", words.decimal(value), names)));
 			}
@@ -158,6 +159,9 @@ class AccuracyPage extends PartPanel {
 	private String useSteps(String typed) {
 		int wanted = typed.matches("[0-9]{1,9}") ? Integer.parseInt(typed) : 0;
 		NodeNumber number = node.getNumber();
+		if (number == null) {
+			return null; // Undo gave it states, and the field that goes away loses the focus
+		}
 		if (wanted < 1 || wanted > NumberEdits.MOST_STEPS && wanted != number.getWantedBins()) {
 			return words.get("stepsType", NumberEdits.MOST_STEPS);
 		}
@@ -170,6 +174,9 @@ class AccuracyPage extends PartPanel {
 
 	private String addEnd(String typed) {
 		NodeNumber number = node.getNumber();
+		if (number == null) {
+			return null; // as in useSteps
+		}
 		String problem = numbers.problemOf(typed, number.getType().isWhole());
 		if (problem != null) {
 			return problem;

@@ -36,8 +36,10 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import zipfile
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
@@ -296,20 +298,75 @@ def baseline(agg):
 
 # --- GitHub (collect) ---
 
+AT_A_TIME = 6         # calls side by side in newest()
+CALL_SECONDS = 180    # the longest that one call may take; a job log or a run's logs come in about 10 s
+
+
+class GivenUp(Exception):
+    """A call that didn't start, because newest() gives up."""
+
+
+class Calls:
+    """The `gh` calls of all threads. stop() ends those that run and lets no new one start, so that a time limit in the main thread ends the
+    whole program: Python waits for its threads before it ends, and a thread waits for its call."""
+
+    def __init__(self):
+        self.lock, self.running, self.stopped = threading.Lock(), set(), False
+
+    def run(self, args, stdout=subprocess.PIPE):
+        """What `gh <args>` writes, as bytes; to the file `stdout` when one is given."""
+        cmd = ["gh", *args]
+        with self.lock:
+            if self.stopped:
+                raise GivenUp(" ".join(cmd))
+            call = subprocess.Popen(cmd, stdout=stdout, stderr=subprocess.PIPE)
+            self.running.add(call)
+        try:
+            out, err = call.communicate(timeout=CALL_SECONDS)
+        except BaseException:        # also the time limit, when the main thread is the one that waits here
+            call.kill()
+            call.communicate()
+            raise
+        finally:
+            with self.lock:
+                self.running.discard(call)
+        if call.returncode:
+            raise subprocess.CalledProcessError(call.returncode, cmd, out, err)
+        return out
+
+    def stop(self):
+        with self.lock:
+            self.stopped = True
+            for call in self.running:
+                call.kill()
+
+    def go_on(self):
+        with self.lock:
+            self.stopped = False
+
+
+CALLS = Calls()
+
+
 def gh_json(path):
-    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+    return json.loads(CALLS.run(["api", path]))
 
 
 def gh_text(path):
     # job logs hold terminal colour codes, which gh refuses to print without this flag
-    return subprocess.run(["gh", "api", path, "--allow-escape-sequences"], check=True, capture_output=True,
-                          text=True, errors="replace").stdout
+    return CALLS.run(["api", path, "--allow-escape-sequences"]).decode("utf-8", "replace")
 
 
 def gh_file(path, target):
-    """Saves the answer to a call that returns a file (GitHub redirects to it)."""
-    with open(target, "wb") as f:
-        subprocess.run(["gh", "api", path], check=True, stdout=f)
+    """Saves the answer to a call that returns a file (GitHub redirects to it). Tries twice: GitHub now and then cuts off a run's logs."""
+    for last in (False, True):
+        try:
+            with open(target, "wb") as f:
+                CALLS.run(["api", path], stdout=f)
+            return
+        except subprocess.CalledProcessError:
+            if last:
+                raise
 
 
 def kept(lines):
@@ -379,22 +436,38 @@ def newest(run_folder, shards, cache, n=10, look_back=60):
                       f"&created=%3C%3D{start}")["workflow_runs"]
     before = sorted((r for r in listing if counts(r) and r["updated_at"] <= start), key=lambda r: r["updated_at"], reverse=True)
     picked, have = [], {s: 0 for s in shards}
-    for run in before[:look_back]:
-        if len(picked) >= n and all(v >= n for v in have.values()):
-            break
-        jobs, _ = all_jobs(run["id"])
-        ran = {shard_of(j["name"]) for j in jobs if job_times(j) is not None}
-        wanted = [s for s in have if s in ran and have[s] < n]
-        if not any(TEST_JOBS.match(j["name"]) and job_times(j) is not None for j in jobs) or (len(picked) >= n and not wanted):
-            continue
-        folder = os.path.join(cache, str(run["id"]))
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
-            json.dump({"run": {"id": run["id"]}, "jobs": jobs}, f)
-        save_logs(run["id"], jobs, folder)
-        picked.append(folder)
-        for s in wanted:
-            have[s] += 1
+    # Side by side: one after the other, ten logs took 95 s and 60 lists of jobs 48 s, so the guard ran out of its 120 s in 44 of
+    # 72 checks (2026-12-29, #3624). The choice stays the same, because the lists are looked at in their order.
+    pool, done = ThreadPoolExecutor(AT_A_TIME), False
+    try:
+        saving = []
+        for i in range(0, len(before[:look_back]), AT_A_TIME):
+            block = before[:look_back][i:i + AT_A_TIME]
+            if len(picked) >= n and all(v >= n for v in have.values()):
+                break
+            for run, (jobs, _) in zip(block, pool.map(all_jobs, [r["id"] for r in block])):
+                if len(picked) >= n and all(v >= n for v in have.values()):
+                    break
+                ran = {shard_of(j["name"]) for j in jobs if job_times(j) is not None}
+                wanted = [s for s in have if s in ran and have[s] < n]
+                if not any(TEST_JOBS.match(j["name"]) and job_times(j) is not None for j in jobs) or (len(picked) >= n and not wanted):
+                    continue
+                folder = os.path.join(cache, str(run["id"]))
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
+                    json.dump({"run": {"id": run["id"]}, "jobs": jobs}, f)
+                saving.append(pool.submit(save_logs, run["id"], jobs, folder))
+                picked.append(folder)
+                for s in wanted:
+                    have[s] += 1
+        for saved in saving:
+            saved.result()      # an error in a thread is an error here
+        done = True
+    finally:
+        if not done:            # an error, or the guard's time limit: end the calls that run, or their threads keep the program alive
+            CALLS.stop()
+        pool.shutdown(cancel_futures=True)
+        CALLS.go_on()
     return picked[::-1]
 
 

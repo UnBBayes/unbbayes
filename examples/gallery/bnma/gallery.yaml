@@ -12,7 +12,7 @@ models:
     decisions: 2
     values: 0
     arcs: 13
-    citation: "Kotalik, C.J., Rowland, F.E., Marcot, B.G., Skrabis, K., Walters, D.M., Hinck, J.E., Clements, W., Richer, E. & Isanhart, J. (2026). Causal networks to inform decisions for ecological restoration. Environmental Management, 76(7)"
+    citation: "Kotalik, C.J., Rowland, F.E., Marcot, B.G., Skrabis, K., Walters, D.M., Hinck, J.E., Clements, W., Richer, E. & Isanhart, J. (2026). Causal networks to inform decisions for ecological restoration. Environmental Management, 76(1), 7. doi:10.1007/s00267-025-02323-x. Correction: doi:10.1007/s00267-026-02411-6"
     doi: "10.59381/aueoizszbj"
     notice:
       title: "BrownTroutBDN_v250804"
@@ -176,7 +176,7 @@ models:
     decisions: 0
     values: 0
     arcs: 72
-    citation: "Xie, G. (2024). A Bayesian network for modelling the Lady tasting tea experiment. PLoS ONE, 19(7):e0307866"
+    citation: "Xie, G. (2024). A Bayesian network for modelling the Lady tasting tea experiment. PLoS ONE, 19(7):e0307866. doi:10.1371/journal.pone.0307866"
     doi: "10.59381/icynivzdkw"
     notice:
       title: "The Lady Tasting Tea_extension"
@@ -194,6 +194,8 @@ models:
       retrieved: "2026-12-26"
       page_read: "2026-12-28"
     ship: true
+    names: "The author publishes as Gang Xie and as John Xie."
+    names_source: "https://orcid.org/0000-0002-3173-7609"
   - id: "monty-hall"
     title: "Monty Hall Decision Problem"
     file: "monty-hall.net"

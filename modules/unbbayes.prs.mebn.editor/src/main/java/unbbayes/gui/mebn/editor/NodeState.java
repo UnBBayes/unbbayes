@@ -77,7 +77,7 @@ final class NodeState {
 			node.getPossibleValueLinkList().add(state.link); // the same link in the same place, which addPossibleValueLink doesn't give
 			setKnown(state.link.getState(), state.known);
 		}
-		if (!Objects.equals(table, node.getTableFunction())) {
+		if (table != node.getTableFunction()) { // the same object, by which NumberEdits knows the starting distribution
 			node.setTableFunction(table);
 		}
 		node.getRandomVariableFindingList().clear();

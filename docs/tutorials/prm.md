@@ -83,19 +83,20 @@ UnBBayes builds a Bayesian network from the cells related to that one: one node 
 `<table>_<id>_<column>`, with the probabilities of the dependency. It opens the network already compiled.
 The nodes are placed at random ([#536](https://github.com/UnBBayes/unbbayes/issues/536)): drag them where you like.
 
-![The compiled network: Augustine's and Mary's blood type nodes above George Washington's, which is A with 60.94 % and O with 39.06 %](../assets/tutorials/prm/light/03-compiled.png#only-light)
-![The compiled network: Augustine's and Mary's blood type nodes above George Washington's, which is A with 60.94 % and O with 39.06 %](../assets/tutorials/prm/dark/03-compiled.png#only-dark)
+![The compiled network: Augustine's and Mary's blood type nodes above George Washington's, which is A with 29.03 %, B with 29.03 %, AB with 10.88 % and O with 31.06 %](../assets/tutorials/prm/light/03-compiled.png#only-light)
+![The compiled network: Augustine's and Mary's blood type nodes above George Washington's, which is A with 29.03 %, B with 29.03 %, AB with 10.88 % and O with 31.06 %](../assets/tutorials/prm/dark/03-compiled.png#only-dark)
 
 | Node | A | B | AB | O |
 |---|---|---|---|---|
-| Person_Augustine_BloodType | 75.00 % | 0.00 % | 0.00 % | 25.00 % |
-| Person_Mary_BloodType | 75.00 % | 0.00 % | 0.00 % | 25.00 % |
-| AuxPerson_Mary_BloodType | 75.00 % | 0.00 % | 0.00 % | 25.00 % |
-| Person_George Washington_BloodType | 60.94 % | 0.00 % | 0.00 % | 39.06 % |
+| Person_Augustine_BloodType | 30.73 % | 30.73 % | 13.54 % | 25.00 % |
+| Person_Mary_BloodType | 30.73 % | 30.73 % | 13.54 % | 25.00 % |
+| AuxPerson_Mary_BloodType | 30.73 % | 30.73 % | 13.54 % | 25.00 % |
+| Person_George Washington_BloodType | 29.03 % | 29.03 % | 10.88 % | 31.06 % |
 
-Augustine's and Mary's parents are not in the table, so the plug-in gives them the first column of the
-dependency's table, the one for two parents of type A: 75 % A and 25 % O, and no chance of B or AB ([#535](https://github.com/UnBBayes/unbbayes/issues/535)).
-George Washington's blood type follows from theirs.
+Augustine's and Mary's parents are not in the table. The plug-in then takes each value of an unknown parent
+as equally likely: these two get the average of the dependency's table over all the blood types their parents
+could have. After compiling, the window says for how many objects a parent was unknown (here two) and what was
+assumed. George Washington's blood type follows from theirs.
 
 ## 3. Tell UnBBayes Mary's blood type
 
@@ -108,18 +109,19 @@ George Washington's blood type follows from theirs.
 
 The new network has Mary's node set to O, and George Washington's blood type changes:
 
-![The network compiled again: Mary's node is O with 100 %, George Washington's is A with 37.5 % and O with 62.5 %](../assets/tutorials/prm/light/05-given-mary.png#only-light)
-![The network compiled again: Mary's node is O with 100 %, George Washington's is A with 37.5 % and O with 62.5 %](../assets/tutorials/prm/dark/05-given-mary.png#only-dark)
+![The network compiled again: Mary's node is O with 100 %, George Washington's is A with 22.13 %, B with 22.13 % and O with 55.73 %](../assets/tutorials/prm/light/05-given-mary.png#only-light)
+![The network compiled again: Mary's node is O with 100 %, George Washington's is A with 22.13 %, B with 22.13 % and O with 55.73 %](../assets/tutorials/prm/dark/05-given-mary.png#only-dark)
 
 | Blood type | No evidence | Given Mary's is O |
 |---|---|---|
-| A | 60.94 % | 37.50 % |
-| B | 0.00 % | 0.00 % |
-| AB | 0.00 % | 0.00 % |
-| O | 39.06 % | 62.50 % |
+| A | 29.03 % | 22.13 % |
+| B | 29.03 % | 22.13 % |
+| AB | 10.88 % | 0.00 % |
+| O | 31.06 % | 55.73 % |
 
-A mother of type O passes on an O gene, so O becomes the more likely type. Type only A or O in the parents'
-cells: B or AB has probability 0 here, and the network then shows 0 % everywhere, without a message ([#535](https://github.com/UnBBayes/unbbayes/issues/535)).
+A mother of type O passes on an O gene, so O becomes the more likely type. Findings that
+the table rules out, such as two parents of type O and a child of type A, make compiling say that the findings
+can't all be true.
 
 ## The other PRM plug-in: PRM - RU
 
@@ -211,8 +213,6 @@ With PRM - RU installed, **File > Open** goes straight to the file chooser, what
 
 - [#533](https://github.com/UnBBayes/unbbayes/issues/533): the other example, `BloodType.sql`, opens but cannot be
   compiled: the plug-in allows only one dependency on the same attribute. Use `BloodType_AUX.sql`.
-- [#535](https://github.com/UnBBayes/unbbayes/issues/535): a person whose parents are unknown gets the first
-  column of the table (B and AB impossible), and impossible evidence gives 0 % everywhere without a message.
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): the compiled network places its nodes at random.
 
 ## Next steps

@@ -118,6 +118,19 @@ class PluginListTest(unittest.TestCase):
         self.publish("a.zip", "1.0.0", dist(("a.id", "1.0.0", CORE4), ("a.part", "1.0", none)))
         self.assertEqual(self.make()["plugins"]["a.zip"]["versions"], [])  # all for UnBBayes 4: as before
 
+    def test_a_screenshot_is_named_by_what_the_file_is(self):
+        data = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + (8).to_bytes(4, "big") + (5).to_bytes(4, "big")
+        path = self.root / "plugin-pages/a.zip/screenshots/one.png"
+        path.parent.mkdir()
+        path.write_bytes(data)
+        page = {"format": 1, "screenshots": [{"caption": {"en": "One", "pt": "Um"}, "file": {"en": "screenshots/one.png"}}]}
+        self.write("plugin-pages/a.zip/page.json", json.dumps(page))
+        self.assertEqual(self.make()["plugins"]["a.zip"]["screenshots"], [{"caption": {"en": "One", "pt": "Um"}, "file": {"en": {
+            "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "width": 8, "height": 5}}}])
+        page["screenshots"][0]["caption"]["pt"] = "x" * 61
+        self.write("plugin-pages/a.zip/page.json", json.dumps(page))
+        self.assertStops("caption.pt")
+
     def test_the_texts_keep_their_own_format(self):
         self.write("plugin-pages/a.zip/page.json", '{"format": 2, "name": {"en": "A", "pt": "A"}}')
         made = self.make()

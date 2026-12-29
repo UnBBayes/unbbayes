@@ -9,6 +9,7 @@ import unbbayes.util.Debug;
 import java.awt.datatransfer.*;
 import java.util.*;
 import java.util.List; // not the one of java.awt
+import java.util.Locale;
 
 /**
  * ExcelAdapter enables Copy-Paste Clipboard functionality on JTables. The
@@ -87,8 +88,8 @@ public class ExcelAdapter implements ActionListener {
 			}
 			for (int i = 0; i < numrows; i++) {
 				for (int j = 0; j < numcols; j++) {
-					sbf.append(jTable1.getValueAt(rowsselected[i],
-							colsselected[j]));
+					// all decimals, not only those shown (#4426)
+					sbf.append(CptTableModel.exactText(jTable1, rowsselected[i], colsselected[j]));
 					if (j < numcols - 1)
 						sbf.append("\t");
 				}
@@ -120,21 +121,21 @@ public class ExcelAdapter implements ActionListener {
 	}
 
 	/**
-	 * Writes lines of values into the table, from this cell on; what lies outside is left out. If one of the cells belongs to a
-	 * table that is calculated, nothing is written and the user reads why (issue #3483).
+	 * Writes lines of values into the table, from this cell on; what lies outside is left out. A cell without a text leaves
+	 * the cell of the table as it is (issue #4505). If one of the cells belongs to a
+	 * table that is calculated, or a text isn't a number that can be read in one way, nothing is written and the user reads why
+	 * (issues #3483 and #4426).
 	 */
 	void paste(String text, int startRow, int startCol) {
 		List<String[]> lines = new ArrayList<String[]>();
 		String refusal = null;
-		StringTokenizer rows = new StringTokenizer(text, "\r\n");
-		while (rows.hasMoreTokens()) {
-			StringTokenizer cells = new StringTokenizer(rows.nextToken(), "\t");
-			String[] line = new String[cells.countTokens()];
+		// split, not StringTokenizer: an empty cell or row keeps its place (issue #4505)
+		for (String row : text.split("\r\n|\r|\n")) {
+			String[] line = row.split("\t", -1);
 			for (int j = 0; j < line.length; j++) {
-				line[j] = cells.nextToken();
-				if (refusal == null && isInside(startRow + lines.size(), startCol + j)
+				if (refusal == null && !line[j].isEmpty() && isInside(startRow + lines.size(), startCol + j)
 						&& jTable1.getModel() instanceof CptTableModel) {
-					refusal = ((CptTableModel) jTable1.getModel()).refusal(jTable1.convertColumnIndexToModel(startCol + j));
+					refusal = refusal((CptTableModel) jTable1.getModel(), line[j], startRow + lines.size(), startCol + j);
 				}
 			}
 			lines.add(line);
@@ -145,11 +146,23 @@ public class ExcelAdapter implements ActionListener {
 		}
 		for (int i = 0; i < lines.size(); i++) {
 			for (int j = 0; j < lines.get(i).length; j++) {
-				if (isInside(startRow + i, startCol + j)) {
+				if (!lines.get(i)[j].isEmpty() && isInside(startRow + i, startCol + j)) {
 					jTable1.setValueAt(lines.get(i)[j], startRow + i, startCol + j);
 				}
 			}
 		}
+	}
+
+	/** @return why this text can't go into this cell of the view, or null if it can */
+	private String refusal(CptTableModel model, String text, int row, int column) {
+		int modelColumn = jTable1.convertColumnIndexToModel(column);
+		String refusal = model.refusal(modelColumn);
+		boolean hasNumber = model.numberAt(jTable1.convertRowIndexToModel(row), modelColumn) != null;
+		if (refusal != null || !hasNumber || text.trim().isEmpty()) {
+			return refusal;
+		}
+		String problem = TableNumber.read(text, Locale.getDefault()).getProblem();
+		return problem == null ? null : TableNumber.message("tableNotPasted", problem);
 	}
 
 	private boolean isInside(int row, int column) {

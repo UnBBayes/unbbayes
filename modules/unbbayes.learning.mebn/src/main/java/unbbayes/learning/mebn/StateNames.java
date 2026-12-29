@@ -295,13 +295,14 @@ final class StateNames {
 				states.add(a.getJSONArray("states").getJSONObject(k).getString("written"));
 			}
 			Set<String> listed = new HashSet<String>();
-			for (unbbayes.prs.mebn.entity.Entity e : mebn.getDomainResidentNode(node).getPossibleValueList()) {
+			unbbayes.prs.mebn.ResidentNode learned = NumberNodes.learned(mebn, node);
+			for (unbbayes.prs.mebn.entity.Entity e : learned.getPossibleValueList()) {
 				listed.add(e.getName());
 			}
 			if (listed.size() != states.size() || !listed.equals(new HashSet<String>(states))) {
 				throw new IllegalArgumentException("The mapping is of another MTheory: the states of " + node + " are " + listed);
 			}
-			names.put(node, states);
+			names.put(learned.getName(), states);
 		}
 		remember(mebn, names);
 	}

@@ -153,6 +153,20 @@ public class PNEditionPane extends JPanel {
 
 	private final ToolBarEdition tbEdition;
 
+	/** The tools with words in the window of Core 5.0 (#2985), which press the buttons of {@link #tbEdition}; null in today's. */
+	private ModelTools modelTools;
+
+	/** The row that takes the place of {@link #jtbEdition} in the window of Core 5.0 (#2985); null in today's. */
+	private ModelHeader modelHeader;
+
+	/** The list of the nodes, {@link #canvasPlace} and the place for the node's panel; null in today's window. */
+	private ModelColumns modelColumns;
+	/** In the window of Core 5.0, the canvas with the node's table under it (#2987). */
+	private ModelTableDock tableDock;
+
+	/** The canvas with the tools above it, and room for the table below; null in today's window. */
+	private JPanel canvasPlace;
+
 	private final JButton btnPrintNet;
 
 	private final JButton btnPrintTable;
@@ -230,7 +244,20 @@ public class PNEditionPane extends JPanel {
 			}
 		};
 		jtbEdition = new JToolBar();
-		centerPanel = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
+		centerPanel = new JSplitPane(JSplitPane.VERTICAL_SPLIT) {
+			private static final long serialVersionUID = 1L;
+
+			/** The tools stay above the canvas also when a plug-in's window puts it here itself, as OOBN's does (#2985). */
+			@Override
+			public void setRightComponent(Component c) { // setBottomComponent calls it too
+				if (c != null && c != modelColumns && modelTools != null
+						&& javax.swing.SwingUtilities.isDescendingFrom(netWindow.getGraphPane(), c)) {
+					showCanvas(c);
+				} else {
+					super.setRightComponent(c);
+				}
+			}
+		};
 		centerPanel.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
 			if (!makingRoom) {
 				heightAtDivider = cpfPane == null ? 0 : cpfPane.getPreferredSize().height;
@@ -279,10 +306,13 @@ public class PNEditionPane extends JPanel {
 		jtbEdition.add(btnPreviewTable);
 		jtbEdition.add(btnSaveTableImage);
 
-		jtbEdition.addSeparator();
-
 		tbEdition = new ToolBarEdition();
-		jtbEdition.add(tbEdition);
+		if (netWindow.getGraphPane() != null && WindowStyle.current() == WindowStyle.NEW) {
+			modelTools = new ModelTools(this, netWindow.getGraphPane(), resource);
+		} else {
+			jtbEdition.addSeparator();
+			jtbEdition.add(tbEdition);
+		}
 
 		jtbEdition.addSeparator();
 
@@ -300,7 +330,12 @@ public class PNEditionPane extends JPanel {
 		jtbEdition.add(btnFilterNodes);
 		jtbEdition.add(btnResizeCanvas);
 
-		topPanel.add(jtbEdition);
+		if (modelTools == null) {
+			topPanel.add(jtbEdition);
+		} else {
+			modelHeader = new ModelHeader(this, netWindow, resource);
+			topPanel.add(modelHeader);
+		}
 
 		// put buttons, labels and textfields in toolbar 
 		// and add them into the topPanel
@@ -431,6 +466,7 @@ public class PNEditionPane extends JPanel {
 					return; // one compilation at a time (issue #121)
 				}
 				checkIfFilterIsOn();
+				netWindow.applyTypedText(); // a shortcut doesn't leave the field
 				if (numbers.showsUnfinished()) {
 					return; // a field has text that isn't a number yet (issue #2804)
 				}
@@ -465,7 +501,13 @@ public class PNEditionPane extends JPanel {
 							final String name = txtName.getText(0, txtName.getText()
 									.length());
 							matcher = wordPattern.matcher(name);
-							if (matcher.matches()) {
+							if (netWindow.getGraphPane().nameNewNode(nodeAux, name)) {
+								txtName.setText(nodeAux.getName());
+								txtDescription.setText(nodeAux.getDescription());
+								netWindow.getGraphPane().updateSelectedNode();
+								netWindow.getGraphPane().update();
+								numbers.nameChanged();
+							} else if (matcher.matches()) {
 								// one "Rename" undo step (issue #12)
 								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
 									public void run() {
@@ -758,7 +800,7 @@ public class PNEditionPane extends JPanel {
 		// the center panel was forced to be a scroll pane since the edition
 		// pane may be larger than monitor...
 		JScrollPane scrollPane = new JScrollPane(distributionPane);
-		this.centerPanel.setTopComponent(scrollPane);
+		putTable(scrollPane);
 
 		this.fitCPFDividerLocationToComponent(distributionPane);
 	}
@@ -992,7 +1034,7 @@ public class PNEditionPane extends JPanel {
 
 		// this.centerPanel.setTopComponent(jspTable);
 		int divider = centerPanel.getDividerLocation(); // another component moves it
-		this.centerPanel.setTopComponent(cpfPane);
+		putTable(cpfPane);
 
 		// ajusting divider's locationint location =
 		// table.getPreferredSize().height + centerPanel.getDividerSize() + 30;
@@ -1389,6 +1431,32 @@ public class PNEditionPane extends JPanel {
 		gapAfterValues.setVisible(numbers.getValues().isVisible());
 	}
 
+	/**
+	 * Puts the table of a node where this window shows tables: above the canvas in today's window, under it in the window of
+	 * Core 5.0, where it is seen only once it is opened (#2987).
+	 */
+	private void putTable(Component table) {
+		if (tableDock == null) {
+			centerPanel.setTopComponent(table);
+			return;
+		}
+		tableDock.show(table, getTableOwner());
+	}
+
+	/**
+	 * Opens the table of the node that is shown, under the canvas of Core 5.0.
+	 *
+	 * @return false in today's window, where the table is always there, and if no node's table is there to open
+	 */
+	boolean openTable() {
+		return tableDock != null && tableDock.open();
+	}
+
+	/** @return the canvas with the table under it, or null in today's window */
+	ModelTableDock getTableDock() {
+		return tableDock;
+	}
+
 	/** @return the part of this pane that edits numbers */
 	NumberEditing getNumbers() {
 		return numbers;
@@ -1425,7 +1493,7 @@ public class PNEditionPane extends JPanel {
 		this.cpfPane = null;
 		// keep the divider where the user left it
 		int divider = centerPanel.getDividerLocation();
-		centerPanel.setTopComponent(this.table.getTopComponent());
+		putTable(this.table.getTopComponent());
 		centerPanel.setDividerLocation(divider);
 		txtName.setText("");
 		txtDescription.setText("");
@@ -1449,6 +1517,13 @@ public class PNEditionPane extends JPanel {
 			statusLine.say(status);
 		}
 		explainStatus(null); // what it said about the text before
+	}
+
+	/** @param text what the status line of Core 5.0 says, with a bar, until it is called with null */
+	void setStatusWait(String text) {
+		if (statusLine != null) {
+			statusLine.setWait(text);
+		}
 	}
 
 	/** @param explanation what the tooltip says about the status, until the next one; null for nothing */
@@ -1507,6 +1582,11 @@ public class PNEditionPane extends JPanel {
 			disabledForEditing.clear();
 		} else if (disabledForEditing.isEmpty()) {
 			disableTree(topPanel);
+			if (modelTools != null) {
+				disableTree(tbEdition); // its tools go off with the buttons that they press
+				disableTree(modelTools); // and what a plug-in added
+				disableTree(jtbEdition); // and so do the header's
+			}
 		}
 	}
 
@@ -1615,6 +1695,23 @@ public class PNEditionPane extends JPanel {
 		 * (so that closed windows are not kept alive by the singleton holder).
 		 */
 		private UnBBayesPluginContextHolder.OnReloadActionListener pluginReloadListener;
+
+		/** What a plug-in adds to this bar goes to the tools with words, where the user sees it (#2985). */
+		@Override
+		protected void addImpl(Component added, Object constraints, int index) {
+			if (modelTools == null) {
+				super.addImpl(added, constraints, index);
+			} else {
+				modelTools.addPlugInPart(added);
+			}
+		}
+
+		@Override
+		public void remove(Component part) {
+			if (modelTools == null || !modelTools.removePlugInPart(part)) {
+				super.remove(part);
+			}
+		}
 
 		public ToolBarEdition() {
 
@@ -2022,6 +2119,59 @@ public class PNEditionPane extends JPanel {
 					+ getBtnAddPluginButton().getMainButton()
 							.getToolTipText());
 		}
+	}
+
+	/** Puts the canvas in this pane, in the window of Core 5.0 with its tools above it. */
+	void showCanvas(Component canvas) {
+		if (modelTools == null) {
+			centerPanel.setBottomComponent(canvas);
+			return;
+		}
+		if (canvasPlace == null) {
+			canvasPlace = new JPanel(new BorderLayout());
+			canvasPlace.add(modelTools, BorderLayout.NORTH);
+			tableDock = new ModelTableDock(canvasPlace, resource);
+			tableDock.setRepair(columns -> netWindow.getGraphPane().makeColumnsAddUpTo1(columns));
+			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
+			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
+			Component above = centerPanel.getTopComponent();
+			if (above != null) { // the constructor put the empty table there
+				centerPanel.setTopComponent(null);
+				tableDock.show(above, getTableOwner());
+			}
+			centerPanel.setDividerSize(0);
+			modelColumns.findIn(this);
+			modelHeader.follow(modelColumns);
+		}
+		Component before = ((BorderLayout) canvasPlace.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+		if (before != null && before != canvas) {
+			canvasPlace.remove(before);
+		}
+		canvasPlace.add(canvas, BorderLayout.CENTER);
+		if (centerPanel.getBottomComponent() != modelColumns) {
+			centerPanel.setBottomComponent(modelColumns);
+		}
+		canvasPlace.revalidate();
+	}
+
+	/** @return whether the canvas is in this pane now, and not in another one */
+	boolean hasCanvas(Component canvas) {
+		return canvas.getParent() == centerPanel || canvasPlace != null && canvas.getParent() == canvasPlace;
+	}
+
+	/** @return the list of the nodes, the canvas and the node's panel, or null in today's window */
+	ModelColumns getModelColumns() {
+		return modelColumns;
+	}
+
+	/** @return the row with <i>More</i> and <i>See beliefs</i>, or null in today's window */
+	ModelHeader getModelHeader() {
+		return modelHeader;
+	}
+
+	/** @return the tools with words, or null in today's window */
+	ModelTools getModelTools() {
+		return modelTools;
 	}
 
 	public ToolBarEdition getTbEdition() {

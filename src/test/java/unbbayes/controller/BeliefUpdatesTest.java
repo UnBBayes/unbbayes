@@ -9,13 +9,16 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
 
@@ -26,12 +29,15 @@ import org.junit.Test;
 import unbbayes.gui.util.SwingThreads;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericEvidence;
+import unbbayes.prs.bn.numeric.NumericFinding;
 
 /**
  * Updates of the beliefs in the background (#2988), with the asia network: E ("tuberculosis or cancer") is yes whenever L
@@ -98,6 +104,12 @@ public class BeliefUpdatesTest {
 		public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 			refused.add(new Object[] { node, observation });
 			add("refused " + node.getName() + " " + observation + (why.isTooImprobable() ? " too improbable" : ""));
+		}
+
+		@Override
+		public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
+			refused.add(new Object[] { node, observation });
+			add("refused " + node.getName() + " " + observation + " " + BeliefUpdates.getReason(node, observation, why));
 		}
 
 		public void failed(Throwable why) {
@@ -386,6 +398,32 @@ public class BeliefUpdatesTest {
 		assertEquals(.1, updates.getBeliefs(node("L"))[0], TOLERANCE);
 	}
 
+	/** A network that is compiled with evidence: nothing starts before update(), and a failure leaves the beliefs without it unknown. */
+	@Test
+	public void compiledWithEvidence() throws Exception {
+		hold();
+		held.release.countDown();
+		held.contradiction = () -> {
+			node("L").addFinding(0);
+			node("E").addFinding(1);
+		};
+		SwingThreads.runAndWait(() -> updates.compiled(10, java.util.Collections.<TreeVariable, Observation>emptyMap(), true));
+		observe("S", Observation.is(0));
+		assertFalse("it waits for update()", updates.isRunning());
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		assertTrue(log.events.toString(), log.take().contains("changed, failed "));
+		assertFalse(updates.isBeforeEvidenceKnown());
+
+		held.contradiction = null;
+		observe("A", Observation.is(0)); // at once again
+		waitUntilOver();
+		assertTrue(updates.isBeforeEvidenceKnown());
+		assertFalse(updates.isOutOfDate());
+		assertEquals(.055, updates.getBeliefsBeforeEvidence(node("L"))[0], TOLERANCE);
+		assertEquals(.1, updates.getBeliefs(node("L"))[0], TOLERANCE);
+	}
+
 	@Test
 	public void compilingStartsAgain() throws Exception {
 		observe("L", Observation.is(0));
@@ -585,7 +623,365 @@ public class BeliefUpdatesTest {
 		return first;
 	}
 
+	/** As the Assistant or a plug-in does; then Beliefs takes it over. */
+	private void somebodyElsePropagates(String name, float... numbers) {
+		SwingThreads.runAndWait(() -> {
+			node(name).addLikeliHood(numbers);
+			algorithm.propagate();
+			Map<TreeVariable, Observation> all = new LinkedHashMap<TreeVariable, Observation>(updates.getObservations());
+			all.put(node(name), Observation.uncertain(numbers));
+			assertTrue(updates.enterCountedAgain());
+			updates.observeOnly(all);
+		});
+	}
+
+	/** Three nodes with four states, each with the one before as its parent. @param tables for each node and each state of its parent */
+	private void openChain(float[][][] tables) throws Exception {
+		ProbabilisticNetwork chain = new ProbabilisticNetwork("chain");
+		for (int i = 0; i < tables.length; i++) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("n" + i);
+			for (int state = 0; state < 4; state++) {
+				node.appendState("s" + state);
+			}
+			PotentialTable table = node.getProbabilityFunction();
+			table.addVariable(node);
+			chain.addNode(node);
+			if (i > 0) {
+				chain.addEdge(new Edge(chain.getNode("n" + (i - 1)), node));
+			}
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				table.setValue(cell, tables[i][cell / 4][cell % 4]);
+			}
+		}
+		open(chain);
+	}
+
+	/** <i>Not this state</i> for one to three states of a node, among other evidence: the numbers are those of adding up all cases. */
+	@Test
+	public void severalStatesCanBeRuledOut() throws Exception {
+		int several = 0, refused = 0;
+		for (int seed = 0; seed < 12; seed++) {
+			Random random = new Random(seed);
+			float[][][] tables = new float[3][][];
+			for (int i = 0; i < 3; i++) {
+				tables[i] = new float[i == 0 ? 1 : 4][4];
+				for (float[] column : tables[i]) {
+					float sum = 0;
+					for (int state = 0; state < 4; state++) {
+						column[state] = random.nextInt(4) == 0 && state < 3 ? 0 : .1f + random.nextFloat();
+						sum += column[state];
+					}
+					for (int state = 0; state < 4; state++) {
+						column[state] /= sum;
+					}
+				}
+			}
+			openChain(tables);
+			for (int step = 0; step < 25; step++) {
+				boolean atOnce = random.nextInt(3) > 0;
+				SwingThreads.runAndWait(() -> updates.setAtOnce(atOnce));
+				waitUntilOver();
+				Observation observation;
+				int kind = random.nextInt(6);
+				if (kind < 4) {
+					List<Integer> states = new ArrayList<Integer>();
+					for (int count = 1 + random.nextInt(3); count > 0; count--) {
+						states.add(random.nextInt(4));
+					}
+					observation = Observation.isNoneOf(states);
+					several += observation.getExcluded().size() > 1 ? 1 : 0;
+				} else {
+					observation = kind == 4 ? null : Observation.is(random.nextInt(4));
+				}
+				observe("n" + random.nextInt(3), observation);
+				waitUntilOver();
+				SwingThreads.runAndWait(updates::update);
+				waitUntilOver();
+				refused += log.refusals().size();
+				String where = "seed " + seed + ", step " + step + " " + updates.getCounted();
+				assertEquals(where, updates.getObservations(), updates.getCounted());
+				assertEquals(where, updates.getCounted(), updates.getHeld());
+				assertFalse(where, onEdt(updates::enterCountedAgain));
+				double[][] expected = addUpChain(tables, updates.getCounted());
+				for (int i = 0; i < 3; i++) {
+					float[] beliefs = updates.getBeliefs(node("n" + i));
+					for (int state = 0; state < 4; state++) {
+						assertEquals(where, expected[i][state], beliefs[state], TOLERANCE);
+					}
+				}
+				log.take();
+			}
+		}
+		assertTrue(several + " several, " + refused + " refused", several > 60 && refused > 5);
+	}
+
+	private double[][] addUpChain(float[][][] tables, Map<TreeVariable, Observation> observations) {
+		double[][] sums = new double[3][4];
+		double all = 0;
+		for (int each = 0; each < 64; each++) {
+			int[] states = {each % 4, each / 4 % 4, each / 16};
+			double p = tables[0][0][states[0]] * tables[1][states[0]][states[1]] * tables[2][states[1]][states[2]];
+			for (int i = 0; i < 3; i++) {
+				Observation o = observations.get(node("n" + i));
+				p *= o == null ? 1 : o.isNot() ? o.getExcluded().contains(states[i]) ? 0 : 1 : o.getState() == states[i] ? 1 : 0;
+			}
+			all += p;
+			for (int i = 0; i < 3; i++) {
+				sums[i][states[i]] += p;
+			}
+		}
+		for (double[] node : sums) {
+			for (int state = 0; state < 4; state++) {
+				node[state] /= all;
+			}
+		}
+		return sums;
+	}
+
+	@Test
+	public void aNodeHasToBeInOneOfItsStates() throws Exception {
+		float[][] same = {{.25f, .25f, .25f, .25f}, {.25f, .25f, .25f, .25f}, {.25f, .25f, .25f, .25f}, {.25f, .25f, .25f, .25f}};
+		openChain(new float[][][] {same, same, same});
+		observe("n0", Observation.isNoneOf(Arrays.asList(0, 1, 2)));
+		waitUntilOver();
+		assertEquals(1, updates.getBeliefs(node("n0"))[3], TOLERANCE);
+		observe("n0", Observation.isNoneOf(Arrays.asList(3, 2, 1, 0)));
+		waitUntilOver();
+		assertEquals("[refused n0 not [0, 1, 2, 3]]", log.refusals().toString());
+		assertEquals("the one before stays", Observation.isNoneOf(Arrays.asList(0, 1, 2)), updates.getObservations().get(node("n0")));
+	}
+
+	@Test
+	public void weightsThatRuleOutStatesSaySo() {
+		assertEquals(Observation.isNoneOf(Arrays.asList(1, 2)), Observation.ofWeights(.4f, 0, 0, .4f));
+		assertEquals(Arrays.asList(1, 2), Observation.isNoneOf(Arrays.asList(2, 1, 2)).getExcluded());
+		assertEquals("one state is a finding", Observation.isNot(1), Observation.isNoneOf(Arrays.asList(1)));
+		for (float[] weights : new float[][] {{.4f, 0, 0, .5f}, {1, 0}, {1, 0, 1}, {0, 0}}) {
+			assertEquals(Observation.uncertain(weights), Observation.ofWeights(weights));
+		}
+	}
+
+	/** Its numbers are those that still count, so only the node that the algorithm added tells that it is new. */
+	@Test
+	public void uncertainEvidenceThatAnotherPropagatesAgainIsNoticed() throws Exception {
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		observe("X", null);
+		assertFalse(onEdt(() -> updates.isPropagatedAgain(node("X"))));
+		SwingThreads.runAndWait(() -> { // about something else
+			node("S").addFinding(0);
+			algorithm.propagate();
+		});
+		assertFalse("the same added node", onEdt(() -> updates.isPropagatedAgain(node("X"))));
+		SwingThreads.runAndWait(() -> {
+			node("X").addLikeliHood(new float[] {.8f, .2f});
+			algorithm.propagate();
+		});
+		assertTrue(onEdt(() -> updates.isPropagatedAgain(node("X"))));
+	}
+
+	private int addedNodes() {
+		return EnteredEvidence.addedNodes(net).size();
+	}
+
+	@Test
+	public void replacedUncertainEvidenceIsNotHeldAgain() throws Exception {
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		assertEquals(Collections.singleton(node("X")), updates.getHeld().keySet());
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		somebodyElsePropagates("X", .3f, .7f);
+		assertEquals(Collections.emptyMap(), updates.getHeld());
+		observe("S", Observation.is(0));
+		assertEquals("the network still doesn't have it", Collections.emptyMap(), updates.getHeld());
+		assertEquals(0, addedNodes());
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		assertEquals(updates.getObservations(), updates.getHeld());
+		assertEquals(Observation.uncertain(.3f, .7f), updates.getCounted().get(node("X")));
+		assertEquals(1, addedNodes());
+	}
+
+	/** Nothing is out of date then, but a copy of the network would be without the evidence. */
+	@Test
+	public void goingBackToWhatIsCountedPutsItIntoTheNetworkAgain() throws Exception {
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		float[] before = updates.getBeliefs(node("L"));
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		somebodyElsePropagates("X", .3f, .7f);
+		observe("S", Observation.is(0));
+		observe("S", null);
+		assertEquals("this alone runs no update", 0, addedNodes());
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		assertFalse(updates.isOutOfDate());
+		assertEquals(1, addedNodes());
+		assertEquals(updates.getCounted(), updates.getHeld());
+		assertArrayEquals(before, updates.getBeliefs(node("L")), TOLERANCE);
+	}
+
+	@Test
+	public void aFailedUpdateLeavesNothingInTheNetworkThatIsNotHeld() throws Exception {
+		hold();
+		held.release.countDown();
+		observe("X", Observation.uncertain(.8f, .2f));
+		waitUntilOver();
+		held.failure = new IllegalStateException("on purpose");
+		observe("S", Observation.is(0));
+		waitUntilOver();
+		assertEquals("the update had taken the node out", 0, addedNodes());
+		assertEquals(Collections.emptyMap(), updates.getHeld());
+		assertFalse("it isn't counted", node("S").hasEvidence());
+		assertEquals(2, updates.getObservations().size());
+		observe("S", null);
+		waitUntilOver();
+		assertEquals("back to what is counted", 1, addedNodes());
+		assertEquals(updates.getCounted(), updates.getHeld());
+	}
+
 	/** What is given out is a copy. */
+	// ---- numbers
+
+	private WindowAnswer answer;
+
+	/** The machine of the tutorial: Load and Temperature are numbers. */
+	private void machine() throws Exception {
+		net = (ProbabilisticNetwork) new NetIO().load(new File("release-examples/bn/net/machine.net"));
+		algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		answer = new WindowAnswer();
+		answer.compiled(net);
+		updates = new BeliefUpdates(net, () -> algorithm, log, answer);
+		compiled(10);
+		log.take();
+	}
+
+	private static Observation value(double value) {
+		return Observation.ofNumber(NumericFinding.value(value));
+	}
+
+	private static Observation range(double low, double high) {
+		return Observation.ofNumber(NumericFinding.range(low, high));
+	}
+
+	/** The beliefs and the average are those of a calculation apart from this one. */
+	private void assertNumbers(Map<ProbabilisticNode, NumericFinding> findings, Consumer<NumericEvidence> others) throws Exception {
+		NumericEvidence right = NumericEvidence.of(net, findings);
+		JunctionTreeAlgorithm apart = new JunctionTreeAlgorithm(right.getNetwork());
+		apart.run();
+		right.enter();
+		others.accept(right);
+		apart.propagate();
+		for (Node each : net.getNodes()) {
+			double[] beliefs = right.beliefs(each);
+			for (int i = 0; i < beliefs.length; i++) {
+				assertEquals(each + " " + i, beliefs[i], updates.getBeliefs((TreeVariable) each)[i], 1e-5);
+			}
+		}
+		ProbabilisticNode load = (ProbabilisticNode) node("Load");
+		assertEquals(right.summary(load).average(), answer.getNumber(load).getAverage(), 1e-4);
+	}
+
+	@Test
+	public void aNumberIsObservedLikeAnyOther() throws Exception {
+		machine();
+		ProbabilisticNode heat = (ProbabilisticNode) node("Temperature");
+		double before = answer.getNumber(node("Load")).getAverage();
+
+		assertTrue(observe("Temperature", range(80, 92)));
+		waitUntilOver();
+		assertNumbers(Collections.singletonMap(heat, NumericFinding.range(80, 92)), others -> { });
+		assertTrue(updates.isCounted(heat));
+
+		assertTrue(observe("Faulty", Observation.is(0)));
+		waitUntilOver();
+		assertNumbers(Collections.singletonMap(heat, NumericFinding.range(80, 92)),
+				others -> ((TreeVariable) others.copyOf(net.getNode("Faulty"))).addFinding(0));
+
+		assertTrue("a value takes the place of the range", observe("Temperature", value(88)));
+		waitUntilOver();
+		assertFalse("the same again", observe("Temperature", value(88)));
+		assertEquals(88, answer.getObserved(heat).getLow(), 0);
+
+		assertTrue(onEdt(updates::clear));
+		waitUntilOver();
+		assertNull(answer.getObserved(heat));
+		assertEquals(before, answer.getNumber(node("Load")).getAverage(), 1e-9);
+	}
+
+	@Test
+	public void aNumberThatCannotBeUsedIsNotAdded() throws Exception {
+		machine();
+		observe("Temperature", range(80, 92));
+		waitUntilOver();
+		float[] stops = updates.getBeliefs(node("Stops"));
+		log.take();
+
+		observe("Temperature", value(5000)); // outside the scale
+		waitUntilOver();
+		assertEquals(log.events.toString(), 1, log.refusals().size());
+		assertEquals("the old one stays", range(80, 92), updates.getObservations().get(node("Temperature")));
+		assertArrayEquals(stops, updates.getBeliefs(node("Stops")), 0);
+		assertEquals(80, answer.getObserved(node("Temperature")).getLow(), 0);
+
+		log.take();
+		observe("Alarm", Observation.is(0)); // on, from 90 on
+		waitUntilOver();
+		assertEquals("[]", log.refusals().toString());
+		observe("Temperature", range(20, 60));
+		waitUntilOver();
+		assertEquals("[refused Temperature 20..60]", log.refusals().toString());
+		assertEquals(range(80, 92), updates.getObservations().get(node("Temperature")));
+	}
+
+	@Test
+	public void aNumberWaitsForUpdateToo() throws Exception {
+		machine();
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		double before = answer.getNumber(node("Load")).getAverage();
+		observe("Temperature", value(88));
+		assertTrue(updates.isOutOfDate());
+		assertNull("not counted yet", answer.getObserved(node("Temperature")));
+		assertEquals(before, answer.getNumber(node("Load")).getAverage(), 0);
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		assertEquals(88, answer.getObserved(node("Temperature")).getLow(), 0);
+
+		observe("Temperature", null);
+		assertEquals("counted until the next update", 88, answer.getObserved(node("Temperature")).getLow(), 0);
+	}
+
+	/** The Assistant or the tree calculates by itself. With updates that wait, the window goes back to what is counted. */
+	@Test
+	public void aNumberThatAnotherObservesIsNoticed() throws Exception {
+		machine();
+		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
+		observe("Temperature", value(88));
+		SwingThreads.runAndWait(updates::update);
+		waitUntilOver();
+		double counted = answer.getNumber(node("Load")).getAverage();
+		assertFalse(updates.isPropagatedAgain(node("Temperature")));
+		assertFalse("nothing changed", onEdt(updates::enterCountedAgain));
+
+		SwingThreads.runAndWait(() -> {
+			answer.observe(Collections.singletonMap((ProbabilisticNode) node("Temperature"), NumericFinding.value(88)));
+			answer.calculate(net, algorithm, () -> false);
+			answer.renew(net, true);
+		});
+		assertTrue("the same value, but entered again", updates.isPropagatedAgain(node("Temperature")));
+		SwingThreads.runAndWait(() -> {
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+			answer.renew(net, true);
+		});
+		assertTrue(onEdt(updates::enterCountedAgain));
+		assertEquals(88, answer.getObserved(node("Temperature")).getLow(), 0);
+		assertEquals(counted, answer.getNumber(node("Load")).getAverage(), 0);
+		assertFalse(updates.isPropagatedAgain(node("Temperature")));
+	}
+
 	@Test
 	public void nobodyElseCanChangeTheBeliefs() {
 		updates.getBeliefs(node("L"))[0] = 7;

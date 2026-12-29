@@ -26,8 +26,14 @@ export interface NetworkSnapshot {
   linkEnds: string | null;
   /** Set if it is somebody else's private network (#1349). */
   shared: Shared | null;
+  /** A deleted account gave it to the one signed in, which has not closed the note yet (#3825). */
+  given: boolean;
   /** Whether this browser may look at it but not change it (#1349). */
   viewOnly: boolean;
+  /** Whether the owner has switched editing off for everybody else (#3888). */
+  onlyOwnerEdits: boolean;
+  /** Whether this browser could edit it otherwise. */
+  watching: boolean;
   /** Why this browser may not edit it any more (#3075). */
   ended: AccessEnd | null;
   /** Whose limit keeps this editor waiting for room (#3592). */
@@ -63,7 +69,10 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       legacy: store.legacy,
       linkEnds: store.linkEnds,
       shared: store.shared,
+      given: store.given,
       viewOnly: store.viewOnly,
+      onlyOwnerEdits: store.onlyOwnerEdits,
+      watching: store.watching,
       ended: store.ended,
       full: store.full,
       waiting: store.status !== 'ready' && store.pending.length > 0,
@@ -88,7 +97,10 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.legacy === next.legacy &&
       old.linkEnds === next.linkEnds &&
       old.shared === next.shared &&
+      old.given === next.given &&
       old.viewOnly === next.viewOnly &&
+      old.onlyOwnerEdits === next.onlyOwnerEdits &&
+      old.watching === next.watching &&
       old.ended === next.ended &&
       old.full === next.full &&
       old.waiting === next.waiting &&

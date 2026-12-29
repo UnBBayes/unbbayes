@@ -111,28 +111,6 @@ public class EvidenceTree extends JTree {
 	/** Cache of {@link #getStateNameColumnWidth(FontMetrics)}; negative when not measured. */
 	private transient int nameColumnWidth = -1;
 	
-	/**
-	 * by young
-	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
-	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
-	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
-	 */
-	public String strTextOutputMode = TEXTOUTPUTMODEMODE_USE_NAME;
-	
-	/**
-	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
-	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
-	 */
-	@Deprecated
-	public static final String TEXTOUTPUTMODEMODE_USE_NAME		= "UseName";
-	
-	/**
-	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
-	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
-	 */
-	@Deprecated
-	public static final String TEXTOUTPUTMODEMODE_USE_DESC		= "UseDescription";
-
 //	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder(); 
 	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new ConditionalLikelihoodEvidenceDialogBuilder(); 
 	/** The dialog for an algorithm that takes new probabilities, see {@link #getLikelihoodEvidenceDialogBuilder()} */
@@ -297,34 +275,6 @@ public class EvidenceTree extends JTree {
 		setRowHeight(0);
 	}
 
-	/**
-	 * @deprecated use
-	 *             {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)}
-	 *             instead.
-	 * @param str
-	 *            : {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_DESC} or
-	 *            {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_NAME}
-	 */
-	@Deprecated
-	public void setTextOutputMode(String str) {
-		//by young
-		strTextOutputMode = str;
-		updateTree(false);
-	}
-	
-
-	/**
-	 * @deprecated use
-	 *             {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)}
-	 *             instead.
-	 * @return see {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_DESC} and
-	 *            {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_NAME}.
-	 */
-	@Deprecated
-	public String getTextOutputMode() {
-		//by young
-		return strTextOutputMode;
-	}
 
 	/**
 	 *  Collapses every single nodes from a tree
@@ -430,7 +380,7 @@ public class EvidenceTree extends JTree {
 		}
 		// rows without a network node (none in practice) stay at the end, as they are
 		List<DefaultMutableTreeNode> sorted = new ArrayList<DefaultMutableTreeNode>();
-		for (Node node : getOrder().sort(nodes, this::hasEvidence)) {
+		for (Node node : inOrder(nodes)) {
 			sorted.add(rows.get(nodes.indexOf(node)));
 		}
 		for (int i = 0; i < root.getChildCount(); i++) {
@@ -462,6 +412,15 @@ public class EvidenceTree extends JTree {
 		keepInView(lead);
 	}
 
+	/** @return whether the user's choice in the window of Core 5.0 counts, which has <i>Observed nodes on top</i> beside the order */
+	private boolean isOrderOfList() {
+		return order == null && WindowStyle.current() == WindowStyle.NEW;
+	}
+
+	private List<Node> inOrder(List<Node> nodes) {
+		return isOrderOfList() ? EvidenceTreeOrder.sortForList(nodes, this::hasEvidence) : getOrder().sort(nodes, this::hasEvidence);
+	}
+
 	/** The row of a network node among the children of root, or null. */
 	private DefaultMutableTreeNode rowOf(DefaultMutableTreeNode root, Node node) {
 		for (int i = 0; i < root.getChildCount(); i++) {
@@ -474,7 +433,7 @@ public class EvidenceTree extends JTree {
 	}
 
 	/** The network node of a node row, or of the node row a state row belongs to; else null. */
-	private Node nodeOfPath(TreePath path) {
+	Node nodeOfPath(TreePath path) {
 		for (TreePath p = path; p != null; p = p.getParentPath()) {
 			Object last = p.getLastPathComponent();
 			if (last instanceof DefaultMutableTreeNode) {
@@ -542,7 +501,7 @@ public class EvidenceTree extends JTree {
 		root.removeAllChildren();
 		
 		// node rows in the order chosen by the user (issue #57); file order before that
-		List<Node> nodes = getOrder().sort(net.getNodesCopy(), this::hasEvidence);
+		List<Node> nodes = inOrder(net.getNodesCopy());
 		int size = nodes.size();
 		for (int i = 0; i < size; i++) {
 			Node node = (Node) nodes.get(i);
@@ -920,6 +879,7 @@ public class EvidenceTree extends JTree {
 				
 				//by young
 				netWindow.getGraphPane().selectNode(node);
+				netWindow.evidenceEntered();
 				// the update listeners wait for the propagation, like the beliefs (#2867)
 			}
 		}
@@ -994,6 +954,7 @@ public class EvidenceTree extends JTree {
 				});
 				
 				likelihoodDialog.setVisible(true);
+				netWindow.evidenceEntered();
 				
 
 				
@@ -1079,7 +1040,7 @@ public class EvidenceTree extends JTree {
 	 * after evidence was entered without rebuilding the tree.
 	 */
 	private void applyOrderIfEvidenceMatters() {
-		if (getOrder().dependsOnEvidence()) {
+		if (isOrderOfList() ? EvidenceTreeOrder.isObservedOnTop() : getOrder().dependsOnEvidence()) {
 			applyOrder();
 		}
 	}

@@ -11,6 +11,7 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
   type Connection,
   type Edge as FlowEdge,
@@ -43,12 +44,17 @@ import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
 import { ShareDialog } from '../account/ShareDialog';
 import { ShareNote } from '../account/ShareNote';
+import { GivenStrip } from '../account/GivenStrip';
 import { SharedStrip } from '../account/SharedStrip';
-import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
+import { OnlyWatchChip, OnlyWatchNote, ViewOnlyChip, ViewOnlyNote, onlyExplains, whyViewOnly } from '../account/ViewOnly';
+import { AccountError } from '../account/account';
+import type { May } from '../account/messages';
+import { someoneCanEdit, switchEditing } from '../account/sharing';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
 import { Ask } from '../account/Ask';
 import { changeName } from '../account/messages';
 import { DroppedEdits, EndedStrip, FullStrip } from '../account/SessionStrips';
+import { ROOMY, WIDE, onPhone, useWindow } from '../shell/MoreMenu';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
@@ -76,6 +82,9 @@ import {
   type BeliefFlowNode,
   type CanvasOp,
 } from './graph';
+import { isContinuous, whyNotDeleted } from './continuous';
+import { moveInSight } from './inSight';
+import { useScrollEnds } from './useScrollEnds';
 import { useNetwork } from './useNetwork';
 import { useExpectedUtilities } from './useExpectedUtilities';
 import { copyNodes, isOversizedClip, parseClip, pasteOps } from './clipboard';
@@ -140,10 +149,22 @@ const FIT_MARGIN = '7%';
 /** How far one can zoom out, and Fit too: 76 cards side by side need 0.03 on a phone. React Flow's own limit is 0.5. */
 const MIN_ZOOM = 0.02;
 
+/** The ring around the chosen card, in pixels: it belongs to what has to be in sight (#3745). */
+const RING = 3;
+
+/** The button that closes the panel in sight. */
+const PANEL_CLOSE = '.editor-body > aside:not([data-waiting]) .panel-close';
+
 const LEFT_PANEL_KEY = 'unbbayes.leftPanel';
 
-/** The evidence panel is open unless it was closed (kept per browser). */
+/**
+ * The evidence panel is open unless it was closed (kept per browser). On a phone it would leave a strip of the network, so there
+ * it starts closed, whatever was kept (#3658).
+ */
 function loadLeftPanel(): boolean {
+  if (onPhone()) {
+    return false;
+  }
   try {
     return localStorage.getItem(LEFT_PANEL_KEY) !== 'closed';
   } catch {
@@ -151,7 +172,11 @@ function loadLeftPanel(): boolean {
   }
 }
 
+/** Keeps the choice for the next time, but not one made on a phone: it would change what a wide window starts with (#3658). */
 function saveLeftPanel(open: boolean) {
+  if (onPhone()) {
+    return;
+  }
   try {
     localStorage.setItem(LEFT_PANEL_KEY, open ? 'open' : 'closed');
   } catch {
@@ -160,8 +185,8 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
-  const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
+  const { state: signIn, account, metLimit, refused, refresh, notify, explain: explainFailure, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
     if (accountId) {
@@ -188,23 +213,66 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [explained, setExplained] = useState<HTMLElement | null>(null);
   const explain = viewOnly && status !== 'closed' ? setExplained : undefined;
   const blocked = explain && onlyExplains(explain);
-  // the owner gave this person another role: the server ends the connection, and the next one says which
-  const role = useRef<string | null>(null);
+  // the owner gave this person another role: the server ends the connection, and the next one says which. Or the owner
+  // switched editing off or on for everybody (#3888), which somebody with `Can view` doesn't notice
+  const role = useRef<May | null>(null);
   useEffect(() => {
     if (status !== 'ready') {
       return;
     }
-    if (role.current && shared && shared.role !== role.current) {
-      notify({ text: viewOnly ? messages.account.nowViewer : messages.account.nowEditor });
+    const before = role.current;
+    const now = !shared ? null : watching ? 'watch' : viewOnly ? 'view' : 'edit';
+    role.current = now;
+    if (before && now && now !== before) {
+      const { nowViewer, nowWatching, editsAgain, nowEditor } = messages.account;
+      if (now === 'edit') {
+        notify({ text: before === 'watch' ? editsAgain : nowEditor });
+      } else if (now === 'view' || before === 'edit') {
+        notify({ text: now === 'view' ? nowViewer : nowWatching, window: 'now' });
+      }
       setExplained(null);
     }
-    role.current = shared?.role ?? null;
-  }, [status, shared, viewOnly, notify, messages]);
+  }, [status, shared, viewOnly, watching, notify, messages]);
   // `Share` (#1349): the owner's dialog, signing in first for a guest, or why this person can't, beside the button
   const [sharing, setSharing] = useState(false);
   const [noShare, setNoShare] = useState<HTMLElement | null>(null);
   const [claiming, setClaiming] = useState(false);
   const own = !shared && !legacy && !guest && !!account?.signedIn;
+  const { fetcher: startFetcher = fetch } = start ?? {};
+  /** Class mode (#3888): lets nobody but the owner edit, or everybody again who could before. */
+  const switchTo = useCallback(
+    async (onlyOwner: boolean) => {
+      const heard = store.editingHeard;
+      await switchEditing(store.networkId, onlyOwner, startFetcher);
+      store.editingSwitched(onlyOwner, heard);
+    },
+    [store, startFetcher],
+  );
+  /** The same from the chip and from Search, which say below what came of it. */
+  const switchAndSay = useCallback(
+    async (onlyOwner: boolean) => {
+      const words = messages.account;
+      try {
+        await switchTo(onlyOwner);
+      } catch (error) {
+        if (error instanceof AccountError) {
+          explainFailure(error);
+        } else {
+          notify({ text: words.unreachable, problem: true });
+        }
+        return;
+      }
+      notify({ text: onlyOwner ? words.nowOnlyWatch : (await someoneCanEdit(store.networkId, startFetcher)) ? words.nowEditAgain : words.nowNobodyEdits });
+    },
+    [messages, switchTo, explainFailure, notify, store, startFetcher],
+  );
+  /** The owner's chip, while its text is open. */
+  const [chipOpen, setChipOpen] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!onlyOwnerEdits) {
+      setChipOpen(null); // the chip is gone, perhaps because of another window
+    }
+  }, [onlyOwnerEdits]);
   const share = useCallback(
     (button: HTMLElement) => {
       if (shared || legacy) {
@@ -231,6 +299,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const utilitiesText = doc && expected.utilities ? utilitiesNote(doc, expected.utilities, messages) : null;
   const flow = useReactFlow();
+  useScrollEnds();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -260,12 +329,116 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [tool, setTool] = useState<Tool>('select');
   const [view, setView] = useState<NodeView>(loadView);
   const [leftPanel, setLeftPanel] = useState<boolean>(loadLeftPanel);
-  const toggleLeftPanel = useCallback(() => {
-    setLeftPanel((open) => {
-      saveLeftPanel(!open);
-      return !open;
-    });
+  /** The analysis panel (#907) and the nodes its result is about. */
+  const [analysis, setAnalysis] = useState(false);
+  const [analysisFocus, setAnalysisFocus] = useState<AnalysisFocus | undefined>(undefined);
+
+  // The side panels (#3745). Below WIDE one is in sight at a time, and the others that are open wait for it to close. At the right
+  // the analysis goes before the panel of the chosen node, at every width.
+  const narrow = !useWindow(WIDE, true);
+  const phone = !useWindow(ROOMY, true);
+  /** The side whose panel was opened last: it is the one in sight when there is room for one. */
+  const [front, setFront] = useState<'left' | 'right'>('left');
+  /** Whether a node is being dragged: until the finger is lifted no panel opens or closes, or the canvas would change its size under it. */
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    // in the next frame, after React Flow has ended the drag; the first finger counts, as it is the one that holds the node
+    const lifted = (event: PointerEvent) => event.isPrimary && requestAnimationFrame(() => setHeld(false));
+    window.addEventListener('pointerup', lifted, true);
+    window.addEventListener('pointercancel', lifted, true);
+    return () => {
+      window.removeEventListener('pointerup', lifted, true);
+      window.removeEventListener('pointercancel', lifted, true);
+    };
   }, []);
+  const selected = nodes.filter((n) => n.selected);
+  const panelsNow = { left: leftPanel, analysis: analysis && doc !== null, node: selected.length === 1 ? selected[0].id : null, front };
+  const settled = useRef(panelsNow);
+  if (!held || !narrow) {
+    settled.current = panelsNow;
+  }
+  const open = settled.current;
+  const [nodeBefore, setNodeBefore] = useState<string | null>(null);
+  if (nodeBefore !== open.node) {
+    setNodeBefore(open.node);
+    if (open.node !== null) {
+      setFront('right');
+    }
+  }
+  const rightOpen = open.analysis ? 'analysis' : open.node !== null ? 'node' : null;
+  const leftShown = open.left && !(narrow && rightOpen !== null && open.front === 'right');
+  const rightShown = narrow && leftShown ? null : rightOpen;
+  const onePanel = narrow && doc !== null && (leftShown || rightShown !== null);
+
+  /** What takes the focus once the panels have changed: the first of these selectors that can. */
+  const [focusNext, setFocusNext] = useState<{ to: string[]; ifLost?: boolean } | null>(null);
+  useEffect(() => {
+    // after the command palette, which gives the focus back when it closes
+    if (focusNext && !(focusNext.ifLost && document.activeElement !== document.body)) {
+      focusNext.to.some((selector) => {
+        const target = document.querySelector<HTMLElement>(selector);
+        target?.focus({ preventScroll: true });
+        return target !== null && document.activeElement === target;
+      });
+    }
+  }, [focusNext]);
+  /** Moves the focus below WIDE; a wide window leaves it where it is, as its panels don't take each other's place. */
+  const focusOn = useCallback((to: string[], ifLost = false) => {
+    if (narrow) {
+      setFocusNext({ to, ifLost });
+    }
+  }, [narrow]);
+  // A panel that starts to wait can't keep the focus, for example when the window gets narrower: it goes to the panel that took its
+  // place. A layout effect, as the browser drops the focus of a hidden element a moment later. A command of the search has it still
+  // to give back, so those that change the panels say it themselves.
+  useLayoutEffect(() => {
+    if (document.activeElement?.closest('[data-waiting]')) {
+      focusOn([PANEL_CLOSE]);
+    }
+  }, [narrow, leftShown, rightShown, focusOn]);
+
+  /** Opens the evidence panel, or closes it if it is in sight. Bringing one back that waits isn't a choice to remember. */
+  const toggleLeftPanel = useCallback(() => {
+    if (leftShown) {
+      setLeftPanel(false);
+      saveLeftPanel(false);
+      focusOn(['[data-tool="left-panel"]']);
+      return;
+    }
+    setFront('left');
+    if (!leftPanel) {
+      setLeftPanel(true);
+      saveLeftPanel(true);
+    }
+  }, [leftShown, leftPanel, focusOn]);
+  const toggleAnalysis = useCallback(() => {
+    if (rightShown === 'analysis') {
+      setAnalysis(false);
+      focusOn(['[data-tool="analysis"]']);
+    } else {
+      setAnalysis(true);
+      setFront('right');
+    }
+  }, [rightShown, focusOn]);
+  const openAnalysis = useCallback((tab: AnalysisTab, node?: string) => {
+    setAnalysis(true);
+    setFront('right');
+    setAnalysisFocus((f) => ({ tab, node, seq: (f?.seq ?? 0) + 1 }));
+    focusOn([PANEL_CLOSE], true); // the focus may have been in the panel that waits now
+  }, [focusOn]);
+  /** Whether the node was chosen in the list of the evidence panel, where closing its panel goes back to. */
+  const fromList = useRef(false);
+  /** A click or a key chose a node on the canvas: its panel comes into sight, also for a node that is chosen already. */
+  const chosenOnCanvas = useCallback(() => {
+    fromList.current = false;
+    setFront('right');
+  }, []);
+  const closeNode = useCallback(() => {
+    setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+    setEdges((es) => es.map((e) => (e.selected ? { ...e, selected: false } : e)));
+    const name = JSON.stringify(open.node);
+    focusOn([...(fromList.current ? [`.evidence-outline [data-node=${name}]`] : []), `.react-flow__node[data-id=${name}]`]);
+  }, [open.node, focusOn]);
   const chooseView = useCallback((next: NodeView) => {
     setView(next);
     saveView(next);
@@ -358,8 +531,43 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
 
   /** The nodes that the pointer is dragging now. */
   const draggedNow = useRef(new Set<string>());
+  /** Those it was dragging when the owner switched editing off, until the pointer lets go: they don't move any more (#3888). */
+  const stopped = useRef(new Set<string>());
+  const latest = useRef({ doc, beliefs, stale, utilities: expected.utilities, spread });
+  latest.current = { doc, beliefs, stale, utilities: expected.utilities, spread };
+  useEffect(() => {
+    if (!viewOnly) {
+      return;
+    }
+    const moving = draggedNow.current.size > 0 || document.querySelector('.react-flow__connection') !== null;
+    draggedNow.current.forEach((id) => stopped.current.add(id));
+    draggedNow.current.clear();
+    // the next touch is a new move, even if the end of this one was never heard
+    window.addEventListener('pointerdown', () => stopped.current.clear(), { capture: true, once: true });
+    // React Flow ends an arc that is being drawn, and a drag with the mouse, only when the button goes up
+    if (moving) {
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, view: window }));
+    }
+    // the network looks as it is on the server
+    const now = latest.current;
+    if (now.doc && now.spread !== undefined) {
+      const { doc: shownDoc, spread: shownSpread } = now;
+      setNodes((all) => toFlowNodes(shownDoc, now.beliefs, now.stale, all.map((n) => (n.dragging ? { ...n, dragging: false } : n)), now.utilities, shownSpread));
+    }
+  }, [viewOnly]);
   const onNodesChange = useCallback(
     (changes: NodeChangeset<BeliefFlowNode>) => {
+      if (changes.getByType('select').some((change) => change.selected)) {
+        fromList.current = false;
+      }
+      for (const change of [...changes.getByType('position')]) {
+        if (store.viewOnly || stopped.current.has(change.id)) {
+          changes.remove(change);
+          if (change.dragging === false) {
+            stopped.current.delete(change.id);
+          }
+        }
+      }
       setNodes((n) => changes.applyTo(n));
       // Every move that ends says so here, with `dragging: false`: a drag, one that a second finger cut short, for which
       // onNodeDragStop isn't called, and each press of an arrow key, which has no other event (#4038).
@@ -400,6 +608,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       if (!doc || !c.source || !c.target) {
         return;
       }
+      const continuous = [c.source, c.target].find((name) => isContinuous(doc, name));
+      if (continuous !== undefined) {
+        setNotice(messages.noArcContinuous(continuous));
+        return;
+      }
       if (doc.nodes.find((n) => n.name === c.source)?.type === 'utility') {
         setNotice(messages.utilityNoChildren(c.source));
         return;
@@ -417,6 +630,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
 
   // how high the notices are, so that on a phone the last row of a panel can be scrolled above them (shell.css)
   const notices = useRef<HTMLDivElement>(null);
+  const canvasArea = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = document.documentElement;
     const measure = () => root.style.setProperty('--ub-notices', `${notices.current?.offsetHeight ?? 0}px`);
@@ -437,8 +651,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const agreed = useRef(false);
   /** Whether to go on: at once if it can be undone, else as the person answers. */
   const askFirst = useCallback(
-    (op: CanvasOp | null, cut: boolean) =>
-      op && store.undoTooLarge(op.action, op.args)
+    (op: CanvasOp | null, cut: boolean) => {
+      // a yes to an earlier question whose delete never ran says nothing about this one (#3791)
+      agreed.current = false;
+      return op && store.undoTooLarge(op.action, op.args)
         ? new Promise<boolean>((resolve) => {
             setLosing({
               cut,
@@ -449,7 +665,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               },
             });
           })
-        : null,
+        : null;
+    },
     [store],
   );
   useEffect(() => {
@@ -471,13 +688,26 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     [store, send],
   );
 
+  /** Says why nothing is deleted if a continuous node forbids one of these ops (#3742); false if none does. */
+  const forbidden = useCallback(
+    (ops: CanvasOp[]) => {
+      const now = store.view();
+      const why = now && whyNotDeleted(now, ops, messages);
+      if (why) {
+        setNotice(why);
+      }
+      return !!why;
+    },
+    [store, messages],
+  );
+
   // before the canvas takes the nodes away, so that Cancel leaves them and the selection as they were
   const onBeforeDelete: OnBeforeDelete<BeliefFlowNode, FlowEdge> = useCallback(
     async ({ nodes: gone, edges: cut }) => {
       const ops = deleteOps(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })));
-      return (await askFirst(asOne(ops, messages.deleteStep), false)) ?? true;
+      return !forbidden(ops) && ((await askFirst(asOne(ops, messages.deleteStep), false)) ?? true);
     },
-    [askFirst, messages],
+    [askFirst, forbidden, messages],
   );
   const onDelete: OnDelete<BeliefFlowNode, FlowEdge> = useCallback(
     ({ nodes: gone, edges: cut }) => {
@@ -500,6 +730,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           : type === 'decision'
             ? { name: freeName(doc, messages.newDecisionBase), type, states: messages.newNodeStates, ...position }
             : { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, ...position };
+      placedHere.current = true;
       send({ action: 'add_node', args });
     },
     [doc, flow, messages, send, spread],
@@ -558,10 +789,26 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [layingOut, setLayingOut] = useState(false);
   /** The view that the last fit gave, until then null: somebody who moved the canvas since then keeps their view. */
   const fitted = useRef<Viewport | null>(null);
-  /** Brings the whole network on screen, in the next frame, when the cards are where they belong. */
+  const latestDoc = useRef(doc);
+  latestDoc.current = doc;
+  /** Whether the network was empty when it opened, until its first nodes have arrived; null before the first document. */
+  const emptyAtOpen = useRef<boolean | null>(null);
+  if (doc && emptyAtOpen.current === null) {
+    emptyAtOpen.current = doc.nodes.length === 0;
+  }
+  /** This person placed a node with a click or a tool: it is where they put it, and the view must not move (#3783). */
+  const placedHere = useRef(false);
+  /**
+   * Brings the whole network on screen, in the next frame, when the cards are where they belong. A network with no nodes is
+   * left alone: React Flow would keep the fit waiting and run it on the first node added, which jumps the view (#3783). That
+   * is also why the canvas doesn't use React Flow's own `fitView` prop.
+   */
   const fit = useCallback(
     (duration = 0) => {
       requestAnimationFrame(() => {
+        if (!latestDoc.current?.nodes.length) {
+          return;
+        }
         void flow.fitView({ padding: FIT_MARGIN, duration }).then(() => {
           fitted.current = flow.getViewport();
         });
@@ -571,13 +818,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   );
   // The evidence panel takes its place from the canvas, on a phone nearly all of it. It appears with the first document and is
   // then shown or hidden: a network that was fitted is fitted again, a frame later, when the canvas has its new width.
-  const panelShown = leftPanel && doc !== null;
-  const panelWas = useRef(false);
+  // Not when the panel of a node or the analysis comes or goes there: then the zoom stays, and the chosen node in sight (#3745).
+  const panelShown = doc === null ? null : narrow && rightShown ? 'right' : leftShown ? 'left' : null;
+  const panelWas = useRef<typeof panelShown>(null);
   useEffect(() => {
     if (panelWas.current === panelShown) {
       return;
     }
+    const byNode = panelShown === 'right' || panelWas.current === 'right';
     panelWas.current = panelShown;
+    if (byNode) {
+      return;
+    }
     const now = flow.getViewport();
     const last = fitted.current;
     if (fitView && (last === null || (last.x === now.x && last.y === now.y && last.zoom === now.zoom))) {
@@ -614,8 +866,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // compact to beliefs), scale the file's positions about their centre until the cards clear each
   // other. If even the capped factor leaves overlaps, lay the network out (once per change) when
   // editing is allowed, else show the capped spread. Then fit the network on screen.
-  const latestDoc = useRef(doc);
-  latestDoc.current = doc;
   const spreadView = useRef<NodeView | null>(null);
   const [fellBack, setFellBack] = useState(false);
   useEffect(() => {
@@ -642,9 +892,30 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     if (!first) {
       fit(200);
     } else if (fitView) {
-      fit(); // again: React Flow's own first fit can come before the cards are spread
+      fit(); // the first fit, once the cards are spread
     }
   }, [doc, view, status, canEdit, fellBack, autoLayout, fit, fitView]);
+
+  // The first nodes of a network that opened empty (#3783): pasted, or added by somebody else or by a script. When some
+  // of them aren't on screen, bring the network into view. Nodes that are all in sight leave the view as it is.
+  const measuredAll = useNodesInitialized();
+  useEffect(() => {
+    if (!emptyAtOpen.current || !measuredAll || !doc?.nodes.length) {
+      return;
+    }
+    emptyAtOpen.current = false;
+    const area = canvasArea.current?.getBoundingClientRect();
+    if (!fitView || placedHere.current || !area) {
+      return;
+    }
+    const { x, y, zoom } = flow.getViewport();
+    const all = flow.getNodesBounds(flow.getNodes());
+    const left = all.x * zoom + x;
+    const top = all.y * zoom + y;
+    if (left < 0 || top < 0 || left + all.width * zoom > area.width || top + all.height * zoom > area.height) {
+      fit(200);
+    }
+  }, [measuredAll, doc, fitView, fit, flow]);
 
   const clearEvidence = useCallback(() => {
     if (doc && canEdit) {
@@ -653,10 +924,13 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, [doc, canEdit, send]);
   /** Ctrl+L: the evidence panel's filter, opening the panel if needed (#905). */
   const filterNodes = useCallback(() => {
-    setLeftPanel(true);
-    saveLeftPanel(true);
+    setFront('left');
+    if (!leftPanel) {
+      setLeftPanel(true);
+      saveLeftPanel(true);
+    }
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.evidence-filter')?.focus());
-  }, []);
+  }, [leftPanel]);
 
   // ⌘P prints the network (#958); set once printNetwork exists, further down
   const printRef = useRef<() => void>(() => {});
@@ -729,7 +1003,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     return () => window.removeEventListener('keydown', onKey);
   }, [canPlace, undo, autoLayout, filterNodes, clearEvidence, status, canRename]);
 
-  const selected = nodes.filter((n) => n.selected);
   /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
   const loadEvidence = useCallback(
     async (file: File) => {
@@ -806,13 +1079,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [conditionalNode, setConditionalNode] = useState<string | null>(null);
   const conditionalTarget = conditionalNode ? doc?.nodes.find((n) => n.name === conditionalNode) : undefined;
 
-  /** The analysis panel (#907) and the nodes its result is about. */
-  const [analysis, setAnalysis] = useState(false);
-  const [analysisFocus, setAnalysisFocus] = useState<AnalysisFocus | undefined>(undefined);
-  const openAnalysis = useCallback((tab: AnalysisTab, node?: string) => {
-    setAnalysis(true);
-    setAnalysisFocus((f) => ({ tab, node, seq: (f?.seq ?? 0) + 1 }));
-  }, []);
   /** The command palette and the shortcuts dialog (#905). */
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -822,23 +1088,87 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, []);
 
   const evidence: EvidenceHandler = useMemo(
-    () => ({ onState, onSoft: explain ? undefined : setSoftNode, explain, enabled: status !== 'closed', messages }),
-    [onState, explain, status, messages],
+    () => ({ onState, onSoft: explain ? undefined : setSoftNode, explain, why: whyViewOnly(messages, watching), enabled: status !== 'closed', messages }),
+    [onState, explain, watching, status, messages],
   );
 
   const clearAll = doc ? clearAllOp(doc) : null;
 
-  /** Selects a node and brings it to the middle of the view (the Nodes outline, #900). */
+  /** The node that findNode was asked for last. */
+  const [asked, setAsked] = useState<{ node: string } | null>(null);
+  /** Selects a node and brings it to the middle of the view (the Nodes outline, #900), and its panel into sight. */
   const findNode = useCallback(
     (name: string) => {
+      fromList.current = false;
       setNodes((ns) => ns.map((n) => (n.selected === (n.id === name) ? n : { ...n, selected: n.id === name })));
+      setFront('right');
+      setAsked({ node: name });
       const node = flow.getNode(name);
-      if (node) {
+      if (node && !narrow) {
         void flow.setCenter(node.position.x, node.position.y, { zoom: Math.max(flow.getZoom(), 0.8), duration: 200 });
       }
     },
-    [flow],
+    [flow, narrow],
   );
+  /** The same from the list or from Search, whose place the panel takes: it gets the focus too. */
+  const findAndOpen = useCallback(
+    (name: string) => {
+      findNode(name);
+      focusOn([PANEL_CLOSE]);
+    },
+    [findNode, focusOn],
+  );
+  const findInList = useCallback(
+    (name: string) => {
+      findAndOpen(name);
+      fromList.current = true;
+    },
+    [findAndOpen],
+  );
+
+  /** Moves the canvas until the whole card of a node is in sight, as little as it can or from the middle of the room (#3745). */
+  const showCard = useCallback(
+    (name: string, middle: boolean) => {
+      const area = canvasArea.current?.getBoundingClientRect();
+      const node = flow.getNode(name);
+      const inDoc = latest.current.doc?.nodes.find((n) => n.name === name);
+      if (!area?.width || !node || !inDoc) {
+        return;
+      }
+      const now = flow.getViewport();
+      const zoom = middle ? Math.max(now.zoom, 0.8) : now.zoom;
+      const x = middle ? area.width / 2 - node.position.x * zoom : now.x;
+      const y = middle ? area.height / 2 - node.position.y * zoom : now.y;
+      const size = cardSize(inDoc, view); // for a card so new that it isn't measured yet
+      const halfWidth = ((node.measured?.width ?? size.width) * zoom) / 2 + RING;
+      const halfHeight = ((node.measured?.height ?? size.height) * zoom) / 2 + RING;
+      const centre = { x: x + node.position.x * zoom, y: y + node.position.y * zoom };
+      const cover = (selector: string) => {
+        const box = canvasArea.current?.querySelector(selector)?.getBoundingClientRect();
+        return box?.width ? { left: box.left - area.left, right: box.right - area.left, top: box.top - area.top, bottom: box.bottom - area.top } : null;
+      };
+      const move = moveInSight(
+        { left: centre.x - halfWidth, right: centre.x + halfWidth, top: centre.y - halfHeight, bottom: centre.y + halfHeight },
+        { left: 0, top: 0, right: area.width, bottom: area.height },
+{ top: cover('.ub-view-switch'), corner: cover('.react-flow__minimap') },
+      );
+      if (middle || move.x !== 0 || move.y !== 0) {
+        void flow.setViewport({ x: x + move.x, y: y + move.y, zoom }, { duration: 200 });
+      }
+    },
+    [flow, view],
+  );
+  const showCardNow = useRef(showCard);
+  showCardNow.current = showCard;
+  // after the panel has taken its room, so that the canvas has the size it keeps; also when a phone is turned
+  const answered = useRef(asked);
+  useEffect(() => {
+    const middle = asked !== answered.current && asked?.node === open.node;
+    answered.current = asked;
+    if (narrow && rightShown !== null && open.node !== null) {
+      showCardNow.current(open.node, middle);
+    }
+  }, [asked, narrow, phone, rightShown, open.node]);
   // what the beliefs say about the evidence, only when they are for the network shown. A network with no nodes
   // has no beliefs to compute, and that is how every network starts, so it is not a problem to report (#1881).
   const beliefsFailed = !stale && doc && doc.nodes.length > 0 && beliefs?.error ? beliefs.error : null;
@@ -901,8 +1231,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       pastes.current = 0;
       if (cut && canEdit) {
         const names = clip.nodes.map((n) => n.name);
+        const ops = deleteOps(names, []);
+        if (forbidden(ops)) {
+          return true; // the nodes are on the clipboard, as after Copy
+        }
         const cutNow = () => deleteNow(names, [], messages.cutStep);
-        const answer = askFirst(asOne(deleteOps(names, []), messages.cutStep), true);
+        const answer = askFirst(asOne(ops, messages.cutStep), true);
         if (answer) {
           void answer.then((yes) => yes && cutNow());
         } else {
@@ -911,7 +1245,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
       return true;
     },
-    [doc, selectedNames, canEdit, deleteNow, askFirst, messages],
+    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages],
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
@@ -931,6 +1265,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       pastes.current += 1;
       if (pasted) {
         pastedNames.current = pasted.names;
+        fromList.current = false;
         send(pasted.op);
       }
       return true;
@@ -1027,6 +1362,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
     };
     add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', canRename);
+    add('only-watch', onlyOwnerEdits ? messages.account.letEditAgain : messages.account.letOnlyWatch, () => void switchAndSay(!onlyOwnerEdits), undefined, own && status !== 'closed');
     add('new-network', messages.newNetwork, newNetwork);
     add('open-file', messages.openFile, () => filePicker.current?.click());
     add('open-gallery', messages.gallery.open, () => setGallery(true));
@@ -1041,7 +1377,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     add('separation', messages.separationTab, () => openAnalysis('separation'));
     add('check', messages.checkRun, () => openAnalysis('check'));
     add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, doc.nodes.some((n) => n.type === 'chance'));
-    add('left-panel', leftPanel ? messages.hideLeftPanel : messages.showLeftPanel, toggleLeftPanel);
+    add('left-panel', leftShown ? messages.hideLeftPanel : messages.showLeftPanel, () => {
+      toggleLeftPanel();
+      if (!leftShown) {
+        focusOn([PANEL_CLOSE], true); // as in openAnalysis
+      }
+    });
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
     add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
@@ -1058,10 +1399,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         }
       };
       const evidenceNode = n.type === 'chance' || n.type === 'decision';
-      node('goto', messages.cmdGoTo, () => findNode(n.name));
+      node('goto', messages.cmdGoTo, () => findAndOpen(n.name));
       node('edit', messages.cmdEditTable, () => {
         setAnalysis(false);
-        findNode(n.name);
+        findAndOpen(n.name);
       });
       node('soft', messages.softEvidenceOpen, () => setSoftNode(n.name), editing && evidenceNode);
       node('conditional', messages.conditionalOpen, () => setConditionalNode(n.name), editing && evidenceNode);
@@ -1071,7 +1412,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, fit, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
+  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status]);
 
   const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
     : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
@@ -1138,7 +1479,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         ]}
         onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}
-        badge={doc && explain && <ViewOnlyChip messages={messages} explain={explain} />}
+        badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
         onShare={canAskToShare ? share : undefined}
         exports={
@@ -1248,17 +1589,17 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             {
               id: 'left-panel',
               icon: 'columns-2',
-              label: leftPanel ? messages.hideLeftPanel : messages.showLeftPanel,
-              active: leftPanel,
+              label: leftShown ? messages.hideLeftPanel : messages.showLeftPanel,
+              active: leftShown,
               onClick: toggleLeftPanel,
             },
             {
               id: 'analysis',
               icon: 'scan-eye',
-              label: analysis ? messages.hideAnalysis : messages.showAnalysis,
-              active: analysis,
+              label: rightShown === 'analysis' ? messages.hideAnalysis : messages.showAnalysis,
+              active: rightShown === 'analysis',
               disabled: !doc,
-              onClick: () => setAnalysis((a) => !a),
+              onClick: toggleAnalysis,
             },
             { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() },
           ],
@@ -1277,13 +1618,15 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <FullStrip messages={messages} full={full} signedIn={account?.signedIn === true} edits={waiting} />
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
+      ) : given && !deleted ? (
+        <GivenStrip messages={messages} onShare={() => setSharing(true)} onClose={() => store.closeGiven()} />
       ) : shared && !deleted ? (
-        <SharedStrip messages={messages} networkId={store.networkId} shared={shared} onJoined={() => store.reconnect()} />
+        <SharedStrip messages={messages} networkId={store.networkId} shared={shared} watching={watching} onJoined={() => store.reconnect()} />
       ) : (
         guest && <GuestBanner messages={messages} />
       )}
-      <div className="editor-body">
-        {leftPanel && doc && (
+      <div className={`editor-body${onePanel ? ' one-panel' : ''}${phone ? ' phone' : ''}`}>
+        {open.left && doc && (
           <EvidencePanel
             nodes={nodes}
             hierarchy={doc.hierarchy}
@@ -1293,11 +1636,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             onClearAll={clearAll && canEdit ? () => send(clearAll) : null}
             onLoadEvidence={canEdit ? (file) => void loadEvidence(file) : null}
             onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
-            onFind={findNode}
+            onFind={findInList}
             onClose={toggleLeftPanel}
+            waiting={!leftShown}
           />
         )}
-        <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+        <div className="canvas" ref={canvasArea} aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
           <HighlightContext value={highlight}>
           <NodeViewContext value={view}>
           <EvidenceContext value={evidence}>
@@ -1312,13 +1656,19 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               onBeforeDelete={onBeforeDelete}
               onDelete={onDelete}
               onPaneClick={onPaneClick}
+              onNodeDragStart={() => setHeld(true)}
+              onNodeClick={chosenOnCanvas}
+              onKeyDown={(event) => {
+                // the keys with which React Flow chooses a node, on the card itself and not on a button in it
+                if ((event.key === 'Enter' || event.key === ' ') && (event.target as Element).matches('.react-flow__node')) {
+                  chosenOnCanvas();
+                }
+              }}
               deleteKeyCode={viewOnly ? null : deleteKeys}
               nodesDraggable={!viewOnly}
               nodeOrigin={nodeOrigin}
               zoomOnDoubleClick={false}
               nodesConnectable={canEdit}
-              fitView={fitView}
-              fitViewOptions={{ padding: FIT_MARGIN }}
               minZoom={MIN_ZOOM}
               proOptions={{ hideAttribution: true }}
             >
@@ -1399,7 +1749,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           )}
           </div>
         </div>
-        {analysis && doc ? (
+        {open.analysis && doc && (
           <AnalysisPanel
             store={store}
             doc={doc}
@@ -1407,17 +1757,29 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             enabled={status !== 'closed'}
             onFind={findNode}
             onHighlight={onHighlight}
-            onClose={() => setAnalysis(false)}
+            onClose={toggleAnalysis}
             focus={analysisFocus}
+            waiting={rightShown !== 'analysis'}
           />
-        ) : (
-          selected.length === 1 && (
-            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={canEdit ? setSoftNode : undefined} onConditional={canEdit ? setConditionalNode : undefined} />
-          )
+        )}
+        {open.node !== null && (
+          // it waits behind the analysis, so that what was typed in it is still there afterwards
+          <NodePanel
+            store={store}
+            messages={messages}
+            node={open.node}
+            onRenamed={onRenamed}
+            onNotice={setNotice}
+            onSoftEvidence={canEdit ? setSoftNode : undefined}
+            onConditional={canEdit ? setConditionalNode : undefined}
+            onClose={narrow ? closeNode : undefined}
+            waiting={rightShown !== 'node'}
+          />
         )}
         {palette && <CommandPalette commands={commands} messages={messages} onClose={() => setPalette(false)} />}
         {shortcuts && <ShortcutsDialog messages={messages} onClose={() => setShortcuts(false)} />}
-        {softTarget && doc && canEdit && (
+        {/* an open one stays while this person may not edit, with what they typed (#3888) */}
+        {softTarget && doc && status !== 'closed' && (
           <SoftEvidenceDialog
             key={softTarget.name}
             node={softTarget.name}
@@ -1425,16 +1787,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             finding={doc.evidence[softTarget.name] ?? null}
             messages={messages}
             onSend={send}
+            locked={!canEdit}
             onClose={() => setSoftNode(null)}
           />
         )}
-        {conditionalTarget && doc && canEdit && (
+        {conditionalTarget && doc && status !== 'closed' && (
           <ConditionalLikelihoodDialog
             key={conditionalTarget.name}
             doc={doc}
             node={conditionalTarget}
             messages={messages}
             onSend={send}
+            locked={!canEdit}
             onClose={() => setConditionalNode(null)}
           />
         )}
@@ -1449,12 +1813,17 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         />
       )}
       {sharing && account && !ended && !deleted && (
-        <ShareDialog messages={messages} networkId={store.networkId} name={doc?.name ?? null} account={account} onClose={() => setSharing(false)} fetcher={startDeps.fetcher} />
+        <ShareDialog messages={messages} networkId={store.networkId} name={doc?.name ?? null} account={account} onlyOwnerEdits={onlyOwnerEdits} onSwitch={switchTo} onClose={() => setSharing(false)} fetcher={startDeps.fetcher} />
       )}
       {noShare && (shared || legacy) && (
         <ShareNote messages={messages} networkId={store.networkId} shared={shared} linkEnds={linkEnds} beside={noShare} onClaim={() => setClaiming(true)} onClose={() => setNoShare(null)} />
       )}
-      {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {chipOpen && own && onlyOwnerEdits && <OnlyWatchNote messages={messages} beside={chipOpen} onSwitchOff={() => {
+        // the chip goes away, so the focus goes to what stands for the same dialog
+        document.querySelector<HTMLElement>('.share-open')?.focus();
+        void switchAndSay(false);
+      }} onClose={() => setChipOpen(null)} />}
       <StatusBar
         connection={statusText}
         connected={connected && !late}

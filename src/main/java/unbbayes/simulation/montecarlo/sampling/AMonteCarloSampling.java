@@ -477,7 +477,7 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 		List<Node> parents = node.getParents();
 		int[] strides = new int[parents.size()];
 		for (int j = 0; j < strides.length; j++) {
-			int position = pt.indexOfVariable(parents.get(j));
+			int position = pt.requireVariableIndex(parents.get(j));
 			unit[position] = 1;
 			strides[j] = pt.getLinearCoord(unit);
 			unit[position] = 0;
@@ -596,7 +596,7 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 					if(i == 0){
 						for(int j = 0 ; j < parentsIndexes.size(); j++){				
 							nodeIndex = parentsIndexes.get(j);
-							coordinates[pt.indexOfVariable(samplingNodeOrderQueue.get(nodeIndex))] = sampledStates[nodeIndex];								
+							coordinates[pt.requireVariableIndex(samplingNodeOrderQueue.get(nodeIndex))] = sampledStates[nodeIndex];								
 						}
 					}
 					pmf[i] = pt.getValue(coordinates);

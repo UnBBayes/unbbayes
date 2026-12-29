@@ -80,6 +80,7 @@ public class SSBNNode implements INode {
 	private Entity value = null; //setted when this node is a finding
 	
 	private List<LinkCase> linkCases;
+	private Combinations combinations;
 	private NodeSearch search;
 
 	private boolean isUsingDefaultCPT = false;	// checks if this node should use defaultCPT
@@ -1553,6 +1554,15 @@ public class SSBNNode implements INode {
 		this.children = children;
 	}
 	
+	/** @return which entities belong together in the sets of its script (#4192); null if all do, or if no set has two variables */
+	public Combinations getCombinations() {
+		return combinations;
+	}
+
+	public void setCombinations(Combinations combinations) {
+		this.combinations = combinations;
+	}
+
 	/** @return the parts of the table, one for each combination of the unknown links (#4173); null if no link is unknown */
 	public List<LinkCase> getLinkCases() {
 		return linkCases;

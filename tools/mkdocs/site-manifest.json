@@ -9,17 +9,18 @@
     "`pages` are globs relative to the repository root. A product's pages bring the files under docs/ they link to",
     "(pictures, downloads) from the same tag. A product's `tag` may be a docs release (docs-v*) when its pages were",
     "written after its own tag was cut. See docs/developer/docs-on-release.md.",
-    "A product whose tag has none of its pages yet needs \"unreleased\": true: its pages, their nav entries and the table",
-    "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
+    "A page of the site tag that matches a product's globs, but that its tag doesn't have, stays off the site with its nav",
+    "entry and the table rows that link only to it (#4551). A product that has never had a release also needs",
+    "\"unreleased\": true (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
-    "tag": "v4.54.0",
+    "tag": "v4.54.2",
     "tag_prefixes": ["docs-v", "v"]
   },
   "products": [
     {
       "name": "learning",
-      "tag": "learning-v1.18.0",
+      "tag": "learning-v1.18.1",
       "tag_prefix": "learning-v",
       "pages": [
         "docs/tutorials/learning*.md",
@@ -28,12 +29,21 @@
       ]
     },
     {
+      "name": "mln",
+      "_comment": "MLN 1.0.9 came out alone. Before plugins, and with its whole tag as the prefix: so the check after publishing it looks at this entry. When a later plugins release has MLN's pages, delete this entry and put its two globs back there.",
+      "tag": "plugins-v4.54.0-p7",
+      "tag_prefix": "plugins-v4.54.0-p7",
+      "pages": [
+        "docs/tutorials/mln*.md",
+        "docs/pt/mln*.md"
+      ]
+    },
+    {
       "name": "plugins",
-      "tag": "plugins-v4.50.0-p5",
+      "tag": "plugins-v4.54.1-p6",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
-        "docs/tutorials/mln*.md",
         "docs/tutorials/sbn*.md",
         "docs/tutorials/metaphor*.md",
         "docs/tutorials/umpst*.md",
@@ -43,7 +53,6 @@
         "docs/tutorials/prowl2.md",
         "docs/tutorials/prowl2-api.md",
         "docs/pt/prm*.md",
-        "docs/pt/mln*.md",
         "docs/pt/sbn*.md",
         "docs/pt/metafora*.md",
         "docs/pt/umpst*.md",
@@ -69,19 +78,8 @@
       ]
     },
     {
-      "name": "mcp-1.4.0",
-      "_comment": "Core 4.54.0 on main has this tutorial, which needs MCP 1.4.0. Delete this entry in the pull request that sets mcp to mcp-v1.4.0.",
-      "tag": "mcp-v1.3.0",
-      "tag_prefix": "mcp-v1.4.0",
-      "unreleased": true,
-      "pages": [
-        "docs/tutorials/mcp-expert-data.md",
-        "docs/pt/tutorial-mcp-especialista-dados.md"
-      ]
-    },
-    {
       "name": "web",
-      "tag": "docs-v4.52.2.2",
+      "tag": "web-v1.2.1",
       "tag_prefix": "web-v",
       "pages": [
         "docs/tutorials/web*.md",
@@ -116,7 +114,7 @@
     },
     {
       "name": "mebn-learning",
-      "tag": "mebn-learning-v0.4.0",
+      "tag": "mebn-learning-v0.5.0",
       "tag_prefix": "mebn-learning-v",
       "pages": [
         "docs/tutorials/mebn-learning-*.md",

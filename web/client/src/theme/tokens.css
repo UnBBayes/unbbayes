@@ -26,8 +26,6 @@
   --ub-accent: #2563eb;
   --ub-selection: rgba(37, 99, 235, 0.118);
   --ub-shadow-color: rgba(16, 24, 40, 0.035);
-  --ub-bar-low: #1f5fd1;
-  --ub-bar-high: #00a03e;
   --ub-divider: #e6e9ee;
   --ub-interval: rgba(229, 72, 77, 0.667);
   --ub-badge-chance: #d97706;
@@ -55,7 +53,10 @@
   --ub-hover: #eef1f5;
   --ub-track: #e9ecf1;
   --ub-on-accent: #ffffff;
-  --ub-evidence-tint: color-mix(in srgb, var(--ub-evidence) 10%, transparent);
+  /* on the white of a plain card, also under a decision; 4% in light, so that the green bar stays in sight (#3034) */
+  --ub-evidence-tint: color-mix(in srgb, var(--ub-evidence) 4%, var(--ub-surface));
+  --ub-bar-most: var(--ub-accent);
+  --ub-bar-other: var(--ub-arc);
   --ub-shadow: 0 1px 2px var(--ub-shadow-color), 0 2px 6px var(--ub-shadow-color);
 
   /* NodeStyle */
@@ -90,8 +91,6 @@
   --ub-accent: #60a5fa;
   --ub-selection: rgba(96, 165, 250, 0.157);
   --ub-shadow-color: rgba(0, 0, 0, 0.235);
-  --ub-bar-low: #3b82f6;
-  --ub-bar-high: #22c55e;
   --ub-divider: #2c313b;
   --ub-interval: rgba(248, 113, 113, 0.667);
   --ub-badge-chance: #fbbf24;
@@ -118,4 +117,5 @@
   --ub-hover: #262a33;
   --ub-track: #2c313b;
   --ub-on-accent: #0b1220;
+  --ub-evidence-tint: color-mix(in srgb, var(--ub-evidence) 10%, var(--ub-surface));
 }

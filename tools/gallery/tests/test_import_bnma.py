@@ -29,21 +29,7 @@ def read(*path):
 
 
 def entries():
-    """The entries of the committed gallery.yaml, whose values are all JSON (import_bnlearn.to_yaml)."""
-    out, block = [], None
-    for line in read(MODELS, "gallery.yaml").split("models:\n", 1)[1].splitlines():
-        depth, (key, value) = len(line) - len(line.lstrip(" -")), line.lstrip(" -").split(":", 1)
-        if line.startswith("  - "):
-            out.append({})
-        if depth == 4:
-            block = out[-1]
-            if not value:
-                block = out[-1][key] = {}
-                continue
-        block[key] = json.loads(value)
-        if depth == 4:
-            block = None
-    return {e["id"]: e for e in out}
+    return catalogue.entries(ROOT)
 
 
 DNE = """// ~->[DNET-1]->~
@@ -258,7 +244,7 @@ class CommittedModels(unittest.TestCase):
     """The files in examples/gallery/bnma/ are complete, unchanged since the import, and the ones that were allowed."""
 
     def test_the_folder_has_the_allowed_models_and_nothing_else(self):
-        want = {"README.md", "gallery.yaml"}
+        want = {"README.md", "gallery.yaml", "published.json"}
         for model_id in catalogue.MODELS:
             want |= {model_id + ".net", model_id + ".net.provenance.json"}
         self.assertEqual(want, set(os.listdir(MODELS)))

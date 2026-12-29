@@ -451,7 +451,9 @@ public class ArffLoader extends Loader {
 				}
 			}
 
-			if (attributeType[attIndex] == NOMINAL) {
+			if ("?".equals(tokenizer.sval)) {
+				instance[attIndex] = Instance.MISSING_VALUE; // never a value of its own, nor 0 (#3108)
+			} else if (attributeType[attIndex] == NOMINAL) {
 				stringValue = tokenizer.sval;
 				Attribute attribute = instanceSet.getAttribute(attIndex);
 
@@ -460,10 +462,6 @@ public class ArffLoader extends Loader {
 					/* The token is a String */
 					stringValue = tokenizer.sval;
 
-					/* Check if value is missing */
-					if (stringValue.equals("?")) {
-						instance[attIndex] = Instance.MISSING_VALUE;
-					}
 
 					/* Map the current String value to an internal value */
 					instance[attIndex] = attribute.addValue(stringValue);
@@ -480,8 +478,9 @@ public class ArffLoader extends Loader {
 				try {
 				double numValue = Double.parseDouble(tokenizer.sval);
 				instance[attIndex] = (float) numValue;
-				} catch (Exception e) {
-					boolean pause = true;
+				} catch (NumberFormatException | NullPointerException e) { // text, or a short line
+					throw new IOException(java.text.MessageFormat.format(resource.getString("notANumber"),
+							tokenizer.sval == null ? "" : tokenizer.sval, tokenizer.lineno(), i + 1));
 				}
 			}
 			++attIndex;

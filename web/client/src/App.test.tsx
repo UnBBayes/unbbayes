@@ -12,7 +12,7 @@ describe('App', () => {
     const info = { service: 'unbbayes-web-server', actions: ['query', 'add_node', 'set_evidence'], staticBuffersOff: true };
     render(<App messages={messagesFor('en')} fetcher={answering(Response.json(info))} />);
 
-    expect(screen.getByRole('status').textContent).toBe('Connecting to the service…');
+    expect(screen.getByText('Connecting to the service…').closest('[role=status]')).toBeTruthy();
     expect(await screen.findByText('Connected to the service: 3 actions available.')).toBeTruthy();
   });
 
@@ -206,7 +206,7 @@ describe('Home', () => {
 
   it('shows the warnings of an import before opening it', async () => {
     const { fetcher } = service(() =>
-      Response.json({ id: 'pf', version: 1, data: { warnings: ['row 3 of FOLLICLE sums to 0.9999'] } }, { status: 201 }),
+      Response.json({ id: 'pf', version: 1, data: { warnings: [{ message: 'row 3 of FOLLICLE sums to 0.9999' }] } }, { status: 201 }),
     );
     const open = vi.fn();
     render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);

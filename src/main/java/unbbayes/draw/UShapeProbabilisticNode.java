@@ -22,6 +22,7 @@ import javax.swing.SwingUtilities;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 
+import unbbayes.gui.WindowStyle;
 import unbbayes.actions.NumericNodes;
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.WindowAnswer;
@@ -502,7 +503,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 			return false;
 		}
 		Shape outline;
-		if( STYPE_BAR == getShapeType() ) {
+		if( STYPE_BAR == getShapeType() || getCanvas() != null && getCanvas().isModelStyle() ) {
 			outline = NodeStyle.card(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
 		} else {
 			outline = NodeStyle.outline(NodeStyle.Kind.CHANCE, rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
@@ -544,7 +545,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	       	
 	     	JMenuItem item;
 	     	
-	     	if( STYPE_NONE == getShapeType() )
+	     	// in the Core 5.0 window this choice is in Beliefs only, and Model shows shapes (#2986)
+	     	boolean choosesShape = WindowStyle.current() != WindowStyle.NEW;
+	     	if( choosesShape && STYPE_NONE == getShapeType() )
 	     	{
 	     		item = new JMenuItem(resource.getString("popupBeliefBar"));
 	     		     		
@@ -563,7 +566,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 				popup.add(item);
 	     	}
 	     	else
-	     	if( STYPE_BAR == getShapeType() )
+	     	if( choosesShape && STYPE_BAR == getShapeType() )
 	     	{
 	     		item = new JMenuItem(resource.getString("popupDefaultShape"));
 		     		

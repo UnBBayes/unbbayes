@@ -108,7 +108,7 @@ public class BayesianNetwork extends DistributionClassifier
               if (j != classAttributeIndex)
               {
                  instanceValue = instance.getValue(j);
-                 if (instanceValue != Instance.MISSING_VALUE)
+                 if (!Instance.isMissingValue(instanceValue))
                  {
                    hashCode+=instanceValue*multipliers[k];
                    k++;
@@ -142,7 +142,7 @@ public class BayesianNetwork extends DistributionClassifier
                 if (actualNode != classNodeIndex)
                 {
                   instanceValue = instance.getValue(j);
-                  if (instanceValue != Instance.MISSING_VALUE)
+                  if (!Instance.isMissingValue(instanceValue))
                   {
                     ((TreeVariable)net.getNodeAt(actualNode)).addFinding((int) instanceValue);
                   }

@@ -288,6 +288,13 @@ def _build_parser() -> argparse.ArgumentParser:
         default=True,
         help="also try the most common value of the related rows, where UnBBayes can hold it (default: yes)",
     )
+    ld.add_argument(
+        "--prior",
+        choices=list(PRIORS),
+        default=PRIOR_BDEU1,
+        help="how small counts are treated: BDeu1 (default) is more cautious; CELL1 often accepts a link with fewer rows. "
+        "With several rows for each person, BDeu1 is safer (docs/learn-data.md)",
+    )
     ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
     ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
     ld.add_argument(
@@ -456,6 +463,27 @@ def _build_parser() -> argparse.ArgumentParser:
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
 
+    sd = sub.add_parser(
+        "save-data",
+        help="save the rows of a 'learn-data' run for the MEBN editor, as a knowledge base",
+        description="Writes the rows, links and values that a model was learned from as a knowledge base (.plm). In the MEBN editor, open "
+        "the model, then this file with Load Knowledge Base, and ask about your rows. See docs/save-data.md.",
+    )
+    sd.add_argument("run", type=Path, help="the folder of a finished 'learn-data' run")
+    sd.add_argument("out", type=Path, nargs="?", help="the .plm file to write")
+    sd.add_argument(
+        "--all-rows",
+        action="store_true",
+        help="write the file also when it has more rows than the MEBN editor is known to manage",
+    )
+    sd.add_argument("--model-name", default=None, help="what the model's file is called, for the first lines of OUT")
+    sd.add_argument(
+        "--facts",
+        type=Path,
+        default=None,
+        metavar="JSON",
+        help="instead of OUT, write how many rows it would have, and what there is to know about their names",
+    )
     a = sub.add_parser(
         "ask",
         help="ask about one row of your tables: its links and the rows that matter are filled in (needs Java)",
@@ -947,6 +975,16 @@ def _run_command(args) -> int:
                 args.classpath,
                 args.java,
             )
+        elif args.command == "save-data":
+            from mebn_learning import savedata
+
+            if args.facts is not None:
+                facts = json.dumps(savedata.Saved(args.run).facts(), indent=1, ensure_ascii=False)
+                args.facts.write_text(facts + "\n", encoding="utf-8")
+            elif args.out is None:
+                raise ValueError("save-data needs the .plm file to write, or --facts")
+            else:
+                print("\n".join(savedata.save_data(args.run, args.out, args.all_rows, args.model_name)))
         elif args.command == "ask":
             from mebn_learning import ask
 
@@ -1048,6 +1086,7 @@ def _run_command(args) -> int:
                 go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,
                 most_common=args.most_common,
+                prior=args.prior,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

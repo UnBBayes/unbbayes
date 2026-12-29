@@ -229,6 +229,9 @@ public class NeuralNetwork extends DistributionClassifier implements Serializabl
 	 * @throws Exception if classifier can't be built successfully
 	 */
 	public void buildClassifier(InstanceSet instanceSet) throws Exception{
+		// a row without a class teaches nothing, and its NaN class would read as the first one
+		instanceSet = new InstanceSet(instanceSet);
+		instanceSet.deleteWithMissingClass();
 
 //		System.out.println("Inicio = "+(new java.text.SimpleDateFormat("HH:mm:ss:SSS - ")).format(new Date()));
 
@@ -591,6 +594,12 @@ public class NeuralNetwork extends DistributionClassifier implements Serializabl
 					numInstances = instanceSet.numInstances;
 					for (int inst = 0; inst < numInstances; inst++) {
 					value = instanceSet.getInstance(inst).data[att];
+
+					if (Float.isNaN(value)) {
+
+						continue;
+
+					}
 					highestValue[att] = Math.max(highestValue[att], value);
 						lowestValue[att] = Math.min(lowestValue[att], value);
 					}

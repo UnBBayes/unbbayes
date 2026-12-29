@@ -83,8 +83,10 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 			ArrayList<Node> nodes = mediator.getNetwork().getNodes();
 			mainNodeComboBox = new JComboBox<INode>(nodes.toArray(new Node[nodes.size()]));
 			try {
-				mainNodeComboBox.setSelectedItem(
-						((IClassVariableInferenceAlgorithm) getInferenceAlgorithm()).getMainVariable());
+				INode main = ((IClassVariableInferenceAlgorithm) getInferenceAlgorithm()).getMainVariable();
+				if (main != null) {	// none before a compile: the list keeps its first node
+					mainNodeComboBox.setSelectedItem(main);
+				}
 			} catch (Exception e) {
 				Debug.println(getClass(), "Failed to set main variable to current value.", e);
 			}

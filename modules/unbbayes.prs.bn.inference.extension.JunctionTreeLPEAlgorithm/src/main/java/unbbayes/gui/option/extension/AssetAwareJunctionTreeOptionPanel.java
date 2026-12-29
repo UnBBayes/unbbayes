@@ -3,6 +3,10 @@
  */
 package unbbayes.gui.option.extension;
 
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.gui.AssetCompilationPanelBuilder;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JTextField;
@@ -38,12 +42,12 @@ public class AssetAwareJunctionTreeOptionPanel extends JunctionTreeOptionPanel {
 		super();
 		// Instantiate an AssetAwareInferenceAlgorithm which works like a JunctionTreeAlgorithm
 		JunctionTreeAlgorithm delegator = new JunctionTreeAlgorithm();
-		delegator.setOptionPanel(this);
 		AssetAwareInferenceAlgorithm alg = (AssetAwareInferenceAlgorithm)AssetAwareInferenceAlgorithm.getInstance(delegator);
 		alg.setToAllowZeroAssets(true);
 		alg.setToCalculateMarginalsOfAssetNodes(true);	// force GUI to display marginal assets (min-assets by default)
 		alg.setToLogAssets(true);	// enable log
 		alg.setToUseQValues(true);
+		alg.addInferencceAlgorithmListener(new CompilationPaneListener(alg));
 		this.setInferenceAlgorithm(alg);
 		this.setName("Asset Propagation Algorithm");
 		// the following are already called by super()
@@ -117,21 +121,6 @@ public class AssetAwareJunctionTreeOptionPanel extends JunctionTreeOptionPanel {
 		});
 	}
 	
-	/* (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		super.setMediator(mediator);
-		try {
-			this.getInferenceAlgorithm().setMediator(mediator);
-		} catch (Exception e) {
-			e.printStackTrace();
-			JOptionPane.showMessageDialog(AssetAwareJunctionTreeOptionPanel.this, 
-					e.getMessage(), 
-					AssetAwareJunctionTreeOptionPanel.this.getName(), 
-					JOptionPane.ERROR_MESSAGE); 
-		}
-	}
 
 
 	/* (non-Javadoc)
@@ -227,4 +216,39 @@ public class AssetAwareJunctionTreeOptionPanel extends JunctionTreeOptionPanel {
 		this.assetQuantityTextField = assetQuantityTextField;
 	}
 	
+	/**
+	 * Shows the compilation pane of the assets after a run, if there is a window and
+	 * {@link AssetAwareInferenceAlgorithm#isToChangeGUI()}. The algorithm does not use the window itself (#54).
+	 */
+	private class CompilationPaneListener implements IInferenceAlgorithmListener {
+		private final AssetAwareInferenceAlgorithm assets;
+
+		CompilationPaneListener(AssetAwareInferenceAlgorithm assets) {
+			this.assets = assets;
+		}
+
+		@Override
+		public void onAfterRun(IInferenceAlgorithm algorithm) {
+			INetworkMediator mediator = getMediator();
+			if (mediator == null || !assets.isToChangeGUI()) {
+				return;
+			}
+			AssetCompilationPanelBuilder builder = new AssetCompilationPanelBuilder();
+			JComponent component = builder.buildCompilationPanel(assets, mediator);
+			mediator.getScreen().getContentPane().add(component, mediator.getScreen().PN_PANE_PN_COMPILATION_PANE);
+			mediator.getScreen().getCardLayout().addLayoutComponent(component, mediator.getScreen().PN_PANE_PN_COMPILATION_PANE);
+		}
+
+		@Override
+		public void onBeforeRun(IInferenceAlgorithm algorithm) {}
+		@Override
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {}
+		@Override
+		public void onAfterReset(IInferenceAlgorithm algorithm) {}
+		@Override
+		public void onBeforePropagate(IInferenceAlgorithm algorithm) {}
+		@Override
+		public void onAfterPropagate(IInferenceAlgorithm algorithm) {}
+	}
+
 }

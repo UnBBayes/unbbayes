@@ -13,6 +13,8 @@ public class GalleryException extends IOException {
 		OFFLINE,
 		/** The source answered with an error, or did not answer. */
 		SOURCE_DOWN,
+		/** Our own copy of a model is no longer there: we took the model out (#4141). */
+		GONE,
 		/** The bytes are not the ones the catalogue pins: nothing was opened. */
 		CHECKSUM_MISMATCH,
 		/** The file is larger than the limit, or unpacks to more than the limit. */

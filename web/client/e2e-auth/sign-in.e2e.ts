@@ -149,8 +149,10 @@ test('comes back to the network that was open', async ({ page }) => {
   // now the sign-in starts from the network's own page, and must end there
   await page.goto(network);
   await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+  // the greeting comes too if the page can't hear whether there are networks to keep (#4039)
+  await page.route('**/api/account/claimable', (route) => route.fulfill({ status: 503 }));
   await choose(page, 'Test University', 'Continue as Ana Souza');
-  await expect(page.getByText('Signed in as Ana Souza.')).toBeVisible();
+  await expect(page.locator('.ub-toasts').getByText('Signed in as Ana Souza.')).toBeVisible();
   expect(page.url()).toBe(network);
 });
 

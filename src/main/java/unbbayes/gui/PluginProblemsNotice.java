@@ -100,8 +100,15 @@ public final class PluginProblemsNotice {
 	 */
 	public static String showIfNew(final Component parent, UnBBayesPluginContextHolder holder) {
 		final String text = takeNotice(holder);
-		if (text == null || GraphicsEnvironment.isHeadless()) {
-			return text;
+		if (text != null) {
+			open(parent, text);
+		}
+		return text;
+	}
+
+	private static void open(final Component parent, final String text) {
+		if (GraphicsEnvironment.isHeadless()) {
+			return;
 		}
 		final String title = ResourceController.newInstance().getBundle(
 				unbbayes.gui.resources.GuiResources.class.getName()).getString("pluginProblemsTitle");
@@ -118,7 +125,23 @@ public final class PluginProblemsNotice {
 				}
 			}
 		});
-		return text;
+	}
+
+	/**
+	 * Shows the notice with these problems, if there are any: for the plug-ins that the message at the start of UnBBayes 5 doesn't name (#4072).
+	 * @param parent the window to center the notice on (may be {@code null})
+	 */
+	public static void show(Component parent, List<RefusedPlugin> refused, List<String> problems) {
+		if (!refused.isEmpty() || !problems.isEmpty()) {
+			open(parent, textOf(refused, problems));
+		}
+	}
+
+	private static String textOf(List<RefusedPlugin> refused, List<String> problems) {
+		ResourceBundle resource = ResourceController.newInstance().getBundle(
+				unbbayes.gui.resources.GuiResources.class.getName());
+		Locale locale = ResourceController.newInstance().getDefaultLocale();
+		return text(refused, problems, resource, DocsLinks.installPlugins(locale));
 	}
 
 	/**
@@ -135,10 +158,7 @@ public final class PluginProblemsNotice {
 		if (problems.isEmpty() && refused.isEmpty()) {
 			return null;
 		}
-		ResourceBundle resource = ResourceController.newInstance().getBundle(
-				unbbayes.gui.resources.GuiResources.class.getName());
-		Locale locale = ResourceController.newInstance().getDefaultLocale();
-		return text(refused, problems, resource, DocsLinks.installPlugins(locale));
+		return textOf(refused, problems);
 	}
 
 	/**

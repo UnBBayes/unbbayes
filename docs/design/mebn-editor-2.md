@@ -377,6 +377,7 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | No resident nodes | *This model has no resident nodes yet.* and **Add a resident** |
 | A type has no entities | The type is named, with **Load evidence…** above *Ask*. Typing a name is still possible, except for ordered types. |
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
+| A table has a problem | Which node's, and the link **Edit table**, which opens it under the canvas. The question stays, to ask again after the correction. |
 | A table or the network is too large | The table, its size and the limit, and that fewer entities make it smaller. The engine's own message is in **Show details**. |
 | No answer within 60 s | The time keeps counting, and a line says that the question can be stopped and another algorithm tried in *More › Options* |
 
@@ -990,6 +991,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | (tooltip of the name in *Table of {0}*) Go to {0} | Ir para {0} |
 | New language · 1 thing to know · {0} things to know | Nova linguagem · 1 aviso · {0} avisos |
 | {0}: the table has no problems. · {0}: the table has a problem. | {0}: a tabela não tem problemas. · {0}: a tabela tem um problema. |
+| {0}: the distribution has no problems. · {0}: the distribution has a problem. (a number) | {0}: a distribuição não tem problemas. · {0}: a distribuição tem um problema. |
 | The table of {0} is in the model now. · Nothing has changed. · Correct the problem first. | A tabela de {0} agora está no modelo. · Nada mudou. · Corrija antes o problema. |
 | They can't be applied, because there is a problem: | Elas não podem ser aplicadas, porque há um problema: |
 | The table of {0} has a problem. Correct it and ask again. | A tabela de {0} tem um problema. Corrija-o e pergunte de novo. |
@@ -1049,6 +1051,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Type a value inside the limits: {0}. · {0} is in the list already. · No value yet. | Digite um valor dentro dos limites: {0}. · {0} já está na lista. · Nenhum valor ainda. |
 | A step of {0} always ends at {1} now. · {1} is no longer an end that {0} always has. | Um passo de {0} agora sempre termina em {1}. · {0} não tem mais {1} como fim fixo de um passo. |
 | {0}, in {1} cases (*Normal, in 2 cases*) · Distribution of {0} · The distribution of {0} is in the model now. | {0}, em {1} casos · Distribuição de {0} · A distribuição de {0} agora está no modelo. |
+| There are no two whole numbers between its limits. | Não há dois números inteiros entre seus limites. |
 | Its distribution uses a normal, which gives numbers with decimals. | Sua distribuição usa uma normal, que dá números com casas decimais. |
 | A step always ends at · for {0} · {0} stays while the table of {1} compares with it. | Um passo sempre termina em · para {0} · {0} fica enquanto a tabela de {1} comparar com ele. |
 | The other steps are chosen when you ask a question, where the values are likely. A number that was observed needs no steps. | Os outros passos são escolhidos quando você pergunta, onde os valores são prováveis. Um número observado não precisa de passos. |

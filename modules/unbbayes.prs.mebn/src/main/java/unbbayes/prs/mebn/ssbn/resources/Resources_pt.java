@@ -118,6 +118,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"LinkNeedsLaskey","{0} não pode ser calculado com este método: {1} é desconhecido. Escolha o método de Laskey ou informe {1} como evidência."},
 		{"SearchHelperNone", "n\u00e3o conta"},
 		{"SearchHelperDescription", "Diz se {0} conta para {1} e, se conta, o seu estado."},
+		{"SearchHelperTogether", "Diz se {0} conta para {1} e, se conta, os valores dos pais que pertencem a {0}."},
 		{"LinkCycle","{0} é desconhecido, e {1} dependeria de si mesmo por meio dele. O MEBN não consegue calcular isso. Informe {0} como evidência."},
 		{"LinkAndUncertainCondition","{0} não pode ser calculado: ninguém observou o vínculo {1}, nem aquilo de que a condição {2} precisa. O MEBN não consegue combinar os dois. Informe um deles como evidência ou desligue a opção de condições incertas."},
 		{"InLinkCase","Se {0}: {1}"},

@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import javax.swing.JButton;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
@@ -564,6 +565,32 @@ public class MFragNodeShapeTest {
 			}
 			assertEquals(Arrays.asList("menuRename", "menuColour", "menuDelete", null, null), items); // Core's two have no names
 		});
+	}
+
+	/** In the Core 5.0 window the menu keeps this editor's entries, and Align and Distribute come after them (#2986). */
+	@Test
+	public void theNewWindowsMenuKeepsTheEditorsEntries() throws Throwable {
+		Node node = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+		show(mfrag("DangerToSelf_MFrag"));
+		String style = System.setProperty("unbbayes.window", "new");
+		try {
+			on(() -> {
+				shape(node).createPopupMenu();
+				List<String> items = new ArrayList<>();
+				for (Component item : shape(node).popup.getComponents()) {
+					if (item instanceof JMenuItem) {
+						items.add(item instanceof JMenu ? ((JMenu) item).getText() : item.getName());
+					}
+				}
+				assertEquals(Arrays.asList("menuRename", "menuColour", "menuDelete", null, null, "Align", "Distribute"), items);
+			});
+		} finally {
+			if (style == null) {
+				System.clearProperty("unbbayes.window");
+			} else {
+				System.setProperty("unbbayes.window", style);
+			}
+		}
 	}
 
 	@Test

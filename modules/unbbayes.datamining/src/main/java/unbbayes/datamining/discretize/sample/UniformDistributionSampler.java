@@ -80,9 +80,9 @@ public class UniformDistributionSampler implements ISampler, ISamplerStateListen
       	while (enumInst.hasMoreElements()) {
       		Instance instance = (Instance)enumInst.nextElement();
       		// data contains index of nominal values
-      		int index = (int) instance.getValue(originalAttribute);
-      		// extract the string value and add to backup
-      		String value = originalAttribute.getDistinticNominalValues()[index];
+      		// extract the string value and add to backup; null where the row has no value (#3108)
+      		String value = instance.isMissing(originalAttribute) ? null
+      				: originalAttribute.getDistinticNominalValues()[(int) instance.getValue(originalAttribute)];
 			dataBackup.add(value);
 		}
 		
@@ -105,6 +105,11 @@ public class UniformDistributionSampler implements ISampler, ISamplerStateListen
 			
 			// extract the original data value
       		String stateLabel = dataBackup.get(dataIndex);
+      		if (stateLabel == null) {
+      			// a gap stays a gap
+      			dataSet.getInstance(dataIndex).setValue(newAttribute.getIndex(), Instance.MISSING_VALUE);
+      			continue;
+      		}
       		
       		Float sample = null;
       		

@@ -20,7 +20,7 @@ The question we'll work towards: **will a flight arrive 15 minutes late or more?
 - UnBBayes' repository at the tag of this release, which has the program and the example's tables. Git's note about a "detached HEAD" is normal:
 
 ```text
-git clone --depth 1 --branch mebn-learning-v0.4.0 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.5.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes/python/mebn-learning
 ```
 
@@ -282,13 +282,13 @@ uv run mebn-learning learn-data examples/flights --choices examples/flights-choi
 ```
 
 ```text title="On one Mac"
-With 2 parents: 8,406 sets of parents to check, 4 at a time, less than a minute, about 593 MB of memory
-With 3 parents: 93,629 sets of parents to check, 4 at a time, less than a minute, about 637 MB of memory
+With 2 parents: 10,757 sets of parents to check, 4 at a time, less than a minute, about 598 MB of memory
+With 3 parents: 131,487 sets of parents to check, 4 at a time, less than a minute, about 657 MB of memory
 Nothing was learned or written.
 ```
 
 A column may depend on at most 2 others, its *parents*, unless you allow 3 with `--max-parents 3`. The time and the memory are those of your computer. The
-program also asks you before it learns when it would take more than 10 minutes or half of the memory ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/estimate.md)).
+program also asks you before it learns when it would take more than 10 minutes or half of the memory ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.5.0/python/mebn-learning/docs/estimate.md)).
 
 **Did it stop before the end?** After Ctrl+C, a crash or a restart, give the same command again with `--continue`:
 
@@ -369,19 +369,18 @@ The two arcs into `late` do make sense: later in the day, and in the rain, more 
 never that it is the cause.
 
 You can open `learned.ubf` in UnBBayes, with the MEBN plug-in. Keep `learned.owl` beside it, because the two files belong together.
+A column of numbers without empty cells, such as `seats`, has two nodes there: `planes__seats` takes the number itself, such as 149, and
+`planes__seats_group` its group. If you know only the group, use the second one.
 
-If you add a row there by hand, **give it every link.** The MEBN window doesn't say when one is missing. What a flight without a plane gets depends on what
-the model uses:
+If you add a row there by hand, **give it every link that you know.** What happens with a flight without a plane:
 
-| The model uses | A flight without a plane |
-|---|---|
-| the plane's other flights, such as whether any of them was late | has no other flights |
-| a value of the plane, such as its year | has an unknown one: the answer is an average over all planes |
-| a value two links away, such as the country of the plane's maker | gets a fixed answer that means nothing |
+- **Nobody knows its plane,** so UnBBayes counts every plane that it could be. Planes that explain the other findings better count more. The answer comes
+  with a message that starts with *Nobody knows*.
+- **With many planes, UnBBayes can stop** and say that a table would be too large. Then ask once for each plane that it could be.
+- **It doesn't mean that the flight has no plane.** The model has no answer for such a flight, because it learned only from flights with a plane.
 
-If you don't know the plane, ask once for each plane that it could be.
-
-The first line is new in version 0.4.0. A model that an earlier version saved answers with an average there, too, until you learn or export it again.
+This needs the MEBN plug-in 1.26.0 or later. Earlier versions could give a wrong answer without a message, so ask again if you saved any. More about it:
+[When nobody knows a link in MEBN](../user-guide/mebn-unknown-links.md).
 
 ## 8. Leave out what makes no sense
 
@@ -481,7 +480,7 @@ flights.late of id 33401: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated e
 
 With rain, its chance of being late goes from 33% to 66%. Your tables don't change. This is what the model expects of a flight with rain, not proof that
 the rain causes the delay. With `null` as the `state_number`, the model answers as if the value were unknown
-([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/ask.md#what-if)).
+([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.5.0/python/mebn-learning/docs/ask.md#what-if)).
 
 ??? info "The warning about Ask in import-report.md"
     The report of step 4 says that Ask may not be able to answer questions that use `carrier`, because one plane has 13 flights.
@@ -499,6 +498,6 @@ the rain causes the delay. With `null` as the `state_number`, the model answers 
    the same ones.
 
 More about each step:
-[your tables](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/own-data.md),
-[learning and the report](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/learn-data.md) and
-[asking](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/ask.md).
+[your tables](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.5.0/python/mebn-learning/docs/own-data.md),
+[learning and the report](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.5.0/python/mebn-learning/docs/learn-data.md) and
+[asking](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.5.0/python/mebn-learning/docs/ask.md).

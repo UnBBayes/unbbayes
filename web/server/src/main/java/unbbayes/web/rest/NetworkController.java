@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -41,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -53,11 +55,13 @@ import unbbayes.actions.ActionException;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
 import unbbayes.web.access.LinkGrants.Grant;
+import unbbayes.web.access.GivenNetworks;
 import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.GuestCookies;
 import unbbayes.web.editing.EditRates;
+import unbbayes.web.limits.ReadRates;
 import unbbayes.web.network.GuestLimit;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
@@ -105,6 +109,7 @@ public class NetworkController {
 	private final GuestCookies guests;
 	/** Null with sign-in off. */
 	private final NetworkMembers members;
+	private final GivenNetworks given;
 	private final long timeoutSeconds;
 
 	/**
@@ -119,14 +124,21 @@ public class NetworkController {
 	/** What the document says about {@link #checkRate}. */
 	static final String TOO_FAST = "On a server with sign-in: too many calls from this account or address, "
 			+ "its open editors included (code rate_limited); see Retry-After";
+	/** What the document says about the calls that take from {@link ReadRates}. */
+	static final String TOO_MANY_READS = "Too many reads from this account or address (code rate_limited); see Retry-After";
+	/** How fast each account and address may read (#3778). */
+	private final ReadRates reads;
 
 	public NetworkController(NetworkService networks, Authorizer authorizer, GuestCookies guests,
 			ObjectProvider<NetworkMembers> members,
+			ObjectProvider<GivenNetworks> given,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
-			ObjectProvider<BuildProperties> build, EditRates rates) {
+			ObjectProvider<BuildProperties> build, EditRates rates, ReadRates reads) {
 		this.rates = rates;
+		this.reads = reads;
 		this.networks = networks;
 		this.authorizer = authorizer;
+		this.given = given.getIfAvailable();
 		this.guests = guests;
 		this.members = members.getIfAvailable();
 		this.timeoutSeconds = timeoutSeconds;
@@ -313,6 +325,24 @@ public class NetworkController {
 				.header("Vary", "Cookie", "Authorization").body(ret);
 	}
 
+	/**
+	 * The owner of a network that was handed over to them has seen that it is theirs (#3825). Only the owner, in the browser.
+	 */
+	@Hidden
+	@DeleteMapping("/{id}/given")
+	ResponseEntity<Void> seen(@PathVariable String id, HttpServletRequest http) {
+		Caller caller = caller(http);
+		try {
+			authorizer.requireSwitcher(caller, id, http.getHeader(OWNER_TOKEN));
+		} catch (RuntimeException e) {
+			throw translate(e);
+		}
+		if (given != null) {
+			given.seen(id, UUID.fromString(caller.principalId()));
+		}
+		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+	}
+
 	/** Whose networks this caller's own are; empty for a caller who has none. */
 	private static Optional<Ownership> ownerOf(Caller caller) {
 		return switch (caller.kind()) {
@@ -334,6 +364,8 @@ public class NetworkController {
 						ret.add(NetworkService.joined(network, grant.role().wire(), grant.by().displayName(), grant.by().providers()));
 					});
 		}
+		Set<String> marked = given == null || SHARED.equals(scope) ? Set.of() : given.of(user);
+		ret.replaceAll(network -> marked.contains(network.id()) ? NetworkService.given(network) : network);
 		ret.sort(Comparator.comparing(NetworkService.Listed::lastChange).reversed().thenComparing(NetworkService.Listed::id));
 		return ret.subList(0, Math.min(limit, ret.size()));
 	}
@@ -434,6 +466,8 @@ public class NetworkController {
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "304", description = "Not modified: If-None-Match named the current version's ETag")
+	@ApiResponse(responseCode = "429", description = TOO_MANY_READS,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> read(@PathVariable String id,
 			@Parameter(description = "An earlier version to read, for people who may edit the network; the current one when omitted")
 			@RequestParam(required = false) Long version,
@@ -448,6 +482,7 @@ public class NetworkController {
 				return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(current).cacheControl(cache).build();
 			}
 		}
+		ActionsController.checkRead(reads, networks, http);
 		NetworkView view = run(id, version, "describe_network", new JSONObject(), null);
 		return ResponseEntity.ok().eTag(networkTag(view.version())).cacheControl(cache).body(view);
 	}
@@ -508,6 +543,8 @@ public class NetworkController {
 	@ApiResponse(responseCode = "200", description = "The file, as an attachment")
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = TOO_MANY_READS,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<byte[]> export(@PathVariable String id,
 			@Parameter(description = "net, net.gz, xml or dne",
 					schema = @Schema(allowableValues = { "net", "net.gz", "xml", "dne" }))
@@ -518,6 +555,7 @@ public class NetworkController {
 			throw ApiException.of(ActionException.UNSUPPORTED_FORMAT, "cannot export as " + format,
 					"Use format=" + String.join(", ", NetworkFiles.EXPORT_FORMATS) + ".");
 		}
+		ActionsController.checkRead(reads, networks, http);
 		NetworkView export = view(id, await(call(() -> networks.exportNetwork(id, lower))));
 		String fileName = (String) export.data().get("fileName");
 		byte[] content = Base64.getDecoder().decode((String) export.data().get("content"));

@@ -34,8 +34,7 @@ Before you start, [install and run UnBBayes](../get-started/install.md).
 
 From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
 `unbbayes.prs.mln-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
-UnBBayes from its folder (`cd` into it, then `./unbbayes.sh`, or `unbbayes.bat` on Windows; see
-[Known issues](#known-issues)). The **Tools** menu now has **MLN**.
+UnBBayes. The **Tools** menu now has **MLN**.
 
 ## The example
 
@@ -155,7 +154,7 @@ LC_ALL=en_US.UTF-8 pg_ctl -D ~/tuffy-db -l ~/tuffy-db/server.log start
 ## 4. Infer
 
 Keep **Inference type** at **Dual** and click **Infer**. Tuffy runs twice and the **Inference** tab shows both
-answers:
+answers. A line above them says that the numbers are estimates and can be far off.
 
 - **MAP Inference**: the *most likely world*, the true atoms of the one assignment that satisfies the most formula
   weight. Here: Anna, Bob, Edward and Frank smoke.
@@ -208,12 +207,6 @@ also have cancer, so smoking costs weight.
 - [#663](https://github.com/UnBBayes/unbbayes/issues/663): Tuffy's answers are rough: marginals change with each
   run and stay off the exact values even with many samples; the MAP answer misses Bob in about one run of eight;
   people no formula touches are not listed.
-- [#654](https://github.com/UnBBayes/unbbayes/issues/654): in MLN plug-in 1.0.8 and earlier, UnBBayes closes if Tuffy
-  fails (for example a formula that uses an undeclared predicate): save your other work before **Infer**. Later
-  versions show a message with the file, the line and the mistake.
-- [#509](https://github.com/UnBBayes/unbbayes/issues/509): in MLN plug-in 1.0.8 and earlier, unless
-  UnBBayes is started from its own folder, **Tools > MLN** and **File > Open** first show *MLN Plugin Directory not
-  found! Can't find parameters.txt file.* Click **OK**: the window still opens, but its **Parameters** tab is empty.
 - [#318](https://github.com/UnBBayes/unbbayes/issues/318): older versions of the plug-in shipped
   `configuration.properties` with a database password; keep yours in `~/.unbbayes/mln.properties`.
 

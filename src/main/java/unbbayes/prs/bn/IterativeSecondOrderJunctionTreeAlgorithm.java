@@ -20,6 +20,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -83,6 +84,9 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 * propagation (#178).
 	 */
 	private transient boolean isInSecondOrderPropagation = false;
+
+	/** True while the network is compiled with the random tables of a sample. */
+	private transient boolean isCompilingSample = false;
 
 	/**
 	 * The junction tree that the last full compilation in
@@ -177,8 +181,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 					// find node by name
 					boolean found = false;
 					for (Node node : graph.getNodes()) {
-						// Node#equals will compare by name
-						if (nodeInMap.equals(node)) {
+						// the map can have the nodes of an earlier copy of the network
+						if (SameName.same(nodeInMap, node)) {
 							found = true;
 							break;
 						}
@@ -252,6 +256,14 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 		super.run();
 		if (isToPropagateOnFirstRun && !isInSecondOrderPropagation) {
 			propagateWithoutListeners();
+		}
+	}
+
+	/** Not for a sample: {@link #reset()} goes back to the probabilities of the network's own tables (#3365). */
+	@Override
+	void keepProbabilitiesWithoutFindings() {
+		if (!isCompilingSample) {
+			super.keepProbabilitiesWithoutFindings();
 		}
 	}
 
@@ -629,8 +641,14 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 			// same in every iteration: only the CPTs change. So compile once
 			// per propagation and afterwards only recompute the clique tables
 			// from the sampled CPTs (#840).
+			getNet().setFirstInitialization(false); // a reset now must not keep the numbers of the sample either
 			if (!reuseCompiledJunctionTree()) {
-				super.run();
+				isCompilingSample = true;
+				try {
+					super.run();
+				} finally {
+					isCompilingSample = false;
+				}
 				compiledJunctionTree = getNet().getJunctionTree();
 				compiledNodes = new ArrayList<Node>(getNet().getNodes());
 			}

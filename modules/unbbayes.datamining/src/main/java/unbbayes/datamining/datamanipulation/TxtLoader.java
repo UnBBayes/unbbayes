@@ -281,7 +281,9 @@ public class TxtLoader extends Loader {
 				}
 			}
 			
-			if (attributeType[attIndex] == NOMINAL) {
+			if ("?".equals(tokenizer.sval) || missingValueToken.equals(tokenizer.sval)) {
+				instance[attIndex] = Instance.MISSING_VALUE; // never a value of its own, nor 0 (#3108)
+			} else if (attributeType[attIndex] == NOMINAL) {
 				stringValue = tokenizer.sval;
 				Attribute attribute = instanceSet.getAttribute(attIndex);
 				
@@ -290,10 +292,6 @@ public class TxtLoader extends Loader {
 					/* The token is a String */
 					stringValue = tokenizer.sval;
 					
-					/* Check if value is missing */ 
-					if (stringValue.equals("?")) {
-						instance[attIndex] = Instance.MISSING_VALUE;
-					}
 	
 					/* Map the current String value to an internal value */ 
 					instance[attIndex] = attribute.addValue(stringValue);
@@ -303,15 +301,12 @@ public class TxtLoader extends Loader {
 					instance[attIndex] = attribute.addValue(numValue);
 				}
 			} else {
-				float numValue = Float.NaN;
-				if (!tokenizer.sval.equals(missingValueToken)) {
-					/*
-					 * The attribute is not nominal thus only numbers are allowed
-					 * here.
-					 */
-					numValue = (float) Double.parseDouble(tokenizer.sval);
-				}	// else missing value. Use NaN
-				instance[attIndex] = numValue;
+				try {
+					instance[attIndex] = (float) Double.parseDouble(tokenizer.sval);
+				} catch (NumberFormatException | NullPointerException e) { // text, or a short line
+					throw new IOException(java.text.MessageFormat.format(resource.getString("notANumber"),
+							tokenizer.sval == null ? "" : tokenizer.sval, tokenizer.lineno(), i + 1));
+				}
 			}
 			++attIndex;
 			tokenizer.nextToken();

@@ -72,7 +72,8 @@ export function FullStrip({ messages, full, signedIn, edits }: { messages: Messa
 
 /**
  * Says how many edits could not be made, and lists them on request, until it is closed. With the network `closed` to this
- * browser some were made just now, so it does not say that they were kept. It stands with the
+ * browser some were made just now, so it does not say that they were kept; those that the server refused because only the owner may
+ * edit now (#3888) weren't either, also once it is open again. It stands with the
  * notices over the canvas, so that neither covers the other (#3670).
  */
 export function DroppedEdits({ messages, edits, closed, onClose }: { messages: Messages; edits: DroppedEdit[]; closed: boolean; onClose: () => void }) {
@@ -83,7 +84,7 @@ export function DroppedEdits({ messages, edits, closed, onClose }: { messages: M
   }
   return (
     <div role="alert" className="ub-toast problem dropped-edits">
-      <span>{closed ? words.lostEdits(edits.length) : words.droppedEdits(edits.length)}</span>
+      <span>{(edits.every((e) => e.refused) ? words.notSaved : closed || edits.some((e) => e.refused) ? words.lostEdits : words.droppedEdits)(edits.length)}</span>
       <button type="button" className="ub-button" aria-expanded={shown} onClick={() => setShown(!shown)}>
         {shown ? words.hide : words.show}
       </button>

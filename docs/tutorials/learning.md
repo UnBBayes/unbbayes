@@ -324,12 +324,12 @@ the run and leaves you in the dialog, with nothing learned. A compacted file cou
 its count column says, so it gives the same network as the same data written out in full. Bootstrap
 averaging needs complete data: with missing values (`?`), untick it.
 
-On the learning benchmark of 12 December 2026
-([results](../developer/learning-benchmark-results.md), [#1080](https://github.com/UnBBayes/unbbayes/issues/1080)),
-tabu search with BIC and bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) learned the
-network closest to the true one on Insurance, a 27-variable network, among the learners not given the true
-variable order: 22.7 arc changes away on 10,000 cases,
-against 28.7 for tabu search run once and 27.3 for GES with BIC (each a mean over 3 seeds). It took 23 seconds instead of half a second.
+On the [learning benchmark](../developer/learning-benchmark.md) of 28 December 2026, with 10,000 cases, tabu search with BIC and
+bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) came a little closer to the true network than tabu search run
+once on the largest network, Alarm (37 variables): 20.7 arc changes away against 23.0. On Insurance (27 variables) the two were level
+(28.3 and 28.7), and on Sachs (11 variables) averaging was further away (17.3 against 6.3). GES with BIC, the default learner, was closer than both on
+Alarm (9.0) and Insurance (27.3). Each number is a mean over 3 seeds
+([results](../developer/learning-benchmark-results.md)). On Alarm, averaging took 6.5 seconds instead of 0.1.
 
 The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the same networks (the window runs
 `BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
@@ -352,8 +352,18 @@ Each record is a case of its own. For a class state with *n* records, the learne
 (1 + the sum of its numbers) / (2 + *n*); here P(Fast is true | Kind = car) = (1 + 0.9 + 0.7) / (2 + 2) = 0.65. The tables that the
 network had before don't count.
 
-**Train networks from before version 1.18.1 again.** Until then the numbers of all records of a class were multiplied, which gave
-wrong tables without a message ([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
+**Which state counts as true.** The state whose whole name is *true*, *t*, *yes*, *1*, *verdadeiro*, *sim*, *present* or
+*presente*, if the clue has exactly one such state; capitals don't matter. *1* counts only beside *0*, and *t* only beside *f*,
+when the clue has just those two states. Otherwise, for example with *low* and *high*, the
+window asks once, before it changes any table, and names each such clue with the state that its numbers will count for: a
+state with *true* in its name, else the last state. If that is the wrong state, choose *Cancel* and rename the right one to
+*true* ([#4532](https://github.com/UnBBayes/unbbayes/issues/4532)). A Java program gets a warning instead, and can name the
+state with `setTrueState`. An empty cell, or a value that isn't a number from 0 to 1, is skipped and listed in a message.
+
+**The menu command works from version 1.18.1.** In every version before, it stopped with an error right after the network was
+chosen ([#4521](https://github.com/UnBBayes/unbbayes/issues/4521)). **If you trained a network from a Java program** with a version
+before 1.18.1, train it again: the numbers of all records of a class were multiplied, which gave wrong tables without a message
+([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
 
 ## Learn from a program or an assistant
 

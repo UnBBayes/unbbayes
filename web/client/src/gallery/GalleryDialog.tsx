@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { WindowNotices } from '../account/WindowNotices';
 import { useAccount } from '../account/AccountProvider';
 import { fileSize } from '../account/messages';
 import { IMPORT_EXTENSIONS, ServiceError, explainServiceError, importNetwork, importWarnings, renameNetwork } from '../api';
@@ -95,7 +96,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
         if (signal.aborted) {
           return;
         }
-        const warnings = importWarnings(network);
+        const warnings = importWarnings(network, messages);
         if (warnings.length > 0) {
           setStep({ at: 'warned', target, networkId: network.id, fileName: name, warnings });
         } else {
@@ -239,6 +240,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
             </div>
           </div>
         )}
+        <WindowNotices />
       </div>
     </div>
   );

@@ -424,6 +424,8 @@ def convert(mcp, model_id, text, source, out_dir):
         },
         "ship": True,
     }
+    if m.get("names"):
+        entry["names"], entry["names_source"] = m["names"], m["names_source"]
     if m.get("note"):
         entry["note"] = m["note"]
     problems = notice_problems(model_id, entry, net)
@@ -466,8 +468,12 @@ def readme(entries):
         "not endorse UnBBayes.",
         "- **If you pass a model on,** its title, authors, page, licence and changes must stay with it. They are in the "
         "first lines of each `.net` file, and in `gallery.yaml`.",
+        "- **Published names stay.** Released versions of UnBBayes download these files from this folder, so it doesn't "
+        "move, and the bytes under a name never change: a corrected copy gets a new name. `published.json` has the rule and "
+        "each checksum, and a test keeps it.",
         "- **Are you an author, or do you hold the rights to a model?** If you want your name or the model taken out, open an "
-        "issue at <https://github.com/UnBBayes/unbbayes/issues>, and we do it at once.",
+        "issue at <https://github.com/UnBBayes/unbbayes/issues>, and we take it off this page and stop its download at "
+        "once. UnBBayes versions that are already out show its name in their list until the next version.",
         "",
         "| File | Model | Authors | Nodes | What we changed |",
         "|---|---|---|---:|---|",

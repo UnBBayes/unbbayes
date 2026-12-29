@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Container;
@@ -16,6 +17,9 @@ import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,6 +67,8 @@ public class NodeValueList extends JPanel {
 		NONE,
 		/** With the green check before the name, in a list of the evidence. */
 		CHECK,
+		/** With an empty circle before the name, for evidence that isn't counted yet. */
+		WAITS,
 		/** With a small ✓ after the value, in a list that also has other nodes. */
 		TICK
 	}
@@ -73,12 +79,26 @@ public class NodeValueList extends JPanel {
 		private final String name, value, hint;
 		private final Mark mark;
 		private final boolean removable;
+		private final transient Icon shape;
+		private final String note;
 
 		/**
 		 * @param hint      its tooltip; null for the name and the value when they are cut
 		 * @param removable whether it has a ✕
 		 */
 		public Row(Node node, String name, String value, String hint, Mark mark, boolean removable) {
+			this(node, name, value, hint, mark, removable, null);
+		}
+
+		/** @param shape what stands before the name, such as the shape of the node's kind; null for nothing */
+		Row(Node node, String name, String value, String hint, Mark mark, boolean removable, Icon shape) {
+			this(node, name, value, hint, mark, removable, shape, null);
+		}
+
+		/** @param note a few words before the value. They are left out when the name needs their room, and then the tooltip has them; null for none */
+		Row(Node node, String name, String value, String hint, Mark mark, boolean removable, Icon shape, String note) {
+			this.shape = shape;
+			this.note = note;
 			this.node = node;
 			this.name = name;
 			this.value = value;
@@ -273,12 +293,57 @@ public class NodeValueList extends JPanel {
 		repaint();
 	}
 
-	private static JButton link(String words) {
-		JButton link = new JButton(words);
+	static JButton link(String words) {
+		JButton link = new LinkButton(words);
 		link.putClientProperty("JButton.buttonType", "borderless");
 		link.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:1,0,1,0");
 		link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		return link;
+	}
+
+	/**
+	 * A link with room for its words on a sharper screen too: letters are measured at one pixel to the point, and drawn at two
+	 * they can be a little wider, so that the last one was cut.
+	 */
+	private static class LinkButton extends JButton {
+
+		private static final long serialVersionUID = 1L;
+
+		private static final FontRenderContext SHARP = new FontRenderContext(AffineTransform.getScaleInstance(2, 2), true, false);
+
+		LinkButton(String words) {
+			super(words);
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension size = super.getPreferredSize();
+			double sharp = getFont().getStringBounds(getText(), SHARP).getWidth();
+			size.width += Math.max(0, (int) Math.ceil(sharp) - getFontMetrics(getFont()).stringWidth(getText()));
+			return size;
+		}
+
+		@Override
+		public Dimension getMinimumSize() {
+			return getPreferredSize();
+		}
+	}
+
+	/** The ✕ of a row. A double-click is one click: after the first one, the ✕ of the next row is under the pointer. */
+	private static class CrossButton extends JButton {
+
+		private static final long serialVersionUID = 1L;
+
+		CrossButton() {
+			super(new SidePanel.Cross());
+		}
+
+		@Override
+		protected void processMouseEvent(MouseEvent e) {
+			if (e.getID() != MouseEvent.MOUSE_PRESSED || e.getClickCount() == 1) {
+				super.processMouseEvent(e);
+			}
+		}
 	}
 
 	/** Parts beside each other, as high as a row. */
@@ -309,7 +374,7 @@ public class NodeValueList extends JPanel {
 		choose.addActionListener(e -> chooser.accept(row.node));
 		line.add(choose, BorderLayout.CENTER);
 		if (row.removable) {
-			JButton remove = followed(new JButton(new SidePanel.Cross()));
+			JButton remove = followed(new CrossButton());
 			remove.setName("takeBack");
 			String what = MessageFormat.format(takeBack, row.name);
 			remove.setToolTipText(what);
@@ -380,7 +445,7 @@ public class NodeValueList extends JPanel {
 		}
 
 		private String whole() {
-			return (row.value == null ? row.name : row.name + ", " + row.value) + (row.mark == Mark.TICK ? ", " + observedWord : "");
+			return row.name + (row.note == null ? "" : ", " + row.note) + (row.value == null ? "" : ", " + row.value) + (row.mark == Mark.TICK ? ", " + observedWord : "");
 		}
 
 		/** @return the width of the ✓ after the value, with the space before it */
@@ -389,17 +454,35 @@ public class NodeValueList extends JPanel {
 		}
 
 		private int nameLeft() {
-			return UIScale.scale(SIDE) + (row.mark == Mark.CHECK ? UIScale.scale(CHECK + GAP) : 0);
+			return UIScale.scale(SIDE) + (row.mark == Mark.CHECK || row.mark == Mark.WAITS ? UIScale.scale(CHECK + GAP)
+					: row.shape != null ? row.shape.getIconWidth() + UIScale.scale(GAP) : 0);
+		}
+
+		private int valueWidth(String value) {
+			return value == null ? 0 : getFontMetrics(PartButton.font(Font.PLAIN, 12)).stringWidth(value) + UIScale.scale(GAP) + tickWidth();
+		}
+
+		private String withNote() {
+			return row.note + "  " + row.value;
+		}
+
+		/** @return whether the note has room beside the whole name */
+		private boolean isNoteShown() {
+			return row.note != null && nameLeft() + getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) + valueWidth(withNote())
+					+ UIScale.scale(SIDE) <= getWidth();
 		}
 
 		private int nameWidth() {
-			int value = row.value == null ? 0 : getFontMetrics(PartButton.font(Font.PLAIN, 12)).stringWidth(row.value) + UIScale.scale(GAP) + tickWidth();
-			return getWidth() - nameLeft() - Math.min(value, getWidth() / 2) - UIScale.scale(SIDE);
+			int all = getWidth() - nameLeft() - UIScale.scale(SIDE);
+			int besideTheName = all - getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name);
+			int value = isNoteShown() ? valueWidth(withNote()) : Math.min(valueWidth(row.value), Math.max(getWidth() / 2, besideTheName));
+			return all - value;
 		}
 
 		@Override
 		public String getToolTipText(MouseEvent event) {
-			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth();
+			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth()
+					|| row.note != null && !isNoteShown();
 			return row.hint == null ? cut || row.mark == Mark.TICK ? whole() : null : cut ? whole() + ". " + row.hint : row.hint;
 		}
 
@@ -423,10 +506,18 @@ public class NodeValueList extends JPanel {
 				int size = UIScale.scale(CHECK);
 				NodeStyle.paintCheck(g, UIScale.scale(SIDE), (getHeight() - size) / 2.0, size, palette.observed(), palette.nodeFill());
 			}
+			if (row.mark == Mark.WAITS) {
+				float size = UIScale.scale((float) CHECK) - 1.5f;
+				g.setColor(palette.mutedText());
+				g.setStroke(new BasicStroke(UIScale.scale(1.5f)));
+				g.draw(new Ellipse2D.Float(UIScale.scale(SIDE) + 0.75f, (getHeight() - size) / 2, size, size));
+			} else if (row.mark != Mark.CHECK && row.shape != null) {
+				row.shape.paintIcon(this, g, UIScale.scale(SIDE), (getHeight() - row.shape.getIconHeight()) / 2);
+			}
 			write(g, row.name, PartButton.font(Font.PLAIN, 13), palette.text(), nameLeft(), nameWidth(), false);
 			if (row.value != null) {
 				int room = getWidth() - nameLeft() - nameWidth() - UIScale.scale(GAP) - tickWidth();
-				write(g, row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(SIDE) - tickWidth() - room, room, true);
+				write(g, isNoteShown() ? withNote() : row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(SIDE) - tickWidth() - room, room, true);
 			}
 			if (row.mark == Mark.TICK) {
 				tick.paintIcon(this, g, getWidth() - UIScale.scale(SIDE) - tick.getIconWidth(), (getHeight() - tick.getIconHeight()) / 2);

@@ -1,5 +1,12 @@
 package unbbayes.datamining.classifiers;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Enumeration;
@@ -11,6 +18,7 @@ import unbbayes.datamining.classifiers.cnmentities.OutputNeuron;
 import unbbayes.datamining.datamanipulation.Attribute;
 import unbbayes.datamining.datamanipulation.Instance;
 import unbbayes.datamining.datamanipulation.InstanceSet;
+import unbbayes.datamining.utils.ModelObjectInput;
 
 /**
  *  Class that implements the Combinatorial Neural Model (CNM).
@@ -59,6 +67,9 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
  * @exception Exception if classifier can't be built successfully
    */
   public void buildClassifier(InstanceSet instanceSet) throws Exception{
+	// a row without a class teaches nothing, and its NaN class would read as the first one
+	instanceSet = new InstanceSet(instanceSet);
+	instanceSet.deleteWithMissingClass();
 	this.instanceSet = instanceSet;
 	Instance instance;
 	Enumeration instanceEnum = instanceSet.enumerateInstances();
@@ -106,15 +117,14 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 
 	int missingAttNum = 0;
 	for(int att=0; att<attributeNum; att++){
-	  if(instance.isMissing(att)){
+	  if(att != classIndex && instance.isMissing(att)){
 		missingAttNum++;
 	  }
 	}
 
 	evidenceNum = attributeNum - missingAttNum - 1;    // - 1 do attributo classe
-	if(evidenceNum < maxOrder){
-	  maxOrder = evidenceNum;
-	}
+	// a row with gaps has fewer clues: that limits its own combinations, not those of the rows after it
+	int order = Math.min(maxOrder, evidenceNum);
 
 	String[] inputKeys = new String[evidenceNum];      //array com as chaves de entrada
 	int keyIndex = 0;
@@ -125,7 +135,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 	  }
 	}
 
-	combinationsKeys = makeCombinations(inputKeys);     //cria todas as combina��es dos neuronios de entrada
+	combinationsKeys = makeCombinations(inputKeys, order);     //cria todas as combina��es dos neuronios de entrada
 	combinationsSize = combinationsKeys.length;
 
 	for(int i=0; i<combinationsSize; i++){                    //para cada combina�ao gerada
@@ -186,7 +196,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
    * @param inputKeys an array with the input keys to be combined
    * @return the generated combinations of input keys
    */
-  private String[] makeCombinations(String[] inputKeys){
+  private String[] makeCombinations(String[] inputKeys, int order){
 	String[] keysArray, tempArray;
 	String[] combinationsArray;
 	ArrayList<String[]> combinations = new ArrayList<String[]>();
@@ -199,7 +209,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 			tempArray = (String[]) combinations.get(j);
 			tempSize = tempArray.length;                         //pega o tamanho da combina��o
 
-			if (tempSize < maxOrder) {                           //se tamanho da combina��o < ordem m�xima
+			if (tempSize < order) {                           //se tamanho da combina��o < ordem m�xima
 			  keysArray = new String[tempSize + 1];              //cria nova combina��o
 			  keysArray[tempSize] = inputKeys[inputNum];         //adiciona o neuronio de entrada atual
 			  System.arraycopy(tempArray, 0, keysArray, 0, tempSize); //copia o resto da combina��o atual
@@ -286,6 +296,31 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
   }
 
   /**
+   * Saves a pruned copy of the model, leaving this one as it was (#3110): the two filters of the window only
+   * choose what the file holds, so lowering them afterwards still brings the other rules back.
+   *
+   * @param file where to save the copy
+   * @param minSupport the minimum support that the saved arcs must have
+   * @param minConfidence the minimum confidence that the saved arcs must have
+   * @throws IOException if the file can't be written
+   * @throws ClassNotFoundException never in practice: the copy is read back from this model's own bytes
+   */
+  public void savePruned(File file, int minSupport, int minConfidence) throws IOException, ClassNotFoundException {
+	ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+	try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+	  out.writeObject(this);
+	}
+	CombinatorialNeuralModel copy;
+	try (ObjectInputStream in = ModelObjectInput.wrap(new ByteArrayInputStream(bytes.toByteArray()))) {
+	  copy = (CombinatorialNeuralModel) in.readObject();
+	}
+	copy.prunning(minSupport, minConfidence);
+	try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(file))) {
+	  out.writeObject(copy);
+	}
+  }
+
+  /**
    * Make inference of an instance on the model.
    *
    * @param instance the instance to make the inference
@@ -303,7 +338,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 	OutputNeuron[] tempOutput;
 
 	for(int att=0; att<numAtt; att++){
-	  if(instance.isMissing(att)){
+	  if(att != classIndex && instance.isMissing(att)){
 		missingAttNum++;
 	  }
 	}
@@ -317,7 +352,7 @@ public class CombinatorialNeuralModel extends DistributionClassifier implements 
 		keyIndex++;
 	  }
 	}
-	combKeys = makeCombinations(instanceKeys);   //gera as chaves de todas as combina��es ativadas por esta instancia
+	combKeys = makeCombinations(instanceKeys, maxOrder);   //gera as chaves de todas as combina��es ativadas por esta instancia
 
 	for(int i=0; i<combKeys.length; i++){
 	  if(model.containsKey(combKeys[i])){

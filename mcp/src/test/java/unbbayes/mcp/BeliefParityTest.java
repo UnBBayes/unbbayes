@@ -65,6 +65,28 @@ public class BeliefParityTest {
 		compare("oil-wildcatter.dne", evidence(), evidence("Seismic", "open"), evidence("Test", "yes"));
 	}
 
+	/**
+	 * A node without children is removed after a query, with its own evidence entered before: the next answers are those of
+	 * the whole network without evidence on that node (#4464).
+	 */
+	@Test
+	public void testAfterRemovingANode() throws Exception {
+		JSONObject question = new JSONObject().put("targets", new JSONArray().put("L")).put("evidence", new JSONObject().put("D", "yes"));
+		tools.call("open_network", new JSONObject().put("path", Fixtures.path("asia.net")));
+		double expected = probability(tools.call("query", question));
+		tools.call("set_evidence", new JSONObject().put("evidence", new JSONObject().put("X", "yes")));
+		assertTrue("X counts while it is there", Math.abs(probability(tools.call("query", question)) - expected) > 0.1);
+		JSONObject removed = tools.call("remove_node", new JSONObject().put("name", "X"));
+		assertTrue(removed.toString(), removed.getBoolean("ok"));
+		assertEquals(expected, probability(tools.call("query", question)), 1e-6);
+	}
+
+	/** The first probability of a query's only target. */
+	private static double probability(JSONObject answer) {
+		assertTrue(answer.toString(), answer.getBoolean("ok"));
+		return answer.getJSONObject("data").getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
+	}
+
 	private static Map<String, String> evidence(String... pairs) {
 		Map<String, String> ret = new LinkedHashMap<String, String>();
 		for (int i = 0; i < pairs.length; i += 2) {

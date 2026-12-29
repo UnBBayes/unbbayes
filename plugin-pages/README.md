@@ -17,6 +17,7 @@ It has the name of the plug-in's ZIP without the version, as in the first column
 |---|---|---|
 | `page.json` | The texts, English and Portuguese | Whoever knows the plug-in |
 | `icon-light.svg`, `icon-dark.svg` | The small picture. Until both are there, the plain one is shown | The designer |
+| `screenshots/<name>.png` | One to three pictures that `page.json` names. A Portuguese one has `-pt` at the end of its name | The plug-in's team |
 | `whats-new/<version>.json` | Up to three sentences about that version: `{"en": ["…"], "pt": ["…"]}`. From the first version for UnBBayes 5 | Whoever makes the release |
 
 **The small pictures** are 40 by 32 units, in the colour of the plug-in's theme. The tile, with its background and outline, is in the file,
@@ -53,6 +54,21 @@ A text is always in both languages, side by side: `{"en": "…", "pt": "…"}`.
 | `goodToKnow` | Up to three sentences about what somebody has to know before they use it, such as work that can be lost. No praise, tips or harmless mistakes. With `upTo`, a sentence is shown only up to that version | no |
 | `reads` | The endings of all files that this plug-in itself can open, such as `.mln`, also when another plug-in opens files with that ending too | no |
 | `replacedBy` | The folder's name of the plug-in that it became part of | no |
+| `screenshots` | One to three, each with `caption`, one line of at most 60 characters, and `file`, the path of the picture. Only `file.pt` can be missing: then the English picture is shown with the Portuguese line | no |
+
+A screenshot in `page.json`:
+
+```json
+"screenshots": [
+  {
+    "caption": {"en": "Say what you want to predict", "pt": "Diga o que você quer prever"},
+    "file": {"en": "screenshots/predict.png", "pt": "screenshots/predict-pt.png"}
+  }
+]
+```
+
+It is a PNG with at most 1 MB and at most 2400 pixels in width and in height. **These limits never get larger,** because an older UnBBayes leaves
+out what is beyond them.
 
 **The themes**
 
@@ -108,6 +124,14 @@ Each version comes from its published ZIP:
 | `contains` | The plug-ins in the ZIP, id and version. An id can differ from the ZIP's name, and a ZIP can have several |
 | `needs` | The plug-ins it needs, by id, each perhaps with `from` and `sameMajor`. **What comes in the same ZIP is named too:** another ZIP can bring a newer version of it, and then UnBBayes knows what would stop. The pages leave those out. What needs a plug-in is this, read the other way round |
 | `whatsNew` | The sentences of `whats-new/<version>.json`, if there are any |
+
+**Screenshots:** in the place of each path, the list says what the file is: `size`, `sha256`, `width` and `height`. UnBBayes makes the address
+from the SHA-256, `https://unbbayes.org/unbbayes/plugin-pages/<sha256>.png`, so the list can't name another one. It loads a picture when somebody opens the page, and shows
+it only if all four fit. If something is wrong with one picture, the page is shown without it.
+
+- **A picture at that address is never deleted and never replaced.** An older list may still name it. A corrected picture has another SHA-256, and so an address of its own.
+- **The pictures are at the address before a list that names them is published.**
+- The first picture of a plug-in that comes with UnBBayes is inside UnBBayes. It is found by its SHA-256 too, and not loaded again.
 
 **All versions for UnBBayes 5 or newer are in it.** When the newest asks for 5.1, UnBBayes 5.0 still finds the one before. A plug-in without
 such a version is there with its texts only.

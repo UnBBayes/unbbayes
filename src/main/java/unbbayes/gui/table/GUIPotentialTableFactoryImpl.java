@@ -1,25 +1,24 @@
 package unbbayes.gui.table;
 
+import java.awt.Font;
+import java.awt.FontMetrics;
+import javax.swing.table.TableColumn;
 import java.awt.Color;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
 import javax.swing.JDialog;
-import javax.swing.JOptionPane;
 import javax.swing.JTable;
-import javax.swing.event.TableModelEvent;
-import javax.swing.event.TableModelListener;
 import javax.swing.table.DefaultTableModel;
 
+import unbbayes.draw.NamesPreference;
+import unbbayes.gui.WindowStyle;
 import unbbayes.gui.StepNames;
-import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticTable;
-import unbbayes.util.Debug;
 
 public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	
@@ -75,8 +74,6 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		// Number of variables
 		int nVariables = potentialTable.variableCount();
 		Node node = (Node)potentialTable.getVariableAt(0);
-		NumberFormat df = NumberFormat.getInstance(Locale.getDefault());
-		df.setMaximumFractionDigits(4);
 
 		// calculate the number of states by multiplying the number of
 		// states that each parent (variables) has. Where variable 0 is the
@@ -150,7 +147,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			 * |--------------- 
 			 * 
 			 */
-			column[0] = firstHeaderNode.getName();
+			column[0] = headingNameOf(firstHeaderNode);
 			List<String> names = StepNames.of(firstHeaderNode);
 			for (int i = 0; i < data[0].length - 1; i++) {
 				if (nVariables > 1) {
@@ -191,7 +188,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		for (int c = 1, n = 0; c < columns; c++, n += rows) {
 			for (int r = 0; r < rows; r++) {
 				// So, data[0][3] = vector[6 + 0] = 1 
-				data[r][c] = "" + "" + df.format(potentialTable.getValue(n + r));
+				data[r][c] = TableNumber.show(potentialTable.getValue(n + r), Locale.getDefault());
 			}
 		}
 		// Now that we filled the values, we are going to put this node's
@@ -281,10 +278,10 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			// Set the node name as a header in the first column
 			if (!firstNode) {
 				cNodeTempGroup = cNodeGroup;
-				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), parent.getName());
+				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), headingNameOf(parent));
 				cNodeGroup.add(cNodeTempGroup);
 			} else {
-				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), parent.getName());
+				cNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(), headingNameOf(parent));
 				cNodeGroup.add(cModel.getColumn(0));
 			}
 			columnIndex = 1;
@@ -326,6 +323,9 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			}
 		}
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			fitNamesColumn(table, potentialTable);
+		}
 		
 		// the following code was migrated from SEN controller to here
 		// (feature:3315773) Allow copy/paste between JTable and Excel
@@ -378,47 +378,15 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	 * @param table
 	 */
 	public void fillWithDefaultTableChangeListener(final JTable table) {
-		table.getModel().addTableModelListener(new TableModelListener() {
-			public void tableChanged(TableModelEvent e) {
-				if (getPotentialTable() == null || getPotentialTable().getVariablesSize() <= 0) {
-					Debug.println("No probabilistic table found");
-					return;
-				}
-				// extract first 
-				INode node = getPotentialTable().getVariableAt(0);
-				// Change state name or reset to its previous value.
-				if (e.getColumn() == 0) {
-					if (!table.getValueAt(e.getLastRow(), e.getColumn()).toString().trim().equals("")) {
-						node.setStateAt(table.getValueAt(e.getLastRow(),
-								e.getColumn()).toString(), e.getLastRow()
-								- (table.getRowCount() - node.getStatesSize()));
-					} else {
-						table.revalidate();
-						table.setValueAt(node.getStateAt(e.getLastRow()
-								- (table.getRowCount() - node.getStatesSize())), e.getLastRow(),
-								e.getColumn());
-					}
-				// Change the CPT cell or reset to its previous value.
-				} else if (getPotentialTable() != null) {
-					String valueText = table.getValueAt(e.getLastRow(),
-							e.getColumn()).toString().replace(',', '.');
-					try {
-						float value = Float.parseFloat(valueText);
-						getPotentialTable().setValue((e.getColumn() - 1) * node.getStatesSize() + e.getLastRow(), value);
-					} catch (NumberFormatException nfe) {
-						// Just shows the error message if the value is not empty.
-						if (!valueText.trim().equals("")) {
-							JOptionPane.showMessageDialog(null, 
-									getResource().getString("numberFormatError"), 
-									getResource().getString("error"),
-									JOptionPane.ERROR_MESSAGE);
-						}
-						table.revalidate();
-						table.setValueAt(""
-								+ getPotentialTable().getValue((e.getColumn() - 1) * node.getStatesSize() + e.getLastRow()),
-								e.getLastRow(), e.getColumn());
-					}
-				}
+		table.getModel().addTableModelListener(new CptTableListener(table) {
+			@Override
+			PotentialTable potentialTable() {
+				return getPotentialTable();
+			}
+
+			@Override
+			int firstCell() {
+				return 0;
 			}
 		});
 	}
@@ -504,4 +472,29 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		isToGroupHeaders = isToGroup;
 	}
 
+
+	/** Widest that the column of names gets for the sake of a parent's name, in pixels. */
+	private static final int NAMES_COLUMN_MAX_WIDTH = 260;
+
+	/** Widens the first column until the parents' names in its heading are not cut off. */
+	static void fitNamesColumn(JTable table, PotentialTable potentialTable) {
+		if (table.getTableHeader() == null || table.getColumnCount() == 0) {
+			return;
+		}
+		FontMetrics metrics = table.getTableHeader()
+				.getFontMetrics(table.getTableHeader().getFont().deriveFont(Font.BOLD));
+		TableColumn names = table.getColumnModel().getColumn(0);
+		int width = names.getPreferredWidth();
+		for (int i = 1; i < potentialTable.getVariablesSize(); i++) {
+			String name = headingNameOf((Node) potentialTable.getVariableAt(i));
+			width = Math.max(width, Math.min(NAMES_COLUMN_MAX_WIDTH, metrics.stringWidth(name) + 3 * CptTableStyle.PADDING_X));
+		}
+		names.setPreferredWidth(width);
+		names.setWidth(width);
+	}
+
+	/** @return the parent's name in the table's heading: in the new window its full name, <i>Has bronchitis</i> and not <i>B</i> (#2987) */
+	static String headingNameOf(Node parent) {
+		return WindowStyle.current() == WindowStyle.NEW ? NamesPreference.fullNameOf(parent) : parent.getName();
+	}
 }

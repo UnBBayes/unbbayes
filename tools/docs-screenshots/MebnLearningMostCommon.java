@@ -1,13 +1,19 @@
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.prefs.Preferences;
 
+import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JTable;
 
 import unbbayes.gui.UnBBayesFrame;
 
 /**
  * The step of the tutorial on your own data about the most common value of linked rows (#3684): the towns of {@code python/mebn-learning/examples/towns}, as a
- * reader does them, with an installed plug-in and the real learning program. As with {@link MebnLearningOwnData}, give it new folders for {@code -Duser.home} and
+ * reader does them, and the step that saves the rows with the model (#4121), with an installed plug-in and the real learning program. As with {@link MebnLearningOwnData}, give it new folders for {@code -Duser.home} and
  * {@code UNBBAYES_CONFIG_DIR} for each theme, and a new copy of the tables named {@code towns}. At the end it prints the text of each page (see {@code SCENARIO_LOG}).
  *
  * <pre>
@@ -61,6 +67,8 @@ public class MebnLearningMostCommon extends MebnLearningOwnData {
 			press("step.own.ask");
 			ask("style", "t12");
 			shoot("11-ask");
+			press("step.own.review");
+			save(new File(System.getenv("TABLES")).getAbsoluteFile().getParentFile());
 			press("step.own.columns");
 			press("learningSettings");
 			press("mostCommon");
@@ -75,6 +83,46 @@ public class MebnLearningMostCommon extends MebnLearningOwnData {
 			restore.run();
 		}
 		Shots.quit();
+	}
+
+	/** <i>Save as…</i> with <i>Also save the data</i>, into {@code folder}, and checks that both files are there. */
+	private static void save(File folder) throws Exception {
+		Dialogs.clickLater(Dialogs.button(window, "pt".equals(System.getProperty("user.language")) ? "Salvar como\u2026" : "Save as\u2026"));
+		JDialog dialog = Dialogs.waitForFileChooser();
+		JFileChooser chooser = Dialogs.component(dialog, JFileChooser.class);
+		File mine = new File(folder, "MyModels");
+		mine.mkdirs();
+		Shots.onEdt(() -> {
+			chooser.setSelectedFile(new File(mine, "towns.ubf"));
+			((AbstractButton) MebnLearningWindow.named(dialog, "alsoSaveData")).doClick(0);
+		});
+		AbstractButton save = chooser.getUI().getDefaultButton(chooser);
+		boolean[] on = new boolean[1];
+		for (int i = 0; i < 300 && !on[0]; i++) { // the program counts the rows first
+			Thread.sleep(100);
+			Shots.onEdt(() -> on[0] = save.isEnabled());
+		}
+		WORDS.append("== 12-save-data\n");
+		Shots.onEdt(() -> words(dialog.getContentPane()));
+		BufferedImage image = new BufferedImage(dialog.getRootPane().getWidth() * 2, dialog.getRootPane().getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+		Shots.onEdt(() -> { // only the dialog, so that the picture doesn't depend on the size of the screen
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			dialog.getRootPane().printAll(g);
+			g.dispose();
+		});
+		File file = new File(out, "12-save-data.png");
+		ImageIO.write(image, "png", file);
+		System.out.println("wrote " + file);
+		Dialogs.clickLater(save);
+		File rows = new File(mine, "towns.plm");
+		for (int i = 0; i < 300 && !rows.isFile(); i++) {
+			Thread.sleep(100);
+		}
+		if (!rows.isFile() || !new File(mine, "towns.ubf").isFile()) {
+			throw new IllegalStateException("not saved in " + mine);
+		}
+		MebnLearningColumns.read(window);
 	}
 
 	/** Moves {@code house.paint} above the towns' columns, with Alt+Up as the keyboard does it. */

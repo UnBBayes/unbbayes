@@ -332,6 +332,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		}
 		
 		this.readingWarnings = new ReadingWarnings();
+		forgetNamesInAnotherCase();
 		
 		// fill the storage implementor of MEBN (a reference to an object that loaded/saved the mebn last time)
 		mebn.setStorageImplementor(OWLAPIStorageImplementorDecorator.newInstance(ontology));
@@ -801,6 +802,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			try {
 				String individualName = this.extractName(ontology, individualOfThing.asOWLNamedIndividual());
 				ObjectEntityInstance addedInstance = owlThingAsMEBNEntity.addInstance(individualName);
+				noteNameInAnotherCase(individualName, addedInstance, individualOfThing.asOWLNamedIndividual().getIRI());
 				mebn.getObjectEntityContainer().addEntityInstance(addedInstance);
 				ret.put(individualName, addedInstance);
 				
@@ -1327,7 +1329,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 											e.printStackTrace();
 										}
 									} else {
-										System.err.println("Entity " + pointedObject + " was not found");
+										throw new IllegalArgumentException("Entity " + pointedObject + " was not found"); // the catch below tells the user
 									}
 								} else if (ontology.containsDatatypeInSignature(linkIRI, true)) {
 									// the possible values are literals (datatypes)
@@ -1379,6 +1381,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 								
 							} catch (Exception e) {
 								System.err.println("There was a problem extracting possible values of " + domainResidentNode + ", but we'll keep loading other values.");
+								this.readingWarnings.addLostState(domainResidentNode, symbolicLink.getLiteral());
 								e.printStackTrace();
 								continue;// ignore and continue
 							}
@@ -5362,6 +5365,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 				t.printStackTrace();
 			}
 		}	
+		addStatesInAnotherCase(mebn, ret);
 		return ret;
 	}
 

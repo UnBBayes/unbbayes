@@ -19,7 +19,7 @@ modules/unbbayes.learning/bench/run.sh              # writes the results page an
 the data, runs the pgmpy baselines (if `setup-python.sh` was run) and the R bnlearn baselines (if `Rscript` and bnlearn
 are installed), runs the UnBBayes learners and writes both files. Options go to the Java runner:
 `--networks asia,sachs --sizes 100,1000 --seeds 1 --timeout 300`. Set `BENCH_OUT` to write the
-results somewhere else than the docs. The full run took about 70 minutes on an Apple M5 Max; 50 of them are the five CBL runs that hit the time limit.
+results somewhere else than the docs. The full run took about 60 minutes on an Apple M5 Max; most of them are the five CBL runs that hit the time limit.
 Details are in the [bench README](https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.learning/bench).
 
 ## Method
@@ -90,25 +90,11 @@ List<LearningBenchmark.Result> rows = new LearningBenchmark()
 Tools outside Java write one result file per run under `work/external/<tool>/`; see
 `ExternalResults` and `baselines_pgmpy.py`.
 
-## Results of 2026-12-12: every learner
+## Results of 2026-12-28: every learner
 
-The [results page](learning-benchmark-results.md) now has a row for every learner in the plug-in,
-UnBBayes PC-stable included (issue #1080), next to pgmpy's hill climbing and PC-stable. Same data,
-seeds and time limit as the first results below; the full run took about 70 minutes on an Apple
-M5 Max (again mostly the CBL time-outs); the rerun after #1444 took about 60.
-
-!!! note "Some rows are older than the learners"
-    All rows are from 12 December, and Learning 1.16.0 changed some learners after that. Until the benchmark is run again
-    ([#3732](https://github.com/UnBBayes/unbbayes/issues/3732)), these rows show the learners as they were before:
-
-    - **Tabu, HC, MMHC and the bootstrap averages of Tabu:** when several moves are equally good, the search now takes the
-      first one, where rounding used to decide ([#2249](https://github.com/UnBBayes/unbbayes/pull/2249)). Over 600 seeds on
-      Sachs, Child and Insurance, Tabu (BIC) is about 2% further from the true network (mean CPDAG SHD 19.3 before, 19.7
-      after), with no loss in BIC, and HC (BDeu 10) is as close as before (24.9). A single data set can differ more, either way.
-    - **PC-stable** needs more data before it takes two variables for dependent
-      ([#2265](https://github.com/UnBBayes/unbbayes/pull/2265)).
-    - **GES (BDeu 10)** has a turning phase ([#2449](https://github.com/UnBBayes/unbbayes/pull/2449)). The rows of GES (BIC)
-      that a test checks on each build are unchanged.
+The [results page](learning-benchmark-results.md) has a row for every learner in the plug-in, next to pgmpy's
+hill climbing and PC-stable. Data, seeds and time limit are the same as in the first results below. The learners are those
+of Learning 1.18.0. The full run took 60 minutes on an Apple M5 Max, again mostly the CBL time-outs.
 
 **CPDAG SHD at 10,000 cases** (mean over 3 seeds; lower is better)
 
@@ -116,33 +102,44 @@ M5 Max (again mostly the CBL time-outs); the rerun after #1444 took about 60.
 |---|---:|---:|---:|---:|---:|
 | No arcs (reference) | 8 | 17 | 25 | 52 | 46 |
 | UnBBayes K2, true order (upper bound) | 1.0 | 0.0 | 0.0 | 16.0 | 5.0 |
-| UnBBayes GES (BIC) | **0.7** | **0.0** | **0.0** | 29.3 | **5.0** |
-| UnBBayes Tabu (BIC); bootstrap, direction > 0.75 | **0.7** | **0.0** | 1.3 | **25.3** | 18.0 |
-| UnBBayes MMHC (BDeu 10) | 2.7 | 0.0 | 10.7 | 32.7 | 18.3 |
+| UnBBayes GES (BIC) | **0.7** | **0.0** | **0.0** | **29.3** | **5.0** |
+| UnBBayes Tabu (BIC) | 2.0 | 0.3 | 5.0 | 36.0 | 25.7 |
+| UnBBayes Tabu (BIC); bootstrap, direction > 0.75 | 2.0 | 0.3 | 9.3 | 34.3 | 22.0 |
+| UnBBayes MMHC (BDeu 10) | 1.7 | **0.0** | 13.3 | 35.7 | 18.7 |
 | UnBBayes PC-stable (G2 0.01) | 2.3 | 14.0 | 12.3 | 32.0 | 7.0 |
-| pgmpy HC (BIC) | 6.0 | 1.0 | 10.0 | 43.3 | 33.0 |
-| pgmpy PC-stable (chi2 0.01) | 2.7 | 14.0 | 10.7 | 39.3 | 8.3 |
+| pgmpy HC (BIC) | 7.3 | 4.0 | 10.0 | 40.0 | 36.3 |
+| pgmpy PC-stable (chi2 0.01) | 2.0 | 9.3 | 12.0 | 36.3 | 11.3 |
 
-What changed and what it means:
+What it means:
 
-1. **GES with BIC is the best single learner in the plug-in.** It matches the true-order upper
-   bound on Sachs, Child and Alarm, and beats both pgmpy baselines on every network. This is the
-   evidence for the default-learner choice (#1082): at 10,000 cases it is the only learner within
-   1 of the upper bound on four of the five networks.
-2. **Insurance is still hard for everyone.** The bootstrap-averaged tabu search (25.3) is the best
-   there, ahead of GES (29.3) and of pgmpy (39.3 and 43.3).
-3. **UnBBayes PC-stable is level with pgmpy's** (Asia 2.3 against 2.7, Sachs 14.0 against 14.0,
-   Child 12.3 against 10.7, Alarm 7.0 against 8.3) **and ahead on Insurance** (32.0 against 39.3).
-   The first run of this section found 10 of its 45 runs orienting arcs into a directed cycle when
-   v-structures conflicted (#1444). Since the fix, PC-stable never orients an arc that would close a
-   cycle; it leaves that edge undirected and logs it as a conflict. In the rerun of 2026-12-12 (for
-   Learning 1.14.11, #1460) all 45 runs finish, and every other row reproduces the first run exactly.
-4. **B changed** since the first results: its tie-break no longer depends on floating-point noise
-   (#779), and its Asia and Child scores improved (6.7 to 3.7, 18.7 to 9.3).
-5. **pgmpy's numbers moved on the same data and version** (pgmpy 1.1.2): HC on Child from 5.3 to 10.0, PC-stable
-   on Alarm from 15.0 to 8.3. The UnBBayes learners that did not change reproduce exactly (K2, HC),
-   so the data are the same; pgmpy's search is not reproducible from run to run here. The cause
-   is not investigated; read single pgmpy numbers with that in mind.
+1. **GES with BIC is the best learner in the plug-in that needs no variable order.** It is at or below the true-order
+   bound on Asia, Sachs, Child and Alarm, and beats both pgmpy baselines on every network. This is the evidence for the
+   default learner (#1082), and it hasn't changed since the run of 12 December.
+2. **Insurance is still hard for everyone.** GES (29.3) is the best there, ahead of PC-stable (32.0) and of the
+   bootstrap-averaged tabu search (34.3), which was the best on 12 December (25.3).
+3. **UnBBayes PC-stable is ahead of pgmpy's on Insurance and Alarm** (32.0 against 36.3, 7.0 against 11.3), about level on
+   Asia and Child, and behind on Sachs (14.0 against 9.3).
+
+What changed since the run of 12 December (Learning 1.14.11):
+
+1. **Tabu, HC, MMHC and the bootstrap averages of Tabu:** when several moves are equally good, the search now takes the
+   first one, where rounding used to decide ([#2249](https://github.com/UnBBayes/unbbayes/pull/2249)). With only three
+   seeds single cells move a lot, either way: Tabu (BIC) goes from 5.7 to 2.0 on Asia and from 0.0 to 5.0 on Child. Over 600
+   samples of Sachs, Child and Insurance, Tabu (BIC) is about 2% further from the true network (mean CPDAG SHD 19.3 before, 19.7
+   after), with no loss in BIC, and HC (BDeu 10) is as close as before
+   ([#3732](https://github.com/UnBBayes/unbbayes/issues/3732)).
+2. **PC-stable** needs more data before it takes two variables for dependent
+   ([#2265](https://github.com/UnBBayes/unbbayes/pull/2265)). Nine of its 45 runs differ, none of them at 10,000 cases.
+3. **GES (BDeu 10)** has a turning phase ([#2449](https://github.com/UnBBayes/unbbayes/pull/2449)); ten of its 45 runs differ.
+4. **K2, B, GES (BIC), CBL-A and CBL-B give the same networks as before** in every run that finished.
+5. **The searches are faster.** On Alarm with 10,000 cases HC takes 0.1 s (16.7 s before) and the bootstrap average of Tabu
+   6.5 s (44.6 s before).
+6. **pgmpy's numbers move from run to run** on the same data and version (1.1.2). Two runs on 28 December gave different networks
+   in 14 of 36 cases on Asia and Sachs; its HC on Sachs scored 1.0 in one and 4.0 in the other. The cause is not
+   investigated, so read single pgmpy numbers with that in mind.
+
+The rows of 12 December are in the
+[page's history](https://github.com/UnBBayes/unbbayes/commits/main/docs/developer/learning-benchmark-results.csv).
 
 ## First results (2026-12-07)
 
@@ -213,6 +210,12 @@ connect them) and a *direction* (the share that point the arc each way, counted 
 class), as bnlearn's `boot.strength`. The user side is in
 [How sure is each arc?](../tutorials/learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength). Two questions
 for the benchmark: is the averaged network better than one run, and can a strength be read as a probability?
+
+!!! note "Measured on 8 December 2026"
+    The tables of this section are older than Learning 1.16.0, which changed tabu search
+    ([#2249](https://github.com/UnBBayes/unbbayes/pull/2249)). In the [run of 28 December](#results-of-2026-12-28-every-learner)
+    averaging still helps on Alarm with 10,000 cases (23.0, and 22.0 with direction > 0.75, against 25.7 for one run). It no longer
+    does on Child (12.3 and 9.3 against 5.0), and on Insurance only with the direction rule (37.7 and 34.3 against 36.0).
 
 **Averaged network against one run (2026-12-08).** Tabu search with BIC, alone and averaged over 50 resamples
 (connections with strength above 0.5). "Direction > 0.75" orients an arc only if more than 75% of the networks

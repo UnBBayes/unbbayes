@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
@@ -44,6 +45,8 @@ final class PrintChoice extends JDialog {
 
 	private final JRadioButton network;
 	private final JRadioButton table;
+	/** The cards of <i>Beliefs</i>, if they show; else null. */
+	private final transient NetworkBeliefs beliefs;
 	/** What the user chose to do; null for Cancel. */
 	private transient Runnable chosen;
 
@@ -57,6 +60,7 @@ final class PrintChoice extends JDialog {
 		super(owner, words.getString(picture ? "pictureTitle" : "printTitle"), ModalityType.APPLICATION_MODAL);
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		GraphPane canvas = window.getGraphPane();
+		beliefs = beliefsOn(window);
 
 		JLabel heading = new JLabel(getTitle());
 		heading.setFont(heading.getFont().deriveFont(Font.BOLD, heading.getFont().getSize2D() + 3));
@@ -86,7 +90,27 @@ final class PrintChoice extends JDialog {
 		buttons.add(cancel);
 		JButton main;
 		if (picture) {
-			main = button("save", words.getString("pictureSave"), controller::saveNetImage, controller::saveTableImage);
+			Runnable ofNetwork = beliefs == null ? controller::saveNetImage
+					: () -> controller.saveNetImage(beliefs.getCanvas().getPicture());
+			// a table that isn't on screen is made for the picture
+			Runnable ofTable = beliefs == null && !isTableClosed(window) ? controller::saveTableImage
+					: () -> controller.saveTableImage(printed(window, true).get(0));
+			main = button("save", words.getString("pictureSave"), ofNetwork, ofTable);
+		} else if (beliefs != null) {
+			buttons.add(button("preview", words.getString("printPreview"), () -> {
+				JComponent cards = beliefs.getCanvas().getPicture();
+				controller.previewPrintNet(cards, new Rectangle(cards.getSize()));
+			}, () -> {
+				beliefs.select(printed(window, false)); // the tables are those of the nodes that are selected in Model
+				controller.previewPrintTable();
+			}));
+			main = button("print", words.getString("printNow"), () -> {
+				JComponent cards = beliefs.getCanvas().getPicture();
+				controller.printNet(cards, new Rectangle(cards.getSize()));
+			}, () -> {
+				beliefs.select(printed(window, false));
+				controller.printTable();
+			});
 		} else {
 			buttons.add(button("preview", words.getString("printPreview"),
 					() -> controller.previewPrintNet(canvas, controller.calculateNetRectangle()),
@@ -142,14 +166,42 @@ final class PrintChoice extends JDialog {
 		}
 	}
 
-	/** The tables of the selected nodes are printed, or else the one in the window; a picture is always of that one. */
+	private static NetworkBeliefs beliefsOn(NetworkWindow window) {
+		NetworkBeliefs beliefs = window.getBeliefs();
+		return beliefs != null && beliefs.isOpen() ? beliefs : null;
+	}
+
+	/** @return whether this is <i>Model</i> in the window of Core 5.0 with its table closed (#2987) */
+	private static boolean isTableClosed(NetworkWindow window) {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		return dock != null && !dock.isOpen();
+	}
+
+	/**
+	 * The tables of the selected nodes are printed, or else the one in the window; a picture is always of that one. <i>Beliefs</i> has no
+	 * table, and neither has <i>Model</i> while its table is closed: there it is always the selected nodes, and for a picture one of
+	 * them, the one whose table would open if it is among them.
+	 */
 	private static List<Node> printed(NetworkWindow window, boolean picture) {
+		if (beliefsOn(window) != null) {
+			List<Node> selected = beliefsOn(window).getCanvas().getSelectedNodes();
+			return picture && selected.size() > 1 ? selected.subList(0, 1) : selected;
+		}
+		if (picture && isTableClosed(window)) {
+			List<Node> selected = window.getGraphPane().getSelectedGroup();
+			for (Node node : selected) {
+				if (node == window.getTableOwner()) { // by identity: two nodes with the same name are equal
+					return java.util.Collections.singletonList(node);
+				}
+			}
+			return selected.isEmpty() ? selected : selected.subList(0, 1);
+		}
 		return picture ? java.util.Collections.<Node>emptyList() : window.getGraphPane().getSelectedGroup();
 	}
 
 	private static boolean hasTable(NetworkWindow window, boolean picture) {
 		List<Node> selected = printed(window, picture);
-		return selected.isEmpty() ? isTableOnScreen(window) : firstWithoutTable(selected) == null;
+		return selected.isEmpty() ? beliefsOn(window) == null && isTableOnScreen(window) : firstWithoutTable(selected) == null;
 	}
 
 	/** @return whether today's print windows can make a table of the node: its probabilities, or the options of a decision */
@@ -194,10 +246,10 @@ final class PrintChoice extends JDialog {
 	private static String tableText(NetworkWindow window, boolean picture, ResourceBundle words) {
 		List<Node> selected = printed(window, picture);
 		if (!hasTable(window, picture)) {
-			if (picture) {
+			if (picture && beliefsOn(window) == null) {
 				selected = window.getGraphPane().getSelectedGroup();
 			}
-			Node without = window.getTableOwner();
+			Node without = beliefsOn(window) == null ? window.getTableOwner() : null;
 			if (!selected.isEmpty()) {
 				without = firstWithoutTable(selected) != null ? firstWithoutTable(selected) : selected.get(0);
 			}

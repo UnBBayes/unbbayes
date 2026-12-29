@@ -1,5 +1,6 @@
 package unbbayes.controller;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Graphics2D;
@@ -10,10 +11,16 @@ import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
 import java.awt.print.PrinterException;
 import java.io.File;
+import java.text.Normalizer;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import javax.imageio.ImageIO;
 import javax.swing.JComponent;
@@ -27,7 +34,9 @@ import javax.swing.SwingUtilities;
 import unbbayes.evaluation.controller.EvaluationController;
 import unbbayes.gui.FileIcon;
 import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.SaveFileChooser;
 import unbbayes.gui.SimpleFileFilter;
+import unbbayes.gui.resources.GuiResources;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
@@ -191,6 +200,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		if (node == null) {
 			return;
 		}
+		// a number that is still being typed belongs to the table that shows now, so it counts before the next one is made (#2987)
+		screen.endTableEditing();
 		if (node.getType() == Node.CONTINUOUS_NODE_TYPE) {
 			createContinuousDistribution((ContinuousNode) node);
 		} else {
@@ -267,6 +278,9 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	public void evaluateNetwork() {
 		String refusal = EvaluationController.getRefusal(singleEntityNetwork);
 		if (refusal == null) {
+			if (senController != null) {
+				senController.takeBackEvidenceOfOldStates();
+			}
 			EvaluationController evaluationController = new EvaluationController(
 					(ProbabilisticNetwork) singleEntityNetwork);
 			screen.changeToPNEvaluationPane(evaluationController.getView());
@@ -309,6 +323,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		return null;
 	}
 
+	/**
+	 * Adds a chance node as the window of Core 5.0 does (#2985): <i>Node 1</i>, with the states <i>yes</i> and <i>no</i>, half and
+	 * half. Its short name has no space, as in files.
+	 *
+	 * @return the node, or null if this is not a network with a single entity
+	 */
+	public Node insertChanceNode(double x, double y) {
+		return senController == null ? null : senController.insertChanceNode(x, y);
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -317,8 +341,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public Node insertDecisionNode(double x, double y) {
 		if (senController != null)
-			return senController.insertDecisionNode(x, y);
+			return added(senController.insertDecisionNode(x, y));
 		return null;
+	}
+
+	/** The decision and utility nodes added here and not read from a file (#2985); by identity, because a node equals its namesake. */
+	private final Set<Node> addedHere = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+
+	private Node added(Node node) {
+		addedHere.add(node);
+		return node;
 	}
 
 	/*
@@ -329,7 +361,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public Node insertUtilityNode(double x, double y) {
 		if (senController != null)
-			return senController.insertUtilityNode(x, y);
+			return added(senController.insertUtilityNode(x, y));
 		return null;
 	}
 	
@@ -453,22 +485,9 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * @see unbbayes.controller.INetworkMediator#saveNetImage()
 	 */
 	public void saveNetImage() {
-		String images[] = { "PNG", "JPG", "GIF", "BMP" };
-		JFileChooser chooser = new JFileChooser(FileHistoryController
-				.getInstance().getCurrentDirectory());
-		chooser.setMultiSelectionEnabled(false);
-
-		chooser.setFileView(new FileIcon(screen));
-		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
-		chooser.addChoosableFileFilter(fileFilter);
-		// make sure this is selected by default
-		chooser.setFileFilter(fileFilter);	
-
-		int opcao = chooser.showSaveDialog(screen);
-		if (opcao == JFileChooser.APPROVE_OPTION) {
+		saveImage(file -> {
 			Rectangle r = calculateNetRectangle();
 			Component comp = screen.getGraphPane().getGraphViewport();
-			File file = new File(chooser.getSelectedFile().getPath());
 			
 			// the canvas dot grid is for editing only: leave it out of the image, without
 			// touching the canvas's own grid setting (it may follow the View menu)
@@ -481,8 +500,41 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			} finally {
 				screen.getGraphPane().setGridSuppressed(false);
 			}
+			return imageSaved[0];
+		});
+	}
+
+	/**
+	 * Asks for a file and saves a picture of the network in it, for a view that paints the network in its own way (#2989).
+	 *
+	 * @param picture paints it, and has the size of the picture. It doesn't have to be on the screen
+	 */
+	public void saveNetImage(JComponent picture) {
+		saveImage(file -> saveComponentAsImage(picture, picture.getWidth(), picture.getHeight(), file));
+	}
+
+	/** Asks for a file, and says so when the picture is saved. @param save saves the picture, and says whether it did */
+	private void saveImage(java.util.function.Predicate<File> save) {
+		String images[] = { "PNG", "JPG", "GIF", "BMP" };
+		JFileChooser chooser = new SaveFileChooser(FileHistoryController.getInstance().getCurrentDirectory(),
+				unbbayes.util.ResourceController.newInstance().getBundle(GuiResources.class.getName()),
+				chosen -> { // asks before a picture replaces a file (#4581)
+					File file = pictureFile(chosen);
+					return file.isFile() && hasEnding(file, images) ? Collections.singletonList(file) : Collections.emptyList();
+				});
+		chooser.setMultiSelectionEnabled(false);
+
+		chooser.setFileView(new FileIcon(screen));
+		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
+		chooser.addChoosableFileFilter(fileFilter);
+		// make sure this is selected by default
+		chooser.setFileFilter(fileFilter);	
+
+		int opcao = chooser.showSaveDialog(screen);
+		if (opcao == JFileChooser.APPROVE_OPTION) {
+			File file = new File(chooser.getSelectedFile().getPath());
 			
-			if(imageSaved[0]){
+			if(save.test(file)){
 				FileHistoryController.getInstance().setCurrentDirectory(
 						chooser.getCurrentDirectory());
 
@@ -490,6 +542,17 @@ public class NetworkController implements KeyListener, INetworkMediator {
 						resource.getString("saveSucess"));
 			}
 		}
+	}
+
+	/** @return the file that a picture is written to: a name without an ending gets .png */
+	private static File pictureFile(File chosen) {
+		return chosen.getName().contains(".") ? chosen : new File(chosen.getAbsolutePath() + ".png");
+	}
+
+	/** @return whether a picture is written to this file: only its last letters count, as in saveComponentAsImage */
+	private static boolean hasEnding(File file, String[] endings) {
+		String name = file.getName().toUpperCase(Locale.ROOT);
+		return Arrays.stream(endings).anyMatch(ending -> name.endsWith(ending));
 	}
 
 	protected boolean saveComponentAsImage(Component comp, int width, int height,
@@ -576,49 +639,47 @@ public class NetworkController implements KeyListener, INetworkMediator {
 
 		boolean wrongName = false;
 
-		String fileName = file.getName();
-		
 		//Save as .png as default
-		if(!fileName.contains(".")){
-			fileName= file.getAbsolutePath() + fileName + ".png"; 
-			file = new File(fileName); 
-		}
+		file = pictureFile(file);
+		String fileName = file.getName();
 		
 		if (fileName.length() > 4) {
 			String fileExt = fileName.substring(fileName.length() - 3);
 			try {
-				if (fileExt.equalsIgnoreCase("png")) {
-					ImageIO.write(bufferedImage, "png", file);
-				} else if (fileExt.equalsIgnoreCase("jpg")) {
-					ImageIO.write(bufferedImage, "jpg", file);
-				} else if (fileExt.equalsIgnoreCase("gif")) {
-					ImageIO.write(bufferedImage, "gif", file);
-				} else if (fileExt.equalsIgnoreCase("bmp")) {
-					ImageIO.write(bufferedImage, "bmp", file);
-				} else {
-					JOptionPane.showMessageDialog(screen, resource.getString("wrongImageFormat"),
-							resource.getString("error"),
-							JOptionPane.ERROR_MESSAGE);
+				String format = fileExt.toLowerCase(Locale.ROOT);
+				if (!Arrays.asList("png", "jpg", "gif", "bmp").contains(format)) {
+					showPictureError("wrongImageFormat");
 					return false; 
 				}
-				
-				//saved
-				return true; 
+				if (format.equals("jpg") || format.equals("bmp")) {
+					// Java writes no picture with transparency in these formats (#4577)
+					BufferedImage opaque = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+					Graphics2D g = opaque.createGraphics();
+					g.drawImage(bufferedImage, 0, 0, Color.WHITE, null);
+					g.dispose();
+					bufferedImage = opaque;
+				}
+				if (!ImageIO.write(bufferedImage, format, file)) { // it says so, and throws nothing, if it can't write the format
+					showPictureError("saveImageError");
+					return false;
+				}
+				return true;
 				
 			} catch (IOException e1) {
-				JOptionPane.showMessageDialog(screen, resource.getString("saveImageError"),
-				resource.getString("error"),
-				JOptionPane.ERROR_MESSAGE);
+				showPictureError("saveImageError");
 				Debug.println(getClass(), "Error saving image", e1);
 				return false; 
 			}
 		} else {
-			JOptionPane.showMessageDialog(screen, resource.getString("invalidImageName"),
-					resource.getString("error"),
-					JOptionPane.ERROR_MESSAGE);
+			showPictureError("invalidImageName");
 			return false; 
 		}
 		
+	}
+
+	/** Tells the user why no picture was saved. @param key the key of the message */
+	void showPictureError(String key) {
+		JOptionPane.showMessageDialog(screen, resource.getString(key), resource.getString("error"), JOptionPane.ERROR_MESSAGE);
 	}
 
 	/*
@@ -627,33 +688,23 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * @see unbbayes.controller.INetworkMediator#saveTableImage()
 	 */
 	public void saveTableImage() {
-		String images[] = { "PNG", "JPG", "GIF", "BMP" };
-		JFileChooser chooser = new JFileChooser(FileHistoryController
-				.getInstance().getCurrentDirectory());
-		chooser.setMultiSelectionEnabled(false);
-
-		chooser.setFileView(new FileIcon(screen));
-		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
-		chooser.addChoosableFileFilter(fileFilter);
-		// make sure this is selected by default
-		chooser.setFileFilter(fileFilter);	
-
-		int opcao = chooser.showSaveDialog(screen);
-		if (opcao == JFileChooser.APPROVE_OPTION) {
+		saveImage(file -> {
 			// TODO MAKE IT SHOW THE HEADER ALSO
 			Component comp = screen.getTable().getTable();
-			File file = new File(chooser.getSelectedFile().getPath());
-			
-			boolean imageSaved = saveComponentAsImage(comp, comp.getWidth(), comp.getHeight(), file);
-			
-			if(imageSaved){
-				FileHistoryController.getInstance().setCurrentDirectory(
-						chooser.getCurrentDirectory());
+			return saveComponentAsImage(comp, comp.getWidth(), comp.getHeight(), file);
+		});
+	}
 
-				JOptionPane.showMessageDialog(screen,
-						resource.getString("saveSucess"));
-			}
-		}
+	/**
+	 * Asks for a file and saves a picture of a node's table in it, also when the window doesn't show the table (#2989).
+	 *
+	 * @param node a node with a table
+	 */
+	public void saveTableImage(Node node) {
+		JTable table = makeTable(node).getTable();
+		table.setSize(table.getPreferredSize());
+		table.doLayout();
+		saveImage(file -> saveComponentAsImage(table, table.getWidth(), table.getHeight(), file));
 	}
 
 	/**
@@ -981,7 +1032,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	}
 
 	/**
-	 * Renames a node. A description that was just the name, as every new node has, follows it, and the node stays in its folder
+	 * Renames a node. A description that was just the name, or the <i>Node 1</i> of a new node, follows it, and the node stays in its folder
 	 * (#2985, as {@code rename_node} does). The description stays as it is where a folder already has the new name.
 	 *
 	 * @throws IllegalArgumentException if another node has this name
@@ -997,12 +1048,60 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
 				: null;
 		node.setName(name);
-		if (oldName != null && oldName.equals(node.getDescription()) && (folders == null || !folders.hasFolder(name))) {
+		String oldDescription = node.getDescription();
+		if (oldName != null && (oldName.equals(oldDescription) || SENController.isNameOfNewNode(oldName, oldDescription)) && (folders == null || !folders.hasFolder(name))) {
 			node.setDescription(name);
 			if (folders != null) {
-				folders.relabel(node, oldName);
+				folders.relabel(node, oldDescription);
 			}
 		}
+	}
+
+	/**
+	 * @return whether the node still has the names it was added with (<i>Node 1</i>, or <i>D1</i> for both). A decision or
+	 *         utility node counts only if this controller added it: in a file, a script may use <i>D1</i>
+	 */
+	public boolean isNewNode(Node node) {
+		return SENController.isNameOfNewNode(node.getName(), node.getDescription())
+				|| addedHere.contains(node) && node.getName().equals(node.getDescription()) && node.getName().matches("[DU][0-9]+");
+	}
+
+	/**
+	 * Names a node that still has the names it was added with (<i>Node 1</i>, or <i>D1</i> for both) with a full name, such as <i>Rain?</i>
+	 * (#2985). A decision or utility node counts only if this controller added it: in a file, a script may use <i>D1</i>. The short name is made from it: <i>Rain</i>, or <i>Rain_2</i> if another node has that. A text without a letter
+	 * from A to Z, such as <i>???</i> or a name in Cyrillic, leaves the short name as it is.
+	 *
+	 * @return false, with nothing changed, if the node has a name of its own, the text is empty or a short name already, or a
+	 *         folder has this name; {@link #setNodeName(Node, String)} is for those
+	 */
+	public boolean nameNewNode(Node node, String typed) {
+		String full = typed.trim();
+		if (!isNewNode(node) || Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
+			return false;
+		}
+		String latin = full.replace("\u00df", "ss").replace("\u00e6", "ae").replace("\u00c6", "Ae").replace("\u0153", "oe")
+				.replace("\u0152", "Oe").replace('\u00f8', 'o').replace('\u00d8', 'O').replace('\u0142', 'l').replace('\u0141', 'L');
+		String base = Normalizer.normalize(latin, Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-zA-Z0-9]+", "_")
+				.replaceAll("^_|_$", "");
+		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
+				: null;
+		if (folders != null && folders.hasFolder(full)) {
+			return false;
+		}
+		if (!base.matches(".*[a-zA-Z].*")) {
+			base = node.getName();
+		}
+		String name = base;
+		for (int i = 2; getNetwork().getNode(name) != null && getNetwork().getNode(name) != node; i++) {
+			name = base + "_" + i;
+		}
+		String oldDescription = node.getDescription();
+		node.setName(name);
+		node.setDescription(full);
+		if (folders != null) {
+			folders.relabel(node, oldDescription);
+		}
+		return true;
 	}
 
 	

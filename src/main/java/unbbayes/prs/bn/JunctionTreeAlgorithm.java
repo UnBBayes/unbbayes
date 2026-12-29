@@ -20,12 +20,12 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.bn.resources.BnResources;
@@ -45,7 +45,6 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
 import unbbayes.util.extension.bn.inference.IPermanentEvidenceInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IRandomVariableAwareInferenceAlgorithm;
-import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 
 /**
  * Class for junction tree compiling algorithm. It includes basic consistency
@@ -59,7 +58,7 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * This class does not update the GUI by itself (issue #40), so it can be used headless
  * (e.g. as a library or in a server). The GUI registers an
  * {@link IInferenceAlgorithmListener} (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener)
- * which, when {@link #getMediator()} is not null, makes sure the compilation pane is present
+ * which, when it has a window, makes sure the compilation pane is present
  * after {@link #run()} and updates the status label after {@link #reset()} and {@link #propagate()}.
  * 
  * @author Shou Matsumoto
@@ -71,16 +70,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		IInfluenceDiagramInferenceAlgorithm, IAlgorithmChainEntry,
 		IMutualInformationAlgorithm {
 
-	private static ResourceBundle generalResource = unbbayes.util.ResourceController
-			.newInstance().getBundle(
-					unbbayes.controller.resources.ControllerResources.class
-							.getName(),
-					Locale.getDefault(),
-					JunctionTreeAlgorithm.class.getClassLoader());
-
 	private ProbabilisticNetwork net;
-
-	private InferenceAlgorithmOptionPanel optionPanel;
 
 	/**
 	 * This is the default instance of a builder for instantiating new
@@ -1671,6 +1661,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
 			putBackVirtualNodes(kept);
+			keepProbabilitiesWithoutFindings();
 
 			// No GUI code here (issue #40): the GUI makes sure the compilation
 			// pane is present by registering a listener whose onAfterRun is
@@ -1689,6 +1680,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 	
+
+	/** The end of a compilation that worked (#3365). An algorithm that compiles random tables for a while keeps nothing of them. */
+	void keepProbabilitiesWithoutFindings() {
+		getNet().keepProbabilitiesWithoutFindings();
+	}
 
 	/** A virtual node while it is out of the network: what {@link #addToNetwork} needs to put it back. */
 	private static final class VirtualNode {
@@ -2150,16 +2146,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		lastTriangulationReport = new TriangulationReport(first, best, run, bestRestart, safetyNetFired, this);
 		return order;
-	}
-
-	/**
-	 * Core 4.52 left out links of influence diagrams that made the junction tree too large. The tree doesn't need that any more (#3531).
-	 * @return false
-	 * @deprecated nothing is left out
-	 */
-	@Deprecated
-	public boolean isDecisionLinksLeftOut() {
-		return false;
 	}
 
 	/** Removes the arcs that a triangulation added to {@link ProbabilisticNetwork#getMarkovArcs()} after the first <code>size</code> ones, and rebuilds the adjacents. */
@@ -3722,6 +3708,22 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
+	 * If so, a window propagates on another thread and, after a second, shows a dialog with <i>Cancel</i>, which is told
+	 * through {@link #setFitCanceled(BooleanSupplier)}. An algorithm that says so throws
+	 * {@link java.util.concurrent.CancellationException} when canceled.
+	 *
+	 * @return true if the next propagation can take long; here, when new probabilities on several nodes are fitted
+	 */
+	public boolean isPropagationLong() {
+		return isFitOfSeveralNodes();
+	}
+
+	/** @return the key, in the controller's texts, of what the dialog of a long propagation says; {0} is the seconds */
+	public String getLongPropagationText() {
+		return "fitting";
+	}
+
+	/**
 	 * With {@link JeffreyRuleLikelihoodExtractor}, before a propagation: finds the vectors that put every node with new
 	 * probabilities on its numbers, those propagated earlier included. They then wait in the nodes, as if all of them had just
 	 * been entered. So the order in which evidence was entered doesn't change the answer (#3494), and an answer never keeps
@@ -3978,8 +3980,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// we need to add only 2 states (one will be set as a finding)
 		// TODO change the names of default states
 		virtualNode
-				.appendState(this.getResource().getString("softEvidenceState"));
-		virtualNode.appendState(this.getResource().getString("dummyState"));
+				.appendState(resource.getString("softEvidenceState"));
+		virtualNode.appendState(resource.getString("dummyState"));
 
 		addToNetwork(virtualNode, parentNodes, likelihood);
 		return virtualNode;
@@ -4024,8 +4026,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		} catch (ArrayIndexOutOfBoundsException e) {
 			throw new IllegalArgumentException(
-					this.getResource().getString("sizeOfLikelihoodException")
-							+ this.getResource().getString("expectedSize")
+					resource.getString("sizeOfLikelihoodException")
+							+ resource.getString("expectedSize")
 							+ virtualNodeCPT.tableSize() / 2,
 					e);
 		}
@@ -4108,7 +4110,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// if could not find smallest clique, the arguments are inconsistent
 		if (smallestCliqueContainingAllParents == null) {
 			throw new IllegalArgumentException(
-					getResource().getString("noCliqueForNodes") + parentNodes);
+					resource.getString("noCliqueForNodes") + parentNodes);
 		}
 
 		// reorder parent nodes, so that the order matches the nodes in clique
@@ -4337,6 +4339,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 
+	/** Uncertain evidence lives in a virtual node once it is propagated (#142), so this removes it. */
+	@Override
+	public void evidenceRemoved(INode node) {
+		removeVirtualNodes(node);
+	}
+
 	/**
 	 * Removes the virtual nodes that carry the likelihood (soft) evidence of the given node, i.e.
 	 * the virtual nodes created by {@link #addVirtualNode(Graph, List)} with the given node as
@@ -4507,8 +4515,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				// in nodesAndStatesToConsider
 				ArrayList<Node> nodesToMarginalizeOut = new ArrayList<Node>(
 						cliques.get(0).getNodes());
-				nodesToMarginalizeOut
-						.removeAll(nodesAndStatesToConsider.keySet());
+				// by name: the nodes to consider can be of another network
+				SameName.removeAll(nodesToMarginalizeOut,
+						nodesAndStatesToConsider.keySet());
 				// marginalize-out nodes that are not specified in
 				// nodesAndStatesToConsider
 				for (Node node : nodesToMarginalizeOut) {
@@ -4525,7 +4534,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						hasNegativeState = true;
 						break;
 					}
-					coordinate[cliqueTable.indexOfVariable(node)] = state;
+					coordinate[cliqueTable.requireVariableIndex(node)] = state;
 					// TODO check if all values were really filled
 				}
 				if (!hasNegativeState) {
@@ -4543,12 +4552,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 								.keySet()) {
 							Integer state = nodesAndStatesToConsider.get(node);
 							if (state >= 0 && coordinate[cliqueTable
-									.indexOfVariable(node)] != state) {
+									.requireVariableIndex(node)] != state) {
 								// this cell is not related to the state
 								isExactMatch = false;
 								break;
 							} else if (state < 0
-									&& coordinate[cliqueTable.indexOfVariable(
+									&& coordinate[cliqueTable.requireVariableIndex(
 											node)] == Math.abs(state + 1)) {
 								// negative states indicates that we should not
 								// consider that state. So, this cell should not
@@ -5005,7 +5014,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// delete resolved nodes
 		if (isToDeleteNode) {
 			// only delete nodes which are not negative hard evidence
-			for (INode node : entriesToBeDeleted.keySet()) {
+			for (INode given : entriesToBeDeleted.keySet()) {
+				// the evidence can name the nodes of another network, but what leaves is the node of this one
+				INode node = getNet().getNode(given.getName());
 				// connect the parents, because they shall be conditionally
 				// dependent even after resolution
 				if (isToConnectParentsWhenAbsorbingNode()) {
@@ -5128,50 +5139,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			node.resetEvidence();
 		}
 
-	}
-
-	/**
-	 * This is the option panel related to this algorithm
-	 * 
-	 * @return the optionPanel
-	 */
-	public InferenceAlgorithmOptionPanel getOptionPanel() {
-		return optionPanel;
-	}
-
-	/**
-	 * This is the option panel related to this algorithm
-	 * 
-	 * @param optionPanel
-	 *            the optionPanel to set
-	 */
-	public void setOptionPanel(InferenceAlgorithmOptionPanel optionPanel) {
-		this.optionPanel = optionPanel;
-	}
-
-	/**
-	 * @return the mediator
-	 */
-	public INetworkMediator getMediator() {
-		if (this.getOptionPanel() != null) {
-			return this.getOptionPanel().getMediator();
-		}
-		return null;
-	}
-
-	/**
-	 * @return the resource
-	 */
-	public static ResourceBundle getResource() {
-		return generalResource;
-	}
-
-	/**
-	 * @param resource
-	 *            the resource to set
-	 */
-	public static void setResource(ResourceBundle resource) {
-		JunctionTreeAlgorithm.generalResource = resource;
 	}
 
 	/**
@@ -5394,20 +5361,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * @param mediator
-	 *            the mediator to set
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		if (!mediator.equals(this.getMediator())) {
-			throw new IllegalArgumentException(
-					"Change the mediator from the option panel instead of from algorithm");
-		}
-//		if (this.getOptionPanel() != null) {
-//			this.getOptionPanel().setMediator(mediator);
-//		}
-	}
-
-	/**
 	 * This is going to be a prefix for names of virtual nodes created by
 	 * {@link #addVirtualNode(SingleEntityNetwork, Node, float[])}
 	 * 
@@ -5540,6 +5493,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 */
 	public boolean isAlgorithmWithNormalization() {
 		return true;
+	}
+
+	/**
+	 * @return for an algorithm for explanation, which is one without {@link #isAlgorithmWithNormalization()}: whether it marks
+	 *         the least probable combination of states, and not the most probable one
+	 */
+	public boolean isLeastProbableExplanation() {
+		return false;
 	}
 
 	/**
@@ -6003,7 +5964,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 
 		// the mutual information of same node is its entropy
-		if (node1.equals(node2)) {
+		if (SameName.same(node1, node2)) {
 			return this.getEntropy(node1);
 		}
 

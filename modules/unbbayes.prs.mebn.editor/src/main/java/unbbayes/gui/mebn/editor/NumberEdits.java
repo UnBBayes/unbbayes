@@ -158,8 +158,14 @@ final class NumberEdits {
 
 	/** @return why the node can't have only whole numbers, in words; null if it can. Its own normal gives numbers with decimals */
 	String whyNotWhole(ResidentNode node) {
-		if (node.getNumber() == null || node.getNumber().getType().isWhole()
-				|| hasStartingDistribution(node) && startingDistribution(node.getNumber().getType()) != null) {
+		if (node.getNumber() == null || node.getNumber().getType().isWhole()) {
+			return null;
+		}
+		NumericType type = node.getNumber().getType();
+		if (!(Math.ceil(type.getLow()) < Math.floor(type.getHigh()))) {
+			return words.get("wholeNone");
+		}
+		if (hasStartingDistribution(node) && startingDistribution(type) != null) {
 			return null; // the starting numbers become uniform
 		}
 		boolean[] found = {false};
@@ -410,10 +416,10 @@ final class NumberEdits {
 		lines.add(gone.size() == 1 ? words.get("goesObservation", names) : words.get("goesObservations", gone.size(), names));
 	}
 
-	/** @return an observation as "Reading(S1) = 28.4 °C" */
+	/** @return an observation as "Reading(S1) = 28.4 °C", with spaces that keep it on one line */
 	private String say(RandomVariableFinding observation) {
 		String about = Evidence.about(observation);
-		return observation.getNode().getName() + (about.isEmpty() ? "" : "(" + about + ")") + " = " + Evidence.valueOf(observation, words);
+		return (observation.getNode().getName() + (about.isEmpty() ? "" : "(" + about + ")") + " = " + Evidence.valueOf(observation, words)).replace(' ', '\u00a0');
 	}
 
 	private void addUses(List<String> lines, ResidentNode node, String tables) {

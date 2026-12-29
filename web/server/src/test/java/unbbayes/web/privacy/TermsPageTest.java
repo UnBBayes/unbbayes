@@ -67,6 +67,16 @@ class TermsPageTest {
 		assertEquals(200, new TermsPage(auth("on"), published).page("pt", null).getStatusCode().value());
 	}
 
+	/** The terms and the privacy notice name the same age, in both languages (#3892). */
+	@Test
+	void bothTextsNameTheMinimumAge() {
+		SiteText notice = new SiteText(Kind.PRIVACY, "privacy");
+		for (SiteText text : new SiteText[] { SHIPPED, notice }) {
+			assertTrue(text.page(Language.EN).contains("You must be at least 17 to make an account."));
+			assertTrue(text.page(Language.PT).contains("Você precisa ter pelo menos 17 anos para criar uma conta."));
+		}
+	}
+
 	/** What the shipped words need before they get a date. */
 	@Test
 	void theShippedTextIsComplete() {

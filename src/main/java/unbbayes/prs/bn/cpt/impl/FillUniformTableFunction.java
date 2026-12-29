@@ -8,8 +8,15 @@ import unbbayes.prs.bn.cpt.ITableFunction;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 
+/**
+ * Shares what a column lacks to add up to 1 equally among its cells that are zero.
+ * A column that already adds up to 1 or more is left as it is.
+ */
 public class FillUniformTableFunction implements ITableFunction {
-	
+
+	/** A column that lacks no more than this to add up to 1 has nothing left to share. */
+	private static final double TOLERANCE = 1e-6;
+
 	private ResourceBundle resource;
 	
 	public FillUniformTableFunction() {
@@ -24,7 +31,7 @@ public class FillUniformTableFunction implements ITableFunction {
 	}
 
 	public void applyFunction(PotentialTable table) {
-		float[] totalSum = new float[table.tableSize()];
+		double[] totalSum = new double[table.tableSize()];
 		int[] nEmptyStates = new int[table.tableSize()];
 		float value;
 		int[] coord = new int[table.variableCount()];
@@ -41,8 +48,9 @@ public class FillUniformTableFunction implements ITableFunction {
 		for (int i = 0; i < table.tableSize(); i++) {
 			coord = table.getMultidimensionalCoord(i);
 			coord[0] = 0;
-			if (table.getValue(i) == 0f) {
-				value = (1 - totalSum[table.getLinearCoord(coord)]) / nEmptyStates[table.getLinearCoord(coord)];
+			double left = 1 - totalSum[table.getLinearCoord(coord)];
+			if (table.getValue(i) == 0f && left > TOLERANCE) {
+				value = (float) (left / nEmptyStates[table.getLinearCoord(coord)]);
 				table.setValue(i, value);
 			}
 		}

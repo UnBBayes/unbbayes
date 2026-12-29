@@ -57,8 +57,6 @@ public final class GlobalState {
 			"unbbayes.prs.id.UtilityNode#color",
 			"unbbayes.prs.Edge#color",
 			"unbbayes.gui.GraphPane#backgroundColor",
-			"unbbayes.gui.GraphPane#filterNodeFunctionality",
-			"unbbayes.gui.GraphPane#searchPopup",
 			"unbbayes.gui.UnBBayesFrame#singleton"));
 
 	/**

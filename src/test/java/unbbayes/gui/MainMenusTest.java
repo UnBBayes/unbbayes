@@ -35,6 +35,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
 import javax.swing.MenuElement;
@@ -340,9 +341,18 @@ public class MainMenusTest {
 		}
 	}
 
-	/** Adds the shortcuts that the canvas reads by itself, in no input map: they are pressed, and must open a window. */
+	/**
+	 * Adds the shortcuts that the canvas reads by itself, in no input map: they are pressed, and must open a window, or, for the
+	 * find key of the new window, go to the filter of the list of nodes and select what is in it (#2985).
+	 */
 	private static void addKeysOf(GraphPane canvas, Set<String> keys) {
+		ModelColumns columns = canvas.getController().getScreen().getNetWindowEdition().getModelColumns();
+		JTextField filter = columns == null ? null : columns.getNodeList().getFilterField();
 		for (int key : new int[] { KeyEvent.VK_F, KeyEvent.VK_L }) {
+			if (filter != null) {
+				filter.setText("lung");
+				filter.select(0, 0);
+			}
 			Set<Window> before = new HashSet<Window>();
 			for (Window window : Window.getWindows()) {
 				if (window.isShowing()) {
@@ -364,7 +374,8 @@ public class MainMenusTest {
 						KeyEvent.CHAR_UNDEFINED));
 			}
 			close.run();
-			if (opened[0]) {
+			boolean found = key == KeyEvent.VK_F && filter != null && "lung".equals(filter.getSelectedText());
+			if (opened[0] || found) {
 				keys.add("canvas " + Shortcuts.menuKey(key));
 			}
 		}

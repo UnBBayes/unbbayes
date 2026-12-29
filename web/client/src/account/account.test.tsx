@@ -355,6 +355,17 @@ describe('the account page', () => {
     localStorage.clear();
   });
 
+  it('deletes what is kept for an account that was deleted here when the page starts (#3848)', () => {
+    const op = { clientOpId: 'a1', action: 'move_node', args: {}, baseVersion: 1 };
+    keepAs('ana', 'n1', [op]);
+    const page = keepAs('bruno', 'n1', [op]);
+    localStorage.setItem('unbbayes.deleted-account.ana', String(Date.now()));
+    const fetcher = (() => Promise.resolve(Response.json({ service: 's', actions: [] }))) as typeof fetch;
+    render(<AccountProvider messages={messagesFor('en')} fetcher={fetcher}><p>page</p></AccountProvider>);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual([`unbbayes.unsent.bruno.n1.${page}`]);
+    localStorage.clear();
+  });
+
   it('says when the session has ended elsewhere', async () => {
     const { state, fetcher } = server(BOTH, () => {
       state.account = GUEST;
@@ -392,5 +403,25 @@ describe('the account page', () => {
     expect(await screen.findByRole('heading', { name: 'Formas de entrar' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vincular GitHub' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Conta: Ana Souza' })).toBeTruthy();
+  });
+});
+
+describe('download my data (#3825)', () => {
+  it.each<[Locale, string, string]>([
+    ['en', 'Your data', 'Download my data'],
+    ['pt', 'Seus dados', 'Baixar meus dados'],
+  ])('saves the file the server makes (%s)', async (locale, heading, button) => {
+    const clicked: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.download);
+    });
+    URL.createObjectURL = vi.fn(() => 'blob:data');
+    URL.revokeObjectURL = vi.fn();
+    const { fetcher, state } = server(ANA, () => new Response('PK', { headers: { 'Content-Type': 'application/zip' } }));
+    page(fetcher, vi.fn(), locale);
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(clicked).toEqual(['unbbayes-my-data.zip']));
+    expect(state.calls).toEqual(['GET /api/account/data']);
   });
 });

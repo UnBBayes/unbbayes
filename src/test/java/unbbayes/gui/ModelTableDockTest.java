@@ -1,0 +1,612 @@
+package unbbayes.gui;
+
+import javax.swing.JComponent;
+import javax.swing.table.JTableHeader;
+import java.awt.FontMetrics;
+import java.awt.Font;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
+
+import java.awt.Component;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.io.File;
+import java.text.DecimalFormatSymbols;
+
+import javax.swing.AbstractButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+
+import unbbayes.controller.MainController;
+import unbbayes.draw.NamesPreference;
+import unbbayes.draw.UShape;
+import unbbayes.gui.table.ColumnTotals;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.TableCheck;
+import unbbayes.prs.hybridbn.ContinuousNode;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+
+/** The table under the canvas in the new window of Core 5.0 (#2987). */
+public class ModelTableDockTest {
+
+	private UnBBayesFrame frame;
+	private NetworkWindow window;
+	private String styleBefore;
+	private LookAndFeel lookBefore;
+
+	@Before
+	public void setUp() {
+		assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		styleBefore = System.getProperty(WindowStyle.PROPERTY);
+		lookBefore = UIManager.getLookAndFeel();
+	}
+
+	@After
+	public void tearDown() throws Throwable {
+		if (GraphicsEnvironment.isHeadless()) {
+			return;
+		}
+		if (styleBefore == null) {
+			System.clearProperty(WindowStyle.PROPERTY);
+		} else {
+			System.setProperty(WindowStyle.PROPERTY, styleBefore);
+		}
+		close();
+		EdtTestSupport.runOnEdt(() -> {
+			FlatLaf.setGlobalExtraDefaults(null);
+			UIManager.setLookAndFeel(lookBefore);
+		});
+	}
+
+	private void close() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			if (frame != null) {
+				frame.dispose();
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	private void open(String style, FlatLaf look, ProbabilisticNetwork network) throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, style);
+		EdtTestSupport.runOnEdt(() -> {
+			FlatLaf.setGlobalExtraDefaults(Theme.uiOverrides(look.isDark(), WindowStyle.current()));
+			UIManager.setLookAndFeel(look);
+			frame = new MainController().getScreen();
+			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			window = new NetworkWindow(network);
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+	}
+
+	private static ProbabilisticNetwork asia() throws Exception {
+		return (ProbabilisticNetwork) new NetIO().load(new File(ModelTableDockTest.class.getResource("/testCases/asia.net").toURI()));
+	}
+
+	private Node node(String name) {
+		return window.getSingleEntityNetwork().getNode(name);
+	}
+
+	private ModelTableDock dock() {
+		return window.getNetWindowEdition().getTableDock();
+	}
+
+	private void settle() throws Throwable {
+		for (int i = 0; i < 4; i++) {
+			EdtTestSupport.settle();
+		}
+	}
+
+	private void doubleClick(Node node) {
+		UShape shape = window.getGraphPane().getNodeUShape(node);
+		shape.mouseClicked(new MouseEvent(shape, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, shape.getWidth() / 2,
+				shape.getHeight() / 2, 2, false, MouseEvent.BUTTON1));
+	}
+
+	private static Component named(Component in, String name) {
+		if (name.equals(in.getName())) {
+			return in;
+		}
+		if (in instanceof java.awt.Container) {
+			for (Component child : ((java.awt.Container) in).getComponents()) {
+				Component found = named(child, name);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	private String title() {
+		return ((JLabel) named(dock().getPlace(), "modelTableTitle")).getText();
+	}
+
+	private boolean showsTable() {
+		return dock().isOpen() && SwingUtilities.isDescendingFrom(window.getTable().getTable(), dock())
+				&& window.getTable().getTable().isShowing();
+	}
+
+	@Test
+	public void theTableOpensUnderTheCanvasAndStaysForTheNextNode() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("closed until it is opened", dock().isOpen());
+			window.getGraphPane().selectNode(node("D"));
+			assertFalse("a selection doesn't open it", dock().isOpen());
+			doubleClick(node("D"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(showsTable());
+			assertEquals(node("D"), window.getTableOwner());
+			assertTrue(title(), title().contains(NamesPreference.fullNameOf(node("D")).toString()));
+			assertTrue("under the canvas",
+					SwingUtilities.convertPoint(dock().getPlace(), 0, 0, dock()).y
+							>= SwingUtilities.convertPoint(window.getJspGraph(), 0, window.getJspGraph().getHeight(), dock()).y);
+			assertTrue("at most half", dock().getPlace().getHeight() <= dock().getHeight() / 2);
+			assertTrue("no higher than two rows need", dock().getPlace().getHeight() < dock().getHeight() / 3);
+			assertFalse("the name on the canvas isn't edited",
+					UShape.STATE_WAIT_EDIT.equals(window.getGraphPane().getNodeUShape(node("D")).getState()));
+			window.getGraphPane().setShapeStateAll(UShape.STATE_NONE, null);
+			window.getGraphPane().selectNode(node("S"));
+			window.getGraphPane().showPanelOf(node("S"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("open for the next node", showsTable());
+			assertTrue(title(), title().contains(NamesPreference.fullNameOf(node("S")).toString()));
+		});
+	}
+
+	@Test
+	public void itClosesWithItsButtonWithEscAndWithItsNode() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.openTable(node("D")));
+			((AbstractButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
+			assertFalse(dock().isOpen());
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			Object esc = dock().getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+					.get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+			dock().getActionMap().get(esc).actionPerformed(null);
+			assertFalse(dock().isOpen());
+			assertTrue(window.openTable(node("D")));
+			window.clearTable(); // as after its node was deleted
+			assertFalse(dock().isOpen());
+			assertFalse("no node, no table", window.openTable(null));
+		});
+	}
+
+	@Test
+	public void openingPutsTheFocusOnTheFirstNumberAndEscGivesItBack() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			frame.toFront();
+			window.getGraphPane().selectNode(node("D"));
+			window.getGraphPane().requestFocusInWindow();
+		});
+		settle();
+		boolean[] focused = new boolean[1];
+		EdtTestSupport.runOnEdt(() -> focused[0] = window.getGraphPane().isFocusOwner());
+		assumeTrue("the window has no focus here", focused[0]);
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertTrue("the focus is in the table", table.isFocusOwner());
+			assertEquals(0, table.getSelectedRow());
+			assertEquals(1, table.getSelectedColumn());
+			pressEscape(table);
+			assertFalse(dock().isOpen());
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("back where it was", window.getGraphPane().isFocusOwner());
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().requestFocusInWindow());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			pressEscape(window.getGraphPane());
+			assertFalse(dock().isOpen());
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("Esc on the canvas keeps the focus there", window.getGraphPane().isFocusOwner()));
+	}
+
+	private static void pressEscape(Component on) {
+		on.dispatchEvent(new KeyEvent(on, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE,
+				KeyEvent.CHAR_UNDEFINED));
+	}
+
+	@Test
+	public void aTallerWindowDoesNotMakeTheTableHigher() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		int[] height = new int[1];
+		EdtTestSupport.runOnEdt(() -> height[0] = dock().getPlace().getHeight());
+		for (int change : new int[] { 150, -250, 100 }) {
+			EdtTestSupport.runOnEdt(() -> {
+				dock().setSize(dock().getWidth(), dock().getHeight() + change);
+				layOut(dock());
+				assertEquals("after " + change, height[0], dock().getPlace().getHeight());
+			});
+		}
+	}
+
+	private static void layOut(Component in) {
+		in.doLayout();
+		if (in instanceof java.awt.Container) {
+			for (Component child : ((java.awt.Container) in).getComponents()) {
+				layOut(child);
+			}
+		}
+	}
+
+	@Test
+	public void aNumberThatIsBeingTypedCountsWhenTheTableCloses() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false); // the editor is only there for a selected cell
+			assertTrue(table.editCellAt(0, 1));
+			((JTextField) table.getEditorComponent()).setText("0.25");
+			((AbstractButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
+			assertFalse(table.isEditing());
+			assertEquals(0.25f, ((ProbabilisticNode) node("D")).getProbabilityFunction().getValue(0), 1e-6f);
+		});
+	}
+
+	private PotentialTable tableOf(String name) {
+		return ((ProbabilisticNode) node(name)).getProbabilityFunction();
+	}
+
+	private JLabel problem() {
+		return (JLabel) named(dock().getPlace(), "modelTableProblem");
+	}
+
+	private AbstractButton repair() {
+		return (AbstractButton) named(dock().getPlace(), "modelTableRepair");
+	}
+
+	private ColumnTotals totals() {
+		return (ColumnTotals) named(dock().getPlace(), "modelTableTotals");
+	}
+
+	@Test
+	public void aColumnThatDoesNotAddUpIsSaidAndRepaired() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("D").setValue(0, 0.8f); // the first column is 0.9, 0.1
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(problem().isVisible());
+			assertTrue(problem().getText(), problem().getText().startsWith("! "));
+			assertTrue(problem().getText(), problem().getText().contains("0"));
+			assertTrue(repair().isVisible());
+			assertEquals("the total stands under its column", "0.9".replace('.', DecimalFormatSymbols.getInstance().getDecimalSeparator()),
+					totals().totalOf(1));
+			assertEquals("1", totals().totalOf(2));
+			repair().doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1f, tableOf("D").getValue(0) + tableOf("D").getValue(1), 1e-6f);
+			assertFalse(problem().isVisible());
+			assertFalse(repair().isVisible());
+			assertEquals("1", totals().totalOf(1));
+		});
+	}
+
+	@Test
+	public void seeBeliefsOpensTheWrongTableWithoutAsking() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("D").setValue(4, -0.5f); // the third column
+			window.getRefusedTables().setQuestion((parent, title, message, text, buttons) -> {
+				throw new AssertionError("asked: " + text);
+			});
+			window.getNetWindowEdition().getBtnCompile().doClick(0);
+		});
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(window.isCompiled());
+			assertTrue(showsTable());
+			assertEquals(node("D"), window.getTableOwner());
+			assertEquals("the wrong column is shown", 3, window.getTable().getTable().getSelectedColumn());
+			assertTrue(problem().isVisible());
+			assertFalse("a number below 0 can't be divided away", repair().isVisible());
+		});
+	}
+
+	@Test
+	public void aNumberThatIsBeingTypedStaysWithItsNode() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		float[] other = new float[1];
+		EdtTestSupport.runOnEdt(() -> {
+			other[0] = tableOf("S").getValue(0);
+			type("0.35");
+			window.getGraphPane().showPanelOf(node("S"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(node("S"), window.getTableOwner());
+			assertEquals("the next node keeps its number", other[0], tableOf("S").getValue(0), 1e-6f);
+			assertEquals(0.35f, tableOf("D").getValue(0), 1e-6f);
+		});
+	}
+
+	@Test
+	public void escTakesATypedNumberBackAndLeavesTheTableOpen() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			float before = tableOf("D").getValue(0);
+			type("0.35");
+			pressEscape(window.getTable().getTable()); // as when the cell's field doesn't have the focus
+			assertFalse(window.getTable().getTable().isEditing());
+			assertTrue(dock().isOpen());
+			assertEquals(before, tableOf("D").getValue(0), 1e-6f);
+		});
+	}
+
+	@Test
+	public void removingAStateChangesNoOtherNumberThanTheTypedOne() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().selectNode(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PotentialTable table = tableOf("D");
+			float[] before = new float[table.tableSize()];
+			for (int i = 0; i < before.length; i++) {
+				before[i] = table.getValue(i);
+			}
+			JTable shown = window.getTable().getTable();
+			shown.changeSelection(1, 3, false, false);
+			assertTrue(shown.editCellAt(1, 3));
+			((JTextField) shown.getEditorComponent()).setText("0.35");
+			window.getNetWindowEdition().getBtnRemoveState().doClick(0);
+			assertEquals(1, node("D").getStatesSize());
+			PotentialTable after = tableOf("D");
+			for (int column = 0; column < after.tableSize(); column++) {
+				assertEquals("column " + column, before[2 * column], after.getValue(column), 1e-6f);
+			}
+		});
+	}
+
+	@Test
+	public void undoWhileANumberIsTypedOnlyUndoes() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		float[] before = new float[1];
+		EdtTestSupport.runOnEdt(() -> {
+			before[0] = tableOf("D").getValue(0);
+			type("0.25");
+			window.getTable().getTable().getCellEditor().stopCellEditing();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			type("0.6");
+			window.getGraphPane().undo();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before[0], tableOf("D").getValue(0), 1e-6f);
+			assertTrue("redo is still there", window.getGraphPane().canRedo());
+			window.getGraphPane().redo();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals(0.25f, tableOf("D").getValue(0), 1e-6f));
+	}
+
+	@Test
+	public void aContinuousNodeHasItsOwnTitle() throws Throwable {
+		ProbabilisticNetwork network = asia();
+		ContinuousNode continuous = new ContinuousNode();
+		continuous.setName("W");
+		continuous.setDescription("Weight");
+		network.addNode(continuous);
+		open("new", new FlatLightLaf(), network);
+		settle();
+		for (boolean after : new boolean[] { false, true }) {
+			EdtTestSupport.runOnEdt(() -> {
+				dock().close();
+				if (after) {
+					assertTrue(window.openTable(node("D")));
+				}
+				window.getController().createTable(continuous);
+				assertTrue("opens", dock().isOpen() || window.getNetWindowEdition().openTable());
+				assertTrue(title(), title().contains(NamesPreference.fullNameOf(continuous).toString()));
+			});
+			settle();
+		}
+	}
+
+	@Test
+	public void aPagedTableOpensWithItsRowsInSight() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setGUIPotentialTableFactory(new PagedGUIPotentialTableFactoryImpl());
+			window.getController().createTable(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertTrue("rows in sight: " + table.getVisibleRect(), table.getVisibleRect().height >= table.getPreferredSize().height);
+		});
+	}
+
+	@Test
+	public void theHeadingHasTheParentsFullNames() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			Node first = (Node) tableOf("D").getVariableAt(1);
+			assertEquals(NamesPreference.fullNameOf(first),
+					window.getTable().getTable().getColumnModel().getColumn(0).getHeaderValue());
+			JTableHeader header = window.getTable().getTable().getTableHeader();
+			FontMetrics bold = header.getFontMetrics(header.getFont().deriveFont(Font.BOLD));
+			for (int i = 1; i < tableOf("D").getVariablesSize(); i++) {
+				String name = NamesPreference.fullNameOf((Node) tableOf("D").getVariableAt(i));
+				assertTrue(name + " is not cut off", window.getTable().getTable().getColumnModel().getColumn(0).getWidth()
+						> bold.stringWidth(name));
+			}
+		});
+	}
+
+	@Test
+	public void aNumberThatIsBeingTypedCountsBeforeTheRepair() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("D").setValue(4, 0.5f);
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			type("0.6");
+			repair().doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PotentialTable table = tableOf("D");
+			assertEquals("the typed number counts, and its column is scaled too", 0.6f / 0.7f, table.getValue(0), 1e-6f);
+			assertTrue(TableCheck.wrongColumnsOf(table).isEmpty());
+			assertEquals("the column was scaled", 0.625f, table.getValue(4), 1e-6f);
+			assertTrue("nothing is left being typed", !window.getTable().getTable().isEditing());
+		});
+	}
+
+	@Test
+	public void theRepairStaysInSightInANarrowWindow() throws Throwable {
+		ProbabilisticNetwork network = asia();
+		network.getNode("D").setDescription("Shortness of breath when climbing stairs, as the patient reports it at the first visit");
+		open("new", new FlatLightLaf(), network);
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(800, 700);
+			frame.validate();
+			tableOf("D").setValue(4, 0.5f);
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			for (JComponent part : new JComponent[] { problem(), repair() }) {
+				assertEquals(part.getName() + " is whole", part.getPreferredSize().width, part.getVisibleRect().width);
+				assertEquals(part.getName() + " is in sight", part.getHeight(), part.getVisibleRect().height);
+			}
+			JTable table = window.getTable().getTable();
+			Component totals = named(dock().getPlace(), "modelTableTotals");
+			assertTrue(totals.isVisible());
+			table.getParent().getParent().setVisible(false); // as under another tab
+			assertFalse(totals.isVisible());
+			table.getParent().getParent().setVisible(true);
+			assertTrue(totals.isVisible());
+		});
+	}
+
+	@Test
+	public void theNextPageHasTotalsAndFullNamesToo() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setGUIPotentialTableFactory(new PagedGUIPotentialTableFactoryImpl());
+			window.getController().createTable(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl pages
+					= (PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) window.getTable();
+			pages.setPageSize(4);
+			pages.setCurrentPageCell(4);
+		});
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertEquals(NamesPreference.fullNameOf((Node) tableOf("D").getVariableAt(1)),
+					table.getColumnModel().getColumn(0).getHeaderValue());
+			Component totals = named(dock().getPlace(), "modelTableTotals");
+			assertTrue("totals on the second page", totals.isShowing());
+			table.setValueAt("0.5", 0, 1);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("the title line follows the new page", problem().isVisible()));
+	}
+
+	/** Leaves the first number of the table being typed. */
+	private void type(String text) {
+		JTable table = window.getTable().getTable();
+		table.changeSelection(0, 1, false, false);
+		assertTrue(table.editCellAt(0, 1));
+		((JTextField) table.getEditorComponent()).setText(text);
+	}
+
+	@Test
+	public void todaysWindowKeepsItsTableAboveTheCanvas() throws Throwable {
+		open("classic", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(null, dock());
+			assertFalse(window.openTable(node("D")));
+		});
+	}
+}

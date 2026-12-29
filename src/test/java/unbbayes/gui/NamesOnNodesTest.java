@@ -222,8 +222,9 @@ public class NamesOnNodesTest {
 			window.getGraphPane().selectNode(node("E"));
 			window.getGraphPane().update();
 			namesMenu().getItem(1).doClick(0);
-			assertEquals("short names need no larger box", node("E").getWidth(), shape("E").getWidth());
-			assertEquals((int) node("E").getPosition().getX(), shape("E").getX());
+			// the box may still grow a little, for the room beside the states under the name (#4514)
+			assertTrue("short names need no larger box", shape("E").getWidth() - node("E").getWidth() <= 8);
+			assertEquals(node("E").getPosition().getX() + node("E").getWidth() / 2.0, shape("E").getBounds().getCenterX(), 1);
 			namesMenu().getItem(0).doClick(0);
 		});
 		later();

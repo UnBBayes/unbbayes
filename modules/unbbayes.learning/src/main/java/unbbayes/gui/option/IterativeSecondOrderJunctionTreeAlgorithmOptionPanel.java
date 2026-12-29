@@ -58,7 +58,6 @@ public class IterativeSecondOrderJunctionTreeAlgorithmOptionPanel extends Infere
 		super();
 		this.removeAll();
 		IterativeSecondOrderJunctionTreeAlgorithm alg = new IterativeSecondOrderJunctionTreeAlgorithm();
-		alg.setOptionPanel(this);
 		this.setInferenceAlgorithm(alg);
 		this.initComponents();
 		this.initListeners();

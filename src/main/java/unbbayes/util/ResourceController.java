@@ -41,8 +41,7 @@ public class ResourceController {
 	/** 
 	 * Call to ResourceController.newInstance().getBundle(GuiResources.class.getName())
 	 */
-	public static ResourceBundle RS_GUI = ResourceController.newInstance().getBundle(
-			GuiResources.class.getName());
+	public static ResourceBundle RS_GUI = new WindowTexts();
 	
 	private UnBBayesPluginContextHolder unbbayesPluginContextHolder = UnBBayesPluginContextHolder.newInstance();
 	
@@ -384,4 +383,31 @@ public class ResourceController {
 		this.unbbayesPluginContextHolder = unbbayesPluginContextHolder;
 	}
 	 
+
+	/** The texts of the window ({@code GuiResources}), loaded at the first use: the model loads this class, and no text of the window (#54). */
+	private static final class WindowTexts extends ResourceBundle {
+		private ResourceBundle texts;
+
+		private synchronized ResourceBundle texts() {
+			if (texts == null) {
+				texts = ResourceController.newInstance().getBundle(GuiResources.class.getName());
+			}
+			return texts;
+		}
+
+		@Override
+		protected Object handleGetObject(String key) {
+			return texts().getObject(key);
+		}
+
+		@Override
+		public Enumeration<String> getKeys() {
+			return texts().getKeys();
+		}
+
+		@Override
+		public Locale getLocale() {
+			return texts().getLocale();
+		}
+	}
 }

@@ -1,5 +1,10 @@
 package unbbayes.gui;
 
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentAdapter;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import javax.swing.Box;
 import java.awt.BorderLayout;
 import unbbayes.gui.util.Shortcuts;
 import java.awt.Cursor;
@@ -15,6 +20,7 @@ import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -53,6 +59,8 @@ public class PNCompilationPane extends JPanel {
     /** The read-only bounds display under the evidence tree (#2589). */
     private final BoundsPanel boundsPanel;
     private final JSplitPane centerPanel;
+    /** The tree, and the bounds below it. */
+    private final JPanel leftPanel;
     private final JLabel status;
     /** The line at the bottom with the window of Core 5.0, instead of {@link #status}; null in today's window. */
     private NetworkStatusLine statusLine;
@@ -67,6 +75,11 @@ public class PNCompilationPane extends JPanel {
     private final JButton log;
     private final JButton reset;
     private final JButton removeEvidence;
+    /** The cards of Core 5.0 (#2989), and the row above them; null if this window never shows them. */
+    private NetworkBeliefs beliefs;
+    private BeliefsHeader beliefsHeader;
+    /** With today's view in the window of Core 5.0; null in today's window. */
+    private ExplanationLine explanation;
     private final JButton printNet;
     private final JButton previewNet;
     private final JButton saveNetImage;
@@ -193,6 +206,10 @@ public class PNCompilationPane extends JPanel {
         reset.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
             	checkIfFilterIsOn();
+            	if (isWithCards()) {
+            		beliefs.clear();
+            		return;
+            	}
                 controller.initialize();
             }
         });
@@ -201,6 +218,10 @@ public class PNCompilationPane extends JPanel {
         removeEvidence.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
             	checkIfFilterIsOn();
+            	if (isWithCards()) {
+            		beliefs.takeBackSelected();
+            		return;
+            	}
             	controller.removeEvidence(controller.getSelectedNode());
             }
         });
@@ -218,6 +239,10 @@ public class PNCompilationPane extends JPanel {
         propagate.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent ae) {
                 	checkIfFilterIsOn();
+                	if (isWithCards()) {
+                		beliefs.getUpdates().update();
+                		return;
+                	}
                     controller.propagate();
                 }
         });
@@ -320,10 +345,10 @@ public class PNCompilationPane extends JPanel {
         //adicionar tela da _rvore(JScrollPane) na esquerda do centerPanel
         // under it, the bounds from the tables' ranges, shown only for a network saved with ranges (#2589)
         boundsPanel = new BoundsPanel(netWindow, evidenceTree);
-        JPanel left = new JPanel(new BorderLayout());
-        left.add(jspTree, BorderLayout.CENTER);
-        left.add(boundsPanel, BorderLayout.SOUTH);
-        centerPanel.setLeftComponent(left);
+        leftPanel = new JPanel(new BorderLayout());
+        leftPanel.add(jspTree, BorderLayout.CENTER);
+        leftPanel.add(boundsPanel, BorderLayout.SOUTH);
+        centerPanel.setLeftComponent(leftPanel);
 
         //setar o tamanho do divisor entre o jspGraph(vem do NetWindow) e jspTree
         centerPanel.setDividerSize(7);
@@ -339,13 +364,111 @@ public class PNCompilationPane extends JPanel {
         	bottomPanel.add(status);
         }
 
+        beliefs = NetworkBeliefs.of(netWindow, resource);
+        if (beliefs != null) {
+        	evidenceTree.addUpdateListener(beliefs::lookLater);
+        	beliefsHeader = new BeliefsHeader(this, beliefs, resource);
+        	explanation = new ExplanationLine(iconController.getInformationIcon(), resource);
+        	changeTodaysRow();
+        }
+
         //adiciona containers para o contentPane
-        this.add(topPanel, BorderLayout.NORTH);
+        if (explanation == null) {
+        	this.add(topPanel, BorderLayout.NORTH);
+        } else {
+        	JPanel north = new JPanel(new BorderLayout());
+        	north.add(topPanel, BorderLayout.NORTH);
+        	north.add(explanation, BorderLayout.SOUTH);
+        	this.add(north, BorderLayout.NORTH);
+        }
         this.add(centerPanel, BorderLayout.CENTER);
         this.add(bottomPanel, BorderLayout.SOUTH);
         setVisible(true);
     }
     
+    /** @return the cards of Core 5.0, or null if this window never shows them */
+    NetworkBeliefs getBeliefs() {
+    	return beliefs;
+    }
+
+    /**
+     * Where the window of Core 5.0 keeps today's view, its row gets <i>Model &middot; Beliefs</i> at the left, in the place
+     * of the icon for edit mode, and <i>Options&hellip;</i> at its right end, which is where the cards come back.
+     */
+    private void changeTodaysRow() {
+    	ViewSwitch views = new ViewSwitch(resource.getString("modelView"), resource.getString("viewModel"), resource.getString("viewBeliefs"));
+    	views.setNameAt(0, "todayToModel");
+    	views.setNameAt(1, "todayBeliefs");
+    	views.setSelectedIndex(1);
+    	views.addChangeListener(e -> {
+    		if (views.getSelectedIndex() == 0) {
+    			views.setSelectedIndex(1); // this row is only with the compiled network
+    			editMode.doClick(0);
+    		}
+    	});
+    	// an MSBN window hides the button for edit mode, because a section leaves with the MSBN's own: so does this choice
+    	editMode.addComponentListener(new ComponentAdapter() {
+    		@Override
+    		public void componentHidden(ComponentEvent e) {
+    			views.setVisible(false);
+    		}
+
+    		@Override
+    		public void componentShown(ComponentEvent e) {
+    			views.setVisible(true);
+    		}
+    	});
+    	jtbCompilation.remove(editMode);
+    	jtbCompilation.add(views, 0);
+    	jtbCompilation.add(Box.createHorizontalGlue());
+    	JButton button = new JButton(resource.getString("moreOptions"));
+    	button.setName("todayOptions");
+    	button.addActionListener(e -> beliefs.showOptions());
+    	jtbCompilation.add(button);
+    }
+
+    private boolean isWithCards() {
+    	return beliefs != null && beliefs.isOpen();
+    }
+
+    /** Shows the cards of Core 5.0 with their row of buttons, or today's row. For today's, {@link #showCanvas} is next. */
+    void showCards(boolean cards) {
+    	if (cards != (beliefsHeader.getParent() == topPanel)) { // a plug-in may have taken today's row away, or added one
+    		topPanel.remove(cards ? jtbCompilation : beliefsHeader);
+    		topPanel.add(cards ? beliefsHeader : jtbCompilation, 0);
+    		topPanel.revalidate();
+    		topPanel.repaint();
+    	}
+    	IInferenceAlgorithm algorithm = netWindow.getController().getInferenceAlgorithm();
+    	explanation.setVisible(!cards && NetworkBeliefs.isExplanation(algorithm));
+    	if (explanation.isVisible()) {
+    		explanation.explain(((JunctionTreeAlgorithm) algorithm).isLeastProbableExplanation());
+    	}
+    	if (statusLine != null) {
+    		statusLine.showZoomOf(cards ? beliefs.getCanvas() : netWindow.getGraphPane());
+    	}
+    	if (cards != (beliefs.getParent() == this)) { // Beliefs has its own list, in the place of the tree
+    		remove(cards ? centerPanel : beliefs);
+    		add(cards ? beliefs : centerPanel, BorderLayout.CENTER);
+    		if (cards) {
+    			beliefs.getDetails().setBelow(boundsPanel);
+    		} else {
+    			leftPanel.add(boundsPanel, BorderLayout.SOUTH);
+    		}
+    		revalidate();
+    		repaint();
+    	}
+    }
+
+    /** Puts a canvas beside the tree. The divider stays where it is. */
+    void showCanvas(JComponent canvas) {
+    	if (centerPanel.getRightComponent() != canvas) {
+    		int divider = centerPanel.getDividerLocation();
+    		centerPanel.setRightComponent(canvas);
+    		centerPanel.setDividerLocation(divider);
+    	}
+    }
+
     public void updateToPreferredSize() {
     	// Put the divider just after the width of the evidence tree
     	int width = evidenceTree.getPreferredSize().width + centerPanel.getDividerSize() + 20;
@@ -381,6 +504,13 @@ public class PNCompilationPane extends JPanel {
         	statusLine.say(status);
         }
         explainStatus(null); // what it said about the text before
+    }
+
+    /** @param text what the status line of Core 5.0 says, with a bar, until it is called with null */
+    void setStatusWait(String text) {
+        if (statusLine != null) {
+            statusLine.setWait(text);
+        }
     }
 
     /** @param explanation what the tooltip says about the status, until the next one; null for nothing */

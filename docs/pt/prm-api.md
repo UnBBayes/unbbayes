@@ -121,15 +121,15 @@ na saída de erro; elas são inofensivas.
 ```text title="Output"
 No evidence: 4 nodes
   Node                                       A       B      AB       O
-  AuxPerson_Mary_BloodType              75.00%   0.00%   0.00%  25.00%
-  Person_Augustine_BloodType            75.00%   0.00%   0.00%  25.00%
-  Person_George Washington_BloodType    60.94%   0.00%   0.00%  39.06%
-  Person_Mary_BloodType                 75.00%   0.00%   0.00%  25.00%
+  AuxPerson_Mary_BloodType              30.73%  30.73%  13.54%  25.00%
+  Person_Augustine_BloodType            30.73%  30.73%  13.54%  25.00%
+  Person_George Washington_BloodType    29.03%  29.03%  10.88%  31.06%
+  Person_Mary_BloodType                 30.73%  30.73%  13.54%  25.00%
 Given Mary's blood type is O: 4 nodes
   Node                                       A       B      AB       O
   AuxPerson_Mary_BloodType               0.00%   0.00%   0.00% 100.00%
-  Person_Augustine_BloodType            75.00%   0.00%   0.00%  25.00%
-  Person_George Washington_BloodType    37.50%   0.00%   0.00%  62.50%
+  Person_Augustine_BloodType            30.73%  30.73%  13.54%  25.00%
+  Person_George Washington_BloodType    22.13%  22.13%   0.00%  55.73%
   Person_Mary_BloodType                  0.00%   0.00%   0.00% 100.00%
 ```
 

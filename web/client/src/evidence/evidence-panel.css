@@ -42,6 +42,7 @@
 
 .evidence-files {
   display: flex;
+  flex-wrap: wrap; /* the Portuguese words don't fit beside each other (#3777) */
   gap: 6px;
   padding: 0 10px 4px;
 }
@@ -66,6 +67,11 @@
   gap: 8px;
   padding: 4px 10px;
   color: var(--ub-muted);
+}
+
+/* the check mark beside a name has the stroke of the one on the card: thinner, it almost disappears (#3034) */
+.ub-icon.finding-check {
+  stroke-width: 3.5;
 }
 
 .evidence-hint {
@@ -127,7 +133,8 @@
   font-weight: 600;
 }
 
-.evidence-node.observed > .evidence-node-name {
+.evidence-node-name > svg {
+  flex: none;
   color: var(--ub-evidence);
 }
 

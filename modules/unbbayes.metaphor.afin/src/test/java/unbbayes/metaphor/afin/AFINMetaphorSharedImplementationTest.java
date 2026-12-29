@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeModel;
 
 import org.junit.Test;
@@ -46,8 +45,7 @@ public class AFINMetaphorSharedImplementationTest {
 		node.setInformationType(informationType);
 		net.addNode(node);
 		if (inHierarchy) {
-			DefaultTreeModel model = (DefaultTreeModel) net.getHierarchicTree().getModel();
-			((DefaultMutableTreeNode) model.getRoot()).add(new DefaultMutableTreeNode(name));
+			net.getNodeHierarchy().getRoot().add(name);
 		}
 	}
 
