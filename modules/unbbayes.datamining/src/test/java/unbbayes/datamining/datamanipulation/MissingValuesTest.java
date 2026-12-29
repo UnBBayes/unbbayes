@@ -220,4 +220,24 @@ public class MissingValuesTest {
 		assertTrue(sampled.getInstance(1).isMissing(0));
 		assertTrue(sampled.getInstance(0).getValue(0) >= 1);
 	}
+
+	@Test
+	public void c45LearnsWithANumberColumnOfOnlyGaps() throws Exception {
+		String header = "@relation t\n@attribute colour {red, green}\n@attribute size real\n"
+				+ "@attribute play {yes, no}\n@data\n";
+		// no size at all, and size only on the red rows, so that a node below has none
+		String[] data = { "red,?,yes\nred,?,yes\ngreen,?,no\ngreen,?,no\nred,?,no\n",
+				"red,1,yes\nred,2,yes\ngreen,?,no\ngreen,?,no\ngreen,?,yes\nred,3,no\n" };
+		for (String rows : data) {
+			InstanceSet set = load(header + rows);
+			C45 tree = new C45();
+			tree.buildClassifier(set);
+			Instance asked = new Instance(3);
+			asked.data = new float[] { 1, Instance.MISSING_VALUE, Instance.MISSING_VALUE };
+			asked.setInstanceSet(set);
+			float[] found = tree.distributionForInstance(asked);
+			assertEquals(1.0, found[0] + found[1], 1e-5);
+			assertTrue("green is mostly no", found[1] > found[0]);
+		}
+	}
 }

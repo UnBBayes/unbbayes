@@ -515,6 +515,11 @@ public class ClassifierUtils {
 		/* Sort current attribute values */
 		Arrays.sort(distinctValues);
 		
+		if (size == 0) {
+			/* no row of this node has a value: nothing to split on (#3108) */
+			return distinctValues;
+		}
+
 		/* Build array with distinct attribute values */
 		ArrayList<Float> valuesTemp = new ArrayList<Float>();
 		valuesTemp.add(distinctValues[0]);
