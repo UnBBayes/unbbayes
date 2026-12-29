@@ -175,6 +175,8 @@ export interface ListedNetwork {
   restorableUntil?: string;
   /** True while nobody but this account, its owner, may edit it (#3888). */
   onlyOwnerEdits?: boolean;
+  /** True while this account has not closed the note that a deleted account gave it this network (#3825). */
+  given?: boolean;
 }
 
 /** The networks on the service, the most recently changed first. `more` adds to the query. */

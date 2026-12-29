@@ -48,7 +48,8 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 - **Compartilhe uma rede** (#1349) com um link para ver ou para editar, com ou sem data de fim. Quem entra em uma conta pode participar. Você vê quem são,
   muda o que cada pessoa pode fazer ou a remove. Quem só pode ver abre uma cópia própria para testar evidências.
 - **Minhas redes, Compartilhadas comigo e Galeria** (#1349) são abas da página inicial. Uma rede excluída pode ser restaurada por 7 dias.
-- **Exclua a sua conta** (#3824) você mesmo, com todas as redes dela, na [página da conta](#exclua-a-sua-conta).
+- **Exclua a sua conta** (#3824) você mesmo, na [página da conta](#exclua-a-sua-conta). Uma rede que você compartilhou pode passar para alguém que possa
+  editá-la (#3825); as outras são excluídas com a conta.
 - **Tokens de API** (#1352) deixam um script ou o cliente Python trabalhar com as suas redes, só para ler ou também para escrever:
   [passo 7 do tutorial da API REST](tutorial-web-api-rest.md#7-num-servidor-com-login-use-um-token).
 - **As suas edições sobrevivem ao fim da sessão** (#3075, #3376): ficam no navegador por 30 dias e são feitas quando você entra de novo, mas
@@ -488,8 +489,12 @@ Bom saber:
 **Excluir conta…** não pode ser desfeito. Uma janela diz antes o que vai junto com a conta, e você digita o seu nome de exibição para confirmar. Se você
 entrou há mais de 10 minutos, ela pede que você entre de novo.
 
-- **Para guardar uma rede,** [exporte-a](#copiar-colar-exportar-e-imprimir) antes. Excluir a conta exclui todas as suas redes. As pessoas com quem você as compartilhou
-  não conseguem mais abri-las, e a janela diz quais são essas redes.
+- **Para guardar uma cópia,** clique antes em **Baixar meus dados** na janela, ou [exporte uma rede](#copiar-colar-exportar-e-imprimir).
+- **Uma rede que você compartilhou** (#3825) tem uma linha na janela. Se alguém **pode editar** essa rede, você escolhe: passar a rede para essa pessoa ou
+  excluí-la para todos. Nada vem escolhido, e o botão só funciona quando todas as linhas têm uma escolha. Se ninguém pode editá-la, ela é excluída. Para
+  passá-la adiante, dê antes **Pode editar** a alguém em **Compartilhar**. A pessoa escolhida não é consultada antes.
+- **Uma rede que você passa adiante** continua como está, com as pessoas, os links de compartilhamento e o histórico. A nova dona vê uma linha que diz isso,
+  e **Passada para você** em **Minhas redes**, até fechar a linha. Quem abre a rede vê o nome da nova dona.
 - **Na hora,** são excluídos o seu nome, os IDs dos provedores com que você entra, os seus links de compartilhamento e os seus tokens de API. Você sai das redes que
   outras pessoas compartilharam com você; o que você mudou nelas continua lá.
 - **As suas redes** fecham na hora e não podem ser restauradas. O servidor as exclui de vez depois do número de dias que a janela diz, 7 na cópia pública.
@@ -535,7 +540,6 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
   editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop. Também não dá
   para remover um pai de um nó contínuo nem mudar os estados dele, nem criar ou remover um arco de um nó contínuo: o
   editor diz por quê, e nada muda. (Até a 1.2.0, a mensagem vem em inglês e **Desfazer** pode perder as alterações anteriores.)
-- **Excluir a sua conta exclui também as redes que você compartilhou.** Ainda não dá para passá-las a outra pessoa nem para baixar tudo de uma vez (#3825).
 - **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
   login, todo chamador REST é o mesmo autor anônimo, `rest`.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e

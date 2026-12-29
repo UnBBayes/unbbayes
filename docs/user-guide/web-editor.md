@@ -49,7 +49,8 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 - **Share a network** (#1349) with a link to view or to edit, with or without an end date. People who sign in can join. You see who they are, change what
   they may do, or remove them. Whoever may only view can open a copy of their own to try evidence.
 - **My networks, Shared with me and Gallery** (#1349) are tabs of the start page. A deleted network can be restored for 7 days.
-- **Delete your account** (#3824) yourself, with all its networks, on the [account page](#delete-your-account).
+- **Delete your account** (#3824) yourself, on the [account page](#delete-your-account). A network that you shared can go to somebody who can edit it (#3825);
+  the others are deleted with the account.
 - **API tokens** (#1352) let a script or the Python client work with your networks, to read or also to write:
   [step 7 of the REST tutorial](../tutorials/web-rest.md#7-on-a-server-with-sign-in-use-a-token).
 - **Your edits survive a lost sign-in** (#3075, #3376): they stay in the browser for 30 days and are made when you sign in again, but
@@ -485,8 +486,12 @@ Good to know:
 **Delete account…** can't be undone. A dialog first says what goes with the account, and you type your display name to confirm. If you signed in more than 10 minutes ago,
 it asks you to sign in again.
 
-- **To keep a network,** [export it](#copy-paste-export-and-print) first. Deleting the account deletes all your networks. The people you shared them with
-  can't open them any more, and the dialog names those networks.
+- **To keep a copy,** click **Download my data** in the dialog first, or [export a network](#copy-paste-export-and-print).
+- **A network that you shared** (#3825) has a row in the dialog. If somebody has **Can edit** there, you choose: give the network to that person, or delete
+  it for everybody. Nothing is chosen for you, and the button works once every row has a choice. If nobody can edit it, it is deleted. To give it away instead,
+  first give somebody **Can edit** under **Share**. The person you choose isn't asked first.
+- **A network that you give away** stays as it is, with its people, share links and history. Its new owner sees a line that says so, and **Given to you** in
+  **My networks**, until they close it. Those who open it see the new owner's name.
 - **At once,** your name, the IDs from your sign-in providers, your share links and your API tokens are deleted. You leave the networks that others shared with you;
   what you changed there stays.
 - **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
@@ -532,7 +537,6 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program. You also
   can't delete a parent of a continuous node or change its states, or add or delete an arc of a continuous node: the
   editor says why, and nothing changes. (Up to 1.2.0, the message is in English and **Undo** can lose the earlier changes.)
-- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)

@@ -413,6 +413,8 @@ class AccountDeletionTest {
 		HttpResponse<String> answer = deleteHandingOver(owner, kept, userOf(ben));
 		assertEquals(204, answer.statusCode(), answer.body());
 
+		// the new owner's open editor connects again, to hear that the network is theirs now
+		assertEquals(1013, socket.closed.get(20, TimeUnit.SECONDS));
 		assertEquals(userOf(ben), ownerOf(kept));
 		assertNotEquals(200, status(editor, "GET", "/api/v1/networks/" + deleted));
 		assertEquals(1, new JSONArray(editor.send("GET", "/api/v1/networks/" + kept + "/members", null).body()).length(),
@@ -483,6 +485,7 @@ class AccountDeletionTest {
 		// no body at all, as from a page before 1.4.0, and one that says nothing about it
 		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", null)));
 		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", "{\"handOver\":{}}")));
+		assertEquals(id, new JSONObject(owner.script("DELETE", "/api/account", null).body()).getString("network"));
 		assertEquals(user, ownerOf(id));
 		assertTrue(owner.account().getBoolean("signedIn"));
 

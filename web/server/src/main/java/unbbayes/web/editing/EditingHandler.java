@@ -388,7 +388,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	 */
 	private boolean hasAnotherRole(String networkId, Outbox out) {
 		Object told = out.session().getAttributes().get(GIVEN_ROLE);
-		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.given() != told).isPresent();
+		// no grant any more is another role too: the network was handed over to them, so they own it now (#3825)
+		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.given() == told).isEmpty();
 	}
 
 	/**

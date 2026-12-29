@@ -21,6 +21,17 @@ const ANA: Account = {
   providers: PROVIDERS,
 };
 const NOTHING: Deletion = { networks: 0, shared: [], deletedBefore: false };
+const BEN = { id: 'ben', name: 'Ben', providers: ['google'], joined: '2026-12-01T10:00:00Z' };
+/** Three networks: two shared, of which one has somebody who can edit it. */
+const SHARED: Deletion = {
+  networks: 3,
+  shared: ['Chest clinic', 'Fire alarm'],
+  deletedBefore: false,
+  handOver: [
+    { id: 'n1', name: 'Chest clinic', editors: [BEN] },
+    { id: 'n2', name: 'Fire alarm', editors: [] },
+  ],
+};
 const NOTE = 'unbbayes.deleted-account.ana';
 const OP = { clientOpId: 'a1', action: 'move_node', args: {}, baseVersion: 1 };
 
@@ -29,6 +40,7 @@ const refusal = (status: number, code: string) => () => Response.json({ code, me
 /** The account page of Ana, with what deleting her account would delete, and the server's answer to doing it. */
 function page(what: Deletion | (() => Response), answer: () => Response = () => new Response(null, { status: 204 }), { locale = 'en' as Locale, days = 7 as number | undefined } = {}) {
   const deletes: string[] = [];
+  const sent: unknown[] = [];
   const fetcher = (async (path: string, init?: RequestInit) => {
     if (path === '/api/info') {
       return Response.json({ service: 's', actions: [], staticBuffersOff: true, signIn: true, deleteRetentionDays: days });
@@ -38,6 +50,7 @@ function page(what: Deletion | (() => Response), answer: () => Response = () => 
     }
     if (path === '/api/account' && init?.method === 'DELETE') {
       deletes.push(path);
+      sent.push(JSON.parse(String(init.body)));
       return answer();
     }
     return Response.json(path === '/api/account' ? ANA : { guest: [], owned: [] });
@@ -49,7 +62,7 @@ function page(what: Deletion | (() => Response), answer: () => Response = () => 
       <AccountPage messages={messages} fetcher={fetcher} leave={leave} />
     </AccountProvider>,
   );
-  return { deletes, leave };
+  return { deletes, sent, leave };
 }
 
 async function open(name = 'Delete account') {
@@ -57,6 +70,8 @@ async function open(name = 'Delete account') {
   return screen.findByRole('dialog', { name });
 }
 
+/** What the dialog says will happen. */
+const outcome = (dialog: HTMLElement) => dialog.querySelector('[id$="-lead"] [role="status"]')!.textContent;
 const field = (dialog: HTMLElement) => within(dialog).getByRole('textbox') as HTMLInputElement;
 const danger = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Delete account' });
 
@@ -78,25 +93,80 @@ describe('the dialog that deletes the account', () => {
     expect(document.activeElement).toBe(field(dialog));
   });
 
-  it('names the first five shared networks and counts the rest', async () => {
-    page({ networks: 8, shared: ['Chest clinic', 'Fire alarm', null, 'C', 'D', 'E', 'F'], deletedBefore: true });
+  it('gives every shared network a row, and waits until each one with an editor has a choice (#3825)', async () => {
+    const { sent, leave } = page(SHARED);
     const dialog = await open();
-    expect([...dialog.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
-      "This deletes your account and 8 networks. Share links and API tokens stop working now. This can't be undone.",
-      "Networks you deleted before can't be restored any more.",
-      `The people you shared these with can't open them any more: "Chest clinic", "Fire alarm", "Untitled", "C", "D" and 2 more. If someone still needs one, ask them to export it first.`,
-      'To keep a network, export it first. Go to My networks',
-      'Your name and the IDs from your sign-in providers are deleted now, and your networks after 7 days.',
-    ]);
-    expect(within(dialog).getByRole('link', { name: 'Go to My networks' }).getAttribute('href')).toBe('/#home-networks');
+    const list = within(dialog).getByRole('combobox', { name: 'Chest clinic' }) as HTMLSelectElement;
+    expect(document.activeElement).toBe(list);
+    expect([...list.options].map((o) => o.textContent)).toEqual(['Choose…', 'Give to Ben (Google)', 'Delete for everybody']);
+    expect(dialog.textContent).toContain('Fire alarm Will be deleted for everybody');
+    expect(dialog.textContent).toContain("Nobody who joined Fire alarm can edit it, so you can't give it to anybody.");
+    expect(outcome(dialog)).toContain('1 network still needs a choice.This deletes your account and 2 networks.');
+    fireEvent.change(field(dialog), { target: { value: 'Ana Souza' } });
+    expect(danger(dialog).getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.change(list, { target: { value: 'ben' } });
+    expect(outcome(dialog)).toBe(
+      "This deletes your account and 2 networks. 1 network goes to the person you chose. Your API tokens and the share links of the deleted networks stop working now. This can't be undone.",
+    );
+    expect(dialog.textContent).toContain('and the deleted networks after 7 days.');
+    fireEvent.click(danger(dialog));
+    await waitFor(() => expect(leave).toHaveBeenCalled());
+    // a network nobody can edit is not a choice and stays out
+    expect(sent).toEqual([{ handOver: { n1: 'ben' }, delete: [] }]);
+    expect(JSON.parse(sessionStorage.getItem('unbbayes.notice')!).gave).toBe(1);
+    expect(sessionStorage.getItem('unbbayes.deletion-choices.ana')).toBeNull();
+  });
+
+  it('keeps the choices over a new sign-in and forgets them when the dialog is closed', async () => {
+    page(SHARED, refusal(403, 'recent_sign_in_required'));
+    let dialog = await open();
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'delete' } });
+    fireEvent.change(field(dialog), { target: { value: 'Ana Souza' } });
+    fireEvent.click(danger(dialog));
+    await screen.findByText(/first sign in again/);
+    cleanup();
+
+    page(SHARED);
+    dialog = await open();
+    expect((within(dialog).getByRole('combobox') as HTMLSelectElement).value).toBe('delete');
+    expect(field(dialog).value).toBe('');
+    fireEvent.keyDown(field(dialog), { key: 'Escape' });
+    expect(sessionStorage.getItem('unbbayes.deletion-choices.ana')).toBeNull();
+  });
+
+  it.each([
+    ['recipient_full', 'Ben has no room for another network. Choose somebody else, or delete it.', 'ben'],
+    ['not_an_editor', "The person you chose can't edit this network any more. Choose again.", ''],
+  ])('says beside the network why nothing happened (%s)', async (code, words, left) => {
+    page(SHARED, () => Response.json({ code, message: 'no', network: 'n1' }, { status: 409 }));
+    const dialog = await open();
+    const list = () => within(dialog).getByRole('combobox') as HTMLSelectElement;
+    fireEvent.change(list(), { target: { value: 'ben' } });
+    fireEvent.change(field(dialog), { target: { value: 'Ana Souza' } });
+    fireEvent.click(danger(dialog));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(words);
+    expect(list().value).toBe(left);
+    expect(document.activeElement).toBe(list());
+    expect(field(dialog).value).toBe('Ana Souza');
+  });
+
+  it('offers to delete the others at once while more than five have no choice', async () => {
+    const handOver = Array.from({ length: 6 }, (_, i) => ({ id: `n${i}`, name: `N${i}`, editors: [BEN] }));
+    page({ networks: 6, shared: handOver.map((n) => n.name), deletedBefore: false, handOver });
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete the other 6 for everybody' }));
+    expect(within(dialog).getAllByRole('combobox').map((l) => (l as HTMLSelectElement).value)).toEqual(Array(6).fill('delete'));
   });
 
   it('speaks Portuguese, of one network', async () => {
-    page({ networks: 1, shared: ['Alarme'], deletedBefore: false }, undefined, { locale: 'pt', days: 1 });
-    const text = (await open('Excluir conta')).textContent;
-    expect(text).toContain('Isto exclui sua conta e 1 rede.');
-    expect(text).toContain('As pessoas com quem você compartilhou esta rede não conseguem mais abri-la: "Alarme".');
-    expect(text).toContain('e suas redes, depois de 1 dia.');
+    page({ ...SHARED, networks: 1, handOver: [SHARED.handOver![0]!] }, undefined, { locale: 'pt', days: 1 });
+    const dialog = await open('Excluir conta');
+    expect(dialog.textContent).toContain('Falta escolher o que fazer com 1 rede.');
+    expect(dialog.textContent).toContain('e as redes excluídas, depois de 1 dia.');
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'ben' } });
+    expect(dialog.textContent).toContain('Isto exclui sua conta. 1 rede passa para a pessoa que você escolheu. Seus tokens de API deixam de funcionar agora.');
+    expect(dialog.textContent).toContain('excluídos agora.Cancelar');
   });
 
   it.each([

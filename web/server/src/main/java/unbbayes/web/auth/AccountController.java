@@ -226,6 +226,13 @@ class AccountController {
 	}
 
 	/**
+	 * Why {@code DELETE /api/account} changed nothing: {@link ApiError}'s fields and the network concerned, so that the page
+	 * can say it beside that one.
+	 */
+	record NetworkRefusal(String code, String message, String hint, String network) {
+	}
+
+	/**
 	 * Deletes the account. It does not ask whether this server lets networks be deleted ({@code unbbayes.web.allow-delete}):
 	 * that protects networks from people they don't belong to, and this account is the caller's own. If a network can't be
 	 * handed over as asked, or one that somebody can edit has no choice, the answer is 409 and nothing is deleted.
@@ -247,9 +254,9 @@ class AccountController {
 				return signedOut(); // another tab was faster
 			}
 		} catch (AccountDeletion.Refused refused) {
-			return answer(HttpStatus.CONFLICT, new ApiError(refused.code(),
+			return answer(HttpStatus.CONFLICT, new NetworkRefusal(refused.code(),
 					"network " + refused.network() + " can't be handed over or deleted as asked",
-					"Load the page again and choose again."));
+					"Load the page again and choose again.", refused.network()));
 		}
 		sessions.accountDeleted(request, user);
 		deletion.handedOver(handOver.keySet());

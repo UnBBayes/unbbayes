@@ -16,6 +16,7 @@ The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core rep
 | Issue | Summary |
 |---|---|
 | 3825 | *Download my data* on the account page saves a ZIP file with what the account holds and each of its networks as a `.net` file. |
+| 3825 | Deleting your account: a network that you shared can go to somebody who can edit it, who is then its owner; you choose for each one, or delete it for everybody. |
 | 3892 | On web.unbbayes.org you must be at least 17 to make an account; it was 16. The sign-in dialog, the terms of use and the privacy notice say so. Accounts that exist already stay. |
 
 ### Bugs
