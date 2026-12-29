@@ -223,6 +223,81 @@ public class PutAsideTest {
 		assertTrue(damaged + " and " + stopped, damaged > 10 && stopped > damaged / 2);
 	}
 
+	/**
+	 * Only the list of what waits is damaged, and an update got stuck at each of its moves. Putting it aside is stopped before each step, and
+	 * done again: the journal was used at the first try, so it must not be used once more (review of #4452).
+	 */
+	@Test
+	public void itCanBeDoneAgainIfTheJournalCouldBeRead() throws Exception {
+		int cases = 0;
+		for (int stuck = 2; stuck <= 6; stuck++) {
+			boolean more = true;
+			for (int step = 1; more; step++) {
+				String where = "stuck at move " + stuck + ", stopped before step " + step;
+				Folder one = new Folder(new File(root.getRoot(), stuck + "-" + step));
+				File kept = new File(root.getRoot(), "kept-" + stuck + "-" + step);
+				one.install(list(), "base 1.0.0");
+				Map<String, String> before = one.files();
+				one.add(list(), "base 2.0.0");
+				one.restart(inUse(stuck));
+				assertTrue(where, Files.exists(arriving(one, "exchange.json")));
+				Files.write(arriving(one, "changes.json"), "{".getBytes(StandardCharsets.UTF_8));
+				more = stop(step, one, kept, null);
+				if (more && PluginExchange.getTrouble(one.plugins) != null) {
+					assertFalse(where + ": it can be done again", PluginExchange.getTrouble(one.plugins).isReadable());
+					assertFalse(where, stop(0, one, kept, null));
+				}
+				assertNull(where, PluginExchange.getTrouble(one.plugins));
+				assertNull(where, one.restart().getTrouble());
+				assertNull(where, one.restart().getTrouble());
+				assertEquals(where, before, one.files());
+				assertEquals(where, "base 1.0.0", one.installed());
+				cases++;
+			}
+		}
+		assertTrue(String.valueOf(cases), cases > 40);
+	}
+
+	/** The same without a crash: <code>kept</code> can't be made at the first try. */
+	@Test
+	public void itCanBeDoneAgainAfterAnError() throws Exception {
+		folder.install(list(), "base 1.0.0");
+		Map<String, String> before = folder.files();
+		folder.add(list(), "base 2.0.0");
+		folder.restart(inUse(4));
+		Files.write(arriving(folder, "changes.json"), "{".getBytes(StandardCharsets.UTF_8));
+		Path kept = root.getRoot().toPath().resolve("kept");
+		Files.write(kept, new byte[0]); // a file where a folder should be
+		try {
+			PutAside.run(folder.plugins, folder.others(), kept.toFile());
+			org.junit.Assert.fail("it can't be kept");
+		} catch (IOException expected) {
+			Files.delete(kept);
+		}
+		File to = PutAside.run(folder.plugins, folder.others(), kept.toFile());
+		assertTrue("the journal is kept too", new File(to, "exchange.json").exists());
+		assertNull(PluginExchange.getTrouble(folder.plugins));
+		assertEquals(before, folder.files());
+	}
+
+	/** An old copy of one that was removed long ago is still in <code>.replaced</code>. It only comes back if nobody can tell what had begun. */
+	@Test
+	public void aRemovedOneStaysAwayIfTheJournalTellsEnough() throws Exception {
+		for (boolean hasBegun : new boolean[] { false, true }) {
+			Folder one = new Folder(new File(root.getRoot(), "begun-" + hasBegun));
+			one.install(list(), "base 1.0.0");
+			Folder.unzip(new File(one.plugins, ".replaced/gone-1.0.0/files"), "gone", Folder.manifest("gone", "1.0.0", "5.0.0"));
+			one.add(list(), "base 2.0.0");
+			if (hasBegun) {
+				one.restart(inUse(4));
+			}
+			assertEquals(hasBegun, Files.exists(arriving(one, "exchange.json")));
+			Files.write(arriving(one, "changes.json"), "{".getBytes(StandardCharsets.UTF_8));
+			PutAside.run(one.plugins, one.others(), new File(root.getRoot(), "kept"));
+			assertEquals("base 1.0.0", one.installed());
+		}
+	}
+
 	/** Only the list of what waits is damaged. Nothing had begun, so nothing comes back. */
 	@Test
 	public void onlyWhatWaitsCannotBeRead() throws Exception {
