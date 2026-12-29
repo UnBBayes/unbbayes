@@ -68,6 +68,7 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ScriptException;
+import unbbayes.prs.mebn.ssbn.Combinations;
 import unbbayes.prs.mebn.ssbn.LinkCase;
 import unbbayes.prs.mebn.ssbn.NumberNetwork;
 import unbbayes.prs.mebn.entity.NumberEntity;
@@ -291,6 +292,7 @@ public final class Lpd2Compiler {
 				spellings.putIfAbsent(entity, entity);
 			}
 		}
+		this.combinations = node.getCombinations();
 		this.states = names(node.getActualValues());
 		this.numeric = node.getResident().getNumber() != null;
 		for (SSBNNode parent : node.getParents()) {
@@ -350,6 +352,8 @@ public final class Lpd2Compiler {
 	private final List<Map<Integer, Integer>> links = new ArrayList<Map<Integer, Integer>>();
 	/** whether the script is read for a combination that doesn't fit the conditions of the MFrag */
 	private boolean defaultDistribution;
+	/** which entities belong together in the sets now (#4192); null if all do */
+	private Combinations combinations;
 	/** what the node's distribution is for each combination */
 	private final List<Written> forLinks = new ArrayList<Written>();
 
@@ -383,6 +387,7 @@ public final class Lpd2Compiler {
 					}
 					links.add(states);
 					defaultDistribution = each.isUsingDefaultDistribution();
+					combinations = each.getCombinations();
 					forLinks.add(distribution());
 				} catch (Stop e) {
 					throw new Stop(NumberNetwork.text("InLinkCase", each, e.getMessage()), e.calculated);
@@ -2111,6 +2116,9 @@ public final class Lpd2Compiler {
 		members = withEntitiesOf(withoutParent, variables, members);
 		members.removeIf(member -> !isInTypes(member, variables));
 		leftOut(at, named, outer, variables, members);
+		if (combinations != null) {
+			members.removeIf(member -> !belongTogether(member, outer)); // no warning: the model's conditions exclude them
+		}
 
 		List<Scope> out = new ArrayList<Scope>();
 		for (Map<String, String> member : members) {
@@ -2119,6 +2127,24 @@ public final class Lpd2Compiler {
 			out.add(scope);
 		}
 		return out;
+	}
+
+	/**
+	 * Whether the entities of a set, and of the sets around it, meet the conditions of the MFrag together (#4192): a flight only counts with its own crew.
+	 * A single variable has nothing to belong to.
+	 */
+	private boolean belongTogether(Map<String, String> member, Scope outer) {
+		Map<String, String> entities = new HashMap<String, String>();
+		for (Scope scope = outer; scope.outer != null; scope = scope.outer) { // the outermost one has the node's own arguments
+			for (Map.Entry<String, Object> each : scope.items.entrySet()) {
+				if (each.getValue() instanceof String) {
+					entities.putIfAbsent(each.getKey(), (String) each.getValue());
+				}
+			}
+		}
+		entities.putAll(member);
+		entities.keySet().removeIf(name -> !combinations.has(name));
+		return entities.size() < 2 || combinations.fit(entities);
 	}
 
 	/**

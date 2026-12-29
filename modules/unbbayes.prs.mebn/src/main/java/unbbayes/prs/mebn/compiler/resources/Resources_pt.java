@@ -82,6 +82,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"VariableOutsideFor","Linha {0}, coluna {1}: ''{2}'' pode representar várias entidades aqui. Declare-a no começo desta causa: for {2} : …"},
 		{"LetAsArgument","Linha {0}, coluna {1}: ''{2}'' é o valor que um \"let\" define, e os argumentos de um pai são variáveis. Dê outro nome ao \"let\"."},
 		{"UnknownSetVariable","Linha {0}, coluna {1}: ''{2}'' não é uma variável do MFrag. Uma variável nova precisa do seu tipo: {2} in Tipo.{4}"},
+		{"NoParentHasVariable","Linha {0}, coluna {1}: nenhum pai tem ''{2}'', então este conjunto está sempre vazio. Tire ''{2}'', ou acrescente um pai que o tenha."},
 		{"UnknownType","Linha {0}, coluna {1}: o modelo não tem o tipo ''{2}''.{3}"},
 		{"AggregateNeedsValue","Linha {0}, coluna {1}: ''{2}'' precisa de um valor depois de \":\"."},
 		{"ANumberIsNeeded","Linha {0}, coluna {1}: um número é necessário aqui, mas ''{2}'' é {3}."},
