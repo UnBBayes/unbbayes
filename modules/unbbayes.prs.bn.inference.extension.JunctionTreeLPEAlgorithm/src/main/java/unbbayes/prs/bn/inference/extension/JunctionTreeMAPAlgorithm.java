@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.Map.Entry;
@@ -491,6 +492,8 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 							.getString("statusEvidenceProbabilistic")
 							+ (totalEstimateProb * 100.0) + "%");
 				}
+			} catch (CancellationException e) {
+				throw e; // the caller puts the probabilities back
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}
