@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.TreeSet;
 
 import org.junit.After;
+import unbbayes.prs.mebn.exception.ReservedWordException;
+import static org.junit.Assert.fail;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -160,7 +162,13 @@ public class FindingsNamesTest {
 			ModelController controller = control(empty);
 			FindingsLoad load = controller.readFindings(file);
 			controller.loadFindings(load, null);
-			assertEquals(Arrays.toString(names), Collections.emptyList(), load.getProblems());
+			List<String> cut = new ArrayList<String>(); // a question can't reach them, and the load says so
+			for (String name : names) {
+				if (name.contains("#")) {
+					cut.add(name + ": loaded, but a question that reaches it fails; give it another name");
+				}
+			}
+			assertEquals(Arrays.toString(names), cut.toString(), load.getProblems().toString());
 			assertEquals(places(mebn), places(empty));
 			assertEquals(observations(mebn), observations(empty));
 
@@ -249,5 +257,54 @@ public class FindingsNamesTest {
 		Answer answer = HeadlessMebn.query(HeadlessMebn.load(MODEL, situation), Collections.<Finding>emptyList(),
 				Arrays.asList(new Question("HarmPotential", starship, "T0"))).getAnswers().get(0);
 		return answer.getMarginals();
+	}
+
+	/** PowerLoom takes true and false for its own, and the generator cuts a name at #: they load, and were quiet until a question failed (#4424). */
+	@Test
+	public void namesThatAQuestionCantReachAreNamedAsTheyLoad() throws Exception {
+		File file = file("(ASSERT (PLACE_LABEL TRUE))", "(ASSERT (PLACE_LABEL |a#7|))", "(ASSERT (PLACE_LABEL P1))", "(ASSERT (PLACE_LABEL type))",
+				"(ASSERT (= (SIZE |a#7|) BIG))", "(ASSERT (= (SIZE TRUE) BIG))");
+		List<Problem> problems = control(model()).readFindings(file).getProblems();
+		List<String> unaskable = new ArrayList<String>();
+		for (Problem problem : problems) {
+			if (problem.getReason() == Reason.CANT_BE_ASKED) {
+				assertFalse(problem.isLeftOut());
+				unaskable.add(problem.getDetails().get(0));
+			}
+		}
+		assertEquals(Arrays.asList("TRUE", "a#7"), unaskable);
+
+		// the classic window loads in one step, which said nothing about any name
+		ModelController classic = control(model());
+		assertTrue(classic.loadFindings(file));
+		String said = classic.describeUnusableNames();
+		assertTrue(said, said.contains("TRUE: loaded, but a question that reaches it fails"));
+		assertTrue(said, said.contains("a#7: loaded, but a question that reaches it fails"));
+		assertTrue(said, said.contains("type: the knowledge base can't store this name"));
+		assertFalse(said, said.contains("P1"));
+		assertEquals(3, said.split("\n").length);
+	}
+
+	@Test
+	public void aNameThatCantBeUsedIsRefusedAsItIsTyped() throws Exception {
+		MultiEntityBayesianNetwork mebn = model("P1");
+		ModelController controller = control(mebn);
+		ObjectEntity place = mebn.getObjectEntityContainer().getListEntity().get(0);
+		for (String name : new String[] {"true", "False", "#7", "type", "UNKNOWN"}) {
+			try {
+				controller.createEntityInstance(place, name);
+				fail("added " + name);
+			} catch (ReservedWordException expected) {
+				// refused
+			}
+			try {
+				controller.renameEntityInstance(mebn.getObjectEntityContainer().getEntityInstanceByName("P1"), name);
+				fail("renamed to " + name);
+			} catch (ReservedWordException expected) {
+				// refused
+			}
+		}
+		controller.createEntityInstance(place, "St 5");
+		assertEquals(new TreeSet<String>(Arrays.asList("P1", "St 5")), places(mebn));
 	}
 }

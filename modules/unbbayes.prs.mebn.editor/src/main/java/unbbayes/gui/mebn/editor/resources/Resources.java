@@ -201,6 +201,7 @@ public class Resources extends ListResourceBundle {
 			{"valueRefused", "{0}: the knowledge base can't store the value {1}"},
 			{"notDeclared", "{0} was added: no line declares it"},
 			{"nameRefused", "{0}: the knowledge base can't store an entity called {1}"},
+			{"cantBeAsked", "{1}: loaded, but a question that reaches it fails; give it another name"},
 			{"notRead", "{0}: the knowledge base couldn't read this"},
 			{"sameName", "{1} and {2} are one entity here: their names differ only in capitals"},
 			{"addRefused", "The knowledge base can't store the value {0}, so nothing was added."},

@@ -87,7 +87,9 @@ public final class FindingsLoad {
 		 * Not left out: the file has two entities whose names differ only in capitals, and the model takes them for one. Details: the
 		 * two names.
 		 */
-		SAME_NAME
+		SAME_NAME,
+		/** Not left out: the entity is loaded, but a question that reaches it fails (#4424). Details: the name. */
+		CANT_BE_ASKED
 	}
 
 	/** Something in the file that isn't in the model as it stands there. */
@@ -126,7 +128,7 @@ public final class FindingsLoad {
 
 		/** @return whether the line was left out; false for an entity that was added */
 		public boolean isLeftOut() {
-			return reason != Reason.NOT_DECLARED && reason != Reason.SAME_NAME;
+			return reason != Reason.NOT_DECLARED && reason != Reason.SAME_NAME && reason != Reason.CANT_BE_ASKED;
 		}
 
 		/** @return the problem in English, for a program without a window */
@@ -156,6 +158,8 @@ public final class FindingsLoad {
 				return observation + ": the knowledge base couldn't read this";
 			case SAME_NAME:
 				return details.get(0) + " and " + details.get(1) + " are one entity here: their names differ only in capitals";
+			case CANT_BE_ASKED:
+				return details.get(0) + ": loaded, but a question that reaches it fails; give it another name";
 			default:
 				return details.get(0) + " was added: no line declares it";
 			}
@@ -261,6 +265,49 @@ public final class FindingsLoad {
 
 	private FindingsLoad(MultiEntityBayesianNetwork model) {
 		this.model = model;
+	}
+
+	/**
+	 * A question can't reach an entity called true or false, which PowerLoom takes for its own, or one with # in its name, where the generator of the
+	 * network cuts the name (#4424).
+	 *
+	 * @param entity the name of an entity
+	 * @return whether questions work with it
+	 */
+	public static boolean canBeAsked(String entity) {
+		return entity.indexOf('#') < 0 && !"true".equalsIgnoreCase(entity) && !"false".equalsIgnoreCase(entity);
+	}
+
+	/**
+	 * For a load in one step, which doesn't compare: the entities that the file declares and that the model can't use.
+	 *
+	 * @param model  the model after the load
+	 * @param base   the knowledge base that loaded the file
+	 * @param source the lines of the file, as {@link KnowledgeBase#readFindings(File)} gave them
+	 * @return a problem for each entity that wasn't loaded, or that {@link #canBeAsked(String)} refuses; by line
+	 */
+	public static List<Problem> unusableNames(MultiEntityBayesianNetwork model, KnowledgeBase base, FindingsFile source) {
+		Set<String> types = new HashSet<String>();
+		for (ObjectEntity type : model.getObjectEntityContainer().getListEntity()) {
+			types.add(key(type.getType().getName()));
+		}
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			types.remove(key(node.getName()));
+		}
+		Map<String, Problem> unusable = new LinkedHashMap<String, Problem>();
+		for (Statement statement : source.getStatements()) {
+			if (statement.getName() == null || !types.contains(key(statement.getName())) || statement.getArguments().size() != 1
+					|| !"true".equals(statement.getValue())) {
+				continue;
+			}
+			String entity = statement.getArguments().get(0);
+			if (model.getObjectEntityContainer().getEntityInstanceByName(entity) == null) {
+				unusable.putIfAbsent(key(entity), problem(base.refuses(entity) ? Reason.REFUSED_NAME : Reason.NOT_READ, statement, entity));
+			} else if (!canBeAsked(entity)) {
+				unusable.putIfAbsent(key(entity), problem(Reason.CANT_BE_ASKED, statement, entity));
+			}
+		}
+		return new ArrayList<Problem>(unusable.values());
 	}
 
 	/**
@@ -572,6 +619,9 @@ public final class FindingsLoad {
 	/** Says so if the file has two entities that are one in the model, which doesn't tell capitals apart (#3498). */
 	private void checkCapitals(Statement statement, String entity) {
 		String first = namesInFile.putIfAbsent(key(entity), entity);
+		if (first == null && !canBeAsked(entity)) {
+			problems.add(new Problem(Reason.CANT_BE_ASKED, Collections.singletonList(statement.getLine()), entity, entity));
+		}
 		if (first != null && !source.isSameEntity(first, entity) && saidSameName.add(key(entity))) {
 			problems.add(new Problem(Reason.SAME_NAME, Collections.singletonList(statement.getLine()), entity, first, entity));
 		}

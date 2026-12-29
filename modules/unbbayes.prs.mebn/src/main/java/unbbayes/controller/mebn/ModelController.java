@@ -95,6 +95,7 @@ public class ModelController {
 	/** how many of the findings that were left out a message names; more would make it taller than the screen */
 	private static final int MOST_LINES = 10;
 	private final Set<String> leftOut = new LinkedHashSet<String>();
+	private final List<String> unusableNames = new ArrayList<String>();
 	/** Words the file format or the knowledge base keeps for itself. */
 	private final List<String> reservedWords = new MEBNFactoryImpl().getReservedWords();
 	private KnowledgeBase knowledgeBase;
@@ -224,7 +225,15 @@ public class ModelController {
 					allRead = false;
 				}
 			}
-			keepFirstFindings(linesOf(file));
+			FindingsFile lines = linesOf(file);
+			keepFirstFindings(lines);
+			unusableNames.clear();
+			if (lines != null) {
+				for (FindingsLoad.Problem problem : FindingsLoad.unusableNames(model, getKnowledgeBase(), lines)) {
+					String name = problem.getDetails().isEmpty() ? problem.getObservation() : problem.getDetails().get(0);
+					unusableNames.add(say(problem.getReason() == FindingsLoad.Reason.CANT_BE_ASKED ? "nameCantBeAsked" : "nameNotLoaded", name));
+				}
+			}
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
 			return allRead;
@@ -1003,7 +1012,7 @@ public class ModelController {
 		if (entity.isOrdereable()) {
 			throw new InvalidOperationException();
 		}
-		checkReservedWord(name);
+		checkEntityName(name);
 		ObjectEntityInstance existing = model.getObjectEntityContainer().getEntityInstanceByName(name);
 		if (existing != null) {
 			Debug.println(getClass(), existing + " is already present. Just adding it to " + entity);
@@ -1032,7 +1041,7 @@ public class ModelController {
 		if (!entity.isOrdereable()) {
 			throw new InvalidOperationException();
 		}
-		checkReservedWord(name);
+		checkEntityName(name);
 		if (model.getObjectEntityContainer().getEntityInstanceByName(name) != null) {
 			throw new EntityInstanceAlreadyExistsException();
 		}
@@ -1065,7 +1074,7 @@ public class ModelController {
 	 */
 	public void renameEntityInstance(ObjectEntityInstance instance, String name)
 			throws EntityInstanceAlreadyExistsException, ReservedWordException {
-		checkReservedWord(name);
+		checkEntityName(name);
 		ObjectEntityInstance known = model.getObjectEntityContainer().getEntityInstanceByName(name);
 		if (known != null && known != instance) { // its own name in small or capital letters is found too
 			throw new EntityInstanceAlreadyExistsException();
@@ -1185,6 +1194,18 @@ public class ModelController {
 		return Collections.unmodifiableList(new ArrayList<String>(leftOut));
 	}
 
+	/**
+	 * @return sentences for the user about the entities of the last {@link #loadFindings(File)} whose names can't be used (#4424): at most ten, and
+	 *         how many more there are; empty if all can
+	 */
+	public String describeUnusableNames() {
+		List<String> lines = new ArrayList<String>(unusableNames.subList(0, Math.min(MOST_LINES, unusableNames.size())));
+		if (unusableNames.size() > MOST_LINES) {
+			lines.add(say("findingsLeftOutMore", unusableNames.size() - MOST_LINES));
+		}
+		return String.join("\n", lines);
+	}
+
 	/** @return what {@link #getLeftOut()} says, for a message: at most ten lines, and how many more there are; empty if nothing was left out */
 	public String describeLeftOut() {
 		List<String> all = getLeftOut();
@@ -1246,6 +1267,19 @@ public class ModelController {
 			throw new DuplicatedNameException(name);
 		}
 		checkReservedWord(name);
+	}
+
+	/** A name for an entity: reserved words, and names that the knowledge base or a question can't use (#4424). */
+	private void checkEntityName(String name) throws ReservedWordException {
+		checkReservedWord(name);
+		if (!FindingsLoad.canBeAsked(name)) {
+			throw new ReservedWordException(name);
+		}
+		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			if (getKnowledgeBase().refuses(name)) {
+				throw new ReservedWordException(name);
+			}
+		}
 	}
 
 	private void checkReservedWord(String name) throws ReservedWordException {

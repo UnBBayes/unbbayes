@@ -201,6 +201,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"valueRefused", "{0}: a base de conhecimento n\u00e3o aceita o valor {1}"},
 			{"notDeclared", "{0} foi adicionada: nenhuma linha a declara"},
 			{"nameRefused", "{0}: a base de conhecimento n\u00e3o aceita uma entidade chamada {1}"},
+			{"cantBeAsked", "{1}: carregado, mas uma consulta que chega a ele falha; d\u00ea outro nome a ele"},
 			{"notRead", "{0}: a base de conhecimento n\u00e3o conseguiu ler isto"},
 			{"sameName", "{1} e {2} s\u00e3o uma s\u00f3 entidade aqui: os nomes s\u00f3 diferem em mai\u00fasculas e min\u00fasculas"},
 			{"addRefused", "A base de conhecimento n\u00e3o aceita o valor {0}, por isso nada foi adicionado."},
