@@ -3,8 +3,6 @@
 You show a network on your screen, and every student follows it on theirs: first only watching, later working in
 it with you. This tutorial takes about ten minutes. Since 1.3.0, one switch lets the class only watch.
 
-**Coming in Web 1.3.0, which isn't published yet.** Until then, the switch of section 4 isn't there.
-
 *Em português: [Mostre uma rede à sua turma](../pt/tutorial-web-turma.md).*
 
 You need a web editor with sign-in: its top bar has a **Sign in** button, as at <https://web.unbbayes.org>. Only an

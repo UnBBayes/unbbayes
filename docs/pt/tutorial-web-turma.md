@@ -3,8 +3,6 @@
 Você mostra uma rede na sua tela, e cada aluno acompanha na dele: primeiro só assistindo, depois trabalhando nela
 com você. Este tutorial leva uns dez minutos. Desde a 1.3.0, uma única chave deixa a turma só assistindo.
 
-**Chega na Web 1.3.0, que ainda não foi publicada.** Até lá, a chave da seção 4 não existe.
-
 *In English: [Show a network to your class](../tutorials/web-class.md).*
 
 Você precisa de um editor web com entrada: a barra superior tem o botão **Entrar**, como em <https://web.unbbayes.org>.
