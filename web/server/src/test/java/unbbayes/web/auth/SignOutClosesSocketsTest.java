@@ -96,6 +96,29 @@ class SignOutClosesSocketsTest {
 		anonymous.ws.abort();
 	}
 
+	/** A page's id is in an address, so somebody else may know it (#3809). */
+	@Test
+	void aPageIdTakesNoPlaceFromSomebodyElse() throws Exception {
+		String page = "?page=" + UUID.randomUUID();
+		String legacy = networks.create();
+		TestBrowser ana = signIn("sockets-" + UUID.randomUUID());
+		TestSocket first = open(ana, legacy + page);
+		TestSocket others = open(signIn("sockets-" + UUID.randomUUID()), legacy + page);
+		assertAnswers(first);
+		TestSocket again = open(ana, legacy + page);
+		assertEquals(1000, closed(first));
+		assertAnswers(others);
+		others.ws.abort();
+		again.ws.abort();
+	}
+
+	/** As {@link #assertStillOpen}, also on a network with nothing in it. */
+	private static void assertAnswers(TestSocket socket) throws Exception {
+		socket.ws.sendText("{\"type\":\"logged\",\"clientOpId\":\"q\",\"ids\":[]}", true).join();
+		socket.next("accepted");
+		assertFalse(socket.closed.isDone());
+	}
+
 	@Test
 	void signingOutEverywhereReachesTheOtherBrowsers() throws Exception {
 		String ana = "sockets-" + UUID.randomUUID();

@@ -27,8 +27,7 @@ on:
       - 'python/mebn-learning/docs/evidence/design-0.3.0-pictures/**'  # test_ask_java.py
       - 'python/mebn-learning/docs/release-*.md'  # test_build_plugin_zip.py
       - 'tools/ci/repo_reads.py'
-      - 'tools/ci/own_core.py'  # the build asks it for the core of this commit
-      - 'tools/release/central/pom-version.sh'  # and this one for the pinned core
+      - 'tools/release/central/pom-version.sh'  # the build asks it for the core of this commit and for the pinned one
       - 'src/test/java/unbbayes/tools/PluginLoadCheck.java'
       - 'python/mebn-learning/pyproject.toml'
       - 'modules/unbbayes.learning.mebn/**'

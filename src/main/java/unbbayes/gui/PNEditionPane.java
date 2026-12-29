@@ -153,6 +153,12 @@ public class PNEditionPane extends JPanel {
 
 	private final ToolBarEdition tbEdition;
 
+	/** The tools with words in the window of Core 5.0 (#2985), which press the buttons of {@link #tbEdition}; null in today's. */
+	private ModelTools modelTools;
+
+	/** The canvas with the tools above it, and room for the node's panel on its right and the table below; null in today's window. */
+	private JPanel canvasPlace;
+
 	private final JButton btnPrintNet;
 
 	private final JButton btnPrintTable;
@@ -279,10 +285,13 @@ public class PNEditionPane extends JPanel {
 		jtbEdition.add(btnPreviewTable);
 		jtbEdition.add(btnSaveTableImage);
 
-		jtbEdition.addSeparator();
-
 		tbEdition = new ToolBarEdition();
-		jtbEdition.add(tbEdition);
+		if (netWindow.getGraphPane() != null && WindowStyle.current() == WindowStyle.NEW) {
+			modelTools = new ModelTools(this, netWindow.getGraphPane(), resource);
+		} else {
+			jtbEdition.addSeparator();
+			jtbEdition.add(tbEdition);
+		}
 
 		jtbEdition.addSeparator();
 
@@ -465,7 +474,13 @@ public class PNEditionPane extends JPanel {
 							final String name = txtName.getText(0, txtName.getText()
 									.length());
 							matcher = wordPattern.matcher(name);
-							if (matcher.matches()) {
+							if (netWindow.getGraphPane().nameNewNode(nodeAux, name)) {
+								txtName.setText(nodeAux.getName());
+								txtDescription.setText(nodeAux.getDescription());
+								netWindow.getGraphPane().updateSelectedNode();
+								netWindow.getGraphPane().update();
+								numbers.nameChanged();
+							} else if (matcher.matches()) {
 								// one "Rename" undo step (issue #12)
 								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
 									public void run() {
@@ -1507,6 +1522,9 @@ public class PNEditionPane extends JPanel {
 			disabledForEditing.clear();
 		} else if (disabledForEditing.isEmpty()) {
 			disableTree(topPanel);
+			if (modelTools != null) {
+				disableTree(tbEdition); // its tools go off with the buttons that they press
+			}
 		}
 	}
 
@@ -2022,6 +2040,33 @@ public class PNEditionPane extends JPanel {
 					+ getBtnAddPluginButton().getMainButton()
 							.getToolTipText());
 		}
+	}
+
+	/** Puts the canvas in this pane, in the window of Core 5.0 with its tools above it. */
+	void showCanvas(Component canvas) {
+		if (modelTools == null) {
+			centerPanel.setBottomComponent(canvas);
+			return;
+		}
+		if (canvasPlace == null) {
+			canvasPlace = new JPanel(new BorderLayout());
+			canvasPlace.add(modelTools, BorderLayout.NORTH);
+		}
+		canvasPlace.add(canvas, BorderLayout.CENTER);
+		if (centerPanel.getBottomComponent() != canvasPlace) {
+			centerPanel.setBottomComponent(canvasPlace);
+		}
+		canvasPlace.revalidate();
+	}
+
+	/** @return whether the canvas is in this pane now, and not in another one */
+	boolean hasCanvas(Component canvas) {
+		return canvas.getParent() == centerPanel || canvasPlace != null && canvas.getParent() == canvasPlace;
+	}
+
+	/** @return the tools with words, or null in today's window */
+	ModelTools getModelTools() {
+		return modelTools;
 	}
 
 	public ToolBarEdition getTbEdition() {

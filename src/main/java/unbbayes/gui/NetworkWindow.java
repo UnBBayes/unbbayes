@@ -105,6 +105,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** What the last save could not write of the user's changes; see {@link NetworkContent#lost}. */
 	private Set<String> notKept = Collections.emptySet();
 
+	/** Whether this is a copy that was never saved (#2991): it counts as unsaved, also without a change. */
+	private boolean unsavedCopy;
+
 	/** The network when its compilation started, or null while it does not compile or if it could not be taken. */
 	private NetworkContent contentBeforeCompiling = null;
 
@@ -257,8 +260,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			markUnchanged(); // also for a window that a plug-in adds without UnBBayesFrame.addWindow
 
 			// inicia com a tela de edicao de rede(PNEditionPane)
-			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			pnEditionPane.showCanvas(jspGraph);
 			card.show(getContentPane(), PN_PANE_PN_EDITION_PANE);
+			if (jspGraph instanceof CanvasScrollPane) {
+				sayHowToStart((CanvasScrollPane) jspGraph);
+			}
 		} else {
 			throw new IllegalArgumentException("net != SingleEntityNetwork");
 		}
@@ -629,7 +635,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			}
 			graphPane.addKeyListener(controller);
 
-			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			pnEditionPane.showCanvas(jspGraph);
 			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
 			pnEditionPane.explainStatus(status.getToolTipText());
@@ -675,7 +681,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 */
 	private void rememberEditDividerLocation() {
 		JSplitPane split = pnEditionPane.getCenterPanel();
-		if (split.getBottomComponent() == jspGraph) {
+		if (pnEditionPane.hasCanvas(jspGraph)) {
 			editDividerLocation = split.getDividerLocation();
 		}
 	}
@@ -844,6 +850,53 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** True once {@link #closeToInput(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
 	private boolean vetoesCloseWhileCompiling = false;
 
+	/** Shows a card on the canvas while the network has no nodes; until then there are no beliefs to see either (#2985). */
+	private void sayHowToStart(CanvasScrollPane pane) {
+		EmptyNetworkCard start = new EmptyNetworkCard(graphPane, resource,
+				() -> {
+					pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick();
+					graphPane.requestFocusInWindow(); // so that Enter adds the node, for who has no mouse
+				}, () -> {
+					java.awt.Window frame = javax.swing.SwingUtilities.getWindowAncestor(this);
+					if (frame instanceof UnBBayesFrame) {
+						((UnBBayesFrame) frame).showExamples();
+					}
+				});
+		Runnable look = () -> {
+			boolean empty = controller.getNetwork().getNodeCount() == 0;
+			if (empty && pane.getMiddle() == null) {
+				graphPane.zoomToFit(1); // forgets the room of the nodes that were there, so no scroll bar comes for it
+			}
+			pane.setMiddle(empty ? start : null);
+			pnEditionPane.getBtnCompile().setEnabled(!empty);
+		};
+		look.run();
+		// the canvas takes all shapes off and puts them back to draw a network again, so look when it is done
+		graphPane.addContainerListener(new java.awt.event.ContainerListener() {
+			private boolean waiting;
+
+			@Override
+			public void componentAdded(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			@Override
+			public void componentRemoved(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			private void lookLater() {
+				if (!waiting) {
+					waiting = true;
+					javax.swing.SwingUtilities.invokeLater(() -> {
+						waiting = false;
+						look.run();
+					});
+				}
+			}
+		});
+	}
+
 	/**
 	 * Shows the whole network once the canvas has its size, never above 100% (#2985). A window gets its size in several steps
 	 * while it opens, so it fits at each of them, until the size has stayed the same for a moment or somebody zooms.
@@ -859,7 +912,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 					jspGraph.removeComponentListener(this);
 					return;
 				}
-				if (jspGraph.isShowing() && graphPane.getContentBounds() != null) {
+				if (jspGraph.isShowing()) {
 					graphPane.zoomToFit(1);
 					fitted[0] = graphPane.getZoom();
 				}
@@ -872,6 +925,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** For how long after its last change of size a window that opens still fits its network. In milliseconds. */
 	private static final int FITS_FOR = 300;
+
+	/** Makes this window count as unsaved until it is saved: it is a copy of another one (#2991). */
+	void markUnsavedCopy() {
+		unsavedCopy = true;
+	}
 
 	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
 	void markUnchanged() {
@@ -886,6 +944,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 * @param written the file
 	 */
 	void markSaved(BaseIO io, File written) {
+		unsavedCopy = false;
 		NetworkContent now = content();
 		if (now == null || savedContent == null || now.equals(savedContent)) {
 			savedContent = now;
@@ -925,7 +984,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			return false;
 		}
 		NetworkContent now = content();
-		return now == null || !now.equals(savedContent); // not known: ask, never lose something silently
+		return unsavedCopy || now == null || !now.equals(savedContent); // not known: ask, never lose something silently
 	}
 
 	/** @return what the network holds now, or null if that cannot be told */
@@ -1371,6 +1430,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** @return how this window writes percentages, with the decimals of <i>Options &rsaquo; Nodes and names</i> (#3000) */
 	PercentText getPercentText() {
 		return options == null ? new PercentText() : options.getPercentText();
+	}
+
+	int getDecimals() {
+		return getOptions().getDecimals();
 	}
 
 	/** Chooses the decimals, from 0 to 4, and tells the listeners of {@link #PERCENT_TEXT}. */

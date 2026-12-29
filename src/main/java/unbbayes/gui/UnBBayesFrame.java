@@ -5,7 +5,9 @@ import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
 import unbbayes.gui.plugins.PluginManagerWindow;
 import unbbayes.gui.util.DocsBrowser;
+import unbbayes.util.DocsLinks;
 import unbbayes.gui.util.Shortcuts;
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Event;
@@ -50,6 +52,7 @@ import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JPopupMenu.Separator;
@@ -171,6 +174,9 @@ public class UnBBayesFrame extends JFrame {
 
 	/** Client property of a module's window: the file name Save offers for an example (#2905). */
 	private static final String EXAMPLE_FILE_NAME = "unbbayes.exampleFileName";
+
+	/** Client properties of a copy's window (#2991): the name that its own is made of, and the folder that Save offers, if any. */
+	private static final String COPY_OF = "unbbayes.copyOf", COPY_FOLDER = "unbbayes.copyFolder";
 
 	private ActionListener alNewBN;
 
@@ -427,10 +433,16 @@ public class UnBBayesFrame extends JFrame {
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		applyBrandIcon(this, iconController);
-		desktop.setStartArea(new StartArea(coreExamples(),
-				() -> alNewBN.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
-				() -> alOpen.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
-				this::openExample, this::showExamples));
+		if (windowTabs != null) {
+			windowTabs.setStart(new StartPage(coreExamples(), new StartActions(), resource,
+					unbbayes.util.ResourceController.newInstance().getDefaultLocale()), resource.getString("startTab"));
+			FileDrop.install(this, this::openFile);
+		} else {
+			desktop.setStartArea(new StartArea(coreExamples(),
+					() -> alNewBN.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
+					() -> alOpen.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
+					this::openExample, this::showExamples));
+		}
 
 		setLocationByPlatform(true);
 		setExtendedState(JFrame.MAXIMIZED_BOTH);
@@ -1052,14 +1064,15 @@ public class UnBBayesFrame extends JFrame {
 	 *         in the user's Documents when that folder is part of UnBBayes itself (#2905). The name is a free one, so
 	 *         that an earlier copy of the example is not in the way. An example in a
 	 *         format that UnBBayes only reads, such as {@code .dne}, gets the first format its window can save. Null for
-	 *         any other window
+	 *         any other window. A copy (#2991) gets its own name, in the folder of the original
 	 */
 	File suggestedFileForExample(JInternalFrame window) {
 		if (!(window instanceof UnBBayesModule) || ((UnBBayesModule) window).getFile() != null
 				|| window.getClientProperty(EXAMPLE_FILE_NAME) == null) {
 			return null;
 		}
-		File folder = fileHistoryController.getCurrentDirectory();
+		File ofOriginal = (File) window.getClientProperty(COPY_FOLDER);
+		File folder = ofOriginal != null ? ofOriginal : fileHistoryController.getCurrentDirectory();
 		File app = ApplicationDirectory.resolve("examples").getAbsoluteFile().getParentFile();
 		if (folder.getAbsoluteFile().toPath().startsWith(app.toPath())) {
 			folder = FileHistoryController.getDocumentsDirectory();
@@ -1107,8 +1120,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @throws IOException if the file can't be read
 	 */
 	public UnBBayesModule loadCopy(File file, UnBBayesModule module, String name) throws IOException {
-		unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
-		List<String> recentFiles = new ArrayList<String>(configurations.getPreviewOpenFiles());
+		Runnable recentFiles = ConfigurationsController.getInstance().getConfigurations().rememberPreviewFiles();
 		try {
 			UnBBayesModule copy = controller.loadNet(file, module);
 			if (copy != null) {
@@ -1120,8 +1132,158 @@ public class UnBBayesFrame extends JFrame {
 			}
 			return copy;
 		} finally {
-			configurations.setPreviewOpenFiles(recentFiles); // loading adds the file to them
+			recentFiles.run(); // loading adds the file to them
 		}
+	}
+
+	/** Opens a file as <i>File &gt; Open</i> does once it is chosen. */
+	private void openFile(File file) {
+		new OpenFileUsingModulesActionListener(file)
+				.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "file"));
+	}
+
+	/** What the start page does (#2992). */
+	class StartActions implements StartPage.Actions {
+
+		private final Locale locale = unbbayes.util.ResourceController.newInstance().getDefaultLocale();
+
+		public void newNetwork() {
+			alNewBN.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "start"));
+		}
+
+		public void openFile() {
+			alOpen.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "start"));
+		}
+
+		/** The entries of <i>File &rsaquo; New from a plug-in</i>. The last one opens the plug-in manager at <i>More plug-ins</i>. */
+		public JPopupMenu otherKinds() {
+			JPopupMenu menu = new JPopupMenu();
+			for (Component entry : newMenu.getMenuComponents()) {
+				if (entry instanceof JMenuItem) {
+					JMenuItem original = (JMenuItem) entry;
+					JMenuItem item = new JMenuItem(original.getText(), original.getIcon());
+					item.setToolTipText(original.getToolTipText());
+					item.addActionListener(e -> original.doClick(0));
+					menu.add(item);
+				}
+			}
+			if (menu.getComponentCount() > 0) {
+				menu.addSeparator();
+			}
+			menu.add(new JMenuItem(resource.getString("startMorePlugIns")))
+					.addActionListener(e -> pluginManager.accept(true));
+			return menu;
+		}
+
+		public List<StartPage.Recent> recentFiles() {
+			unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
+			List<StartPage.Recent> files = new ArrayList<StartPage.Recent>();
+			for (String name : configurations.getPreviewOpenFiles()) {
+				files.add(0, new StartPage.Recent(new File(name), configurations.getPreviewOpenedAt(name)));
+			}
+			files.sort((a, b) -> Long.compare(b.getOpenedAt(), a.getOpenedAt()));
+			return files;
+		}
+
+		public void openRecent(File file) {
+			UnBBayesFrame.this.openFile(file);
+		}
+
+		public void removeRecent(File file) {
+			ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles().remove(file.toString());
+		}
+
+		public void openExample(ExampleLibrary.Example example) {
+			UnBBayesFrame.this.openExample(example);
+		}
+
+		public void allExamples() {
+			showExamples();
+		}
+
+		public void gallery() {
+			showGallery();
+		}
+
+		public void firstNetwork() {
+			browse(DocsLinks.firstNetwork(locale));
+		}
+
+		public void whatsNew() {
+			browse(DocsLinks.whatsNew(locale));
+		}
+
+		private void browse(java.net.URI page) {
+			DocsBrowser.open(UnBBayesFrame.this, page, DocsBrowser.DESKTOP, DocsBrowser.DIALOG);
+		}
+	}
+
+	/**
+	 * Opens the network of a window, with its evidence, in a window of its own (#2991). The copy has no file and counts as unsaved.
+	 * Where the original shows its beliefs, the copy is compiled and shows them too.
+	 * @return the window of the copy
+	 * @throws NetworkCopy.PartsLostException if no format keeps everything; then nothing opens
+	 */
+	NetworkWindow openCopy(NetworkWindow original) throws NetworkCopy.PartsLostException {
+		original.applyTypedText();
+		NetworkWindow copy = new NetworkWindow(NetworkCopy.of(original));
+		String name = nameForCopies(original);
+		String title = titleOfCopy(name);
+		copy.putClientProperty(COPY_OF, name);
+		copy.putClientProperty(COPY_FOLDER, original.getFile() != null ? original.getFile().getAbsoluteFile().getParentFile()
+				: original.getClientProperty(COPY_FOLDER));
+		copy.putClientProperty(EXAMPLE_TITLE, title);
+		copy.putClientProperty(EXAMPLE_FILE_NAME, title.replaceAll("[\\\\/:]", "_") + extensionFor(original)); // Save offers it
+		copy.updateTitle();
+		addWindow(copy);
+		copy.markUnsavedCopy();
+		copy.setDecimals(original.getDecimals());
+		original.getController().getSENController().copyEvidenceTo(copy.getController().getSENController());
+		if (original.isCompiled()) {
+			new unbbayes.controller.CompilationThread(copy.getController(), copy);
+		}
+		fileChanged();
+		return copy;
+	}
+
+	/** @return "asia" for asia.net, and for the copies of it, also after they were saved under the name that Save offered */
+	private static String nameForCopies(NetworkWindow original) {
+		String offered = (String) original.getClientProperty(EXAMPLE_FILE_NAME);
+		String fileName = original.getFile() != null ? original.getFile().getName() : offered;
+		String copied = (String) original.getClientProperty(COPY_OF);
+		if (copied != null && withoutExtension(fileName).equals(withoutExtension(offered))) {
+			return copied;
+		}
+		return fileName == null ? original.getNet().getName() : withoutExtension(fileName);
+	}
+
+	private static String withoutExtension(String fileName) {
+		return fileName.replaceFirst("(?<=.)\\.[^.]*$", "");
+	}
+
+	/** @return the extension of the original's file, or else the first one that its window can save */
+	private static String extensionFor(NetworkWindow original) {
+		String fileName = original.getFile() != null ? original.getFile().getName()
+				: (String) original.getClientProperty(EXAMPLE_FILE_NAME);
+		if (fileName != null) {
+			return fileName.substring(withoutExtension(fileName).length());
+		}
+		String[] extensions = original.getSupportedFileExtensions(false);
+		return extensions == null || extensions.length == 0 ? "" : "." + extensions[0];
+	}
+
+	/** @return "asia (copy)", or with a number if a window has that name already */
+	private String titleOfCopy(String name) {
+		String title = java.text.MessageFormat.format(resource.getString("copyWindowTitle"), name);
+		for (int i = 2; hasWindow(title); i++) {
+			title = java.text.MessageFormat.format(resource.getString("copyWindowTitleNumber"), name, String.valueOf(i));
+		}
+		return title;
+	}
+
+	private boolean hasWindow(String title) {
+		return Arrays.stream(desktop.getAllFrames()).anyMatch(each -> title.equals(each.getTitle()) || each instanceof NetworkWindow
+				&& ((NetworkWindow) each).getFile() != null && title.equals(withoutExtension(((NetworkWindow) each).getFile().getName())));
 	}
 
 	/** Shows File &gt; Open Example, also for a module's own button. The lists are read now, not at start-up. */
@@ -1594,9 +1756,12 @@ public class UnBBayesFrame extends JFrame {
 		System.exit(0);
 	}
 
+	/** Shows the plug-in manager: with true at <i>More plug-ins</i>, with false at <i>Installed</i>. Tests put another in its place. */
+	java.util.function.Consumer<Boolean> pluginManager = this::managePlugins;
+
 	/** Shows the plug-in manager (#4069). */
-	private void managePlugins() {
-		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), again -> {
+	private void managePlugins(boolean isMore) {
+		PluginManagerWindow.open(this, getUnbbayesPluginContextHolder(), isMore, again -> {
 			if (confirmQuit()) {
 				again.run();
 				exit();
@@ -2189,7 +2354,7 @@ public class UnBBayesFrame extends JFrame {
 		if (WindowStyle.current() == WindowStyle.NEW) {
 			JMenuItem manage = new JMenuItem(resource.getString("managePlugins"));
 			manage.setName("managePlugins");
-			manage.addActionListener(e -> managePlugins());
+			manage.addActionListener(e -> pluginManager.accept(false));
 			pluginMenu.add(manage);
 		}
 		pluginMenu.add(reloadPluginsMenuItem);

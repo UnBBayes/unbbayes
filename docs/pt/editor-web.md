@@ -16,7 +16,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Novidades da 1.3.0
 
-Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120), menos o último.
+Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
   decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
@@ -28,6 +28,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 - **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
 - **Mostre uma rede a uma turma** (#3888): o dono pode deixar os outros só assistirem e, depois, trabalharem na mesma rede.
   [Com uma turma](#com-uma-turma) tem os passos.
+- **Ver a galeria** (#4042), na página inicial, está sempre lá, também quando você já tem redes suas. **De uma URL…**, abaixo dos cartões, abre um arquivo de qualquer endereço.
 - **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
@@ -60,7 +61,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 
 ### Limites conhecidos da 1.2.0
 
-A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige, menos o último.
+A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige.
 
 - **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
 - **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
@@ -153,8 +154,9 @@ rede, 1000 por padrão).
 - **Nova rede** começa uma rede vazia.
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
-- **Da galeria ou de uma URL…** abre um de 11 modelos clássicos, com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o
-  seu navegador, nunca o servidor. O menu **Arquivo** do editor também tem essa opção.
+- **Ver a galeria** mostra redes prontas: um clique abre uma cópia só sua. Abaixo delas, **Da galeria ou de uma URL…** abre um de 11 modelos clássicos,
+  com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o seu navegador, nunca o servidor. **De uma URL…**, abaixo dos
+  cartões, e o menu **Arquivo** do editor abrem a mesma janela. Até a 1.2.0, o próprio cartão se chama **Da galeria ou de uma URL…**.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
   que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você

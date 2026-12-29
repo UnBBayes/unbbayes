@@ -202,6 +202,15 @@ contract (§1):
     - **On a release, `--check-core-version` reads the core that each module is built with** (`unbbayes.core.version`,
       #4169). On a core release it must be that core. On any other release it is this tree's core, a SNAPSHOT from main
       included, or a core with a final number: a plug-in may be built for an older one.
+    - **Every module is built and tested on `main`'s core; only its release is built on a released one** (#1438). The first is
+      `unbbayes.core.version` in its `pom.xml`, the second `unbbayes.core.release`. So a module on `main` may use what is new in
+      the core, and from then on a 4.x release of it starts at its newest 4.x tag. **MEBN and the Protégé module wait with that**
+      until MEBN 1.27.0 is published. The job `modules-released-core` builds and tests both on the released core, MEBN's golden
+      tests included: every night on `main`, on each push to `release/mebn-1.*`, and by hand (Actions, *modules on the released
+      core*). The link check isn't enough there, because a method can exist in the released core and give another answer, and
+      the other jobs of the branch test on `main`'s core. **The technical go for MEBN 1.27.0 needs this job green at the tagged
+      commit.** If it fails because something exists only in `main`'s core, that change or test doesn't belong in 1.27.0.
+      When 1.27.0 is published, the job goes.
     - **If a change on main turns a release branch red by mistake**, fix main and run the failed job again: it fetches main
       again. If that can't wait, the captain pins the branch: `tools/release/checks-commit.txt`, with a commit of main on
       the first line and the reason on the second. The job's summary shows the pin, and the captain names it when asking
@@ -301,11 +310,15 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 - **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
   version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on
   the list in `tools/checks/allowlist.toml`. The list only gets shorter, and it is empty before 5.0 is cut (#1438).
-- **What #1048 enforces in CI:**
-  - japicmp compares the plug-in-facing packages against the last release tag of the same major;
-  - a binary or source break fails the build unless the major is bumped;
+- **What #1048 enforces in CI** (`tools/checks/plugin_api.py`; what it compares is in `tools/checks/plugin_api.toml`):
+  - japicmp compares the packages that plug-ins use, and a script the core's extension points, with a released core: for 5.0 the
+    last 4.x release, after that the last release of the same major. Whoever prepares a release of the core raises `baseline`
+    there once it is published;
+  - a binary or source break fails the build, unless the file accepts exactly that change, with its issue. It can only do that for the next major;
   - an addition passes;
-  - the list of plug-in-facing packages is checked in, so a change to the list is reviewed (`gate:tl`).
+  - the list of packages is checked in, so a change to it is reviewed (`gate:tl`). A plug-in of ours that uses another package
+    fails the check too;
+  - it can't see a method that is still there but behaves differently.
 - **The project's own plug-ins** (in `modules/` and `plugins/`) are rebuilt and their tests run
   against every core change, as today in the `modules` and `plugins` jobs. A 5.0 release ships only
   when all of them are migrated (the release gate: "every plug-in and module works").

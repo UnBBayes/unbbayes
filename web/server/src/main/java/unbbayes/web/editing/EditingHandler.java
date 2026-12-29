@@ -14,6 +14,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 import org.json.JSONArray;
@@ -21,6 +22,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PongMessage;
@@ -93,6 +95,10 @@ import unbbayes.web.network.OpResult;
  * them together and answers each with {@code {type: "piece"}}, which doesn't count as an edit. A whole message always
  * starts with <code>{</code>. Without {@code pieces=1} every message comes whole.
  * <p>
+ * With {@code page=<random id>} the server sends {@code {type: "alive"}} as soon as the connection is open and then every 20
+ * seconds, and {@code ready} has {@code alive: true}, so that the page notices a connection that went silent (#3809). A new
+ * connection of the same page, person and network takes the place of the old one, which is closed.
+ * <p>
  * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
  * stops reading never holds up the network's executor. The queue is bounded; a client too slow
  * to drain it is disconnected and catches up by reconnecting with its last version.
@@ -128,6 +134,14 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String PIECES_ASKED = "pieces";
 	/** The type of the message with which a page confirms a piece. */
 	private static final String PIECE = "piece";
+	/** In the connection's address: the random id of the page, see {@link #placeFor}. */
+	private static final String PAGE = "page";
+	/** What such an id looks like. Anything else is ignored, and the page is treated like one without an id. */
+	private static final Pattern PAGE_ID = Pattern.compile("[A-Za-z0-9-]{16,64}");
+	/** The {@link Page} this socket belongs to; missing for a client that doesn't name its page. */
+	private static final String OF_PAGE = "ofPage";
+	/** Set on a socket once its page has a newer one: nothing is taken from it any more. */
+	private static final String REPLACED = "replaced";
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
 	private static final String AUTHOR = "author";
@@ -159,17 +173,32 @@ public class EditingHandler extends TextWebSocketHandler {
 	private final OpenEditors openEditors;
 	/** Every open socket that has a place, to ask whether its client is still there. */
 	private final Set<WebSocketSession> sockets = ConcurrentHashMap.newKeySet();
+	/** A page of one person with one network open; {@code person} is null for somebody with nothing of their own. */
+	private record Page(String id, String person, String networkId) {
+	}
+
+	/** The newest socket of every page that names itself, while it has a place (#3809). */
+	private final Map<Page, WebSocketSession> pages = new ConcurrentHashMap<>();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
 	/** The last state sent of each network that is open somewhere, see {@link #stateText}. */
 	private final Map<String, StateText> states = new ConcurrentHashMap<>();
 	/** Whether {@link #closeAfterGrace} has run after the end of the grace period; only the scheduler's thread uses it. */
 	private boolean graceHandled;
 	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
-	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
-		Thread thread = new Thread(runnable, "beliefs-debounce");
-		thread.setDaemon(true);
-		return thread;
-	});
+	private final ScheduledExecutorService scheduler = timer("beliefs-debounce");
+	/**
+	 * Only for asking the clients whether they are there and telling them that the server is. The other timer also asks the
+	 * database: if that hangs, these must go on, or every page would connect again (#3809).
+	 */
+	private final ScheduledExecutorService pulse = timer("ws-pulse");
+
+	private static ScheduledExecutorService timer(String name) {
+		return Executors.newSingleThreadScheduledExecutor(runnable -> {
+			Thread thread = new Thread(runnable, name);
+			thread.setDaemon(true);
+			return thread;
+		});
+	}
 
 	/**
 	 * @param service             where ops run
@@ -254,7 +283,7 @@ public class EditingHandler extends TextWebSocketHandler {
 	void watchEnds() {
 		scheduler.scheduleWithFixedDelay(this::closeAfterGrace, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
 		scheduler.scheduleWithFixedDelay(this::closeAfterLinks, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
-		scheduler.scheduleWithFixedDelay(this::closeSilent, pingMillis, pingMillis, TimeUnit.MILLISECONDS);
+		pulse.scheduleWithFixedDelay(this::closeSilent, pingMillis, pingMillis, TimeUnit.MILLISECONDS);
 	}
 
 	/** How often to ask each client whether it is still there; a test makes it shorter. */
@@ -275,6 +304,9 @@ public class EditingHandler extends TextWebSocketHandler {
 				Thread.ofVirtual().name("close-silent").start(() -> close(session, CloseStatus.SESSION_NOT_RELIABLE));
 			} else if (session.getAttributes().get(OUT) instanceof Outbox out) {
 				out.ping();
+				if (session.getAttributes().containsKey(OF_PAGE)) {
+					out.alive();
+				}
 			}
 		}
 	}
@@ -297,6 +329,9 @@ public class EditingHandler extends TextWebSocketHandler {
 		sockets.remove(session);
 		if (session.getAttributes().get(PLACE) instanceof OpenEditors.Place place) {
 			place.free();
+		}
+		if (session.getAttributes().get(OF_PAGE) instanceof Page page) {
+			pages.remove(page, session); // after its place is free, or the page could find no room; a newer one stays
 		}
 	}
 
@@ -389,6 +424,7 @@ public class EditingHandler extends TextWebSocketHandler {
 	@PreDestroy
 	public void shutdown() {
 		scheduler.shutdownNow();
+		pulse.shutdownNow();
 	}
 
 	// ------------------------------------------------------------------------------------
@@ -403,7 +439,11 @@ public class EditingHandler extends TextWebSocketHandler {
 		if (person != null) {
 			session.getAttributes().put(PERSON, person);
 		}
-		OpenEditors.Answer answer = openEditors.open(person, client);
+		URI uri = session.getUri();
+		String networkId = uri == null ? null : lastSegment(uri.getPath());
+		MultiValueMap<String, String> query = uri == null ? new LinkedMultiValueMap<>()
+				: UriComponentsBuilder.fromUri(uri).build().getQueryParams();
+		OpenEditors.Answer answer = placeFor(session, query.getFirst(PAGE), networkId, person, client);
 		if (answer.place() == null) {
 			session.close(switch (answer.refusal()) {
 			case PERSON -> new CloseStatus(TOO_MANY_OF_YOURS, "you have too many editors open (the limit is " + limits.connectionsPerClient() + ")");
@@ -413,11 +453,18 @@ public class EditingHandler extends TextWebSocketHandler {
 			});
 			return;
 		}
-		session.getAttributes().put(PLACE, answer.place());
+		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit, "1".equals(query.getFirst(PIECES_ASKED)),
+				confirmLimitMillis);
+		session.getAttributes().put(OUT, out);
+		if (session.getAttributes().containsKey(REPLACED)) {
+			out.dispose(); // its page came back before this was here, so replaced() didn't find it
+			return;
+		}
 		heard(session);
 		sockets.add(session);
-		URI uri = session.getUri();
-		String networkId = uri == null ? null : lastSegment(uri.getPath());
+		if (session.getAttributes().containsKey(OF_PAGE)) {
+			out.alive(); // before anything that asks the database, so that the page knows at once that it is connected
+		}
 		// from here on, someone whom a share link let in is that link's holder
 		Caller caller = authorizer.on(callerOf(session), networkId);
 		session.getAttributes().put(CallerFilter.ATTRIBUTE, caller);
@@ -432,7 +479,6 @@ public class EditingHandler extends TextWebSocketHandler {
 					: new CloseStatus(UNKNOWN_NETWORK, "no such network"));
 			return;
 		}
-		MultiValueMap<String, String> query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
 		long asked;
 		try {
 			String given = query.getFirst("since");
@@ -449,9 +495,6 @@ public class EditingHandler extends TextWebSocketHandler {
 			session.close(new CloseStatus(BAD_REQUEST, "that author name is reserved"));
 			return;
 		}
-		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit, "1".equals(query.getFirst(PIECES_ASKED)),
-				confirmLimitMillis);
-		session.getAttributes().put(OUT, out);
 		session.getAttributes().put(NETWORK, networkId);
 		session.getAttributes().put(AUTHOR, authorizer.author(caller,
 				authorizer.enabled() || author == null || author.isBlank() ? NetworkService.ANONYMOUS : author));
@@ -499,6 +542,9 @@ public class EditingHandler extends TextWebSocketHandler {
 			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version)
 					.put("maxMessage", maxMessageSize) // so that the page never sends a larger one (#3670)
 					.put(LOGGED, true); // so that the page doesn't wait for an answer from an older server (#3809)
+			if (session.getAttributes().containsKey(OF_PAGE)) {
+				ready.put("alive", true); // so that the page counts the silence only if small messages come (#3809)
+			}
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
 			}
@@ -588,6 +634,64 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
+	/**
+	 * The place of a socket that opens. A page that lost its connection without a goodbye comes back while the server still
+	 * counts the old one, and a class whose Wi-Fi failed would find no room because of itself. So a page names itself with a
+	 * random id, and a new connection of the same page, the same person and the same network takes over the place of the old
+	 * one, which is closed (#3809). Whoever knew the id of somebody without an account could end that page's connection; the
+	 * page comes back by itself.
+	 */
+	private OpenEditors.Answer placeFor(WebSocketSession session, String pageId, String networkId, String person, String client) {
+		if (pageId == null || networkId == null || !PAGE_ID.matcher(pageId).matches()) {
+			OpenEditors.Answer answer = openEditors.open(person, client);
+			keepPlace(session, answer);
+			return answer;
+		}
+		Page page = new Page(pageId, person, networkId);
+		OpenEditors.Answer[] answer = new OpenEditors.Answer[1];
+		WebSocketSession[] old = new WebSocketSession[1];
+		// in one step for each page, so that two connections of one page never both keep a place
+		pages.compute(page, (key, before) -> {
+			if (before != null && before.getAttributes().get(PLACE) instanceof OpenEditors.Place place) {
+				answer[0] = place.handOver(client);
+			}
+			if (answer[0] == null) {
+				answer[0] = openEditors.open(person, client);
+			}
+			if (answer[0].place() == null) {
+				return before;
+			}
+			keepPlace(session, answer[0]);
+			session.getAttributes().put(OF_PAGE, page);
+			old[0] = before;
+			return session;
+		});
+		if (old[0] != null) {
+			replaced(old[0]);
+		}
+		return answer[0];
+	}
+
+	private static void keepPlace(WebSocketSession session, OpenEditors.Answer answer) {
+		if (answer.place() != null) {
+			session.getAttributes().put(PLACE, answer.place());
+		}
+	}
+
+	/** Ends a socket whose page has a newer one: nothing is taken from it or sent to it any more. */
+	private void replaced(WebSocketSession old) {
+		old.getAttributes().put(REPLACED, true);
+		free(old);
+		if (old.getAttributes().get(OUT) instanceof Outbox out) {
+			out.dispose();
+			if (old.getAttributes().get(NETWORK) instanceof String networkId) {
+				leave(networkId, out);
+			}
+		}
+		// closing waits for a client that isn't there
+		Thread.ofVirtual().name("close-replaced").start(() -> close(old, CloseStatus.NORMAL.withReason("this page has a new connection")));
+	}
+
 	private void leave(String networkId, Outbox out) {
 		rooms.computeIfPresent(networkId, (id, room) -> {
 			room.remove(out);
@@ -641,6 +745,9 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+		if (session.getAttributes().containsKey(REPLACED)) {
+			return; // the page sends it again on its new connection
+		}
 		heard(session);
 		String text = whole(session, message);
 		if (text == null) {

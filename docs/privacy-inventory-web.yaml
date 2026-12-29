@@ -89,6 +89,9 @@ storage:
     kind: session
     purpose: the id of the network whose Share dialog opens after signing in and keeping the network; deleted when it opens, or when the sign-in or the keeping is called off (#1349)
     conditional: true
+# Not stored in the browser, but sent: every page makes a random id when it loads and keeps it only in its memory. It is in the
+# address of the editor's connection (page=...), so the hosting's request log can keep it. It says that a new connection belongs to
+# the same page as a silent one, and is gone when the page is closed or loaded again (#3809).
 files: []
 hosts:
   - host: unbbayes-web.goatcounter.com

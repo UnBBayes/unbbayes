@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.Debug;
 import unbbayes.util.FloatCollection;
 
@@ -866,7 +867,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 
 		// extract the variable
-		int index = variableList.indexOf(variable);
+		int index = SameName.indexOf(variableList, variable);
 		if (index < 0) {
 			// variable not found. Ignore it.
 			return;

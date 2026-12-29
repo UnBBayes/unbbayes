@@ -449,6 +449,34 @@ public class AskBothPageTest extends OwnTablesCase {
 		assertTrue(card("askBothFailed"), card("askBothFailed").contains("no memory left"));
 	}
 
+	/** #4178: two answers can be there and one of them wrong, because MEBN left links out. The page says it under them, and so does the copied text. */
+	@Test
+	public void anAnswerThatCanBeWrongSaysSo() throws Exception {
+		check();
+		click("step.check.ask");
+		choose(2);
+		click("main");
+		says(written(answers(.1, .2, .7).put("left_out", new JSONObject().put("original", "MEBN left 30 entities out.")), answers(.1, .2, .7), 1));
+		assertTrue(card("askBothAlone"), card("askBothAlone").contains("Original: MEBN left 30 entities out."));
+		assertFalse(card("askBothKnown"), card("askBothKnown").contains("MEBN left"));
+		on(() -> {
+			AskBothModel m = new AskBothModel(json(new File(tmp.getRoot(), "VehicleIdentification-learned-seed1/report.json")),
+					json(new File(tmp.getRoot(), "VehicleIdentification-learned-seed1/mapping.json")), new JSONArray(), program);
+			m.setListener(new AskModel.Listener() {
+				public void changed() {
+				}
+
+				public void tick() {
+				}
+			});
+			m.ask();
+			reading(answers(.1, .2, .7).put("left_out", new JSONObject().put("learned", "MEBN left 2 entities out.")));
+			String text = new AskBothWords(ResourceBundle.getBundle("unbbayes.learning.mebn.gui.resources.Resources"), Locale.US, m, "V").copy();
+			assertTrue(text, text.contains("Learned: MEBN left 2 entities out."));
+			return null;
+		});
+	}
+
 	private void reading(JSONObject alone) {
 		assertTrue(SwingUtilities.isEventDispatchThread());
 		program.asker.answered(new Reply(written(alone, null, 0), null));

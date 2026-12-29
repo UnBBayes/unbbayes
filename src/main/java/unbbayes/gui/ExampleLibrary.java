@@ -22,7 +22,8 @@ import unbbayes.util.Debug;
  * The folder's {@value #LIST_FILE} names the examples, in the order it wants, with a name and one line in English and
  * Portuguese:
  * <pre>{"examples": [{"file": "bn/net/asia.net", "name": {"en": "Chest clinic", "pt": "..."},
- *   "description": {"en": "Is it cancer, tuberculosis or bronchitis?", "pt": "..."}}]}</pre>
+ *   "description": {"en": "Is it cancer, tuberculosis or bronchitis?", "pt": "..."}, "nodes": 8}]}</pre>
+ * {@code nodes}, how many nodes it has, can be left out.
  * {@code file} is inside the folder, and may itself be a folder for a model made of several files. Files that are not on
  * the list are not shown. A folder without a list, or with one that cannot be read, shows every file UnBBayes can open, by
  * file name. Nothing here throws: one bad list never hides the other examples.
@@ -38,10 +39,22 @@ final class ExampleLibrary {
 		private final String name;
 		private final String description;
 
+		private final int nodes;
+
 		Example(File file, String name, String description) {
+			this(file, name, description, 0);
+		}
+
+		Example(File file, String name, String description, int nodes) {
 			this.file = file;
 			this.name = name;
 			this.description = description;
+			this.nodes = nodes;
+		}
+
+		/** @return how many nodes it has, or 0 if its list doesn't say */
+		int getNodes() {
+			return nodes;
 		}
 
 		/** @return where the example is installed; a folder for a model made of several files */
@@ -127,7 +140,8 @@ final class ExampleLibrary {
 				continue;
 			}
 			String name = text(entry, "name", locale);
-			examples.add(new Example(file, name.isEmpty() ? file.getName() : name, text(entry, "description", locale)));
+			examples.add(new Example(file, name.isEmpty() ? file.getName() : name, text(entry, "description", locale),
+					entry.optInt("nodes")));
 		}
 		return examples;
 	}

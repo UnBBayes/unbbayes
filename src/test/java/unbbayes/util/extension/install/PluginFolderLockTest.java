@@ -3,11 +3,19 @@ package unbbayes.util.extension.install;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.ByteBuffer;
+import java.nio.MappedByteBuffer;
+import java.nio.channels.ClosedChannelException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.ReadableByteChannel;
+import java.nio.channels.WritableByteChannel;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -177,5 +185,117 @@ public class PluginFolderLockTest {
 		assertFalse(lock.mayChange());
 		other.destroyForcibly().waitFor();
 		assertTrue("the first one is closed", lock.mayChange());
+	}
+
+	/** The window says something else then than for a folder that can't be written. */
+	@Test
+	public void theDiskKnowsNoLocks() throws Exception {
+		try (PluginFolderLock lock = new PluginFolderLock(new NoLocks())) {
+			lock.mayChange();
+			fail("nobody can tell whether another one is open");
+		} catch (PluginFolderLock.NoLocksException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("not supported"));
+		}
+	}
+
+	@Test
+	public void aClosedLockSaysNothingAboutTheDisk() throws Exception {
+		PluginFolderLock lock = open(0);
+		lock.close();
+		try {
+			lock.mayChange();
+			fail("closed");
+		} catch (ClosedChannelException e) {
+			// not a NoLocksException
+		}
+	}
+
+	/** A file on a network folder without locks. Nothing else of it is used. */
+	private static final class NoLocks extends FileChannel {
+
+		@Override
+		public FileLock tryLock(long position, long size, boolean shared) throws IOException {
+			throw new IOException("Operation not supported");
+		}
+
+		@Override
+		public FileLock lock(long position, long size, boolean shared) throws IOException {
+			throw new IOException("Operation not supported");
+		}
+
+		@Override
+		public int read(ByteBuffer to) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public long read(ByteBuffer[] to, int offset, int length) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public int write(ByteBuffer from) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public long write(ByteBuffer[] from, int offset, int length) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public long position() {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public FileChannel position(long position) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public long size() {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public FileChannel truncate(long size) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public void force(boolean metaData) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public long transferTo(long position, long count, WritableByteChannel target) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public long transferFrom(ReadableByteChannel source, long position, long count) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public int read(ByteBuffer to, long position) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public int write(ByteBuffer from, long position) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public MappedByteBuffer map(MapMode mode, long position, long size) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		protected void implCloseChannel() {
+			// nothing is open
+		}
 	}
 }

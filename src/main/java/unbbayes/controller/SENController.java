@@ -129,7 +129,7 @@ public class SENController {
 
 	private void compileWith(IInferenceAlgorithm wanted) {
 		long start = System.currentTimeMillis();
-		EnteredEvidence evidence = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+		EnteredEvidence evidence = getEvidence();
 		List<Node> takenBack = tookNewProbabilities == wanted.takesNewProbabilities() ? Collections.<Node>emptyList() : evidence.getUncertain();
 		EnteredEvidence kept = takenBack.isEmpty() ? evidence : evidence.withoutUncertain();
 		String reason = wanted.takesNewProbabilities() ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack";
@@ -666,52 +666,88 @@ public class SENController {
 		}
 	}
 
-	/**
-	 * Puts this evidence in the place of all other, and shows the beliefs that follow from it. If there is no answer, the
-	 * window has no evidence after it.
-	 * @param states the index of the observed state of each of these nodes
-	 * @param numbers what is observed of numbers
-	 * @throws RuntimeException if there is no answer; {@link NumericModelException} if a finding can't be used, and then the evidence of
-	 *             the last answer is there again
-	 */
-	public void showOnly(Map<? extends Node, Integer> states, Map<ProbabilisticNode, NumericFinding> numbers) {
-		Map<Node, Observation> observed = new LinkedHashMap<Node, Observation>();
-		states.forEach((node, state) -> observed.put(node, Observation.is(state)));
-		showObserved(observed, numbers);
+	/** @return all evidence in the window, also what waits to be propagated (#4361) */
+	public EnteredEvidence getEvidence() {
+		return EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+	}
+
+	/** @return the nodes of the network without those that the algorithm added for uncertain evidence, which users don't see (#4361) */
+	public List<Node> getOwnNodes() {
+		List<Node> own = new ArrayList<Node>(singleEntityNetwork.getNodes());
+		own.removeAll(EnteredEvidence.addedNodes(singleEntityNetwork));
+		return own;
 	}
 
 	/**
-	 * Like {@link #showOnly}, and a node can also be observed <b>not</b> to be in a state (#3775).
-	 * @param states what is observed of each of these nodes
+	 * Like {@link #showOnly(EnteredEvidence)}, for evidence without "not this state" and uncertain evidence.
+	 * @param states the index of the observed state of each of these nodes
 	 * @param numbers what is observed of numbers
 	 */
-	public void showObserved(Map<? extends Node, Observation> states, Map<ProbabilisticNode, NumericFinding> numbers) {
-		getInferenceAlgorithm().reset();
-		states.forEach((node, observation) -> observation.enterInto((TreeVariable) node));
-		answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+	public void showOnly(Map<? extends Node, Integer> states, Map<ProbabilisticNode, NumericFinding> numbers) {
+		EnteredEvidence wanted = getEvidence();
+		for (Node node : wanted.getNodes()) {
+			wanted = wanted.without(node);
+		}
+		for (Map.Entry<? extends Node, Integer> each : states.entrySet()) {
+			wanted = wanted.with((TreeVariable) each.getKey(), Observation.is(each.getValue()));
+		}
+		for (Map.Entry<ProbabilisticNode, NumericFinding> each : numbers.entrySet()) {
+			wanted = wanted.with(each.getKey(), each.getValue());
+		}
+		showOnly(wanted);
+	}
+
+	/**
+	 * Puts this evidence in the place of all other, and shows the beliefs that follow from it. If there is no answer, the window
+	 * keeps the evidence that it had (#4361).
+	 * @param wanted {@link #getEvidence()}, or made from it
+	 * @throws RuntimeException if there is no answer; {@link NumericModelException} if a finding can't be used
+	 */
+	public void showOnly(EnteredEvidence wanted) {
+		EnteredEvidence before = getEvidence();
 		try {
-			numbers.forEach((number, finding) -> {
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+			wanted.enter(getInferenceAlgorithm());
+			wanted.getNumbers().forEach((number, finding) -> {
 				String refusal = NumberRefusals.check(number, finding, answer);
 				if (refusal != null) {
 					throw new NumericModelException(refusal);
 				}
 			});
-			answer.observe(numbers);
+			answer.observe(wanted.getNumbers());
 			calculate();
 		} catch (RuntimeException e) {
-			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
-			getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
-			if (e instanceof NumericModelException && !steps.isEmpty()) {
-				go(step); // a finding that can't be used changes nothing
-				throw e;
-			}
-			showFindings(false);
-			remember();
-			screen.getEvidenceTree().updateTree(true);
+			showAgain(before);
 			throw e;
 		}
 		showFindings(true);
 		remember();
+		screen.getEvidenceTree().updateTree(false);
+	}
+
+	/** After other evidence had no answer. If this has none either, the window goes back to the last answer, or to no evidence. */
+	private void showAgain(EnteredEvidence before) {
+		if (!steps.isEmpty() && steps.get(step).equals(before)) {
+			go(step);
+			return;
+		}
+		try {
+			before.enter(getInferenceAlgorithm()); // some of it waited to be propagated, or a sampler has no steps
+			answer.observe(before.getNumbers());
+			calculate();
+			showFindings(!before.isEmpty());
+			remember();
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "The evidence from before has no answer", e);
+			if (!steps.isEmpty()) {
+				go(step);
+				return;
+			}
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+			getInferenceAlgorithm().reset();
+			showFindings(false);
+			remember(); // or a copy of the window would get evidence that is gone (#2991)
+		}
 		screen.getEvidenceTree().updateTree(false);
 	}
 
@@ -737,6 +773,10 @@ public class SENController {
 	 * If its findings are impossible together, none is entered. A message says what wasn't entered.
 	 */
 	public void enterFileEvidence() {
+		if (copiedEvidence != null) {
+			enterCopiedEvidence();
+			return;
+		}
 		FileEvidence evidence = fileEvidence;
 		fileEvidence = FileEvidence.none();
 		if (evidence.isEmpty()) {
@@ -777,6 +817,103 @@ public class SENController {
 		}
 	}
 
+	/** The evidence of the window that this one is a copy of, until this network is compiled for the first time (#2991). */
+	private EnteredEvidence copiedEvidence;
+	/** The part of {@link #copiedEvidence} that the beliefs of the original include. The rest waits there, so it waits here too. */
+	private EnteredEvidence copiedCounted;
+
+	private void enterCopiedEvidence() {
+		EnteredEvidence all = copiedEvidence;
+		// an algorithm that changes the network waits for Propagate with all of it, as in compileWith
+		EnteredEvidence counted = getInferenceAlgorithm().propagationChangesNetwork() ? EnteredEvidence.none() : copiedCounted;
+		forgetCopiedEvidence();
+		if (!counted.isEmpty()) {
+			propagate(() -> {
+				counted.enterIntoNodes(getInferenceAlgorithm());
+				answer.observe(counted.getNumbers());
+			});
+			if (!all.equals(counted)) {
+				all.enterChangesIntoNodes(counted);
+				screen.getEvidenceTree().updateTree(false);
+			}
+			return;
+		}
+		all.enterIntoNodes(getInferenceAlgorithm());
+		if (!all.getUncertainBesideStates().isEmpty()) {
+			showWithoutEvidence(); // entering both in one node propagates
+		}
+		answer.observe(all.getNumbers());
+		showFindings(false);
+		screen.getEvidenceTree().updateTree(false);
+	}
+
+	private void forgetCopiedEvidence() {
+		copiedEvidence = null;
+		copiedCounted = null;
+	}
+
+	/** The evidence behind the beliefs that show, for an algorithm without {@link #steps}; null if this window didn't calculate them. */
+	private EnteredEvidence countedWithoutSteps;
+
+	/** @return the part of the evidence that the beliefs include, as far as this window knows */
+	private EnteredEvidence countedOf(EnteredEvidence all) {
+		if (failed) {
+			return EnteredEvidence.none(); // the window shows the beliefs without it
+		}
+		EnteredEvidence counted = !(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) ? countedWithoutSteps
+				: steps.isEmpty() ? null : steps.get(step);
+		return counted == null ? all : counted;
+	}
+
+	/**
+	 * Gives the window of a copy of this network the same evidence (#2991): what is entered here, or what the file has as long as
+	 * this network wasn't compiled. The copy enters it when it shows its compiled network. It also gets an algorithm of the same
+	 * kind, so that the two answers can be compared. If that can't be made, the copy keeps its own, and uncertain evidence stays
+	 * out where its numbers would mean something else.
+	 * @param copy the controller of the copy, whose nodes have the same names and states
+	 */
+	public void copyEvidenceTo(SENController copy) {
+		copy.fileEvidence = fileEvidence.forCopy(singleEntityNetwork, copy.singleEntityNetwork);
+		IInferenceAlgorithm same = copy.newAlgorithmLike(getInferenceAlgorithm());
+		if (same != null) {
+			copy.inferenceAlgorithm = same;
+		}
+		if (screen.isCompiled()) {
+			EnteredEvidence here = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+			EnteredEvidence counted = countedOf(here);
+			if (copy.getInferenceAlgorithm().takesNewProbabilities() != getInferenceAlgorithm().takesNewProbabilities()) {
+				List<Node> left = here.getUncertain();
+				here = here.withoutUncertain();
+				counted = counted.withoutUncertain();
+				if (!left.isEmpty()) {
+					String reason = getInferenceAlgorithm().takesNewProbabilities() ? "newProbabilitiesTakenBack" : "likelihoodsTakenBack";
+					String message = MessageFormat.format(resource.getString(reason), names(left));
+					SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+				}
+			}
+			if (!here.isEmpty() || !counted.isEmpty()) {
+				copy.copiedEvidence = here.forCopy(copy.singleEntityNetwork);
+				copy.copiedCounted = counted.forCopy(copy.singleEntityNetwork);
+			}
+		}
+	}
+
+	/** @return a new object of the same class, which counts uncertain evidence the same way; null if it can't be made */
+	private IInferenceAlgorithm newAlgorithmLike(IInferenceAlgorithm algorithm) {
+		try {
+			IInferenceAlgorithm same = algorithm.getClass().getDeclaredConstructor().newInstance();
+			if (same instanceof JunctionTreeAlgorithm) {
+				((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
+			} else {
+				same.setMediator(screen.getController()); // a junction tree has it from its option panel, if it has one
+			}
+			return same.takesNewProbabilities() == algorithm.takesNewProbabilities() ? same : null; // throws if it lacks one that it wraps
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) { // a plug-in's may need more than a constructor
+			Debug.println(SENController.class, "The copy keeps the usual algorithm instead of " + algorithm, e);
+			return null;
+		}
+	}
+
 	/** @return why there is no answer, and then the window has no evidence; null if all went well */
 	private String calculateFileEvidence(int entered) {
 		String problem = null;
@@ -811,6 +948,7 @@ public class SENController {
 		failed = false;
 		if (!(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm)) {
 			forgetSteps();
+			countedWithoutSteps = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
 			return;
 		}
 		EnteredEvidence now = EnteredEvidence.of(singleEntityNetwork, (JunctionTreeAlgorithm) getInferenceAlgorithm(), answer.getObserved());
@@ -1232,6 +1370,7 @@ public class SENController {
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
+		forgetCopiedEvidence(); // the network can change before it is compiled again
 		if (e instanceof TablesRefusedException) {
 			TablesRefusedException refused = (TablesRefusedException) e;
 			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {
@@ -1352,6 +1491,36 @@ public class SENController {
 		
 		this.setCounterForNodeName(getCounterForNodeName() + 1);
 		return node;
+	}
+
+	/** @see NetworkController#insertChanceNode(double, double) */
+	Node insertChanceNode(double x, double y) {
+		int number = 1;
+		while (singleEntityNetwork.getNode(newNodeName("newNodeName", number)) != null) {
+			number++;
+		}
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setPosition(x, y);
+		node.appendState(resource.getString("newNodeFirstState"));
+		node.appendState(resource.getString("newNodeSecondState"));
+		node.setName(newNodeName("newNodeName", number));
+		node.setDescription(newNodeName("newNodeFullName", number));
+		PotentialTable table = (PotentialTable) node.getProbabilityFunction();
+		table.addVariable(node);
+		table.setValue(0, 0.5f);
+		table.setValue(1, 0.5f);
+		singleEntityNetwork.addNode(node);
+		return node;
+	}
+
+	private static String newNodeName(String key, int number) {
+		return resource.getString(key) + number;
+	}
+
+	/** @return whether these are still the names that {@link #insertChanceNode(double, double)} gave, in any language of the program */
+	static boolean isNameOfNewNode(String name, String description) {
+		return description != null && name.matches("(Node|No)_[0-9]+")
+				&& description.matches("(Node|N\u00f3) " + name.substring(name.indexOf('_') + 1));
 	}
 
 	/**

@@ -29,6 +29,9 @@ public interface IPROWL2ModelUser {
 	public static final java.util.List<String> DECISION_NODE_CLASSES = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
 			"DomainDecisionNode", "DomainUtilityNode"));
 
+	/** What a utility node of {@link #DECISION_NAMESPACEURIS} has in place of states. It is no state that the author made (#3869). */
+	public static final String UTILITY_MARK = "utility";
+
 	/** This is the default URI of a PR-OWL 1 (old) ontology */
 	public static final String OLD_PROWL_NAMESPACEURI = "http://www.pr-owl.org/pr-owl.owl";
 	

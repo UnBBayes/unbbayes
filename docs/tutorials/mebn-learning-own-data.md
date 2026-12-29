@@ -369,19 +369,18 @@ The two arcs into `late` do make sense: later in the day, and in the rain, more 
 never that it is the cause.
 
 You can open `learned.ubf` in UnBBayes, with the MEBN plug-in. Keep `learned.owl` beside it, because the two files belong together.
+A column of numbers without empty cells, such as `seats`, has two nodes there: `planes__seats` takes the number itself, such as 149, and
+`planes__seats_group` its group. If you know only the group, use the second one.
 
-If you add a row there by hand, **give it every link.** The MEBN window doesn't say when one is missing. What a flight without a plane gets depends on what
-the model uses:
+If you add a row there by hand, **give it every link that you know.** What happens with a flight without a plane:
 
-| The model uses | A flight without a plane |
-|---|---|
-| the plane's other flights, such as whether any of them was late | has no other flights |
-| a value of the plane, such as its year | has an unknown one: the answer is an average over all planes |
-| a value two links away, such as the country of the plane's maker | gets a fixed answer that means nothing |
+- **Nobody knows its plane,** so UnBBayes counts every plane that it could be. Planes that explain the other findings better count more. The answer comes
+  with a message that starts with *Nobody knows*.
+- **With many planes, UnBBayes can stop** and say that a table would be too large. Then ask once for each plane that it could be.
+- **It doesn't mean that the flight has no plane.** The model has no answer for such a flight, because it learned only from flights with a plane.
 
-If you don't know the plane, ask once for each plane that it could be.
-
-The first line is new in version 0.4.0. A model that an earlier version saved answers with an average there, too, until you learn or export it again.
+This needs the MEBN plug-in 1.26.0 or later. Earlier versions could give a wrong answer without a message, so ask again if you saved any. More about it:
+[When nobody knows a link in MEBN](../user-guide/mebn-unknown-links.md).
 
 ## 8. Leave out what makes no sense
 
