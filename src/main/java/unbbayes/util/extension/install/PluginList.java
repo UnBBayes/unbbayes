@@ -100,7 +100,7 @@ public final class PluginList {
 			throw new JSONException(name + ": a ZIP with " + size + " bytes and " + contains.size() + " plug-ins");
 		}
 		return new PluginRelease(name, matching(VERSION, from.getString("version")), from.getString("file"), size,
-				matching(SHA256, from.getString("sha256")), need(from.getJSONObject("unbbayes")), contains, needs);
+				matching(SHA256, from.getString("sha256")), need(from.getJSONObject("unbbayes")), contains, needs, from.optJSONObject("whatsNew"));
 	}
 
 	private static PluginNeed need(JSONObject from) {
@@ -132,7 +132,7 @@ public final class PluginList {
 			each.getNeeds().forEach((id, need) -> needs.put(id, write(need)));
 			plugins.getJSONObject(each.getName()).getJSONArray("versions").put(new JSONObject().put("version", each.getVersion())
 					.put("unbbayes", write(each.getUnBBayes())).put("contains", contains).put("needs", needs).put("file", each.getFile())
-					.put("size", each.getSize()).put("sha256", each.getSha256()));
+					.put("size", each.getSize()).put("sha256", each.getSha256()).putOpt("whatsNew", each.getWhatsNew()));
 		}
 		return new JSONObject().put("format", FORMAT).put("plugins", plugins);
 	}

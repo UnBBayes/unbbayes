@@ -10,13 +10,17 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import org.java.plugin.registry.Version;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -147,6 +151,91 @@ public final class PluginPage {
 	/** @return the plug-in that it became part of; null if it is one of its own */
 	String getReplacedBy() {
 		return text.optString("replacedBy", null);
+	}
+
+	/** @return what <i>Experimental</i> means for this one; null if it is supported */
+	public String getExperimental(Locale language) {
+		return isSupported() ? null : in(text, "experimental", language);
+	}
+
+	/** @return one or two paragraphs about what it is good for; empty if the texts have none */
+	public List<String> getGoodFor(Locale language) {
+		return paragraphs(text.optJSONObject("goodFor"), language);
+	}
+
+	/** @return the name to look for in UnBBayes, such as <i>Learning</i>; null if there is none, and then the place says enough */
+	public String getItem(Locale language) {
+		return in(text.optJSONObject("where"), "item", language);
+	}
+
+	/** @return where that shows, such as <i>in the Tools menu</i>; null if the texts don't say it */
+	public String getPlace(Locale language) {
+		return in(text.optJSONObject("where"), "place", language);
+	}
+
+	/** @return its tutorial, as a path in our repository; null if it has none */
+	public String getTutorial(Locale language) {
+		return in(text, "tutorial", language);
+	}
+
+	/** @return the name of what it also needs, such as <i>A PostgreSQL server</i>; null if nothing */
+	public String getAlsoNeeded(Locale language) {
+		return in(text.optJSONObject("alsoNeeds"), "what", language);
+	}
+
+	/** @return the page that says how to set up what it also needs, as a path in our repository; null if there is none */
+	public String getHowTo(Locale language) {
+		return in(text.optJSONObject("alsoNeeds"), "howTo", language);
+	}
+
+	/** @return the endings of the files that it opens, such as <code>.mln</code>; mostly empty */
+	public List<String> getReads() {
+		return texts(text.optJSONArray("reads"));
+	}
+
+	/**
+	 * @param version the installed one, or the one that would be installed; null if nobody knows it, and then every sentence counts
+	 * @return what somebody has to know before using that version; mostly empty
+	 */
+	public List<String> getGoodToKnow(String version, Locale language) {
+		List<String> all = new ArrayList<String>();
+		JSONArray sentences = text.optJSONArray("goodToKnow");
+		for (int i = 0; sentences != null && i < sentences.length(); i++) {
+			JSONObject each = sentences.optJSONObject(i);
+			String sentence = each == null ? "" : in(each, language);
+			String last = each == null ? "" : each.optString("upTo");
+			boolean isOver = version != null && !last.isEmpty() && Version.parse(version).compareTo(Version.parse(last)) > 0;
+			if (!sentence.isEmpty() && !isOver) {
+				all.add(sentence);
+			}
+		}
+		return all;
+	}
+
+	/** @return the texts of one language, or the English ones; empty if there are none. Also for {@link PluginRelease#getWhatsNew} */
+	static List<String> paragraphs(JSONObject languages, Locale language) {
+		if (languages == null) {
+			return Collections.emptyList();
+		}
+		List<String> own = texts(languages.optJSONArray(language.getLanguage()));
+		return own.isEmpty() ? texts(languages.optJSONArray("en")) : own;
+	}
+
+	/** Leaves out what isn't a text: the page can do without it, and a later UnBBayes may know what it is. */
+	private static List<String> texts(JSONArray from) {
+		List<String> all = new ArrayList<String>();
+		for (int i = 0; from != null && i < from.length(); i++) {
+			if (from.opt(i) instanceof String && !from.getString(i).trim().isEmpty()) {
+				all.add(from.getString(i));
+			}
+		}
+		return all;
+	}
+
+	private static String in(JSONObject from, String field, Locale language) {
+		JSONObject languages = from == null ? null : from.optJSONObject(field);
+		String found = languages == null ? "" : in(languages, language);
+		return found.isEmpty() ? null : found;
 	}
 
 	private static String in(JSONObject languages, Locale language) {
