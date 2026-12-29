@@ -400,36 +400,36 @@ export function AccountProvider({
         />
       )}
       {/* the region is there before its text, so a screen reader reads the text when it comes */}
-      {state === 'on' && (
-        <div className="ub-toasts">
-          <div role="status">{notice?.seconds ? (
-              <Countdown notice={notice} messages={messages} onClose={() => setNotice(null)} />
-            ) : (
-              notice && !notice.problem && (
-                <Toast
-                  notice={notice}
-                  label={words.close}
-                  onClose={() => setNotice(null)}
-                  button={
-                    notice.share && (
-                      <button
-                        type="button"
-                        className="ub-button"
-                        onClick={() => {
-                          setNotice(null);
-                          wantShare(true);
-                        }}
-                      >
-                        {words.share}
-                      </button>
-                    )
-                  }
-                />
-              )
-            )}</div>
+      <div className="ub-toasts">
+        <div role="status">{notice?.seconds ? (
+            <Countdown notice={notice} messages={messages} onClose={() => setNotice(null)} />
+          ) : (
+            notice && !notice.problem && (
+              <Toast
+                notice={notice}
+                label={words.close}
+                onClose={() => setNotice(null)}
+                button={
+                  notice.share && (
+                    <button
+                      type="button"
+                      className="ub-button"
+                      onClick={() => {
+                        setNotice(null);
+                        wantShare(true);
+                      }}
+                    >
+                      {words.share}
+                    </button>
+                  )
+                }
+              />
+            )
+          )}</div>
+        {state === 'on' && (
           <div role="alert">{notice?.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />}</div>
-        </div>
-      )}
+        )}
+      </div>
     </AccountContext.Provider>
   );
 }

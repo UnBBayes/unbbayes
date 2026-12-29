@@ -17,7 +17,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ## What's new in 1.3.0
 
-Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120), except the last two.
+Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120), except the last one.
 
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
   decisions each one shows the best expected utility you can still reach (#3531).
@@ -27,7 +27,10 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
   If you used such numbers from 1.2.0 or earlier, open the network again and check them.
 - **You can rule out one option of a decision** (#3675), and the others stay open.
 - **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
+- **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
+- **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
+  [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
 
 ## What's new in 1.2.0
 
@@ -56,7 +59,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
 
 ### Known limits of 1.2.0
 
-Web 1.1.0 has these limits too. Version 1.3.0 repairs them, except the last two.
+Web 1.1.0 has these limits too. Version 1.3.0 repairs them, except the last one.
 
 - **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
 - **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
@@ -194,6 +197,9 @@ To build a network, pick a node tool and click the canvas, or double-click the c
 bottom of one node to the top of another to add an arc. Select a node or an arc and press Delete to
 remove it. **Auto layout** (L) arranges the network.
 
+Drag a node to move it. The arrow keys move the selected nodes too, in small steps, or in larger ones with Shift. Presses
+in a row are one step for **Undo**.
+
 Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
 the same network in two tabs, both see every change.
 
@@ -201,6 +207,17 @@ In a very large network, an edit can be too large to undo in one step. Before yo
 editor asks, and you can cancel and export the network first. After any other edit like that, it says that undo
 starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use
 the desktop app. The changes after it are saved as usual.
+
+### When a change isn't saved yet
+
+Every change is saved on the server at once, and the status bar says **Connected**. If that takes longer than 2 seconds, it says
+**Saving changes…**, or **Connecting… changes not saved yet** while the connection is lost. Until then nobody else sees the change.
+
+- **You can reload or leave the page.** Changes that aren't saved yet stay in this browser and are made when you open the network here again.
+  If one has waited longer than 2 seconds, the browser asks first whether you want to leave.
+- **A change is made only if what it touches still looks as it did.** Otherwise a list says which changes couldn't be made, and why.
+- **Whose changes they are:** those you made signed in wait for your account. Those made without an account wait for this browser.
+- **After 30 days** they are deleted. If the browser can't store anything, it asks before you leave, because the changes would be lost.
 
 ## Evidence
 
@@ -353,7 +370,7 @@ page asks again.
 
 The button with your name opens the account menu, with **Sign out** at its end. You stay signed in for up to 90 days, or until you haven't used the editor
 for 14 days. If your sign-in ends while you edit, the editor says so. Changes that weren't saved yet stay in that browser for 30 days,
-and are saved when you sign in with the same account.
+and are saved when you sign in with the same account and open the network. [When a change isn't saved yet](#when-a-change-isnt-saved-yet) has the rest.
 
 ### Your networks
 
@@ -443,7 +460,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
 - **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
-- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples and your display settings (theme, panels) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else.
+- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples, your display settings (theme, panels) and changes that weren't saved when you left the page (for 30 days at most) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else; the changes go to the server when you open the network again.
 - **Where you can sign in,** the server also sets the cookies it needs to keep you signed in, to open your networks as a guest and to protect forms. What an account keeps, and for how
   long, is in the site's **Privacy notice**. The sign-in dialog and the account menu link to it.
 

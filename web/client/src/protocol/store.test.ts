@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_DELETED, NETWORK_DELETED, NO_ACCESS, NetworkStore, SERVER_FULL, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
 import { judge } from './kept';
-import { UNSENT_KEPT_MS, forgetExpired, forgetUnsent, keepUnsent, unsentEdits } from './unsent';
+import { UNSENT_KEPT_MS, forgetExpired } from './unsent';
 import type { NetworkDoc } from './types';
+import { keepAs, keptIn } from '../test/unsent';
 
 class FakeSocket implements SocketLike {
   sent: Record<string, unknown>[] = [];
@@ -426,7 +427,16 @@ describe('when the sign-in or the access ends (#3075)', () => {
   let sockets: FakeSocket[];
   const last = () => sockets[sockets.length - 1];
   const close = (code: number, reason?: string) => last().onclose?.({ code, reason });
-  const ready = (extra: Record<string, unknown> = {}) => last().push({ type: 'ready', networkId: 'n1', version: 2, ...extra });
+  /** The edits that the server has, for the page's question (#3809). */
+  let there: string[];
+  /** Answers that question, if the page asked it. */
+  const tell = () => last().sent.splice(0).forEach((m) => (m.type === 'logged'
+    ? last().push({ type: 'accepted', networkId: 'n1', version: 2, clientOpId: m.clientOpId, logged: false, duplicate: false, result: { ok: true, data: { logged: there.filter((id) => (m.ids as string[]).includes(id)) } } })
+    : last().sent.push(m)));
+  const ready = (extra: Record<string, unknown> = {}) => {
+    last().push({ type: 'ready', networkId: 'n1', version: 2, logged: true, ...extra });
+    tell();
+  };
   const state = () => last().push({ type: 'state', ...garden });
 
   /** A page of the editor: its own store, with ids no other page has. */
@@ -465,6 +475,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     vi.useFakeTimers();
     localStorage.clear();
     sockets = [];
+    there = [];
   });
   afterEach(() => vi.useRealTimers());
 
@@ -642,6 +653,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     state();
     ready();
     store.signedInAs('ana');
+    tell();
     expect(last().ops().map((o) => [o.clientOpId, o.action])).toEqual([['a1', 'add_node'], ['a2', 'move_node']]);
     last().push({ type: 'accepted', networkId: 'n1', version: 3, clientOpId: 'a1', logged: true, duplicate: false });
     // Rain is gone meanwhile: listed, and not shown as a refusal of something just done
@@ -663,18 +675,18 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(last().ops()[0]).not.toHaveProperty('touched');
     expect(store.view()!.nodes.find((n) => n.name === 'Rain')!.x).toBe(77);
     expect(store.dropped.map((o) => [o.clientOpId, o.why])).toEqual([['a2', 'changed']]);
-    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a1']);
+    expect(keptIn('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a1']);
   });
 
-  it('forgets without a word what the network already has (#3376)', async () => {
-    const before = await signedOutWithEdits();
-    const added = before.view()!.nodes.find((n) => n.name === 'B')!;
+  it('forgets without a word what the server already has, also if it is gone again since (#3376, #3809)', async () => {
+    await signedOutWithEdits();
+    there = ['a1'];
     const store = page('b', 'ana');
-    last().push({ type: 'state', ...garden, version: 3, nodes: [...garden.nodes, added] });
+    last().push({ type: 'state', ...garden, version: 3 });
     ready({ version: 3 });
     expect(last().ops().map((o) => o.clientOpId)).toEqual(['a2']);
     expect(store.dropped).toEqual([]);
-    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a2']);
+    expect(keptIn('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a2']);
   });
 
   it('sends them again after another reload in between, until each is answered', async () => {
@@ -726,13 +738,13 @@ describe('when the sign-in or the access ends (#3075)', () => {
 
   it('forgets each one 30 days after it was kept, also when a later one joins it', () => {
     const op = (clientOpId: string) => ({ clientOpId, action: 'move_node', args: {}, baseVersion: 1 });
-    const ids = () => unsentEdits('ana', 'n1').map((o) => o.clientOpId);
-    keepUnsent('ana', 'n1', [op('old'), op('older')]);
+    const ids = () => keptIn('ana', 'n1').map((o) => o.clientOpId);
+    keepAs('ana', 'n1', [op('old'), op('older')]);
     vi.advanceTimersByTime(1000);
-    keepUnsent('ana', 'n1', [op('new')]);
-    forgetUnsent('ana', 'n1', 'older');
-    expect(ids()).toEqual(['old', 'new']);
+    keepAs('ana', 'n1', [op('new')]);
+    expect(ids()).toEqual(['old', 'older', 'new']);
     vi.advanceTimersByTime(UNSENT_KEPT_MS - 1000);
+    forgetExpired();
     expect(ids()).toEqual(['new']);
   });
 
@@ -781,7 +793,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     ready({ shared: { role } });
     expect(store.ended).toBe(keeps ? 'signed-out' : null);
     expect(last().ops().map((o) => o.clientOpId)).toEqual(keeps ? [] : ['a1']);
-    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(keeps ? ['a1'] : []);
+    expect(keptIn('ana', 'n1').map((o) => o.clientOpId)).toEqual(keeps ? ['a1'] : []);
   });
 
   it.each([
@@ -792,13 +804,13 @@ describe('when the sign-in or the access ends (#3075)', () => {
     state();
     ready();
     close(SIGN_IN_NEEDED);
-    keepUnsent('ana', 'n1', [{ clientOpId: 'a1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 }, baseVersion: 2 }]);
+    keepAs('ana', 'n1', [{ clientOpId: 'a1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 }, baseVersion: 2 }]);
     ready({ shared: { role: 'viewer' } });
     expect(last().ops()).toEqual([]);
-    expect(unsentEdits('ana', 'n1')).toHaveLength(1);
+    expect(keptIn('ana', 'n1')).toHaveLength(1);
     close(code);
     expect(store.dropped.map((o) => o.clientOpId)).toEqual(dropped);
-    expect(unsentEdits('ana', 'n1')).toHaveLength(1 - dropped.length);
+    expect(keptIn('ana', 'n1')).toHaveLength(1 - dropped.length);
   });
 
   it('connects again after a claim, from the version it has, and hears that the network is no longer from before accounts', () => {
@@ -827,7 +839,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     last().push({ type: 'op', networkId: 'n1', version: store.confirmed!.version + 1, clientOpId: 'b', author: 'bruno', action: 'set_cpt', args: rain(0.6) });
     ready({ shared: { role: 'viewer' } });
     expect(store.ended).toBe('signed-out');
-    const [kept] = unsentEdits('ana', 'n1');
+    const [kept] = keptIn('ana', 'n1');
     expect(judge(store.confirmed!, [kept])).toEqual(['changed']);
   });
 
@@ -854,6 +866,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     ready({ shared: { role: 'viewer', member: true } });
     expect(store.dropped).toEqual([]);
     store.signedInAs('ana');
+    tell();
     expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1', 'a2']);
     expect(last().ops()).toEqual([]);
   });

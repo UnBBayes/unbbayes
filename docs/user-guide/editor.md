@@ -98,7 +98,7 @@ starts in *edit mode*. From top to bottom it has:
 
 To rename a node, select it, type the new name in **Name:** and press **Enter**. The description works
 the same way in **Description:**. A node name is its identifier in files and on the command line; the
-description is free text.
+description is free text. From UnBBayes 5.0, a description that is still the node's old name changes with it.
 
 To delete a node, select it and press **Delete**, or use **Delete Item**.
 
@@ -106,6 +106,9 @@ Right-click a node for more commands: **Resize to fit text**, **Color Change**, 
 horizontally**, **Auto distribute vertically**, **Node Align: Left**, **Node Align: Right**, **Node Align:
 Top**, **Node Align: Bottom**, **Node Distribution: Vertical**, **Node Distribution: Horizontal**, **Belief
 bar** and **Properties...**.
+
+In the new window of UnBBayes 5.0, a node can look larger than it is saved, to show its whole name. If you resize it, the size you
+see becomes the node's own, so a small drag can be a large step for the node.
 
 ### Arcs
 

@@ -101,11 +101,15 @@ de edição*. De cima para baixo, ela tem:
 
 Para mudar o nome de um nó, selecione-o, digite o nome novo em **Nome:** e tecle **Enter**. A **Descrição:** muda do
 mesmo jeito. O nome identifica o nó nos arquivos e na linha de comando; a descrição é um texto livre.
+A partir do UnBBayes 5.0, uma descrição que ainda é o nome antigo do nó muda junto com ele.
 
 Para excluir um nó, selecione-o e tecle **Delete**, ou use **Deletar Item**.
 
 Clique em um nó com o botão direito para ver mais comandos: ajustar o tamanho ao texto, mudar a cor, alinhar e
 distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**.
+
+Na janela nova do UnBBayes 5.0, um nó pode aparecer maior do que foi salvo, para mostrar o nome inteiro. Se você mudar o tamanho
+dele, o tamanho que você vê passa a ser o do nó; por isso, um pequeno arrasto pode ser um grande passo para o nó.
 
 ### Arcos
 
@@ -164,7 +168,7 @@ devolve a rede como estava, com todas as tabelas.
 
 **Opções Globais** abre uma janela com duas abas e os botões **Confirmar**, **Repor** e **Cancelar**:
 
-- **Algoritmo de Inferência**: a lista **Algoritmos disponíveis** tem **Árvore de Junção**, e mais opções se você
+- **Algoritmo de Inferência**: a lista **Algoritmos disponíveis** tem **Árvore de junção**, e mais opções se você
   instalar plug-ins (veja [Algoritmos de inferência e de aprendizagem](algoritmos.md)).
 - **Diversos**: **Gerar Log**, agrupar os cabeçalhos das tabelas, manter a primeira coluna visível, usar a descrição
   como rótulo dos nós e dividir as tabelas em páginas.

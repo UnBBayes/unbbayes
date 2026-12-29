@@ -6,6 +6,8 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.5.0 (unreleased)
 
+- **MEBN Learning needs UnBBayes 4.53.0 or later (but not 5.0) and the MEBN plug-in 1.26.0 or later** (#3398); it was 4.50.0 and 1.25.0. The Java part brings both, so the command line needs nothing new. **An answer can differ from 0.4.0's when nobody knows a link** (#4173): MEBN now averages over all rows that the link could lead to. When MEBN had to leave some of them out, `query` says so.
+- **You can choose how `learn-data` treats small counts** (#3399). `--prior CELL1` often accepts a link with fewer rows than the usual `BDeu1`. That can find more of the real links when you have little data, but it can also accept a link that isn't there. With several rows for each person, customer or patient, keep `BDeu1`. Without the option, `BDeu1` is used, and the same tables give the same model as in 0.4.0. The report names the prior. See [docs/learn-data.md](docs/learn-data.md#how-the-learner-treats-small-counts).
 - **For programs: `ForwardSampler` refuses evidence that isn't one observed state** (#4288). It took "not this state" for that very state, and a number for each state for the first state, with no message. Now it names the node and stops. No command of this package could meet this, because the worlds that `e2e` samples have no evidence, so no result changes. See [docs/sampling.md](docs/sampling.md#what-is-grounded-and-drawn).
 
 ## 0.4.0 (2026-12-26)

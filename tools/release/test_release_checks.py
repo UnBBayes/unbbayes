@@ -246,6 +246,20 @@ class ReleaseChecksTest(unittest.TestCase):
         self.assertEqual(0, code, out)
         self.assertIn("all 1 passed", out)
 
+    def test_a_cut_stops_no_other_change_into_main(self):
+        # #4110: the branch has MEBN 1.23.2, and main says 1.23.1 as before
+        self.git("checkout", "-q", "-b", "release/mebn-1.23.2")
+        self.write("modules/mebn/pom.xml", pom(MEBN, "1.23.2"))
+        self.commit("1.23.2")
+        self.git("checkout", "-q", "main")
+        self.git("checkout", "-q", "-b", "work")
+        self.commit("another change")
+        folder = self.checkout("work", base=True)
+        code, out = self.run_checks(folder, "pull-request", "--target", "main", "--steps-base", "HEAD^1")
+        self.assertEqual(0, code, out)
+        self.assertIn("::warning", out)
+        self.assertEqual(1, self.run_checks(folder, "pull-request", "--target", "refs/heads/main")[0])
+
     def test_names_missing_on_main_fails(self):
         code, out = self.run_checks(self.checkout("main"), "tree", "--target", "refs/heads/main")
         self.assertEqual(1, code)

@@ -16,7 +16,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Novidades da 1.3.0
 
-Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120), menos os dois últimos.
+Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120), menos o último.
 
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
   decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
@@ -26,7 +26,10 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
   Se você usou esses números da 1.2.0 ou de uma versão anterior, abra a rede de novo e confira.
 - **Você pode descartar uma opção de uma decisão** (#3675), e as outras continuam em aberto.
 - **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
+- **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
+- **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
+  [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
 
 ## Novidades da 1.2.0
 
@@ -55,7 +58,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 
 ### Limites conhecidos da 1.2.0
 
-A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige, menos os dois últimos.
+A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige, menos o último.
 
 - **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
 - **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
@@ -195,6 +198,9 @@ Para construir uma rede, escolha uma ferramenta de nó e clique no canvas, ou cl
 canvas. Arraste da parte de baixo de um nó até o topo de outro para adicionar um arco. Selecione um nó ou
 um arco e pressione Delete para removê-lo. **Organizar automaticamente** (L) arruma a rede.
 
+Arraste um nó para movê-lo. As teclas de seta também movem os nós selecionados, em passos pequenos, ou maiores com Shift.
+Vários toques seguidos são um só passo para **Desfazer**.
+
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
 
@@ -202,6 +208,17 @@ Em uma rede muito grande, uma edição pode ser grande demais para desfazer de u
 tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
 tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
 faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
+
+### Quando uma alteração ainda não foi salva
+
+Cada alteração é salva no servidor na hora, e a barra de status diz **Conectado**. Se isso demora mais de 2 segundos, ela diz
+**Salvando alterações…**, ou **Conectando… alterações ainda não salvas** enquanto não há conexão. Até lá, ninguém mais vê a alteração.
+
+- **Você pode recarregar a página ou sair dela.** As alterações que ainda não foram salvas ficam neste navegador e são feitas quando você abre a rede
+  aqui de novo. Se uma delas esperou mais de 2 segundos, o navegador pergunta antes se você quer sair.
+- **Uma alteração só é feita se aquilo que ela muda continua como estava.** Caso contrário, uma lista diz quais alterações não puderam ser feitas e por quê.
+- **De quem são as alterações:** as que você fez com a conta aberta esperam pela sua conta. As que foram feitas sem conta esperam por este navegador.
+- **Depois de 30 dias** elas são apagadas. Se o navegador não consegue guardar nada, ele pergunta antes de você sair, porque as alterações se perderiam.
 
 ## Evidências
 
@@ -356,7 +373,7 @@ página inicial, pergunta de novo.
 
 O botão com o seu nome abre o menu da conta, com **Sair** no fim. Sua conta fica aberta por até 90 dias, ou até você passar 14 dias sem
 usar o editor. Se a sessão terminar enquanto você edita, o editor avisa. As alterações que ainda não tinham sido salvas ficam naquele navegador por 30 dias
-e são salvas quando você entra com a mesma conta.
+e são salvas quando você entra com a mesma conta e abre a rede. O resto está em [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
 
 ### Suas redes
 
@@ -446,7 +463,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 
 - **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
 - **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
-- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos e as suas preferências de exibição (tema, painéis) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos, as suas preferências de exibição (tema, painéis) e as alterações que não tinham sido salvas quando você saiu da página (por no máximo 30 dias) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar; as alterações vão para o servidor quando você abre a rede de novo.
 - **Onde é possível entrar em uma conta,** o servidor também define os cookies de que precisa para manter a sua conta aberta, abrir as suas redes de visitante e proteger formulários. O que uma conta guarda, e por quanto
   tempo, está no **Aviso de privacidade** do site. A janela para entrar e o menu da conta apontam para ele.
 

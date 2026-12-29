@@ -87,6 +87,8 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 
 	/** Sums of the sampled Markov-blanket distributions of the one-chain sampler. */
 	protected Map<Node, Float[]> marginalMap;
+	/** The sums behind {@link #marginalMap}. A <code>float</code> rounded each addend when there were millions of samples (#4317). */
+	private Map<Node, double[]> marginalSums;
 
 	/** Load resource file from util */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
@@ -162,6 +164,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		this.sampleSize = nTrials;
 		this.lastChains = null;
 		this.marginalMap = new HashMap<Node, Float[]>();
+		this.marginalSums = new HashMap<Node, double[]>();
 		Float[] marginal;
 		for (Node node : pn.getNodes()) {
 			marginal = new Float[node.getStatesSize()];
@@ -169,6 +172,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				marginal[i] = 0.0f;
 			}
 			marginalMap.put(node, marginal);
+			marginalSums.put(node, new double[marginal.length]);
 		}
 		this.indexCache = null;
 		this.parentsCache = null;
@@ -273,13 +277,14 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			TreeVariable node = (TreeVariable)samplingNodeOrderQueue.get(i);
 			if (!isObserved(node)) {
 				marginal = new float[node.getStatesSize()];
-				float sum = 0.0f;
+				double[] sums = marginalSums.get(node);
+				double sum = 0;
 				for (int j = 0; j < marginal.length; j++) {
 					// NOTE dividing by nTrials can also normalize, but it is not certain whether we really executed nTrials samples in an anytime inference
 					// because we may have had aborted execution, so it is unsafe to divide by nTrials
-					sum += marginalMap.get(node)[j];
+					sum += sums[j];
 				}
-				if (sum <= 0.0f) {
+				if (sum <= 0) {
 					// number of samples was not enough to fill this marginal. Fill with uniform by default
 					for (int j = 0; j < marginal.length; j++) {
 						marginal[j] = 1f/marginal.length;
@@ -287,7 +292,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				} else {
 					// just normalize
 					for (int j = 0; j < marginal.length; j++) {
-						marginal[j] = marginalMap.get(node)[j]/sum;
+						marginal[j] = (float) (sums[j] / sum);
 					}
 				}
 				node.initMarginalList();
@@ -385,9 +390,11 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 * @param pmf its distribution given its Markov blanket in the current state
 	 */
 	private void addToMarginals(Node node, double[] pmf) {
-		Float[] unweighted = marginalMap.get(node);
+		Float[] unweighted = marginalMap.get(node); // for subclasses
+		double[] sums = marginalSums.get(node);
 		for (int j = 0; j < pmf.length; j++) {
-			unweighted[j] += (float)pmf[j];
+			sums[j] += pmf[j];
+			unweighted[j] = (float) sums[j];
 		}
 	}
 

@@ -281,6 +281,83 @@ class EditingHandlerTest {
 		assertEquals(List.of(1L, 2L), bob.opVersions());
 	}
 
+	private static List<Object> logged(Client client, String... ids) throws Exception {
+		client.send(new JSONObject().put("type", "logged").put("clientOpId", "q1").put("ids", new JSONArray(List.of(ids))));
+		JSONObject answer = client.next("accepted");
+		assertEquals("q1", answer.getString("clientOpId"));
+		assertFalse(answer.getBoolean("logged"), "a question is no edit");
+		return answer.getJSONObject("result").getJSONObject("data").getJSONArray("logged").toList();
+	}
+
+	/**
+	 * A guest's edit had no answer when the page was left, and the browser makes it again after signing in (#3809). The first
+	 * copy can come before or after the second: in both orders it is in the log once, with the first author.
+	 */
+	@Test
+	void theSameEditUnderTwoAuthorsIsLoggedOnceInBothOrders() throws Exception {
+		String id = service.create();
+		edit(id, "new_network", "{\"name\":\"Garden\"}");
+		Client before = connect(id, "author=before");
+		Client after = connect(id, "author=after");
+		before.next("ready");
+		after.next("ready");
+		// the numbers as each side writes them, which is not always the same text
+		String rain = "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"],\"x\":10,\"y\":20}";
+		String same = "{\"y\":20.0,\"states\":[\"yes\",\"no\"],\"x\":10.0,\"name\":\"Rain\"}";
+		String wet = "{\"name\":\"Wet\",\"states\":[\"yes\",\"no\"]}";
+		for (Client[] order : new Client[][] { { before, after }, { after, before } }) {
+			boolean first = order[0] == before;
+			String op = first ? "k1" : "k2";
+			order[0].send(op(op, 1, "add_node", first ? rain : wet));
+			long version = order[0].next("accepted").getLong("version");
+			order[1].send(op(op, 1, "add_node", first ? same : wet));
+			JSONObject again = order[1].next("accepted");
+			assertTrue(again.getBoolean("duplicate"));
+			assertEquals(version, again.getLong("version"));
+			assertEquals(version, service.version(id));
+			assertEquals(first ? "before" : "after", service.opsAfter(id, version - 1).get(0).author());
+		}
+	}
+
+	/** Everybody sees the ids of a network's edits, so another edit with a known id is an edit of its own (#3809). */
+	@Test
+	void anotherEditWithAKnownIdIsMade() throws Exception {
+		String id = service.create();
+		edit(id, "new_network", "{\"name\":\"Garden\"}");
+		Client ana = connect(id, "author=ana");
+		Client bob = connect(id, "author=bob");
+		ana.send(op("k1", 1, "add_node", "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"]}"));
+		assertEquals(2, ana.next("accepted").getLong("version"));
+		bob.send(op("k1", 1, "add_node", "{\"name\":\"Wet\",\"states\":[\"yes\",\"no\"]}"));
+		JSONObject made = bob.next("accepted");
+		assertFalse(made.getBoolean("duplicate"));
+		assertEquals(3, made.getLong("version"));
+	}
+
+	/** The page asks which edits that it kept are there, before it makes the others (#3809). */
+	@Test
+	void saysWhichEditsAreLoggedWhoeverMadeThemAndAfterThoseSentBefore() throws Exception {
+		String id = service.create();
+		edit(id, "new_network", "{\"name\":\"Garden\"}");
+		Client ana = connect(id, "author=ana");
+		assertTrue(ana.next("ready").getBoolean("logged"));
+		ana.send(op("k1", 1, "add_node", "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"]}"));
+		ana.next("accepted");
+		ana.send(op("k2", 2, "remove_node", "{\"name\":\"Rain\"}"));
+		ana.next("accepted");
+		Client bob = connect(id, "author=bob");
+		// sent in one go: the edit is ahead of the question, so it counts
+		bob.send(op("k3", 3, "add_node", "{\"name\":\"Wet\",\"states\":[\"yes\",\"no\"]}"));
+		bob.send(new JSONObject().put("type", "logged").put("clientOpId", "q0").put("ids", new JSONArray(List.of("k3"))));
+		assertEquals("k3", bob.next("accepted").getString("clientOpId"));
+		assertEquals(List.of("k3"), bob.next("accepted").getJSONObject("result").getJSONObject("data").getJSONArray("logged").toList());
+		assertEquals(List.of("k1", "k2"), logged(bob, "k2", "no-such-edit", "k1"), "also when the node is gone again");
+		assertEquals(List.of(), logged(bob, "no-such-edit"));
+		assertEquals(4, service.version(id), "asking changes nothing");
+		bob.send(new JSONObject().put("type", "logged").put("clientOpId", "q2"));
+		assertEquals("invalid_message", bob.next("error").getString("code"));
+	}
+
 	/** A client that connects and never reads. */
 	static final class Stuck implements WebSocket.Listener {
 		@Override
