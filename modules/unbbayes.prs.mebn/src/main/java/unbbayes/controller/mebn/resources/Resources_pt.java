@@ -37,6 +37,30 @@ public class Resources_pt extends ControllerResources_pt {
 	static final Object[][] contents =
 	{	
 		
+		/* The engine's lock (#2959): {0} is one of the holders below, or a plug-in's name */
+		{"engineBusy", "O motor MEBN est\u00e1 ocupado com {0}. Tente de novo quando terminar."},
+		/* {0} is the model's name */
+		{"engineHolderQuery", "uma pergunta sobre {0}"},
+		{"engineHolderKnowledgeBase", "a base de conhecimento de {0}"},
+		{"engineHolderHeadless", "uma pergunta de um script ou plug-in"},
+
+		/* No answer for the findings (#3185); the core's network window says the same */
+		{"impossibleFindings", "Estas evid\u00eancias n\u00e3o podem ser todas verdadeiras: juntas, elas t\u00eam probabilidade 0 neste modelo. Remova ou mude uma delas."},
+		{"tooImprobableFindings", "Estas evid\u00eancias s\u00e3o t\u00e3o improv\u00e1veis juntas que o UnBBayes n\u00e3o consegue calcular uma resposta. Remova ou mude algumas delas."},
+		{"numbersWithoutFindings", "At\u00e9 l\u00e1, os outros n\u00f3s mostram suas probabilidades sem nenhuma evid\u00eancia."},
+		{"statusWithoutFindings", "Sem resposta para estas evid\u00eancias. Os n\u00fameros mostrados n\u00e3o as incluem."},
+
+		/* A second finding for the same entities (#3873); the new editor says the same */
+		{"findingAlready", "{0} j\u00e1 tem o valor {1}. Remova-o antes."},
+		{"findingAlreadyAlone", "J\u00e1 tem o valor {0}. Remova-o antes."},
+		{"findingUncertain", "{0} j\u00e1 tem uma evid\u00eancia incerta. Remova-a antes."},
+		{"findingUncertainAlone", "J\u00e1 tem uma evid\u00eancia incerta. Remova-a antes."},
+		{"findingUncertainValue", "evid\u00eancia incerta"},
+		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
+		{"findingLeftOut", "{0} tem mais de um valor. Este vale: {1}. Este ficou de fora: {2}."},
+		{"findingsLeftOutMore", "... e mais {0}."},
+		{"loadedButLeftOut", "O arquivo foi carregado, mas nem todas as suas evid\u00eancias."},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "Nenhuma MFrag encontrada"}, 
 		

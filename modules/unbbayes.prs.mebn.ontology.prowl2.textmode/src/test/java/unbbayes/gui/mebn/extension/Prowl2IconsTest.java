@@ -32,7 +32,8 @@ public class Prowl2IconsTest {
 	/**
 	 * The icon code calls SvgIcons.fromUrl and IconController.svgOrBitmap, which first
 	 * shipped in core 4.37.52; an older core would throw NoClassDefFoundError or
-	 * NoSuchMethodError at the first icon lookup, so plugin.xml asks for that core (#1805).
+	 * NoSuchMethodError at the first icon lookup, so plugin.xml asks for a later core (#1805).
+	 * Since #3333 it names 4.50.0, the oldest one that the plug-in is tested with, and refuses a 5.0 core (#3167).
 	 */
 	@Test
 	public void requiresACoreWithSvgIcons() throws Exception {
@@ -48,8 +49,8 @@ public class Prowl2IconsTest {
 			}
 		}
 		assertTrue("plugin.xml imports the core", core != null);
-		assertEquals("4.37.52", core.getAttribute("plugin-version"));
-		assertEquals("greater-or-equal", core.getAttribute("match"));
+		assertEquals("4.50.0", core.getAttribute("plugin-version"));
+		assertEquals("compatible", core.getAttribute("match"));
 	}
 
 

@@ -4,19 +4,22 @@
     "the `site` tag (the core docs, mkdocs.yml, the nav and every page no product claims) and lays each product's pages",
     "over it from that product's own tag, so a deploy for one product never rolls another back.",
     "A product's release changes only its own `tag` line, in a pull request to main, before the release is published.",
-    "A page that a product adds must already be in the `site` tag's nav (mkdocs.yml), or the strict build fails.",
+    "A product's nav entries come from its own mkdocs.yml at its tag and are merged into the `site` tag's nav (#2302);",
+    "the section they sit in must already exist there, or the compose fails.",
     "`pages` are globs relative to the repository root. A product's pages bring the files under docs/ they link to",
     "(pictures, downloads) from the same tag. A product's `tag` may be a docs release (docs-v*) when its pages were",
-    "written after its own tag was cut. See docs/developer/docs-on-release.md."
+    "written after its own tag was cut. See docs/developer/docs-on-release.md.",
+    "A product whose tag has none of its pages yet needs \"unreleased\": true: its pages, their nav entries and the table",
+    "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
-    "tag": "docs-v4.50.0.1",
+    "tag": "v4.54.1",
     "tag_prefixes": ["docs-v", "v"]
   },
   "products": [
     {
       "name": "learning",
-      "tag": "learning-v1.17.0",
+      "tag": "learning-v1.18.0",
       "tag_prefix": "learning-v",
       "pages": [
         "docs/tutorials/learning*.md",
@@ -25,30 +28,44 @@
       ]
     },
     {
+      "name": "mln",
+      "_comment": "MLN 1.0.9 came out alone. Before plugins, and with its whole tag as the prefix: so the check after publishing it looks at this entry. When a later plugins release has MLN's pages, delete this entry and put its two globs back there.",
+      "tag": "plugins-v4.54.0-p7",
+      "tag_prefix": "plugins-v4.54.0-p7",
+      "pages": [
+        "docs/tutorials/mln*.md",
+        "docs/pt/mln*.md"
+      ]
+    },
+    {
       "name": "plugins",
-      "tag": "plugins-v4.49.0-p2",
+      "tag": "plugins-v4.50.0-p5",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
-        "docs/tutorials/mln*.md",
         "docs/tutorials/sbn*.md",
         "docs/tutorials/metaphor*.md",
         "docs/tutorials/umpst*.md",
         "docs/tutorials/data-mining*.md",
         "docs/tutorials/medg*.md",
-        "docs/pt/prm.md",
-        "docs/pt/mln.md",
-        "docs/pt/sbn.md",
-        "docs/pt/metafora.md",
-        "docs/pt/umpst.md",
-        "docs/pt/mineracao-de-dados.md",
-        "docs/pt/medg.md",
+        "docs/tutorials/most-probable-explanation*.md",
+        "docs/tutorials/prowl2.md",
+        "docs/tutorials/prowl2-api.md",
+        "docs/pt/prm*.md",
+        "docs/pt/sbn*.md",
+        "docs/pt/metafora*.md",
+        "docs/pt/umpst*.md",
+        "docs/pt/mineracao-de-dados*.md",
+        "docs/pt/medg*.md",
+        "docs/pt/explicacao-mais-provavel*.md",
+        "docs/pt/prowl2.md",
+        "docs/pt/prowl2-api.md",
         "docs/pt/primeiro-plugin.md"
       ]
     },
     {
       "name": "mcp",
-      "tag": "mcp-v1.2.3",
+      "tag": "mcp-v1.3.0",
       "tag_prefix": "mcp-v",
       "pages": [
         "docs/tutorials/mcp*.md",
@@ -60,17 +77,58 @@
       ]
     },
     {
+      "name": "mcp-1.4.0",
+      "_comment": "Core 4.54.0 on main has this tutorial, which needs MCP 1.4.0. Delete this entry in the pull request that sets mcp to mcp-v1.4.0.",
+      "tag": "mcp-v1.3.0",
+      "tag_prefix": "mcp-v1.4.0",
+      "unreleased": true,
+      "pages": [
+        "docs/tutorials/mcp-expert-data.md",
+        "docs/pt/tutorial-mcp-especialista-dados.md"
+      ]
+    },
+    {
       "name": "web",
-      "_comment": "The Web 1.1.0 pages (#2432, forward-ported to main in #2550) go live with docs-v4.50.0.1, which carries them (#1688).",
-      "tag": "docs-v4.50.0.1",
+      "tag": "docs-v4.52.2.2",
       "tag_prefix": "web-v",
       "pages": [
         "docs/tutorials/web*.md",
         "docs/user-guide/web-editor.md",
         "docs/developer/web-hosting.md",
+        "docs/developer/web-limits.md",
         "docs/pt/tutorial-web*.md",
         "docs/pt/editor-web.md",
         "docs/pt/web-hosting.md"
+      ]
+    },
+    {
+      "name": "mebn",
+      "_comment": "Listed one by one, because docs/tutorials/mebn-*.md would also match the pages of mebn-learning. docs/developer/library.md stays with the site tag: it is a core page with a part on MEBN.",
+      "tag": "docs-v4.54.0.1",
+      "tag_prefix": "mebn-v",
+      "pages": [
+        "docs/get-started/mebn-quick-start.md",
+        "docs/tutorials/mebn.md",
+        "docs/tutorials/mebn-api.md",
+        "docs/user-guide/lpd2.md",
+        "docs/user-guide/mebn-numbers.md",
+        "docs/user-guide/mebn-unknown-links.md",
+        "docs/wiki/unbbayes-mebn-lpd-script.md",
+        "docs/pt/mebn-inicio-rapido.md",
+        "docs/pt/mebn.md",
+        "docs/pt/mebn-api.md",
+        "docs/pt/lpd2.md",
+        "docs/pt/mebn-numeros.md",
+        "docs/pt/mebn-ligacoes-desconhecidas.md"
+      ]
+    },
+    {
+      "name": "mebn-learning",
+      "tag": "mebn-learning-v0.4.0",
+      "tag_prefix": "mebn-learning-v",
+      "pages": [
+        "docs/tutorials/mebn-learning-*.md",
+        "docs/pt/mebn-learning-*.md"
       ]
     }
   ]

@@ -37,6 +37,30 @@ public class Resources extends ControllerResources {
 	static final Object[][] contents =
 	{	
 		
+		/* The engine's lock (#2959): {0} is one of the holders below, or a plug-in's name */
+		{"engineBusy", "The MEBN engine is busy with {0}. Try again when it has finished."},
+		/* {0} is the model's name */
+		{"engineHolderQuery", "a query on {0}"},
+		{"engineHolderKnowledgeBase", "the knowledge base of {0}"},
+		{"engineHolderHeadless", "a question from a script or a plug-in"},
+
+		/* No answer for the findings (#3185); the core's network window says the same */
+		{"impossibleFindings", "These findings can't all be true: together they have probability 0 in this model. Remove or change one of them."},
+		{"tooImprobableFindings", "These findings are so improbable together that UnBBayes can't compute an answer. Remove or change some of them."},
+		{"numbersWithoutFindings", "Until then, the other nodes show their probabilities without any findings."},
+		{"statusWithoutFindings", "No answer for these findings. The numbers shown don't include them."},
+
+		/* A second finding for the same entities (#3873); the new editor says the same */
+		{"findingAlready", "{0} already has the value {1}. Remove it first."},
+		{"findingAlreadyAlone", "It already has the value {0}. Remove it first."},
+		{"findingUncertain", "{0} already has uncertain evidence. Remove it first."},
+		{"findingUncertainAlone", "It already has uncertain evidence. Remove it first."},
+		{"findingUncertainValue", "uncertain evidence"},
+		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
+		{"findingLeftOut", "{0} has more than one value. This one counts: {1}. This one was left out: {2}."},
+		{"findingsLeftOutMore", "... and {0} more."},
+		{"loadedButLeftOut", "The file was loaded, but not all of its findings."},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "No MFrag found"}, 
 		

@@ -20,6 +20,9 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Translator;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
 
@@ -32,6 +35,7 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
  * same rules as the examples' tables ({@link MebnExampleGoldenTest#compareTables}). A case with an {@code error} must be
  * refused with that code instead. A case with a {@code kb} names a shipped example and its situation file, both from the
  * repository's root, instead of a test model; one with a {@code table} stores that SSBN node's table instead of the asked one's.
+ * {@code otherInLpd2} says why the script translated to LPD 2 gives another table on purpose.
  * {@code pins} says which behaviour the case is there for.</p>
  *
  * <p>To rewrite the stored tables on purpose, run this class with {@code golden.regenerate=true} and review the diff; see
@@ -64,14 +68,59 @@ public class LpdScriptGoldenTest {
 	/** The table the compiler fills from the script equals the stored one, or the script is refused with the stored code. */
 	@Test
 	public void theTableIsTheStoredOne() throws Exception {
-		String id = script.getString("id");
-		HeadlessMebn.Model model = script.has("kb")
+		check(script.getString("script"), GoldenCases.regenerate());
+	}
+
+	/** The script that the syntax tree prints gives the same table, so the tree has everything the table depends on, grouped the same way. */
+	@Test
+	public void theSyntaxTreeMeansTheSame() throws Exception {
+		LpdParser.Result parsed = LpdParser.parse(script.getString("script"));
+		if (parsed.getScript() == null) {
+			assertTrue(parsed.getErrors().toString(), script.has("error"));
+			return;
+		}
+		check(parsed.getScript().toString(), false);
+	}
+
+	/** The script translated to LPD 2 gives the same table (#3164). A script that the old compiler refuses isn't translated. */
+	@Test
+	public void theTranslationMeansTheSame() throws Exception {
+		HeadlessMebn.Model model = model();
+		Lpd2Translator.Result translated = Lpd2Translator.translate(script.getString("script"),
+				model.getMebn().getDomainResidentNode(script.getString("node")));
+		if (translated.getScript() == null) {
+			assertTrue(translated.getReason().getMessage(), script.has("error"));
+			return;
+		}
+		boolean warned = false;
+		for (LpdDiagnostic warning : translated.getWarnings()) {
+			warned |= warning.getCode() == LpdDiagnostic.Code.CAN_CHANGE;
+		}
+		try {
+			check(translated.getScript(), false);
+		} catch (AssertionError e) {
+			if (script.has("otherInLpd2")) {
+				assertTrue("a table that changes needs a warning", warned);
+				return;
+			}
+			throw new AssertionError(script.getString("script") + "\n" + translated.getScript() + "\n" + e.getMessage(), e);
+		}
+		assertTrue("the table must be another in LPD 2", !script.has("otherInLpd2"));
+	}
+
+	private HeadlessMebn.Model model() throws Exception {
+		return script.has("kb")
 				? HeadlessMebn.load(new File(GoldenCases.REPO, script.getString("model")), new File(GoldenCases.REPO, script.getString("kb")))
 				: HeadlessMebn.load(new File("src/test/resources", script.getString("model")));
+	}
+
+	private void check(String text, boolean regenerate) throws Exception {
+		String id = script.getString("id");
+		HeadlessMebn.Model model = model();
 		String name = script.getString("node");
 		ResidentNode node = model.getMebn().getDomainResidentNode(name);
 		assertNotNull(id + ": no node " + name, node);
-		node.setTableFunction(script.getString("script"));
+		node.setTableFunction(text);
 		JSONArray a = script.getJSONArray("args");
 		String[] args = new String[a.length()];
 		for (int i = 0; i < args.length; i++) {
@@ -79,7 +128,7 @@ public class LpdScriptGoldenTest {
 		}
 		HeadlessMebn.Result result;
 		try {
-			result = HeadlessMebn.query(model, GoldenCases.entities(script), null,
+			result = HeadlessMebn.query(model, GoldenCases.entities(script), findings(),
 					Collections.singletonList(new HeadlessMebn.Question(name, args)),
 					new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).nodeTables(true));
 		} catch (HeadlessMebnException e) {
@@ -90,13 +139,24 @@ public class LpdScriptGoldenTest {
 		HeadlessMebn.NodeTable table = result.getNodeTables().get(script.optString("table", name + "__" + String.join("_", args)));
 		assertNotNull(id + ": no table for the node in " + result.getNodeTables().keySet(), table);
 		JSONObject actual = GoldenCases.tableEntry(table);
-		if (GoldenCases.regenerate()) {
+		if (regenerate) {
 			store(id, actual);
 			return;
 		}
 		JSONObject stored = stored();
 		assertTrue(id + ": no stored table; run with -D" + GoldenCases.REGENERATE + "=true to write it", stored.has(id));
 		MebnExampleGoldenTest.compareTables(id, new JSONArray().put(stored.getJSONObject(id)), new JSONArray().put(actual));
+	}
+
+	/** The findings of the script, each as [node, argument, state]: what the facts of the example don't say (#4183). */
+	private java.util.List<HeadlessMebn.Finding> findings() throws Exception {
+		java.util.List<HeadlessMebn.Finding> out = new java.util.ArrayList<HeadlessMebn.Finding>();
+		JSONArray all = script.optJSONArray("findings");
+		for (int i = 0; all != null && i < all.length(); i++) {
+			JSONArray each = all.getJSONArray(i);
+			out.add(new HeadlessMebn.Finding(each.getString(0), new String[] { each.getString(1) }, each.getString(2)));
+		}
+		return out;
 	}
 
 	private static JSONObject stored() throws Exception {

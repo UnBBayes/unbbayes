@@ -69,7 +69,8 @@ counted:
 ## 1. Open the model
 
 Choose **File > Open...** and open `fisher.ubf`. UnBBayes asks which reader to use: choose
-**PR-OWL 2 Decision** and click **OK**. (The other readers don't know decision and utility nodes.)
+**PR-OWL 2 Decision** and click **OK**. (The other reader doesn't know decision
+and utility nodes.) UnBBayes asks only for models that have such nodes; up to MEDG 0.1.1, it asked for every `.ubf`.
 
 ![The question "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", with PR-OWL 2 Decision chosen](../assets/tutorials/medg/light/01-reader.png#only-light)
 ![The question "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", with PR-OWL 2 Decision chosen](../assets/tutorials/medg/dark/01-reader.png#only-dark)
@@ -112,8 +113,8 @@ UnBBayes builds an influence diagram of 19 nodes (the fish volume, catch decisio
 decision you asked about. The evidence tree on the left has every node; the picture shows it with all but two
 closed.
 
-![The SSID window, titled "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.66 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 survey, decision AllowableCatchVolume__NORTHSEA_YEAR2015 and utility UtilitySea__NORTHSEA_YEAR2015](../assets/tutorials/medg/light/04-ssid.png#only-light)
-![The SSID window, titled "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.66 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 survey, decision AllowableCatchVolume__NORTHSEA_YEAR2015 and utility UtilitySea__NORTHSEA_YEAR2015](../assets/tutorials/medg/dark/04-ssid.png#only-dark)
+![The SSID window, titled "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.64 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 survey, decision AllowableCatchVolume__NORTHSEA_YEAR2015 and utility UtilitySea__NORTHSEA_YEAR2015](../assets/tutorials/medg/light/04-ssid.png#only-light)
+![The SSID window, titled "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.64 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 survey, decision AllowableCatchVolume__NORTHSEA_YEAR2015 and utility UtilitySea__NORTHSEA_YEAR2015](../assets/tutorials/medg/dark/04-ssid.png#only-dark)
 
 For a decision node the tree shows the **expected utility** of each choice, given the observations, instead of
 a probability:
@@ -132,9 +133,9 @@ certainly low:
 
 | State | ActualFishVolume in 2015 |
 |---|---|
-| High | 0.16 % |
-| Medium | 0.18 % |
-| Low | 99.66 % |
+| High | 0.17 % |
+| Medium | 0.19 % |
+| Low | 99.64 % |
 | absurd | 0.00 % |
 
 The fish don't change the choice, because in this example the utility looks only at the catch. Give

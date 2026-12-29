@@ -34,6 +34,9 @@ class FakeTransport implements Transport {
 		}
 	}
 
+	/** True to script the answers of Ollama's own addresses too, from {@code /api/ps} on (#3154). */
+	boolean ollama;
+
 	final List<Request> requests = new ArrayList<Request>();
 	private final LinkedList<Object> replies = new LinkedList<Object>();
 
@@ -46,6 +49,12 @@ class FakeTransport implements Transport {
 	/** Queues a failure to connect. */
 	FakeTransport fail(String message) {
 		replies.add(new IOException(message));
+		return this;
+	}
+
+	/** Queues a request that gets no answer within the time limit. */
+	FakeTransport timeout() {
+		replies.add(new java.net.SocketTimeoutException("Read timed out"));
 		return this;
 	}
 
@@ -84,6 +93,9 @@ class FakeTransport implements Transport {
 
 	public Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs)
 			throws IOException {
+		if (url.endsWith("/api/ps") && !ollama) {
+			return new Response(404, "404 page not found"); // the OpenAI-style address is used, and the test's script fits
+		}
 		requests.add(new Request(method, url, headers, body));
 		if (replies.isEmpty()) {
 			throw new AssertionError("unexpected request " + method + " " + url);

@@ -22,12 +22,30 @@ on:
       - '!testdata/**'
       - '!modules/**'
       - '!plugins/**'
+      - 'docs/design/rest-v1.md'
+      - 'testdata/parity/**'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!mkdocs.yml'
+      - '!src/changes/**'
+      - '!tools/checks/**'
+      - '!tools/design-mockups/**'
+      - '!tools/docs/**'
+      - '!tools/docs-screenshots/**'
+      - '!tools/gallery/**'
+      - '!tools/mkdocs/**'
+      - '!tools/plugin-check/**'
+      - '!tools/release/*'
+      - '!tools/ci/test_*.py'
+      - '!.github/workflows/**'
+      - '.github/workflows/web.yml'
   # A PR always starts this workflow, with no paths filter (#1733): a required check must report on every
   # PR, and a path-filtered workflow never reports on the PRs it skips. The `changes` job applies the push
   # list above to the PR's files instead (tools/ci/web_gate.py), so a PR still skips the heavy jobs only
   # when every changed file is on the "cannot affect it" list (#1566): a pattern with ! removes files from
   # the match, so anything not listed there still runs them. Web needs the core (src/, lib/, pom.xml,
-  # .github/ ...), mcp/ (it embeds the server) and examples/bn/. Tests pin the list:
+  # .github/actions/ ...), mcp/ (it embeds the server), examples/bn/, examples/gallery/, and what its server
+  # tests read: deploy/cloudrun/service.yaml, docs/design/rest-v1.md and testdata/parity/ (#3341). Tests pin the list:
   # tools/ci/test_workflow_paths.py.
   pull_request:
     # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
@@ -58,12 +76,34 @@ jobs:
       web: ${{ steps.pick.outputs.web }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-1
           persist-credentials: false
           sparse-checkout: |
             .github/workflows/web.yml
             tools/ci/web_gate.py
           sparse-checkout-cone-mode: false
+      # The second try, when the first one stood still for 2 minutes or failed (#4098). GitHub's fetches sometimes stand still for 16 to 21 minutes;
+      # a healthy one takes 13 s, the slowest of 1,477 took 54 s. The folder is emptied first. The second try has no continue-on-error: if it fails, the job fails.
+      - &clear-the-folder
+        name: Second try of the checkout, first clear the folder
+        if: steps.code.outcome == 'failure'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning title=Second try of the checkout::The first one stood still for 2 minutes or failed (#4098)."
+          # What is left of the first try. Only on GitHub's machines: on our own Mac other programs use git too.
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM git.exe || true; else pkill -9 -x 'git|git-remote-http.*' || true; fi
+          fi
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-1
 
       - name: Does this change affect the web server?
         id: pick
@@ -103,8 +143,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-2
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-2
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -121,8 +170,27 @@ jobs:
       - name: Install the core and the MCP module
         run: tools/release/web/install-pinned.sh
 
+      # The tests start PostgreSQL with Testcontainers, which fetches what it lacks from Docker Hub, with no fallback: a 403
+      # there failed this job (#3202). It uses an image that is already here, so this one comes from a mirror, under the name
+      # the tests ask for (PostgresTestDatabase, SignInServer).
+      - name: Fetch PostgreSQL for the tests
+        id: postgres
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428)
+          docker tag "$image" postgres:17-alpine
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      # Testcontainers' clean-up container (testcontainers/ryuk, also from Docker Hub) stays off: this runner is thrown away.
+      # Only here and in web-release.yml; on a developer's computer it still cleans up.
       - name: Test the server
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
         run: mvn -B test -f web/server/pom.xml
+
+      - name: Nothing else came from Docker Hub
+        env:
+          IMAGE: ${{ steps.postgres.outputs.image }}
+        run: tools/ci/hub-pulls.sh "$IMAGE"
 
       - name: Upload test reports
         if: failure()
@@ -147,8 +215,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-3
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-3
 
       - uses: actions/setup-node@v6
         with:
@@ -183,9 +260,18 @@ jobs:
       BASE: ${{ github.event.pull_request.base.sha }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-4
           persist-credentials: false
           fetch-depth: 0
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-4
 
       - name: Compare the v1 document with the base branch's
         run: |
@@ -217,8 +303,17 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-5
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-5
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -278,6 +373,15 @@ jobs:
         env:
           UB_E2E_ENGINES: all
 
+      # Signing in (#1347): the same jar with sign-in on, a provider of our own on the runner (no real one is contacted),
+      # and an empty PostgreSQL, pulled as the image job below does. Chromium only.
+      - name: Sign-in browser tests
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428)
+          docker run -d --name sign-in-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=test "$image"
+          timeout 60 sh -c 'until docker exec sign-in-db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          npm --prefix web/client run e2e-auth
+
       - name: Upload the report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -306,8 +410,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-6
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-6
 
       # PostgreSQL as a step, not a `services:` container (#1508): a service is pulled from its one registry before
       # any step runs, with no fallback, and ECR Public's anonymous limit ("Data limit exceeded") failed this required
@@ -423,12 +536,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-7
           persist-credentials: false
           sparse-checkout: |
             .github/workflows/web.yml
             tools/ci/web_gate.py
           sparse-checkout-cone-mode: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-7
 
       - name: Did the image and the web jobs pass, or were they not needed?
         env:

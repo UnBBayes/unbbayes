@@ -168,4 +168,89 @@ public class TransportTest {
 		abort.abort(); // only once
 		assertEquals(1, ran[0]);
 	}
+
+	/**
+	 * A chat request is not sent on to another server (issue #2940): that server gets nothing, not
+	 * even a request without the text, and the error names it. Sent whole and streamed.
+	 */
+	@Test
+	public void aBodyIsNotSentOnToAnotherServer() throws IOException {
+		final java.util.List<String> reached = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+		HttpServer other = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		other.createContext("/", exchange -> {
+			reached.add(exchange.getRequestMethod() + " " + exchange.getRequestURI());
+			send(exchange, 200, "{}");
+		});
+		other.start();
+		try {
+			String target = "http://127.0.0.1:" + other.getAddress().getPort();
+			for (int status : new int[] { 301, 302, 303, 307, 308 }) {
+				redirect("/away" + status, status, target + "/v1/chat?token=t");
+				for (boolean stream : new boolean[] { false, true }) {
+					try {
+						post("/away" + status, stream);
+						fail(status + " was followed");
+					} catch (Transport.RedirectException e) {
+						assertEquals("no path or query, which can hold a token", target, e.getTarget());
+						assertTrue(e.getMessage(), e.getMessage().contains(target));
+					}
+				}
+			}
+			assertEquals(new java.util.ArrayList<String>(), reached);
+			// a request with no body carries nothing of the user's: followed, as before
+			assertEquals(200, Transport.DEFAULT.send("GET", base + "/away302", Collections.<String, String>emptyMap(),
+					null, 5000).getStatus());
+			assertEquals(1, reached.size());
+		} finally {
+			other.stop(0);
+		}
+	}
+
+	/** The same host over another scheme is another server too: the user chose http, not https. */
+	@Test
+	public void anotherSchemeIsAnotherServer() throws IOException {
+		redirect("/secure", 307, "https://127.0.0.1/v1");
+		try {
+			post("/secure", false);
+			fail();
+		} catch (Transport.RedirectException e) {
+			assertEquals("https://127.0.0.1", e.getTarget());
+		}
+	}
+
+	/** On the same server a 307 or 308, such as a missing final slash, gets the request again whole. */
+	@Test
+	public void theSameServerGetsTheRequestAgain() throws IOException {
+		redirect("/slash307", 307, "/echo");
+		redirect("/slash308", 308, base + "/echo");
+		for (String path : new String[] { "/slash307", "/slash308" }) {
+			assertEquals("POST|Bearer k|application/json; charset=utf-8|{\"a\": \"ação\"}", post(path, false).getBody());
+		}
+		redirect("/loop", 307, "/loop");
+		redirect("/login", 302, "/echo");
+		for (String path : new String[] { "/loop", "/login" }) {
+			try {
+				post(path, false);
+				fail(path);
+			} catch (IOException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("redirect"));
+			}
+		}
+	}
+
+	/** Makes {@code path} answer with a redirect. */
+	private void redirect(String path, int status, String location) {
+		server.createContext(path, exchange -> {
+			exchange.getRequestBody().close();
+			exchange.getResponseHeaders().set("Location", location);
+			exchange.sendResponseHeaders(status, -1);
+			exchange.close();
+		});
+	}
+
+	private Transport.Response post(String path, boolean stream) throws IOException {
+		java.util.Map<String, String> key = Collections.singletonMap("Authorization", "Bearer k");
+		return stream ? Transport.DEFAULT.stream("POST", base + path, key, "{\"a\": \"ação\"}", 5000, line -> { })
+				: Transport.DEFAULT.send("POST", base + path, key, "{\"a\": \"ação\"}", 5000);
+	}
 }

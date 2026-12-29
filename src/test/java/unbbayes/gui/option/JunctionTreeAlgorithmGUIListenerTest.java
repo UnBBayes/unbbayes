@@ -138,4 +138,13 @@ public class JunctionTreeAlgorithmGUIListenerTest {
 			window.dispose();
 		}
 	}
+
+	/** The status line shows a probability too small for a float from its logarithm, and others as before (#2916). */
+	@Test
+	public void testPercentText() {
+		assertEquals("50.0%", JunctionTreeAlgorithmGUIListener.percentText(0.5f, Math.log(0.5)));
+		assertEquals("0.0%", JunctionTreeAlgorithmGUIListener.percentText(0f, Double.NEGATIVE_INFINITY));
+		assertEquals("1.29E-60%", JunctionTreeAlgorithmGUIListener.percentText(0f, Math.log(1.29) - 62 * Math.log(10)));
+		assertEquals("2.00E-998%", JunctionTreeAlgorithmGUIListener.percentText(0f, Math.log(2) - 1000 * Math.log(10)));
+	}
 }

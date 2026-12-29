@@ -81,6 +81,7 @@ Possible values of *digit* are the decimal characters {0,1,2,3,4,5,6,7,8,9}.
 
 The non-terminal *varsetname* is a comma or dot-separated list of ordinary variables (which are used in arguments of parent nodes). Only parent nodes containing any of the variables declared in *varsetname* can be used in *b_factor*. 
 Any declaration in the format *ident "=" ident* in *b_factor* which uses parent nodes with arguments not declared in *varsetname* will be automatically considerd as "false" (i.e. the test *ident "=" ident* will automatically fail).
+From MEBN 1.24.0, both script editors warn about such a parent and name the variable that is missing ([#3181](https://github.com/UnBBayes/unbbayes/issues/3181)).
 
 The left *ident* in *b_factor* is a name of a parent node or of an ordinary variable of the MFrag. The right *ident* is usually a possible state of that parent node (or an entity instance, when the left side is an ordinary variable). It can also be the name of another parent node or ordinary variable; the test is then true when both have the same value.
 
@@ -114,10 +115,10 @@ An operand of `+`, `-`, `*` or `/` must be a number: a quoted string, or a name 
 
 If every state of the node is declared and the probabilities add up to less than 1, the script is rejected ("the sum must be 1").
 
-!!! note "Parser quirk"
-    After a comma inside a block, a lower-case `i` is taken as the start of a nested `if`. So an assignment whose name starts
-    with a lower-case `i` cannot follow a comma: `[ s1 = .5, ival = .1, s2 = .4 ]` is rejected. Put it first in the block
-    or rename it. For the same reason, a nested `if` that follows an assignment must be written in lower case.
+!!! note "Before MEBN 1.24.0"
+    Earlier versions took a lower-case `i` after a comma for the start of a nested `if`. They reject an assignment such as `ival`
+    in `[ s1 = .5, ival = .1, s2 = .4 ]`, and a nested `IF` in capitals after an assignment. MEBN 1.24.0 reads both
+    ([#2951](https://github.com/UnBBayes/unbbayes/issues/2951)).
 
 ## LPD Script Does NOT Follow Imperative Paradigm
 

@@ -6,11 +6,13 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.learning.AlgorithmController;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -187,6 +189,56 @@ public class ILControllerTest {
 						child.getParents().contains(node));
 			}
 		}
+	}
+
+	/** The number of arcs of Tabu with MDL, which has the same score as the update, when it gets all the rows at once. */
+	private int arcsLearnedAtOnce(int[][]... parts) {
+		List<int[]> rows = new ArrayList<int[]>();
+		for (int[][] part : parts) {
+			rows.addAll(Arrays.asList(data(part)));
+		}
+		ArrayList<Node> nodes = new ArrayList<Node>();
+		nodes.add(newLearningNode("A", 0));
+		nodes.add(newLearningNode("B", 1));
+		new AlgorithmController(nodes, rows.toArray(new int[0][]), null, rows.size(),
+				new String[] { "Scoring", "Tabu", "MDL", "" }, false);
+		return nodes.get(0).getParents().size() + nodes.get(1).getParents().size();
+	}
+
+	/**
+	 * The penalty counts the old cases too, and each case of a row with a count (#3518). A and B go together a little in
+	 * the 10,000 old cases: enough for an arc if there were 100 cases, but not if there are 10,100.
+	 */
+	@Test
+	public void testThePenaltyCountsAllTheCases() {
+		int[][] old = { { 2560, 2440 }, { 2440, 2560 } };
+		int[][] few = { { 45, 5 }, { 45, 5 } };
+		assertEquals(0, arcsLearnedAtOnce(old));
+		assertEquals(0, arcsLearnedAtOnce(old, few));
+		for (boolean compacted : new boolean[] { false, true }) {
+			setUp();
+			List<Object> frontierSet = new ArrayList<Object>();
+			for (int[][] part : new int[][][] { old, few }) {
+				Object[] counted = compactedData(part);
+				int[][] rows = compacted ? (int[][]) counted[0] : data(part);
+				new ILController(net, frontierSet, variables, rows, (int[]) counted[1], rows.length, compacted);
+			}
+			assertTrue("compacted: " + compacted + ", B has the parents " + parentNames(net.getNode("B")),
+					net.getNode("B").getParents().isEmpty());
+			assertTrue(net.getNode("A").getParents().isEmpty());
+		}
+	}
+
+	/** With enough data, the arc is still added, as when all the rows are learned at once. */
+	@Test
+	public void testAStrongerDependencyStillAddsTheArc() {
+		int[][] old = { { 2600, 2400 }, { 2400, 2600 } };
+		int[][] few = { { 45, 5 }, { 45, 5 } };
+		assertEquals(1, arcsLearnedAtOnce(old, few));
+		List<Object> frontierSet = new ArrayList<Object>();
+		new ILController(net, frontierSet, variables, data(old), null, 10000, false);
+		new ILController(net, frontierSet, variables, data(few), null, 100, false);
+		assertEquals(Arrays.asList("A"), parentNames(net.getNode("B")));
 	}
 
 	@Test

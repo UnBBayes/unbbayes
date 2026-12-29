@@ -76,7 +76,7 @@ contract (§1):
 - **The Java API: removed only in a major, with no notice period.** This is the plug-in-facing API
   of §1: extension points and the classes plug-ins import. No earlier release has to deprecate it first.
   Instead:
-  - every removed or changed API has a row in the migration guide (#1050): what it was, what replaces
+  - every removed or changed API has a row in the [migration guide](../developer/migrate-plug-in-to-5.md) (#1050): what it was, what replaces
     it, and the last 4.x (or N.x) release that has it. The major doesn't ship without the guide;
   - earlier versions stay available for download.
 
@@ -132,6 +132,14 @@ contract (§1):
     of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
   - `RELEASE.txt` keeps its FEATURE LIST and BUG LIST, numbered per release instead of as running
     totals.
+  - **Fragments decide the next version** (the Uber TL's ruling, 2026-12-24, #2797). Since Core 4.52.0's
+    cut, a pull request adds a file in `release-notes/` and leaves `versions.txt` alone. `tools/release/fragments.py
+    assemble` works out the number at release prep: the last released version, raised by the highest type among the
+    component's fragments. A number raised by hand stays if it is higher. A major needs `--allow-major`, and a release
+    branch refuses a fragment that asks for more than the version it ships.
+    - **Until then main shows a changed plug-in with the number it had after the last release.** So that number doesn't say
+      whether a plug-in changed: `fragments.py next` does. A ZIP built from main isn't published.
+    - `--check-shipped-notes` fails on a release branch or tag while a fragment of what it ships is left.
   - **Every version that ships gets a section** (the Uber TL's ruling, 2026-12-17, #2318). Any version of a
     module that a release publishes in a ZIP has a `RELEASE.txt` section, even one that only says "released with
     UnBBayes 4.49.0, no bug fixes or features". v4.49.0 shipped 17 module versions without one.
@@ -147,6 +155,69 @@ contract (§1):
       while it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or on other pull requests, where
       `versions.txt` may name the next patch, which has no section until its release.
     - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
+  - **A core release may carry an older plug-in** (the Uber TL's ruling, 2026-12-23, #2856). A plug-in can be cut or
+    published again between a core release's cut and its tag: 4.51.0 carries MEBN 1.23.0, and MEBN 1.23.1 was cut
+    before its tag. On a core release branch (`release/x.y.z`), in pull requests into it and on its tag:
+    - a whole `RELEASE.txt` section may be missing when `versions.txt` names an older version of that module
+      (`--check-frozen-pr`, `--check-shipped-notes`);
+    - `versions.txt` may name an older released version of a plug-in, never of the core (`check_version_steps.py`).
+    - the core's own number is compared with core releases up to the branch's version. A patch of an older line,
+      such as 4.51.1, still passes when 4.52.0 is cut or released already (#3290).
+
+    An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
+    one. Each check prints a line for every case it lets through. On main nothing changes, and on product branches
+    only the next rule applies.
+  - **A plug-ins release may carry an older plug-in that it doesn't ship** (#3232, #4274). Two plug-ins releases can be
+    open at once: `plugins-4.54.1-p6` shipped two samplers while `plugins-4.54.0-p7` had cut MLN 1.0.9. On
+    `release/plugins-x.y.z-pN`, in pull requests into it and on its tag, `versions.txt` may name an older released version
+    of MEBN and Learning, and of a plug-in whose line is still the one at the core tag `vx.y.z`. A plug-in that the
+    release raises is checked in full.
+  - **A release isn't asked for notes published after its cut** (the Uber TL's ruling, 2026-12-23, #3065). On every
+    release branch (`release/**`), in pull requests into it and on every release tag, `--check-shipped-notes` doesn't
+    ask for a published version newer than the one in that branch's `versions.txt`, and prints a line for each one it
+    lets through. The version in `versions.txt` and every older published one still need their section. Where the
+    check is run for main, or without `--target`, every published version needs one. `--check-frozen-pr` keeps the
+    rule above: a product branch never removes another module's section.
+  - **Main takes the final notes before the tag** (the Uber TL's ruling, 2026-12-24, #3112). A pull request into main may
+    change the section of a cut release to exactly the one on its release branch, the whole section; any other edit still
+    fails `--check-frozen-pr`. `--compare-notes release/4.51.1` compares the two on GitHub and names each difference. The
+    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal. For a
+    release that is tagged already, main may be the right side: compare with the module's own tag first.
+  - **A release branch may keep the notes it was cut with** (the Uber TL's ruling, 2026-12-24, #3170).
+    `plugins-v4.50.0-p3` was cut before Core 4.51.0 and tagged after it, so its 4.51.0 section was older than the released
+    one. On a release branch or tag, and in pull requests into a release branch, `--check-frozen` lets a section differ
+    from the newest Core tag if it is exactly the copy the branch got at its cut, the merge base with main, or is missing
+    in both. It prints a line for each one. Any other difference still fails, and if the cut can't be found, every
+    difference does. On main nothing changes.
+  - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
+    their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
+    (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
+  - **A release is checked with main's scripts** (the Uber TL's ruling, 2026-12-24, #3279). A release branch keeps the
+    scripts it was cut with, and those don't know the releases made since. So on release branches and tags, and in pull
+    requests into a release branch, `tools/release/release_checks.py` fetches main's newest commit and runs that commit's
+    checks on the branch's files. The log starts with `Release checks from main at <commit>`. If main can't be fetched, the
+    check fails. The scripts' own unit tests stay the branch's.
+    - **On a product's branch or tag, `--check-shipped-notes` asks only for that product's own modules**, as the version
+      steps do. A plug-ins release asks for every plug-in. Main and a core release ask for every module.
+    - **On a release, `--check-core-version` reads the core that each module is built with** (`unbbayes.core.version`,
+      #4169). On a core release it must be that core. On any other release it is this tree's core, a SNAPSHOT from main
+      included, or a core with a final number: a plug-in may be built for an older one.
+    - **Every module is built and tested on `main`'s core; only its release is built on a released one** (#1438). The first is
+      `unbbayes.core.version` in its `pom.xml`, the second `unbbayes.core.release`. So a module on `main` may use what is new in
+      the core, and from then on a 4.x release of it starts at its newest 4.x tag. **MEBN and the Protégé module wait with that**
+      until MEBN 1.27.0 is published. The job `modules-released-core` builds and tests both on the released core, MEBN's golden
+      tests included: every night on `main`, on each push to `release/mebn-1.*`, and by hand (Actions, *modules on the released
+      core*). The link check isn't enough there, because a method can exist in the released core and give another answer, and
+      the other jobs of the branch test on `main`'s core. **The technical go for MEBN 1.27.0 needs this job green at the tagged
+      commit.** If it fails because something exists only in `main`'s core, that change or test doesn't belong in 1.27.0.
+      When 1.27.0 is published, the job goes.
+    - **If a change on main turns a release branch red by mistake**, fix main and run the failed job again: it fetches main
+      again. If that can't wait, the captain pins the branch: `tools/release/checks-commit.txt`, with a commit of main on
+      the first line and the reason on the second. The job's summary shows the pin, and the captain names it when asking
+      for the technical go. Delete the file before the branch is merged into main: the checks refuse it there.
+    - **A tag can't get a pin**, because a new commit would end the technical go. Fix main first, then run the tag's failed
+      job again.
+    - Branches cut before this rule keep their own scripts.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
@@ -173,6 +244,7 @@ contract (§1):
   - the #916 plug-in re-check green on JDK 21 and 25.
 
   The inventory is 5.0's M0 first task. It's filed by the PM as an issue under `core-5.0`.
+  **Done:** [What Java 21 and 25 break](java-21-inventory.md) (#1433).
 
   > **Correction (2026-12-12).** Two facts above were wrong when written. The decisions don't change.
   > - **No SecurityManager calls are left.** On `main` no Java file calls or names `SecurityManager`, so
@@ -217,15 +289,36 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 ## 6. Plug-in compatibility
 
 - **What a plug-in declares:** `<import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0"
-  match="compatible"/>`, which in JPF means the same major and at least that version. JPF 1.5's match
-  rules should be checked against its documentation in #1048; that's unverified here. From 4.49.0 on,
-  a 5.0 core refuses 4.x plug-ins **at load, with a clear message**, not with a `NoSuchMethodError` in
-  the middle of a session.
-- **What #1048 enforces in CI:**
-  - japicmp compares the plug-in-facing packages against the last release tag of the same major;
-  - a binary or source break fails the build unless the major is bumped;
+  match="compatible"/>`, which in JPF means the same major and at least that version. #1434 checked this
+  against JPF 1.5 on Java 21 and 25 (`PluginVersionMatchTest`): a 5.0 core refuses such a plug-in **at load,
+  with a clear message**, not with a `NoSuchMethodError` in the middle of a session. A version without
+  `match` means the same.
+- **What doesn't protect a 5.0 core:** `match="greater-or-equal"`, and an import without a version. JPF
+  accepts any later core for both, 5.0 included. On 2026-12-23, 80 of the 114 core imports in this
+  repository's descriptors were like that (20 and 60), so those 4.x plug-ins would load on 5.0 (#3167).
+- **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so UnBBayes
+  applies the rule when it chooses the copies to load (`PluginCopies`, #2395), before JPF or our own loader starts. It
+  changes nothing on a 4.x core:
+  - a plug-in whose import of the core names another major version than the running core, or no version, or a
+    plug-in that doesn't import the core at all, isn't loaded. The last two count as 4, and
+    `match="greater-or-equal"` doesn't get around the rule;
+  - a plug-in that needs a refused one isn't loaded either, and the message says which one is missing;
+  - one message, in English and Portuguese, names every plug-in that has no copy that can be used, or whose newest copy
+    can't be used, with its version, and says that it was made for UnBBayes 4 and needs a newer version. UnBBayes and the
+    other plug-ins start normally;
+  - it applies to plug-ins made by others too, so the migration guide (#1050) tells their authors what to change.
+- **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
+  version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on
+  the list in `tools/checks/allowlist.toml`. The list only gets shorter, and it is empty before 5.0 is cut (#1438).
+- **What #1048 enforces in CI** (`tools/checks/plugin_api.py`; what it compares is in `tools/checks/plugin_api.toml`):
+  - japicmp compares the packages that plug-ins use, and a script the core's extension points, with a released core: for 5.0 the
+    last 4.x release, after that the last release of the same major. Whoever prepares a release of the core raises `baseline`
+    there once it is published;
+  - a binary or source break fails the build, unless the file accepts exactly that change, with its issue. It can only do that for the next major;
   - an addition passes;
-  - the list of plug-in-facing packages is checked in, so a change to the list is reviewed (`gate:tl`).
+  - the list of packages is checked in, so a change to it is reviewed (`gate:tl`). A plug-in of ours that uses another package
+    fails the check too;
+  - it can't see a method that is still there but behaves differently.
 - **The project's own plug-ins** (in `modules/` and `plugins/`) are rebuilt and their tests run
   against every core change, as today in the `modules` and `plugins` jobs. A 5.0 release ships only
   when all of them are migrated (the release gate: "every plug-in and module works").
@@ -277,6 +370,27 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   nothing on main pins an old release.
 - **Order.** A project's final release waits for the releases it depends on: Web 1.0.0 final needs a
   released core and MCP module (#1452), and Python 0.1.0 needs a released Web (agent-org#59).
+- **A plug-in's final ZIP links against the released core it targets** (#2335): run
+  `tools/plugin-check/check-released-core.sh` on the final ZIPs, a release-kit step described in
+  [tools/plugin-check](https://github.com/UnBBayes/unbbayes/blob/main/tools/plugin-check/README.md#against-the-released-core-release-kit). Release branches run it
+  in CI too.
+- **The same commit gives the same ZIP** (#3058), for the plug-ins whose POM sets `project.build.outputTimestamp`
+  (MEBN from 1.24.0): every file in the jar and the ZIP gets that one time. The value is a constant, not the release's
+  date, so a release doesn't change it. **Before the tag, compare checksums.** Build the ZIP from a fresh clone of the
+  commit to be tagged, with an empty local repository, the same JDK major version and a umask of 022 or 002 (the ZIP
+  stores file permissions, and 077 gives other ones). In the clone's root folder:
+
+  ```bash
+  REPO="$(mktemp -d)"
+  # the core first: the plug-in's tests need its tests jar, which is not on Maven Central
+  mvn -Dmaven.repo.local="$REPO" -DskipTests clean install
+  cd modules/unbbayes.prs.mebn
+  mvn -Dmaven.repo.local="$REPO" -Prelease -DskipTests clean package assembly:single
+  shasum -a 256 target/*-dist.zip
+  ```
+
+  The checksum must be that of the ZIP that was tested. If it differs, don't tag; compare the two ZIPs file by file, and
+  the jar inside. Always build with `clean`: a file left in `target/classes` goes into the jar.
 - **Carried modules are released first** (Rommel, 2026-12-12: "let's always make sure we release the
   plugin before the core makes it available then"). Every module a Core release carries with its own
   version (Learning, each plug-in, the Assistant) is released on its own before the Core release
@@ -299,13 +413,13 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
     2. **Modules.** Each carried module cuts its release branch from the core tag, pins that core,
        and ships its own tag, GitHub release (notes and jar), and kit, with its reviewer's
        sign-off. Their GitHub releases must not deploy the docs: the docs at those tags already
-       describe 4.49.0. `docs.yml` deploys only a docs release (`docs-v*`) or a core `v*` release with no docs release of its version or newer
-       (#1859, building on #1506/#1507), so the carried modules' releases, like every other component's, only build and check, and their docs go live in step 3. Each GitHub release still mints its own Zenodo DOI.
+       describe 4.49.0. No release deploys its own tag's docs: *Docs site* deploys the pages of the releases that its manifest names
+       (#2158, #3129), so the pages of 4.49.0 go live in step 3, when the manifest names its docs release. Each GitHub release still mints its own Zenodo DOI.
     3. **Core release.** The desktop bundle is built only from released core and released
        modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
-       bundle attached. That publication deploys the docs from the tag, and the news follows.
+       bundle attached. That publication starts the docs deploy, and the news follows.
        The `v4.49.0` tag was cut at step 1, before the 4.49.0 pages and the carried releases' docs existed, and tags
-       cannot move; so its own deploy would show older docs. Step 3 therefore also publishes a **docs release**:
+       cannot move; so its own tree has older docs. Step 3 therefore also publishes a **docs release**:
        tag `docs-v4.49.0` on a reviewed commit of `release/4.49.0` with those pages, a GitHub release with
        `--latest=false`, after the core's release, so the live docs are the ones of that commit
        (`docs/developer/docs-on-release.md`).

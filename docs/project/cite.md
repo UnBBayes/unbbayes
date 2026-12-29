@@ -1,5 +1,7 @@
 # Cite UnBBayes
 
+<!-- tutorial-test: unbbayes.docs.CitePageTest -->
+
 If you use UnBBayes in your work, please cite the 2011 chapter:
 
 > Matsumoto, S., Carvalho, R. N., Ladeira, M., Costa, P. C. G., Santos, L. L., Silva, D., Onishi, M., & Machado, E. (2011). UnBBayes: A Java framework for probabilistic models in AI. In K. Cai (Ed.), *Java in academia and research*. iConcept Press.
@@ -15,6 +17,11 @@ If you use UnBBayes in your work, please cite the 2011 chapter:
   year      = {2011}
 }
 ```
+
+*Em português: [Como citar o UnBBayes](../pt/como-citar.md).*
+
+!!! success "Checked by a test"
+    `CitePageTest` compares the authors, titles, years and DOIs on this page with `CITATION.cff`.
 
 ## MEBN and PR-OWL
 

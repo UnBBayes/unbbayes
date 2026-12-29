@@ -65,15 +65,12 @@ Mantenha os três arquivos juntos.
 
 ## 1. Abra a ontologia
 
-Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `VehicleIdentification.ubf`. Agora dois leitores
-abrem arquivos `.ubf`, então o UnBBayes pergunta qual usar. Escolha
+Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `VehicleIdentification.ubf`. O arquivo diz na primeira
+linha que é um arquivo PR-OWL 2 (`Version=2.0`), então o UnBBayes o abre com o leitor do plug-in,
+**UnBBayes File with PR-OWL 2 and structural reasoner**, sem perguntar. O leitor do próprio plug-in MEBN,
+*UnBBayes File*, é o do PR-OWL 1 de [Um primeiro modelo MEBN e uma consulta](mebn.md); ele só abre arquivos PR-OWL 1.
+Com um plug-in MEBN anterior ao 1.23.1, o UnBBayes pergunta qual leitor usar: escolha
 **UnBBayes File with PR-OWL 2 and structural reasoner** e clique em **OK**.
-
-![A pergunta "Conflito de extensão de E/S": "Mais de um componente de E/S é compatível esta extensão de arquivo. Favor, selecionar o desejado.", com UnBBayes File with PR-OWL 2 and structural reasoner escolhido](../assets/tutorials/prowl2-pt/light/01-reader.png#only-light)
-![A pergunta "Conflito de extensão de E/S": "Mais de um componente de E/S é compatível esta extensão de arquivo. Favor, selecionar o desejado.", com UnBBayes File with PR-OWL 2 and structural reasoner escolhido](../assets/tutorials/prowl2-pt/dark/01-reader.png#only-dark)
-
-O outro leitor, *UnBBayes File*, é o do PR-OWL 1 de [Um primeiro modelo MEBN e uma consulta](mebn.md); ele não
-lê PR-OWL 2.
 
 ## 2. Veja a MTheory
 
@@ -143,7 +140,8 @@ MTheory. Ele traz o próprio leitor e a própria base de conhecimento, com uma e
 Descompacte-o em `plugins/`, ao lado do plug-in MEBN, e abra o UnBBayes de novo. A pasta dele,
 `plugins/unbbayes.gui.mebn.ontology.protege-<versão>/`, tem o mesmo exemplo em `examples/VehicleIdentification/`.
 
-Abra `VehicleIdentification.ubf` dessa pasta e escolha **Arquivo UnBBayes com PR-OWL 2.0**.
+Abra `VehicleIdentification.ubf` dessa pasta. Com este plug-in e o do passo 1 instalados, dois leitores abrem
+arquivos PR-OWL 2, então o UnBBayes pergunta qual usar: escolha **Arquivo UnBBayes com PR-OWL 2.0** e clique em **OK**.
 
 ![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/light/01-reader.png#only-light)
 ![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/dark/01-reader.png#only-dark)
@@ -219,11 +217,10 @@ inferências do conjunto de regras.
 
 ### Abra o modelo
 
-Abra `plugins/unbbayes.gui.mebn.prowl2rl-<versão>/examples/FraudInPublicProcurement.ubf` e escolha
-**UnBBayes File with PR-OWL 2 RL**.
-
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2 RL escolhido](../assets/tutorials/prowl2-rl-pt/light/01-reader.png#only-light)
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2 RL escolhido](../assets/tutorials/prowl2-rl-pt/dark/01-reader.png#only-dark)
+Abra `plugins/unbbayes.gui.mebn.prowl2rl-<versão>/examples/FraudInPublicProcurement.ubf`. O arquivo diz que é um
+arquivo PR-OWL 2 RL (`Version=2.5`), então o UnBBayes o abre com **UnBBayes File with PR-OWL 2 RL** sem perguntar.
+Com um plug-in MEBN anterior ao 1.23.1 ou um plug-in PR-OWL 2 anterior ao 1.2.15, o UnBBayes pergunta qual leitor
+usar: escolha **UnBBayes File with PR-OWL 2 RL** e clique em **OK**.
 
 A MTheory *FraudPreventionAndDetectionInPublicProcurements_MTheory* abre. Em **SuspiciousProcurement_MFrag**,
 se uma licitação é suspeita, **isSuspiciousProcurement(procurement)**, depende de a concorrência ter sido
@@ -236,10 +233,10 @@ ser suspeita.
 ### Conecte
 
 Clique no botão de engrenagem da barra de ferramentas, **Abrir Opções para MEBN** (*Open MEBN Options*). Na aba
-**Base de Conhecimento** (*Knowledge Base*), selecione **Triplestore Reasoner**. Em Connection Configuration,
-informe a **Database URL** `http://localhost:7200/` e o **Repository Name** `procurement`, e clique em
-**Connect**. Uma mensagem diz "Conexão feita com sucesso." e o estado passa a ON, em verde. Clique em
-**Confirmar** (*Confirm*).
+**Base de Conhecimento** (*Knowledge Base*), selecione **Triplestore Reasoner**. Logo abaixo,
+informe a URL do banco de dados (*Database URL*), `http://localhost:7200/`, e o nome do repositório (*Repository
+name*), `procurement`, e clique em **Conectar** (*Connect*). Uma mensagem diz "Conexão feita com sucesso.", e o
+estado ao lado do botão também mostra a conexão. Clique em **Confirmar** (*Confirm*).
 
 ![Opções para MEBN, aba Base de Conhecimento: Triplestore Reasoner selecionado; abaixo, Connection Configuration com Database URL http://localhost:7200/, Repository Name procurement, um botão Connect e um estado ON em verde](../assets/tutorials/prowl2-rl-pt/light/03-knowledge-base.png#only-light)
 ![Opções para MEBN, aba Base de Conhecimento: Triplestore Reasoner selecionado; abaixo, Connection Configuration com Database URL http://localhost:7200/, Repository Name procurement, um botão Connect e um estado ON em verde](../assets/tutorials/prowl2-rl-pt/dark/03-knowledge-base.png#only-dark)
@@ -284,41 +281,62 @@ O repositório também tem um exemplo PR-OWL 2 maior, `examples/mebn/Procurement
 em compras públicas (cartel de licitantes, comprador que direciona adjudicações, empresas relacionadas, propostas
 de cobertura) como uma MTheory de 20 MFrags, com variáveis ocultas e tabelas noisy-or. Está no repositório, não no
 ZIP do plug-in. **Toda probabilidade nele é ilustrativa: não é um modelo de nenhuma organização real.** Copie a
-pasta (`ProcurementRedFlags.ubf` e `ProcurementRedFlags.owl`, juntos) para o seu computador.
+pasta (`ProcurementRedFlags.ubf`, `ProcurementRedFlags.owl` e `ProcurementRedFlags-Scene.plm`, juntos) para o seu
+computador.
 
-Abra-o como no [passo 1](#1-abra-a-ontologia): **Arquivo > Abrir...**, escolha `ProcurementRedFlags.ubf` e, quando o
-UnBBayes perguntar qual leitor usar, escolha **UnBBayes File with PR-OWL 2 and structural reasoner**.
-
-![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/light/01-reader.png#only-light)
-![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/dark/01-reader.png#only-dark)
+Abra-o como no [passo 1](#1-abra-a-ontologia): **Arquivo > Abrir...** e depois `ProcurementRedFlags.ubf`.
 
 O editor MEBN abre com a árvore da MTheory. Clique duas vezes em **Rigging_MF**: o nó residente **Collusion(l)** é
 um noisy-or de três causas, um cartel ativo no mercado do lote, um comprador que direciona adjudicações e duas
 licitantes relacionadas; são os nós de entrada da MFrag. A descrição do modelo (selecione a MTheory) lista as
 variáveis ocultas e a origem dos números.
 
-![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; o arquivo não guarda posições dos nós, então eles ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement/light/02-collusion.png#only-light)
-![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; o arquivo não guarda posições dos nós, então eles ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement/dark/02-collusion.png#only-dark)
+![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; os nós ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement-pt/light/02-collusion.png#only-light)
+![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; os nós ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement-pt/dark/02-collusion.png#only-dark)
 
-**O arquivo traz o modelo sem uma cena.** Não tem indivíduos (nenhum mercado, lote ou organização), então uma
-consulta como Collusion(L1) não tem sobre o que perguntar no editor, e os nós de cada MFrag não têm posição gravada
-(começam num canto, como acima: arraste-os). A consulta é feita por um teste:
-[`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java)
-acrescenta uma cena pequena (mercado M1, lote L1 do período Q3, duas licitantes O1 e O2 e a pessoa H1, que pode
-controlar as duas), faz o mesmo tipo de consulta e confere a resposta com um cálculo à mão, com quatro casas
-decimais: a probabilidade de **CartelActive(M1, Q3)** é **0,1592** e a de **Collusion(L1)** é **0,1702**, o
-noisy-or do cartel, do comprador que direciona e das licitantes relacionadas. Uma cena para abrir no editor, e
-posições gravadas dos nós, ficam para uma versão futura.
+O arquivo não guarda posições dos nós, então os nós de cada MFrag começam num canto: arraste-os.
+
+O modelo não tem indivíduos próprios: nenhum mercado, lote ou organização. Uma pequena cena inventada vem em outro
+arquivo. Deixe **KB: Default** na barra de ferramentas, clique no primeiro botão à direita, **Carregar Base de
+Conhecimento** (*Load Knowledge Base*), abra `ProcurementRedFlags-Scene.plm` e clique em **OK** quando o UnBBayes
+avisar que carregou. A cena tem um lote L1, que o comprador B1 licita no mercado M1 no terceiro período, Q3; as duas
+licitantes, O1 e O2; e uma pessoa, H1, que pode controlar as duas.
+
+Há conluio no lote? Clique em **Executar Query**, o primeiro botão da barra de ferramentas, selecione
+**Collusion(l)**, clique na seta verde, escolha **L1** e clique no último botão, **Executar Query**.
+
+![O diálogo Query: "Selecione os valores dos argumentos:", com L1 (Lot) escolhido para Lot_label, sobre o editor MEBN](../assets/tutorials/prowl2-procurement-pt/light/03-query.png#only-light)
+![O diálogo Query: "Selecione os valores dos argumentos:", com L1 (Lot) escolhido para Lot_label, sobre o editor MEBN](../assets/tutorials/prowl2-procurement-pt/dark/03-query.png#only-dark)
+
+O UnBBayes monta uma rede a partir da cena: o cartel ao longo dos três períodos, o comprador e quem controla as duas
+empresas. O último nó, **Collusion__L1**, é a resposta.
+
+![A rede da consulta: CartelActive de M1 nos períodos Q1, Q2 e Q3, Controls e Related das duas empresas e, na lista à esquerda, Collusion__L1 com true em 17,02%](../assets/tutorials/prowl2-procurement-pt/light/04-ssbn.png#only-light)
+![A rede da consulta: CartelActive de M1 nos períodos Q1, Q2 e Q3, Controls e Related das duas empresas e, na lista à esquerda, Collusion__L1 com true em 17,02%](../assets/tutorials/prowl2-procurement-pt/dark/04-ssbn.png#only-dark)
+
+| Nó | P(true) |
+|---|---|
+| CartelActive__m1_q3 | 15,92 % |
+| Collusion__L1 | 17,02 % |
+
+Nada suspeito foi observado ainda, então 17 % é o que o modelo espera antes de qualquer sinal de alerta: o noisy-or
+do cartel, do comprador que direciona e das licitantes relacionadas. Um teste,
+[`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java),
+carrega o mesmo arquivo de cena, confere os dois números e os compara com um cálculo à mão.
 
 ## Problemas conhecidos
 
+- **Algumas condições ainda não podem ser salvas num formato PR-OWL 2:** ∀, ∃, uma comparação com verdadeiro, falso ou absurdo e,
+  menos no modo texto, uma comparação com uma entidade. O salvamento para, uma mensagem mostra a condição, e os arquivos antigos ficam
+  como estavam. Salve como `.ubf` do próprio UnBBayes, que as guarda a partir do MEBN 1.24.0
+  ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).
+- **Uma pergunta pode parar numa condição.** A base de conhecimento do PR-OWL 2 verifica um nó de sim ou não, uma comparação com `=`
+  entre uma variável, um estado ou uma entidade e outra variável ou outro nó, e ¬ antes disso. O Triplestore Reasoner também verifica
+  ∧ e ∨ entre eles. Com qualquer outra condição, como uma com →, ∀ ou ∃, a pergunta para, e uma mensagem mostra a condição e a MFrag
+  dela ([#3583](https://github.com/UnBBayes/unbbayes/issues/3583)). Em vez de *A* ∧ *B*, você pode usar dois nós de contexto, *A* e *B*.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): na interface em português, o leitor, a base de
   conhecimento e as abas do PR-OWL 2 continuam com os nomes em inglês; no tema escuro, os parâmetros do
   raciocinador em Opções para MEBN ficam num painel branco.
-- [#573](https://github.com/UnBBayes/unbbayes/issues/573): no tema escuro, alguns textos do MEBN são difíceis
-  de ler (a caixa Descrição, os rótulos dos argumentos do diálogo Query).
-- [#557](https://github.com/UnBBayes/unbbayes/issues/557): o algoritmo de SSBN imprime um longo rastro na saída
-  padrão (no terminal em que você abriu o UnBBayes).
 - Os botões do MEBN têm ícones e não têm texto; pare o mouse sobre um botão para ver o nome dele.
 
 ## Próximos passos

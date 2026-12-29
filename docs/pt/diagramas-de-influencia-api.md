@@ -128,14 +128,87 @@ perfurar numa estrutura fechada (*closed*) ou aberta (*open*), e não numa difus
    `ProbabilisticNetwork`. `JunctionTreeAlgorithm.run()` o compila; num diagrama de influência, ele também
    resolve as decisões, da última para a primeira. Os nós de decisão são `DecisionNode`s e os nós de chance
    `ProbabilisticNode`s, ambos `TreeVariable`s: `getMarginalAt(i)` é uma probabilidade num nó de chance e a
-   utilidade esperada da opção `i` num nó de decisão.
+   utilidade esperada da opção `i` num nó de decisão. Uma opção com a qual as evidências são impossíveis dá 0 ali, o
+   que não é uma utilidade esperada: `OptionWeights.impossible(net)` diz quais são, então deixe-as de fora antes de
+   procurar a melhor. Enquanto outra decisão está em aberto, um número também pode estar errado se parte das evidências
+   depende dela. `MissingUtilities.of(net)` diz quais são as decisões cujos números você não deve usar, cada uma com o
+   motivo (`getText`). Se `MissingUtilities.findingsBelow(decisao)` não estiver vazia, os números dessa decisão respondem
+   a um "e se", e nenhuma opção é a melhor.
 2. **Decidir.** Uma decisão é entrada como uma evidência: `addFinding(i)` no nó de decisão, depois
-   `propagate()`. O mesmo vale para uma observação, como o resultado do teste. Entre-as na ordem em que
-   acontecem, e leia cada decisão depois de entrar as decisões e observações antes dela: antes disso, os números
-   dela não as usam ([#627](https://github.com/UnBBayes/unbbayes/issues/627)).
+   `propagate()`. O mesmo vale para uma observação, como o resultado do teste. Desde o UnBBayes 4.53.0,
+   `addFinding(i, true)` exclui a opção `i` de uma decisão e deixa as outras em aberto, e
+   `OptionWeights.impossible(net)` também diz qual é. Uma verossimilhança em uma decisão é recusada.
+   Entre as decisões e observações na ordem em que acontecem, e leia cada decisão depois de entrar as decisões e observações antes dela: antes disso, o número de
+   uma opção é a maior utilidade esperada que ainda se pode alcançar ficando com ela desde já, não importa o que se
+   descubra antes.
 3. **Uma execução por resultado do teste.** O programa abre o diagrama de novo para cada resultado, como
    **Reiniciar as crenças** (*Reset beliefs*) faz no editor, decide testar, lê a probabilidade do resultado,
    entra o resultado e compara as duas opções de `Drill`.
+
+## O melhor plano numa chamada só
+
+O programa acima entra cada resultado por conta própria. `BestPlan.of(net)` faz isso por você, numa cópia: a sua rede
+e as evidências dela não mudam, e você não precisa compilá-la antes.
+
+```java title="BestPlanExample.java"
+import java.io.File;
+import java.util.Arrays;
+
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.id.BestPlan;
+
+/** Prints what follows from the best choice of the first open decision. */
+public class BestPlanExample {
+
+    public static void main(String[] args) throws Exception {
+        ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(new File(args[0]));
+        for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
+            System.out.println(entry.getNode().getName() + ": " + entry.getStatus()
+                    + ", assumes " + entry.getAssumedChoices());
+            if (entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+                for (BestPlan.Result result : entry.getResults()) {
+                    System.out.println("  " + result.getGiven() + ": best " + result.getBest());
+                }
+            } else {
+                System.out.println("  " + Arrays.toString(rounded(entry.getValues())) + " " + entry.getBest());
+            }
+        }
+    }
+
+    private static double[] rounded(double[] values) {
+        for (int i = 0; i < values.length; i++) {
+            values[i] = Math.round(values[i] * 100) / 100.0;
+        }
+        return values;
+    }
+}
+```
+
+Execute do mesmo jeito, com `examples/bn/net/oil-wildcatter.net`:
+
+```text title="Output"
+Test: EXPECTED_UTILITIES, assumes {}
+  [22.5, 20.0] [yes]
+Seismic: PROBABILITIES, assumes {Test=yes}
+  [0.24, 0.35, 0.41] []
+Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
+  {Seismic=closed}: best [yes]
+  {Seismic=open}: best [yes]
+  {Seismic=diffuse}: best [no]
+```
+
+- `Seismic` tem as probabilidades *se ela testar*, e `getAssumedChoices()` diz isso.
+- `Drill` tem a melhor escolha para cada resultado de `Seismic`. Um resultado com probabilidade 0 fica de fora.
+- Só a próxima decisão é preenchida. As decisões depois dela ficam como `DECIDE_FIRST`, e `getDecision()` diz qual
+  decisão tomar primeiro. Num diagrama muito grande, todos os nós podem ficar como `TOO_LARGE`: nesse caso,
+  `BestPlan` não dá números, e `getDecision()` devolve null. Pode ajudar informar o que já se sabe, porque assim
+  há menos resultados.
+- A partir do UnBBayes 4.54.0, decisões sem uma ordem entre elas também entram no plano, quando os arcos mostram que a ordem não faz diferença.
+  `DecisionOrder.of(net.getNodes())` traz a ordem que o UnBBayes escolheu, e `getChosenText()` diz (em inglês) com que decisão o
+  plano começa. Quando a ordem pode importar, `BestPlan.of` e `JunctionTreeAlgorithm.run()` recusam, com uma mensagem que cita as
+  duas decisões.
+- Se duas escolhas são igualmente boas, `getBest()` traz as duas, e o que vem depois é um `TIE`, sem números.
 
 ## Próximos passos
 

@@ -43,6 +43,11 @@ public class Resources extends GuiResources {
 		// MSBNController: the question before moving to another section, and the compile error title (#514)
 		{"shiftAttentionQuestion", "Shift Attention?"},
 		{"compilationErrorTitle", "Compilation error"},
+		{"decisionInSection", "The node {0} in the section {1} is a decision or a utility. An MSBN can only have probability nodes."},
+		{"sectionsInCircle", "Not compiled: the sections share their nodes in a circle.\nThe node {0} is in the sections {1} and {2},\nbut it is missing in between, in: {3}.\nAdd {0} there, or put sections together."},
+		{"findingsErrorTitle", "No answer for the findings"},
+		{"numberInSection", "A number can't be observed in an MSBN, because the other sections would not know of it. Choose one of its steps instead."},
+		{"impossibleFindings", "The findings of all sections together can't all be true, or they are too improbable for UnBBayes to compute an answer. Remove or change one of them."},
 
 	};
 	

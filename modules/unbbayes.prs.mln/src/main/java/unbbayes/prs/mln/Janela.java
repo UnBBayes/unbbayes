@@ -47,6 +47,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JTree;
+import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 
 import org.kohsuke.args4j.Option;
@@ -55,9 +56,30 @@ import tuffy.learn.DNLearner;
 import tuffy.main.NonPartInfer;
 import tuffy.parse.CommandOptions;
 import tuffy.util.Config;
+import tuffy.util.TuffyThrownError;
 import unbbayes.util.ResourceController;
 
 public class Janela extends JPanel implements KeyListener{
+
+	/**
+	 * Says why Infer stopped: the database no longer answers, or what Tuffy found (#654).
+	 * @param error what Tuffy threw
+	 * @param settings the database that Infer used
+	 * @param locale the language
+	 */
+	private void showInferError(Throwable error, DatabaseConfiguration settings, Locale locale) {
+		try (Connection connection = DriverManager.getConnection(Config.db_url, Config.db_username, Config.db_password)) {
+			showError(DatabaseErrors.inferError(error, locale), DatabaseErrors.inferErrorTitle(locale));
+		} catch (SQLException ex) {
+			showError(DatabaseErrors.connectionError(settings, ex, locale), DatabaseErrors.connectionErrorTitle(locale));
+		}
+	}
+
+	/** Shows an error message; tests replace it. */
+	void showError(String message, String title) {
+		JOptionPane.showMessageDialog(this, message, title, JOptionPane.ERROR_MESSAGE);
+	}
+
 	
 	private static final long serialVersionUID = 1L;
 
@@ -94,7 +116,10 @@ public class Janela extends JPanel implements KeyListener{
 	private String EvdFile = "";
 	private String QryFile = "";
 	
-	private static String parameterFileName; 
+	/** Where the parameters were read; null if they could not be. */
+	private File parametersFile;
+	/** What to say when the panel is shown; null if nothing. */
+	private String parametersProblem;
 	
 	private JComboBox jCB = null;
 	
@@ -169,30 +194,6 @@ public class Janela extends JPanel implements KeyListener{
 		registerJDBCDriver();
 	}
 	
-	
-	private String getPluginDirectory() throws IOException {
-		String directory = ""; 
-		
-		File pluginDirectory = new File ("plugins"); 
-		
-		boolean directoryOK = false; 
-		
-		if (pluginDirectory.isDirectory()){
-			directory+= pluginDirectory + "/"; 
-			for (String names: pluginDirectory.list()){
-				if (names.contains("unbbayes.prs.mln")){
-					directory+=names + "/";
-					directoryOK = true; 
-				}
-			}
-		}
-		
-		if (!directoryOK){
-			throw new IOException("MLN Plugin Directory not found! Can't find parameters.txt file.");
-		}
-		
-		return directory;
-	}
 	
 	private void createPanels(){
 		
@@ -280,44 +281,51 @@ public class Janela extends JPanel implements KeyListener{
 	private void readParameterConfigurationFile(){
 
 		try {
-			parameterFileName = getPluginDirectory() + "parameters.txt" ; 
-	    	BufferedReader in = new BufferedReader(new FileReader(parameterFileName));
-	    	System.out.println("Reading parameter file - " + parameterFileName);
-	    	String[] lineParam;
-	    	String line = "";
-	    	int index = -1;
-	    	
-	    	while (in.ready()) {
-	    		line = in.readLine();
-	    		if(!line.isEmpty()){
-		    		if(line.substring(0, 2).equals("//"));
-		    		else{
-		    			Parameter parameter = new Parameter();
-			    		lineParam = line.split(";", 5);
-		
-			    		parameter.setLabel(lineParam[0]);
-			    		parameter.setAttribute(lineParam[1]);
-						parameter.setDescription(lineParam[2]);
-						if (lineParam[3].equals("String")) parameter.setVariableType(Parameter.VariableType.String);
-						else if (lineParam[3].equals("Integer")) parameter.setVariableType(Parameter.VariableType.Integer);
-						else if (lineParam[3].equals("Float")) parameter.setVariableType(Parameter.VariableType.Float);
-						else if (lineParam[3].equals("Boolean")) parameter.setVariableType(Parameter.VariableType.Boolean);
-						parameter.setDefaultValue(lineParam[4]);
-						
-						parameters.add(parameter);
-		    		}
-	    		}
-	    	}
-	    	
-	    	in.close();
-	    
+			parametersFile = DatabaseConfiguration.findPluginFile(ParametersFile.NAME);
+			parameters.addAll(ParametersFile.read(parametersFile));
 		} catch (IOException ex) {
-			JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-					Texts.get("operationError"),
-					JOptionPane.ERROR_MESSAGE);
-	    }
+			ex.printStackTrace();
+			parametersFile = null;
+			parametersProblem = Texts.get("parametersMissing", ex.getMessage());
+		}
 	}
-	
+
+	/**
+	 * Says that the parameters couldn't be read, when the window is shown. File > Open also makes this panel, to ask the
+	 * module for its file types, but doesn't show it, and a message there is about something the user didn't ask for (#509).
+	 */
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		if (parametersProblem != null) {
+			final String problem = parametersProblem;
+			parametersProblem = null; // once
+			SwingUtilities.invokeLater(() -> showError(problem, Texts.get("operationError")));
+		}
+	}
+
+	/** Writes the values of the Parameters tab to the file they were read from, for the next time (#3096). */
+	private void saveParameters() {
+		if (parametersFile == null) {
+			showError(Texts.get("parametersMissing", ParametersFile.NAME), Texts.get("operationError"));
+			return;
+		}
+		for (Parameter parameter : parameters) {
+			JComponent field = parameterGuiMap.get(parameter.getLabel());
+			if (field instanceof JTextField) {
+				parameter.setDefaultValue(((JTextField) field).getText());
+			} else if (field instanceof JCheckBox) {
+				parameter.setDefaultValue(String.valueOf(((JCheckBox) field).isSelected()));
+			}
+		}
+		try {
+			ParametersFile.write(parametersFile, parameters);
+		} catch (IOException ex) {
+			ex.printStackTrace();
+			showError(ex.toString(), Texts.get("operationError"));
+		}
+	}
+
 	private void parametersTable(){
 		
 		for (Parameter param : parameters) {
@@ -691,7 +699,7 @@ public class Janela extends JPanel implements KeyListener{
 				}
 				
 				// Tuffy's schema set-up must work on PostgreSQL 14 or later (#652); NonPartInfer doesn't load NewInfer
-				TuffyCompatibility.install();
+				TuffyCompatibility.startRun();
 				
 				
 				if(jCB.getSelectedIndex() == MARGINAL){
@@ -716,6 +724,10 @@ public class Janela extends JPanel implements KeyListener{
 				// Tuffy also writes its answer to files (out.txt.map, out.txt.marginal): not in the working folder (#657)
 				options.fout = new File(System.getProperty("java.io.tmpdir"), "unbbayes-mln-out.txt").getPath();
 				
+				// Tuffy's errors end this run, not UnBBayes (#654). No earlier answer stays, as it isn't this run's.
+				result = "";
+				jTAInfer.setText(result);
+				try {
 				if(!options.isDLearningMode){
 					System.out.println("disablePartition" + options.disablePartition);
 					// INFERENCE
@@ -740,6 +752,11 @@ public class Janela extends JPanel implements KeyListener{
 								JOptionPane.ERROR_MESSAGE);
 						return; 
 					}
+				}
+				} catch (TuffyThrownError | RuntimeException | OutOfMemoryError ex) {
+					ex.printStackTrace();
+					showInferError(ex, databaseConfiguration, locale);
+					return;
 				}
 //				janela.criarPopup(container);
 				jTAInfer.setText(result);
@@ -786,12 +803,13 @@ public class Janela extends JPanel implements KeyListener{
 				JFileChooser fc = new JFileChooser();
 				 // restringe a amostra a diretorios apenas
 				fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-			    fc.setCurrentDirectory (new File ("."));
+			    fc.setCurrentDirectory (new File(FileWindows.startFolder()));
 
 			    int res = fc.showOpenDialog(null);
 			    //if(res!=null){
             	if(res == JFileChooser.APPROVE_OPTION){
             		loadedFile = fc.getSelectedFile();
+            		FileWindows.remember(fc);
             		System.out.println(loadedFile);
             		MLNFile = loadedFile.toString();
             		MLNFile = loadedFile.getPath();
@@ -861,12 +879,13 @@ public class Janela extends JPanel implements KeyListener{
 				JFileChooser fc = new JFileChooser();
 				// restringe a amostra a diretorios apenas
 				fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-				fc.setCurrentDirectory (new File ("."));
+				fc.setCurrentDirectory (new File(FileWindows.startFolder()));
 				
 				int res = fc.showOpenDialog(null);
 				//if(res!=null){
 				if(res == JFileChooser.APPROVE_OPTION){
 					loadedFile = fc.getSelectedFile();
+					FileWindows.remember(fc);
 					System.out.println(loadedFile);
 					EvdFile = loadedFile.toString();
 					EvdFile = loadedFile.getPath();
@@ -893,12 +912,13 @@ public class Janela extends JPanel implements KeyListener{
 				JFileChooser fc = new JFileChooser();
 				// restringe a amostra a diretorios apenas
 				fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-				fc.setCurrentDirectory (new File ("."));
+				fc.setCurrentDirectory (new File(FileWindows.startFolder()));
 				
 				int res = fc.showOpenDialog(null);
 				//if(res!=null){
 				if(res == JFileChooser.APPROVE_OPTION){
 					loadedFile = fc.getSelectedFile();
+					FileWindows.remember(fc);
 					System.out.println(loadedFile);
 					QryFile = loadedFile.toString();
 					QryFile = loadedFile.getPath();
@@ -1198,44 +1218,7 @@ public class Janela extends JPanel implements KeyListener{
 		
 		paramApplyButton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				try {
-					BufferedWriter out = new BufferedWriter(new FileWriter(parameterFileName));
-//					out.write("Escreveu");
-					Set<Map.Entry<String,Parameter>> sParam = parameterMap.entrySet();
-					Iterator itParam = sParam.iterator();
-					System.out.println(sParam.getClass());
-					
-					Set<Map.Entry<String,JComponent>> sGui = parameterGuiMap.entrySet();
-					Iterator itGui = sGui.iterator();
-					System.out.println(sGui.getClass());
-					
-					while(itParam.hasNext()){
-						Map.Entry mParam = (Map.Entry)itParam.next();
-						System.out.println("mParam -> "+mParam.getKey());
-						while(itGui.hasNext()){
-							Map.Entry mGui = (Map.Entry)itGui.next();
-							System.out.println("paramKey "+mParam.getKey()+", GuiKey "+mGui.getKey());
-							if(mParam.getKey().equals(mGui.getKey())){
-								System.out.println("entrou");
-								Parameter param =  ((Entry<String,Parameter>) mParam).getValue();
-								if(mGui.getValue().getClass().equals(textField.getClass())){
-									JTextField value = ((Entry<String,JTextField>) mGui).getValue();
-									out.write(param.getAttribute()+" = "+value.getText()+"\n");
-								}
-								else if(mGui.getValue().getClass().equals(checkBox.getClass())){
-									JCheckBox value = ((Entry<String,JCheckBox>) mGui).getValue();
-									out.write(param.getAttribute()+" = "+value.isSelected()+"\n");
-								}
-								else System.out.println(mGui.getValue().getClass());
-								System.out.println("passou");
-							}
-						}
-						itGui = sGui.iterator();
-					}
-						
-					out.close();
-				} catch (IOException ex) {
-				}
+				saveParameters();
 				System.out.println("*****************************************************");
 //				CommandOptions options = new CommandOptions();
 				int k=0;
@@ -1259,10 +1242,9 @@ public class Janela extends JPanel implements KeyListener{
 		
 		paramSaveButton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				try {
+				{
 					Field[] fields = options.getClass().getDeclaredFields();
 					
-					BufferedWriter out = new BufferedWriter(new FileWriter(parameterFileName));
 //					out.write("Escreveu");
 					Set<Map.Entry<String,Parameter>> sParam = parameterMap.entrySet();
 					Iterator itParam = sParam.iterator();
@@ -1306,7 +1288,9 @@ public class Janela extends JPanel implements KeyListener{
 										if(option.name().equals(param.getLabel())){
 											if(param.getVariableType().equals(Parameter.VariableType.String)){
 												try {
-													field.set(options, value.getText());
+													// Tuffy's value for "nothing given" is null; an empty text would be a predicate without a name
+													String given = value.getText().trim();
+													field.set(options, given.isEmpty() ? null : given);
 												} catch (IllegalArgumentException e1) {
 													e1.printStackTrace();
 												} catch (IllegalAccessException e1) {
@@ -1330,7 +1314,6 @@ public class Janela extends JPanel implements KeyListener{
 //									    }
 									}
 									
-									out.write(param.getLabel()+" = "+value.getText()+"\n");
 								}
 								else if(mGui.getValue().getClass().equals(checkBox.getClass())){
 									JCheckBox value = ((Entry<String,JCheckBox>) mGui).getValue();
@@ -1374,7 +1357,6 @@ public class Janela extends JPanel implements KeyListener{
 //									    }
 									}
 									
-									out.write(param.getLabel()+" = "+value.isSelected()+"\n");
 								}
 								else System.out.println(mGui.getValue().getClass());
 								System.out.println("passou");
@@ -1383,9 +1365,8 @@ public class Janela extends JPanel implements KeyListener{
 						itGui = sGui.iterator();
 					}
 						
-					out.close();
-				} catch (IOException ex) {
 				}
+				saveParameters();
 				System.out.println("*****************************************************");
 				
 			}

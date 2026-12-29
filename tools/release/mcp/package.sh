@@ -2,8 +2,8 @@
 # Packs the UnBBayes MCP server for people who don't have Maven (issue #739, design #730 §6.6).
 #
 #   tools/release/mcp/package.sh zip
-#       target/mcp-release/unbbayes-mcp-<version>.zip: the jar, lib/, the launchers and
-#       README.txt. Needs Java 17 or later on the user's machine (the launcher finds it).
+#       target/mcp-release/unbbayes-mcp-<version>.zip: the jar, lib/ (with the published UnBBayes
+#       Learning plug-in, #1008), the launchers and README.txt. Needs Java 17 or later on the user's machine (the launcher finds it).
 #
 #   tools/release/mcp/package.sh jlink <platform> [<target JDK>]
 #       target/mcp-release/unbbayes-mcp-<version>-<platform>.zip: the same, plus runtime/, a
@@ -15,7 +15,8 @@
 #       but only when both JDKs have exactly the same version.
 #
 # Before either: build the server (mvn -DskipTests install at the root, then mvn package in
-# mcp/). jlink and jdeps come from JAVA_HOME, or from the PATH. Needs zip.
+# mcp/). jlink and jdeps come from JAVA_HOME, or from the PATH. Needs zip, and curl and unzip for
+# the Learning plug-in (add-learning.sh).
 #
 # Environment:
 #   UNBBAYES_MCP_VERSION  version in the file names (default: the version in mcp/pom.xml)
@@ -77,7 +78,8 @@ stage() {
 	cp "$HERE/plugins-README.txt" "$1/lib/plugins/README.txt"
 	cp "$MCP/extension/server/unbbayes-mcp" "$MCP/extension/server/unbbayes-mcp.cmd" "$1/"
 	chmod 755 "$1/unbbayes-mcp"
-	cp "$HERE/README.txt" "$1/README.txt"
+	learning=$("$HERE/add-learning.sh" "$1/lib")
+	sed "s/@LEARNING_VERSION@/$learning/" "$HERE/README.txt" > "$1/README.txt"
 	cp "$ROOT/LICENSE.txt" "$1/LICENSE.txt"
 }
 
@@ -89,10 +91,11 @@ pack() {
 	echo "package.sh: wrote $OUT/$1.zip ($(du -h "$OUT/$1.zip" | cut -f 1))"
 }
 
-# Prints the modules for jlink: what jdeps finds the jar and lib/ need, plus EXTRA_MODULES.
+# Prints the modules for jlink: what jdeps finds the jar and the lib folder $1 need, plus EXTRA_MODULES. The Learning
+# plug-in is named too: nothing in the server's code refers to it, so jdeps would not look inside it.
 modules() {
 	found=$("$(tool jdeps)" --multi-release 17 --ignore-missing-deps --print-module-deps \
-		--class-path "$TARGET/lib/*" "$TARGET/unbbayes-mcp.jar" 2>/dev/null | tail -n 1)
+		--class-path "$1/*" "$TARGET/unbbayes-mcp.jar" "$1/unbbayes.learning.jar" 2>/dev/null | tail -n 1)
 	case "$found" in
 	java.base*) ;;
 	*) die "jdeps did not print a module list (got: $found)" ;;
@@ -120,8 +123,8 @@ make_jlink() {
 	jlink=$(tool jlink)
 	jdk=${2:-$(dirname "$(dirname "$jlink")")}
 	name="unbbayes-mcp-$(version)-$platform"
-	mods=$(modules)
 	stage "$OUT/$name"
+	mods=$(modules "$OUT/$name/lib")
 	echo "package.sh: jlink $platform from $jdk with $mods"
 	"$jlink" --module-path "$(jmods "$jdk")" --add-modules "$mods" \
 		--include-locales en,pt \

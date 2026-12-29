@@ -14,6 +14,9 @@ export default defineConfig({
       '/ws': { target: service, ws: true },
       '/actuator': service,
       '/v3': service,
+      '/auth': service,
+      '/account/link': service,
+      '/privacy': service,
     },
   },
   build: {

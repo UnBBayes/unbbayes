@@ -124,11 +124,15 @@ providers.
   access to it.
 - **The outcome** is added to that address for the editor: `signin=done`, `failed` (cancelled, or the
   answer didn't check out) or `error` (this server couldn't store it), and `provider=<id>`.
+  A start that is refused before it reaches the provider comes back too, because the button is a form and the
+  answer replaces the page: `signin=busy` (too many starts) or `expired` (no valid CSRF token). A client that
+  does not ask for HTML gets the plain 429 or 403.
 - **Signing out:** `POST /auth/logout` with the CSRF token ends the session and answers 204.
   `POST /api/account/sign-out-everywhere` ends every session of the account.
 - **The `SignedOut` event** (user id, and the session id or null for all of them) is published inside the
-  server once the sessions are deleted, also when a new sign-in replaces one. #1349 closes the sockets on
-  it. A session that expires publishes nothing.
+  server once the sessions are deleted, also when a new sign-in replaces one. `SignedInSockets` closes the
+  account's sockets on it with 4401 (#1349). A session that expires publishes nothing, so open sockets are checked
+  against their session once an hour.
 - **Who am I:** `GET /api/account` (never cached, only with login on) tells the editor who is signed in
   and which providers there are. `/api/info` says `signIn: true` when login is on.
 - **Account linking** (adding a second provider) is a state change:
@@ -140,14 +144,21 @@ providers.
   - an identity that already opens another account stays there, and an account has at most one identity
     per provider;
   - linking doesn't replace the session. The outcome comes back as `signin=linked`, `link-failed`,
-    `link-taken` (it opens another account) or `link-exists` (another identity of that provider is linked).
-- **Unlinking:** `DELETE /api/account/identities/{provider}`. The last one is refused (409
-  `last_sign_in_method`); the account's row is locked meanwhile, so two unlinks at once can't remove both.
+    `link-error` (this server couldn't store it), `link-taken` (it opens another account) or `link-exists`
+    (another identity of that provider is linked).
+
+  This stops an attacker attaching their Google account to a victim's account.
+- **Linking and unlinking need a recent sign-in:** at most 10 minutes ago in this session (the Uber TL's
+  ruling on #2954). Otherwise a stolen session could add a provider of its own, which outlives "Sign out
+  everywhere". It counts from when the session was made, not from `authenticated_at`, which can be old right
+  after a sign-in. A link then comes back with `signin=sign-in-again`; an unlink answers 403
+  `recent_sign_in_required`.
+- **Unlinking:** `DELETE /api/account/identities/{provider}`. It is refused (409
+  `last_sign_in_method`) unless another linked provider still works on this server; the
+  account's row is locked meanwhile, so two unlinks at once can't remove both.
   Unlinking ends no session: the account page has "Sign out everywhere" for that.
 - **Display name:** `PATCH /api/account` with `{"displayName": …}`, 1 to 40 characters, without control or
   invisible formatting characters.
-
-  This stops an attacker attaching their Google account to a victim's account.
 - **Identity:**
   - **Google:** `sub`. The `name` is taken as a display name the user can edit.
   - **GitHub:** the numeric `id` (the `login` can change), plus the `name` or `login` as the display
@@ -192,12 +203,19 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
   - The cookie's `Max-Age` is the 90 days, so closing the browser doesn't sign anyone out. It is written
     only when a session is made, so 14 days there would end a session in daily use; the server ends idle
     sessions itself.
-  - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour, not
-    Spring Session's once a minute, so that a database that sleeps when idle can sleep.
-- **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** on the first
-  request that needs it, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random value. The server
-  stores only its SHA-256 as the guest principal. Owner tokens it issues are recorded against that
-  principal, so the browser never needs script-readable tokens.
+  - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour together with
+    every other clean-up (`HourlyCleanUp`, #3875), not Spring Session's once a minute, so that a database that sleeps when idle can sleep.
+- **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** with the first
+  network the visitor creates or imports in the editor, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random
+  value. The server stores only its SHA-256 as the guest principal, on the networks it owns, so the browser never
+  needs script-readable tokens. As built in #1348:
+  - it lasts 90 days from its last use in the editor (`unbbayes.web.auth.guest-cookie-lifetime`), and the server refuses to
+    start if that isn't longer than guest retention plus the soft delete, so it never orphans a live network;
+  - only a request that echoes the CSRF cookie gets one, so a script without cookies still gets `401 login_required`
+    and not a network it could never open again;
+  - requests that a browser sends before the first cookie is back (a double click, two tabs) make one guest: for a
+    minute, the server gives the same CSRF token the same new guest. That minute is in the memory of the one server;
+  - `/api/v1` ignores it: the public API has no guests (§4).
 - **CSRF:** `CookieCsrfTokenRepository` (a `__Host-XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`; the prefix
   stops another site under the same domain from planting one) on signing in and on every
   cookie-authenticated state change, whichever cookie authenticates it: session, guest or link grant. **If a request carries `Authorization: Bearer`, the bearer token
@@ -209,14 +227,15 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
   - the `Origin` must be in `unbbayes.web.allowed-origins` (already set in `EditingConfig`);
   - **no tokens in URLs.**
   - The server **accepts the upgrade, then closes** with **4401** (not signed in, or a guest without
-    access) or **4403** (signed in without the role). A failed upgrade gives the browser no status, so
+    access) or **4403** (signed in without the role). An id that doesn't exist gets the same code, so
+    ids aren't confirmed here either. A failed upgrade gives the browser no status, so
     it couldn't tell "not allowed" from "network down".
   - These closes ship with the access rules in **#1349**, which also closes a user's sockets on sign-out.
     `auth.mode` stays `off` in production until then.
 - **`author` is set by the server, never by the client:**
   - with login on, `EditingHandler` ignores the `?author=` parameter, and the author is
     `user:<uuid>`, `guest:<first 16 hex of the guest principal>`, `link:<grant id>` or `admin`;
-  - **the prefixes `user:`, `guest:`, `link:`, `rest` and the name `admin` are reserved**: with login
+  - **the prefixes `user:`, `guest:`, `link:`, `rest` and the names `admin`, `mcp-agent` and `anonymous` are reserved**: with login
     off, a client-supplied author using them is rejected (`invalid_op`);
   - the idempotent replay key `(network, author, clientOpId)` can't then be forged across principals.
 - **Every op** is authorised against the caller's current role (§5).
@@ -240,14 +259,17 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
 users        (id uuid pk, display_name text, created_at, last_seen_at, deleted_at null,
               gallery_maintainer bool default false)        -- granted by Rommel only (§5a)
 identities   (provider text, subject text, user_id uuid fk, created_at, primary key (provider, subject))
-guests       (id_hash bytea pk, created_at, last_seen_at)                 -- guest principals
-network      + owner_user_id uuid null, + owner_guest bytea null,
+network      + owner_user_id uuid null, + owner_guest text null,      -- V5; the hash in hex, like owner_hash (V2)
              + state text check (state in ('legacy','guest','private'))
-network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
+             + restored_at timestamptz null                           -- V6; restarts a guest network's retention
+                                                                      -- no guests table: the hash on the network is enough (#1348)
+network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,   -- V9
                  primary key (network_id, user_id))
-share_links  (id uuid pk, network_id, token_hash bytea unique, role check (role in ('viewer','editor')),
+share_links  (id uuid pk, network_id, token_hash text unique,          -- V7; hashes in hex, like owner_hash
+              role check (role in ('viewer','editor')),
               created_by, created_at, expires_at null, revoked_at null)
-link_grants  (id uuid pk, share_link_id fk, holder_hash bytea, created_at)  -- anonymous holders
+link_grants  (id uuid pk, share_link_id fk, holder_hash text, created_at, expires_at,
+              unique (share_link_id, holder_hash))   -- a browser's cookie, or a sign-in's session
 api_tokens   (id text pk, user_id, name, secret_hash bytea, scopes text[], created_at,
               last_used_at, expires_at, revoked_at null)
 gallery_models (id text, version int, file bytea, provenance jsonb, published_at, published_by uuid,
@@ -266,6 +288,13 @@ spring_session, spring_session_attributes
     7 in soft delete).
   - Until it is purged, **its owner-token holder can still read and claim it** (§5). Nobody else can
     reach it, so the end of grace removes link access but doesn't cut off the owner.
+  - **As built (#1349):** the operator sets the end, `unbbayes.web.auth.legacy-grace-end`, when sign-in goes live (#1353). The
+    row in the database stays `legacy`; from that moment the `Authorizer` treats it as a guest network with no principal. So
+    access ends at the date itself, on every path, with no conversion that could be late or stop half-way, and a date
+    set wrong can be corrected. Editors that the link had opened are closed within a minute.
+  - Retention starts at the end date, or at the network's own last edit or restore if that is later. Claiming a network the clean-up
+    has deleted also restores it.
+  - Turning sign-in off after the end opens these networks by their link again, like every `legacy` network (§5).
   - The data notice states the dates.
   - There's no e-mail channel, so the banner and the notice are the channel.
 - **`guest`:** made by a guest in the web studio (it needs the guest cookie). Readable and editable by
@@ -294,6 +323,15 @@ spring_session, spring_session_attributes
 - Networks made over REST, MCP or in another browser are claimable by presenting their owner token.
   Those without a token stay `legacy` until the grace period ends, and any editor of a legacy network
   can "Save a copy to my account".
+- **The call** is `POST /api/v1/networks/{id}/claim` with the token in `X-Owner-Token`, one network at a time, so each
+  succeeds or fails on its own. Repeating it does no harm. The owner token stops working, and everyone else who has the
+  network open is disconnected at once (4401 or 4403). A guest's network needs no token: the
+  guest cookie the browser sends along shows that it made it (#1348). That works only in the editor, not under `/api/v1`,
+  which has no guests.
+- **What to offer:** `POST /api/account/claimable` takes the owner tokens the browser still holds and answers with the
+  guest's networks and the ones among the tokens' that can be claimed. It is a POST so that no token gets into an address.
+- **A claim is never refused for the number of networks the account has.** The network exists already, and refusing would
+  lose it to its maker when the grace period ends. It counts like any other when the account next makes one.
 
 **Account linking** never attaches an identity because two e-mails match: there are no e-mails, and
 linking is explicit (§1).
@@ -310,9 +348,9 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 |---|---|---|
 | Gallery | browse and open read-only; "Open a copy" to edit | same |
 | Networks at a time | **3** per guest principal | **200** per user |
-| Network size | **50 nodes**, compile cap **10⁶ cells** | 500 nodes, compile cap 10⁷ cells (today's) |
+| Network size | **50 nodes**, compile cap **10⁶ cells** | the server's `max-nodes` (1000), compile cap 10⁷ cells (today's) |
 | Kept for | **7 days after the last edit**, then soft-deleted; purged 7 days later | until deleted |
-| Import | up to **256 KB** | up to 1 MB (today's `body-bytes`) |
+| Import | up to **256 KB** | up to 5 MB (today's upload limit) |
 | Export, print | yes | yes |
 | Sharing (links, members) | **no** | yes |
 | Access | the guest principal (cookie) only | owner, members, link holders |
@@ -324,10 +362,15 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 **Errors**
 - **`401 login_required`** for limits that signing in lifts: the count, size, import size, sharing and
-  the API. It names what signing in unlocks, and it carries **no `WWW-Authenticate` header**: it's a
+  the API. For the first three and the compile cap, the error also has `guestLimit` (`networks`, `nodes`, `compile` or `import`; in `details` over
+  REST), so the editor can say which it was (#1348). It names what signing in unlocks, and it carries **no `WWW-Authenticate` header**: it's a
   limit, not a challenge.
 - **`429 rate_limited`** with `Retry-After` for rates, the creation rate included, for guests and
   users alike.
+- **Rates are per account** for a signed-in caller, wherever they are. A guest has their own rates and also shares
+  their address's, since a new cookie is a new guest (#1348).
+- **Retention** covers networks that have a guest principal. Orphaned legacy ones have the same number of days, from the end of
+  their grace period (§3, #1349).
 - Every value is a setting (`unbbayes.web.limits.guest.*`), used only when `auth.mode=on`.
 - **Anonymous API callers** (no cookie, no token: curl, notebooks, the Python quick-start) are a fourth
   `Caller` kind next to guest, user and token. They may only read and run gallery models, rate-limited
@@ -341,13 +384,29 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 |---|---|---|---|
 | read (open, query, export) | anyone with the id | the guest principal; for an orphaned former legacy network, its owner-token holder until purge | owner, member, link holder |
 | edit (ops) | anyone with the id | the guest principal | owner, editor, editor-link holder |
+| read earlier versions and past edits (#3885) | as edit | as edit | as edit; a token needs only the scope `read` |
 | rename, delete, restore | owner-token holder | the guest principal | owner |
 | share (links, members) | — (claim first) | — | owner |
 | claim | owner-token holder; the guest principal that made it | the guest principal (after sign-in); for an orphaned former legacy network, its owner-token holder until purge | — |
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
-- With `auth.mode=off`, everything is `legacy` forever: today's behaviour.
+- **Class mode** (#3888, `network.only_owner_edits`) only takes away: while the owner has switched editing off for everybody
+  else, an editor or an editor-link holder may do what a viewer may, over the WebSocket, REST and with an access token. That
+  includes earlier versions. Roles and links aren't touched, so switching it off gives back what everybody had, no more. Only
+  the owner may switch it, in the browser. **When blocking an account is built (#3876), the switch must not count while its
+  owner is blocked:** nobody could edit the network then, and nobody could switch it off.
+- **Renaming from the editor** goes over the WebSocket, as every edit does. Where only the owner token's holder may rename,
+  the server's `ready` message says `renameNeedsToken`, and the editor sends the token its browser keeps inside the rename
+  op, never in the URL (#2972). The server checks it for each such op and keeps it neither in the log nor for the connection.
+  A browser without the token is offered no rename.
+- Nobody replaces a network with a new one (`new_network`, `create_network`), its owner included: REST has no such action
+  on a network, and the WebSocket answers `not_allowed`.
+- With `auth.mode=off`, every network made is `legacy`, and `legacy` networks behave as before accounts. **A network made
+  while sign-in was on keeps its row of this table** (#2968): nobody is signed in, so a private one answers `404
+  unknown_network` (a WebSocket closes with 4404), one made over MCP still opens with its owner token, and the operator's
+  token works as with sign-in on. No list shows them. The server starts, and nothing is converted: they are their owners'
+  again when sign-in is back on, and networks made in between stay `legacy`.
 
 **Share links**
 - **The token travels in the fragment:** `/n/{id}#s=<token>`. The fragment never reaches the server,
@@ -359,10 +418,31 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
   - **For an anonymous caller,** the server sets an `HttpOnly` **link-grant cookie**
     (`__Host-ubb_grant`) naming the grant (`link_grants`). The WebSocket uses that cookie. Their ops
     carry the author `link:<grant id>`.
+- **As built (#1349, server):**
+  - One `__Host-ubb_grant` cookie holds a random value for every link the browser opens; `link_grants` has a row per link.
+    The cookie lasts until the last of its links ends, and each link ends by itself on the server.
+  - A grant lasts at most 90 days. Opening the link again renews it.
+  - A sign-in holds its grants by its session, so signing out ends them. What the browser opened before signing in stays.
+  - A guest is `link:<grant id>` on a network shared with them, and a guest's limits don't apply there.
+  - A link's holder without the needed role gets `403 forbidden_role`, signed in or not: signing in would not help.
+  - The token is shown once, when the link is made. The server can't show it again, so an older link can't be copied later.
+  - An open editor whose link is revoked closes with 4403 at once, and within a minute of the link's own end.
 - **Revoking a link** ends every grant made from it immediately, and the registry closes their sockets.
   It doesn't remove members who clicked "Join".
 - **The owner sees the member list** (display names, role, joined date) with **Remove**, and can
   revoke links one by one.
+- **As built (#1349, members, server):**
+  - `POST /api/v1/networks/{id}/members` is the "Join" click. It needs a link that works and an account, and gives the link's
+    role. Joining by a link for editors makes a viewer an editor; no link takes a role away.
+  - `GET`, `PATCH .../{member}` (the role) and `DELETE .../{member}` are the owner's. The list has the providers next to the
+    name, because anyone can choose any name. A network has at most 200 members.
+  - Whoever has both a membership and a link may do the most that one of them allows.
+  - An open editor whose role changes closes with 1013 and connects again, so that it is told the new one; a removed member's
+    closes with 4403.
+  - **Removing a member, or making them a viewer, does not revoke the link they came by.** While it works they can join
+    again with its role, and revoking it later does not undo that. So the owner revokes the link first.
+  - A deleted network keeps its members, and restoring it brings them back.
+  - The networks somebody joined are open to their API tokens too, within the token's scopes. No token can join.
 
 ### 5a. Gallery maintainers (decided by Rommel, 2026-12-12: "by account")
 
@@ -426,15 +506,33 @@ leave room for it.
 - **`last_used_at`** is written at most once an hour per token.
 - **Agents never handle users' tokens.**
 
+**As built in #1352** (`unbbayes.web.auth.ApiTokens`, Flyway V8), where the text above leaves it open:
+
+- The editor's own calls are `GET` and `POST /api/account/tokens` and `DELETE /api/account/tokens/{id}`; the page is
+  `/account/tokens`. They are not part of the public API.
+- A token is read **only on `/api/v1`**. The editor's unversioned `/api` and the WebSocket treat a request with a bearer as
+  one from nobody, as before.
+- A refused bearer (unknown, revoked, past its end, or not one of ours) gets `401 unauthenticated` with
+  `WWW-Authenticate: Bearer`. A missing scope gets `403 forbidden_role` with `insufficient_scope` in the message.
+- **No token can share, claim, join or open a share link:** the table gives these to no scope. They need the session.
+- A token with only `mcp` opens nothing yet. The page offers `read` and `write`.
+- An account has at most 20 tokens that work. One past its end stays in the list for 30 days, so its owner sees why a script
+  stopped; a revoked one leaves the list at once. Either is deleted 30 days after it ended. "Sign out everywhere" ends sessions, not tokens.
+
 ### 7. Privacy (decisions 15/16)
 
 - **Stored per user:** provider and subject (pseudonymous ids), a display name, and created and
   last-seen times. **No e-mail, avatar or provider token.**
-- **Stored per guest:** the hash of the guest cookie, and created and last-seen times.
+- **Stored per API token** (#1352): its name, what it allows, when it was made, last used (to the hour) and ends, and the
+  hash of its secret. All of that is deleted 30 days after the token ends or is revoked.
+- **Stored per guest:** the hash of the guest cookie, on each of their networks. Nothing else, and nothing once those are
+  purged (#1348).
 - Request logs keep the client address for 30 days for abuse limits, the same as today.
 - **Who sees what:**
   - display names are shown to collaborators on networks you edit, and to the owner of a network
     whose link you redeem while signed in;
+  - the owner's display name and sign-in providers are shown to people who open their network by a link while signed in, and
+    to its members. Somebody without an account doesn't get them (#3434);
   - authors in the op log are pseudonymous ids.
 - **Where:** Neon Postgres (AWS us-east-1) and Cloud Run (us-east4). The notice names both, and
   Google and GitHub for sign-in.
@@ -444,16 +542,24 @@ leave room for it.
   - private networks: until deleted;
   - sessions: 90 days at most;
   - tokens: at most 1 year;
-  - deleted accounts: purged after 7 days.
+  - deleted accounts: the name and the sign-in ids at once, the networks 7 days later, and the row that is left as
+    `unbbayes.web.account.purge` says.
   - **Backups:** purged data survives in Neon's history and backups for that plan's retention window.
     The notice states it (unverified length; Rommel's plan sets it).
-- **Account deletion** (self-service):
-  - it first offers a data export (JSON plus each network as `.net`);
-  - it offers to **transfer ownership** of each shared network to one of its editors. Networks that
-    aren't transferred are soft-deleted, and their members are told on their next open;
-  - it signs out everywhere and revokes tokens and links;
-  - after 7 days the user row is purged, and ops by that user show "deleted user": the pseudonymous id
-    stays in the log, and the display name is gone.
+- **Account deletion** (self-service, #3824; the small form of Web 1.2.0):
+  - the signed-in person deletes their own account, after a sign-in from the last 10 minutes. There is no other way to ask for it:
+    no e-mail address is stored, so nobody could tell whose account a letter means;
+  - **at once, in one transaction:** the display name, the provider ids, sessions, tokens, share links and memberships are
+    deleted, and the account's networks are soft-deleted, shared ones too. If a step fails, nothing has changed. Open editors
+    close after the commit: with 4410 on the account's own networks, elsewhere with 4401 and the reason `account deleted`;
+  - it can't be undone. Nobody can restore the networks, and the same person can sign in again at once: they get a new, empty account;
+  - it works with `unbbayes.web.allow-delete=false` too, which protects networks from people they don't belong to;
+  - **a request already on its way** can still make, claim or restore a network, or finish a sign-in. The hourly clean-up takes that away;
+  - **what stays** is a row with a random id and times, and edits in other people's networks under that id, without the name.
+    What the person typed there stays too. `unbbayes.web.account.purge` says what happens to the row
+    `unbbayes.web.account.delete.retention` (7 days) later: `off` (the default: nothing), `list` (the log says once an hour how
+    many there are) or `delete`. The networks are purged as any deleted network, whatever this says;
+  - **later (#3825):** a data export (JSON plus each network as `.net`), and handing shared networks to one of their editors.
 - **Recovery:** there is none beyond the provider. The account page asks users to link a second
   provider, and says why.
 - **The data notice** (`/privacy`, #1341) covers all of the above. Rommel approves the text.
@@ -486,8 +592,9 @@ leave room for it.
 ### 8. Self-hosted, jar and Docker
 
 - **`unbbayes.web.auth.mode`:**
-  - **`off`** (the default): today's behaviour exactly. All networks are effectively `legacy`, there
-    are no guest limits beyond #1263, and no login UI.
+  - **`off`** (the default): today's behaviour exactly on a server that never had accounts. All its networks are
+    `legacy`, there are no guest limits beyond #1263, and no login UI. On a server where sign-in has been on, the
+    networks made then stay closed (section 5, #2968).
   - **`on`:** startup **fails closed** without at least one provider configured, with a provider that has
     only half its credentials, without `base-url` (https, or http on this computer) or a database, or with
     `allowed-origins` empty on a non-local host.
@@ -511,6 +618,8 @@ leave room for it.
 - **`GET /api/v1/networks`:**
   - anonymous callers and guests get the gallery list, capped by `list-networks` (#1342);
   - signed-in callers can add `?scope=mine|shared` (the default for them is `gallery,mine,shared`);
+  - `?deleted=true` adds the caller's own deleted networks that can still be restored, after the others (#3434). Guests can
+    ask for theirs in the editor's own API;
   - personalised responses are `Cache-Control: private` with `Vary: Cookie, Authorization`, and their
     `ETag`s are never shared with the public gallery list;
   - the cursor is opaque and stable over the union.
@@ -589,8 +698,7 @@ leave room for it.
 ## Left for the implementation issues
 
 Small details from the Web reviewer's second pass, settled in the issues rather than here:
-- **#1348:** the lifetime and renewal of `__Host-ubb_guest`. It's renewed on use and outlives guest
-  retention, so it never orphans a live network.
+- ~~**#1348:** the lifetime and renewal of `__Host-ubb_guest`~~: settled, see §2.
 - **#1349:** `__Host-ubb_grant` expires with its share link, or at revocation, whichever comes first.
 - **#1347:** keep the provider sign-in time (`authenticated_at`) in the session, so §5a's step-up can
   check it.

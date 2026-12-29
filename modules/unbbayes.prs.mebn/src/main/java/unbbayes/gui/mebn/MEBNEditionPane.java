@@ -15,7 +15,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.util.Enumeration;
-import java.util.EventObject;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,6 +51,7 @@ import unbbayes.gui.mebn.MTheoryTree.FilteredTreeModel;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelBuilder;
 import unbbayes.gui.mebn.finding.EntityFindingEditionPane;
 import unbbayes.gui.mebn.finding.RandomVariableFindingEdtitionPane;
@@ -64,6 +64,8 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.ssbn.EngineBusyException;
+import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.dto.INodeClassDataTransferObject;
@@ -195,7 +197,7 @@ public class MEBNEditionPane extends JPanel {
     private boolean isTableEditionPaneShow = false; 
 
     /* Matcher used for verify if a text is a name valid*/
-    private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+    private final Pattern wordPattern = NameRule.PATTERN;
     private Matcher matcher;
 
     /* Icon Controller */
@@ -211,6 +213,8 @@ public class MEBNEditionPane extends JPanel {
 			unbbayes.gui.mebn.resources.Resources.class.getName());
 
 	private JSplitPane jspTabSelectedAndDescription;
+	/** where {@link #makeRoomFor} has put the line above the description; negative if it hasn't yet */
+	private int roomMade = -1;
 
 	private EditAliasNodePanel editAliasNodeTab;
 
@@ -697,12 +701,31 @@ public class MEBNEditionPane extends JPanel {
     		residentNodePane = new ResidentNodePane(mebnController, resident);
         	jpTabSelected.add("ResidentNodeTab", residentNodePane);
         	cardLayout.show(jpTabSelected, "ResidentNodeTab");
+        	if (resident != null && resident.getNumber() != null) {
+        		makeRoomFor(residentNodePane);
+        	}
 //     	    unselectButtonsGroupButtonsTabs(); 
     	}
     }
 
     public void setResidentNodeTabActive(){
     	cardLayout.show(jpTabSelected, "ResidentNodeTab");
+    }
+
+    /**
+     * Moves the line below the pages at the left down, if this page needs more room than it has: the form of a number was cut (#2595). It
+     * never moves it up, and the description keeps a third of the height.
+     */
+    public void makeRoomFor(Component page){
+    	JSplitPane split = getJspTabSelectedAndDescription();
+    	if (roomMade >= 0 && split.getDividerLocation() != roomMade) {
+    		return; // the user has moved it since, so it stays there
+    	}
+    	int wanted = Math.min(page.getPreferredSize().height, split.getHeight() * 2 / 3);
+    	if (split.getDividerLocation() < wanted) {
+    		split.setDividerLocation(wanted);
+    		roomMade = split.getDividerLocation();
+    	}
     }
 
     public void setEntityFindingEditionPaneActive(){
@@ -904,8 +927,14 @@ public class MEBNEditionPane extends JPanel {
 	    			if (option == JFileChooser.APPROVE_OPTION) {
 	    				File file = chooser.getSelectedFile();
 	    				if (file != null) {
-	    						mebnController.saveGenerativeMTheory(file);
-	    						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), resource.getString("FileSaveOK"));
+	    						String message = resource.getString("FileSaveOK");
+	    						try {
+	    							mebnController.saveGenerativeMTheory(file);
+	    						} catch (java.io.UncheckedIOException e) { // the file couldn't be written (#3865)
+	    							e.printStackTrace();
+	    							message = e.getMessage();
+	    						}
+	    						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), message);
 
 	    				}
 	    			}
@@ -925,7 +954,14 @@ public class MEBNEditionPane extends JPanel {
 				public void actionPerformed(ActionEvent ae) {
 	                setCursor(new Cursor(Cursor.WAIT_CURSOR));
 	                if (mebnOptionsDialog == null) {
-	                	mebnOptionsDialog = new OptionsDialog(netWindow.getUnbbayesFrame(), (MEBNController)netWindow.getController());
+	                	// the dialog makes a knowledge base for each choice it offers, which uses the engine (#2959)
+	                	try (EngineLock.Hold hold = mebnController.getModelController().holdForKnowledgeBase()) {
+	                		mebnOptionsDialog = new OptionsDialog(netWindow.getUnbbayesFrame(), (MEBNController)netWindow.getController());
+	                	} catch (EngineBusyException e) {
+	                		setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+	                		JOptionPane.showMessageDialog(MEBNEditionPane.this, e.getMessage());
+	                		return;
+	                	}
 	                }
 	                mebnOptionsDialog.setVisible(true);
 	                netWindow.getGraphPane().update();
@@ -1021,7 +1057,13 @@ public class MEBNEditionPane extends JPanel {
 	    	btnClearKB.addActionListener(new ActionListener(){
 
 				public void actionPerformed(ActionEvent e) {
-					mebnController.clearFindingsIntoGUI(); 
+					try {
+						mebnController.clearFindingsIntoGUI();
+					} catch (EngineBusyException busy) {
+						// nothing was cleared
+						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), busy.getMessage());
+						return;
+					}
 					if (entityFindingEditionPane != null && entityFindingEditionPane.getObjectEntityInstanceListPane() != null) {
 						entityFindingEditionPane.getObjectEntityInstanceListPane().update();
 					}
@@ -1038,7 +1080,14 @@ public class MEBNEditionPane extends JPanel {
 	    	
 	    	btnLoadKB.addActionListener(new ActionListener() {
 	    		public void actionPerformed(ActionEvent ae) {
-	    			doLoadKnowledgeBase(); 
+	    			try {
+	    				doLoadKnowledgeBase();
+	    			} catch (EngineBusyException busy) {
+	    				// the first use of the knowledge base makes it, before a file is chosen
+	    				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+	    				JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), busy.getMessage());
+	    				return;
+	    			}
 	    			if (entityFindingEditionPane != null && entityFindingEditionPane.getObjectEntityInstanceListPane() != null) {
 	    				entityFindingEditionPane.getObjectEntityInstanceListPane().update();
 	    			}
@@ -1185,6 +1234,13 @@ public class MEBNEditionPane extends JPanel {
   	    private final JToggleButton btnEditMTheory;
   	    
   	    private final SplitToggleButton btnAddPluginNode;
+  		/** A field, because the holder of the plug-ins has only a weak reference to it, so that a closed window can be freed. */
+  		private final UnBBayesPluginContextHolder.OnReloadActionListener reloadMenu =
+  				event -> reloadPluginNodes();
+
+  		private void reloadPluginNodes() {
+  			btnAddPluginNode.setMenu(buildAddPluginSplitButtonMenu());
+  		}
   	  
   	    //by young2
   	    //private final JToggleButton btnSelectObject;
@@ -1204,11 +1260,7 @@ public class MEBNEditionPane extends JPanel {
   	        btnAddPluginNode = new SplitToggleButton("...",SwingConstants.SOUTH);
   	        btnAddPluginNode.setMenu(this.buildAddPluginSplitButtonMenu());
   	        // adding a listener to be called when a "reload plugin" event is dispatched (in order to refresh split button)
-  	        UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener(){
-				public void onReload(EventObject eventObject) {
-					btnAddPluginNode.setMenu(buildAddPluginSplitButtonMenu());
-				}
-  	        });
+  	        UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadMenu);
   	        
   	        // ajust size of plugin button
   	        this.ajustPluginButtonSize(btnAddPluginNode);
@@ -1518,10 +1570,7 @@ public class MEBNEditionPane extends JPanel {
   	  							txtNameMTheory.setBackground(MebnToolkit.getColorTextFieldError());
   	  							txtNameMTheory.setForeground(Color.WHITE);
   	  							txtNameMTheory.selectAll();
-  	  							JOptionPane.showMessageDialog(netWindow,
-  	  									resource.getString("nameError"),
-  	  									resource.getString("nameException"),
-  	  									JOptionPane.ERROR_MESSAGE);
+  	  							NameRule.showError(netWindow, name, resource);
   	  						}
   	  					}
   	  					catch (javax.swing.text.BadLocationException ble) {
@@ -1610,10 +1659,7 @@ public class MEBNEditionPane extends JPanel {
       							txtNameMFrag.setBackground(MebnToolkit.getColorTextFieldError());
       							txtNameMFrag.setForeground(Color.WHITE);
       							txtNameMFrag.selectAll();
-      							JOptionPane.showMessageDialog(netWindow,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(netWindow, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {
@@ -1794,10 +1840,7 @@ public class MEBNEditionPane extends JPanel {
     							txtNameResident.setBackground(MebnToolkit.getColorTextFieldError());
     						    txtNameResident.setForeground(Color.WHITE);
       							txtNameResident.selectAll();
-      							JOptionPane.showMessageDialog(netWindow,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(netWindow, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {

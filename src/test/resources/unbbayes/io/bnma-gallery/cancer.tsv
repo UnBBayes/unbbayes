@@ -1,0 +1,79 @@
+# https://bnma.co/bn/99, calculated by tools/gallery/netica_answers.py from the file with SHA-256 631c900a7e2e0a8f146aee067e5e17450b3235845cb618e0a96f0b33a3474a3c
+Q
+P	Pollution	0.9	0.1
+P	Smoker	0.3	0.7
+P	Cancer	0.01163	0.98837
+P	Xray	0.208141	0.791859
+P	Dyspnoea	0.3040705	0.6959295
+Q	Smoker=0
+P	Pollution	0.9	0.1
+P	Smoker	1	0
+P	Cancer	0.032	0.968
+P	Xray	0.2224	0.7776
+P	Dyspnoea	0.3112	0.6888
+Q	Cancer=1	Xray=0
+P	Pollution	0.901757439	0.098242561
+P	Smoker	0.293817093	0.706182907
+P	Cancer	0	1
+P	Xray	1	0
+P	Dyspnoea	0.3	0.7
+Q	Cancer=0	Smoker=1	Pollution=1
+P	Pollution	0	1
+P	Smoker	0	1
+P	Cancer	1	0
+P	Xray	0.9	0.1
+P	Dyspnoea	0.65	0.35
+Q	Cancer=1
+P	Pollution	0.901757439	0.098242561
+P	Smoker	0.293817093	0.706182907
+P	Cancer	0	1
+P	Xray	0.2	0.8
+P	Dyspnoea	0.3	0.7
+Q	Xray=1	Cancer=0
+P	Pollution	0.750644884	0.249355116
+P	Smoker	0.825451419	0.174548581
+P	Cancer	1	0
+P	Xray	0	1
+P	Dyspnoea	0.65	0.35
+Q	Dyspnoea=1	Xray=0	Smoker=1
+P	Pollution	0.89787022	0.10212978
+P	Smoker	0	1
+P	Cancer	0.00650143231	0.993498568
+P	Xray	1	0
+P	Dyspnoea	0	1
+Q	Pollution=0
+P	Pollution	1	0
+P	Smoker	0.3	0.7
+P	Cancer	0.0097	0.9903
+P	Xray	0.20679	0.79321
+P	Dyspnoea	0.303395	0.696605
+Q	Xray=1	Dyspnoea=0
+P	Pollution	0.901277395	0.0987226049
+P	Smoker	0.295505952	0.704494048
+P	Cancer	0.00317673101	0.996823269
+P	Xray	0	1
+P	Dyspnoea	1	0
+Q	Xray=0	Cancer=0	Pollution=1
+P	Pollution	0	1
+P	Smoker	0.517241379	0.482758621
+P	Cancer	1	0
+P	Xray	1	0
+P	Dyspnoea	0.65	0.35
+Q	Cancer=0
+P	Pollution	0.750644884	0.249355116
+P	Smoker	0.825451419	0.174548581
+P	Cancer	1	0
+P	Xray	0.9	0.1
+P	Dyspnoea	0.65	0.35
+Q	Xray=0	Dyspnoea=1
+P	Pollution	0.897859862	0.102140138
+P	Smoker	0.307529293	0.692470707
+P	Cancer	0.0257925409	0.974207459
+P	Xray	1	0
+P	Dyspnoea	0	1
+Q	Dyspnoea=1	Xray=1	Cancer=1
+P	Pollution	0.901757439	0.098242561
+P	Smoker	0.293817093	0.706182907
+P	Cancer	0	1
+P	Xray	0	1
+P	Dyspnoea	0	1

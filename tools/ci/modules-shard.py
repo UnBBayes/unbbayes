@@ -10,6 +10,11 @@
     tools/ci/modules-shard.py --needed LIST    the shards that have an affected module, as a JSON array (#1562)
     tools/ci/modules-shard.py --route SHARDS MAC_ON MAC_SHARDS [hosted|mac]   the hosted or the Mac shards as a JSON array (#1533, see route())
     tools/ci/modules-shard.py <shard> --only LIST   the shard's affected modules only
+    tools/ci/modules-shard.py <shard> --tested LIST the same without INSTALL_ONLY, for the shard's test command
+    tools/ci/modules-shard.py <shard> --whole LIST  in a shard with a `-Dtest` value, the modules it must not apply to: they
+                                                    need a second test command, or none of their tests would run
+    tools/ci/modules-shard.py <shard> --beside LIST the module that gets a test command of its own beside --tested, or
+                                                    nothing (BESIDE)
 
 LIST is the `module_list` output of select_jobs.py: a JSON array of folders such as
 "modules/unbbayes.prs.sbn/cli". A list that is missing, empty or not valid JSON means "everything" (fail safe),
@@ -41,10 +46,33 @@ from pathlib import Path
 
 SLOW = {
     'protege': ['unbbayes.gui.mebn.ontology.protege'],
-    'protege-query': ['unbbayes.gui.mebn.ontology.protege'],
+    # the last two need unbbayes.prs.mebn, which this shard installs anyway; in `rest` they waited for its tests (#2617)
+    'protege-query': ['unbbayes.gui.mebn.ontology.protege', 'unbbayes.prs.medg', 'unbbayes.prs.mebn.simulation.sampling.GibbsSampling'],
     'optimizer': ['OptimizerUtils'],
     'markov-sbn': ['MarkovEngine'],
-    'sbn-cli': ['unbbayes.prs.sbn/cli'],
+    # with it, the modules that don't need unbbayes.prs.mebn: in `rest` they ran beside its tests and slowed them down, and
+    # those tests decide how long `rest` takes (#2617). This shard may run on the Mac, so only modules whose tests need no
+    # display, no R and no other service belong here: without a display unbbayes.learning, unbbayes.metaphor,
+    # unbbayes.metaphor.afin, unbbayes.prs.mln and unbbayes.simulation.montecarlo.sampling skip tests, and
+    # unbbayes.datamining fails one, so they stay in `rest`.
+    'sbn-cli': ['unbbayes.prs.sbn/cli',
+                'unbbayes.prs.bn.incrementalJT',
+                'unbbayes.prs.bn.inference.extension.NoisyMax',
+                'unbbayes.prs.msbn',
+                'unbbayes.prs.prm',
+                'unbbayes.plugins.examples.helloworld',
+                'unbbayes.sample.helloworld',
+                'unbbayes.pomc/pomcPlugin',
+                'unbbayes.learning.incrementalLearning',
+                'unbbayes.prs.sbn',
+                'unbbayes.prs.sbn/plugin',
+                'unbbayes.prs.sbn/server',
+                'unbbayes.prs.oobn',
+                'unbbayes.oobn.resources.ja',
+                'unbbayes.simulation.likelihoodweighting.inference',
+                'unbbayes.simulation.sampling.GibbsSampling',
+                'unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm',
+                ],
     # the MEBN-learning export took 47 of the 56.7 minutes `rest` needed on #2482 (#2508); it needs no MySQL or R.
     # Its H9 bar ran in two more shards of half the theories each (#2533) until #2653 made it fast: on main
     # (2026-12-23) each half took 28 to 53 s of tests beside 72 to 106 s for the rest of the module, so the whole
@@ -63,8 +91,7 @@ SPLIT = {
     # a `Class#method` entry may name one test method; the catch-all then runs the rest of that class
 }
 
-# extra Maven arguments of a shard (a `-D` the tests read), by shard name; none at present (the H9 halves used
-# -Dh9.slice=K/2 until #2679)
+# extra Maven arguments of a shard, by shard name
 ARGS = {
     # `rest` holds about 30 small modules whose tests ran one module after the other on a runner with four cores.
     # `-T 2` lets Maven test two modules at a time. Each module keeps its own JVM and its own folder, so nothing is
@@ -74,6 +101,26 @@ ARGS = {
     # class times as on main, against 305 to 419 s one module at a time. More threads cannot help much anyway:
     # most of the shard's modules depend on unbbayes.prs.mebn, so they wait for its tests (about 110 s) to finish.
     'rest': ['-T', '2'],
+    'sbn-cli': ['-T', '2'],
+    'protege-query': ['-T', '2'],
+    # one module, so `-T` has nothing to share out: Surefire runs its test classes in four Java processes, as GitHub's runners have four
+    # cores, one class at a time in each (#3627). Every class still runs once and whole.
+    'learning-mebn': ['-DforkCount=4'],
+}
+
+# Modules without tests that only put jars into the local Maven repository. The step before the tests installs them, so
+# the test command leaves them out. protege-libs runs `install:install-file`, an aggregator goal: Maven gives such a goal
+# the whole build to itself, so under `-T 2` it waited until unbbayes.prs.mebn was tested, and one of the two threads did
+# nothing for 57 to 115 s of a 170 to 302 s test step (5 runs, 2026-12-24, #2617).
+INSTALL_ONLY = ['unbbayes.gui.mebn.ontology.protege/protege-libs']
+
+
+# A module that most others of its shard need. In one Maven command they start only after its tests, although they need only its
+# jar, which the step before the tests installs: the new MEBN editor waited 134 to 223 s for unbbayes.prs.mebn's tests (14 runs,
+# 2026-12-24, #3628). So it gets a Maven command of its own, and the other modules run beside it in a second one. Each of the two
+# tests one module at a time, so no more tests run at once than with `-T 2`, which the workflow leaves out then.
+BESIDE = {
+    'rest': 'unbbayes.prs.mebn',
 }
 
 
@@ -125,6 +172,30 @@ def affected_modules(modules, module_list):
     return chosen or list(modules)
 
 
+def whole_modules(shard, chosen):
+    """In a shard with a `-Dtest` value, the modules of ``chosen`` that are not split: `-Dtest` holds for every module of a
+    Maven command, so beside the split module they would run no test at all. They get a command of their own (#2617)."""
+    return [m for m in chosen if m not in SPLIT] if test_filter(shard) else []
+
+
+def beside_modules(shard, chosen):
+    """The shard's BESIDE module as a list, if ``chosen`` has it and another module to test beside it; else empty."""
+    first = BESIDE.get(shard)
+    others = [m for m in chosen if m != first and m not in INSTALL_ONLY]
+    return [first] if first in chosen and others else []
+
+
+def tested_modules(chosen, shard=None):
+    """``chosen`` without the INSTALL_ONLY modules; ``chosen`` itself if nothing else is in it (`mvn -pl ''` fails).
+
+    With ``shard``, also without its whole_modules() and its beside_modules(); then it can be empty, and the workflow skips
+    that command.
+    """
+    others = whole_modules(shard, chosen) + beside_modules(shard, chosen) if shard else []
+    chosen = [m for m in chosen if m not in others]
+    return [m for m in chosen if m not in INSTALL_ONLY] or list(chosen)
+
+
 def needed_shards(modules, module_list):
     """The shards that hold at least one affected module, in SHARDS order."""
     affected = set(affected_modules(modules, module_list))
@@ -174,6 +245,9 @@ def shard_modules(shard, modules):
 def check(modules, root=None):
     """Every module in exactly one shard, or split by test class (no coverage lost, none tested twice)."""
     check_split(modules, root)
+    for shard, module in BESIDE.items():
+        if module not in shard_modules(shard, modules):
+            raise SystemExit('shard %s does not hold %s, its module of BESIDE' % (shard, module))
     seen = []
     for shard in SHARDS:
         # a split module counts once, in its catch-all shard
@@ -201,10 +275,13 @@ def main(argv):
         routed = route(argv[2], argv[3].strip().lower() in ('1', 'true', 'on', 'yes'), argv[4] if len(argv) > 4 else None)
         print(json.dumps(routed[argv[5]] if len(argv) > 5 and argv[5] in routed else routed))
         return
-    if len(argv) == 4 and argv[2] == '--only':
+    if len(argv) == 4 and argv[2] in ('--only', '--tested', '--whole', '--beside'):
         modules = all_modules()
         keep = set(affected_modules(modules, argv[3]))
-        print(','.join(m for m in shard_modules(argv[1], modules) if m in keep))
+        chosen = [m for m in shard_modules(argv[1], modules) if m in keep]
+        print(','.join({'--only': lambda: chosen, '--tested': lambda: tested_modules(chosen, argv[1]),
+                        '--whole': lambda: whole_modules(argv[1], chosen),
+                        '--beside': lambda: beside_modules(argv[1], chosen)}[argv[2]]()))
         return
     if len(argv) != 2:
         raise SystemExit(__doc__)

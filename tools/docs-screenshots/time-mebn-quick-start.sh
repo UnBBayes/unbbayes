@@ -8,7 +8,7 @@
 # Each run unzips both files into a new folder and starts a new Java virtual machine, so nothing is warm from the
 # run before (except the operating system's file cache). The scenario, MebnQuickStart.java, measures the program's
 # side of each step; this script adds the two unzips. It prints every run, then a Markdown table with the median
-# of each step, ready for the issue. A run whose answer is not P(DangerToSelf__ST0_T0 = Un) = 0.7458, the number
+# of each step, ready for the issue. A run whose answer is not P(DangerToSelf__ST0_T0 = Un) = 0.7443, the number
 # docs/tutorials/mebn.md gives, fails the script.
 #
 # Needs a display (on Linux: xvfb-run -a ...). On a desktop, the window shows while it runs: set
@@ -16,7 +16,7 @@
 set -eo pipefail
 CORE_ZIP="${1:?core zip, e.g. unbbayes-4.49.0.zip}"; MEBN_ZIP="${2:?MEBN zip, e.g. unbbayes.prs.mebn-1.21.0-dist.zip}"
 RUNS="${3:-3}"
-EXPECTED="0.7458"
+EXPECTED="0.7443"  # MEBN 1.23.1 and earlier: 0.7458 (#3149)
 HERE="$(cd "$(dirname "$0")" && pwd)"
 case "$CORE_ZIP" in /*) ;; *) CORE_ZIP="$PWD/$CORE_ZIP" ;; esac
 case "$MEBN_ZIP" in /*) ;; *) MEBN_ZIP="$PWD/$MEBN_ZIP" ;; esac

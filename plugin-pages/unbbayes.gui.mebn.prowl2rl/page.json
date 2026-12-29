@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "experimental",
+  "name": {
+    "en": "PR-OWL 2 RL",
+    "pt": "PR-OWL 2 RL"
+  },
+  "sentence": {
+    "en": "PR-OWL 2 for very many facts.",
+    "pt": "PR-OWL 2 para muitos fatos."
+  },
+  "goodFor": {
+    "en": [
+      "Your facts are too many for one file, such as all the public tenders of a country. They stay in a database on a server, and UnBBayes asks it only for what your question needs.",
+      "It is for people who already work with PR-OWL 2 and with such a database."
+    ],
+    "pt": [
+      "Seus fatos são muitos para um só arquivo, como todas as licitações públicas de um país. Eles ficam em um banco de dados em um servidor, e o UnBBayes pede a ele só aquilo de que a sua pergunta precisa.",
+      "É para quem já trabalha com PR-OWL 2 e com um banco de dados desse tipo."
+    ]
+  },
+  "experimental": {
+    "en": "You can open a model, connect to the server and ask questions. You load the facts into the server yourself, outside UnBBayes.",
+    "pt": "Você pode abrir um modelo, conectar-se ao servidor e fazer perguntas. Os fatos, você mesmo carrega no servidor, fora do UnBBayes."
+  },
+  "goodToKnow": [
+    {
+      "en": "Without the server you can read and edit a model, but not ask it questions.",
+      "pt": "Sem o servidor, você pode ler e editar um modelo, mas não fazer perguntas a ele."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Triplestore Reasoner",
+      "pt": "Triplestore Reasoner"
+    },
+    "place": {
+      "en": "in MEBN Options (the gear in a MEBN model's window), under Knowledge Base",
+      "pt": "em Opções para MEBN (a engrenagem na janela de um modelo MEBN), na aba Base de Conhecimento"
+    }
+  },
+  "alsoNeeds": {
+    "what": {
+      "en": "A GraphDB server",
+      "pt": "Um servidor GraphDB"
+    },
+    "beforeInstall": {
+      "en": "Asking questions also needs a server",
+      "pt": "Para fazer perguntas, é preciso também um servidor"
+    },
+    "howTo": {
+      "en": "docs/tutorials/prowl2.md#start-graphdb",
+      "pt": "docs/pt/prowl2.md#inicie-o-graphdb"
+    }
+  },
+  "reads": [".ubf", ".owl"],
+  "tutorial": {
+    "en": "docs/tutorials/prowl2.md#pr-owl-2-rl",
+    "pt": "docs/pt/prowl2.md#pr-owl-2-rl"
+  }
+}

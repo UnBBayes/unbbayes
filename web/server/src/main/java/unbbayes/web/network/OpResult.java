@@ -22,9 +22,17 @@ import unbbayes.actions.ActionResult;
  *                   or one of {@link NetworkService}'s; null when accepted
  * @param message    for a rejected or busy op, what went wrong
  * @param hint       for a rejected op, how to fix it; may be null
+ * @param guestLimit for an op refused because the network is a guest's, the limit it met (#1348); else null
  */
 public record OpResult(Status status, String networkId, long version, String clientOpId, boolean logged,
-		boolean duplicate, JSONObject result, String code, String message, String hint) {
+		boolean duplicate, JSONObject result, String code, String message, String hint,
+		GuestLimit guestLimit) {
+
+	/** An answer that has nothing to do with a guest's limits. */
+	public OpResult(Status status, String networkId, long version, String clientOpId, boolean logged, boolean duplicate,
+			JSONObject result, String code, String message, String hint) {
+		this(status, networkId, version, clientOpId, logged, duplicate, result, code, message, hint, null);
+	}
 
 	/** The three answers of the design's sequence diagram, plus busy. */
 	public enum Status {
@@ -47,6 +55,12 @@ public record OpResult(Status status, String networkId, long version, String cli
 				error.getCode(), error.getMessage(), error.getHint());
 	}
 
+	/** A rejection that signing in lifts (#1348). */
+	static OpResult rejected(String networkId, long version, String clientOpId, LimitExceededException limit) {
+		return new OpResult(Status.REJECTED, networkId, version, clientOpId, false, false, null, limit.getCode(),
+				limit.getMessage(), limit.getHint(), limit.getGuestLimit());
+	}
+
 	static OpResult busy(String networkId, String clientOpId, String message) {
 		return new OpResult(Status.BUSY, networkId, -1, clientOpId, false, false, null, NetworkService.BUSY, message,
 				"Send the op again in a moment.");
@@ -54,7 +68,7 @@ public record OpResult(Status status, String networkId, long version, String cli
 
 	/** This answer, marked as the stored answer to a resend. */
 	OpResult asDuplicate() {
-		return new OpResult(status, networkId, version, clientOpId, logged, true, result, code, message, hint);
+		return new OpResult(status, networkId, version, clientOpId, logged, true, result, code, message, hint, guestLimit);
 	}
 
 	public boolean isAccepted() {
@@ -74,9 +88,15 @@ public record OpResult(Status status, String networkId, long version, String cli
 			ret.put("result", result);
 		}
 		if (code != null) {
-			ret.put("error", new JSONObject().put("code", code).put("message", message)
-					.put("hint", hint == null ? JSONObject.NULL : hint));
+			ret.put("error", error());
 		}
 		return ret;
+	}
+
+	/** The error a client gets: {@code {code, message, hint, guestLimit?}}. */
+	public JSONObject error() {
+		return new JSONObject().put("code", code).put("message", message)
+				.put("hint", hint == null ? JSONObject.NULL : hint)
+				.put("guestLimit", guestLimit == null ? null : guestLimit.wire());
 	}
 }

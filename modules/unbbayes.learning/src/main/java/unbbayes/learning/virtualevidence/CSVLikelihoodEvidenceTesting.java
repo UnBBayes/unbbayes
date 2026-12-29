@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 
 import org.apache.commons.csv.CSVRecord;
 
@@ -150,6 +151,21 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 		}
 	}
 
+	/** Does nothing: testing a network learns nothing, so the network has no more from the file than before (#3409). */
+	@Override
+	protected void noteLearnedFromFile(ProbabilisticNetwork net, List<String> columns) {
+	}
+
+	/** Does nothing: a clue may be anywhere in the network, because its number is a finding here. */
+	@Override
+	protected void checkHeader(ProbabilisticNode[] headerNodes) {
+	}
+
+	/** Does nothing: testing a network learns nothing. */
+	@Override
+	protected void updateTables(ProbabilisticNode[] headerNodes, int[] classVarAbsoluteFrequency) {
+	}
+
 	/**
 	 * Just insert virtual evidence (without conditioning to class variable) and
 	 * propagate.
@@ -202,6 +218,15 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 
 		// we can propagate all likelihood evidence of this record at once
 		algorithm.propagate();
+
+		// a row of zeros is no answer (#4238)
+		double total = 0;
+		for (int state = 0; state < getClassVariable().getStatesSize(); state++) {
+			total += getClassVariable().getMarginalAt(state);
+		}
+		if (!(total > 0)) { // NaN isn't an answer either
+			throw new IllegalStateException("The findings of record " + record.getRecordNumber() + " can't all be true in this network.");
+		}
 
 		// save the current evidence/status to file
 		try {

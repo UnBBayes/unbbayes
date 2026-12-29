@@ -1,6 +1,7 @@
 """The Java bridge jar: fetch with a checksum, keep in the cache, found by export and query (#2100). No network: releases are file: URLs."""
 
 import hashlib
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -113,3 +114,68 @@ def test_the_setup_java_command_reports_the_jar(tmp_path, cache, capsys):
     assert cli.main(["setup-java", "--url-base", base]) == 0
     assert "bridge jar ready" in capsys.readouterr().out
     assert cli.main(["setup-java", "--url-base", "file:///nowhere", "--version", "1.2.3"]) == 1
+
+
+def test_a_given_fingerprint_decides_and_not_the_one_beside_the_jar(tmp_path, cache):
+    """#3017: the file beside the jar comes from the same place as the jar, so it can't vouch for it."""
+    base = make_release(tmp_path / "releases")
+    published = tmp_path / "releases" / f"mebn-learning-v{VERSION}" / bridge.jar_name(VERSION)
+    good = bridge.sha256_of(published)
+    with pytest.raises(bridge.WrongFileError):
+        bridge.setup_java(url_base=base, sha256="0" * 64)
+    assert not bridge.cached_jar().exists()
+    (published.parent / (published.name + ".sha256")).unlink()
+    jar = bridge.setup_java(url_base=base, sha256=good.upper())
+    assert bridge.sha256_of(jar) == good
+    bridge.classpath_for(jar)
+
+
+def test_a_given_fingerprint_also_checks_the_cached_jar(tmp_path, cache):
+    base = make_release(tmp_path / "releases")
+    jar = bridge.setup_java(url_base=base)
+    good = bridge.sha256_of(jar)
+    assert bridge.setup_java(url_base="file:///nowhere", sha256=good) == jar  # the right one is kept, with no network
+    jar.write_bytes(b"another jar")
+    jar.with_name(jar.name + ".sha256").write_text(f"{bridge.sha256_of(jar)}  {jar.name}\n")  # it vouches for itself
+    assert bridge.setup_java(url_base=base) == jar  # so nobody notices without the fingerprint
+    assert jar.read_bytes() == b"another jar"
+    with pytest.raises(bridge.FetchError):
+        bridge.setup_java(url_base="file:///nowhere", sha256=good)
+    assert not jar.exists()  # the wrong one is gone, though the download failed
+    jar.write_bytes(b"another jar")
+    assert bridge.sha256_of(bridge.setup_java(url_base=base, sha256=good)) == good
+
+
+def test_the_command_says_what_is_missing_and_how_it_failed(tmp_path, cache, capsys, monkeypatch):
+    """The plug-in's window reads this line and these exit codes."""
+    base = make_release(tmp_path / "releases")
+    assert cli.main(["setup-java", "--check"]) == 1
+    assert capsys.readouterr().out == f"missing: {bridge.cached_jar()}\n"
+    assert not cache.exists()
+    assert cli.main(["setup-java", "--url-base", base, "--sha256", "0" * 64]) == 3
+    assert cli.main(["setup-java", "--url-base", "file:///nowhere", "--sha256", "0" * 64]) == 4
+    monkeypatch.setenv(bridge.CACHE_ENV, str(tmp_path / "file" / "cache"))
+    (tmp_path / "file").touch()
+    published = tmp_path / "releases" / f"mebn-learning-v{VERSION}" / bridge.jar_name(VERSION)
+    assert (
+        cli.main(["setup-java", "--url-base", base, "--sha256", bridge.sha256_of(published)]) == 5
+    )  # not a failed download (#3252)
+    assert str(tmp_path / "file" / "cache") in capsys.readouterr().err
+    monkeypatch.setenv(bridge.CACHE_ENV, str(cache))
+    assert cli.main(["setup-java", "--url-base", base]) == 0
+    capsys.readouterr()
+    assert cli.main(["setup-java", "--check"]) == 0
+    assert capsys.readouterr().out.startswith("ready: ")
+    bridge.cached_jar().unlink()
+    monkeypatch.setenv(mtheory.CLASSPATH_ENV, "classes")
+    assert cli.main(["setup-java", "--check"]) == 0
+
+
+def test_the_program_says_the_version_of_its_package(capsys):
+    """#3252: the plug-in's window compares what --version prints with the version of the wheel, which comes from pyproject.toml."""
+    package = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    with pytest.raises(SystemExit):
+        cli.main(["--version"])
+    assert capsys.readouterr().out == f"mebn-learning {package}\n"

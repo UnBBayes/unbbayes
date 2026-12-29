@@ -6,8 +6,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -32,7 +34,7 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.learning.mebn.gui.resources.Resources;
 
 /**
- * The "Learn MTheory from data..." plug-in's logic, headless (#2582, Uber TL's condition 4): the form, the program
+ * A check of the learner without the window's pages, headless (#2582, Uber TL's condition 4): the form, the program
  * lookup, the report's HTML, and real child processes of a fake mebn-learning ({@link FakeMebnLearning}). No window
  * is opened.
  */
@@ -107,8 +109,108 @@ public class LearnMTheoryTest {
 		for (String key : Collections.list(en.getKeys())) {
 			assertFalse(key, pt.getString(key).isEmpty());
 		}
-		assertTrue(en.getString("menuItem").contains("preview"));
-		assertTrue(pt.getString("menuItem").contains("prévia"));
+		assertTrue(en.getString("dialogTitle").contains("preview"));
+		assertTrue(pt.getString("dialogTitle").contains("prévia"));
+	}
+
+	/**
+	 * #2712: UnBBayes adds the window to the desktop, which selects it, before it asks for the open MTheory. The one to propose is that of the
+	 * topmost window under it that has one (#3024). On the core's own desktop pane, without a display: Swing selects only a window that shows, so
+	 * these say they do.
+	 */
+	@Test
+	public void theOpenMTheoryIsProposed() throws Exception {
+		unbbayes.gui.MDIDesktopPane desktop = new unbbayes.gui.MDIDesktopPane();
+		LearningModule module = new LearningModule() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isShowing() {
+				return true;
+			}
+		};
+		desktop.add(module);
+		assertNull("no other window open", LearningModule.openMTheory(desktop));
+		FileWindow other = new FileWindow(tmp.newFile("other.ubf")), vehicle = new FileWindow(tmp.newFile("vehicle.UBF"));
+		desktop.add(other);
+		desktop.add(vehicle);
+		module.moveToFront();
+		assertEquals(vehicle.getFile(), LearningModule.openMTheory(desktop));
+		other.moveToFront(); // the user goes to the other model, and back to the window
+		module.moveToFront();
+		assertEquals(other.getFile(), LearningModule.openMTheory(desktop));
+		for (File not : new File[] { tmp.newFile("asia.net"), null }) { // another kind of file, and a model that was never saved
+			desktop.add(new FileWindow(not));
+			assertEquals(String.valueOf(not), other.getFile(), LearningModule.openMTheory(desktop));
+		}
+	}
+
+	/** A window with a file, as File &rarr; Open leaves one. */
+	static final class FileWindow extends unbbayes.util.extension.UnBBayesModule {
+		private static final long serialVersionUID = 1L;
+
+		FileWindow(File file) {
+			setTitle(String.valueOf(file));
+			setFile(file);
+		}
+
+		@Override
+		public boolean isShowing() {
+			return true;
+		}
+
+		@Override
+		public unbbayes.util.extension.UnBBayesModule openFile(File file) {
+			return this;
+		}
+
+		@Override
+		public String getModuleName() {
+			return "file window";
+		}
+
+		public unbbayes.io.BaseIO getIO() {
+			return null;
+		}
+
+		public unbbayes.prs.Graph getPersistingGraph() {
+			return null;
+		}
+	}
+
+	/**
+	 * #2712: MessageFormat takes a single apostrophe for a quote and then shows {0} as it is. So each text with a placeholder must show its values,
+	 * and a text without one, which is not formatted, must not have a doubled apostrophe. The Quality and Ask pages format all of their texts (#3021, #3023).
+	 */
+	@Test
+	public void everyTextWithAPlaceholderShowsItsValues() {
+		for (java.util.ListResourceBundle texts : new java.util.ListResourceBundle[] { new Resources(),
+				new unbbayes.learning.mebn.gui.resources.Resources_pt() }) {
+			int formatted = 0;
+			for (String key : Collections.list(texts.getKeys())) {
+				String text = texts.getString(key);
+				String where = texts.getClass().getSimpleName() + " " + key;
+				boolean quality = key.startsWith("quality.") || key.startsWith("ask.") || key.startsWith("review.") || key.startsWith("compare.");
+				if (!quality && !text.contains("{0")) {
+					assertFalse(where, text.contains("''"));
+					continue;
+				}
+				formatted += quality ? 0 : 1;
+				java.text.Format[] formats = new java.text.MessageFormat(text).getFormatsByArgumentIndex();
+				Object[] values = new Object[formats.length];
+				String plain = text.replace("''", "'");
+				for (int i = 0; i < values.length; i++) {
+					values[i] = formats[i] == null ? (Object) ("VALUE" + i) : (Object) (i + 2); // a number, or a choice by number
+					plain = plain.replace("{" + i + "}", "VALUE" + i).replace("{" + i + ",number}", String.valueOf(i + 2));
+				}
+				String shown = java.text.MessageFormat.format(text, values);
+				assertFalse(where + ": " + shown, shown.contains("{") || shown.contains("''"));
+				if (!plain.contains(",choice,")) {
+					assertEquals(where, plain, shown);
+				}
+			}
+			assertEquals(texts.getClass().getSimpleName(), 186, formatted);
+		}
 	}
 
 	/** The install command the plug-in shows names this plug-in's own release tag, not main (release prep of 0.2.0, #1761). */
@@ -118,15 +220,66 @@ public class LearnMTheoryTest {
 		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<plugin id=\"unbbayes.learning.mebn\" version=\"([^\"]+)\"")
 				.matcher(xml);
 		assertTrue("plugin.xml has a version", m.find());
-		String ref = "unbbayes@mebn-learning-v" + m.group(1) + "#subdirectory=python/mebn-learning";
+		// the release's file, not the source: Git on Windows can't check out the repository's longest paths (#2852)
+		String file = ProgramFile.RELEASES + m.group(1) + "/mebn_learning-" + m.group(1) + "-py3-none-any.whl";
 		String readme = new String(Files.readAllBytes(new File("plugins/unbbayes.learning.mebn/README.txt").toPath()), "UTF-8");
 		for (String text : new String[] {
 				ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("notFoundText"),
 				ResourceBundle.getBundle(Resources.class.getName(), new Locale("pt")).getString("notFoundText"), readme }) {
-			assertTrue(text, text.contains("uv tool install \"git+https://github.com/UnBBayes/" + ref));
-			assertTrue(text, text.contains("pipx install \"git+https://github.com/UnBBayes/" + ref));
-			assertFalse(text, text.contains("unbbayes#subdirectory"));
+			assertTrue(text, text.contains("uv tool install " + file));
+			assertTrue(text, text.contains("pipx install " + file));
+			assertFalse(text, text.contains("git+"));
 		}
+		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) { // the line to copy on the window's start page
+			assertEquals("uv tool install " + file, ResourceBundle.getBundle(Resources.class.getName(), l).getString("installLine"));
+		}
+	}
+
+	/**
+	 * The tutorial links of the "not found" dialog and of the window's start page (#3025), in each language, name a page of
+	 * the docs and one of its headings (#2583), and the window's <i>Help</i> opens the same page as its start page. The PT
+	 * link once named a page that had been renamed, so the dialog would have linked a 404. The site path after {@code /unbbayes/} is {@code docs/<path>.md}, and the anchor is the slug MkDocs gives a {@code ## }
+	 * heading (mkdocs.yml: pymdownx slugify, lower case).
+	 */
+	@Test
+	public void tutorialLinkNamesAnExistingPageAndHeading() throws Exception {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), locale);
+			assertEquals(words.getString("helpUrl"), words.getString("installUrl").replaceFirst("#.*", ""));
+			for (String key : new String[] { "tutorialUrl", "installUrl" }) {
+				namesAPageAndHeading(words.getString(key));
+			}
+		}
+	}
+
+	private static void namesAPageAndHeading(String url) throws Exception {
+		java.net.URI uri = new java.net.URI(url);	// the dialog opens it as a URI: it must parse as written
+		String prefix = "/unbbayes/";
+		assertTrue(url, uri.getPath().startsWith(prefix) && uri.getPath().endsWith("/"));
+		String page = uri.getPath().substring(prefix.length(), uri.getPath().length() - 1);
+		File md = new File("../../docs/" + page + ".md");
+		assertTrue(url + ": no page " + md, md.isFile());
+		assertNotNull(url + ": the link names a heading", uri.getFragment());
+		List<String> slugs = new ArrayList<String>();
+		for (String line : Files.readAllLines(md.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+			if (line.startsWith("## ")) {
+				slugs.add(slug(line.substring(3)));
+			}
+		}
+		assertTrue(url + ": no heading of " + md + " has the slug " + uri.getFragment() + " " + slugs,
+				slugs.contains(uri.getFragment()));
+	}
+
+	/** The slug pymdownx gives a heading with {@code case: lower}: lower case, word characters, hyphens and spaces kept, spaces as hyphens. */
+	static String slug(String heading) {
+		return heading.trim().toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}_\\- ]", "").replace(' ', '-');
+	}
+
+	@Test
+	public void slugMatchesTheSitesAnchors() {
+		assertEquals("what-you-need", slug("What you need"));
+		assertEquals("o-que-você-precisa", slug("O que você precisa"));
+		assertEquals("3-read-the-report", slug("3. Read the report"));
 	}
 
 	@Test
@@ -273,7 +426,7 @@ public class LearnMTheoryTest {
 		assertNotNull(r.lines.toString(), echo);
 		assertTrue(echo, echo.startsWith("fake mebn-learning e2e --mtheory "));
 		assertTrue(echo, echo.endsWith(" --population " + new File(tmp.getRoot(), "a population.json").getAbsolutePath() + " --seed 3 --out "
-				+ r.out.getAbsolutePath()));
+				+ r.out.getAbsolutePath() + " " + String.join(" ", PipelineRun.ownJava(new File(System.getProperty("java.home"))))));
 	}
 
 	@Test
@@ -346,7 +499,48 @@ public class LearnMTheoryTest {
 		assertFalse("the fake " + parent + " was ended", isAlive(parent));
 	}
 
+	/** #3994: UnBBayes keeps the program's input open while it lives. When it is ended by force, the input ends, and with that the program stops. */
+	@Test(timeout = 60000)
+	public void theProgramsInputEndsWithUnBBayes() throws Exception {
+		final File ended = new File(tmp.getRoot(), "ended");
+		List<String> argv = new ArrayList<String>(fake("starter"));
+		argv.add(ended.getPath());
+		Process starter = new ProcessBuilder(argv).redirectErrorStream(true).start();
+		try {
+			BufferedReader said = new BufferedReader(new InputStreamReader(starter.getInputStream(), "UTF-8"));
+			String line;
+			do {
+				line = said.readLine();
+				assertNotNull("the program never started", line);
+			} while (!line.startsWith("told "));
+			assertEquals("told 1", line);
+			Thread.sleep(500);
+			assertFalse("the input ended while the starter was there", ended.exists());
+		} finally {
+			starter.destroyForcibly();
+		}
+		assertEquals("ended, told 1", content(ended));
+	}
+
+	/** uv and other programs that aren't ours get an input that has ended, and don't hear of the variable. */
+	@Test(timeout = 60000)
+	public void anotherProgramGetsNoInput() throws Exception {
+		File ended = new File(tmp.getRoot(), "ended");
+		List<String> argv = new ArrayList<String>(fake("input"));
+		argv.add(ended.getPath());
+		assertEquals(0, new PipelineProcess(argv, null, false).run(sink(new ArrayList<String>())));
+		assertEquals("ended, told null", content(ended));
+	}
+
 	// ---- helpers
+
+	/** What is in a file, once it is there and written. The test's time limit ends a wait for nothing. */
+	private static String content(File file) throws Exception {
+		while (!file.isFile() || file.length() == 0) {
+			Thread.sleep(50);
+		}
+		return new String(Files.readAllBytes(file.toPath()), "UTF-8");
+	}
 
 	private static final class Result {
 		PipelineRun.Outcome outcome;

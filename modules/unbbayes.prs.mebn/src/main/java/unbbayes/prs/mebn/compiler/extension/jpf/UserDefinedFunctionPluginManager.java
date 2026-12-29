@@ -34,16 +34,23 @@ public class UserDefinedFunctionPluginManager {
 	private List<IUserDefinedFunctionBuilder> functionBuilders;
 	
 	/**
+	 * Reloads the functions when the user presses "Reload plug-ins". UnBBayes holds it only weakly, so this field keeps it
+	 * for as long as this manager is in use, and no longer (#3282).
+	 */
+	private final UnBBayesPluginContextHolder.OnReloadActionListener reloadFunctions =
+			new UnBBayesPluginContextHolder.OnReloadActionListener() {
+		public void onReload(EventObject eventObject) {
+			reloadPlugins();
+		}
+	};
+	
+	/**
 	 * Default constructor.
 	 * @deprecated use {@link #getInstance()}
 	 */
 	protected UserDefinedFunctionPluginManager() {
-		// fill listener triggered when we press "reload plugin"
-		UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-			public void onReload(EventObject eventObject) {
-				reloadPlugins();
-			}
-		});
+		// weak, because nobody says when a manager is no longer needed: each table's compiler makes one
+		UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadFunctions);
 	}
 	
 	/**

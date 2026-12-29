@@ -5,7 +5,16 @@ How to use the UnBBayes editor, task by task. For a first tour, see
 
 - [The Bayesian network editor](editor.md): the window, menus and toolbars; building a network (nodes,
   arcs, states, probability tables); compiling, entering and removing evidence; opening and saving;
-  keyboard shortcuts; what delete, cut and paste do to arcs and tables ([em português](../pt/editar-tabelas.md)).
+  keyboard shortcuts ([em português](../pt/editor.md)); what delete, cut and paste do to arcs and tables
+  ([em português](../pt/editar-tabelas.md)).
+- [Numeric nodes](numeric-nodes.md): nodes whose values are numbers, what you can say about them, and exact and
+  approximate answers ([em português](../pt/nos-numericos.md)).
+- [MEBN tables in LPD 2](lpd2.md): the script language that counts parents and compares the counts
+  ([em português](../pt/lpd2.md)).
+- [When nobody knows a link in MEBN](mebn-unknown-links.md): what counts when no finding says, for example, where a flight goes
+  ([em português](../pt/mebn-ligacoes-desconhecidas.md)).
+- [Numbers in a MEBN model](mebn-numbers.md): a node that stands for a temperature or an age, its table, findings and answers
+  ([em português](../pt/mebn-numeros.md)).
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
 - [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the
@@ -32,13 +41,3 @@ here.
   network can be restored for 7 days (the server's `unbbayes.web.delete.retention`); after that it is gone
   for good. Clearing the browser's site data loses the right to delete the networks it made. An example's
   copy that nobody has edited can't be deleted ([#1283](https://github.com/UnBBayes/unbbayes/issues/1283)).
-
-## Planned
-
-These pages are planned in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151), with
-screenshots once the new editor look is merged:
-
-- **Editing in the new look**: undo and redo, the Edit menu, zoom, pan and fit, grid, light and dark theme
-  (in open pull requests, not on `main` yet).
-- **Compiled mode in depth**: likelihood and soft evidence, ordering the evidence tree.
-- **Load warnings** shown after opening a file.

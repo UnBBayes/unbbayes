@@ -4,8 +4,9 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
+import { onlyExplains } from '../account/ViewOnly';
 import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
-import type { EvidenceHandler } from '../canvas/evidence';
+import { noUtility, whatIfText, type EvidenceHandler } from '../canvas/evidence';
 import type { Messages } from '../i18n';
 import { isFolder } from '../protocol/hierarchy';
 import type { HierarchyItem } from '../protocol/types';
@@ -95,6 +96,7 @@ function Tree({ level, render }: { level: Level; render: (node: BeliefFlowNode) 
 }
 
 export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose }: EvidencePanelProps) {
+  const blocked = evidence.explain && onlyExplains(evidence.explain);
   const picker = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('evidence');
   const [filter, setFilter] = useState('');
@@ -155,13 +157,13 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
         <>
           <div className="evidence-summary">
             <span>{pEvidence ?? messages.noEvidence}</span>
-            <button type="button" className="ub-button" disabled={!onClearAll} onClick={() => onClearAll?.()}>
+            <button type="button" className="ub-button" disabled={!blocked && !onClearAll} onClick={() => onClearAll?.()} {...blocked}>
               <Icon name="bn-reset-evidence" />
               {messages.clearAll}
             </button>
           </div>
           <div className="evidence-files">
-            <button type="button" className="ub-button" disabled={!onLoadEvidence} onClick={() => picker.current?.click()}>
+            <button type="button" className="ub-button" disabled={!blocked && !onLoadEvidence} onClick={() => picker.current?.click()} {...blocked}>
               <Icon name="folder-open" size={14} />
               {messages.evidenceLoad}
             </button>
@@ -184,7 +186,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
               }}
             />
           </div>
-          <p className="evidence-hint">{messages.evidenceHint}</p>
+          <p className="evidence-hint">{blocked ? evidence?.why ?? messages.account.viewOnlyWhy : messages.evidenceHint}</p>
           <ul className="evidence-tree" role="tabpanel" aria-label={messages.evidenceTab}>
             <Tree level={tree} render={(n) => <EvidenceNode key={n.id} node={n} evidence={evidence} />} />
           </ul>
@@ -217,6 +219,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
     data.finding,
   );
   const clickable = evidence.enabled && takesEvidence(data.type);
+  const readOnly = evidence.explain && { ...onlyExplains(evidence.explain), 'aria-label': undefined, title: undefined };
   return (
     <li className={`evidence-node kind-${data.type}${data.finding !== null ? ' observed' : ''}`}>
       <div className="evidence-node-name">
@@ -244,26 +247,33 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
               : mark === 'ruledOut'
                 ? evidence.messages.ruledOut(data.name, bar.state)
                 : evidence.messages.observe(data.name, bar.state);
+          const none = noUtility(bar, data.name, evidence.messages);
+          const whatIf = whatIfText(bar, data.name, evidence.messages);
           const row = (
             <>
               <span className="evidence-state">{bar.state}</span>
-              <span className="belief-track">
-                <span className="belief-fill" style={{ width: `${(bar.probability ?? 0) * 100}%`, '--p': bar.probability ?? 0 } as CSSProperties} />
-              </span>
+              {/* an empty track would look like 0 (#3490), and a full one like advice (#3528) */}
+              {!none && !whatIf && (
+                <span className="belief-track">
+                  <span className="belief-fill" style={{ width: `${(bar.probability ?? 0) * 100}%`, '--p': bar.probability ?? 0 } as CSSProperties} />
+                </span>
+              )}
               {/* a decision's option shows its expected utility, not a probability (#908) */}
-              <span className={`evidence-value${bar.best ? ' best' : ''}`}>{bar.utility !== undefined ? utilityText(bar.utility) : percent(bar.probability)}</span>
+              <span className={`evidence-value${bar.best ? ' best' : ''}${none ? ' no-utility' : ''}${whatIf ? ' no-bar' : ''}`}>{none ? none.text : bar.utility !== undefined ? utilityText(bar.utility) : percent(bar.probability)}</span>
             </>
           );
           return (
-            <li key={bar.state} className={`evidence-row${mark ? ` ${mark}` : ''}${data.stale ? ' stale' : ''}`}>
+            <li key={bar.state} className={`evidence-row${mark ? ` ${mark}` : ''}${data.stale ? ' stale' : ''}`} title={whatIf ?? none?.why}>
               {clickable ? (
                 <button
                   type="button"
                   className="evidence-row-button"
                   aria-pressed={mark === 'observed'}
                   aria-label={label}
-                  title={`${label} ${evidence.messages.ruleOutHint}`}
+                  title={none || whatIf ? undefined : `${label} ${evidence.messages.ruleOutHint}`}
                   onClick={(event) => evidence.onState(data.name, bar.state, event.altKey)}
+                  {...readOnly}
+                  {...((none || whatIf) && { 'aria-label': `${evidence.explain ? bar.state : label}. ${whatIf ?? none!.label ?? none!.why}` })}
                 >
                   {row}
                 </button>

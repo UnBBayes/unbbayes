@@ -14,6 +14,7 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.text.NumberFormat;
+import java.util.Collections;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -38,10 +39,17 @@ import unbbayes.controller.CompilationThread;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericTables;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
+import unbbayes.prs.bn.TreeVariable;
 
 /**
  * The bounds display under the evidence tree (#2589, C4): a finding set through the window's evidence tree, by a
- * synthetic double-click as a user's, changes the bounds; a "not" finding is refused by name, as the {@code bounds}
+ * synthetic double-click as a user's, changes the bounds when it is propagated, together with the beliefs (#2867); a "not" finding is refused by name, as the {@code bounds}
  * action refuses it; a network saved without ranges never shows the display. This is the Uber TL's acceptance test
  * carried from #2588.
  * <p>
@@ -172,6 +180,10 @@ public class BoundsPanelTest {
 		});
 	}
 
+	private void propagate() throws Exception {
+		onEdt(() -> window.getNetWindowCompilation().getPropagate().doClick());
+	}
+
 	private static int stateIndex(Node node, String state) {
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			if (node.getStateAt(i).equals(state)) {
@@ -183,10 +195,10 @@ public class BoundsPanelTest {
 
 	/**
 	 * With no finding the display shows the prior range of Disease = yes, [0.5 %, 2 %]; after a double-click on
-	 * Test = positive it shows the known answer, [0.050686, 0.392562], exact from 8 corners, in its table too.
+	 * Test = positive and a propagation it shows the known answer, [0.050686, 0.392562], exact from 8 corners, in its table too.
 	 */
 	@Test
-	public void aFindingSetInTheTreeChangesTheBounds() throws Exception {
+	public void aPropagatedFindingChangesTheBounds() throws Exception {
 		openAndCompile(saveNetwork(true));
 		ActionResult prior = waitForAnswer("{}");
 		assertEquals(0.005, prior.getData().getJSONArray("lower").getDouble(0), 1e-4);
@@ -195,6 +207,7 @@ public class BoundsPanelTest {
 		assertEquals("Disease", call(() -> panel().getNodeBox().getSelectedItem()));
 
 		doubleClickState("Test", "positive", false);
+		propagate();
 		ActionResult after = waitForAnswer("{'Test': 'positive'}".replace('\'', '"'));
 		assertEquals(0.0506857483602, after.getData().getJSONArray("lower").getDouble(0), EPS);
 		assertEquals(0.3925619834711, after.getData().getJSONArray("upper").getDouble(0), EPS);
@@ -209,15 +222,120 @@ public class BoundsPanelTest {
 		paint(new File("target/bounds-panel.png"));
 	}
 
+	/**
+	 * A finding that isn't propagated yet doesn't change the bounds, also when another node is chosen: the beliefs don't
+	 * include it either, and Disease = yes at 1 % would show outside [5.07 %, 39.26 %] (#2867).
+	 */
+	@Test
+	public void theBoundsWaitForThePropagation() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		assertBeliefInsideItsBounds("before the finding");
+		doubleClickState("Test", "positive", false);
+		assertStillWithoutFindings("after the double-click");
+		for (String node : new String[] { "Test", "Disease" }) {
+			onEdt(() -> panel().getNodeBox().setSelectedItem(node));
+			assertStillWithoutFindings("with " + node + " chosen");
+		}
+		assertBeliefInsideItsBounds("before the propagation");
+
+		propagate();
+		waitForAnswer("{'Test': 'positive'}".replace('\'', '"'));
+		assertBeliefInsideItsBounds("after the propagation");
+
+		// a second finding that waits doesn't take the first one out, and a reset takes back both
+		doubleClickState("Disease", "yes", false);
+		onEdt(() -> panel().getNodeBox().setSelectedItem("Test"));
+		onEdt(() -> panel().getNodeBox().setSelectedItem("Disease"));
+		Thread.sleep(500);
+		waitForAnswer("{'Test': 'positive'}".replace('\'', '"'));
+		onEdt(() -> window.getNetWindowCompilation().getReset().doClick());
+		waitForAnswer("{}");
+		assertBeliefInsideItsBounds("after the reset");
+	}
+
+	/** Gives a wrong background answer time to arrive, then looks at the findings of the answer. */
+	private void assertStillWithoutFindings(String when) throws Exception {
+		Thread.sleep(500);
+		EdtTestSupport.settle();
+		ActionResult shown = call(() -> panel().getShown());
+		assertTrue(when + ": " + shown, shown.isOk() && shown.getData().getJSONObject("evidence").isEmpty());
+	}
+
+	/** The belief in Disease = yes is one of the probabilities between the bounds shown for it. */
+	private void assertBeliefInsideItsBounds(String when) throws Exception {
+		assertEquals(when, "Disease", call(() -> panel().getNodeBox().getSelectedItem()));
+		double belief = call(() -> (double) ((TreeVariable) window.getNet().getNode("Disease")).getMarginalAt(0));
+		JSONObject data = call(() -> panel().getShown()).getData();
+		double lower = data.getJSONArray("lower").getDouble(0);
+		double upper = data.getJSONArray("upper").getDouble(0);
+		assertTrue(when + ": " + belief + " in [" + lower + ", " + upper + "]", belief >= lower && belief <= upper);
+	}
+
+	/**
+	 * Likelihood evidence that is propagated is in the ranges as it is in the beliefs. It lives in an evidence node, which the
+	 * copy behind the display needs, and which isn't offered as a node to choose (#3972).
+	 */
+	@Test
+	public void likelihoodEvidenceIsInTheBounds() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		String before = call(() -> panel().getShown()).getData().getJSONArray("upper").toString();
+		onEdt(() -> {
+			((TreeVariable) window.getNet().getNode("Test")).addLikeliHood(new float[] { .9f, .01f });
+			window.getController().propagate();
+		});
+		long deadline = System.currentTimeMillis() + WAIT_MS;
+		String now = before;
+		while (now.equals(before) && System.currentTimeMillis() < deadline) { // another thread calculates the ranges
+			Thread.sleep(20);
+			EdtTestSupport.settle();
+			ActionResult shown = call(() -> panel().getShown());
+			now = shown != null && shown.isOk() ? shown.getData().getJSONArray("upper").toString() : before;
+		}
+		assertBeliefInsideItsBounds("after the likelihood evidence");
+		double belief = call(() -> (double) ((TreeVariable) window.getNet().getNode("Disease")).getMarginalAt(0));
+		assertTrue("the belief is above the range without evidence: " + belief, belief > .021);
+		assertEquals("Disease and Test", 2, (int) call(() -> panel().getNodeBox().getItemCount()));
+	}
+
 	/** A "not" finding (Ctrl + double-click) is refused with the reason, never read as a hard finding. */
 	@Test
 	public void aNotFindingIsRefusedByName() throws Exception {
 		openAndCompile(saveNetwork(true));
 		waitForAnswer("{}");
 		doubleClickState("Test", "positive", true);
+		propagate();
 		ActionResult refused = waitForAnswer(null);
 		assertEquals("bounds_finding_not_hard", refused.getError().getCode());
-		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		assertEquals(BoundsPanel.refusalText(refused, null), call(() -> panel().getMessage().getText()));
+		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
+	}
+
+	/** The copy behind the display keeps a number, so its bounds are refused here as the action refuses them (#2803, part 6). */
+	@Test
+	public void aNumberIsRefusedByName() throws Exception {
+		File file = saveNetwork(true);
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(file);
+		ProbabilisticNode size = new ProbabilisticNode();
+		size.setName("Size");
+		size.appendState("?");
+		size.getProbabilityFunction().addVariable(size);
+		net.addNode(size);
+		size.setNumericPart(NumericPart.numeric(NumericType.REAL,
+				NumericParser.numeric("normal(3, 2)", NumericType.REAL, ParentTypes.of(Collections.emptyMap(), Collections.emptyMap())), Collections.<Double>emptyList(), 6));
+		NumericTables.compute(net);
+		new NetIO().save(file, net);
+
+		openAndCompile(file);
+		ActionResult refused = waitForAnswer(null);
+		assertTrue(refused.toString(), refused.getError().getMessage().contains("Size"));
+		java.util.ResourceBundle texts = unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		// the window's own words, in its language: the action's sentence is only in English (#4031)
+		String reason = java.text.MessageFormat.format(texts.getString("boundsRefused.number"), "Size");
+		assertEquals(java.text.MessageFormat.format(texts.getString("boundsRefused"), reason),
+				call(() -> panel().getMessage().getText()));
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}
 
@@ -247,6 +365,7 @@ public class BoundsPanelTest {
 		waitForAnswer("{}");
 		assertTreeInSight("after compiling", 6);
 		doubleClickState("Test", "positive", false);
+		propagate();
 		waitForAnswer("{'Test': 'positive'}".replace('\'', '"'));
 		assertTreeInSight("after a finding", 6);
 		onEdt(() -> window.getNetWindowCompilation().getReset().doClick());

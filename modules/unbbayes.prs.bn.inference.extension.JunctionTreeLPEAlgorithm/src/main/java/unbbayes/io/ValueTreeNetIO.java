@@ -1,10 +1,13 @@
 package unbbayes.io;
 
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -85,6 +88,34 @@ public class ValueTreeNetIO extends NetIO {
 	 * plugin infrastructure to load it.
 	 */
 	public ValueTreeNetIO() {}
+
+	/**
+	 * Opens only files that use value trees. Any other <code>.net</code> file is left to {@link NetIO}: otherwise File &gt;
+	 * Open found two readers for every such file, and asked which one to use (#531).
+	 * <p>
+	 * When saving, this still claims every <code>.net</code> file: only the file's name is known here, not whether the
+	 * network has a value tree, which {@link NetIO} would not write.
+	 * @see unbbayes.io.NetIO#supports(java.io.File, boolean)
+	 */
+	@Override
+	public boolean supports(File file, boolean isLoadOnly) {
+		return super.supports(file, isLoadOnly) && (!isLoadOnly || hasValueTree(file));
+	}
+
+	/** @return whether the file has the mark of a value tree's root; false if it can't be read */
+	private static boolean hasValueTree(File file) {
+		// any single-byte charset will do: the mark is plain ASCII, and no byte sequence is invalid in this one
+		try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.ISO_8859_1)) {
+			for (String line = reader.readLine(); line != null; line = reader.readLine()) {
+				if (line.contains("%valueTreeRoot")) {
+					return true;
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			Debug.println(ValueTreeNetIO.class, "Could not look for a value tree in " + file, e);
+		}
+		return false;
+	}
 	
 	
 	

@@ -1,0 +1,42 @@
+{"v": 1, "event": "step", "step": "check", "state": "running"}
+{"v": 1, "event": "step", "step": "check", "state": "done", "seconds": 0.01, "detail": {"tables": 3, "rows": 1481, "columns": 6}}
+{"v": 1, "event": "step", "step": "estimate", "state": "running"}
+{"v": 1, "event": "step", "step": "estimate", "state": "done", "seconds": 0.024, "detail": {"max_parents": 2, "learnings": {"House.Paint": 25.62717770034843, "House.Door": 25.62717770034843, "Visit.Season": 25.870990861852718, "Town.Climate": 26.65891472868217, "Town.Style": 26.65891472868217, "Town.Festival": 26.65891472868217}, "parents": {"2": {"sets": 258, "seconds": 0.12038230454566926, "bytes": 1195266, "jobs": 1}, "3": {"sets": 606, "seconds": 0.19441902224707214, "bytes": 1240876, "jobs": 1}}, "over": [], "over_with": {"2": [], "3": []}, "computer_memory": 137438953472, "most_common_links": 9}}
+{"v": 1, "event": "step", "step": "import", "state": "running"}
+{"v": 1, "event": "step", "step": "import", "state": "done", "seconds": 0.003}
+{"v": 1, "event": "step", "step": "test", "state": "running"}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 1, "of": 5, "seconds_left": 0.12}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 2, "of": 5, "seconds_left": 0.237}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 3, "of": 5, "seconds_left": 0.22}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 4, "of": 5, "seconds_left": 0.209}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 5, "of": 5, "seconds_left": 0.202}}
+{"v": 1, "event": "step", "step": "test", "state": "done", "seconds": 0.121}
+{"v": 1, "event": "step", "step": "learn", "state": "running"}
+{"v": 1, "event": "step", "step": "learn", "state": "done", "seconds": 0.006, "detail": {"arcs": 4}}
+{"v": 1, "event": "step", "step": "export", "state": "running"}
+{"v": 1, "event": "step", "step": "export", "state": "done", "seconds": 0.001}
+{"v": 1, "event": "step", "step": "halves", "state": "running"}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 1, "of": 20, "seconds_left": 0.123}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 2, "of": 20, "seconds_left": 0.105}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 3, "of": 20, "seconds_left": 0.103}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 4, "of": 20, "seconds_left": 0.091}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 5, "of": 20, "seconds_left": 0.082}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 6, "of": 20, "seconds_left": 0.075}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 7, "of": 20, "seconds_left": 0.068}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 8, "of": 20, "seconds_left": 0.062}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 9, "of": 20, "seconds_left": 0.057}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 10, "of": 20, "seconds_left": 0.052}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 11, "of": 20, "seconds_left": 0.046}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 12, "of": 20, "seconds_left": 0.041}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 13, "of": 20, "seconds_left": 0.036}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 14, "of": 20, "seconds_left": 0.032}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 15, "of": 20, "seconds_left": 0.027}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 16, "of": 20, "seconds_left": 0.023}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 17, "of": 20, "seconds_left": 0.018}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 18, "of": 20, "seconds_left": 0.013}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 19, "of": 20, "seconds_left": 0.009}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 20, "of": 20, "seconds_left": 0.004}}
+{"v": 1, "event": "step", "step": "halves", "state": "done", "seconds": 0.094}
+{"v": 1, "event": "step", "step": "report", "state": "running"}
+{"v": 1, "event": "step", "step": "report", "state": "done", "seconds": 0.001, "detail": {"better": 6}}
+{"v": 1, "event": "run", "state": "done"}

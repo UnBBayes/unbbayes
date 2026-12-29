@@ -26,11 +26,19 @@ public class AssistantResources extends ListResourceBundle {
 			{ "keyNote", "Saved only on this computer, in {0}, readable by you only." },
 			{ "localNote", "Runs on this computer: your network and questions stay here." },
 			{ "cloudNote", "Cloud service: your questions and the network''s names and numbers are sent to {0}." },
+			{ "typedAddress", "the address you type" },
+			{ "ollamaNote", "Runs on {0}: your questions and the network''s names and numbers are sent there." }, // {0}: the computer in the address (#3475)
+			{ "ollamaTypedNote", "Runs at the address you type: your questions and the network's names and numbers are sent there." },
+			{ "ollamaCloudNote", "This model runs on Ollama's servers: your questions and the network's names and numbers are sent there." }, // (#3479)
+			{ "ollamaUnknownNote", "UnBBayes can't tell where this model runs, because it isn't in Ollama's list. It may be on Ollama's servers." },
 			{ "ollamaRunning", "Ollama is running with: {0}" },
 			{ "ollamaNoModel", "Ollama is running but has no model yet. In a terminal: ollama pull qwen3.5:9b" },
+			{ "ollamaOnlyCloud", "Ollama is running, but its models run on Ollama''s servers: {0}. For one on this computer, in a terminal: ollama pull qwen3.5:9b" }, // (#3479)
+			{ "ollamaWeakModel", "Ollama is running with: {0}. The assistant needs a larger model. In a terminal: ollama pull qwen3.5:9b" }, // (#3470)
 			{ "ollamaMissing", "Ollama is not running on this computer." },
 			{ "chooseService", "Choose a service" },
-			{ "nothingChosen", "Choose where the model runs. With Ollama, everything stays on this computer. UnBBayes never chooses a cloud service for you." },
+			{ "saveWhileBusy", "The assistant is still working. Click Cancel, then wait for its answer or click Stop, and save after that." },
+			{ "nothingChosen", "Choose where the model runs. Ollama can run it on this computer, and then your network and questions stay here. UnBBayes never chooses a cloud service for you." },
 			{ "geminiRegionTitle", "In the European Economic Area, Switzerland or the United Kingdom, you need a paid key." },
 			{ "geminiRegion", "Google's terms allow only the paid service in apps offered to people there." },
 			{ "geminiFreeTitle", "On the free tier, don't use a network with private data." },
@@ -38,8 +46,8 @@ public class AssistantResources extends ListResourceBundle {
 			{ "geminiTerms", "Google's terms" },
 			{ "geminiGuide", "What is sent, and the limits" },
 			{ "incomplete", "Fill in the model and, for this service, the API key." },
-			{ "saveFailed", "Could not save the settings: {0}" },
-			{ "provider.OLLAMA", "Ollama (on this computer, free)" },
+			{ "saveSettingsFailed", "Could not save the settings: {0}" },
+			{ "provider.OLLAMA", "Ollama (free, no key)" },
 			{ "provider.GEMINI", "Google Gemini" },
 			{ "provider.GITHUB", "GitHub Models (free, rate-limited)" },
 			{ "provider.OPENAI", "OpenAI (paid key)" },
@@ -47,6 +55,12 @@ public class AssistantResources extends ListResourceBundle {
 			{ "provider.CUSTOM", "Other OpenAI-compatible service" },
 			// chat
 			{ "local", "on this computer" },
+			{ "onComputer", "on {0}" }, // {0}: the computer in the address (#3475)
+			{ "onSavedAddress", "at the address you saved" },
+			{ "onOllamasServers", "on Ollama's servers" }, // (#3479)
+			{ "notKnownWhere", "not known where it runs" },
+			{ "ollamaHere", "Ollama on this computer" },
+			{ "ollamaOn", "Ollama on {0}" },
 			{ "cloud", "cloud" },
 			{ "settings", "Settings" },
 			{ "newChat", "New chat" },
@@ -93,7 +107,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "thinking", "Thinking..." },
 			{ "you", "You" },
 			{ "assistant", "Assistant" },
-			{ "welcome", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities, one step at a time. Every number comes from UnBBayes. Each change has an Undo link, and Edit > Undo works too." },
+			{ "welcome", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities, one step at a time. UnBBayes calculates the probabilities. The numbers I put into tables are my own estimates, unless you give them to me, so please check them. Each change has an Undo link, and Edit > Undo works too." },
 			{ "noNetwork", "Open or select a Bayesian network or influence diagram first." },
 			{ "openedNew", "Opened a new network, {0}, in its own window. Your other network is unchanged." },
 			{ "switched", "Now working on {0}." },
@@ -104,6 +118,8 @@ public class AssistantResources extends ListResourceBundle {
 			{ "close", "Close the assistant" },
 			{ "shown", "Shown in your window" },
 			{ "evidenceLine", "{0} = {1}" },
+			{ "evidenceNotLine", "{0} is not \"{1}\"" },
+			{ "evidenceRangeLine", "{0}: {1}" },
 			{ "clearedLine", "Cleared {0}" },
 			{ "noEvidence", "No evidence: the bars show the priors" },
 			{ "clearEvidence", "Clear" },
@@ -126,10 +142,19 @@ public class AssistantResources extends ListResourceBundle {
 			{ "reject", "Reject" },
 			{ "applied", "Applied as one step: Edit > Undo takes it back." },
 			{ "rejected", "Rejected; nothing changed." },
+			{ "proposalDropped", "The proposed change wasn't made, because a new conversation started. Ask again if you still want it." },
+			{ "oldUndo", "This card is from an earlier conversation, so it has no Undo. Edit > Undo in that network's window takes back its last change." },
+			{ "oldRedo", "This card is from an earlier conversation, so it has no Redo. Edit > Redo in that network's window brings back the last change you undid." },
+			{ "oldClear", "This card is an older one, so it has no Clear. Reset beliefs in that network's window clears its evidence." },
 			{ "compiledMode", "Switch to edit mode to apply changes." },
 			{ "error", "The model could not answer: {0}" },
+			{ "redirected", "the service at this address passes requests on to {0}. Nothing was sent there. If you trust that address, put it in Settings." }, // {0}: scheme and host (#2940)
+			{ "contextTooSmall", "Ollama read only part of the request ({0} of about {1} tokens), because its context length is too small, so I stopped. In Ollama''s settings, set the context length to {2} tokens or more, then ask again. If it happens again, start a new conversation or choose another model." }, // {0}, {1}: tokens read and sent; {2}: tokens needed (#3154)
+			{ "modelTooLargeThere", "{0} is too large for {2}: there isn''t enough free memory there for it with the {1} tokens of context the assistant needs. Close other programs there, or choose a smaller model." }, // {2}: the computer in the address (#3475)
+			{ "modelTooLarge", "{0} is too large for this computer: there isn''t enough free memory for it with the {1} tokens of context the assistant needs. Close other programs, or choose a smaller model." }, // {0}: model; {1}: tokens (#3154)
+			{ "modelSlowToLoad", "Ollama took more than {1} seconds to load {0}. Try again, or choose a smaller model." }, // {0}: model; {1}: seconds (#3154)
 			{ "inputPlaceholder", "Ask about your network…" },
-			{ "welcomeAskFirst", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities. Every number comes from UnBBayes, and I only change your network after you click Apply." },
+			{ "welcomeAskFirst", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities. UnBBayes calculates the probabilities. The numbers I put into tables are my own estimates, unless you give them to me, so please check them. I only change your network after you click Apply." },
 			{ "examplesName", "Suggested questions" }, // the starter buttons' group, for screen readers (#1855)
 			{ "example1", "Show me how evidence changes the probabilities in this network." },
 			{ "example2", "Check my network for problems and fix them." },
@@ -141,7 +166,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "undoBlocked", "The network changed after this change. Use Edit > Undo to step back to it." },
 			{ "redoBlocked", "The network changed after the undo, so this change cannot come back from here." },
 			{ "stepName", "Assistant change" },
-			{ "thinking", "Model thinking" },
+			{ "thinkingSetting", "Model thinking" },
 			{ "thinkingNote", "Thinking makes local models slower (qwen3:8b: 14 s per answer instead of 1 s) and helps hard questions such as d-separation. Not every service accepts every level." },
 			{ "thinking.default", "Model's default" },
 			{ "thinking.none", "Off (fastest)" },
@@ -179,6 +204,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "did.clear_hierarchy", "Removed the node folders" },
 			{ "did.set_node_color", "Coloured node {0} {1}" },
 			{ "did.default_node_color", "Gave node {0} its default colour" },
+			{ "did.set_distribution", "Gave {0} the distribution {1}" },
 			{ "did.set_cpt_from_counts", "Filled in the table of {0} from counts" },
 			{ "did.other", "Ran {0}" },
 			{ "did.other_on", "Ran {0} on {1}" },
@@ -200,6 +226,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "toolPhrase.query", "the probabilities" },
 			{ "toolPhrase.set_cpt", "filling in the table" },
 			{ "toolPhrase.set_cpt_noisy_or", "filling in the table" },
+			{ "toolPhrase.set_distribution", "setting the distribution" },
 			{ "toolPhrase.suggest_cpt", "a suggested table" },
 			{ "toolPhrase.get_cpt", "the table" },
 			{ "toolPhrase.describe_network", "the network" },

@@ -1,0 +1,61 @@
+package unbbayes.gui;
+
+import java.awt.Component;
+import java.io.File;
+import java.text.MessageFormat;
+import java.util.List;
+import java.util.ResourceBundle;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+
+/**
+ * The file window of Save and Save as. It asks before a file is replaced (#2905): <i>Replace</i> accepts the choice,
+ * <i>Cancel</i> goes back to the file window. Saving a window's own file again needs no question.
+ */
+class SaveFileChooser extends JFileChooser {
+
+	private static final long serialVersionUID = 1L;
+
+	private final ResourceBundle texts;
+	private final Function<File, List<File>> replaced;
+
+	/**
+	 * @param folder the folder to start in
+	 * @param texts the texts of the main window
+	 * @param replaced the existing files that saving to a chosen file would replace, without the window's own: some
+	 *            formats add an extension, or write a second file beside it (#3047)
+	 */
+	SaveFileChooser(File folder, ResourceBundle texts, Function<File, List<File>> replaced) {
+		super(folder);
+		this.texts = texts;
+		this.replaced = replaced;
+	}
+
+	/** Called for Save, Enter and a double-click. Without the call to the parent, the file window stays open. */
+	@Override
+	public void approveSelection() {
+		if (getSelectedFile() == null || confirmsReplacing(this, texts, replaced.apply(getSelectedFile()))) {
+			super.approveSelection();
+		}
+	}
+
+	/**
+	 * Asks before files are replaced, naming each of them.
+	 * @param files the existing files; without any there is no question
+	 * @return whether to go on
+	 */
+	static boolean confirmsReplacing(Component parent, ResourceBundle texts, List<File> files) {
+		if (files.isEmpty()) {
+			return true;
+		}
+		String names = files.stream().map(File::getName).collect(Collectors.joining("\n"));
+		Object[] options = { texts.getString("replaceFileYes"), texts.getString("replaceFileNo") };
+		return JOptionPane.showOptionDialog(parent,
+				MessageFormat.format(texts.getString(files.size() == 1 ? "replaceFileMessage" : "replaceFilesMessage"), names),
+				texts.getString("replaceFileTitle"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options,
+				options[1]) == 0; // Cancel is the default button, and closing the question cancels too
+	}
+}

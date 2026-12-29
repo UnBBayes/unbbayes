@@ -243,9 +243,9 @@ public class OrdenationInterationController {
 		}
 		final Dataset data;
 		try {
-			data = BootstrapStructureRunner.dataset(variables, matrix, vector, caseNumber, compacted);
+			data = BootstrapStructureRunner.countedDataset(variables, matrix, vector, caseNumber, compacted);
 		} catch (IllegalArgumentException e) {
-			errorPrompt.show(e.getMessage()); // missing values
+			errorPrompt.show(e.getMessage()); // missing values, or too many cases
 			return;
 		}
 		final StructureLearner base = BootstrapStructureRunner.baseLearner(chosen, variables);

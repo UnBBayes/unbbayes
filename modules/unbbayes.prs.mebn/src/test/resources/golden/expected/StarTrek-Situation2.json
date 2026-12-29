@@ -86,7 +86,7 @@
     1,
     0
    ],
-   "ssbnNodes": 2,
+   "ssbnNodes": 1,
    "states": [
     "false",
     "true",
@@ -101,7 +101,7 @@
     1,
     0
    ],
-   "ssbnNodes": 2,
+   "ssbnNodes": 1,
    "states": [
     "false",
     "true",
@@ -182,9 +182,9 @@
    "marginals": [
     0.33333334,
     0.33333334,
-    0.33333334
+    0.3333333
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 19,
    "states": [
     "Z0",
     "Z1",
@@ -197,9 +197,9 @@
    "marginals": [
     0.33333334,
     0.33333334,
-    0.33333334
+    0.33333328
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 19,
    "states": [
     "Z0",
     "Z1",
@@ -210,13 +210,13 @@
    "args": ["Z0"],
    "node": "ZoneEShips",
    "marginals": [
-    0.08178991,
-    0.22843145,
-    0.30231667,
-    0.2720235,
-    0.1154385
+    0.28244975,
+    0.20051621,
+    0.23510116,
+    0.18165897,
+    0.100273944
    ],
-   "ssbnNodes": 12,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",
@@ -229,13 +229,13 @@
    "args": ["Z1"],
    "node": "ZoneEShips",
    "marginals": [
-    0.08178991,
-    0.22843143,
-    0.30231667,
-    0.2720235,
-    0.1154385
+    0.28244975,
+    0.20051622,
+    0.23510118,
+    0.18165897,
+    0.10027395
    ],
-   "ssbnNodes": 12,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",
@@ -251,11 +251,11 @@
    ],
    "node": "ZoneMD",
    "marginals": [
-    0.2,
+    0.19999999,
     0.5,
     0.3
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 25,
    "states": [
     "High",
     "Low",
@@ -269,11 +269,11 @@
    ],
    "node": "ZoneMD",
    "marginals": [
-    0.2,
-    0.5,
-    0.3
+    0.3231,
+    0.3988153,
+    0.2780847
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 26,
    "states": [
     "High",
     "Low",
@@ -284,11 +284,11 @@
    "args": ["Z0"],
    "node": "ZoneNature",
    "marginals": [
-    0.05,
-    0.8,
-    0.15
+    0.02803244,
+    0.39495417,
+    0.5770134
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 19,
    "states": [
     "BlackHoleBoundary",
     "DeepSpace",
@@ -299,11 +299,11 @@
    "args": ["Z1"],
    "node": "ZoneNature",
    "marginals": [
-    0.05,
-    0.8,
-    0.15
+    0.028032443,
+    0.3949542,
+    0.5770134
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 19,
    "states": [
     "BlackHoleBoundary",
     "DeepSpace",
@@ -314,13 +314,13 @@
    "args": ["Z0"],
    "node": "ZoneFShips",
    "marginals": [
-    0.08178991,
-    0.22843145,
-    0.30231667,
-    0.2720235,
-    0.1154385
+    0.23035038,
+    0.21857396,
+    0.25449163,
+    0.19813183,
+    0.098452225
    ],
-   "ssbnNodes": 12,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",
@@ -333,13 +333,13 @@
    "args": ["Z1"],
    "node": "ZoneFShips",
    "marginals": [
-    0.08178991,
-    0.22843145,
-    0.3023167,
-    0.27202347,
-    0.1154385
+    0.23035036,
+    0.21857396,
+    0.25449163,
+    0.19813183,
+    0.09845222
    ],
-   "ssbnNodes": 12,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",

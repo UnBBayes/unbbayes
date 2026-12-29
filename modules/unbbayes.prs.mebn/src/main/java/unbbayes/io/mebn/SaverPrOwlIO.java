@@ -4,14 +4,20 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Set;
+import java.util.HashSet;
+import java.text.MessageFormat;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.MutableTreeNode;
 
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IMultiEntityNode;
@@ -36,6 +42,7 @@ import unbbayes.util.Debug;
 
 import com.hp.hpl.jena.util.FileUtils;
 
+import edu.stanford.smi.protege.util.MessageError;
 import edu.stanford.smi.protegex.owl.ProtegeOWL;
 import edu.stanford.smi.protegex.owl.jena.JenaOWLModel;
 import edu.stanford.smi.protegex.owl.model.OWLDatatypeProperty;
@@ -65,6 +72,8 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	private HashMap<Entity, OWLIndividual> mapCategoricalStates = new HashMap<Entity, OWLIndividual>();
 	private HashMap<ObjectEntity, OWLNamedClass> mapObjectEntityClasses = new HashMap<ObjectEntity, OWLNamedClass>(); 
 	private HashMap<BooleanStateEntity, OWLIndividual> mapBooleanStatesEntity = new HashMap<BooleanStateEntity, OWLIndividual>(); 
+	/** The entities' instances that were written, by name. */
+	private final Map<String, OWLIndividual> mapEntityInstances = new HashMap<String, OWLIndividual>();
 	
 	private HashMap<MFrag, OWLIndividual> mapMFrag = new HashMap<MFrag, OWLIndividual>(); 
 	private HashMap<OrdinaryVariable, OWLIndividual> mapOrdinaryVariable = new HashMap<OrdinaryVariable, OWLIndividual>();
@@ -78,6 +87,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	
 	/* Constants */
 	public static final String SCOPE_SEPARATOR = ".";
+
+	/** The mark of a resident node that stands for a number (#2595); its type is in the .ubf file. */
+	static final String IS_NUMBER = "isNumber";
 	public static final String NUMBER_SEPARATOR = "_"; 
 	public static final String META_ENTITY_SUFIX = "_Label"; 
 	public static final String DECLARATIVE_DISTRO_SUFIX = "_Table"; 
@@ -109,6 +121,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		
 		//Debug.setDebug(true);
 	    mebn = _mebn; 	
+	    checkFormulas(); // before anything is changed
 	    if (this.owlModel == null) {
 	    	this.owlModel = ProtegeOWL.createJenaOWLModel();
 			//this.setOWLModelToUse(this.owlModel);   // currently redundant, but extended classes may be not
@@ -135,29 +148,135 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		Debug.println("-> MTheory load sucess ");
 		saveDomainResidentNodes(); 
 		Debug.println("-> Domain Resident Nodes load sucess ");		
-		saveContextNode(); 
+		
+		saveEntityIndividuals(); // before the context nodes, whose formulas can name them
+		Debug.println("-> Entity Individuals load sucess ");		
+		try {
+			saveContextNode(); 
+		} finally {
+			clearAuxiliaryLists(); // also after a failure: the nodes in them are not the model's
+		}
 		Debug.println("-> Context Node load sucess ");		
 		saveGenerativeInputNode(); 
 		Debug.println("-> Generative Input Node load sucess ");		
-		saveEntityIndividuals();
-		Debug.println("-> Entity Individuals load sucess ");		
-		
-		clearAuxiliaryLists(); 
 		
 		/* saving */
 		
-		Collection<String> errors = new ArrayList<String>();
+		Collection<Object> errors = new ArrayList<Object>(); // Protege's MessageError
 		owlModel.save(file.toURI(), FileUtils.langXMLAbbrev, errors);
 		
 		Debug.println("File saved with " + errors.size() + " errors.");
-		for(String error: errors){
-			Debug.println(" > " + error); 
+		if (!errors.isEmpty()) { // Protege doesn't throw when the file can't be written
+			Object error = errors.iterator().next();
+			Exception cause = error instanceof MessageError ? ((MessageError) error).getException() : null;
+			throw cause == null ? new IOMebnException(error.toString()) : new IOMebnException(cause);
 		}
-		Debug.println("\n"); 
 		//Debug.setDebug(false);
 	}	
 	
 	
+	/**
+	 * A formula can name a node or a variable that was deleted, and PR-OWL has no way to write that. The user gets the context
+	 * node to repair (#3242); before, the message was "null value". The same goes for a part that PR-OWL can't write (#3545);
+	 * before, it was left out, and the condition said something else when the model was opened again.
+	 */
+	private void checkFormulas() throws ConditionNotSavedException {
+		Set<Object> inModel = new HashSet<Object>();
+		for (MFrag mFrag : mebn.getDomainMFragList()) {
+			inModel.addAll(mFrag.getResidentNodeList());
+			inModel.addAll(mFrag.getOrdinaryVariableList());
+		}
+		for (MFrag mFrag : mebn.getDomainMFragList()) {
+			for (ContextNode contextNode : mFrag.getContextNodeList()) {
+				String deleted = findDeleted(contextNode.getFormulaTree(), inModel);
+				if (deleted != null) {
+					throw new ConditionNotSavedException(MessageFormat.format(resource.getString("DeletedNodeInFormula"),
+							mFrag.getName(), contextNode.getName(), deleted));
+				}
+				NodeFormulaTree unknown = contextNode.getFormulaTree() == null ? null : findUnknown(contextNode.getFormulaTree(), true);
+				if (unknown != null) {
+					throw new ConditionNotSavedException(MessageFormat.format(resource.getString("ConditionNotWritten"),
+							mFrag.getName(), contextNode.getName(), unknown.getName()));
+				}
+			}
+		}
+	}
+
+	/** @return the name of a resident node or ordinary variable of the formula that isn't in the model, or null */
+	private String findDeleted(NodeFormulaTree formula, Set<Object> inModel) {
+		if (formula == null) {
+			return null;
+		}
+		for (Node node : formula.getNamedNodes()) {
+			if (!inModel.contains(node)) {
+				return node.getName();
+			}
+		}
+		return findDeletedEntity(formula);
+	}
+
+	/** @return the name of a state or an entity's instance of the formula that isn't in the model, or null */
+	private String findDeletedEntity(NodeFormulaTree formula) {
+		Entity entity = formula.getEntity();
+		if (entity instanceof ObjectEntityInstance && !isInstanceInModel(entity.getName())
+				|| entity instanceof CategoricalStateEntity
+						&& !mebn.getCategoricalStatesEntityContainer().getListEntity().contains(entity)) {
+			return entity.getName();
+		}
+		for (NodeFormulaTree child : formula.getChildren()) {
+			String deleted = findDeletedEntity(child);
+			if (deleted != null) {
+				return deleted;
+			}
+		}
+		return null;
+	}
+
+	/** Goes by the entities' lists, which are what is written. */
+	private boolean isInstanceInModel(String name) {
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				if (instance.getName().equals(name)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @param whole whether this is the whole condition: PR-OWL writes that as a node or an operator, never as a variable or a state
+	 * @return the first part of the formula that the file can't have; null when there is none. A place that is still empty is no
+	 *         such part: it comes back empty
+	 */
+	private static NodeFormulaTree findUnknown(NodeFormulaTree part, boolean whole) {
+		boolean known;
+		switch (part.getTypeNode()) {
+		case SIMPLE_OPERATOR:
+		case QUANTIFIER_OPERATOR:
+			known = part.getNodeVariable() instanceof BuiltInRV;
+			break;
+		case OPERAND:
+			Entity entity = part.getEntity();
+			known = part.getNodeVariable() == null || part.getNodeVariable() instanceof ResidentNodePointer
+					|| !whole && (part.getVariable() != null || entity instanceof BooleanStateEntity
+							|| entity instanceof CategoricalStateEntity || entity instanceof ObjectEntityInstance);
+			break;
+		default:
+			known = true;
+		}
+		if (!known) {
+			return part;
+		}
+		for (NodeFormulaTree child : part.getChildren()) {
+			NodeFormulaTree unknown = findUnknown(child, false);
+			if (unknown != null) {
+				return unknown;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Save the mebn structure in an file pr-owl. 
 	 * This is equivalent to calling setOWLModelToUse -> saveMebn.
@@ -586,6 +705,11 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			/* has possible values */
     			Debug.println("Verifying possible values");
     			saveResidentPossibleValues(domainResIndividual, residentNode); 	        
+    			if (residentNode.getNumber() != null || residentNode.isNumberWithoutType()) {
+    				// no states: MEBN 1.25.0 and older then refuse a question, and never answer it wrongly (#2595)
+    				OWLDatatypeProperty isNumber = owlModel.getOWLDatatypeProperty(IS_NUMBER);
+    				domainResIndividual.setPropertyValue(isNumber != null ? isNumber : owlModel.createOWLDatatypeProperty(IS_NUMBER), Boolean.TRUE);
+    			}
     			
     			/* has Input Instance */
     			Debug.println("Verifying input instances");
@@ -697,7 +821,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 			
 		OWLObjectProperty hasArgTerm = (OWLObjectProperty)owlModel.getOWLObjectProperty("hasArgTerm"); 
 		if(argument != null){
-		   OWLIndividual oVariableIndividual = mapOrdinaryVariable.get(argument); 
+		   OWLIndividual oVariableIndividual = getOrdinaryVariableIndividual(argument); 
 		   argumentIndividual.addPropertyValue(hasArgTerm, oVariableIndividual); 
 		}
 		
@@ -706,6 +830,25 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		
     }
     
+
+    /**
+     * Finds the individual of an ordinary variable by its full name, "MFragName.OVName", which is the individual's name in the file.
+     * The map of the variables isn't enough: two variables of the same name and type are equal there if the names of their MFrags have
+     * one hash code, such as "Aa_MFrag" and "BB_MFrag", and then it has only the individual of the last one (#3946).
+     * 
+     * @param variable an ordinary variable that was written already
+     * @return its individual. If the file has none of that name, such as when a subclass gives it another name, what the map says.
+     */
+    private OWLIndividual getOrdinaryVariableIndividual(OrdinaryVariable variable){
+    	if(variable.getMFrag() != null){
+    		OWLIndividual individual = owlModel.getOWLIndividual(
+    				variable.getMFrag().getName() + SCOPE_SEPARATOR + variable.getName());
+    		if(individual != null){
+    			return individual;
+    		}
+    	}
+    	return mapOrdinaryVariable.get(variable);
+    }
 
     /**
      * Pre-conditions: run after loadDomainResidentNode. 
@@ -1032,83 +1175,11 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			OWLIndividual builtInIndividual = mapBuiltInOwlIndividual.get(((BuiltInRV)(formulaNode.getNodeVariable())).getName()); 
     			contextNodeIndividual.setPropertyValue(isContextInstanceOf, builtInIndividual); 	
     			
-    			//Step 2: Arguments
-    			List<NodeFormulaTree> childrenList = formulaNode.getChildren(); 
-    			
-    			/* 
-    			 * Number of the argument in the list of arguments. 
-    			 * In the Pr-Owl the first argument have the number 1. 
-    			 */
+    			//Step 2: Arguments. In the Pr-Owl the first argument have the number 1.
     			int argNumber = 0; 
-    			
-    			for(NodeFormulaTree child: childrenList){
-    				
-    				/*
-    				 * One argument of a context node can be of the types: 
-    				 * - Ordinary Variable
-    				 * - Node (Domain Resident Node)
-    				 * - Entity
-    				 * - Exemplar
-    				 */
+    			for(NodeFormulaTree child: argumentsOf(formulaNode)){
     				argNumber++; 					
-    				if(child.getTypeNode() == EnumType.OPERAND){
-    					
-    					switch(child.getSubTypeNode()){
-    					
-    					case NOTHING:
-    						saveEmptySimpleArgRelationship(contextNodeIndividual, contextNode.getName(), argNumber );
-    						break; 
-    						
-    					case OVARIABLE: 
-    						saveSimpleArgRelationship((OrdinaryVariable)(child.getNodeVariable()), contextNodeIndividual, contextNode.getName(), argNumber ); 
-    						break; 
-    						
-    					case NODE: 
-    						if(child.getNodeVariable() instanceof ResidentNodePointer){
-    							saveResidentNodeArgRelationship((ResidentNodePointer)child.getNodeVariable(), contextNodeIndividual, contextNode, argNumber );
-    						}
-    						else{
-    							//TODO other cases? 
-    						}
-    						break; 
-    						
-    					case ENTITY:
-    						if(child.getNodeVariable() instanceof CategoricalStateEntity){
-    							saveCategoricalStateArgRelationship((CategoricalStateEntity)child.getNodeVariable(), contextNodeIndividual, contextNode.getName(), argNumber); 
-    						}
-    						else{
-    							if(child.getNodeVariable() instanceof BooleanStateEntity){
-        							saveBooleanArgRelationship((BooleanStateEntity)child.getNodeVariable(), contextNodeIndividual, contextNode.getName(), argNumber); 
-        						}
-    							else{
-    								//TODO algum outro caso possivel? 
-    							}
-    						}
-    						break; 
-    						
-    					default: 
-    						saveEmptySimpleArgRelationship(contextNodeIndividual, contextNode.getName(), argNumber );
-    					break; 
-    					
-    					}
-    					
-    				}
-    				else{
-    					if(child.getTypeNode() == EnumType.SIMPLE_OPERATOR) {
-    						saveBuiltInArgRelationship(contextNodeIndividual, contextNode, argNumber, child );
-    						
-    					}
-    					else{
-    						if(child.getTypeNode() == EnumType.QUANTIFIER_OPERATOR){
-    							saveBuiltInArgRelationship(contextNodeIndividual, contextNode, argNumber, child );
-    						}
-    						else{
-    							//TODO avaliar outros casos... 
-    							saveEmptySimpleArgRelationship(contextNodeIndividual, contextNode.getName(), argNumber );
-    						}
-    					}
-    				}
-    				
+    				saveOperand(child, contextNodeIndividual, contextNode, argNumber);
     			}
     			
     		}
@@ -1145,6 +1216,65 @@ public class SaverPrOwlIO extends PROWLModelUser{
     	}
     }
     
+    /**
+     * The arguments of an operator, in the order in which the file has them. The variables that a quantifier binds come first, one
+     * argument for each, and its formula is the last one (#3545): &#8704;(s, st) F has the arguments s, st and F. A quantifier
+     * without variables gets one empty argument for them, as in the files of earlier versions.
+     */
+    private static List<NodeFormulaTree> argumentsOf(NodeFormulaTree operator) {
+    	if (operator.getTypeNode() != EnumType.QUANTIFIER_OPERATOR) {
+    		return operator.getChildren();
+    	}
+    	List<NodeFormulaTree> arguments = new ArrayList<NodeFormulaTree>();
+    	NodeFormulaTree empty = new NodeFormulaTree("", EnumType.OPERAND, EnumSubType.NOTHING, null);
+    	NodeFormulaTree formula = empty;
+    	for (NodeFormulaTree child : operator.getChildren()) {
+    		if (child.getTypeNode() == EnumType.VARIABLE_SEQUENCE) {
+    			arguments.addAll(child.getChildren());
+    		} else {
+    			formula = child;
+    		}
+    	}
+    	if (arguments.isEmpty()) {
+    		arguments.add(empty);
+    	}
+    	arguments.add(formula);
+    	return arguments;
+    }
+
+    /** Saves one argument of an operator: a formula, a node, a variable, a state or an entity's instance; or a place still empty. */
+    private void saveOperand(NodeFormulaTree operand, OWLIndividual individual, ContextNode contextNode, int argNumber) {
+    	if (operand.getTypeNode() == EnumType.SIMPLE_OPERATOR || operand.getTypeNode() == EnumType.QUANTIFIER_OPERATOR) {
+    		saveBuiltInArgRelationship(individual, contextNode, argNumber, operand);
+    	} else if (operand.getVariable() != null) {
+    		saveSimpleArgRelationship(operand.getVariable(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getNodeVariable() instanceof ResidentNodePointer) {
+    		saveResidentNodeArgRelationship((ResidentNodePointer) operand.getNodeVariable(), individual, contextNode, argNumber);
+    	} else if (operand.getEntity() instanceof CategoricalStateEntity && operand.getEntity().getName().equals("absurd")) {
+    		// saveCategoricalStates leaves this one to the boolean states
+    		saveBooleanArgRelationship(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getEntity() instanceof CategoricalStateEntity) {
+    		saveCategoricalStateArgRelationship((CategoricalStateEntity) operand.getEntity(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getEntity() instanceof BooleanStateEntity) {
+    		saveBooleanArgRelationship((BooleanStateEntity) operand.getEntity(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getEntity() instanceof ObjectEntityInstance) {
+    		saveEntityInstanceArgRelationship((ObjectEntityInstance) operand.getEntity(), individual, contextNode.getName(), argNumber);
+    	} else {
+    		saveEmptySimpleArgRelationship(individual, contextNode.getName(), argNumber); // checkFormulas let only empty ones pass
+    	}
+    }
+
+    /**
+     * Saves an entity's instance, such as the ST0 of s = ST0, as an argument of a context node (#3545). The individual is the one
+     * that {@link #saveEntityIndividuals()} wrote.
+     */
+    protected void saveEntityInstanceArgRelationship(ObjectEntityInstance argument, OWLIndividual individual, String name, int argNumber) {
+    	OWLIndividual argumentIndividual = owlModel.getOWLNamedClass(ARGUMENT_RELATIONSHIP)
+    			.createOWLIndividual(name + NUMBER_SEPARATOR + argNumber);
+    	individual.addPropertyValue(owlModel.getOWLObjectProperty("hasArgument"), argumentIndividual);
+    	argumentIndividual.addPropertyValue(owlModel.getOWLObjectProperty("hasArgTerm"), mapEntityInstances.get(argument.getName()));
+    	argumentIndividual.setPropertyValue(owlModel.getOWLDatatypeProperty("hasArgNumber"), argNumber);
+    }
 	
 	/**
 	 * Save the possible values of a node. 
@@ -1169,6 +1299,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		for(ContextNode context: auxContextNodeList){
 			context.delete(); 
 		}
+		auxContextNodeList.clear();
 		
 	}
 	
@@ -1186,13 +1317,15 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	protected void saveEntityIndividuals() {
 		OWLIndividual individual = null;
 		OWLNamedClass currentOWLEntity = null;
+		Map<ObjectEntityInstance, String> names = individualNames();
 		// extracts all entities found inside this MTheory
 		for (ObjectEntity entity : this.mebn.getObjectEntityContainer().getListEntity()) {
 			currentOWLEntity = this.mapObjectEntityClasses.get(entity);
 			 if (currentOWLEntity != null) {
 				 // create OWL individuals for each object entity instance found for that entity
 				 for ( ObjectEntityInstance entityInstance : entity.getInstanceList()) {
-					individual = currentOWLEntity.createOWLIndividual(entityInstance.getName()); 
+					individual = currentOWLEntity.createOWLIndividual(names.get(entityInstance)); 
+					mapEntityInstances.put(entityInstance.getName(), individual);
 					// fill required properties (hasType and hasUID)
 					individual.addPropertyValue( owlModel.getOWLObjectProperty("hasType"),
 												 this.mapMetaEntity.get(entityInstance.getType().getName()));
@@ -1208,6 +1341,57 @@ public class SaverPrOwlIO extends PROWLModelUser{
 				}
 			 }
 		}
+	}
+
+	/**
+	 * The name in the file of an entity's instance. It is the instance's own name if XML allows that. XML allows no digit at the start,
+	 * no space and few signs, and the library that reads the file changed such names by itself: 9 came back as _9 (#3264). The name
+	 * that the user typed is in hasUID, after a "!".
+	 *
+	 * @param name the instance's name
+	 * @return a name that is read as it was written; two instances can have the same one, see {@link #individualNames()}
+	 */
+	static String individualName(String name) {
+		String allowed = name.replaceAll("[^\\p{L}\\p{N}_.\\-]", "_");
+		boolean canStart = !allowed.isEmpty() && (allowed.charAt(0) == '_' || Character.isLetter(allowed.charAt(0)));
+		return canStart ? allowed : "_" + allowed;
+	}
+
+	/**
+	 * @param individual the name of an individual in a file
+	 * @param name       the name that its hasUID has
+	 * @return whether the individual got its name from this one, so that hasUID isn't what is left of an older name
+	 */
+	static boolean isIndividualOf(String individual, String name) {
+		String expected = individualName(name);
+		return individual.equals(expected) || !expected.equals(name) // only a changed name can get a number
+				&& individual.startsWith(expected + NUMBER_SEPARATOR) && individual.substring(expected.length() + 1).matches("[0-9]+");
+	}
+
+	/** Gives each instance a name of its own in the file: 9 and _9 became one instance, without a message (#3264). */
+	private Map<ObjectEntityInstance, String> individualNames() {
+		Map<ObjectEntityInstance, String> names = new IdentityHashMap<ObjectEntityInstance, String>();
+		Set<String> used = new HashSet<String>();
+		List<ObjectEntityInstance> others = new ArrayList<ObjectEntityInstance>();
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				if (individualName(instance.getName()).equals(instance.getName())) { // these keep their name, wherever they are in the list
+					names.put(instance, instance.getName());
+					used.add(instance.getName());
+				} else {
+					others.add(instance);
+				}
+			}
+		}
+		for (ObjectEntityInstance instance : others) {
+			String first = individualName(instance.getName()), name = first;
+			for (int i = 2; used.contains(name) || owlModel.getRDFResource(name) != null; i++) {
+				name = first + NUMBER_SEPARATOR + i;
+			}
+			names.put(instance, name);
+			used.add(name);
+		}
+		return names;
 	}
 
 	/* (non-Javadoc)

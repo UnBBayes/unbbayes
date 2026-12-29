@@ -11,9 +11,9 @@ import java.util.Map;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.inference.extension.AbsorptionJunctionTreeAlgorithm;
 import unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm;
 import unbbayes.prs.bn.inference.extension.IAssetNetAlgorithm;
 import unbbayes.prs.bn.inference.extension.LPEText;
@@ -37,7 +37,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 	public AutomaticAbsortionJunctionTreeOptionPanel() {
 		super();
 		// Instantiate an AssetAwareInferenceAlgorithm which works like a JunctionTreeAlgorithm
-		JunctionTreeAlgorithm delegator = new IncrementalJunctionTreeAlgorithm();
+		final AbsorptionJunctionTreeAlgorithm delegator = new AbsorptionJunctionTreeAlgorithm();
 		delegator.setLikelihoodExtractor(AssetAwareInferenceAlgorithm.DEFAULT_JEFFREYRULE_LIKELIHOOD_EXTRACTOR);
 		delegator.setOptionPanel(this);
 		AssetAwareInferenceAlgorithm alg = (AssetAwareInferenceAlgorithm)AssetAwareInferenceAlgorithm.getInstance(delegator);
@@ -48,8 +48,10 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 			/** Backup mediator and disable it temporary, so that we disallow algorithm to access GUI*/
 			public void onBeforeRun(IInferenceAlgorithm algorithm) {}
 			public void onBeforeReset(IInferenceAlgorithm algorithm) {}
-			/** nodes with hard evidences will be deleted */
+			/** nodes with hard evidences will be deleted; one with "not this state" stays */
 			public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+				// before anything is absorbed: if this throws, the network is as before (#4309, #4306)
+				delegator.prepareAbsorption();
 				if (algorithm instanceof IAssetNetAlgorithm) {
 					IAssetNetAlgorithm assetNetAlgorithm = (IAssetNetAlgorithm) algorithm;
 					Map<INode, List<Float>> evidences = new HashMap<INode, List<Float>>();	// this map will store the evidences
@@ -58,10 +60,15 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 							TreeVariable variable = (TreeVariable) node;
 							if (!variable.hasLikelihood() && variable.hasEvidence()) {
 								List<Float> prob = new ArrayList<Float>(variable.getStatesSize());
-								// TODO suport negative evidence
 								int state = variable.getEvidence();
+								boolean negative = variable.isNegativeFinding();
 								for (int i = 0; i < variable.getStatesSize(); i++) {
-									prob.add((state==i)?1f:0f);
+									if (negative) {
+										// "not this state" is 0 there and nothing for the others: the node then stays, also with two states (#4296)
+										prob.add((state==i)?0f:null);
+									} else {
+										prob.add((state==i)?1f:0f);
+									}
 								}
 								evidences.put(variable, prob );
 								variable.resetEvidence();	// clear evidence
@@ -75,14 +82,9 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 			/** Restore mediator, so that we re-enable GUI access from algorithm */
 			public void onAfterRun(IInferenceAlgorithm algorithm) {}
 			public void onAfterReset(IInferenceAlgorithm algorithm) {}
-			/** Update CPTs regarding current clique potentials */
+			/** the network gets arcs and tables that hold the evidence, so it gives the same numbers when it is compiled again (#4306) */
 			public void onAfterPropagate(IInferenceAlgorithm algorithm) {
-				if (algorithm instanceof AssetAwareInferenceAlgorithm) {
-					IInferenceAlgorithm probabilityDelegator = ((AssetAwareInferenceAlgorithm)algorithm).getProbabilityPropagationDelegator();
-					if (probabilityDelegator instanceof JunctionTreeAlgorithm) {
-						((JunctionTreeAlgorithm)probabilityDelegator).updateCPTBasedOnCliques();
-					}
-				}
+				delegator.writeAbsorbedTables();
 			}
 		});
 		// add listener which will delete all virtual nodes
@@ -93,6 +95,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 		
 		// do not think about assets, although we are using AssetAwareInferenceAlgorithm
 		alg.setToUpdateAssets(false);
+		alg.setPropagationChangesNetwork(true); // it deletes the nodes with a finding
 		alg.setToChangeGUI(false);	// do not allow algorithm to add extra panels into GUI
 		// other auxiliary config
 		alg.setToAllowZeroAssets(true);
@@ -102,6 +105,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 		// the plug-in's own EN and PT bundles (#2330); the algorithm takes the panel's name, which Global Options shows
 		this.setName(LPEText.get("absorptionJunctionTreeName"));
 		alg.setName(this.getName());
+		alg.setDescription(LPEText.get("absorptionJunctionTreeDescription")); // the tooltip there (#4309)
 		
 		this.removeAll();
 		this.initComponents();

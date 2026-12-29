@@ -144,6 +144,13 @@ nav:
           - Abrir e salvar outros formatos com a API: pt/formatos-de-arquivo-api.md
           - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
           - Tomar uma decisão com um diagrama de influência com a API: pt/diagramas-de-influencia-api.md
+          - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
+          - Nós numéricos: pt/nos-numericos.md
+          - Tabelas MEBN em LPD 2: pt/lpd2.md
+          - Quando ninguém sabe uma ligação no MEBN: pt/mebn-ligacoes-desconhecidas.md
+          - Números em um modelo MEBN: pt/mebn-numeros.md
+          - Montar uma rede com um número: pt/nos-numericos-na-janela.md
+          - Perguntar sobre um número com a API: pt/nos-numericos-api.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
@@ -164,6 +171,10 @@ nav:
           - Um primeiro modelo MEBN e uma consulta com a API: pt/mebn-api.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Uma ontologia PR-OWL 2 com a API: pt/prowl2-api.md
+          - Testar o aprendiz em um modelo que você conhece, na janela do UnBBayes: pt/mebn-learning-na-janela.md
+          - Aprender uma MTheory a partir de dados, do começo ao fim, sem janela: pt/mebn-learning-sem-janela.md
+          - Aprender uma MTheory dos seus dados na janela do UnBBayes: pt/mebn-learning-seus-dados-na-janela.md
+          - Aprender uma MTheory dos seus dados, sem janela: pt/mebn-learning-seus-dados.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Sua primeira rede no navegador: pt/tutorial-web.md
           - Pergunte mais à sua rede no navegador: pt/tutorial-web-evidencias.md
@@ -171,6 +182,7 @@ nav:
           - Automatize sua rede com a API REST: pt/tutorial-web-api-rest.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
           - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
+          - Junte o que um especialista sabe com poucos dados: pt/tutorial-mcp-especialista-dados.md
           - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar os modelos relacionais probabilísticos com a API: pt/prm-api.md
@@ -196,13 +208,25 @@ nav:
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Seu primeiro plug-in, nomes traduzidos e ícones: pt/primeiro-plugin.md
           - Avaliar uma rede: pt/avaliacao.md
+          - Algoritmos de inferência e de aprendizagem: pt/algoritmos.md
+          - Onde o UnBBayes guarda suas configurações: pt/configuracao.md
+          - O editor de redes bayesianas: pt/editor.md
+          - Formatos de arquivo: pt/referencia-formatos.md
           - O que editar faz com as tabelas: pt/editar-tabelas.md
           - Usar o UnBBayes como biblioteca Java: pt/biblioteca-java.md
+          - Como contribuir: pt/contribuir.md
           - Arquitetura: pt/arquitetura.md
           - Plug-ins: pt/plugins.md
+          - Leve seu plug-in do UnBBayes 4 para o 5: pt/migrar-plug-in-para-5.md
+          - Como citar o UnBBayes: pt/como-citar.md
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.54.0.md
+              - pt/novidades/4.53.0.md
+              - pt/novidades/4.52.0.md
+              - pt/novidades/4.51.1.md
+              - pt/novidades/4.51.0.md
               - pt/novidades/4.50.0.md
               - pt/novidades/4.48.85.md
               - pt/novidades/4.38.64.md
@@ -218,6 +242,9 @@ nav:
       - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
       - Make a decision with an influence diagram: tutorials/influence-diagrams.md
       - Make a decision with the API: tutorials/influence-diagrams-api.md
+      - See how sure an answer is: tutorials/interval-answers.md
+      - Build a network with a number in it: tutorials/numeric-nodes.md
+      - Ask about a number with the API: tutorials/numeric-nodes-api.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
       - Update a network with new data: tutorials/incremental-learning.md
@@ -238,6 +265,10 @@ nav:
       - A first MEBN query with the API: tutorials/mebn-api.md
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
+      - Check the learner on a model you know, in the UnBBayes window: tutorials/mebn-learning-gui.md
+      - Learn an MTheory from data, end to end, without a window: tutorials/mebn-learning-headless.md
+      - Learn an MTheory from your own data in the UnBBayes window: tutorials/mebn-learning-own-data-window.md
+      - Learn an MTheory from your own data, without a window: tutorials/mebn-learning-own-data.md
       - Build and learn with the assistant: tutorials/assistant.md
       - Your first network in the browser: tutorials/web.md
       - Ask more of your network in the browser: tutorials/web-evidence.md
@@ -245,6 +276,7 @@ nav:
       - Script your network with the REST API: tutorials/web-rest.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
+      - Combine what an expert knows with a small table of data: tutorials/mcp-expert-data.md
       - Use UnBBayes from Python: tutorials/python.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
@@ -264,6 +296,10 @@ nav:
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
+      - Numeric nodes: user-guide/numeric-nodes.md
+      - MEBN tables in LPD 2: user-guide/lpd2.md
+      - When nobody knows a link in MEBN: user-guide/mebn-unknown-links.md
+      - Numbers in a MEBN model: user-guide/mebn-numbers.md
       - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
       - Use a hosted model with the assistant: user-guide/assistant-hosted.md
@@ -283,6 +319,7 @@ nav:
       - Monte Carlo samples: wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md
   - Developer:
       - developer/index.md
+      - Contributing: developer/contributing.md
       - Using UnBBayes as a library: developer/library.md
       - Using UnBBayes as API (wiki): wiki/using-unbbayes-as-api.md
       - Architecture: developer/architecture.md
@@ -295,6 +332,7 @@ nav:
       - Safety limits of the web server: developer/web-limits.md
       - How the web server stores networks (op log and snapshots): developer/web-storage.md
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
+      - Young people and the web editor: developer/web-young-people.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - MEBN golden tests: developer/mebn-golden-tests.md
@@ -303,6 +341,7 @@ nav:
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - "Plug-ins: overview": developer/plugins.md
+          - From UnBBayes 4 to 5: developer/migrate-plug-in-to-5.md
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
       - Running in debug mode: wiki/running-unbbayes-in-debug-mode.md
@@ -312,6 +351,7 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Where UnBBayes keeps your settings: reference/configuration.md
       - Download a model from the gallery: gallery/index.md
       - Gallery models: gallery/list.md
   - Design:
@@ -328,18 +368,31 @@ nav:
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
       - Web sign-in screens: design/web-sign-in-ux.md
+      - Gallery and its models: design/web-gallery.md
+      - Homework: design/web-homework.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
+      - Core 5.0 windows: design/core-5.md
+      - The plug-in manager: design/plugin-manager.md
       - MEBN editor 2.0: design/mebn-editor-2.md
       - MEBN Learning 0.3.0: design/mebn-learning-0.3.md
+      - Learning 2.0: design/learning-2.md
+      - "Learning 2.0: the API": design/learning-2-api.md
+      - The Assistant in the window: design/assistant.md
+      - What Java 21 and 25 break: design/java-21-inventory.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
       - Interval answers: design/interval-answers.md
       - LPD 2 and numeric nodes: design/lpd2.md
+      - Numeric nodes in the window: design/numeric-nodes.md
+      - "The Mac download: a disk image": design/mac-disk-image.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
           - The action layer: research/design/action-layer.md
+          - Numbers in a MEBN model: research/design/mebn-numeric-nodes.md
+          - Unknown links in a MEBN model: research/design/mebn-unknown-links.md
+          - Conditions over two variables in a MEBN table: research/design/mebn-connected-variables.md
       - "Template: design deep dive": research/template-design.md
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:
@@ -362,6 +415,11 @@ nav:
       - History: project/history.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.54.0.md
+          - project/whats-new/4.53.0.md
+          - project/whats-new/4.52.0.md
+          - project/whats-new/4.51.1.md
+          - project/whats-new/4.51.0.md
           - project/whats-new/4.50.0.md
           - project/whats-new/4.48.85.md
           - project/whats-new/4.38.64.md

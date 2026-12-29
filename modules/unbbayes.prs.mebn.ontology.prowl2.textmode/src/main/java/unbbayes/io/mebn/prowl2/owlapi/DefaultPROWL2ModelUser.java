@@ -3,6 +3,7 @@ package unbbayes.io.mebn.prowl2.owlapi;
 import java.util.Collection;
 import java.util.HashSet;
 
+import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLLiteral;
@@ -101,6 +102,19 @@ public class DefaultPROWL2ModelUser implements IPROWL2ModelUser {
 		this.prowlOntologyNamespaceURI = prowlOntologyNamespaceURI;
 	}
 
+	/**
+	 * @return the short form of the IRI, with the digits at its start: OWL API gives abc for #1abc, because XML allows no digit
+	 * at the start of a name (#3502). {@link ManchesterOWLExpressionParserFacade} finds an entity by the same name.
+	 */
+	static String shortName(IRI iri) {
+		String text = iri.toString();
+		int start = text.lastIndexOf('#') + 1;
+		if (start > 0 && start < text.length() && Character.isDigit(text.charAt(start))) {
+			return text.substring(start);
+		}
+		return iri.getShortForm();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.prowl2.IPROWL2ModelUser#extractName(org.semanticweb.owlapi.model.OWLObject)
@@ -117,7 +131,7 @@ public class DefaultPROWL2ModelUser implements IPROWL2ModelUser {
 //				return "owl:Thing";
 //			}
 			// consider that the name is the fragment portion of IRI
-			String name = ((OWLEntity)owlObject).getIRI().getShortForm();
+			String name = shortName(((OWLEntity)owlObject).getIRI());
 			if (name == null) {
 				Debug.println(getClass(), "No short form found for entity " + owlObject);
 				// consider that the name is the portion of IRI without the "start" portion

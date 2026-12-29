@@ -24,10 +24,11 @@ MFrags 6; resident 10; input 6; context 6; ordinary variables 15; entity types 4
 MFrags 8; resident 17; input 14; context 12; ordinary variables 21; entity types 4: SensorReport, Starship, TimeStep, Zone
   variables stated, direct (V1 8 + V2 2): 10 of 17; with link tables (+ V3 0 + V4 7): 17 of 17
   not stated even with link tables: []
-  arcs: 25; left out because the local distribution never names the parent: 0; counted: 25
-    stated: direct 9, with link tables 20 (of them loosely 7); not stated 5
+  arcs: 24; left out because the local distribution never names the parent: 0; counted: 24
+    no arc, and in no count: listed as its own direct parent, which UnBBayes skips: ZoneMD
+    stated: direct 9, with link tables 20 (of them loosely 7); not stated 4
       1 x not stated: no relation given as data ties the two (A3)
-      3 x not stated: on its own instances (A2)
+      2 x not stated: on its own instances (A2)
       1 x not stated: tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
     how the local distribution uses the parent of a stated arc: {'any, one state': 1, 'any, several states': 1, 'by value': 17, 'two parents on one related instance + a count': 1}
     stated arcs beyond two parents of one variable: 1
@@ -57,7 +58,6 @@ MFrags 8; resident 17; input 14; context 12; ordinary variables 21; entity types
       ZoneFShips(z) <- ZoneNature(z): stated; 0 step(s); direct; by value
       ZoneMD(z, t) <- CloakMode(st): stated; 2 step(s); with link tables; any, one state
       ZoneMD(z, t) <- ZoneMD(z, tPrev): not stated: on its own instances (A2)
-      ZoneMD(z, t) <- ZoneMD(z, t): not stated: on its own instances (A2)
       ZoneMD(z, t) <- ZoneNature(z): stated; 1 step(s); with link tables; by value
       condition on the child DangerToOthers: IsOwnStarship: gate
       condition on the child DangerToSelf: IsOwnStarship: gate

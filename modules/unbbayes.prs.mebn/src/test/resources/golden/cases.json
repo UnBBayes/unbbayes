@@ -413,9 +413,7 @@
    "id": "VehicleIdentification",
    "model": "examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
    "kb": "examples/mebn/VehicleIdentification/VehicleIdentification.plm",
-   "issues": [
-    "#2419"
-   ]
+   "issues": []
   },
   {
    "id": "WineAndPizza-ModeloArtigo",
@@ -541,24 +539,35 @@
    "id": "module-VehicleIdentification",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.plm",
-   "issues": [
-    "#2419"
-   ]
+   "issues": []
   },
   {
    "id": "module-VehicleIdentification_extended",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.plm",
-   "issues": [
-    "#2419"
-   ]
+   "issues": []
   }
  ],
  "excluded": [
   {
+   "file": "modules/unbbayes.prs.mebn/examples/mebn/ServerRoom/ServerRoom.plm",
+   "reason": "its nodes are numbers, and the limits and tables of their steps differ in the last digits between machines; MebnNumbersPageTest checks its answers",
+   "issue": "#2595"
+  },
+  {
+   "file": "modules/unbbayes.prs.mebn/examples/mebn/ServerRoom/ServerRoom.ubf",
+   "reason": "its nodes are numbers, and the limits and tables of their steps differ in the last digits between machines; MebnNumbersPageTest checks its answers",
+   "issue": "#2595"
+  },
+  {
    "file": "examples/mebn/Asia/asia3.ubf",
    "reason": "does not load: the PR-OWL 1 reader fails with a NullPointerException on categoricalStateClass",
    "issue": "#2413"
+  },
+  {
+   "file": "examples/mebn/ProcurementRedFlags/ProcurementRedFlags-Scene.plm",
+   "reason": "the scene of ProcurementRedFlags.ubf, a PR-OWL 2 model (step 2 of #358); ProcurementRedFlagsTest checks its answers",
+   "issue": "#2476"
   },
   {
    "file": "examples/mebn/ProcurementRedFlags/ProcurementRedFlags.ubf",

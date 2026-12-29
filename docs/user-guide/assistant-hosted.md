@@ -16,7 +16,8 @@ until you pick one.
 
     **On the free tier, don't use a network with private data.** Google uses what you send, and the answers, to improve its products, and
     human reviewers may read them. Google's terms say not to submit "sensitive, confidential, or personal
-    information" to it. With [Ollama](assistant.md#set-it-up), everything stays on your computer.
+    information" to it. With a model that
+    [Ollama](assistant.md#set-it-up) runs on your own computer, your network and questions stay there.
 
     The setup screen shows both notes when you choose Gemini.
 
@@ -127,8 +128,15 @@ When something goes wrong, the assistant says the model couldn't answer and give
 
 ## How well it does
 
-In our first graded run (2026-12-22), `gemini-3.5-flash-lite` on the free tier passed 72 of the 78 tasks that could
-be graded. Another 20 were lost to busy replies and the daily limit. Most of the failures were networks it filled in
-before asking for the numbers. On the 24 questions graded both ways, it got 24 right with the UnBBayes tools and 17
-without them. This was a single run, so expect other runs to differ.
+We ran our 98 tasks five times with `gemini-3.5-flash-lite` on the free tier, from 22 to 26 December 2026. It passed 378 of
+the 444 tasks that could be graded (85%), usually in about 5 seconds. Another 46 were lost, nearly all to the daily limit.
+
+- **Questions about a network:** all 50 about probabilities passed, and 33 of 36 about which nodes affect each other.
+- **Building a network: ask for the whole network at once.** That passed 8 of 10 times. Building it together, step by step,
+  passed 0 of 42 times: most often it filled in the tables before asking for your numbers.
+- **Check every table it fills in, also with your own numbers.** In three of our tasks it wrote the numbers the wrong way round
+  7 times out of 14, and its answer still gave them the right way round ([#4387](https://github.com/UnBBayes/unbbayes/issues/4387)).
+
+The tools make the difference: on 22 questions graded both ways, it got 21 right with the UnBBayes tools and 14 without them.
+We haven't measured the newest version of the assistant with Gemini yet.
 [Assistant evaluation](../developer/assistant-evaluation.md) has the details.

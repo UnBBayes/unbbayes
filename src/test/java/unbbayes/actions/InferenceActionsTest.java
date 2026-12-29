@@ -79,6 +79,29 @@ public class InferenceActionsTest extends ActionTestSupport {
 		fails(ActionException.IMPOSSIBLE_EVIDENCE, "query", "{'evidence': {'Disease': 'yes'}}");
 	}
 
+	/** Findings whose probability is far below the end of a float get the right answer (#2923). */
+	@Test
+	public void extremelyImprobableEvidenceIsAnswered() {
+		StringBuilder nodes = new StringBuilder("{'name': 'T', 'states': ['a', 'b', 'c'], 'cpt': [{'probabilities': [0.2, 0.3, 0.5]}]}");
+		StringBuilder evidence = new StringBuilder();
+		for (int i = 0; i < 180; i++) {
+			StringBuilder rows = new StringBuilder();
+			for (int s = 0; s < 3; s++) {
+				rows.append(s == 0 ? "" : ", ").append("{'given': {'T': '").append("abc".charAt(s)).append("'}, 'probabilities': ")
+						.append(s == i / 60 ? "[0.98, 0.02]}" : "[0.01, 0.99]}");
+			}
+			nodes.append(", {'name': 'R").append(i).append("', 'states': ['y', 'n'], 'parents': ['T'], 'cpt': [")
+					.append(rows).append("]}");
+			evidence.append(i == 0 ? "" : ", ").append("'R").append(i).append("': 'y'");
+		}
+		ok("create_network", "{'name': 'extreme', 'nodes': [" + nodes + "]}");
+		// 60 findings for each state, and 120 against it: together they tell nothing about T
+		double[] answer = posterior(ok("query", "{'evidence': {" + evidence + "}}"), "T");
+		assertEquals(0.2, answer[0], 1e-4);
+		assertEquals(0.3, answer[1], 1e-4);
+		assertEquals("the next query is right", 0.2, posterior(ok("query", null), "T")[0], EPS);
+	}
+
 	/** Bad findings are reported with the node's states in the hint. */
 	@Test
 	public void badFindings() {
@@ -243,7 +266,8 @@ public class InferenceActionsTest extends ActionTestSupport {
 
 		// D1, D2 and D3 are undecided: all three tools say what P(evidence) assumes (#936)
 		session.clearEvidence();
-		String assumption = "P(evidence) assumes the undecided decisions [D1, D2, D3] are chosen uniformly at random.";
+		String assumption = "While the decisions D1, D2, D3 are open, P(evidence) and the probabilities are those you'd have if their options had been"
+				+ " picked at random, each one equally likely, and you hadn't been told which. To see the probabilities for one option, choose it.";
 		assertNote("set_evidence", "{'evidence': {'C5': 'one defect'}}", assumption, true);
 		assertNote("query", null, assumption, true);
 		assertNote("query_scenarios", "{'scenarios': [{'C5': 'one defect'}]}", assumption, true);
@@ -251,13 +275,13 @@ public class InferenceActionsTest extends ActionTestSupport {
 		session.clearEvidence();
 		// (C5 stays out: with no test done, "one defect" is impossible)
 		String all = "{'D1': 'no test', 'D2': 'no test', 'D3': 'buy'}";
-		assertNote("set_evidence", "{'evidence': " + all + "}", "assumes the undecided", false);
-		assertNote("query", null, "assumes the undecided", false);
-		assertNote("query_scenarios", "{'scenarios': [" + all + "]}", "assumes the undecided", false);
+		assertNote("set_evidence", "{'evidence': " + all + "}", "picked at random", false);
+		assertNote("query", null, "picked at random", false);
+		assertNote("query_scenarios", "{'scenarios': [" + all + "]}", "picked at random", false);
 		// one decision left open: the note names only that one
 		session.clearEvidence();
 		ok("set_evidence", "{'evidence': {'D1': 'no test', 'D2': 'no test'}}");
-		assertNote("query", null, "the undecided decisions [D3] are", true);
+		assertNote("query", null, "While the decision D3 is open, P(evidence) and the probabilities are those you'd have if its option had been", true);
 	}
 
 	/** Runs the action; both its notes and its summary contain the text, or (false) neither does. */
@@ -276,5 +300,46 @@ public class InferenceActionsTest extends ActionTestSupport {
 			}
 		}
 		return false;
+	}
+
+	/** 40 independent nodes, each with this probability of its first state, and the finding of that state on all. */
+	private String improbableFindings(double probability) {
+		ok("new_network", "{'name': 'Improbable'}");
+		StringBuilder evidence = new StringBuilder("{'evidence': {");
+		for (int i = 0; i < 40; i++) {
+			ok("add_node", "{'name': 'N" + i + "', 'states': ['yes', 'no']}");
+			ok("set_cpt", "{'node': 'N" + i + "', 'probabilities': [" + probability + ", " + (1 - probability) + "]}");
+			evidence.append(i == 0 ? "" : ", ").append("'N").append(i).append("': 'yes'");
+		}
+		return evidence.append("}").toString();
+	}
+
+	/** P(evidence) = 0.05^40, about 9e-53, is too small for a float but possible (#2916). */
+	@Test
+	public void evidenceTooImprobableForAFloatIsNotImpossible() {
+		String findings = improbableFindings(0.05);
+		double expected = Math.pow(0.05, 40);
+		JSONObject q = ok("query", findings + ", 'targets': ['N0']}");
+		assertEquals(expected, q.getDouble("probabilityOfEvidence"), expected * 1e-4);
+		assertEquals(0, q.getJSONArray("notes").length());
+		JSONObject s = ok("query_scenarios", "{'scenarios': [" + findings.substring("{'evidence': ".length())
+				+ "], 'targets': ['N0']}");
+		assertEquals(expected, s.getJSONArray("scenarios").getJSONObject(0).getDouble("probabilityOfEvidence"),
+				expected * 1e-4);
+		assertEquals(expected, ok("set_evidence", findings + "}").getDouble("probabilityOfEvidence"), expected * 1e-4);
+	}
+
+	/** Below a double's range too, the number is 0 and a note says that the evidence is possible (#2916). */
+	@Test
+	public void evidenceTooImprobableForADoubleGetsANote() {
+		String findings = improbableFindings(1e-9);
+		String right = "10^-360.0";
+		JSONObject q = ok("query", findings + ", 'targets': ['N0']}");
+		assertEquals(0, q.getDouble("probabilityOfEvidence"), 0);
+		assertTrue(q.toString(), q.getJSONArray("notes").getString(0).contains(right));
+		JSONObject s = ok("query_scenarios", "{'scenarios': [" + findings.substring("{'evidence': ".length())
+				+ "], 'targets': ['N0']}");
+		assertTrue(s.toString(), s.getJSONArray("notes").getString(0).startsWith("Scenario 1: P(evidence) is about " + right));
+		assertTrue(ok("set_evidence", findings + "}").getJSONArray("notes").getString(0).contains(right));
 	}
 }

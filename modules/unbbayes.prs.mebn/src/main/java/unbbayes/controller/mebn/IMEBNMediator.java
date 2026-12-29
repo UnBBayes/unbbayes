@@ -422,6 +422,8 @@ public interface IMEBNMediator extends INetworkMediator  {
 	/**
 	 * Obtains the currently used knowledge base
 	 * @return instance of {@link KnowledgeBase}
+	 * @throws unbbayes.prs.mebn.ssbn.EngineBusyException if the knowledge base has to be created now, and something
+	 *         else, such as a query in another window, has the engine (since 1.24.0)
 	 */
 	public abstract KnowledgeBase getKnowledgeBase();
 

@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
@@ -295,8 +296,10 @@ public final class StructureActions {
 			Node node = session.node(args.string("name"));
 			ContinuousNodes.requireEditable(node, "remove_node");
 			ContinuousNodes.requireNoContinuousChild(node, "remove_node");
+			NumericNodes.requireUnused(node, node.getChildren());
 			List<String> children = NetworkSession.names(node.getChildren());
 			// the inverse needs the node, its arcs and the tables as they are now (#1209)
+			Map<Node, List<String>> bins = NumericNodes.bins(net);
 			JSONObject inverse = Inverses.forRemoveNode(node);
 			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
 			HierarchyActions.forget(net, node);
@@ -319,6 +322,7 @@ public final class StructureActions {
 			ActionResult result = ok("Removed node " + node.getName()
 					+ (children.isEmpty() ? "." : "; the tables of " + children + " no longer depend on it.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			inverse = NumericNodes.inverseIfSameBins(inverse, bins, net);
 			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
@@ -374,8 +378,8 @@ public final class StructureActions {
 			javax.swing.undo.UndoableEdit edit = HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
 					RESOURCES.getString("renameNodeEdit"), null, session.refreshHook()), hierarchy,
 					RESOURCES.getString("renameNodeEdit"));
-			session.record(edit);
-			session.renameEvidence(oldName, newName);
+			session.renameEvidence(oldName, newName); // first: record drops evidence on names that are gone
+			session.record(edit, NumericNodes.renamed(node, oldName));
 			// undoable only if a step was recorded: renaming a node to its own name records none,
 			// and an undo after it would take back the edit before (#861)
 			return ok("Renamed " + oldName + " to " + newName + ".",
@@ -404,6 +408,7 @@ public final class StructureActions {
 			ContinuousNodes.requireEditable(session.node(args.string("name")), "set_states");
 			ContinuousNodes.requireNoContinuousChild(session.node(args.string("name")), "set_states");
 			Node node = nodeOf(session, args.string("name"), "set_states", "chance", "decision");
+			NumericNodes.requireOwnStates(node);
 			List<String> states = args.strings("states");
 			checkStates(session, node.getName(), states);
 			List<String> old = NetworkSession.states(node);
@@ -412,6 +417,7 @@ public final class StructureActions {
 						new JSONObject().put("states", new JSONArray(states)), false);
 			}
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			Map<Node, List<String>> bins = NumericNodes.bins(net);
 			JSONObject inverse = Inverses.forSetStates(node, old, states.size()); // #1209
 			// add or drop states at the end, as the editor's + and - buttons do, so the
 			// tables resize the same way; then rename in place
@@ -430,7 +436,7 @@ public final class StructureActions {
 				owners.add(node);
 				owners.addAll(node.getChildren());
 				for (Node owner : owners) {
-					if (hasTable(owner)) {
+					if (hasTable(owner) && NumericNodes.part(owner) == null) {
 						CptLayout layout = new CptLayout(owner);
 						if (layout.isUtility()) {
 							layout.setUniform(); // the resized cells are copies: start again from 0
@@ -443,7 +449,7 @@ public final class StructureActions {
 				}
 			}
 			session.record(NodeEdit.between(before, RESOURCES.getString("setStatesEdit"), null,
-					session.refreshHook()));
+					session.refreshHook()), NumericNodes.renamedStates(node, old, states));
 			List<String> notes = session.pruneEvidence();
 			JSONObject data = new JSONObject().put("name", node.getName()).put("states", new JSONArray(states))
 					.put("oldStates", new JSONArray(old)).put("tablesToReview", new JSONArray(review))
@@ -451,6 +457,7 @@ public final class StructureActions {
 			ActionResult result = ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
 					+ (review.isEmpty() ? "" : " Set the tables of " + review + " again with set_cpt.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			inverse = NumericNodes.inverseIfSameBins(inverse, bins, net);
 			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
@@ -498,7 +505,8 @@ public final class StructureActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"cannot add the arc: " + NetworkSession.describe(e), null, e);
 			}
-			if (hasTable(to)) {
+			boolean calculated = NumericNodes.part(to) != null;
+			if (hasTable(to) && !calculated) {
 				session.markDefaultTable(to);
 			}
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
@@ -517,7 +525,8 @@ public final class StructureActions {
 					.put("rows", layout.getRowCount());
 			return ok("Added an arc from " + from.getName() + " to " + to.getName() + ". The table of "
 					+ to.getName() + " now has " + layout.getRowCount()
-					+ " rows (copies of the old one); set it with set_cpt.", data, true)
+					+ (calculated ? " rows, calculated from its distribution." : " rows (copies of the old one); set it with set_cpt."),
+					data, true)
 							.withInverse("remove_edge", new JSONObject().put("from", from.getName()).put("to", to.getName()));
 		}
 	}
@@ -547,6 +556,8 @@ public final class StructureActions {
 						edge(net, to, from) != null ? "The arc goes the other way: from " + to.getName() + " to "
 								+ from.getName() + "." : "See describe_network for the arcs.");
 			}
+			NumericNodes.requireUnused(from, Collections.singletonList(to));
+			Map<Node, List<String>> bins = NumericNodes.bins(net);
 			JSONObject inverse = Inverses.forRemoveEdge(from, to); // the child's table as it is now (#1209)
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
 					Collections.singletonList(edge));
@@ -558,6 +569,7 @@ public final class StructureActions {
 					session.refreshHook()));
 			ActionResult result = ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
 					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+			inverse = NumericNodes.inverseIfSameBins(inverse, bins, net);
 			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
@@ -726,7 +738,7 @@ public final class StructureActions {
 			NodeColorEdit edit = NodeColorEdit.between(node, before, RESOURCES.getString("nodeColorEdit"),
 					session.refreshHook());
 			if (edit != null) {
-				session.record(edit);
+				session.recordLabel(edit);
 			}
 			String now = NetworkSession.customColorOf(node);
 			return ok((now == null ? "Gave " + node.getName() + " its default colour." : "Coloured " + node.getName() + " " + now + "."),

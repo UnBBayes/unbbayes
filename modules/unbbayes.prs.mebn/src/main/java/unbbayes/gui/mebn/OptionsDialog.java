@@ -13,7 +13,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
-import java.util.EventObject;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -23,6 +22,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
@@ -40,6 +40,8 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.IKnowledgeBaseBuilder;
 import unbbayes.prs.mebn.kb.extension.jpf.KnowledgeBasePluginManager;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.EngineBusyException;
+import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.extension.ISSBNGeneratorBuilder;
 import unbbayes.prs.mebn.ssbn.extension.jpf.SSBNGenerationAlgorithmPluginManager;
@@ -55,6 +57,10 @@ public class OptionsDialog extends JDialog {
 	
 	/** This reference may be used to change some MEBN options */
 	private MEBNController controller;
+
+	/** Fields, because the holder of the plug-ins has only weak references to them, so that a closed dialog can be freed. */
+	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloadAlgorithms = event -> reloadSSBNGeneratorPlugins();
+	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloadKnowledgeBases = event -> reloadKBPlugins();
 	
 	// Graphical contents
 	
@@ -315,11 +321,7 @@ public class OptionsDialog extends JDialog {
         
         // registers the "reload action" to the UnBBayesPluginContextHolder, so that when we press the
 	    // "reload plugin" button, ssbn algorithms' plugins are reloaded as well
-	    UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-			public void onReload(EventObject eventObject) {
-				reloadSSBNGeneratorPlugins();
-			}
-	    });
+	    UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadAlgorithms);
 	    
 	    tabPane.addTab(resource.getString("ssbnTab"), ssbnMainPanel);
 	    
@@ -408,11 +410,7 @@ public class OptionsDialog extends JDialog {
         
         // registers the "reload action" to the UnBBayesPluginContextHolder, so that when we press the
 	    // "reload plugin" button, kb's plugins are reloaded as well
-	    UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-			public void onReload(EventObject eventObject) {
-				reloadKBPlugins();
-			}
-	    });
+	    UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadKnowledgeBases);
 	    
 	    tabPane.addTab(resource.getString("kbTab"), kbMainPanel);
 	    
@@ -422,30 +420,15 @@ public class OptionsDialog extends JDialog {
 	            new ActionListener() {
 	                public void actionPerformed(ActionEvent e) {
 	                    
-	                	IKBOptionPanelBuilder selectedKBOptionPanel = getSelectedKBOptionPanel();
-	                	
-	                	// commit changes, only on currently selected KB
-//	                	selectedKBOptionPanel.commitChanges();
-	                	// the following code commits all panels instead.
-	                	for (IKBOptionPanelBuilder builder : getKbToOptionMap().values()) {
-	                		if (builder != null) {
-	                			builder.commitChanges();
-		                    }
-						}
-	                	
-	                	// trace what is the last confirmed selection
-	                    lastConfirmedKBOption = lastSelectedKBOption;
-	                	
-	                	// updating the inference knowledge base referenced by controller
-	                    controller.setKnowledgeBase(selectedKBOptionPanel.getKB());
-	                    controller.setKnowledgeBaseTypeName(getSelectedKBName()); 
-	                    
-	                    if(getSelectedKBToolBar()!= null){
-	                    	controller.getMebnEditionPane().setKnowledgeBaseToolBar(
-	                    			getSelectedKBToolBar().getToolBar());
-	                    }else{
-	                    	controller.setDefaultKnowledgeBaseToolBar();
-	                    }
+	                	// the engine for the whole change: when it is busy, nothing changes (#2959)
+	                	try (EngineLock.Hold hold = controller.getModelController().holdForKnowledgeBase()) {
+	                		useSelectedKB();
+	                	} catch (EngineBusyException e1) {
+	                		if (lastConfirmedKBOption != null) {
+	                			lastConfirmedKBOption.doClick(); // the choice that stays
+	                		}
+	                		JOptionPane.showMessageDialog(OptionsDialog.this, e1.getMessage());
+	                	}
 	                    
 	                }
 	            });
@@ -655,6 +638,31 @@ public class OptionsDialog extends JDialog {
 		return ret;
 	}
 	
+	/** Commits the knowledge base options and makes the selected knowledge base the controller's. */
+	private void useSelectedKB() {
+		IKBOptionPanelBuilder selectedKBOptionPanel = getSelectedKBOptionPanel();
+
+		// commits all panels, not only the selected one
+		for (IKBOptionPanelBuilder builder : getKbToOptionMap().values()) {
+			if (builder != null) {
+				builder.commitChanges();
+			}
+		}
+
+		// trace what is the last confirmed selection
+		lastConfirmedKBOption = lastSelectedKBOption;
+
+		// updating the inference knowledge base referenced by controller
+		controller.setKnowledgeBase(selectedKBOptionPanel.getKB());
+		controller.setKnowledgeBaseTypeName(getSelectedKBName());
+
+		if (getSelectedKBToolBar() != null) {
+			controller.getMebnEditionPane().setKnowledgeBaseToolBar(getSelectedKBToolBar().getToolBar());
+		} else {
+			controller.setDefaultKnowledgeBaseToolBar();
+		}
+	}
+
 	/**
 	 * Obtains a collection of all default KB (knowledge bases that are not
 	 * loaded from plugins), using the same format expected from {@link #loadKBAsPlugins()}.

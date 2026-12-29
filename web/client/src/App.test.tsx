@@ -346,6 +346,7 @@ describe('Home', () => {
   });
 
   it('opening an example again reopens this browser\'s own unedited copy, not another import (#1879)', async () => {
+    localStorage.clear(); // the test above opened this example too
     const { calls, fetcher } = service(() => Response.json({ id: 'asia-1', version: 1, ownerToken: 'tok', data: { warnings: [] } }, { status: 201 }));
     const open = vi.fn();
     render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
@@ -364,6 +365,7 @@ describe('Home', () => {
   });
 
   it('opens a new copy when this browser\'s copy has been edited, or this browser has none (#1879)', async () => {
+    localStorage.clear(); // the test above left its own copy
     localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'old', name: null, openedAt: '2026-12-15T10:00:00.000Z' }]));
     localStorage.setItem('unbbayes.example.old', 'asia');
     const { calls, fetcher } = service((): Response => Response.json({ id: 'fresh', version: 1, data: { warnings: [] } }, { status: 201 }));

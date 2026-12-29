@@ -35,26 +35,41 @@ class ChecksWorkflowTest(unittest.TestCase):
 
     def test_the_three_checks_are_named_steps(self):
         names = [name for name, _ in self.steps]
-        for check in ("private-paths", "doc-links", "release-kit", "version-steps"):
+        for check in ("private-paths", "doc-links", "release-kit", "release-checks"):
             self.assertIn(check, names)
 
     def test_every_step_after_the_checkout_runs_even_if_an_earlier_one_failed(self):
         for name, block in self.steps:
-            if block.startswith("uses: actions/checkout"):
-                continue
+            if "uses: actions/checkout" in block or block.startswith("&clear-the-folder"):
+                continue  # the two tries of the checkout and the step between them (#4098)
             self.assertRegex(block, r"if: \$\{\{ !cancelled\(\)", "step %r would be skipped after a failure" % name)
 
     def test_the_checks_still_run_the_same_scripts(self):
         for script in ("tools/checks/private_paths.py", "tools/checks/doc_links.py", "tools/checks/release_kit.py",
-                       "tools/release/check_version_steps.py",
+                       "tools/release/release_checks.py pull-request", "tools/release/check_latest.py --flags",
                        "unittest discover tools/checks", "unittest discover -s tools/ci -p 'test_*.py'", "mkdocs build --strict"):
             self.assertIn(script, self.text)
 
-    def test_the_private_paths_step_runs_all_five_commands_and_fails_if_any_does(self):
+    def test_a_wrong_version_on_main_stops_only_main_itself(self):
+        block = dict(self.steps)["release-checks"]
+        self.assertIn("github.event_name == 'merge_group') && '--steps-base HEAD^1' || ''", block)
+        self.assertIn("$PR_BASE $STEPS_BASE || status=1", block)
+
+    def test_the_private_paths_step_runs_all_ten_commands_and_fails_if_any_does(self):
         block = dict(self.steps)["private-paths"]
-        self.assertEqual(5, block.count("|| status=1"))
+        self.assertEqual(10, block.count("|| status=1"))
         # changes.xml must parse (#2351)
         self.assertIn("python3 tools/checks/xml_wellformed.py || status=1", block)
+        # no SecurityManager (#1437)
+        self.assertIn("python3 tools/checks/security_manager.py || status=1", block)
+        # every plug-in that ships says which core it needs (#3167)
+        self.assertIn("python3 tools/checks/plugin_imports.py || status=1", block)
+        # no module gets log4j 1.x (#1382)
+        self.assertIn("python3 tools/checks/log4j1.py || status=1", block)
+        # the packages of the plug-in API are those that our plug-ins use (#1048)
+        self.assertIn("python3 tools/checks/plugin_api.py packages || status=1", block)
+        # the plug-ins' pages have their texts (#4065)
+        self.assertIn("python3 tools/checks/plugin_pages.py $CHECK_MODE || status=1", block)
         # the gallery's unit tests (download records, #1798) run here too
         self.assertIn("python3 -I -m unittest discover -s tools/gallery/tests || status=1", block)
         # every tools/ci test runs by discovery, so a new one is never forgotten (#1704)

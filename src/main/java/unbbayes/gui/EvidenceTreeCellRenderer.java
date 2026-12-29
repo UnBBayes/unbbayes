@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -8,6 +9,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.EnumMap;
 import java.util.Map;
@@ -18,10 +20,12 @@ import javax.swing.UIManager;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 
+import unbbayes.actions.NumericNodes;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.id.DecisionNode;
 
 /**
  * Draws the rows of the {@link EvidenceTree} (the list of nodes and their marginals left of
@@ -67,6 +71,8 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 	/** Text the value column is measured with: the widest probability the tree shows. */
 	static final String WIDEST_VALUE = "100.00%";
 
+	private static final java.util.ResourceBundle GUI = unbbayes.util.ResourceController.RS_GUI;
+
 	/** Node-type glyphs, tinted with the canvas badge colours; built on first use. */
 	private static Map<NodeStyle.Kind, ImageIcon> glyphs;
 	/** Glyph of explanation nodes, in the muted text colour (they were "disabled" folders). */
@@ -97,6 +103,16 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 		boolean observed;
 		/** State row: width of the state-name column, the same for every state row. */
 		int nameColumn;
+		/** State row: the widest word of the tree in the value column, or null if there are only numbers (#3490). */
+		String widestWord;
+		/** State row: why there is no number, or null if there is one or if a finding waits to be propagated (#3490). */
+		String noNumber;
+		/** State row: whether it says something about a number, in words, and so can use the place of the bar (#4031). */
+		boolean words;
+		/** Node row: whether the node is a number, which has a small curve in front of its name (#4031). */
+		boolean number;
+		/** State row: the widest value that a row of the tree can have. */
+		String widestValue = WIDEST_VALUE;
 	}
 
 	/**
@@ -171,7 +187,8 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 			if (node != null) {
 				r.kind = kindOf(node);
 				r.explanation = node.getInformationType() == Node.EXPLANATION_TYPE;
-				r.evidence = hasEvidence(node);
+				r.evidence = evidenceTree.hasEvidence(node);
+				r.number = NumericNodes.isNumber(node);
 			}
 			return r;
 		}
@@ -184,6 +201,11 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 		if (node != null) {
 			r.kind = kindOf(node);
 		}
+		if (node != null && NumericNodes.isNumber(node)) {
+			r.words = true;
+			r.nameColumn = evidenceTree.getStateNameColumnWidth(fm);
+			return r;
+		}
 		if (probabilistic && !Double.isNaN(label.number)) {
 			// the tree stores percentages
 			r.probability = Math.max(0, Math.min(1, label.number / 100.0));
@@ -194,9 +216,20 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 			int index = parent.getIndex(treeNode);
 			// as on the cards: the state of a hard finding; a negative finding ("not this
 			// state") shows 0 there and is not highlighted
-			r.observed = variable.hasEvidence() && !variable.hasLikelihood() && index == variable.getEvidence()
-					&& !(r.probability == 0);
+			r.observed = node instanceof DecisionNode ? index == ((DecisionNode) node).getChoice()
+					: variable.hasEvidence() && !variable.hasLikelihood() && index == variable.getEvidence() && !(r.probability == 0);
+			if (evidenceTree != null && index < node.getStatesSize() && r.value.equals(evidenceTree.withoutNumber(node, index))) {
+				r.noNumber = evidenceTree.noNumberTooltip(node, index);
+			}
 		}
+		if (evidenceTree != null && evidenceTree.isAnyApproximate()) {
+			r.widestValue = NumberTexts.CLOSE + " " + WIDEST_VALUE; // in every row, so that the bars stay in line
+		}
+		if (evidenceTree != null && node != null && !Double.isNaN(label.number) && evidenceTree.isApproximate(node)) {
+			r.value = NumberTexts.CLOSE + " " + r.value;
+		}
+		r.widestWord = evidenceTree != null && evidenceTree.hasImpossibleOptions()
+				? GUI.getString("optionImpossible") : null;
 		r.nameColumn = evidenceTree != null ? evidenceTree.getStateNameColumnWidth(fm)
 				: Math.min(MAX_NAME_COLUMN, fm.stringWidth(r.text));
 		return r;
@@ -229,7 +262,9 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 		// measured in bold: the observed state is drawn bold and must fit the column too
 		this.row = describe(tree, value, leaf, getFontMetrics(stateFont().deriveFont(Font.BOLD)));
 		setIcon(null);
-		setToolTipText(row.nodeRow ? null : row.text + ": " + row.value);
+		getAccessibleContext().setAccessibleName(row.nodeRow || !row.value.contains(NumberTexts.CLOSE) ? null
+				: row.text + ": " + row.value.replace(NumberTexts.CLOSE, GUI.getString("closeSpoken")));
+		setToolTipText(row.nodeRow ? null : row.noNumber != null ? row.noNumber : row.text + ": " + row.value);
 		return this;
 	}
 
@@ -267,8 +302,17 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 	 * pending "**") leave the bar column empty.
 	 */
 	static int stateRowWidth(Row r, FontMetrics fm) {
-		int valueColumn = Math.max(fm.stringWidth(WIDEST_VALUE), fm.stringWidth(r.value));
-		return PAD_X + r.nameColumn + GAP + valueColumn + GAP + BAR_WIDTH + PAD_X;
+		if (r.words) {
+			return PAD_X + Math.max(r.nameColumn + GAP + Math.max(fm.stringWidth(WIDEST_VALUE) + GAP + BAR_WIDTH, fm.stringWidth(r.value)),
+					fm.stringWidth(r.text) + GAP + fm.stringWidth(r.value)) + PAD_X;
+		}
+		return PAD_X + r.nameColumn + GAP + valueColumn(r, fm) + GAP + BAR_WIDTH + PAD_X;
+	}
+
+	/** The width of the value column. The word for an impossible option can be wider than any number (#3490). */
+	private static int valueColumn(Row r, FontMetrics fm) {
+		int numbers = Math.max(fm.stringWidth(r.widestValue), fm.stringWidth(r.value));
+		return r.widestWord == null ? numbers : Math.max(numbers, fm.stringWidth(r.widestWord));
 	}
 
 	@Override
@@ -311,11 +355,25 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 		return selected && bg != null && CanvasPalette.contrast(getForeground(), bg) >= 3;
 	}
 
+	/** The sign of a number: a small bell, as wide as the other glyphs. */
+	static void paintCurve(Graphics2D g2, double x, double middle, Color color) {
+		Path2D.Double bell = new Path2D.Double();
+		double bottom = middle + 4;
+		bell.moveTo(x, bottom);
+		bell.curveTo(x + 4.5, bottom, x + 4, middle - 5, x + GLYPH_SIZE / 2.0, middle - 5);
+		bell.curveTo(x + GLYPH_SIZE - 4, middle - 5, x + GLYPH_SIZE - 4.5, bottom, x + GLYPH_SIZE, bottom);
+		g2.setColor(color);
+		g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g2.draw(bell);
+	}
+
 	private void paintNodeRow(Graphics2D g2, CanvasPalette palette) {
 		int h = getHeight();
 		ImageIcon glyph = glyph(row.kind, row.explanation);
 		int x = PAD_X;
-		if (glyph != null) {
+		if (row.number) {
+			paintCurve(g2, x, h / 2.0, palette.badge(NodeStyle.Kind.CHANCE));
+		} else if (glyph != null) {
 			glyph.paintIcon(this, g2, x, (h - glyph.getIconHeight()) / 2);
 		}
 		x += GLYPH_SIZE + 6;
@@ -348,15 +406,15 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 		int baseline = (h - fm.getHeight()) / 2 + fm.getAscent();
 
 		int barX = w - PAD_X - BAR_WIDTH;
-		int valueRight = barX - GAP;
+		int valueRight = row.words ? w - PAD_X : barX - GAP;
 		// the columns are laid out with the regular font (see stateRowWidth), also on the
 		// bold observed row, so its value and bar stay in line with the others
 		FontMetrics plain = g2.getFontMetrics(stateFont());
-		int nameRight = valueRight - Math.max(plain.stringWidth(WIDEST_VALUE), plain.stringWidth(row.value)) - GAP;
+		int nameRight = valueRight - (row.words ? plain.stringWidth(row.value) : valueColumn(row, plain)) - GAP;
 
 		g2.setColor(onSel ? getForeground() : palette.text());
 		g2.drawString(NodeStyle.fit(fm, row.text, Math.max(0, nameRight - PAD_X)), PAD_X, baseline);
-		g2.setColor(onSel ? getForeground() : (row.observed ? palette.text() : palette.mutedText()));
+		g2.setColor(onSel ? getForeground() : (row.observed || row.noNumber != null ? palette.text() : palette.mutedText()));
 		g2.drawString(row.value, valueRight - fm.stringWidth(row.value), baseline);
 
 		if (!Double.isNaN(row.probability)) {

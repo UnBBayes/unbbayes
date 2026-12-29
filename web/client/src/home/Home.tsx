@@ -20,14 +20,26 @@ import {
   type ListedNetwork,
   type ServiceInfo,
 } from '../api';
+import { useAccount } from '../account/AccountProvider';
+import { GuestBanner } from '../account/GuestBanner';
+import { KeepStrip } from '../account/KeepDialog';
+import { fileSize } from '../account/messages';
 import type { Messages } from '../i18n';
+import { usePrivacy } from '../privacy/PrivacyProvider';
+import { SiteFooter } from '../privacy/SiteFooter';
 import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
 import { BrandMark } from '../shell/BrandMark';
+import type { GalleryModel } from '../gallery/gallery';
+import { GalleryDialog } from '../gallery/GalleryDialog';
+import { AccountNetworks } from './AccountNetworks';
 import { EXAMPLES, type Example } from './examples';
 import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
 import './home.css';
+
+/** The largest file the service takes from anyone who is not a guest. */
+const IMPORT_BYTES = 5 * 1024 * 1024;
 
 /** What the page is doing with a new network or a file. */
 type Work =
@@ -40,10 +52,17 @@ export interface HomeProps {
   messages: Messages;
   fetcher: typeof fetch;
   open: (networkId: string) => void;
+  /** Set when the page came from a gallery link (#1800); its model is null if we have none by that name. */
+  link?: { model: GalleryModel | null } | null;
+  openedFromGallery: (networkId: string, model: GalleryModel | null) => void;
 }
 
-export function Home({ messages, fetcher, open }: HomeProps) {
+export function Home({ messages, fetcher, open, link = null, openedFromGallery }: HomeProps) {
+  const [gallery, setGallery] = useState(link !== null);
+  const [fromLink, setFromLink] = useState(link);
   const [work, setWork] = useState<Work>({ kind: 'idle' });
+  const { state, account, refused } = useAccount();
+  const { notice } = usePrivacy();
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
@@ -78,12 +97,15 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     return messages.unreachable;
   };
 
+  /** A guest's limit or a wait has its own dialog or toast (#1348); anything else is said on the page. */
+  const failed = (error: unknown) => setWork(refused(error) ? { kind: 'idle' } : { kind: 'failed', message: explain(error) });
+
   const startNew = async () => {
     setWork({ kind: 'busy' });
     try {
       open((await createNetwork(messages.newNetworkName, fetcher)).id);
     } catch (error) {
-      setWork({ kind: 'failed', message: explain(error) });
+      failed(error);
     }
   };
 
@@ -103,7 +125,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
         setWork({ kind: 'warned', networkId: network.id, fileName: file.name, warnings });
       }
     } catch (error) {
-      setWork({ kind: 'failed', message: explain(error) });
+      failed(error);
     }
   };
 
@@ -134,6 +156,30 @@ export function Home({ messages, fetcher, open }: HomeProps) {
   };
 
   const busy = work.kind === 'busy';
+  const examples = (
+    <section aria-labelledby="home-examples">
+      <h2 id="home-examples" className="home-section">
+        <Icon name="layers-2" />
+        {messages.examplesHeading}
+      </h2>
+      <ul className="home-examples">
+        {EXAMPLES.map((example) => {
+          const text = messages.example(example.id);
+          return (
+            <li key={example.id} className="home-example">
+              <Preview id={example.id} />
+              <button type="button" className="home-card-action" disabled={busy} onClick={() => void openExample(example)}>
+                {text.title}
+              </button>
+              <p>
+                {messages.nodeCount(example.nodes)} · {text.about}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
   return (
     <div
       className={`home-page${dropping ? ' dropping' : ''}`}
@@ -148,8 +194,23 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       }}
       onDrop={onDrop}
     >
+      {gallery && (
+        <GalleryDialog
+          messages={messages}
+          fetcher={fetcher}
+          model={fromLink?.model}
+          unknown={fromLink !== null && fromLink.model === null}
+          onOpened={openedFromGallery}
+          onClose={() => {
+            setGallery(false);
+            setFromLink(null); // the button opens the list, not the link's model again
+          }}
+        />
+      )}
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
+        <GuestBanner messages={messages} count />
+        <KeepStrip messages={messages} />
         <div className="home-hero">
           <BrandMark className="home-logo" size={112} label="UnBBayes" />
           <div>
@@ -157,7 +218,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
             <p className="home-lead">{messages.homeLead}</p>
           </div>
         </div>
-        <ServiceStatus messages={messages} fetcher={fetcher} />
+        <ServiceStatus messages={messages} fetcher={fetcher} versions={!notice} />
 
         <div className="home-cards">
           <div className="home-card">
@@ -197,6 +258,17 @@ export function Home({ messages, fetcher, open }: HomeProps) {
               }}
             />
           </div>
+          <div className="home-card">
+            <span className="home-card-icon" aria-hidden="true">
+              <Icon name="search" size={18} />
+            </span>
+            <div>
+              <button type="button" className="home-card-action" onClick={() => setGallery(true)} disabled={busy}>
+                {messages.gallery.open}
+              </button>
+              <p>{messages.gallery.openHint}</p>
+            </div>
+          </div>
           <div className="home-card home-drop" aria-hidden="true">
             <span className="home-card-icon">
               <Icon name="save" size={18} />
@@ -207,7 +279,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
             </div>
           </div>
         </div>
-        <p className="home-hint">{messages.openFileHint}</p>
+        <p className="home-hint">{messages.openFileHint(fileSize(account?.guest?.limits.importBytes ?? IMPORT_BYTES))}</p>
 
         {busy && <p aria-live="polite">{messages.working}</p>}
         {work.kind === 'failed' && (
@@ -229,32 +301,18 @@ export function Home({ messages, fetcher, open }: HomeProps) {
           </section>
         )}
 
-        <section aria-labelledby="home-examples">
-          <h2 id="home-examples" className="home-section">
-            <Icon name="layers-2" />
-            {messages.examplesHeading}
-          </h2>
-          <ul className="home-examples">
-            {EXAMPLES.map((example) => {
-              const text = messages.example(example.id);
-              return (
-                <li key={example.id} className="home-example">
-                  <Preview id={example.id} />
-                  <button type="button" className="home-card-action" disabled={busy} onClick={() => void openExample(example)}>
-                    {text.title}
-                  </button>
-                  <p>
-                    {messages.nodeCount(example.nodes)} · {text.about}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        {state === 'on' ? (
+          <AccountNetworks messages={messages} fetcher={fetcher} gallery={examples} onBrowse={() => setGallery(true)} />
+        ) : (
+          <>
+            {examples}
+            {/* once the server has said that it has no sign-in: until then nobody knows whose networks to show */}
+            {state === 'off' && <Networks messages={messages} fetcher={fetcher} />}
+          </>
+        )}
 
-        <Networks messages={messages} fetcher={fetcher} />
-
-        {counting && (
+        {/* with a privacy notice the cookie bar and the notice say this (#3558) */}
+        {counting && !notice && (
           <p className="home-note home-privacy">
             {messages.privacyNote}{' '}
             <a href={messages.privacyUrl} target="_blank" rel="noreferrer">
@@ -263,6 +321,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
           </p>
         )}
       </main>
+      <SiteFooter messages={messages} fetcher={fetcher} />
     </div>
   );
 }
@@ -301,12 +360,13 @@ type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[]
 function withMine(listed: ListedNetwork[]): ListedNetwork[] {
   const known = new Set(listed.map((n) => n.id));
   const mine: ListedNetwork[] = recentNetworks()
-    .filter((n) => !known.has(n.id))
+    // nor one that an account opened, from when the server had sign-in on (#1349)
+    .filter((n) => !known.has(n.id) && n.account === undefined)
     .map((n) => ({ id: n.id, name: n.name, version: -1, created: n.openedAt, lastChange: n.openedAt }));
   return [...listed, ...mine].sort((a, b) => Date.parse(b.lastChange) - Date.parse(a.lastChange));
 }
 
-/** The networks on the server, the latest change first, each a link to its editor. */
+/** Without sign-in: the networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
@@ -368,7 +428,12 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     listNetworks(fetcher)
       .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks), onServer: networks.length > 0 }))
       // a server that lists nothing is not a failure: this browser's own networks still show
-      .catch(() => current && setListing(recentNetworks().length > 0 ? { kind: 'loaded', networks: withMine([]), onServer: false } : { kind: 'failed' }));
+      .catch(() => {
+        const mine = withMine([]);
+        if (current) {
+          setListing(mine.length > 0 ? { kind: 'loaded', networks: mine, onServer: false } : { kind: 'failed' });
+        }
+      });
     return () => {
       current = false;
     };
@@ -445,7 +510,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
 
 type Status = { kind: 'checking' } | { kind: 'connected'; info: ServiceInfo } | { kind: 'unreachable' };
 
-function ServiceStatus({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
+function ServiceStatus({ messages, fetcher, versions }: { messages: Messages; fetcher: typeof fetch; /** False where the footer shows them. */ versions: boolean }) {
   const [status, setStatus] = useState<Status>({ kind: 'checking' });
 
   useEffect(() => {
@@ -462,7 +527,7 @@ function ServiceStatus({ messages, fetcher }: { messages: Messages; fetcher: typ
     <p role="status" className={`home-status ${status.kind}`}>
       {status.kind === 'checking' && messages.checking}
       {status.kind === 'connected' && messages.connected(status.info.actions.length)}
-      {status.kind === 'connected' && <VersionLabel info={status.info} messages={messages} />}
+      {status.kind === 'connected' && versions && <VersionLabel info={status.info} messages={messages} />}
       {status.kind === 'unreachable' && messages.unreachable}
     </p>
   );

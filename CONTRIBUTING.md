@@ -29,8 +29,8 @@ order to review them in are listed in issue
 
 ## Build and test
 
-You need a JDK (the code targets Java 8; JDK 21 works) and Maven
-(3.9 works).
+You need JDK 21 or later and Maven (3.9 works). The core is compiled
+for Java 21; the plug-ins move to it with their versions for Core 5.0.
 
 ```sh
 mvn -q -DskipTests package   # compile and build target/unbbayes-<version>.jar
@@ -124,6 +124,11 @@ nothing else:
 python3 tools/checks/private_paths.py --base origin/main
 python3 tools/checks/doc_links.py --base origin/main
 python3 tools/checks/release_kit.py --base origin/main
+python3 tools/checks/security_manager.py     # always reads every file
+python3 tools/checks/plugin_imports.py       # always reads every plug-in
+python3 tools/checks/log4j1.py               # always reads every pom.xml
+python3 tools/checks/plugin_api.py packages  # always reads every plug-in's sources
+python3 tools/checks/plugin_pages.py --all      # the texts of the plug-ins' pages, plugin-pages/
 python3 -m unittest discover tools/checks    # the checks' own tests
 ```
 
@@ -134,9 +139,13 @@ it also shows next to the line in "Files changed".
 | Job | Fails when | How to fix it |
 |---|---|---|
 | `private-paths` | A line you add holds a private local path: someone's home folder (`/Users/<name>/`, `C:\Users\<name>\`), a macOS temporary folder (`/private/tmp`, `/var/folders/…`) or a private workspace name. It also fails on a secret: GitHub, AWS, Anthropic, OpenAI, Slack or Google keys, or a private-key block. | Use a relative path or a placeholder user: `/Users/you/…` is allowed. For a secret, **revoke it first**, then remove it. Deleting the line doesn't undo the leak, because it stays in the history. The log names the kind of secret, never its value. |
+| `private-paths` (SecurityManager) | Java code names `SecurityManager` or `AccessController`, or a launch script, pom or property file turns a security manager on (`java.security.manager`, `org.osgi.framework.security`). Java 24 removed it (#1437). | Remove the use. Comments don't count. |
+| `private-paths` (plug-in imports) | A plug-in that ships doesn't import the core with a version and `match="compatible"`, or an entry of the list of exceptions is no longer needed (#3167). | Write the import as in [Say which core your plug-in needs](docs/developer/plugins.md#say-which-core-your-plug-in-needs), and take the plug-in off the list. |
+| `private-paths` (plug-in API) | A plug-in in `modules/` or `plugins/` uses a package of the core that isn't on the list in `tools/checks/plugin_api.toml` (#1048). | Add the package to the list: from then on its public classes can't change in a way that breaks plug-ins. |
+| `build` (Plug-in API against the last release) | A public or protected class, method, field or extension point that plug-ins use is gone or changed since the last release (#1048). Try it with `mvn -DskipTests package` and `python3 tools/checks/plugin_api.py compare --jar target/unbbayes-<version>.jar`. | Keep the old one beside the new one, marked `@Deprecated`. If the next major should drop it, add it to `accepted` with the reason the check prints, its issue and what to use instead. |
 | `doc-links` | A relative link or `#anchor` in a Markdown file you changed outside `docs/` doesn't resolve. Anchors follow GitHub's rule: the heading in lower case, punctuation dropped, spaces turned into `-`. Also fails when your PR touches the docs site and `mkdocs build --strict` fails. | Fix the path or the heading text. For the docs site, run `mkdocs build --strict` locally (see [Build and test](#build-and-test)). |
 | `release-kit` | A `REVIEW*.md` file you changed has no **Release kit** section, leaves out a kit item, or says "not applicable" without a reason. The items are what's-new and changelog, tutorial, user guide or reference docs, news post, screenshots and worked examples, try-it build, test list and review hub. | Add one line per item saying where it is, or "Not applicable:" followed by why. |
-| `version-steps` | A next version in `tools/release/versions.txt` is neither what that component last shipped nor one [versioning.md §4](docs/design/versioning.md) step above it. Shipped means its line at the last core tag `v<x.y.z>`, a final `pom.xml` version at a final tag since, such as `learning-v1.15.0` (#2073), or a final `pom.xml` version on a cut release branch such as `release/mebn-1.23.0`, tagged or not (#2849). If a release is abandoned after its cut, delete its branch. | Count from the shipped number: one feature or more raises the minor and resets the patch (`1.1.3` → `1.2.0`); fixes alone raise the patch (`1.1.3` → `1.1.4`). Run `python3 tools/release/check_version_steps.py` locally after `git fetch --tags`. |
+| `release-checks` (version steps) | A next version in `tools/release/versions.txt` is neither what that component last shipped nor one [versioning.md §4](docs/design/versioning.md) step above it. Shipped means its line at the last core tag `v<x.y.z>`, a final `pom.xml` version at a final tag since, such as `learning-v1.15.0` (#2073), or a final `pom.xml` version on a cut release branch such as `release/mebn-1.23.0`, tagged or not (#2849). If a release is abandoned after its cut, delete its branch. | Count from the shipped number: one feature or more raises the minor and resets the patch (`1.1.3` → `1.2.0`); fixes alone raise the patch (`1.1.3` → `1.1.4`). Run `python3 tools/release/check_version_steps.py` locally after `git fetch --tags`. |
 
 **Exceptions are listed in one place:
 [`tools/checks/allowlist.toml`](tools/checks/allowlist.toml).** Each entry
@@ -185,8 +194,11 @@ docs are not counted.
   (`python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT`).
   Run it after every change to `versions.txt`: the Build fails when a pom's own version is not
   its `versions.txt` number (`--check-poms`, #2874).
-  After a change that counts as a feature or a bug fix, add it to the
-  component's `RELEASE.txt` and raise its number in `versions.txt`. Before a
+- A pull request with a feature or a bug fix adds a small file in
+  `release-notes/`, for example `release-notes/unbbayes/2905.fix.md`, and
+  leaves `RELEASE.txt`, `changes.xml` and `versions.txt` alone (#2797;
+  `release-notes/README.md` has the format). The release step writes the
+  entries and works out the next version. Before a
   release, `tools/release/notes_check.py` lists the fixes merged since the last
   tag that have no line (README.txt, "CREATING A RELEASE", step 2b; #1101).
 - A plug-in that did not change keeps its number. Its ZIP is still rebuilt

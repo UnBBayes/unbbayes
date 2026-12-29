@@ -1,6 +1,9 @@
 // The editing protocol's messages and the network document, as web/server sends them
 // (unbbayes.web.editing.EditingHandler, unbbayes.web.network.NetworkState; issues #755, #765).
 
+import type { GuestLimit } from '../account/account';
+import type { Shared } from '../account/sharing';
+
 /** A finding: an observed state, a ruled-out state, or soft evidence (one weight per state). */
 /** One row of a conditional likelihood (#966): a combination of the given nodes' states and a weight per state. */
 export interface ConditionalRow {
@@ -104,11 +107,12 @@ export interface NetworkDoc {
   dataNotice?: string;
 }
 
-/** {code, message, hint} of a rejected op. */
+/** {code, message, hint} of a rejected op, and the limit of a guest's that it met (#1348). */
 export interface OpError {
   code: string;
   message: string;
   hint: string | null;
+  guestLimit?: GuestLimit;
 }
 
 /** What the server answers to this client's own op. */
@@ -151,7 +155,9 @@ export interface BeliefsMessage {
 
 export type ServerMessage =
   | ({ type: 'state' } & NetworkDoc)
-  | { type: 'ready'; networkId: string; version: number }
+  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean; /** Made before accounts, so everyone with its link can open it (#1349). */ legacy?: boolean; /** When that stops, if the operator set a date. */ linkEnds?: string; /** Somebody else's network, by a share link or joined (#1349). */ shared?: Shared; /** The largest message it takes, in characters (#3670). */ maxMessage?: number; /** It says which edits it has (#3809). */ logged?: boolean; /** Only the owner may edit now (#3888); missing for somebody who may only view anyway. */ onlyOwnerEdits?: boolean; /** It sends a small message every 20 seconds (#3809). */ alive?: boolean }
+  | { type: 'alive' }
+  | { type: 'editing'; networkId: string; onlyOwnerEdits: boolean; /** What this browser may do now; missing for the owner. */ role?: string }
   | OpMessage
   | OpAnswer
   | BeliefsMessage

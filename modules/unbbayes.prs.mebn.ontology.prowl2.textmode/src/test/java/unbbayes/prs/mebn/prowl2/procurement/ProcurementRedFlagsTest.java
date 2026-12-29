@@ -11,10 +11,12 @@ import java.util.Collections;
 
 import org.junit.Test;
 
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.prowl2.UbfIO2Simple;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.SSBN;
@@ -33,6 +35,8 @@ public class ProcurementRedFlagsTest {
 
 	private static final File EXAMPLE_DIR = new File("../../examples/mebn/ProcurementRedFlags");
 	private static final File UBF = new File(EXAMPLE_DIR, "ProcurementRedFlags.ubf");
+	/** The scene of {@link ProcurementRedFlagsBuilder#addScene}, as the editor's Load Knowledge Base reads it (#2654). */
+	private static final File SCENE = new File(EXAMPLE_DIR, "ProcurementRedFlags-Scene.plm");
 	/** The ontology IRI written into the file, in place of the file: address of the machine that built it. */
 	private static final String IRI = "http://www.pr-owl.org/ontologies/2026/12/ProcurementRedFlags.owl";
 
@@ -50,6 +54,16 @@ public class ProcurementRedFlagsTest {
 		EXAMPLE_DIR.mkdirs();
 		Files.write(new File(EXAMPLE_DIR, "ProcurementRedFlags.owl").toPath(), text.getBytes(StandardCharsets.UTF_8));
 		Files.copy(ubf.toPath(), UBF.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(UBF);
+		ProcurementRedFlagsBuilder.addScene(mebn);
+		File saved = new File(tmp, SCENE.getName());
+		editor(mebn).saveFindings(saved);
+		String scene = new String(Files.readAllBytes(saved.toPath()), StandardCharsets.UTF_8);
+		// the number of the knowledge base in this run, and the model's own state names, are not part of the scene
+		scene = scene.replaceAll("_MODULE_\\d+", "_MODULE_1").replaceAll("\\(ASSERT \\(THING_LABEL [^)]*\\)\\)\\R", "")
+				.replaceFirst("\\R", "\n;;; An invented scene for ProcurementRedFlags.ubf: a market, a buyer, a lot of the third period, its two bidders and a person\n"
+						+ ";;; who may control both. Load it with the MEBN editor's Load Knowledge Base, then ask Collusion(L1).\n");
+		Files.write(SCENE.toPath(), scene.getBytes(StandardCharsets.UTF_8));
 		throw new AssertionError("regenerated " + EXAMPLE_DIR + " (" + address + "); review the diff and run again without -Dprocurement.regenerate");
 	}
 
@@ -76,6 +90,13 @@ public class ProcurementRedFlagsTest {
 				Collections.singletonList(service.createQuery(mebn, node, args)));
 		assertNotNull(ssbn);
 		return ssbn.getProbabilisticNetwork();
+	}
+
+	/** What the MEBN editor loads, saves and queries with, without its window. */
+	private static ModelController editor(MultiEntityBayesianNetwork mebn) {
+		ModelController controller = new ModelController(mebn);
+		controller.setKnowledgeBase(PowerLoomKB.getNewInstanceKB());
+		return controller;
 	}
 
 	/** P(state true) of the queried node. */
@@ -151,6 +172,27 @@ public class ProcurementRedFlagsTest {
 			}
 		}
 		assertEquals(expected, pTrue(query(scene(), "Collusion", "L1"), "Collusion__L1"), 1e-4);
+	}
+
+	/**
+	 * The scene file gives the tutorial's answers (docs/tutorials/prowl2.md, #2654): loaded into the MTheory as the editor does,
+	 * it holds the same findings as the scene of the tests above.
+	 */
+	@Test
+	public void theSceneFileGivesTheTutorialsAnswers() throws Exception {
+		MultiEntityBayesianNetwork fromCode = scene();
+		MultiEntityBayesianNetwork fromFile = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(UBF);
+		assertTrue("every finding of " + SCENE + " is read", editor(fromFile).loadFindings(SCENE));
+		int findings = 0;
+		for (ResidentNode node : fromCode.getDomainResidentNodes()) {
+			ResidentNode same = fromFile.getDomainResidentNode(node.getName());
+			assertEquals("findings of " + node.getName(), node.getRandomVariableFindingList().size(),
+					same.getRandomVariableFindingList().size());
+			findings += same.getRandomVariableFindingList().size();
+		}
+		assertEquals(15, findings);
+		assertEquals(0.1702, pTrue(query(fromFile, "Collusion", "L1"), "Collusion__L1"), 5e-5);
+		assertEquals(0.1592, pTrue(query(fromFile, "CartelActive", "M1", "Q3"), "CartelActive__M1_Q3"), 5e-5);
 	}
 
 	/** Every variable can be queried on the scene: nothing in the MTheory fails to build a network. */

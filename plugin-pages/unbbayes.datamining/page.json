@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "theme": "learn",
+  "status": "experimental",
+  "name": {
+    "en": "Data mining",
+    "pt": "Mineração de dados"
+  },
+  "sentence": {
+    "en": "Predicts one column of a table from the others, with trees, rules and neural networks.",
+    "pt": "Prevê uma coluna de uma tabela a partir das outras, com árvores, regras e redes neurais."
+  },
+  "goodFor": {
+    "en": [
+      "You have a table of past cases, such as the weather on each day and whether a game was played. The plug-in learns from it to decide for a new day.",
+      "A decision tree also shows why: you can follow it question by question. You can prepare the data first, and measure afterwards how often each method is right."
+    ],
+    "pt": [
+      "Você tem uma tabela de casos passados, como o tempo em cada dia e se houve jogo. O plug-in aprende com ela a decidir para um dia novo.",
+      "Uma árvore de decisão também mostra o porquê: você pode segui-la pergunta por pergunta. Você pode preparar os dados antes e medir depois quantas vezes cada método acerta."
+    ]
+  },
+  "experimental": {
+    "en": "The decision trees and neural networks work. Some windows are too small for what they show, and the Help buttons open a page about something else.",
+    "pt": "As árvores de decisão e as redes neurais funcionam. Algumas janelas são pequenas demais para o que mostram, e os botões de ajuda abrem uma página sobre outro assunto."
+  },
+  "goodToKnow": [
+    {
+      "en": "Missing values are not recognized, and naive Bayes ignores some columns of numbers, so an answer can be wrong without a message.",
+      "pt": "Valores ausentes não são reconhecidos, e o Bayes ingênuo ignora algumas colunas de números; por isso, uma resposta pode estar errada sem nenhum aviso.",
+      "upTo": "1.3.2"
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Data Mining Project",
+      "pt": "Data Mining Project"
+    },
+    "place": {
+      "en": "in the Tools menu",
+      "pt": "no menu Ferramentas"
+    }
+  },
+  "reads": [".arff", ".txt", ".id3", ".cnm", ".bpn", ".net"],
+  "tutorial": {
+    "en": "docs/tutorials/data-mining.md",
+    "pt": "docs/pt/mineracao-de-dados.md"
+  }
+}

@@ -31,6 +31,9 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 		// by default, initialize it with pr-owl.owl and pr-owl2.owl
 		prowlOntologyNamespaceIRIs.add(IRI.create(IPROWL2ModelUser.OLD_PROWL_NAMESPACEURI));
 		prowlOntologyNamespaceIRIs.add(IRI.create(IPROWL2ModelUser.PROWL2_NAMESPACEURI));
+		for (String uri : IPROWL2ModelUser.DECISION_NAMESPACEURIS) {
+			prowlOntologyNamespaceIRIs.add(IRI.create(uri));
+		}
 	}
 
 	/**
@@ -121,6 +124,12 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 		}
 
 		Collection<OWLClassExpression> ret = new HashSet<>();
+		this.addAssertedDescendants(owlClass, ontology, ret);
+		return ret;
+	}
+
+	/** Adds the classes to found. It doesn't go on from a class that is there already, so a circle ends too (#3333). */
+	private void addAssertedDescendants(OWLClass owlClass, OWLOntology ontology, Collection<OWLClassExpression> found) {
 
 		for (Iterator<OWLClassExpression> iterator = EntitySearcher.getSubClasses(owlClass, ontology.importsClosure())
 				.iterator(); iterator.hasNext();) {
@@ -129,16 +138,16 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 				continue;
 			}
 
-			ret.add(subclass);
+			if (!found.add(subclass)) {
+				continue;
+			}
 
 			try {
-				ret.addAll(this.getAssertedDescendants(subclass.asOWLClass(), ontology));
+				this.addAssertedDescendants(subclass.asOWLClass(), ontology, found);
 			} catch (Exception e) {
 				Debug.println(this.getClass(), "Failed to add descendants of " + subclass, e);
 			}
 		}
-
-		return ret;
 	}
 
 	/**
@@ -159,6 +168,12 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 		}
 
 		Collection<OWLClassExpression> ret = new HashSet<>();
+		this.addAssertedAncestors(owlClass, ontology, ret);
+		return ret;
+	}
+
+	/** Adds the classes to found. It doesn't go on from a class that is there already, so a circle ends too (#3333). */
+	private void addAssertedAncestors(OWLClass owlClass, OWLOntology ontology, Collection<OWLClassExpression> found) {
 
 		for (Iterator<OWLClassExpression> iterator = EntitySearcher.getSuperClasses(owlClass, ontology.importsClosure())
 				.iterator(); iterator.hasNext();) {
@@ -167,16 +182,16 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 				continue;
 			}
 
-			ret.add(superclass);
+			if (!found.add(superclass)) {
+				continue;
+			}
 
 			try {
-				ret.addAll(this.getAssertedAncestors(superclass.asOWLClass(), ontology));
+				this.addAssertedAncestors(superclass.asOWLClass(), ontology, found);
 			} catch (Exception e) {
 				Debug.println(this.getClass(), "Failed to add ancestors of " + superclass, e);
 			}
 		}
-
-		return ret;
 	}
 
 	/*

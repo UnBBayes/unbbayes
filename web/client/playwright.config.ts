@@ -8,7 +8,7 @@ import { readdirSync } from 'node:fs';
 const port = Number(process.env.UB_E2E_PORT ?? 18080);
 
 /** The jar to start: UB_E2E_JAR, else the one in web/server/target. */
-function jar(): string {
+export function jar(): string {
   if (process.env.UB_E2E_JAR) {
     return process.env.UB_E2E_JAR;
   }
@@ -45,7 +45,7 @@ export default defineConfig({
       : []),
   ],
   webServer: {
-    command: `java -jar ${jar()} --server.port=${port} --server.address=127.0.0.1 --unbbayes.web.limits.create-per-minute=1000`,
+    command: `java -jar ${jar()} --server.port=${port} --server.address=127.0.0.1 --unbbayes.web.limits.create-per-minute=1000 --unbbayes.web.auth.privacy-notice=/privacy --unbbayes.web.auth.terms-of-use=/terms`,
     url: `http://127.0.0.1:${port}/actuator/health`,
     timeout: 120_000,
     reuseExistingServer: false,

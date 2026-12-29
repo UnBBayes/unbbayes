@@ -40,7 +40,7 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
   # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
-  # An entry is selected like a pull request (job `select`), from its diff with the tip of main, and runs no macOS
+  # An entry is selected like a pull request (job `select`), from its own change (#3341), and runs no macOS
   # job, as on a pull request.
   merge_group:
 
@@ -69,9 +69,10 @@ jobs:
     # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
     # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
     # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
-    # Also for a merge-queue entry (#1508), selected like a pull request from the entry's diff with the tip of its
-    # base branch: that diff holds every pull request ahead of it in the queue as well as its own, so what two
-    # pull requests break together is in the selection.
+    # Also for a merge-queue entry (#1508), selected like a pull request from its own change: its diff with the
+    # entry directly ahead of it, or with the base branch if it is the first (#3341). The tests still run on the tree
+    # with everything ahead of it. If two pull requests break a test together, the later one changes something that
+    # test depends on, so its selection holds the test. The nightly run tests everything.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -84,12 +85,37 @@ jobs:
       # empty: without a selection it is every shard, read from tools/ci/modules-shard.py
       module_list: ${{ steps.pick.outputs.module_list }}
       shards: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
+      # which of those shards run on GitHub's runners and which on the maintainer's Mac; see `route`
+      hosted: ${{ steps.route.outputs.hosted }}
+      mac: ${{ steps.route.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-1
           persist-credentials: false
           # a pull request's checkout is GitHub's merge commit: HEAD^1 is the base, so the diff is the PR
           fetch-depth: 2
+      # The second try, when the first one stood still for 2 minutes or failed (#4098). GitHub's fetches sometimes stand still for 16 to 21 minutes;
+      # a healthy one takes 13 s, the slowest of 1,477 took 54 s. The folder is emptied first. The second try has no continue-on-error: if it fails, the job fails.
+      - &clear-the-folder
+        name: Second try of the checkout, first clear the folder
+        if: steps.code.outcome == 'failure'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning title=Second try of the checkout::The first one stood still for 2 minutes or failed (#4098)."
+          # What is left of the first try. Only on GitHub's machines: on our own Mac other programs use git too.
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM git.exe || true; else pkill -9 -x 'git|git-remote-http.*' || true; fi
+          fi
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-1
 
       # first, so that the matrix of `modules-shard` always has shards: every shard, if nothing narrows them
       - name: List every module shard
@@ -101,15 +127,15 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           base=()
           if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
           if [ "$EVENT" = merge_group ]; then
-            # the entry against the tip of the branch it merges into (refs/heads/main), not against the entry ahead
-            # of it. If the fetch fails the step fails, the outputs stay empty and everything runs.
-            git fetch --no-tags --depth=1 origin "+$QUEUE_BASE_REF:refs/remotes/origin/queue-base"
-            base=(--base refs/remotes/origin/queue-base --head HEAD)
+            # HEAD^1 is the entry directly ahead; if it isn't the commit GitHub names, everything runs, with a warning.
+            # To compare with main's tip again, all pull requests ahead included, replace the line below with
+            #   git fetch --no-tags --depth=1 origin main && base=(--base FETCH_HEAD --head HEAD)
+            base=(--base HEAD^1 --expect-base "$QUEUE_BASE_SHA" --head HEAD)
             EVENT=pull_request
           fi
           {
@@ -132,6 +158,23 @@ jobs:
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "Module shards to run: ${shards:-all (fail safe)}" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # Which shards run on GitHub's runners and which on the Mac: the same as the job `route`, which explains it. A step here
+      # because that job, 15 s long, waited for a runner of its own in every Build (8 s in the median, 58 s in the five slowest, #3627). Fail safe: if
+      # this fails, both outputs stay empty, so every shard runs on GitHub's runners.
+      - name: Route the shards
+        id: route
+        if: always()
+        env:
+          SHARDS: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
+          MAC_ON: ${{ vars.MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+          MAC_SHARDS: ${{ vars.MAC_SHARDS }}
+        run: |
+          hosted=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" hosted) || hosted=
+          mac=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" mac) || mac=
+          echo "hosted=$hosted" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "Shards: hosted $hosted, Mac $mac (Mac on: $MAC_ON)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
     # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
     # guarded); on a ready PR, main, a release branch or a tag it also runs the tests.
@@ -143,8 +186,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-2
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-2
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -152,34 +204,41 @@ jobs:
           scope: core
           central-mirror: 'true'
 
-      # Each plug-in's RELEASE.txt agrees with tools/release/versions.txt: a raised minor or
-      # major has its section (#1403). Then the release tools' own tests, the notes check's
-      # included (#1101; it needs GitHub, so it runs at release time, not here). Plain Python, a second.
-      # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
-      # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
-      # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
+      # Each plug-in's RELEASE.txt agrees with tools/release/versions.txt (#1403), each pom has its versions.txt number
+      # (#2874), sections that the newest v* tag shipped stay as the tag has them (#1556, #3170), and every release-note
+      # fragment can be assembled (#2797). On release branches, release tags and pull requests into a release branch, also:
+      # every module version that shipped has a RELEASE.txt section (#2319, #2360).
+      # There the checks are those of main's newest commit, not the branch's old copy (#3279). They run with this job's
+      # read-only token and no secrets; keep them out of any job that publishes or signs. release_checks.py has the rest.
+      # Then the scripts' own tests, which are the branch's.
       - name: Release notes agree with versions.txt
-        run: |
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
-          tag=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
-          git fetch --no-tags --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag"
-          python3 -m unittest discover tools/release -p 'test_set_versions.py'
-          python3 -m unittest discover tools/release -p 'test_notes_check.py'
-
-      # Every module version that this release ships or an earlier one shipped has a RELEASE.txt section (#2319,
-      # docs/design/versioning.md section 4). Only on release branches, release tags and pull requests into a
-      # release branch (#2360), so a PR that drops a section fails before it merges: on main and in other pull
-      # requests, versions.txt may name the next patch, which has no section until its release. Reads the releases with gh.
-      - name: Every shipped version has a RELEASE.txt section
-        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') || startsWith(github.base_ref, 'release/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes --repo "$GITHUB_REPOSITORY"
+          TARGET: ${{ github.event.merge_group.base_ref || github.base_ref || github.ref }}
+        run: |
+          status=0
+          python3 tools/release/release_checks.py tree --target "$TARGET" --repo "$GITHUB_REPOSITORY" || status=1
+          # side by side: one after the other they take twice as long
+          names=(release_checks set_versions notes_check fragments plugin_list); pids=()
+          for name in "${names[@]}"; do
+            python3 -m unittest discover tools/release -p "test_$name.py" > "$RUNNER_TEMP/$name.log" 2>&1 & pids+=($!)
+          done
+          for i in "${!names[@]}"; do
+            wait "${pids[i]}" || status=1
+            echo "--- test_${names[i]}.py"
+            cat "$RUNNER_TEMP/${names[i]}.log"
+          done
+          exit "$status"
 
       - name: Build
         run: mvn -B -DskipTests package
+
+      # The core that was just built against the last release: a change that breaks plug-ins fails here, before the tests, unless
+      # tools/checks/plugin_api.toml accepts it with its issue (#1048). About 5 s, drafts included.
+      - name: Plug-in API against the last release
+        run: |
+          jar=$(ls target/unbbayes-*.jar | grep -v -e '-tests.jar$')
+          python3 tools/checks/plugin_api.py compare --jar "$jar" --summary "$GITHUB_STEP_SUMMARY"
 
       # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
       # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
@@ -206,7 +265,9 @@ jobs:
         if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         env:
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
-        run: xvfb-run -a mvn -B test
+          # as in the module shards: the core's tests behind this switch run only at night, and only in this job (#3624)
+          NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
+        run: xvfb-run -a mvn -B $NIGHTLY_ARGS test
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
@@ -271,8 +332,17 @@ jobs:
       release_reuse: ${{ steps.release.outputs.release_reuse }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-3
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-3
 
       # The same rules `select` applies to a pull request, on the range base..sha of the push, where base is the
       # head commit of the newest main push Build that actually ran (conclusion success or failure). Not
@@ -379,10 +449,22 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read  # the newest coverage map, for the test selection report (#2820)
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-4
           persist-credentials: false
+          # HEAD^1 is a pull request's base; only the test selection report below reads it
+          fetch-depth: 2
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-4
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -410,6 +492,28 @@ jobs:
           path: target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      # Report only (#2820, test selection stage 1): which test classes this change would select, from the nightly coverage map. Every test above and in
+      # the other jobs still ran. It is in this job because every pull request runs it and it is short, so the report delays no other job.
+      - name: Report which tests this change would select
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/ci/select_tests.py fetch --repo "$GITHUB_REPOSITORY" -o target/coverage-map.json || echo "::warning::could not fetch the coverage map"
+          python3 tools/ci/select_tests.py report --map target/coverage-map.json --base HEAD^1 --summary "$GITHUB_STEP_SUMMARY" -o target/selection.json
+
+      - name: Keep the test selection report
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-selection-a${{ github.run_attempt }}
+          path: target/selection.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Save the Maven cache (main only)
         if: always()
@@ -448,8 +552,17 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-5
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-5
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -464,6 +577,11 @@ jobs:
       - name: Check that each plug-in loads from its ZIP on Java 25
         run: tools/plugin-check/check-plugins.sh
 
+      # Nightly only (#1438): the plug-in tutorials' numbers and API programs, as the `plugins` job runs them on Java 21.
+      - name: Check the plug-in tutorials on Java 25 (nightly)
+        if: github.event_name == 'schedule'
+        run: tools/plugin-check/run-tutorial-checks.sh
+
       - name: Upload test reports (Java 25)
         if: failure()
         uses: actions/upload-artifact@v7
@@ -472,6 +590,8 @@ jobs:
           path: |
             target/surefire-reports
             target/plugin-check/check/*/check.err
+            target/page-tests.log
+            target/api-tutorials.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -543,12 +663,12 @@ jobs:
   # service, no R and no display) go to the Mac; `off`, or anything else, sends every shard to GitHub's runners again: that one flip is the way back
   # when the Mac sleeps or is busy. A pull request from a fork never uses the Mac. The rule is route() in tools/ci/modules-shard.py. If this job
   # fails, both matrices fall back to the hosted shards.
+  # Only where `select` does not run (a push, the nightly run). On a pull request and in the merge queue `select` answers this in a step (#3627).
   route:
-    needs: [select, compat]
+    needs: [compat]
     if: >-
       !cancelled() &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
       needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -557,13 +677,22 @@ jobs:
       mac: ${{ steps.route.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-6
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-6
 
       - name: Route the shards
         id: route
         env:
-          SHARDS: ${{ needs.select.outputs.shards }}
+          SHARDS: ''  # `select` did not run, so every shard
           MAC_ON: ${{ vars.MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
           MAC_SHARDS: ${{ vars.MAC_SHARDS }}
         run: |
@@ -593,13 +722,13 @@ jobs:
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.build != 'skip' &&
       needs.compat.outputs.release_reuse == '' &&
-      needs.route.outputs.hosted != '[]'
+      needs.select.outputs.hosted != '[]' && needs.route.outputs.hosted != '[]'
     strategy:
       fail-fast: false
       matrix:
-        # the shards that hold an affected module (select) and stay on GitHub's runners (route); every shard when select narrowed nothing or did
-        # not run (a push), or when route did not answer. The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
-        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
+        # the shards that hold an affected module and stay on GitHub's runners, from `select` or, where it does not run (a push), from `route`; every
+        # shard when neither answered. The list after the last || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
+        shard: ${{ fromJSON(needs.select.outputs.hosted || needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -608,8 +737,17 @@ jobs:
       UNBBAYES_DEBUG_OFF: 'true'
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-7
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-7
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -643,15 +781,37 @@ jobs:
 
       # OptimizerUtils' UserActivitySimulatorTest runs PCA_DownSelect_Driver.r, which needs
       # Rscript and the reshape2 package (issue #608).
+      # Normally 14 s. On a slow Ubuntu mirror the download took over a minute in 14 of 296 queue Builds, up to 32 minutes (#3627).
       - name: Install R
+        id: r
         if: matrix.shard == 'optimizer'
+        continue-on-error: true
+        timeout-minutes: 1
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
 
+      # As in web.yml (#2901): stop the apt-get that the time limit leaves running, which holds the lock, and use Ubuntu's own mirror
+      # instead of the runner's regional one. Packages already fetched are kept. If this fails too, the job fails.
+      - name: Install R, second try
+        if: matrix.shard == 'optimizer' && steps.r.outcome != 'success'
+        timeout-minutes: 6
+        run: |
+          sudo pkill -KILL -x apt-get || true
+          sudo pkill -KILL -x dpkg || true
+          sleep 1
+          sudo dpkg --configure -a
+          sudo sed -E -i 's#[a-z0-9.-]+\.archive\.ubuntu\.com#archive.ubuntu.com#g' $(ls /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
+
+      # On a pull request into main and in its merge queue: the core that main built and saved (job `save-core`), if this commit's core is exactly
+      # the same (#3627). Everywhere else, and whenever anything differs or is missing, from source. The log says which.
       - name: Install the core
         id: install
-        run: mvn -B -DskipTests install
+        uses: ./.github/actions/core
+        with:
+          reuse: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'merge_group' && github.event.merge_group.base_ref == 'refs/heads/main') }}
 
       - name: Pick the shard's modules
         id: pick
@@ -660,6 +820,10 @@ jobs:
         run: |
           # only the shard's affected modules (select's module_list); all of them when the list is empty
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          # the same without the modules that only install jars, which would hold up the other test thread (INSTALL_ONLY)
+          echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "whole=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --whole "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "beside=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --beside "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
@@ -709,11 +873,35 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          TESTED: ${{ steps.pick.outputs.tested }}
+          WHOLE: ${{ steps.pick.outputs.whole }}
+          BESIDE: ${{ steps.pick.outputs.beside }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: |
+          # two commands, because -Dtest holds for every module of a command: first the shard's modules, with -Dtest if the
+          # shard has one, then the modules it must not apply to (#2617). Both run; a failure of either fails the job
+          rc=0
+          # the module that the others would wait for is tested beside them (BESIDE in modules-shard.py, #3628), on a display of
+          # its own. Each of the two commands then tests one module at a time, so -T 2 goes. The module's jar is already installed
+          beside=
+          if [ -n "$BESIDE" ]; then
+            SHARD_ARGS=
+            echo "Tested side by side: $BESIDE"  # tells tools/ci/ci_baseline.py that the lines of two commands are mixed
+            xvfb-run -a -n 200 mvn -B -fae -f modules/pom.xml -pl "$BESIDE" $NIGHTLY_ARGS test &
+            beside=$!
+          fi
+          if [ -n "$TESTED" ]; then
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -n "$WHOLE" ]; then
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -n "$beside" ]; then wait "$beside" || rc=1; fi
+          if [ -z "$TESTED$WHOLE" ]; then echo "no module to test" >&2; rc=1; fi
+          exit $rc
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
@@ -765,6 +953,47 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # The same tests once more on Java 25, at night (#1438, the release gate of Core 5.0: every module works on 21 and on 25).
+      # In this job, because the core, MySQL and R are here already. After the counts and the reports of Java 21, which the new
+      # reports replace. One module at a time, without the slow profile. A failure fails the shard, so `nightly-report` tells.
+      - name: Set up Java 25 (nightly)
+        id: java25
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.pick.outcome == 'success' }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: ''
+
+      - name: Test the modules on Java 25 (nightly)
+        id: test25
+        if: ${{ !cancelled() && steps.java25.outcome == 'success' }}
+        timeout-minutes: 35
+        env:
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+          TESTED: ${{ steps.pick.outputs.tested }}
+          WHOLE: ${{ steps.pick.outputs.whole }}
+          BESIDE: ${{ steps.pick.outputs.beside }}
+        run: |
+          rc=0
+          java -version
+          if [ -n "$TESTED" ]; then
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$TESTED" ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} test || rc=1
+          fi
+          for modules in "$WHOLE" "$BESIDE"; do  # -Dtest doesn't hold for these
+            if [ -n "$modules" ]; then xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$modules" test || rc=1; fi
+          done
+          exit $rc
+
+      - name: Upload test reports (Java 25)
+        if: ${{ !cancelled() && steps.test25.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-modules-java-25-${{ matrix.shard }}
+          path: modules/**/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Save the Maven cache (main only)
         if: always()
         uses: ./.github/actions/maven-cache-save
@@ -786,20 +1015,29 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.release_reuse == '' &&
-      needs.route.outputs.mac != '' && needs.route.outputs.mac != '[]'
+      (needs.select.outputs.mac || needs.route.outputs.mac || '[]') != '[]'
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.route.outputs.mac) }}
+        shard: ${{ fromJSON(needs.select.outputs.mac || needs.route.outputs.mac) }}
     runs-on: [self-hosted, macOS, unbbayes-mac]
     timeout-minutes: 60
     env:
       UNBBAYES_DEBUG_OFF: 'true'
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-8
           persist-credentials: false
           clean: true
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-8
 
       # The hosted images carry Maven; this runner does not. Pinned, from Maven Central, checked against the
       # SHA-512 published there (the same value is on archive.apache.org).
@@ -829,6 +1067,8 @@ jobs:
           MODULE_LIST: ${{ needs.select.outputs.module_list }}
         run: |
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "whole=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --whole "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
@@ -839,10 +1079,23 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          TESTED: ${{ steps.pick.outputs.tested }}
+          WHOLE: ${{ steps.pick.outputs.whole }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
-        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: |
+          # two commands, because -Dtest holds for every module of a command: first the shard's modules, with -Dtest if the
+          # shard has one, then the modules it must not apply to (#2617). Both run; a failure of either fails the job
+          rc=0
+          if [ -n "$TESTED" ]; then
+            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -n "$WHOLE" ]; then
+            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -z "$TESTED$WHOLE" ]; then echo "no module to test" >&2; rc=1; fi
+          exit $rc
 
       - name: Count the tests this shard ran
         if: always()
@@ -900,9 +1153,18 @@ jobs:
       # Only tools/ci/surefire-counts.py is needed: a sparse checkout fetches no other file, so the verdict
       # does not wait for the whole tree (the full checkout took 9 s of the job's 18 s run, #2690).
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-9
           persist-credentials: false
           sparse-checkout: tools/ci
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-9
 
       - uses: actions/download-artifact@v8
         with:
@@ -979,8 +1241,17 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-10
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-10
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -1017,6 +1288,16 @@ jobs:
               || { echo "::error::$line is not the output on the tutorial page"; exit 1; }
           done
 
+      # Windows can't move a folder while a file in it is open, and its locks between two programs are its own (#4067).
+      # The step before compiled the tests already; one of these runs only here.
+      - name: Test the exchange of plug-ins on Windows
+        if: runner.os == 'Windows'
+        run: |
+          mvn -B surefire:test -Dtest='unbbayes.util.extension.install.*Test' | tee "$RUNNER_TEMP/plugins.log"
+          test "${PIPESTATUS[0]}" -eq 0
+          grep -q 'Tests run: [1-9][0-9]*, .*Skipped: 0, .*PluginExchangeTest' "$RUNNER_TEMP/plugins.log" \
+            || { echo "::error::the test with an open file did not run"; exit 1; }
+
       - name: Save the Maven cache (main only)
         if: always()
         uses: ./.github/actions/maven-cache-save
@@ -1051,8 +1332,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-11
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-11
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -1096,8 +1386,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-12
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-12
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -1150,9 +1449,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-13
           persist-credentials: false
           sparse-checkout: tools/ci
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-13
 
       - uses: actions/download-artifact@v8
         with:
@@ -1174,6 +1482,74 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  # The test of MEBN and the Protégé module on the released core (#1438), in modules-released-core.yml, which says why: every night, and on each push to a
+  # release branch of MEBN, where no other job tests on the core that MEBN ships with. A failure at night opens the nightly issue. When MEBN 1.27.0 is
+  # published, this job, that workflow and tools/ci/released_core.py go.
+  modules-released-core:
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')
+    uses: ./.github/workflows/modules-released-core.yml
+
+  # Saves main's core for the module shards of changes that don't touch it (#3627, .github/actions/core). A job of its own, because most pushes to main
+  # skip the other jobs since the merge queue. Only main writes. On a push it does nothing when a core with this key is there already. The nightly run
+  # always builds the core and compares: if the saved one with the same key holds other files, something that the build reads is missing in the key.
+  save-core:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-15
+          persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-15
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: core  # restored only: without the tests' downloads this job must not save it
+          central-mirror: 'true'
+
+      - name: Key of this core
+        id: key
+        run: |
+          key=$(python3 tools/ci/saved_core.py key)
+          echo "key=$key" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Is it saved already?
+        id: saved
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/unbbayes-core
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: ${{ github.event_name == 'push' }}
+
+      - name: Build the core from source
+        if: github.event_name == 'schedule' || steps.saved.outputs.cache-hit != 'true'
+        uses: ./.github/actions/core
+
+      - name: Compare the saved core with the one built now
+        if: github.event_name == 'schedule' && steps.saved.outputs.cache-hit == 'true'
+        shell: bash  # with pipefail, or tee would hide a difference
+        run: python3 tools/ci/saved_core.py compare "$HOME/unbbayes-core" --key '${{ steps.key.outputs.key }}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Put the core where the cache takes it from
+        if: steps.saved.outputs.cache-hit != 'true'
+        run: python3 tools/ci/saved_core.py stage "$HOME/unbbayes-core" --key '${{ steps.key.outputs.key }}'
+
+      - name: Save it
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/unbbayes-core
+          key: ${{ steps.key.outputs.key }}
+
   # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
   # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
   # event, and the only job here with a write permission (issues). It runs `gh` with the run's own token.
@@ -1183,7 +1559,7 @@ jobs:
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
     # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
     if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
-    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins]
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-released-core, save-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

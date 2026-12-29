@@ -24,6 +24,21 @@ on:
       - '!lib/**'
       - '!python/**'
       - '!.github/workflows/python.yml'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!mkdocs.yml'
+      - '!src/changes/**'
+      - '!tools/checks/**'
+      - '!tools/design-mockups/**'
+      - '!tools/docs/**'
+      - '!tools/docs-screenshots/**'
+      - '!tools/gallery/**'
+      - '!tools/mkdocs/**'
+      - '!tools/plugin-check/**'
+      - '!tools/release/*'
+      - '!tools/ci/test_*.py'
+      - '!.github/workflows/**'
+      - '.github/workflows/python-quick.yml'
   # A PR skips this workflow only when every changed file is on the "cannot affect it" list below, or is in
   # python/ or python.yml (python.yml runs the full matrix for those). Anything not listed still runs it;
   # a change to this file runs it too, next to the full matrix.
@@ -41,6 +56,21 @@ on:
       - '!lib/**'
       - '!python/**'
       - '!.github/workflows/python.yml'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!mkdocs.yml'
+      - '!src/changes/**'
+      - '!tools/checks/**'
+      - '!tools/design-mockups/**'
+      - '!tools/docs/**'
+      - '!tools/docs-screenshots/**'
+      - '!tools/gallery/**'
+      - '!tools/mkdocs/**'
+      - '!tools/plugin-check/**'
+      - '!tools/release/*'
+      - '!tools/ci/test_*.py'
+      - '!.github/workflows/**'
+      - '.github/workflows/python-quick.yml'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.

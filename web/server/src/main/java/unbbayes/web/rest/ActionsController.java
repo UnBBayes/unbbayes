@@ -49,6 +49,11 @@ import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.web.WebActions;
+import unbbayes.web.access.Authorizer;
+import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.auth.Caller;
+import unbbayes.web.auth.CallerFilter;
+import unbbayes.web.editing.EditRates;
 import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -84,7 +89,7 @@ public class ActionsController {
 	static final String AUTHOR = "rest";
 
 	/** Actions that make a network rather than act on one: POST /api/v1/networks does that (ADR #1315 section 2). */
-	static final java.util.Set<String> NOT_ON_A_NETWORK = java.util.Set.of("new_network", "create_network");
+	static final java.util.Set<String> NOT_ON_A_NETWORK = NetworkService.NOT_ON_A_NETWORK;
 
 	/** The most calls one batch runs (ADR #1315 section 2). */
 	static final int BATCH_LIMIT = 200;
@@ -103,6 +108,7 @@ public class ActionsController {
 	private final ActionRegistry actions = WebActions.registry();
 
 	private final NetworkService networks;
+	private final Authorizer authorizer;
 	private final long timeoutSeconds;
 
 	/** The longest URL a GET read accepts (ADR #1315 section 5); longer is 414 and the client uses POST. */
@@ -116,15 +122,19 @@ public class ActionsController {
 	private final ResultMemo memo;
 	/** Reads that reach a network's executor, per client (reads-per-second, read-burst; #1466). */
 	private final RateLimiter reads;
+	/** Everything sent with POST, on a server with sign-in (#3696). */
+	private final EditRates rates;
 
-	public ActionsController(NetworkService networks,
+	public ActionsController(NetworkService networks, Authorizer authorizer,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
 			ObjectProvider<BuildProperties> build,
 			@Value("${unbbayes.web.limits.reads-per-second:20}") int readsPerSecond,
 			@Value("${unbbayes.web.limits.read-burst:50}") int readBurst,
 			@Value("${unbbayes.web.rest.memo-entries:1000}") int memoEntries,
-			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes) {
+			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes, EditRates rates) {
+		this.rates = rates;
 		this.networks = networks;
+		this.authorizer = authorizer;
 		this.timeoutSeconds = timeoutSeconds;
 		this.engine = engineVersion(build.getIfAvailable());
 		this.engineTag = NetworkController.engineTag(engine);
@@ -158,11 +168,11 @@ public class ActionsController {
 	@ApiResponse(responseCode = "308", description = "Redirect to the same query with canonical arguments")
 	@ApiResponse(responseCode = "414", description = "The URL is over 8 KiB (code uri_too_long)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	@ApiResponse(responseCode = "429", description = "Too many reads from this address (code rate_limited); see Retry-After",
+	@ApiResponse(responseCode = "429", description = "Too many reads from this account or address (code rate_limited); see Retry-After",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> read(@PathVariable String id, @PathVariable String action,
 			@Parameter(description = "The arguments as JSON, e.g. {\"targets\":[\"Cancer\"]}") @RequestParam(required = false) String args,
-			@Parameter(description = "Run on this earlier version") @RequestParam(required = false) Long version,
+			@Parameter(description = "Run on this earlier version; for people who may edit the network") @RequestParam(required = false) Long version,
 			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch, HttpServletRequest http) {
 		String query = http.getQueryString();
 		if (http.getRequestURI().length() + (query == null ? 0 : 1 + query.length()) > MAX_URL) {
@@ -208,6 +218,7 @@ public class ActionsController {
 		if (version != null && version < 0) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "version must be 0 or more", null).action(action);
 		}
+		requireVersion(http, id, version); // before the ETag and the memo, which would tell what is not for this caller
 		if (networks.isDeleted(id)) {
 			throw ApiException.of(NetworkService.DELETED_NETWORK, "network " + id + " was deleted",
 					"Restore it with POST /api/v1/networks/" + id + "/restore.");
@@ -223,9 +234,12 @@ public class ActionsController {
 		}
 		NetworkView remembered = memo.get(etag);
 		if (remembered == null) {
-			long wait = reads.tryAcquire(networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
+			Caller caller = caller(http);
+			boolean user = caller.kind() == Caller.Kind.USER;
+			long wait = reads.tryAcquire(user ? "user:" + caller.principalId()
+					: networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
 			if (wait > 0) {
-				throw ApiException.of(NetworkService.RATE_LIMITED, "too many reads from this address",
+				throw ApiException.of(NetworkService.RATE_LIMITED, "too many reads from " + (user ? "this account" : "this address"),
 						"Try again in " + ((wait + 999) / 1000) + " s.").retryAfter((wait + 999) / 1000);
 			}
 			JSONObject parsed = new JSONObject(canonical);
@@ -302,13 +316,15 @@ public class ActionsController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "412", description = "If-Match names a version the network has moved past (code stale_version)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = NetworkController.TOO_FAST,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> run(@PathVariable String id, @PathVariable String action,
-			@Parameter(description = "Run a read-only action on this earlier version") @RequestParam(required = false) Long version,
+			@Parameter(description = "Run a read-only action on this earlier version; for people who may edit the network") @RequestParam(required = false) Long version,
 			@Parameter(description = "A UUID: a retry with the same key returns the first result instead of applying the edit twice")
 			@RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
 			@Parameter(description = "\"N\": refuse the edit unless the network is at version N; *: it only has to exist")
 			@RequestHeader(name = "If-Match", required = false) String ifMatch,
-			@RequestBody(required = false) String body) {
+			@RequestBody(required = false) String body, HttpServletRequest http) {
 		JSONObject args = arguments(body);
 		Action found = NOT_ON_A_NETWORK.contains(action) ? null : actions.get(action);
 		if (found == null) {
@@ -317,6 +333,12 @@ public class ActionsController {
 		if ("batch".equals(action)) {
 			checkBatch(args);
 		}
+		if (found.isReadOnly()) {
+			requireVersion(http, id, version);
+		} else {
+			require(http, id, Authorizer.needOf(action, args));
+		}
+		NetworkController.checkRate(rates, authorizer, networks, http);
 		OpResult result;
 		if (found.isReadOnly()) {
 			if (version != null) {
@@ -335,7 +357,7 @@ public class ActionsController {
 			String clientOpId = clientOpId(idempotencyKey);
 			long expected = expectedVersion(ifMatch);
 			long base = networkVersion(id);
-			result = await(networks.submitIfVersion(id, new Op(AUTHOR, clientOpId, base, action, args), expected));
+			result = await(networks.submitIfVersion(id, new Op(authorizer.author(authorizer.on(caller(http), id), AUTHOR), clientOpId, base, action, args), expected));
 		}
 		NetworkView view;
 		try {
@@ -345,6 +367,28 @@ public class ActionsController {
 		}
 		// the network's ETag form, as GET /networks/{id} sends it: echo it as If-Match on the next edit
 		return ResponseEntity.ok().eTag(NetworkController.networkTag(view.version(), engineTag)).body(view);
+	}
+
+	private static Caller caller(HttpServletRequest http) {
+		return Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE));
+	}
+
+	/** Refuses a caller who may not do this with the network (#1349). */
+	private void require(HttpServletRequest http, String id, Need need) {
+		try {
+			authorizer.require(caller(http), id, need, http.getHeader(NetworkController.OWNER_TOKEN));
+		} catch (RuntimeException e) {
+			throw NetworkController.translate(e);
+		}
+	}
+
+	/** Refuses a caller who may not read this version of the network (#3885); null for the current one. */
+	private void requireVersion(HttpServletRequest http, String id, Long version) {
+		try {
+			authorizer.requireVersion(caller(http), id, version, http.getHeader(NetworkController.OWNER_TOKEN));
+		} catch (RuntimeException e) {
+			throw NetworkController.translate(e);
+		}
 	}
 
 	/** The body as arguments: empty means none. */

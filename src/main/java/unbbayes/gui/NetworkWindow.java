@@ -22,10 +22,13 @@ import java.beans.VetoableChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 
+import javax.swing.Timer;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
@@ -48,16 +51,23 @@ import unbbayes.controller.NetworkController;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
+import unbbayes.io.FileEvidence;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
+import unbbayes.util.PercentText;
 import unbbayes.util.extension.UnBBayesModule;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
  * Class responsible for representing the network window.
@@ -70,7 +80,7 @@ import unbbayes.util.extension.UnBBayesModule;
  * @version 02/13/2010 - MEBN code was moved to unbbayes.gui.mebn.MEBNNetworkWindow
  * 
  */
-public class NetworkWindow extends UnBBayesModule {
+public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindow {
 	
 	// since this implements IPersistenceAwareWindow, let's store them
 //	private static final String[] SUPPORTED_FILE_EXTENSIONS = { "net", "xml"};
@@ -89,6 +99,18 @@ public class NetworkWindow extends UnBBayesModule {
 	private  Network net = null; 
 	
 	private String fileName = null; 
+	/** The network as opened, created or last saved, to tell unsaved changes (#2908); null if it could not be taken. */
+	private NetworkContent savedContent = null;
+
+	/** What the last save could not write of the user's changes; see {@link NetworkContent#lost}. */
+	private Set<String> notKept = Collections.emptySet();
+
+	/** Whether this is a copy that was never saved (#2991): it counts as unsaved, also without a change. */
+	private boolean unsavedCopy;
+
+	/** The network when its compilation started, or null while it does not compile or if it could not be taken. */
+	private NetworkContent contentBeforeCompiling = null;
+
 	/** The file the network was opened from or last saved to, or null (#2589: the bounds display reads its side file). */
 	private java.io.File file = null;
 
@@ -176,8 +198,15 @@ public class NetworkWindow extends UnBBayesModule {
 		}
 
 		graphPane = new GraphPane(controller, graphViewport);
+		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setHandlesUnderMouseOnly(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setNamesPreferred(WindowStyle.current() == WindowStyle.NEW);
 
-		jspGraph = new JScrollPane(graphViewport);
+		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
+				: new JScrollPane(graphViewport);
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			fitWhenOpened();
+		}
 		status = new JLabel(resource.getString("statusReadyLabel"));
 		bCompiled = false;
 		
@@ -203,8 +232,12 @@ public class NetworkWindow extends UnBBayesModule {
 		// setar defaults para jspGraph
 		jspGraph.setHorizontalScrollBar(jspGraph.createHorizontalScrollBar());
 		jspGraph.setVerticalScrollBar(jspGraph.createVerticalScrollBar());
-		jspGraph.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
-		jspGraph.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
+		graphPane.setFitWithoutScrollBars(WindowStyle.current() == WindowStyle.NEW);
+		boolean always = WindowStyle.current() != WindowStyle.NEW; // a scroll bar says that there is more to see (#2985)
+		jspGraph.setHorizontalScrollBarPolicy(
+				always ? JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS : JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+		jspGraph.setVerticalScrollBarPolicy(
+				always ? JScrollPane.VERTICAL_SCROLLBAR_ALWAYS : JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
 		// the wheel and two-finger scrolling move the network by 16 pixels a step, not 1 (#59)
 		jspGraph.getHorizontalScrollBar().setUnitIncrement(16);
 		jspGraph.getVerticalScrollBar().setUnitIncrement(16);
@@ -224,10 +257,14 @@ public class NetworkWindow extends UnBBayesModule {
 
 			// the toolbar buttons show only an icon: a screen reader reads their tooltip (#1853)
 			unbbayes.gui.util.AccessibleNames.fromToolTips(contentPane);
+			markUnchanged(); // also for a window that a plug-in adds without UnBBayesFrame.addWindow
 
 			// inicia com a tela de edicao de rede(PNEditionPane)
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
 			card.show(getContentPane(), PN_PANE_PN_EDITION_PANE);
+			if (jspGraph instanceof CanvasScrollPane) {
+				sayHowToStart((CanvasScrollPane) jspGraph);
+			}
 		} else {
 			throw new IllegalArgumentException("net != SingleEntityNetwork");
 		}
@@ -249,6 +286,7 @@ public class NetworkWindow extends UnBBayesModule {
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
 								&& !graphPane.isNavigating()) {
 							graphPane.updateKeepingSelection(); // #64
+							numberWindow.place();
 						}
 					}
 				});
@@ -262,13 +300,20 @@ public class NetworkWindow extends UnBBayesModule {
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
 								&& !graphPane.isNavigating()) {
 							graphPane.updateKeepingSelection(); // #64
+							numberWindow.place();
 						}
 					}
 				});
 	}
 
 	public void updateTitle(){
-		super.setTitle(net.getName() + " " + "[" + fileName + "]"); 
+		Object example = getClientProperty(UnBBayesFrame.EXAMPLE_TITLE);
+		if (file == null && example != null) {
+			super.setTitle((String) example); // an example is a copy: it has no file until it is saved (#2905)
+			return;
+		}
+		// no file yet, for example after saving to the first one failed
+		super.setTitle(fileName == null ? net.getName() : net.getName() + " " + "[" + fileName + "]");
 	}
 	
 	/**
@@ -279,6 +324,12 @@ public class NetworkWindow extends UnBBayesModule {
 	 */
 	public GraphPane getGraphPane() {
 		return this.graphPane;
+	}
+
+	/** @return the canvas while the network is being edited; null while it is compiled, because its structure is fixed then */
+	@Override
+	public GraphPane getEditableCanvas() {
+		return isCompiled() ? null : getGraphPane();
 	}
 
 	/**
@@ -391,6 +442,23 @@ public class NetworkWindow extends UnBBayesModule {
 		}
 	}
 
+	/** Applies text that was typed in a field of the node that is shown, as when the field is left (issue #2804). */
+	void applyTypedText() {
+		if (pnEditionPane != null) {
+			pnEditionPane.getNumbers().applyTypedText();
+		}
+	}
+
+	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
+	List<MarkedLines> getMarkedLines() {
+		return pnEditionPane == null ? Collections.<MarkedLines>emptyList() : pnEditionPane.getNumbers().getMarkedLines();
+	}
+
+	/** Shows the first place that needs correcting. */
+	void showMarkedLines() {
+		pnEditionPane.getNumbers().showsUnfinished();
+	}
+
 	public void setTableOwner(Node node) {
 		pnEditionPane.setTableOwner(node);
 	}
@@ -420,6 +488,27 @@ public class NetworkWindow extends UnBBayesModule {
 			pnEditionPane.setStatus(status);
 		}
 		this.status.setText(status);
+		this.status.setToolTipText(null); // the explanation of the text before
+	}
+
+	/**
+	 * Shows a text in the status line, with an explanation. The text goes through {@link #setStatus(String)}, because some
+	 * windows, as that of an MTheory, override it to write to a line of their own.
+	 *
+	 * @param explanation what the tooltip says about the text, until the next text; null for nothing
+	 */
+	public void setStatus(String status, String explanation) {
+		setStatus(status);
+		if (explanation == null) {
+			return;
+		}
+		if (pnCompilationPane != null) {
+			pnCompilationPane.explainStatus(explanation);
+		}
+		if (pnEditionPane != null) {
+			pnEditionPane.explainStatus(explanation);
+		}
+		this.status.setToolTipText(explanation); // the other pane gets it when it is shown
 	}
 
 	/**
@@ -430,11 +519,13 @@ public class NetworkWindow extends UnBBayesModule {
 
 		if (mode == NetworkWindow.PN_MODE) {
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 
 			rememberEditDividerLocation();
 			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
 			pnCompilationPane.setStatus(status.getText());
+			pnCompilationPane.explainStatus(status.getToolTipText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
 			pnCompilationPane.getEvidenceTree().expandRow(0);
 			pnCompilationPane.getEvidenceTree().setRootVisible(false);
@@ -448,14 +539,51 @@ public class NetworkWindow extends UnBBayesModule {
 			pnCompilationPane.getEvidenceTree().updateTree(false);
 			
 			pnCompilationPane.updateToPreferredSize();
+			controller.getSENController().enterFileEvidence();
 		}
 
 	}
 	
+	/** The small window about a number of the compiled network (#4031). */
+	private final NumberWindow numberWindow = new NumberWindow(this);
+
+	/**
+	 * Opens the small window about a number, where it can be observed.
+	 * @return false if the network isn't compiled or the node isn't a number: then nothing opens
+	 */
+	boolean openNumber(Node node) {
+		return numberWindow.open(node);
+	}
+
+	/** If the small window is open and this is a number, the window shows this one. */
+	void followNumber(Node node) {
+		numberWindow.follow(node);
+	}
+
+	/** the steps of a number were changed in the compiled window, and the panel above the canvas doesn't show it yet */
+	private boolean isTableOld;
+
+	/** Call it if the steps of a number changed while the network is compiled: edit mode then shows the new ones. */
+	public void stepsChanged() {
+		isTableOld = true;
+	}
+
+	/** Call it when the answer about the numbers has changed. */
+	public void refreshNumber() {
+		numberWindow.refresh();
+	}
+
+	/** @return the small window about a number */
+	NumberWindow getNumberWindow() {
+		return numberWindow;
+	}
+
 	public void changeToPNEvaluationPane(JPanel evaluationPane) {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			numberWindow.close();
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 			
 			rememberEditDividerLocation();
@@ -501,11 +629,16 @@ public class NetworkWindow extends UnBBayesModule {
 	public void changeToPNEditionPane() {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			numberWindow.close();
+			if (controller.getSENController() != null) {
+				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+			}
 			graphPane.addKeyListener(controller);
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
 			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
+			pnEditionPane.explainStatus(status.getToolTipText());
 
 			bCompiled = false;
 
@@ -515,9 +648,27 @@ public class NetworkWindow extends UnBBayesModule {
 			//by young
 			graphPane.update();
 			graphPane.resizeAllToFitText();
+			bringPanelUpToDate();
 			
 			card.show(getContentPane(), "pnEditionPane");
 		}
+	}
+
+	/**
+	 * Makes the name, the description, <i>Values</i> and the table belong to one node again. While the network was compiled, a click
+	 * on another node changed only the name and the description (#4084). It is the selected node, or without one the node whose table
+	 * is there. If that is still the same, nothing is built again, so its panel stays as the user left it.
+	 */
+	private void bringPanelUpToDate() {
+		Node shown = getTableOwner();
+		Node selected = controller.getSelectedNode();
+		boolean isNew = selected != null && selected != shown && graphPane.showPanelOf(selected);
+		if (!isNew && shown == null) {
+			clearTable();
+		} else if (!isNew && (isTableOld || !shown.getName().equals(getTxtName().getText()))) {
+			graphPane.refreshTablePanel(); // another node was clicked for a while, and a click in the evidence tree gives no name
+		}
+		isTableOld = false;
 	}
 
 	/**
@@ -571,6 +722,9 @@ public class NetworkWindow extends UnBBayesModule {
 	/** True while a compilation started by the compile button runs (issue #121). */
 	private boolean compiling = false;
 
+	/** True while the beliefs are updated on a background thread (#2988). */
+	private boolean updating = false;
+
 	/** Transparent layer over the window that takes its input while it compiles. */
 	private JComponent inputBlocker = null;
 
@@ -578,11 +732,28 @@ public class NetworkWindow extends UnBBayesModule {
 	private Component focusBeforeCompiling = null;
 
 	/**
-	 * @return true while a compilation on a background thread runs
+	 * @return true while a compilation, or an update of the beliefs, runs on a background thread
 	 * @see #setCompiling(boolean)
+	 * @see #setUpdating(boolean)
 	 */
 	public boolean isCompiling() {
-		return compiling;
+		return compiling || updating;
+	}
+
+	/**
+	 * Closes this window to input while the beliefs are updated on a background thread, and opens it again. As while it
+	 * compiles, it can't be closed or compiled meanwhile. The network doesn't change by it. For the new window of Core 5.0
+	 * (#2988). Call on the event dispatch thread.
+	 */
+	void setUpdating(boolean updating) {
+		if (this.updating == updating) {
+			return;
+		}
+		if (compiling) {
+			throw new IllegalStateException("The network is being compiled");
+		}
+		this.updating = updating;
+		closeToInput(updating);
 	}
 
 	/**
@@ -598,8 +769,54 @@ public class NetworkWindow extends UnBBayesModule {
 		if (this.compiling == compiling) {
 			return;
 		}
+		if (updating) {
+			throw new IllegalStateException("The beliefs are being updated");
+		}
+		// compiling scales the columns of a table that do not add up to 1 exactly; that is not a change of the user, but
+		// whatever else is different at the end is: a large network can be edited while it compiles
+		if (compiling) {
+			contentBeforeCompiling = content();
+		} else {
+			NetworkContent now = content();
+			if (now != null && savedContent != null && contentBeforeCompiling != null) {
+				savedContent = savedContent.withScaledTablesOf(contentBeforeCompiling, now);
+			}
+			contentBeforeCompiling = null;
+		}
 		this.compiling = compiling;
-		if (compiling && !vetoesCloseWhileCompiling) {
+		closeToInput(compiling);
+		if (!compiling && afterCompiling != null) {
+			SwingUtilities.invokeLater(afterCompiling);
+			afterCompiling = null;
+		}
+	}
+
+	/** what to do when the compilation has ended, or null */
+	private transient Runnable afterCompiling;
+
+	/**
+	 * Tells the user which table keeps the network from being compiled, and offers to make its columns add up to 1 (#4250). It
+	 * comes when the window is open to input again. Call on the event dispatch thread.
+	 */
+	public void tablesRefused(TablesRefusedException refused) {
+		Runnable ask = () -> refusedTables.ask(refused);
+		if (compiling) {
+			afterCompiling = ask;
+		} else {
+			SwingUtilities.invokeLater(ask);
+		}
+	}
+
+	private transient RefusedTables refusedTables = new RefusedTables(this);
+
+	/** @return what the user is told when a table is refused */
+	RefusedTables getRefusedTables() {
+		return refusedTables;
+	}
+
+	/** Takes the mouse and the keyboard away from this window and refuses to close it, or ends that. */
+	private void closeToInput(boolean closed) {
+		if (closed && !vetoesCloseWhileCompiling) {
 			addVetoableChangeListener(new VetoableChangeListener() {
 				public void vetoableChange(PropertyChangeEvent evt) throws PropertyVetoException {
 					vetoCloseWhileCompiling(evt);
@@ -608,10 +825,10 @@ public class NetworkWindow extends UnBBayesModule {
 			vetoesCloseWhileCompiling = true;
 		}
 		if (pnEditionPane != null) {
-			pnEditionPane.setEditingEnabled(!compiling);
+			pnEditionPane.setEditingEnabled(!closed);
 		}
 		JLayeredPane layers = getLayeredPane();
-		if (compiling) {
+		if (closed) {
 			if (inputBlocker == null) {
 				inputBlocker = createInputBlocker(layers);
 			}
@@ -630,8 +847,159 @@ public class NetworkWindow extends UnBBayesModule {
 		}
 	}
 
-	/** True once {@link #setCompiling(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
+	/** True once {@link #closeToInput(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
 	private boolean vetoesCloseWhileCompiling = false;
+
+	/** Shows a card on the canvas while the network has no nodes; until then there are no beliefs to see either (#2985). */
+	private void sayHowToStart(CanvasScrollPane pane) {
+		EmptyNetworkCard start = new EmptyNetworkCard(graphPane, resource,
+				() -> pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick(), () -> {
+					java.awt.Window frame = javax.swing.SwingUtilities.getWindowAncestor(this);
+					if (frame instanceof UnBBayesFrame) {
+						((UnBBayesFrame) frame).showExamples();
+					}
+				});
+		Runnable look = () -> {
+			boolean empty = controller.getNetwork().getNodeCount() == 0;
+			if (empty && pane.getMiddle() == null) {
+				graphPane.zoomToFit(1); // forgets the room of the nodes that were there, so no scroll bar comes for it
+			}
+			pane.setMiddle(empty ? start : null);
+			pnEditionPane.getBtnCompile().setEnabled(!empty);
+		};
+		look.run();
+		// the canvas takes all shapes off and puts them back to draw a network again, so look when it is done
+		graphPane.addContainerListener(new java.awt.event.ContainerListener() {
+			private boolean waiting;
+
+			@Override
+			public void componentAdded(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			@Override
+			public void componentRemoved(java.awt.event.ContainerEvent e) {
+				lookLater();
+			}
+
+			private void lookLater() {
+				if (!waiting) {
+					waiting = true;
+					javax.swing.SwingUtilities.invokeLater(() -> {
+						waiting = false;
+						look.run();
+					});
+				}
+			}
+		});
+	}
+
+	/**
+	 * Shows the whole network once the canvas has its size, never above 100% (#2985). A window gets its size in several steps
+	 * while it opens, so it fits at each of them, until the size has stayed the same for a moment or somebody zooms.
+	 */
+	private void fitWhenOpened() {
+		final double[] fitted = { graphPane.getZoom() };
+		final ComponentAdapter fit = new ComponentAdapter() {
+			private final Timer end = new Timer(FITS_FOR, e -> jspGraph.removeComponentListener(this));
+
+			@Override
+			public void componentResized(ComponentEvent e) {
+				if (graphPane.getZoom() != fitted[0]) {
+					jspGraph.removeComponentListener(this);
+					return;
+				}
+				if (jspGraph.isShowing()) {
+					graphPane.zoomToFit(1);
+					fitted[0] = graphPane.getZoom();
+				}
+				end.setRepeats(false);
+				end.restart();
+			}
+		};
+		jspGraph.addComponentListener(fit);
+	}
+
+	/** For how long after its last change of size a window that opens still fits its network. In milliseconds. */
+	private static final int FITS_FOR = 300;
+
+	/** Makes this window count as unsaved until it is saved: it is a copy of another one (#2991). */
+	void markUnsavedCopy() {
+		unsavedCopy = true;
+	}
+
+	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
+	void markUnchanged() {
+		savedContent = content();
+		notKept = Collections.emptySet();
+	}
+
+	/**
+	 * Call after the network was saved. If the user changed something, it reads the file again, because a format may not
+	 * hold everything: what the file did not keep still counts as an unsaved change.
+	 * @param io the reader of the format that was written
+	 * @param written the file
+	 */
+	void markSaved(BaseIO io, File written) {
+		unsavedCopy = false;
+		NetworkContent now = content();
+		if (now == null || savedContent == null || now.equals(savedContent)) {
+			savedContent = now;
+			notKept = Collections.emptySet();
+			return;
+		}
+		try {
+			NetworkContent reopened = NetworkContent.of((SingleEntityNetwork) io.load(written),
+					Collections.<INode>emptyList());
+			notKept = now.lost(savedContent, reopened);
+			savedContent = now.withPartsOf(savedContent, notKept);
+		} catch (Exception e) {
+			// not known to be saved, so the old content stays and closing asks
+			Debug.println(getClass(), "Could not check what " + written + " kept", e);
+			notKept = Collections.emptySet();
+		}
+	}
+
+	/**
+	 * @return the parts of the network that the last save could not write, if there is no other unsaved change; else empty
+	 */
+	Set<String> getOnlyNotKept() {
+		NetworkContent now = content();
+		if (now == null || savedContent == null || !notKept.containsAll(now.differences(savedContent))) {
+			return Collections.emptySet();
+		}
+		return now.differences(savedContent);
+	}
+
+	/**
+	 * {@inheritDoc} It compares the network with how it was when it was opened, created or last saved. A plug-in's window
+	 * that extends this one without giving it a network, as the MEBN editor does, has to answer for itself.
+	 */
+	@Override
+	public boolean hasUnsavedChanges() {
+		if (controller == null || !(net instanceof SingleEntityNetwork)) {
+			return false;
+		}
+		NetworkContent now = content();
+		return unsavedCopy || now == null || !now.equals(savedContent); // not known: ask, never lose something silently
+	}
+
+	/** @return what the network holds now, or null if that cannot be told */
+	private NetworkContent content() {
+		try {
+			return NetworkContent.of((SingleEntityNetwork) net, helpers(getController().getInferenceAlgorithm()));
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Could not read the network to tell its changes", e);
+			return null;
+		}
+	}
+
+	/** @return the nodes that the algorithm added to the network for likelihood evidence: the user doesn't have them */
+	static Collection<? extends INode> helpers(IInferenceAlgorithm algorithm) {
+		return algorithm instanceof JunctionTreeAlgorithm
+				? ((JunctionTreeAlgorithm) algorithm).getVirtualNodesToCliquesAndSeparatorsMap().keySet()
+				: Collections.<INode>emptyList();
+	}
 
 	/**
 	 * Refuses to close this window while it compiles (issue #125): the compilation cannot
@@ -639,11 +1007,16 @@ public class NetworkWindow extends UnBBayesModule {
 	 * close button and {@link #setClosed(boolean)}; tells the user why, once the veto is done.
 	 */
 	private void vetoCloseWhileCompiling(PropertyChangeEvent evt) throws PropertyVetoException {
-		if (!compiling || !IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
+		if (!isCompiling() || !IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
 				|| !Boolean.TRUE.equals(evt.getNewValue())) {
 			return;
 		}
 		Debug.println(getClass(), "Refused to close " + getTitle() + " while it compiles");
+		if (updating) {
+			SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, resource.getString("closeWhileUpdatingMessage"),
+					resource.getString("closeWhileUpdatingTitle"), JOptionPane.WARNING_MESSAGE));
+			throw new PropertyVetoException(resource.getString("closeWhileUpdatingMessage"), evt);
+		}
 		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
 				showCloseWhileCompilingMessage(NetworkWindow.this,
@@ -762,8 +1135,10 @@ public class NetworkWindow extends UnBBayesModule {
 	}
 	
 	public void setAddRemoveStateButtonVisible(boolean visible) {
-		pnEditionPane.getBtnAddState().setVisible(visible);
-		pnEditionPane.getBtnRemoveState().setVisible(visible);
+		// the steps of a number that is edited here aren't states to add or remove (issue #2804)
+		boolean shown = visible && !pnEditionPane.getNumbers().isEditableNumber(pnEditionPane.getTableOwner());
+		pnEditionPane.getBtnAddState().setVisible(shown);
+		pnEditionPane.getBtnRemoveState().setVisible(shown);
 	}
 
 	/**
@@ -898,12 +1273,17 @@ public class NetworkWindow extends UnBBayesModule {
 		
 		try {
 			ConfigurationsController.getInstance().addFileToListRecentFiles(file); 
+			LearnedFromFileIO.loadBeside(file, usedIO, g);
 			window = new NetworkWindow((Network)g);	
 			((NetworkWindow)window).setFile(file); // the name as on disk, not lower-cased (#622)
 		} catch (Exception e) {
 			throw new RuntimeException(this.resource.getString("unsupportedGraphFormat"),e);
 		}
-		window.loadWarnings = new ArrayList<LoadWarning>(usedIO.getLoadWarnings());
+		// this window enters the evidence of the file, so the message says so (#4119)
+		window.loadWarnings = FileEvidence.whenEntered(usedIO.getLoadWarnings());
+		if (window.controller.getSENController() != null) {
+			window.controller.getSENController().setFileEvidence(usedIO.getEvidence());
+		}
 		
 		this.dispose();
 		
@@ -1021,7 +1401,44 @@ public class NetworkWindow extends UnBBayesModule {
 		this.status = status;
 	}
 
-	
-	
-	
+	/** What this window keeps for {@link OptionsDialog}; null until it is asked for. */
+	private transient NetworkOptions options;
+
+	private NetworkOptions getOptions() {
+		if (options == null) {
+			options = new NetworkOptions(controller);
+		}
+		return options;
+	}
+
+	/**
+	 * Opens the options of Core 5.0 (#3000) and waits until they are closed. It does nothing while the window calculates, see
+	 * {@link OptionsDialog#canOpen(Component)}.
+	 */
+	void showOptions() {
+		if (OptionsDialog.canOpen(this)) {
+			new OptionsDialog(SwingUtilities.getWindowAncestor(this), this, getOptions()).setVisible(true);
+		}
+	}
+
+	/** The property that changes when the user chooses other decimals, see {@link #getPercentText()}. */
+	static final String PERCENT_TEXT = "percentText";
+
+	/** @return how this window writes percentages, with the decimals of <i>Options &rsaquo; Nodes and names</i> (#3000) */
+	PercentText getPercentText() {
+		return options == null ? new PercentText() : options.getPercentText();
+	}
+
+	int getDecimals() {
+		return getOptions().getDecimals();
+	}
+
+	/** Chooses the decimals, from 0 to 4, and tells the listeners of {@link #PERCENT_TEXT}. */
+	void setDecimals(int decimals) {
+		PercentText old = getPercentText();
+		if (decimals != getOptions().getDecimals()) {
+			getOptions().setDecimals(decimals);
+			firePropertyChange(PERCENT_TEXT, old, getPercentText());
+		}
+	}
 }

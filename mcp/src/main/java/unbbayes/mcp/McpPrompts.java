@@ -149,7 +149,8 @@ final class McpPrompts {
 					+ "1. Open it with open_network if it is a file, and run describe_network to find the decision and utility nodes.\n"
 					+ (evidence.isEmpty() ? "" : "2. Apply this evidence with set_evidence: " + evidence + "\n")
 					+ "3. Run expected_utilities for the ranking, then clear_evidence and run it again, so the user sees how the "
-					+ "evidence changes the ranking.\n"
+					+ "evidence changes the ranking. If the result has noUtilities or noBest for a decision, give its reason and rank "
+					+ "nothing: those numbers don't say which choice is best.\n"
 					+ "4. Say which choice wins, by how much, and what would have to change for another to win.\n\n" + RULES;
 		default:
 			throw new IllegalArgumentException(name);

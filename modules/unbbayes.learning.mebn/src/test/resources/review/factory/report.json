@@ -1,0 +1,458 @@
+{
+ "format": "mebn-learning/own-data-report/1",
+ "version": "0.3.0.dev0",
+ "seed": 0,
+ "max_parents": 2,
+ "min_support": 20,
+ "aggregators": [
+  "VALUE",
+  "ANY"
+ ],
+ "check": {
+  "rows_left_out": 0,
+  "links_not_used": []
+ },
+ "score": "given-all-known",
+ "test_uses": 1,
+ "level": 99.0,
+ "columns": [
+  {
+   "column": "Machine.Type",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0025,
+   "learned_from": [
+    320,
+    320,
+    320,
+    320,
+    320
+   ],
+   "rows": 400,
+   "groups": 400,
+   "picks": [
+    {
+     "value": "Lathe",
+     "rows": 40,
+     "found": 29,
+     "at_random": 10.9
+    },
+    {
+     "value": "Press",
+     "rows": 40,
+     "found": 40,
+     "at_random": 16.2
+    },
+    {
+     "value": "Saw",
+     "rows": 40,
+     "found": 29,
+     "at_random": 12.9
+    }
+   ],
+   "given_all": {
+    "mean": 0.57009,
+    "low": 0.493734,
+    "high": 0.639404
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Reading.Load",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [
+    "Reading.Machine"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0036,
+   "learned_from": [
+    1761,
+    1774,
+    1777,
+    1757,
+    1771
+   ],
+   "rows": 2210,
+   "groups": 400,
+   "picks": [
+    {
+     "value": "(-inf, 50.7]",
+     "rows": 221,
+     "found": 182,
+     "at_random": 73.8,
+     "group": {
+      "over": null,
+      "up_to": 50.7
+     }
+    },
+    {
+     "value": "(50.7, 65.9667]",
+     "rows": 221,
+     "found": 124,
+     "at_random": 73.5,
+     "group": {
+      "over": 50.7,
+      "up_to": 65.96666666666665
+     }
+    },
+    {
+     "value": "(65.9667, +inf]",
+     "rows": 221,
+     "found": 203,
+     "at_random": 73.7,
+     "group": {
+      "over": 65.96666666666665,
+      "up_to": null
+     }
+    }
+   ],
+   "given_all": {
+    "mean": 0.33607,
+    "low": 0.301484,
+    "high": 0.36916
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Reading.Temperature",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [
+    "Reading.Machine"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0036,
+   "learned_from": [
+    1761,
+    1774,
+    1777,
+    1757,
+    1771
+   ],
+   "rows": 2210,
+   "groups": 400,
+   "picks": [
+    {
+     "value": "(-inf, 62.3333]",
+     "rows": 221,
+     "found": 208,
+     "at_random": 73.7,
+     "group": {
+      "over": null,
+      "up_to": 62.33333333333332
+     }
+    },
+    {
+     "value": "(62.3333, 71.6]",
+     "rows": 221,
+     "found": 133,
+     "at_random": 74.3,
+     "group": {
+      "over": 62.33333333333332,
+      "up_to": 71.6
+     }
+    },
+    {
+     "value": "(71.6, +inf]",
+     "rows": 221,
+     "found": 208,
+     "at_random": 73.0,
+     "group": {
+      "over": 71.6,
+      "up_to": null
+     }
+    }
+   ],
+   "given_all": {
+    "mean": 0.457474,
+    "low": 0.419405,
+    "high": 0.495571
+   },
+   "parents": {
+    "mean": 0.430122,
+    "low": 0.396526,
+    "high": 0.463038
+   },
+   "over_one_row": {
+    "mean": -1.8e-05,
+    "low": -4.4e-05,
+    "high": 1.5e-05
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Machine.Stopped",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0025,
+   "learned_from": [
+    320,
+    320,
+    320,
+    320,
+    320
+   ],
+   "rows": 400,
+   "groups": 400,
+   "picks": [
+    {
+     "value": "no",
+     "rows": 40,
+     "found": 35,
+     "at_random": 17.1
+    },
+    {
+     "value": "yes",
+     "rows": 40,
+     "found": 25,
+     "at_random": 22.9
+    }
+   ],
+   "given_all": {
+    "mean": 0.137646,
+    "low": 0.075077,
+    "high": 0.196403
+   },
+   "parents": {
+    "mean": 0.137646,
+    "low": 0.075077,
+    "high": 0.196403
+   },
+   "over_one_row": {
+    "mean": 0.093219,
+    "low": 0.030638,
+    "high": 0.151402
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Alarm.Kind",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [
+    "Alarm.Machine+Day",
+    "Reading.Machine"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0089,
+   "learned_from": [
+    617,
+    623,
+    617,
+    631,
+    644
+   ],
+   "rows": 783,
+   "groups": 338,
+   "picks": [
+    {
+     "value": "Heat",
+     "rows": 78,
+     "found": 52,
+     "at_random": 40.6437
+    },
+    {
+     "value": "Noise",
+     "rows": 78,
+     "found": 32,
+     "at_random": 23.2107
+    },
+    {
+     "value": "Oil",
+     "rows": 78,
+     "found": 33,
+     "at_random": 14.1456
+    }
+   ],
+   "given_all": {
+    "mean": 0.122262,
+    "low": 0.075451,
+    "high": 0.168812
+   },
+   "parents": {
+    "mean": 0.122262,
+    "low": 0.075451,
+    "high": 0.168812
+   },
+   "over_one_row": {
+    "mean": 4e-06,
+    "low": -2.7e-05,
+    "high": 3.7e-05
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  }
+ ],
+ "halves": 20,
+ "arcs": [
+  {
+   "parent": "Machine.Type",
+   "links": [
+    "Reading.Machine"
+   ],
+   "child": "Reading.Temperature",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.182767,
+    "low": 0.154125,
+    "high": 0.211278
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Machine"
+     ],
+     "found": 20,
+     "kept": 0.4974
+    }
+   ]
+  },
+  {
+   "parent": "Reading.Load",
+   "links": [],
+   "child": "Reading.Temperature",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.337686,
+    "low": 0.303071,
+    "high": 0.370701
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Machine"
+     ],
+     "found": 20,
+     "kept": 0.4974
+    }
+   ]
+  },
+  {
+   "parent": "Reading.Temperature",
+   "links": [
+    "~Reading.Machine"
+   ],
+   "child": "Machine.Stopped",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.137646,
+    "low": 0.075077,
+    "high": 0.196403
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Machine"
+     ],
+     "found": 20,
+     "kept": 0.5
+    }
+   ]
+  },
+  {
+   "parent": "Reading.Temperature",
+   "links": [
+    "Alarm.Machine+Day"
+   ],
+   "child": "Alarm.Kind",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.122262,
+    "low": 0.075451,
+    "high": 0.168812
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Machine"
+     ],
+     "found": 20,
+     "kept": 0.5068
+    }
+   ]
+  }
+ ],
+ "reversed_order": {
+  "joined": 4,
+  "of": 4
+ },
+ "same_information": [],
+ "only_together": [],
+ "dates": null,
+ "random_days": null,
+ "says": {
+  "headline": "It predicts 5 of your 5 columns better than their overall frequencies.",
+  "notes": [
+   "Your tables have no dates, so the hidden rows were picked at random.",
+   "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
+  ]
+ }
+}

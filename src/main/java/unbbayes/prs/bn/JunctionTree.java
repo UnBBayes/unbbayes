@@ -11,6 +11,8 @@ import java.util.Set;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.OptionWeights;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
@@ -28,7 +30,87 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	
 	private boolean initialized = false;
 
-	private float totalEstimatedProb;
+	/**
+	 * The probability of the evidence, as {@link #totalMantissa} times 2 to the power of {@link #totalExponent}: the
+	 * product of the normalising factors of all cliques. One float ran out of range with many findings and then gave a
+	 * value that was far too large (#2916). Zero until the first propagation.
+	 */
+	private double totalMantissa;
+	private long totalExponent;
+
+	/**
+	 * The same product in one float, or NaN once it left a float's normal range or a table was rescaled. {@link #getN()}
+	 * returns it while it is usable, so that ordinary results keep the digits they had before #2916.
+	 */
+	private float floatTotal;
+
+	/** True if a clique became all zeros and a float cannot tell whether the evidence is impossible or only too improbable. */
+	private boolean totalUnknown;
+
+	/**
+	 * While messages are multiplied into a clique table, its largest cell stays below 2 to the power of this number, so
+	 * that many findings around one clique do not overflow it (#2916). A float ends at 2 to the power of 128; the rest is
+	 * room for the sum of the table. It is high on purpose: scaling down pushes the smallest cells towards 0, so it is
+	 * only done when the next message could overflow the table, and not for tables whose cells become small.
+	 */
+	private static final int LARGEST_EXPONENT = 100;
+
+	/** What a scaled table's largest cell becomes, as a power of 2, unless the next message needs more room. */
+	private static final int RESCALED_EXPONENT = 60;
+
+	/** A clique's cells are compared with {@link #SMALLEST_SAFE_CELL} after each group of this many messages, to save time. */
+	private static final int MESSAGES_PER_CHECK = 4;
+
+	/** A cell below this is close enough to the end of a float's range that the next messages may turn it into 0. */
+	private static final float SMALLEST_SAFE_CELL = 1e-20f;
+
+	/**
+	 * Lost digits only matter below this total, as a logarithm: ln(1e-20). A cell loses digits below 1.2e-38. So all lost
+	 * cells of a table with ten million cells hold less than 1.2e-31 of the probability, before the findings that come
+	 * later. The findings can make that at most 1 / (their total) times larger: below 2e-11 of the answer at this limit,
+	 * and a float has 7 digits (#2923). So a state that is possible can still read 0, but only if its probability is below
+	 * about 1e-11.
+	 */
+	private static final double LOG_SAFE_TOTAL = Math.log(1e-20);
+
+	/** True if a cell that isn't 0 became 0, or too small for all digits of a float, since the compiled tables. */
+	private boolean lostDigits;
+
+	/** The same, but already in the compiled tables. */
+	private boolean compiledLostDigits;
+
+	/** See {@link #setLogTables(Map)}; null if no table has them. */
+	private Map<Node, double[]> logTables;
+
+	/** True if the compiled tables were replaced by ones that have findings in them, so the nodes' tables don't give them. */
+	private boolean compiledWithFindings;
+
+	/** True if something else than the network's own propagation changed the tables, such as a message of an MSBN. */
+	private boolean changedOutside;
+
+	/** True while the network itself propagates; see {@link #changedOutside}. */
+	private boolean networkPropagates;
+
+	/** True if the tables are the ones that {@link LogPropagation} wrote after the last propagation. */
+	private boolean repeated;
+
+	/** The logarithm of the total of all propagations since the compiled tables were put back. */
+	private double logSinceCompiled;
+
+	/** The largest total that lost cells can be compared with: {@link #logSinceCompiled}, less what tables were scaled down. */
+	private double logForLimit;
+
+	/** {@link #hasLostCombination} asks about no more than this, as each one takes a propagation. */
+	private static final int MOST_COMBINATIONS_ASKED = 1000;
+
+	/** What {@link #logOfLargeValues} gave after the last propagation that had lost digits. */
+	private double logOfLargeValues;
+
+	/** {@link #logForLimit} when the compiled tables were stored. */
+	private double logForLimitAtCopy;
+
+	/** By how many powers of two {@link #makeRoom} scaled tables down in this propagation. */
+	private long scaledDown;
 
 	
 	private List<Clique> cliques;
@@ -74,7 +156,35 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 * @see unbbayes.prs.bn.IJunctionTree#getN()
 	 */
 	public float getN() {
-		return totalEstimatedProb;
+		return ownN();
+	}
+
+	/** The total of this class, also when a subclass overrides {@link #getN()}. */
+	private float ownN() {
+		if (totalUnknown) {
+			return 0f;	// as before #2916: a clique became all zeros
+		}
+		if (floatTotal >= Float.MIN_NORMAL) {
+			return floatTotal;
+		}
+		// the exponent is limited only to fit an int; far outside of the range of a double, the result is 0 or infinity
+		return (float) Math.scalb(totalMantissa, (int) Math.max(-5000, Math.min(5000, totalExponent)));
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * @see unbbayes.prs.bn.IJunctionTree#getLogN()
+	 */
+	public double getLogN() {
+		float n = getN();
+		if (n != ownN() && !(Float.isNaN(n) && Float.isNaN(ownN()))) {
+			// a subclass has a total of its own, such as the max-product tree of the LPE plug-in
+			return Math.log(n);
+		}
+		if (totalUnknown) {
+			return Double.NaN;
+		}
+		return Math.log(totalMantissa) + totalExponent * Math.log(2);
 	}
 	
 	/**
@@ -177,7 +287,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 */
 	protected void initConsistency() throws Exception {
 		Clique rootClique = cliques.get(0);
-		totalEstimatedProb = 1;
+		resetTotal();
 		collectEvidence(rootClique,true, true);
 		distributeEvidences(rootClique, true);
 	}
@@ -207,12 +317,37 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 * @see #collectEvidence(Clique, boolean, boolean)
 	 */
 	public void consistency(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
+		if (!networkPropagates) {
+			changedOutside = true;
+			repeated = false;
+			for (Clique clique : cliques) {
+				clique.smallestCell = 0;
+			}
+		}
 		if (rootClique == null) {
 			rootClique = cliques.get(0);
 		}
-		totalEstimatedProb = 1;
+		propagate(rootClique, isToContinueOnEmptySep);
+	}
+
+	/** One pass to the root and back, after the findings were entered. */
+	protected void propagate(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
+		resetTotal();
 		collectEvidence(rootClique, isToContinueOnEmptySep);
 		distributeEvidences(rootClique, isToContinueOnEmptySep);
+	}
+
+	/** Normalizes a clique during a propagation. */
+	protected float normalize(Clique clique) throws Exception {
+		return clique.normalize();
+	}
+
+	/** Puts back what a table had before a propagation, to do another one. */
+	protected void putBack(IRandomVariable place, float[] cells) {
+		System.arraycopy(cells, 0, ((PotentialTable) place.getProbabilityFunction()).getValues(), 0, cells.length);
+		if (place instanceof Clique) {
+			((Clique) place).smallestCell = 0;	// not known any more
+		}
 	}
 	
 
@@ -241,35 +376,459 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 *@param isInitialization: if true, will attempt to run optimizations for the context of {@link #initBeliefs()}.
 	 */
 	private void collectEvidence(Clique clique, boolean isToContinueOnEmptySep, boolean isInitialization) throws Exception {
+		boolean hadTinyCell = false;	// whether a cell of this clique came close to the end of a float's range
+		int messages = 0;	// absorbed so far
+		// one message alone cannot overflow the table: a cell is not above the separator value it is divided by
+		boolean mayOverflow = !isInitialization && clique.getChildren().size() > 1;
+		int largestExponent = 0;	// no cell is above 2 to this power: a table starts as probabilities
 		for (Clique auxClique : clique.getChildren()) {
 			if (isToContinueOnEmptySep) {
 				// call recursive regardless of separator
 				this.collectEvidence(auxClique,isToContinueOnEmptySep, isInitialization);
+				if (mayOverflow) {
+					largestExponent = makeRoom(clique, getSeparator(clique, auxClique), largestExponent);
+				}
 				absorb(clique, auxClique);
 				if (isInitialization) {
 					// not normalizing now may cause underflow if there are plenty of child cliques during initBelief
-					clique.normalize();
+					normalizeInitial(clique);
+				} else if (++messages % MESSAGES_PER_CHECK == 0) {
+					hadTinyCell = hadTinyCell || !holdsProbabilities() && hasTinyCell(clique);
 				}
 			} else {
 				// call recursive only if separator can propagate evidence (non-empty and more than 1 state)
 				Separator sep = getSeparator(clique, auxClique); 
 				if (sep.getProbabilityFunction().tableSize() > 1) {
 					this.collectEvidence(auxClique,isToContinueOnEmptySep, isInitialization);
+					if (mayOverflow) {
+						largestExponent = makeRoom(clique, sep, largestExponent);
+					}
 					absorb(clique, auxClique);
 					if (isInitialization) {
 						// not normalizing now may cause underflow if there are plenty of child cliques during initBelief
-						clique.normalize();
+						normalizeInitial(clique);
+					} else if (++messages % MESSAGES_PER_CHECK == 0) {
+						hadTinyCell = hadTinyCell || !holdsProbabilities() && hasTinyCell(clique);
 					}
 				}
 			}
 		}
 
 		if (!isInitialization) {
-			totalEstimatedProb *= clique.normalize();
+			if (mayOverflow) {
+				checkDivision(clique, largestExponent);
+			}
+			float factor = normalize(clique);
+			if (factor > 1) {
+				clique.smallestCell /= factor;	// else the cells only became larger
+			}
+			if (factor == 0 && (hadTinyCell || lostDigits) && totalMantissa != 0) {
+				// the cells may have been possible, and only too small for a float
+				totalUnknown = true;
+			} else if (Float.isNaN(factor) || Float.isInfinite(factor)) {
+				totalUnknown = true;	// the table overflowed all the same: its numbers mean nothing
+			} else if (!(factor == 0 && totalUnknown)) {
+				// (a clique above one that became all zeros is all zeros too, which says nothing new)
+				multiplyTotal(factor);
+			}
 		} else if (clique.getChildren().isEmpty()) {
 			// leaf cliques may not have been normalized in initialization
-			clique.normalize();
+			normalizeInitial(clique);
 		}
+	}
+
+	/**
+	 * True if the tables of this tree are probabilities, so that a total of 0 says something about the findings. The trees
+	 * of plug-ins that change the propagation don't count: those of the LPE plug-in keep only the largest products, and
+	 * MarkovEngine keeps amounts of money in them, where 0 is an ordinary value (#2923).
+	 */
+	private boolean holdsProbabilities() {
+		return getClass() == JunctionTree.class || this instanceof unbbayes.prs.id.JunctionTreeID;
+	}
+
+	/**
+	 * After a propagation: true if the total is 0. The findings can't all be true then, or a product of small numbers
+	 * became 0; {@link EvidenceSupport} tells which (#2923). A tree of a plug-in that keeps something else than sums can
+	 * answer for its own tables (#4239).
+	 */
+	protected boolean isEvidenceImpossible() {
+		return holdsProbabilities() && totalMantissa == 0 && !totalUnknown;
+	}
+
+	/** After a propagation: true if a table became all zeros or infinite only because floats end there (#2923). */
+	protected boolean isEvidenceTooImprobable() {
+		return holdsProbabilities() && (totalUnknown || Double.isNaN(totalMantissa));
+	}
+
+	/**
+	 * To call by the network before it enters its findings: says that the next propagation is its own.
+	 */
+	void startPropagation() {
+		networkPropagates = true;
+	}
+
+	/** To call by the network before it multiplies the vector of a finding into a table. */
+	void checkFinding(IRandomVariable place, float[] vector) {
+		if (lostDigits || !holdsProbabilities()) {
+			return;
+		}
+		PotentialTable table = (PotentialTable) place.getProbabilityFunction();
+		if (place instanceof Clique) {
+			((Clique) place).smallestCell = 0;	// not known any more
+		}
+		float smallest = 1;
+		for (float value : vector) {
+			if (value > 0 && value < smallest) {
+				smallest = value;
+			}
+		}
+		lostDigits = smallest < 1 && smallestCell(table) * smallest < Float.MIN_NORMAL;
+	}
+
+	/**
+	 * Gives the exact logarithms of tables with numbers that are too small for a float, such as the density of a value far
+	 * out in a tail (#2803). They are used when a propagation is repeated with logarithms: its total is then right however
+	 * small it is. Call it after the network is compiled and before the propagation. The node's own table has the
+	 * same numbers, as far as a float can hold them.
+	 * @param logTables : for each such node, the natural logarithm of each cell of its table. They aren't copied.
+	 */
+	public void setLogTables(Map<Node, double[]> logTables) {
+		this.logTables = logTables == null || logTables.isEmpty() ? null : logTables;
+	}
+
+	/**
+	 * To call by the network after its propagation. If cells lost digits, and the total is so small that they can matter,
+	 * this repeats the propagation with logarithms in double ({@link LogPropagation}), from the compiled tables. So the
+	 * tables, the marginals and the total are right also when many findings contradict each other (#2923).
+	 * <p>
+	 * It doesn't do so in an influence diagram, whose utilities go through the tree too, nor if the tables were changed by
+	 * something else than findings. The total is then unknown, and {@link JunctionTreeAlgorithm#checkEvidence} says so.
+	 * @param network : the network of this tree.
+	 * @param failed : true if the propagation ended with an exception.
+	 * @return false if there is no answer because the propagation failed.
+	 */
+	boolean finishPropagation(SingleEntityNetwork network, boolean failed) {
+		networkPropagates = false;
+		repeated = false;
+		if (!holdsProbabilities()) {
+			return !failed;
+		}
+		double before = logSinceCompiled;
+		double log = failed || totalUnknown ? Double.NaN : Math.log(totalMantissa) + totalExponent * Math.log(2);
+		logSinceCompiled += log;
+		logForLimit += log - scaledDown * Math.log(2);
+		boolean fromNodes = compiledLostDigits || logTables != null;
+		if (!(lostDigits || fromNodes || totalUnknown || failed)) {
+			return !failed;
+		}
+		logOfLargeValues = logOfLargeValues(network);
+		if (logForLimit - logOfLargeValues >= LOG_SAFE_TOTAL) {
+			if (network.isID() && hasLostCombination(network)) {
+				totalUnknown = true;
+				logForLimit = Double.NaN;
+			}
+			return !failed;
+		}
+		double all = Double.NaN;
+		if (getClass() == JunctionTree.class && !network.isID() && !changedOutside
+				&& !(fromNodes && compiledWithFindings)) {
+			try {
+				all = LogPropagation.run(network, this, fromNodes, logTables);
+			} catch (OutOfMemoryError e) {
+				Debug.println(getClass(), "Not enough memory to repeat the propagation in double", new Exception(e));
+			}
+		}
+		if (Double.isNaN(all)) {
+			totalUnknown = true;
+			logForLimit = Double.NaN;	// the tables mean nothing now, so the next propagation can't use their total either
+			return !failed;
+		}
+		// the tables are floats again: cells may have lost digits in them, so the next propagation can't start there
+		lostDigits = true;
+		repeated = true;
+		logSinceCompiled = all;
+		logForLimit = logForLimitAtCopy + all;
+		// the total is the one of this propagation alone, as in float
+		setTotal(Double.isNaN(before) || Double.isInfinite(before) ? all : all - before);
+		return true;
+	}
+
+	/**
+	 * The best option of a decision is chosen without the options under which the findings are impossible: those with a
+	 * probability of 0 in the tables. If digits were lost, such a 0 can also be a combination of options that is possible, but
+	 * too improbable for a float. {@link OptionWeights} knows, and without such a combination nothing is computed (#3520).
+	 * @return true if one was lost, or if there are too many to tell: the total can look normal all the same
+	 */
+	private boolean hasLostCombination(SingleEntityNetwork network) {
+		OptionWeights weights = null;
+		int asked = 0;
+		Set<Map<DecisionNode, Integer>> known = new HashSet<Map<DecisionNode, Integer>>();
+		for (Clique clique : cliques) {
+			PotentialTable left = probabilitiesOfChoices(clique);
+			for (int i = 0; left != null && i < left.tableSize(); i++) {
+				if (left.getValue(i) != 0) {
+					continue;
+				}
+				int[] states = left.getMultidimensionalCoord(i);
+				Map<DecisionNode, Integer> choices = new HashMap<DecisionNode, Integer>();
+				for (int k = 0; k < states.length; k++) {
+					choices.put((DecisionNode) left.getVariableAt(k), states[k]);
+				}
+				if (!known.add(choices)) {
+					continue;
+				}
+				if (weights == null) {
+					weights = OptionWeights.of(network, logTables);
+				}
+				if (++asked > MOST_COMBINATIONS_ASKED || !weights.isImpossible(choices)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return the total of a clique's table for each combination of its open decisions; null if it has none */
+	protected static PotentialTable probabilitiesOfChoices(Clique clique) {
+		PotentialTable left = (PotentialTable) clique.getProbabilitiesOfOptions().clone();
+		for (Node node : clique.getNodesList()) {
+			if (!(node instanceof DecisionNode) || ((DecisionNode) node).isMade()) {
+				if (left.variableCount() == 1) {
+					return null;
+				}
+				left.removeVariable(node);
+			}
+		}
+		return left;
+	}
+
+	/**
+	 * A likelihood is a ratio, so its values may be above 1, such as 100 to 1. They make the total larger without making
+	 * the findings more probable, so they don't count for the limit.
+	 * @return the logarithm of the product of the largest value of each finding, where that is above 1.
+	 */
+	private static double logOfLargeValues(SingleEntityNetwork network) {
+		double log = 0;
+		for (Node node : network.getNodesCopy()) {
+			if (!(node instanceof TreeVariable) || !((TreeVariable) node).hasEvidence()) {
+				continue;
+			}
+			float largest = 1;
+			float[] vector = ((TreeVariable) node).getVectorFinding();
+			for (int i = 0; vector != null && i < vector.length; i++) {
+				largest = Math.max(largest, vector[i]);
+			}
+			// a likelihood with a virtual node is in the table of that node
+			PotentialTable table = node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getProbabilityFunction() : null;
+			for (int i = 0; table != null && i < table.tableSize(); i++) {
+				largest = Math.max(largest, table.getValue(i));
+			}
+			log += Math.log(largest);
+		}
+		return log;
+	}
+
+	/** Sets the total from its natural logarithm. */
+	private void setTotal(double log) {
+		resetTotal();
+		if (log == Double.NEGATIVE_INFINITY) {
+			totalMantissa = 0;
+			floatTotal = 0;
+			return;
+		}
+		totalExponent = (long) Math.floor(log / Math.log(2));
+		totalMantissa = Math.exp(log - totalExponent * Math.log(2));
+		floatTotal = Float.NaN;	// so that getN() uses the two above
+	}
+
+	/** To call when the stored copy of the tables was replaced by the current ones, which have findings in them. */
+	void compiledTablesReplaced() {
+		compiledLostDigits |= lostDigits;
+		compiledWithFindings = true;
+		for (Clique clique : cliques) {
+			clique.smallestCell = 0;
+			clique.smallestCopiedCell = 0;
+		}
+		logSinceCompiled = 0;
+		if (repeated) {
+			// The second pass wrote these tables: what is lost in them is below 1.2e-38 of the answer with the findings in
+			// them, as after compiling. So only the findings from now on count for the limit.
+			logForLimitAtCopy = 0;
+			return;
+		}
+		// cells that lose digits from now on are compared with the total from now on, but earlier ones with all of it
+		logForLimitAtCopy = lostDigits ? Math.min(0, logForLimit - logOfLargeValues) : Math.min(0, logForLimit);
+	}
+
+	/**
+	 * Notes whether a product that is about to be done loses digits: whether a cell that isn't 0, times a value that isn't
+	 * 0, is below the smallest number that has all digits in a float. It reads the clique's table only if the bound in
+	 * {@link Clique#smallestCell} doesn't rule that out, so that ordinary propagations take no longer.
+	 */
+	private void checkProduct(Clique clique, PotentialTable factor) {
+		if (lostDigits || !holdsProbabilities()) {
+			return;
+		}
+		float smallest = 1;	// a factor above 1 can't make a cell smaller
+		float[] values = factor.getValues();
+		for (int i = factor.tableSize() - 1; i >= 0; i--) {
+			if (values[i] < smallest && values[i] > 0) {
+				smallest = values[i];
+			}
+		}
+		if (clique.smallestCell * smallest < Float.MIN_NORMAL) {
+			clique.smallestCell = smallestCell(clique.getProbabilityFunction());
+		}
+		if (clique.smallestCell * smallest >= Float.MIN_NORMAL) {
+			clique.smallestCell *= smallest;
+			return;	// the usual case: even the smallest of both keeps its digits
+		}
+		// the two smallest ones may belong to different states: look at the real products
+		PotentialTable cells = clique.getProbabilityFunction();
+		int[] position = LogPropagation.positions(cells, LogPropagation.variables(factor));
+		for (int i = 0; i < position.length; i++) {
+			double product = (double) cells.getValue(i) * factor.getValue(position[i]);
+			if (product > 0 && product < Float.MIN_NORMAL) {
+				lostDigits = true;
+				return;
+			}
+		}
+		clique.smallestCell = Float.MIN_NORMAL;
+	}
+
+	/**
+	 * Notes whether normalizing a table loses digits. Only one with several messages in it can have a sum far above 1.
+	 * @param largestExponent : no cell is above 2 to the power of this.
+	 */
+	private void checkDivision(Clique clique, int largestExponent) {
+		PotentialTable table = clique.getProbabilityFunction();
+		if (lostDigits || !holdsProbabilities()
+				|| clique.smallestCell / Math.scalb((double) table.tableSize(), largestExponent) >= Float.MIN_NORMAL) {
+			return;
+		}
+		double sum = 0;
+		for (int i = table.tableSize() - 1; i >= 0; i--) {
+			sum += table.getValue(i);
+		}
+		lostDigits = sum > 1 && smallestCell(table) / sum < Float.MIN_NORMAL;
+	}
+
+	/** Normalizes a table while the tree is compiled. */
+	private void normalizeInitial(Clique clique) throws Exception {
+		checkDivision(clique, LARGEST_EXPONENT);	// the cells can be above 1 here
+		clique.normalize();
+		clique.smallestCell = 0;	// not known any more
+	}
+
+	/** The smallest cell of a table that isn't 0; 1 if none is below 1. */
+	private static float smallestCell(PotentialTable table) {
+		float[] cells = table.getValues();
+		float smallest = 1;
+		for (int i = table.tableSize() - 1; i >= 0; i--) {
+			if (cells[i] < smallest && cells[i] > 0) {
+				smallest = cells[i];
+			}
+		}
+		return smallest;
+	}
+
+	/** Says that a propagation lost numbers that count, so there is no answer. */
+	protected void setTotalUnknown() {
+		totalUnknown = true;
+	}
+
+	/** Starts the total of a propagation at 1. */
+	private void resetTotal() {
+		totalMantissa = 1;
+		totalExponent = 0;
+		totalUnknown = false;
+		floatTotal = 1;
+		scaledDown = 0;
+	}
+
+	/** Multiplies the total by a factor. The mantissa stays between 1 and 2, so the total never leaves the range of a double. */
+	private void multiplyTotal(float factor) {
+		floatTotal *= factor;
+		if (!(floatTotal >= Float.MIN_NORMAL) || Float.isInfinite(floatTotal)) {
+			floatTotal = Float.NaN;	// and it stays NaN: a larger factor later would not bring the lost digits back
+		}
+		totalMantissa *= factor;
+		if (totalMantissa != 0 && !Double.isNaN(totalMantissa) && !Double.isInfinite(totalMantissa)) {
+			int exponent = Math.getExponent(totalMantissa);
+			totalMantissa = Math.scalb(totalMantissa, -exponent);
+			totalExponent += exponent;
+		}
+	}
+
+	/**
+	 * Called before a clique absorbs a message: scales its table down if the message could overflow it, and puts the
+	 * scale into the total. The scale is a power of two, so the digits of the cells do not change. Without this, findings
+	 * that agree overflow the table and the marginals are NaN (#2916): 100 of them on an ordinary state, 12 on a state
+	 * with probability 1e-6.
+	 * <p>
+	 * A message multiplies a cell by new / old, the two values of a separator cell. The new one comes from a normalized
+	 * table and is at most 1, so 1 / (the smallest old cell) bounds the growth. The table itself is only read when the sum
+	 * of these bounds says that it may be needed.
+	 * @param clique : the clique that is going to absorb.
+	 * @param separator : the separator of the message, with its values before it; null if there is none.
+	 * @param largestExponent : no cell of the clique is above 2 to the power of this.
+	 * @return the same limit for the table after the message.
+	 */
+	private int makeRoom(Clique clique, Separator separator, int largestExponent) {
+		if (separator == null) {
+			return largestExponent;
+		}
+		PotentialTable old = separator.getProbabilityFunction();
+		float smallest = 1;
+		for (int i = old.tableSize() - 1; i >= 0; i--) {
+			float cell = old.getValue(i);
+			if (cell < smallest && cell > 0) {
+				smallest = cell;
+			}
+		}
+		int growth = -Math.getExponent(smallest);
+		if (largestExponent + growth <= LARGEST_EXPONENT) {
+			return largestExponent + growth;
+		}
+		// the sum of the bounds is too large: look at the real cells
+		PotentialTable table = clique.getProbabilityFunction();
+		int size = table.tableSize();
+		float largest = 0;
+		for (int i = 0; i < size; i++) {
+			largest = Math.max(largest, table.getValue(i));
+		}
+		if (largest == 0 || Float.isNaN(largest) || Float.isInfinite(largest)) {
+			return largestExponent;	// nothing to save
+		}
+		int exponent = Math.getExponent(largest) + 1;	// every cell is below 2 to this power
+		if (exponent + growth > LARGEST_EXPONENT) {
+			int shift = exponent - Math.min(RESCALED_EXPONENT, LARGEST_EXPONENT - growth);
+			lostDigits = lostDigits || (holdsProbabilities() && Math.scalb(smallestCell(table), -shift) < Float.MIN_NORMAL);
+			clique.smallestCell = 0;	// not known any more
+			scaledDown += Math.max(0, shift);
+			for (int i = 0; i < size; i++) {
+				table.setValue(i, Math.scalb(table.getValue(i), -shift));
+			}
+			totalExponent += shift;
+			floatTotal = Float.NaN;
+			exponent -= shift;
+		}
+		return exponent + growth;
+	}
+
+	/**
+	 * @param clique : a clique that has absorbed messages.
+	 * @return true if a cell that is not 0 is so small that the next messages may turn it into 0.
+	 */
+	private static boolean hasTinyCell(Clique clique) {
+		PotentialTable table = clique.getProbabilityFunction();
+		for (int i = table.tableSize() - 1; i >= 0; i--) {
+			float cell = table.getValue(i);
+			if (cell > 0 && cell < SMALLEST_SAFE_CELL) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -385,6 +944,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 					originalSeparatorTable,
 					PotentialTable.DIVISION_OPERATOR);
 			
+			checkProduct(clique1, dummyTable);
 			clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
 		} else {
 			// The separator lists its variables in another order than clique2 (and dummyTable), so
@@ -404,6 +964,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			PotentialTable message = (PotentialTable) sepTab.clone();
 			message.directOpTab(originalSeparatorTable, PotentialTable.DIVISION_OPERATOR);
 			
+			checkProduct(clique1, message);
 			clique1.getProbabilityFunction().opTab(message, PotentialTable.PRODUCT_OPERATOR);
 		}
 		
@@ -425,6 +986,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 */
 	public void initBeliefs() throws Exception {
 		if (!isInitialized()) {
+			lostDigits = false;
 			Clique auxClique;
 	
 			int sizeCliques = cliques.size();
@@ -446,12 +1008,20 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			
 			this.initConsistency();
 			copyTableData();
+			compiledLostDigits = lostDigits;
+			compiledWithFindings = false;
+			logForLimitAtCopy = 0;
 			// TODO uncomment the following after replacing the routine for updating the internal ids
 //			this.updateCliqueAndSeparatorInternalIdentificators();
 			setInitialized(true);
 		} else {
 			restoreTableData();						
 		}
+		lostDigits = false;
+		repeated = false;
+		changedOutside = false;
+		logSinceCompiled = 0;
+		logForLimit = logForLimitAtCopy;
 	}
 	
 	/**
@@ -509,11 +1079,13 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		for (int c = 0; c < tableSize; c++) {
 			auxTabPot.setValue(c, 1);
 		}
+		clique.smallestCell = 1;
 
 		ProbabilisticNode auxVP;
 		int sizeAssociados = clique.getAssociatedProbabilisticNodes().size();
 		for (int c = 0; c < sizeAssociados; c++) {
 			auxVP = (ProbabilisticNode) clique.getAssociatedProbabilisticNodes().get(c);
+			checkProduct(clique, auxVP.getProbabilityFunction());
 			auxTabPot.opTab(auxVP.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
 		}
 
@@ -534,6 +1106,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		for (int k = 0; k < sizeCliques; k++) {
 			Clique auxClique = (Clique) cliques.get(k);
 			auxClique.getProbabilityFunction().restoreData();
+			auxClique.smallestCell = auxClique.smallestCopiedCell;
 			auxClique.getUtilityTable().restoreData();
 		}
 		
@@ -548,6 +1121,8 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		for (int k = 0; k < sizeCliques; k++) {
 			Clique auxClique = (Clique) cliques.get(k);
 			auxClique.getProbabilityFunction().copyData();
+			auxClique.smallestCopiedCell = smallestCell(auxClique.getProbabilityFunction());
+			auxClique.smallestCell = auxClique.smallestCopiedCell;
 			auxClique.getUtilityTable().copyData();
 		}
 		

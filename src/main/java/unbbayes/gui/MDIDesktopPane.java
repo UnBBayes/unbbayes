@@ -10,6 +10,7 @@ import javax.swing.DefaultDesktopManager;
 import javax.swing.JComponent;
 import javax.swing.JDesktopPane;
 import javax.swing.JInternalFrame;
+import javax.swing.JLayeredPane;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 
@@ -25,6 +26,9 @@ public class MDIDesktopPane extends JDesktopPane {
 	
     private static int FRAME_OFFSET=20;
     private MDIDesktopManager manager;
+
+    /** Shown in the middle while no window is open (#2905); null for none. */
+    private JComponent startArea;
 
     public MDIDesktopPane() {
         manager=new MDIDesktopManager(this);
@@ -95,6 +99,45 @@ public class MDIDesktopPane extends JDesktopPane {
     public void remove(Component c) {
         super.remove(c);
         checkDesktopSize();
+    }
+
+    /**
+     * Sets what shows in the middle of the desktop, behind any window, while no window is open (#2905). It goes away
+     * with the first window and comes back when the last one closes.
+     * @param area the component, or null for none
+     */
+    void setStartArea(JComponent area) {
+        if (startArea == null) {
+            addContainerListener(new java.awt.event.ContainerAdapter() {
+                public void componentAdded(java.awt.event.ContainerEvent e) { showStartArea(); }
+                public void componentRemoved(java.awt.event.ContainerEvent e) { showStartArea(); }
+            });
+        } else {
+            super.remove(startArea);
+        }
+        startArea = area;
+        if (area != null) {
+            super.add(area, JLayeredPane.FRAME_CONTENT_LAYER); // under the layer of the windows
+        }
+        showStartArea();
+        revalidate();
+        repaint();
+    }
+
+    private void showStartArea() {
+        if (startArea != null) {
+            startArea.setVisible(getAllFrames().length == 0); // a minimized window counts: it is still open
+        }
+    }
+
+    /** Keeps the start area in the middle; the windows place themselves. */
+    public void doLayout() {
+        super.doLayout();
+        if (startArea != null) {
+            Dimension size = startArea.getPreferredSize();
+            startArea.setBounds(Math.max(0, (getWidth() - size.width) / 2), Math.max(0, (getHeight() - size.height) / 2),
+                    size.width, size.height);
+        }
     }
 
     /**

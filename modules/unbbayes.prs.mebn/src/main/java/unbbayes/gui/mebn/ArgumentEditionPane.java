@@ -9,6 +9,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ResourceBundle;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,6 +24,7 @@ import javax.swing.JToolBar;
 import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -70,6 +72,9 @@ public class ArgumentEditionPane extends JPanel{
 	MFrag mFrag; 
 	IResidentNode residentNode; 
 	
+	/** Asks before formulas and input nodes lose an argument too (#3406); a test answers itself. */
+	Predicate<String> confirm = question -> FormulaQuestion.ask(this, question);
+	
 	JButton btnNew; 
 	JButton btnDel; 	
 	JButton btnDown; 
@@ -86,7 +91,7 @@ public class ArgumentEditionPane extends JPanel{
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.gui.mebn.resources.Resources.class.getName());
     
-    private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+    private final Pattern wordPattern = NameRule.PATTERN;
     private Matcher matcher;
     
 	/**
@@ -243,7 +248,7 @@ public class ArgumentEditionPane extends JPanel{
   	  									JOptionPane.ERROR_MESSAGE);
 							}
   						}  else {
-  							JOptionPane.showMessageDialog(null, resource.getString("nameError"), resource.getString("nameException"), JOptionPane.ERROR_MESSAGE);
+  							NameRule.showError(null, name, resource);
   							
   							txtName.selectAll();
   						}
@@ -300,7 +305,7 @@ public class ArgumentEditionPane extends JPanel{
 			    	public void actionPerformed(ActionEvent ae){
 			    		OrdinaryVariable ov = treeResident.getOVariableSelected(); 
 			    		if (ov != null){
-			    		    mebnController.removeOrdinaryVariableInResident(ov); 
+			    		    FormulaQuestion.removeArgument(mebnController, (ResidentNode) residentNode, ov, confirm);
 			    		}
 			    	}
 			    }

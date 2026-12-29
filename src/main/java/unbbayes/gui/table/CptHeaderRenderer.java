@@ -61,7 +61,7 @@ public class CptHeaderRenderer extends DefaultTableCellRenderer {
 		setText(value == null ? "" : value.toString());
 		setIcon(warned ? warningIcon() : null);
 		setIconTextGap(4);
-		setToolTipText(warned ? CptTableStyle.warningText(CptTableStyle.sum(values)) : null);
+		setToolTipText(warned ? CptTableStyle.warningText(values) : null);
 		// the height of a header row: same as a value row
 		int vertical = Math.max(2, (CptTableStyle.ROW_HEIGHT - getFontMetrics(getFont()).getHeight()) / 2);
 		setBorder(BorderFactory.createEmptyBorder(vertical, CptTableStyle.PADDING_X, vertical,

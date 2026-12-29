@@ -40,3 +40,7 @@ tempSSID.net
 .pinned/
 # - .ci-baseline/: the cache of tools/ci/ci_baseline.py (job lists and trimmed logs of Build runs, #2609)
 .ci-baseline/
+
+# a server's own settings and secrets for web/compose.yaml (docs/developer/web-hosting.md, "Sign-in on your own server")
+/web/.env
+/web/compose.override.yaml

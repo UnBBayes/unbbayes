@@ -73,21 +73,27 @@ caps the cells of the largest clique and sets a time limit; every failure has an
 probability zero). Findings that the model rules out, alone or together, leave a question with no posterior: the call
 fails with `IMPOSSIBLE_EVIDENCE`, naming the question and the SSBN's findings, where MEBN 1.22.0 answered with all zeros
 (#2731). The zero is checked in double precision, so evidence that is only very improbable is not reported as impossible:
-every question with findings is checked that way, and when the junction tree's floats are more than 1e-5 away the answer is
-the double-precision one (#2792, #2926; the
+every question with findings is checked that way, and when the junction tree's floats are more than 1e-5 away, or 0 for a
+state that is possible, the answer is the double-precision one (#2792, #2926, #3190; the
 answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, otherwise `float32`). If
 the check cannot run (a clique too large for one array, out of memory) the call fails with `EVIDENCE_UNDERFLOW`. The check is
 needed because many findings that contradict each other can push a state out of the range of floats for good, and what is left
 still adds up to 1: MEBN 1.23.0 returned such answers. The check works in logarithms, so no state is lost in it. The MEBN
-window has no such check yet (#2923). A marginal
-that sums to zero is never returned. In an answer the floats do give, a state can still read 0 when its probability is
+window says when findings have probability zero (#3185), but it does not check this case yet (#2923). A marginal
+that sums to zero is never returned. In a question without findings a state can still read 0 when its probability is
 only below the range of floats (about 1e-45); `Options.doublePosterior(true)` gives those values in double precision.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
 thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is
 checked after the build. Without a cap the engine's own budgets still apply (#2592): a node's table may have at most
 the heap over 2,048 bytes a cell (`Runtime.maxMemory() / 2048`, and at least 1,048,576 cells) and the estimated junction tree at most 100,000,000, both checked before any table is built, and
-`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. The
+`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. From MEBN 1.24.0
+a node over the table budget can get a chain of small tables instead, with the same answer, if all the conditions of its script
+are over the same variables (#2593), and from 1.27.0 also if they are over different ones (#3227); otherwise the message also says why it has none. The network then has helper nodes, which
+are not nodes of the model: `Result.getSsbnNodes()` doesn't count them, `getHelperNodes()` and `helperNodes` in the JSON (only
+if there are any) do, `NodeTable.isHelper()` marks their tables, and `SSBN.getHelperNodes()` gives them to code that reads the
+network. `SSBNNode.getParents()` still gives the parents of the model. The property `unbbayes.mebn.countingChains=off` turns
+the chains off for the whole program, and `LaskeySSBNGenerator.setCountingChains` for one generator. The
 system properties `unbbayes.mebn.maxTableCells` and `unbbayes.mebn.maxJunctionTreeCells` change them for the whole
 program (0 turns a check off); `SSBNTableBudget` gives the measurements behind the defaults. Give the JVM the heap the
 largest SSBN you expect needs.
@@ -98,18 +104,34 @@ model already has under another type is a `BAD_ARGUMENTS` error that names both 
 Where entities may come from: a finding's entities must be instances of the model (the UBF file) or the call's own
 entities; a question's entities may also come from the PowerLoom file (`.plm`). An entity known only to the `.plm` is an
 `UNKNOWN_ENTITY` error in a finding.
+From MEBN 1.24.0 the result names the lines of the PowerLoom file that weren't used as they stand, each with its number and the
+reason: `Result.getKnowledgeBaseProblems()`, and `knowledgeBaseProblems` in the JSON (only if there are any). Examples are a value that isn't
+one of the node's states, an entity of the wrong type, or two values for the same entities, of which neither is used. Look at this
+list before you trust an answer. A file that stops making sense, for example because a bracket is missing, is a `BAD_INPUT` error
+that names the line. A file with another value than a finding on the model itself (`Model.getMebn()`) is a `BAD_INPUT` error too (#3388).
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. In 1.22.0, a query whose SSBN cannot be built can make later
-calls in the same program fail; the next MEBN release fixes this (#1771). The tests
+calls in the same program fail; MEBN 1.23.0 fixes this (#1771). The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
 check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
 values are derived without UnBBayes, by an enumeration that
 [`VehicleIdentificationByHandTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/VehicleIdentificationByHandTest.java)
 re-runs. The same call from a shell prints the JSON
 (`java -cp <core and MEBN jars> unbbayes.prs.mebn.ssbn.HeadlessMebnCli --model m.ubf [--kb facts.plm] --input call.json
-[--no-prune] [--max-cells N] [--timeout-ms N] [--double]`, the input file has `entities`, `findings` and `queries`; see
-the class comment). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
+[--no-prune] [--max-cells N] [--timeout-ms N] [--double] [--to-lpd2 new.ubf]`, the input file has `entities`, `findings` and `queries`; see
+the class comment; `--to-lpd2`, from MEBN 1.25.0, [translates the model's scripts](../user-guide/lpd2.md#translate-your-scripts)). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
 covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
+
+From MEBN 1.24.0 `Result.getWarnings()`, and `warnings` in the JSON (only if there are any), say what may make an answer wrong
+although it was computed. One such warning names a table that uses a variable its MFrag doesn't have (#3472): the table
+compiles, but evidence it should read counts for nothing. Code that generates the network itself finds the same warnings in
+`SSBN.getWarningList()`.
+
+From MEBN 1.26.0 a node can stand for a number, and then its answer has more. `Answer.getStates()` and `getMarginals()` are its steps with their
+probabilities, `getAverage()` is the average, and `getNineOfTen()` gives the two ends between which 9 of 10 values are. In a network with a number, `getLabel()`
+of every answer says `exact` or `approximate`, and `getLabelReason()` names the first formula that made it approximate. The JSON has the same fields: `average`,
+`nineOfTen`, `label` and `labelReason`. They are missing in a model without numbers. The finding of a number is its text, such as `28.4`. A table that uses the
+values of too many numbers is a `CELL_CAP_EXCEEDED` error that says what helps; the core's limit, `unbbayes.numeric.maxTableCells`, applies there.
 
 ### More about the API
 
@@ -122,7 +144,7 @@ covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
 | likelihood evidence | `node.addLikeliHood(new float[] {1f, 0.8f})`, one value per state ([`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) has an example) |
 | propagate | `algorithm.propagate()` after entering evidence |
 | remove all evidence | `algorithm.reset()` |
-| probability of the evidence | `net.PET()` (not meaningful for influence diagrams, [#193](https://github.com/UnBBayes/unbbayes/issues/193)) |
+| probability of the evidence | `net.PET()` (in an influence diagram, the average over the options of the open decisions) |
 | expected utilities | on an influence diagram, `decisionNode.getMarginalAt(i)` is the expected utility of option `i` (see [Make a decision with the API](../tutorials/influence-diagrams-api.md)) |
 | evaluate evidence nodes | `unbbayes.evaluation.ExactEvaluation` (see [Evaluating a network](../user-guide/evaluation.md#from-java)) |
 | build a network in code | [`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) adds a node, an arc and a table to Asia |

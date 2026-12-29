@@ -51,6 +51,17 @@ public class BoundsPanelFindingsTest {
 		assertEquals(0.8, findings.getJSONObject("C").getJSONArray("likelihood").getDouble(0), 1e-6);
 	}
 
+	/** After impossible evidence every marginal is 0; a hard finding is still its state (#2923). */
+	@Test
+	public void hardFindingWithZeroMarginals() {
+		ProbabilisticNetwork net = network();
+		ProbabilisticNode a = (ProbabilisticNode) net.getNode("A");
+		a.addFinding(1);
+		a.setMarginalAt(0, 0f);
+		a.setMarginalAt(1, 0f);
+		assertEquals("y", BoundsPanel.findingsShown(net).getString("A"));
+	}
+
 	/** The method line says exact or outer with the number of corners, or that no range matters. */
 	@Test
 	public void methodLines() {
@@ -70,7 +81,7 @@ public class BoundsPanelFindingsTest {
 				"english detail"));
 		ActionResult other = ActionResult.failed("bounds", new ActionException(ActionException.BOUNDS_REFUSED,
 				"the evidence has probability zero under some tables"));
-		assertTrue(BoundsPanel.refusalText(known), !BoundsPanel.refusalText(known).contains("english detail"));
-		assertTrue(BoundsPanel.refusalText(other), BoundsPanel.refusalText(other).contains("probability zero"));
+		assertTrue(BoundsPanel.refusalText(known, null), !BoundsPanel.refusalText(known, null).contains("english detail"));
+		assertTrue(BoundsPanel.refusalText(other, null), BoundsPanel.refusalText(other, null).contains("probability zero"));
 	}
 }

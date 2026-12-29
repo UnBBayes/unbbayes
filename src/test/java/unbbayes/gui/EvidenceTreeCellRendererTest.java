@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
@@ -27,11 +28,17 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
 import unbbayes.controller.IconController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
+import unbbayes.draw.UCanvas;
+import unbbayes.draw.UShapeState;
 import unbbayes.io.NetIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * Tests for {@link EvidenceTreeCellRenderer} and the restyled {@link EvidenceTree} (issue #33):
@@ -167,6 +174,51 @@ public class EvidenceTreeCellRendererTest {
 		assertEquals(0.0, other.probability, 1e-9);
 	}
 
+	/** Likelihood weighting leaves zeros when no sample agrees with the evidence (#4153): they aren't probabilities. */
+	@Test
+	public void aNodeWithoutAnswerShowsNoNumber() throws Exception {
+		Fixture f = compiledTree();
+		ProbabilisticNode node = (ProbabilisticNode) f.net.getNodes().get(0);
+		assertFalse(node.isWithoutAnswer());
+		assertNull(f.tree.getImpossibleOptionsText());
+		node.addFinding(0);
+		node.initMarginalList();
+		assertTrue(node.isWithoutAnswer());
+		assertEquals("the status line", unbbayes.util.ResourceController.RS_GUI.getString("noAnswerStatus"), f.tree.getImpossibleOptionsText());
+		f.tree.updateTree(true);
+		FontMetrics fm = f.tree.getFontMetrics(EvidenceTreeCellRenderer.stateFont());
+		DefaultMutableTreeNode nodeRow = treeNodeOf(f.tree, node);
+		for (int state = 0; state < node.getStatesSize(); state++) {
+			EvidenceTreeCellRenderer.Row row = EvidenceTreeCellRenderer.describe(f.tree, nodeRow.getChildAt(state), true, fm);
+			assertEquals("?", row.value);
+			assertTrue("no bar", Double.isNaN(row.probability));
+			assertTrue(row.noNumber, row.noNumber.contains(node.getLabel()));
+		}
+		ProbabilisticNode other = (ProbabilisticNode) f.net.getNodes().get(1);
+		assertTrue("other nodes keep theirs",
+				EvidenceTreeCellRenderer.describe(f.tree, treeNodeOf(f.tree, other).getChildAt(0), true, fm).value.endsWith("%"));
+	}
+
+	/** An empty bar is how 0% looks, and here nobody knows the number (#4153). */
+	@Test
+	public void aCardRowWithoutAnswerHasNoBar() {
+		assertTrue("0% has an empty bar", isBarPainted(false));
+		assertFalse(isBarPainted(true));
+	}
+
+	private static boolean isBarPainted(boolean withoutAnswer) {
+		UShapeState row = new UShapeState(new UCanvas(), null, 0, 0, 200, 20);
+		row.setName("yes");
+		row.setMarginal(0);
+		row.setWithoutAnswer(withoutAnswer);
+		BufferedImage image = new BufferedImage(200, 20, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = image.createGraphics();
+		row.paintComponent(g);
+		g.dispose();
+		int middleOfTheBar = (int) (200 * (1 + NodeStyle.BAR_COLUMN) / 2);
+		return image.getRGB(middleOfTheBar, 10) >>> 24 != 0;
+	}
+
 	@Test
 	public void negativeFindingHighlightsNoState() throws Exception {
 		Fixture f = compiledTree();
@@ -180,6 +232,34 @@ public class EvidenceTreeCellRendererTest {
 		for (int i = 0; i < nodeRow.getChildCount(); i++) {
 			assertFalse(EvidenceTreeCellRenderer.describe(f.tree, nodeRow.getChildAt(i), true, fm).observed);
 		}
+	}
+
+	/** With one of two options ruled out, the other one is the choice, so its row is the highlighted one (#3675). */
+	@Test
+	public void theOnlyOptionThatIsLeftIsHighlighted() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("one left");
+		DecisionNode decision = new DecisionNode();
+		decision.setName("D");
+		decision.appendState("a");
+		decision.appendState("b");
+		net.addNode(decision);
+		UtilityNode utility = new UtilityNode();
+		utility.setName("U");
+		PotentialTable table = (PotentialTable) utility.getProbabilityFunction();
+		table.addVariable(utility);
+		net.addNode(utility);
+		net.addEdge(new Edge(decision, utility));
+		table.setValue(0, 10);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		decision.addFinding(0, true);
+		algorithm.propagate();
+		EvidenceTree tree = new EvidenceTree(net, new NetworkWindow(net));
+		tree.updateTree(false);
+		DefaultMutableTreeNode row = treeNodeOf(tree, decision);
+		FontMetrics fm = tree.getFontMetrics(EvidenceTreeCellRenderer.stateFont());
+		assertFalse(EvidenceTreeCellRenderer.describe(tree, row.getChildAt(0), true, fm).observed);
+		assertTrue(EvidenceTreeCellRenderer.describe(tree, row.getChildAt(1), true, fm).observed);
 	}
 
 	@Test

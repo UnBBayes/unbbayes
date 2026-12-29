@@ -188,14 +188,30 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		Graphics2D g2 = (Graphics2D) g;
 
+		// where the arcs of the selected nodes are blue, the mouse makes an arc thicker and doesn't colour it (#2985)
+		double more = 0;
+		if (getCanvas().isSelectedArcsShown()) {
+			g2.setColor(getLineColor());
+			if (getCanvas().isPaintingSelectedArcs()) {
+				boolean selected = getUseSelection() && isSelectedState();
+				if (selected || isOfSelectedNode()) {
+					g2.setColor(CanvasPalette.current().accent());
+				}
+				more = ((selected ? 2 : 0) + (isHovered() ? 1 : 0)) * getCanvas().getScreenPixel();
+			}
+		}
+
 		boolean arrow = getUseSelection() == false || this.getDirection() != 0;
 		BasicStroke stroke = getStroke() == stroke1 ? NodeStyle.ARC_STROKE : getStroke();
+		double head = Math.max(1, stroke.getLineWidth() / 1.5);
+		// the head gets wider by as much as the line, and its tip stays where it is
+		double headGrows = 1 + more / (2 * NodeStyle.ARROW_HALF_WIDTH * head);
 
 		// with an arrowhead, stop the line inside the head so it does not show through the tip
 		double endX = pTarget.x, endY = pTarget.y;
 		double length = Math.hypot(pTarget.x - pSource.x, pTarget.y - pSource.y);
 		if (arrow && length > 0) {
-			double back = Math.min(length, NodeStyle.ARROW_LENGTH * Math.max(1, stroke.getLineWidth() / 1.5) * 0.7);
+			double back = Math.min(length, NodeStyle.ARROW_LENGTH * head * headGrows * 0.7);
 			endX -= (pTarget.x - pSource.x) / length * back;
 			endY -= (pTarget.y - pSource.y) / length * back;
 		}
@@ -203,13 +219,21 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		// g2.draw(parallelogram);
 
-		g2.setStroke(stroke);
+		g2.setStroke(more == 0 ? stroke : new BasicStroke((float) (stroke.getLineWidth() + more), stroke.getEndCap(),
+				stroke.getLineJoin(), stroke.getMiterLimit(), stroke.getDashArray(), stroke.getDashPhase()));
 		g2.draw(line);
 		// the line itself keeps the end point, for code that reads it
 		line.setLine(pSource.x, pSource.y, pTarget.x, pTarget.y);
 
-		if (arrow) {
+		if (arrow && more == 0) {
 			drawArrow(g2);
+		} else if (arrow) {
+			java.awt.geom.AffineTransform before = g2.getTransform();
+			g2.translate(pTarget.x, pTarget.y);
+			g2.scale(headGrows, headGrows);
+			g2.translate(-pTarget.x, -pTarget.y);
+			drawArrow(g2);
+			g2.setTransform(before);
 		}
 
 		if (isDisplayLabel()) {
@@ -229,6 +253,10 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			}
 		}
 		
+	}
+
+	private boolean isOfSelectedNode() {
+		return shapeSource != null && shapeSource.isSelectedState() || shapeTarget != null && shapeTarget.isSelectedState();
 	}
 
 	/**
@@ -373,11 +401,11 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 							return;
 						}
 						Debug.println(getClass(), "Inverting Edge " + edge);
-						edge.changeDirection();
-						getCanvas().update();
+						getCanvas().turnArc(edge);
 						update();
 					}
 				});
+				invertEdgeItem.setEnabled(getCanvas().isArcTurnEnabled());
 				popupLine.add(invertEdgeItem);
 			}
 
@@ -426,6 +454,10 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	// by young 1/23/2010
 	public void moveResizeBtn() {
+		if (!getCanvas().isShowingHandles(this)) {
+			hideResizeBtn();
+			return;
+		}
 		if (shape1 == null)
 			if (createResizeBtn() == false)
 				return;

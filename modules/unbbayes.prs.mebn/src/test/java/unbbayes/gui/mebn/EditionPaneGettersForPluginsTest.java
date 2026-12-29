@@ -7,17 +7,27 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
+import javax.swing.JComboBox;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 
 import org.junit.Test;
 
 import unbbayes.controller.mebn.IMEBNMediator;
+import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelBuilder;
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 
 /**
  * Pins what plug-ins do to the open MEBN editor through {@link IMEBNMediator#getMebnEditionPane()} (#2875), so
@@ -101,6 +111,69 @@ public class EditionPaneGettersForPluginsTest {
 			assertSame(tree, shownCard(pane));
 			assertFalse("nothing was shown on screen", window.isShowing());
 		});
+	}
+
+	/**
+	 * What {@code HMLP_Console} does as it turns an HMLP theory into a model, after the resident node calls above.
+	 * Its module isn't in {@code modules/pom.xml} either, so this makes the same calls.
+	 */
+	@Test
+	public void hmlpCanFillTheEditorWithAModel() throws Exception {
+		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork("Converted");
+		SwingUtilities.invokeAndWait(() -> {
+			MEBNNetworkWindow window = new MEBNNetworkWindow(mebn);
+			MEBNController controller = window.getMebnEditionPane().getMebnController();
+			MEBNEditionPane pane = controller.getMebnEditionPane();
+			assertSame("the pane gives the window's controller", window.getController(), controller);
+			Component tree = shownCard(pane);
+			int[] changes = { 0 };
+			pane.addPropertyChangeListener(IMEBNEditionPanelBuilder.MEBN_EDITION_PANEL_CHANGE_PROPERTY,
+					change -> changes[0]++);
+			try {
+				controller.insertDomainMFrag();
+				MFrag mfrag = controller.getCurrentMFrag();
+				ObjectEntityContainer entities = mebn.getObjectEntityContainer();
+				ObjectEntity starship = entities.createObjectEntity("Starship",
+						(ObjectEntity) entities.getRootObjectEntity());
+				assertFalse("the bar doesn't know the new type yet", typesInBar(pane).contains(starship.getType()));
+				pane.getToolBarOVariable().updateListOfTypes();
+				assertTrue("the bar offers the new type", typesInBar(pane).contains(starship.getType()));
+				pane.firePropertyChange(IMEBNEditionPanelBuilder.MEBN_EDITION_PANEL_CHANGE_PROPERTY, true, false);
+				assertEquals("plug-in tabs hear of the change", 1, changes[0]);
+
+				OrdinaryVariable variable = controller.insertOrdinaryVariable(1, 1);
+				assertSame(mfrag, variable.getMFrag());
+				assertNotSame("a new node opens its own tab", tree, shownCard(pane));
+				assertSame(window, pane.getNetworkWindow());
+				pane.getNetworkWindow().getGraphPane().update();
+				assertSame("the drawing has the new node", variable,
+						window.getGraphPane().getNodeUShape(variable).getNode());
+				pane.setMTheoryTreeActive();
+				assertSame(tree, shownCard(pane));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** The types the ordinary variable's bar offers. */
+	private static List<Object> typesInBar(MEBNEditionPane pane) {
+		List<Object> types = new ArrayList<Object>();
+		collectItems(pane.getToolBarOVariable(), types);
+		return types;
+	}
+
+	private static void collectItems(Container parent, List<Object> items) {
+		for (Component child : parent.getComponents()) {
+			if (child instanceof JComboBox) {
+				JComboBox<?> box = (JComboBox<?>) child;
+				for (int i = 0; i < box.getItemCount(); i++) {
+					items.add(box.getItemAt(i));
+				}
+			} else if (child instanceof Container) {
+				collectItems((Container) child, items);
+			}
+		}
 	}
 
 	/** The one visible card below the tab bar. */

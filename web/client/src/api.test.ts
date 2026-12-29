@@ -141,6 +141,13 @@ describe('ownUneditedCopy (#1879)', () => {
     expect(calls[0].url).toBe('/api/networks/mine');
   });
 
+  it('is a guest\'s copy too, whose import answers without an owner token (#1348)', async () => {
+    const { fetcher } = recording(() => Response.json({ ...created, id: 'guests' }, { status: 201 }));
+    await importNetwork(new File(['net {}'], 'asia.net'), fetcher, 'asia');
+    expect(ownerToken('guests')).toBeNull();
+    expect(await ownUneditedCopy('asia', recording(() => Response.json({ id: 'guests', version: 1 })).fetcher)).toBe('guests');
+  });
+
   it('is none once the copy has been edited, for another example, or for a network this browser did not open as an example', async () => {
     remember('edited', 'asia');
     const edited = recording(() => Response.json({ id: 'edited', version: 3 }));

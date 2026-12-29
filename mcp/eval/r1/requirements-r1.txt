@@ -3,3 +3,6 @@
 # Pinned to the version the cross-check was run with. Not needed to generate the networks.
 pgmpy==1.1.2
 problog==2.3.0
+# ProbLog's other compiler (sdd). Cython is what it needs to run. Both from ready-made files: --only-binary=:all:
+PySDD==1.0.7
+Cython==3.3.2

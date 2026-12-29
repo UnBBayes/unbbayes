@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,22 +24,27 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.convert.ConversionException;
+import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PreDestroy;
@@ -46,10 +52,12 @@ import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.web.WebActions;
+import unbbayes.web.auth.AuthMode;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
 import unbbayes.actions.SessionUndoManager;
+import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.RateLimiter;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -112,6 +120,10 @@ public class NetworkService {
 	public static final String DELETES_DISABLED = "deletes_disabled";
 	/** The network was deleted; its owner can still restore it (#1283). */
 	public static final String DELETED_NETWORK = "deleted_network";
+	/** Something only a signed-in caller may do (login ADR §4); signing in lifts it, so no credential was wrong (#1349). */
+	public static final String LOGIN_REQUIRED = "login_required";
+	/** The caller may see this network, but does not have the role this needs (login ADR §5, #1349). */
+	public static final String FORBIDDEN_ROLE = "forbidden_role";
 	/** Delete or restore without the network's owner token (#1283). */
 	public static final String NOT_OWNER = "not_owner";
 	/** Delete of an example's copy that nobody edited (#1283). */
@@ -130,6 +142,12 @@ public class NetworkService {
 	 * actions (#613).
 	 */
 	public static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
+
+	/**
+	 * Actions that make a network. On one that exists they would replace all of it, its name too, which is not an edit of
+	 * it (#2957). REST never takes them as an action on a network; the WebSocket refuses them with sign-in on.
+	 */
+	public static final Set<String> NOT_ON_A_NETWORK = Set.of("new_network", "create_network");
 
 	/**
 	 * The op that {@link #importNetwork} logs as a network's first version: the file's name and its
@@ -159,11 +177,23 @@ public class NetworkService {
 	private final FileAccess noFiles;
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final List<Consumer<String>> deleteListeners = new CopyOnWriteArrayList<>();
+	private final List<Consumer<String>> accessListeners = new CopyOnWriteArrayList<>();
+	private final List<BiConsumer<String, Boolean>> editingListeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
-	/** How fast one client may create or import networks (#1263). */
+	/** How long a client's action may fit soft evidence on several nodes (#3886). */
+	private volatile Duration softEvidenceLimit = NetworkSession.DEFAULT_SOFT_EVIDENCE_LIMIT;
+	/** How fast one account may create or import networks (#1263). */
 	private final RateLimiter creations;
+	/** The same for everybody without an account behind one address: a class at once, then the same rate (#3592). */
+	private final RateLimiter addressCreations;
+	/** The limits per guest and per account (#1348); only a server with sign-in on has any of them. */
+	private volatile AccountLimits accounts;
+	/** How fast one guest may create or import networks (#1348), besides the rate of their address. */
+	private volatile RateLimiter guestCreations;
+	/** Held while an owner's networks are counted and one is added, so two at once cannot both be the last one allowed. */
+	private final Object[] ownerLocks = java.util.stream.Stream.generate(Object::new).limit(64).toArray();
 	/** How fast one client may delete networks (#1261): the same rate as creating them. */
 	private final RateLimiter deletions;
 	/** How long a deleted network can be restored before the purge (#1283). */
@@ -171,6 +201,9 @@ public class NetworkService {
 	/** SHA-256 of the operator's admin token (#1283); null when there is none. */
 	private volatile String adminHash;
 	private final SecureRandom random = new SecureRandom();
+	/** The value of {@code unbbayes.web.allow-delete} that turns deleting on together with sign-in (#3434). */
+	static final String WITH_SIGN_IN = "with-sign-in";
+
 	/** Whether networks may be deleted at all (#1261); a public server with no sign-in turns it off. */
 	private volatile boolean allowDelete = true;
 
@@ -190,6 +223,10 @@ public class NetworkService {
 		/** Null until loaded, and again after a failed commit, so the next op reloads from the log. */
 		NetworkSession session;
 		long version;
+		/** Whether it was a guest's when it was loaded: then a guest's limits apply to it (#1348). */
+		boolean guests;
+		/** While only the owner may edit the network (#3888): the author their edits have. Null while everybody may as their role says. */
+		String onlyAuthor;
 		/** When the network was last used (service clock, ms): the order of unloading (#1263). */
 		volatile long lastUsed;
 		/**
@@ -197,6 +234,8 @@ public class NetworkService {
 		 * sweep never unloads a network with work in hand, and never skips one that is really idle.
 		 */
 		final AtomicInteger inFlight = new AtomicInteger();
+		/** Down once the network is closed and out of {@link NetworkService#open}: the next op opens it again (#3737). */
+		final CountDownLatch closed = new CountDownLatch(1);
 		final Map<String, OpResult> rejections = new LinkedHashMap<>(16, 0.75f, false) {
 			private static final long serialVersionUID = 1L;
 
@@ -206,15 +245,26 @@ public class NetworkService {
 			}
 		};
 
-		OpenNetwork(String id, int queueCapacity) {
+		OpenNetwork(String id, int queueCapacity, long now) {
 			this.id = id;
-			this.executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-					new ArrayBlockingQueue<>(queueCapacity), runnable -> {
-						Thread thread = new Thread(runnable, "network-" + id);
-						thread.setDaemon(true);
-						return thread;
-					}, new ThreadPoolExecutor.AbortPolicy());
+			this.lastUsed = now; // else a new network would look like the one not used for the longest time
+			this.executor = executor(id, queueCapacity);
 		}
+	}
+
+	/**
+	 * The executor of one network. Its thread is there from the start: with a thread that starts with the first op, an
+	 * op queued while that one is refused by a {@code shutdown()} is never run, and nobody hears of it (#3737).
+	 */
+	static ThreadPoolExecutor executor(String id, int queueCapacity) {
+		ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+				new ArrayBlockingQueue<>(queueCapacity), runnable -> {
+					Thread thread = new Thread(runnable, "network-" + id);
+					thread.setDaemon(true);
+					return thread;
+				}, new ThreadPoolExecutor.AbortPolicy());
+		executor.prestartCoreThread();
+		return executor;
 	}
 
 	/** Thrown on an executor's thread when a network cannot be loaded. */
@@ -279,8 +329,10 @@ public class NetworkService {
 			@Value("${unbbayes.web.snapshot-every:100}") int snapshotEvery,
 			@Value("${unbbayes.web.max-nodes:" + DEFAULT_MAX_NODES + "}") int maxNodes, Limits limits) {
 		this.limits = limits;
+		setAccountLimits(AccountLimits.DEFAULTS);
 		// createPerMinute at once, then that many a minute, per client (#1263)
 		this.creations = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
+		this.addressCreations = new RateLimiter(limits.createPerMinute() / 60.0, limits.addressCreateBurst());
 		this.deletions = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
 		if (maxNodes < 1) {
 			throw new IllegalArgumentException("maxNodes must be at least 1");
@@ -300,19 +352,42 @@ public class NetworkService {
 		this.snapshotEvery = snapshotEvery;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
-		// unload idle networks, and the least recently used above the cap (#1263)
+		// unload idle networks, and the least recently used above the cap (#1263). Every minute, so nothing here may ask the
+		// database, or it could never sleep while a tab is open (#3875); what does is in HourlyCleanUp
 		sweeper.scheduleWithFixedDelay(() -> {
 			try {
 				sweep(clock.getAsLong());
-				purgeExpired(clock.getAsLong());
 			} catch (RuntimeException e) {
 				this.log().warn("sweeping idle networks failed", e);
 			}
 		}, 1, 1, TimeUnit.MINUTES);
 	}
 
+	/** For tests: how long a client's action may fit soft evidence, see {@link NetworkSession#setSoftEvidenceLimit}. */
+	void setSoftEvidenceLimit(Duration limit) {
+		softEvidenceLimit = limit;
+	}
+
 	private Logger log() {
 		return log;
+	}
+
+	/** Sets the limits per guest and per account ({@code unbbayes.web.limits.guest.*} and {@code .user.*}, #1348). */
+	@Autowired
+	public final void setAccountLimits(AccountLimits accounts) {
+		this.accounts = accounts;
+		int perMinute = accounts.guest().createPerMinute();
+		this.guestCreations = new RateLimiter(perMinute / 60.0, perMinute);
+	}
+
+	/** The most nodes a network may have here, a guest's aside. */
+	public int maxNodes() {
+		return maxNodes;
+	}
+
+	/** The most table cells a compile may need here, a guest's aside. */
+	public long maxCompileCells() {
+		return limits.compileCells();
 	}
 
 	/**
@@ -348,8 +423,18 @@ public class NetworkService {
 	 * @throws LimitExceededException with {@link #RATE_LIMITED}, {@link #NETWORK_LIMIT} or {@link #STORAGE_LIMIT}
 	 */
 	public String create(String client) {
-		checkCreationRate(client);
-		return createChecked();
+		return create(client, Ownership.LEGACY);
+	}
+
+	/**
+	 * As {@link #create(String)}, for this owner (#1349), within what a guest or an account may have (#1348).
+	 *
+	 * @throws LimitExceededException also with {@link #LOGIN_REQUIRED} for a guest who has as many as they may
+	 */
+	public String create(String client, Ownership ownership) {
+		checkOwned(ownership); // before the rate: waiting would not help
+		checkCreationRate(client, ownership);
+		return createChecked(ownership);
 	}
 
 	/** Who a request's client is for the limits: see {@link ClientAddress}. */
@@ -357,24 +442,64 @@ public class NetworkService {
 		return ClientAddress.of(remoteAddress, forwardedFor, limits.trustProxy());
 	}
 
-	/** Refuses a creation that comes too fast from one client (#1263). */
-	private void checkCreationRate(String client) {
+	/**
+	 * Refuses a creation that comes too fast (#1263): from one address, or for an account from that account, so that a
+	 * classroom behind one address does not share its rate. A guest has a rate of their own and their address's (#1348),
+	 * since a new cookie is a new guest.
+	 */
+	private void checkCreationRate(String client, Ownership ownership) {
 		if (client == null) {
 			return;
 		}
-		long wait = creations.tryAcquire(client);
+		if (ownership.ownerUser() != null) {
+			checkRate(creations, "user:" + ownership.ownerUser(), limits.createPerMinute(), "with this account");
+			return;
+		}
+		if (ownership.ownerGuest() != null) {
+			checkRate(guestCreations, ownership.ownerGuest(), accounts.guest().createPerMinute(), "from this browser");
+		}
+		checkRate(addressCreations, client, limits.createPerMinute(), "from this address");
+	}
+
+	private static void checkRate(RateLimiter limiter, String key, int perMinute, String where) {
+		long wait = limiter.tryAcquire(key);
 		if (wait > 0) {
 			long seconds = (wait + 999) / 1000;
-			throw new LimitExceededException(RATE_LIMITED, "too many networks created or imported from this address "
-					+ "(the limit is " + limits.createPerMinute() + " a minute)", "Try again in " + seconds + " s.", wait);
+			throw new LimitExceededException(RATE_LIMITED, "too many networks created or imported " + where
+					+ " (the limit is " + perMinute + " a minute)", "Try again in " + seconds + " s.", wait);
 		}
 	}
 
-	private String createChecked() {
-		checkRoomForNetwork();
-		String id = UUID.randomUUID().toString();
-		oplog.create(id);
-		return id;
+	private String createChecked(Ownership ownership) {
+		synchronized (lockOf(ownership)) {
+			checkOwned(ownership);
+			checkRoomForNetwork();
+			String id = UUID.randomUUID().toString();
+			oplog.create(id, ownership);
+			return id;
+		}
+	}
+
+	/** The lock for an owner's number of networks. It holds within this server, and there is one (login ADR §2). */
+	private Object lockOf(Ownership ownership) {
+		return ownership.needsToken() ? new Object() : ownerLocks[Math.floorMod(ownership.hashCode(), ownerLocks.length)];
+	}
+
+	/** Refuses another network to a guest or an account who has as many as they may (#1348). */
+	private void checkOwned(Ownership ownership) {
+		if (ownership.needsToken()) {
+			return;
+		}
+		int most = ownership.ownerUser() != null ? accounts.userNetworks() : accounts.guest().networks();
+		if (oplog.countOwned(ownership) < most) {
+			return;
+		}
+		if (ownership.ownerUser() != null) {
+			throw new LimitExceededException(NETWORK_LIMIT, "you already have " + most + " networks, the most an account keeps",
+					"Delete one first.");
+		}
+		throw LimitExceededException.forGuest(GuestLimit.NETWORKS, "a guest can keep " + most + " networks at a time",
+				isDeleteAllowed() ? "Sign in to keep more, or delete one first." : "Sign in to keep more.");
 	}
 
 	/**
@@ -410,6 +535,49 @@ public class NetworkService {
 	public CompletableFuture<OpResult> submit(String networkId, Op op) {
 		String clientOpId = op == null ? null : op.clientOpId();
 		return onExecutor(networkId, clientOpId, net -> apply(net, op));
+	}
+
+	/**
+	 * As {@link #submit}, for an edit from the editor (#3809): one that is logged already under another author is not made
+	 * again. A browser keeps the edits that had no answer when its page was left, and makes them again later, perhaps after
+	 * somebody signed in. The first copy can still be on its way then, so it can also arrive after the second.
+	 * <p>
+	 * Everybody who has the network open sees the ids of its edits, so the id alone does not prove that it is the same edit:
+	 * the action and the arguments must be the same too. The log keeps the first author.
+	 */
+	public CompletableFuture<OpResult> submitFromEditor(String networkId, Op op) {
+		String clientOpId = op == null ? null : op.clientOpId();
+		return onExecutor(networkId, clientOpId, net -> {
+			if (clientOpId != null && !clientOpId.isBlank() && !isReadOnly(op.action()) && logged(net, op).isEmpty()) {
+				Optional<OpRecord> others = oplog.findByIds(net.id, List.of(clientOpId)).stream()
+						.filter(record -> sameCall(record, op)).findFirst();
+				if (others.isPresent()) {
+					return firstResult(net, others.get());
+				}
+			}
+			return apply(net, op);
+		});
+	}
+
+	/**
+	 * Which of these edits are logged, by their ids and whoever made them (#3809). It is asked on the network's executor, so
+	 * every edit that arrived before the question counts. The ids are enough here: each is 128 random bits, and only somebody
+	 * who saw the logged edit can know it.
+	 *
+	 * @return accepted, with the ids that are logged as {@code data.logged}
+	 */
+	public CompletableFuture<OpResult> whichAreLogged(String networkId, String clientOpId, Collection<String> ids) {
+		return onExecutor(networkId, clientOpId, net -> {
+			JSONArray logged = new JSONArray(oplog.findByIds(net.id, ids).stream().map(OpRecord::clientOpId).distinct().toList());
+			return OpResult.accepted(net.id, net.version, clientOpId, false,
+					new JSONObject().put("ok", true).put("data", new JSONObject().put("logged", logged)));
+		});
+	}
+
+	/** The answer that a logged edit got when it was made, for a resend. */
+	private static OpResult firstResult(OpenNetwork net, OpRecord record) {
+		return OpResult.accepted(net.id, record.version(), record.clientOpId(), true, new JSONObject(record.result()))
+				.asDuplicate();
 	}
 
 	/**
@@ -470,10 +638,9 @@ public class NetworkService {
 				return OpResult.rejected(net.id, net.version, null, INVALID_OP,
 						"version " + version + " is not between 0 and " + net.version, null);
 			}
-			NetworkSession scratch = replay(net.id, version);
-			ActionResult result = actions.run(scratch, action, args);
-			return result.isOk() ? OpResult.accepted(net.id, version, null, false, result.toJSON())
-					: OpResult.rejected(net.id, version, null, result);
+			Ran ran = run(net, replay(net.id, version), action, args);
+			return ran.result().isOk() ? OpResult.accepted(net.id, version, null, false, ran.result().toJSON())
+					: ran.rejected(net.id, version, null);
 		});
 	}
 
@@ -518,13 +685,25 @@ public class NetworkService {
 	 */
 	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client,
 			String example) {
+		return importNetwork(author, fileName, content, client, example, Ownership.LEGACY);
+	}
+
+	/** As {@link #importNetwork(String, String, byte[], String, String)}, for this owner (#1349). */
+	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client,
+			String example, Ownership ownership) {
 		if (example != null) {
 			if (!EXAMPLE_ID.matcher(example).matches()) {
 				return CompletableFuture.completedFuture(OpResult.rejected(null, -1, null,
 						ActionException.INVALID_ARGUMENTS, "example must be a short id such as asia", null));
 			}
 		}
-		checkCreationRate(client);
+		AccountLimits.Guest guest = ownership.ownerGuest() == null ? null : accounts.guest();
+		if (guest != null && content.length > guest.importBytes()) {
+			throw LimitExceededException.forGuest(GuestLimit.IMPORT, "the file has " + content.length
+					+ " bytes; a guest can import up to " + guest.importBytes(), "Sign in to import larger files.");
+		}
+		checkOwned(ownership);
+		checkCreationRate(client, ownership);
 		NetworkFiles.Loaded loaded;
 		try {
 			loaded = NetworkFiles.read(fileName, content, maxNodes);
@@ -532,7 +711,10 @@ public class NetworkService {
 			return CompletableFuture.completedFuture(
 					OpResult.rejected(null, -1, null, e.getCode(), e.getMessage(), e.getHint()));
 		}
-		String id = createChecked();
+		if (guest != null && loaded.network().getNodeCount() > guest.nodes()) {
+			throw tooManyNodes(guest);
+		}
+		String id = createChecked(ownership);
 		String by = author == null || author.isBlank() ? ANONYMOUS : author;
 		String clientOpId = "import-" + id;
 		JSONObject args = new JSONObject().put("fileName", fileName).put("content",
@@ -546,6 +728,7 @@ public class NetworkService {
 						"network " + net.id + " is not empty", null);
 			}
 			NetworkSession session = newSession(loaded.network());
+			net.guests = guest != null;
 			ActionResult described = actions.run(session, "describe_network", new JSONObject());
 			if (!described.isOk()) {
 				return OpResult.rejected(net.id, net.version, clientOpId, described);
@@ -602,8 +785,33 @@ public class NetworkService {
 	 * @param version    its latest version: how many edits it has had
 	 * @param created    when it was created
 	 * @param lastChange when it last changed
+	 * @param role       what the caller may do there, viewer or editor, if it is somebody else's and they joined it (#1349);
+	 *                   else null, and left out
+	 * @param by         the display name of that network's owner; null and left out together with {@code role}
+	 * @param byProviders the ids of the providers that the owner signs in with, because anybody can choose any name; null
+	 *                   and left out together with {@code role}
+	 * @param deletedAt  when it was deleted, for one that can still be restored (#3434); else null, and left out
+	 * @param restorableUntil until when it can be restored; null and left out together with {@code deletedAt}
+	 * @param onlyOwnerEdits true while nobody but the caller, its owner, may edit it (#3888); else null, and left out
 	 */
-	public record Listed(String id, String name, long version, Instant created, Instant lastChange) {
+	public record Listed(String id, String name, long version, Instant created, Instant lastChange,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String role,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String by,
+			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> byProviders,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Instant deletedAt,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean onlyOwnerEdits) {
+	}
+
+	/** This network, which the caller joined, with their role there and who owns it. */
+	public static Listed joined(Listed network, String role, String by, List<String> byProviders) {
+		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role, by, byProviders,
+				network.deletedAt(), network.restorableUntil(), null); // the role is what the owner gave, as in the Share dialog
+	}
+
+	private Listed listed(OpLog.Entry e) {
+		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null, null, null, e.deletedAt(),
+				e.deletedAt() == null ? null : e.deletedAt().plus(retention), e.onlyOwnerEdits() ? true : null);
 	}
 
 	/**
@@ -611,6 +819,18 @@ public class NetworkService {
 	 * alone, so no network is opened. What it lists depends on {@link ListMode}.
 	 */
 	public List<Listed> list(int limit) {
+		return list(limit, oplog::list);
+	}
+
+	/**
+	 * As {@link #list}, without the networks made while sign-in was on (#2968): what everyone may see when it is off,
+	 * whatever {@link ListMode} says.
+	 */
+	public List<Listed> listLegacy(int limit) {
+		return list(limit, oplog::listLegacy);
+	}
+
+	private List<Listed> list(int limit, java.util.function.IntFunction<List<OpLog.Entry>> entries) {
 		List<Listed> listed = new ArrayList<>();
 		if (listMode == ListMode.NONE) {
 			return listed;
@@ -622,8 +842,8 @@ public class NetworkService {
 		if (listMode == ListMode.GALLERY) {
 			return listed;
 		}
-		for (OpLog.Entry e : oplog.list(limit)) {
-			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
+		for (OpLog.Entry e : entries.apply(limit)) {
+			listed.add(listed(e));
 			if (listed.size() >= limit) {
 				break;
 			}
@@ -683,9 +903,125 @@ public class NetworkService {
 		return null;
 	}
 
+	/**
+	 * The networks an account owns (#1349), the most recently changed first, at most {@code limit}. They are the
+	 * caller's own, so {@link ListMode} does not apply.
+	 */
+	public List<Listed> listOwned(UUID user, int limit) {
+		return oplog.listOwned(user, limit).stream()
+				.map(this::listed).toList();
+	}
+
+	/** As {@link #listOwned(UUID, int)}, for the networks of others the account is a member of (#1349), without its role. */
+	public List<Listed> listJoined(UUID user, int limit) {
+		return oplog.listJoined(user, limit).stream().map(this::listed).toList();
+	}
+
+	/** As {@link #listOwned(UUID, int)}, for a guest (#1348). */
+	public List<Listed> listOwnedByGuest(String principal, int limit) {
+		return oplog.listOwnedByGuest(principal, limit).stream()
+				.map(this::listed).toList();
+	}
+
+	/**
+	 * The networks of this account or guest that were deleted and can still be restored (#3434), the most recently deleted
+	 * first. One past its time is left out, even if the purge has not come to it yet.
+	 */
+	public List<Listed> listDeleted(Ownership owner, int limit) {
+		return oplog.listDeleted(owner, Instant.ofEpochMilli(clock.getAsLong()).minus(retention), limit).stream()
+				.map(this::listed).toList();
+	}
+
+	/** How many live networks this guest has (#1348). */
+	public long guestNetworkCount(String principal) {
+		return oplog.countOwned(Ownership.ofGuest(principal));
+	}
+
+	/** Who the network belongs to (#1349), deleted or not; empty if there is no such network. */
+	public Optional<Ownership> ownership(String networkId) {
+		return networkId == null ? Optional.empty() : oplog.ownership(networkId);
+	}
+
 	/** The accepted ops after {@code version}, in order; empty for an unknown network. */
 	public List<OpRecord> opsAfter(String networkId, long version) {
 		return oplog.read(networkId, version);
+	}
+
+	/**
+	 * Gives a network to an account (#1349), if it still belongs to {@code from}; its owner token stops working. Whether
+	 * the account may have it is for the caller to check.
+	 *
+	 * @param evenDeleted whether a deleted network may be claimed too, which restores it
+	 * @return false if it was given away, deleted or purged in the meantime
+	 */
+	public boolean claim(String networkId, Ownership from, UUID user, boolean evenDeleted) {
+		boolean claimed = oplog.claim(networkId, from, user, evenDeleted);
+		if (claimed) {
+			accessChanged(networkId);
+		}
+		return claimed;
+	}
+
+	/** Whether nobody but its owner may edit the network now (#3888). */
+	public boolean isOnlyOwnerEdits(String networkId) {
+		return networkId != null && oplog.isOnlyOwnerEdits(networkId);
+	}
+
+	/**
+	 * Switches editing off or on for everybody but the owner (#3888). It takes its turn among the network's edits: those
+	 * accepted before it stay, and one that was allowed when it arrived but comes after it is refused. The listeners are
+	 * told in the same turn. Whether the caller may do it is for them to check.
+	 *
+	 * @return an accepted result once it counts; rejected for a network that no account owns
+	 */
+	public CompletableFuture<OpResult> setOnlyOwnerEdits(String networkId, boolean onlyOwner) {
+		return onExecutor(networkId, null, net -> {
+			if (!oplog.setOnlyOwnerEdits(networkId, onlyOwner)) {
+				return OpResult.rejected(networkId, net.version, null, UNKNOWN_NETWORK, "no network " + networkId + " of an account", null);
+			}
+			net.onlyAuthor = onlyAuthor(networkId);
+			for (BiConsumer<String, Boolean> listener : editingListeners) {
+				try {
+					listener.accept(networkId, onlyOwner);
+				} catch (RuntimeException e) {
+					log.warn("network {}: a listener failed on switching who edits", networkId, e);
+				}
+			}
+			return OpResult.accepted(networkId, net.version, null, false, null);
+		});
+	}
+
+	/** Called on the network's executor after {@link #setOnlyOwnerEdits}, with whether only the owner may edit now. */
+	public void addEditingListener(BiConsumer<String, Boolean> listener) {
+		editingListeners.add(listener);
+	}
+
+	/** The author whose edits are the only ones allowed now, as the log says; null if there is no such limit. */
+	private String onlyAuthor(String networkId) {
+		return !oplog.isOnlyOwnerEdits(networkId) ? null
+				: oplog.ownership(networkId).map(Ownership::ownerUser).map(Ownership::authorOf).orElse(null);
+	}
+
+	/** Why an edit is refused while only the owner may edit (#3888). */
+	public static LimitExceededException onlyOwnerEdits() {
+		return new LimitExceededException(FORBIDDEN_ROLE, "the owner has switched editing off for everybody else",
+				"Wait until the owner switches it on again, or work in a copy.");
+	}
+
+	/** Says that somebody may no longer open a network, for example because a share link was revoked (#1349). */
+	public void accessChanged(String networkId) {
+		accessListeners.forEach(listener -> listener.accept(networkId));
+	}
+
+	/** Called with a network's id after who may open it changed, so that open editors can be checked again (#1349). */
+	public void addAccessListener(Consumer<String> listener) {
+		accessListeners.add(listener);
+	}
+
+	/** True for an action this service runs that changes nothing. */
+	public boolean isReadOnly(String action) {
+		Action found = action == null ? null : actions.get(action);
+		return found != null && found.isReadOnly();
 	}
 
 	/** The network's latest version, from the log; 0 for an unknown network. */
@@ -763,8 +1099,16 @@ public class NetworkService {
 	public void close(String networkId) {
 		OpenNetwork net = open.get(networkId);
 		if (net != null) {
+			close(net);
+		}
+	}
+
+	private void close(OpenNetwork net) {
+		try {
 			stop(net);
-			open.remove(networkId, net);
+		} finally {
+			open.remove(net.id, net);
+			net.closed.countDown();
 		}
 	}
 
@@ -796,6 +1140,18 @@ public class NetworkService {
 	 *                                {@link #DELETED_NETWORK}, {@link #NOT_OWNER} or {@link #EXAMPLE_COPY}
 	 */
 	public boolean delete(String networkId, String client, String ownerToken) {
+		return delete(networkId, client, ownerToken, false);
+	}
+
+	/**
+	 * As {@link #delete(String, String, String)}, for a caller already known to be the network's owner by their
+	 * account or guest principal (#1349), so with no token. The example-copy rule does not apply: the copy is theirs alone.
+	 */
+	public boolean deleteAsOwner(String networkId, String client) {
+		return delete(networkId, client, null, true);
+	}
+
+	private boolean delete(String networkId, String client, String ownerToken, boolean asOwner) {
 		if (!allowDelete) {
 			throw disabled();
 		}
@@ -816,6 +1172,9 @@ public class NetworkService {
 			}
 			return false;
 		}
+		if (asOwner) {
+			return softDelete(networkId);
+		}
 		checkOwner(networkId, ownerToken);
 		if (isUneditedExampleCopy(networkId)) {
 			throw new LimitExceededException(EXAMPLE_COPY, "this is an example's copy that nobody has edited yet",
@@ -832,6 +1191,24 @@ public class NetworkService {
 	 * @throws LimitExceededException with {@link #NOT_DELETED} or {@link #NOT_OWNER}
 	 */
 	public boolean restore(String networkId, String ownerToken) {
+		return restore(networkId, ownerToken, false);
+	}
+
+	/**
+	 * As {@link #restore(String, String)}, for the network's owner by account or guest principal (#1349), if they have
+	 * room for one more (#1348).
+	 */
+	public boolean restoreAsOwner(String networkId) {
+		Ownership ownership = ownership(networkId).orElse(Ownership.LEGACY);
+		synchronized (lockOf(ownership)) {
+			if (isDeleted(networkId)) {
+				checkOwned(ownership);
+			}
+			return restore(networkId, null, true);
+		}
+	}
+
+	private boolean restore(String networkId, String ownerToken, boolean asOwner) {
 		if (networkId == null) {
 			return false;
 		}
@@ -841,8 +1218,10 @@ public class NetworkService {
 		if (oplog.deletedAt(networkId).isEmpty()) {
 			return false;
 		}
-		checkOwner(networkId, ownerToken);
-		return oplog.restore(networkId);
+		if (!asOwner) {
+			checkOwner(networkId, ownerToken);
+		}
+		return oplog.restore(networkId, Instant.ofEpochMilli(clock.getAsLong()));
 	}
 
 	/**
@@ -859,19 +1238,25 @@ public class NetworkService {
 
 	/** Refuses a delete or restore without the owner's (or the operator's) token, in constant time. */
 	private void checkOwner(String networkId, String token) {
-		if (token != null && !token.isEmpty()) {
-			byte[] given = sha256(token).getBytes(StandardCharsets.US_ASCII);
-			Optional<String> owner = oplog.ownerHash(networkId);
-			boolean ok = owner.isPresent() && MessageDigest.isEqual(given, owner.get().getBytes(StandardCharsets.US_ASCII));
-			if (adminHash != null) {
-				ok |= MessageDigest.isEqual(given, adminHash.getBytes(StandardCharsets.US_ASCII));
-			}
-			if (ok) {
-				return;
-			}
+		if (!holdsOwnerToken(networkId, token) & !isOperatorToken(token)) {
+			throw new LimitExceededException(NOT_OWNER, "only whoever made this network may delete or restore it",
+					"Delete it from the browser that made it.");
 		}
-		throw new LimitExceededException(NOT_OWNER, "only whoever made this network may delete or restore it",
-				"Delete it from the browser that made it.");
+	}
+
+	/** Whether this is the network's owner token (#1283), compared in constant time. */
+	public boolean holdsOwnerToken(String networkId, String token) {
+		return token != null && !token.isEmpty() && networkId != null && same(token, oplog.ownerHash(networkId).orElse(null));
+	}
+
+	/** Whether this is the operator's admin token ({@code unbbayes.web.admin-token}), compared in constant time. */
+	public boolean isOperatorToken(String token) {
+		return token != null && !token.isEmpty() && same(token, adminHash);
+	}
+
+	private static boolean same(String token, String hash) {
+		return hash != null && MessageDigest.isEqual(sha256(token).getBytes(StandardCharsets.US_ASCII),
+				hash.getBytes(StandardCharsets.US_ASCII));
 	}
 
 	/** True for an imported copy of an example (import arg {@code example}) still at version 1. */
@@ -914,19 +1299,84 @@ public class NetworkService {
 		// an op that arrived meanwhile may have reopened it: unload that too, so the next op finds it deleted
 		close(networkId);
 		if (deleted) {
-			for (Consumer<String> listener : deleteListeners) {
-				try {
-					listener.accept(networkId);
-				} catch (RuntimeException e) {
-					log.warn("network {}: a delete listener failed", networkId, e);
-				}
-			}
-			if (retention.isZero()) {
-				// anything deleted up to now; a finite cutoff, which every store can hold
-				purge(networkId, Instant.ofEpochMilli(clock.getAsLong() + 1));
-			}
+			afterDelete(networkId);
 		}
 		return deleted;
+	}
+
+	/**
+	 * Does what follows a soft delete that the store has already made, for one that came with its owner's account (#3824):
+	 * unloads the network and closes its editors, as after {@link #delete(String)}.
+	 */
+	public void deletedInStore(String networkId) {
+		close(networkId);
+		afterDelete(networkId);
+	}
+
+	/** Closes the editors of a network just deleted, and purges it when the retention is zero. */
+	private void afterDelete(String networkId) {
+		for (Consumer<String> listener : deleteListeners) {
+			try {
+				listener.accept(networkId);
+			} catch (RuntimeException e) {
+				log.warn("network {}: a delete listener failed", networkId, e);
+			}
+		}
+		if (retention.isZero()) {
+			// anything deleted up to now; a finite cutoff, which every store can hold
+			purge(networkId, Instant.ofEpochMilli(clock.getAsLong() + 1));
+		}
+	}
+
+	/**
+	 * Deletes every guest's network that nobody has edited or restored for as long as a guest's is kept (#1348). It is a
+	 * soft delete, so the guest can restore it until the purge. It does not depend on {@link #isDeleteAllowed}, which is
+	 * about what clients may do.
+	 *
+	 * @return how many it deleted
+	 */
+	public int expireGuestNetworks() {
+		Instant now = Instant.ofEpochMilli(clock.getAsLong());
+		return expire(Ownership.State.GUEST, now.minus(accounts.guest().keptFor()), now);
+	}
+
+	/**
+	 * Deletes the networks from before accounts that nobody claimed (#1349), once the grace period has been over for as
+	 * long as a guest's network is kept, and only those not edited or restored for that long either. It is a soft delete:
+	 * the owner token's holder can claim the network until the purge.
+	 *
+	 * @param graceEnd when the grace period ends or ended
+	 * @return how many it deleted
+	 */
+	public int expireLegacyNetworks(Instant graceEnd) {
+		Instant now = Instant.ofEpochMilli(clock.getAsLong());
+		return now.isAfter(legacyNetworksDeletedFrom(graceEnd))
+				? expire(Ownership.State.LEGACY, now.minus(accounts.guest().keptFor()), now) : 0;
+	}
+
+	/**
+	 * From when {@link #expireLegacyNetworks} deletes networks that nobody claimed.
+	 *
+	 * @param graceEnd when the grace period ends or ended
+	 */
+	public Instant legacyNetworksDeletedFrom(Instant graceEnd) {
+		return graceEnd.plus(accounts.guest().keptFor());
+	}
+
+	private int expire(Ownership.State state, Instant cutoff, Instant now) {
+		int expired = 0;
+		for (String id : oplog.unchangedSince(state, cutoff)) {
+			try {
+				if (oplog.expire(id, state, cutoff, now)) {
+					close(id);
+					afterDelete(id);
+					expired++;
+				}
+			} catch (RuntimeException e) {
+				log.warn("network {}: an unused network could not be deleted; it is tried again later", id, e);
+			}
+		}
+		return expired;
 	}
 
 	/**
@@ -940,13 +1390,18 @@ public class NetworkService {
 		}
 	}
 
-	/** Purges the networks deleted more than the retention ago (#1283); runs with the idle sweep. */
+	/** Purges the networks deleted more than the retention ago (#1283); {@link NetworkPurge} asks for it once an hour. */
+	void purgeExpired() {
+		purgeExpired(clock.getAsLong());
+	}
+
+	/** As {@link #purgeExpired()}, at the time {@code now}. */
 	void purgeExpired(long now) {
 		Instant cutoff = Instant.ofEpochMilli(now).minus(retention);
 		for (String id : oplog.deletedBefore(cutoff)) {
 			try {
 				purge(id, cutoff);
-			} catch (RuntimeException e) {
+			} catch (RuntimeException | Error e) {
 				log.warn("network {}: the purge failed; it is tried again later", id, e);
 			}
 		}
@@ -1006,8 +1461,27 @@ public class NetworkService {
 		sweeper.submit(() -> { }).get(60, TimeUnit.SECONDS);
 	}
 
-	/** Turns deleting networks on or off ({@code unbbayes.web.allow-delete}, default on; #1261). */
-	@Value("${unbbayes.web.allow-delete:true}")
+	/**
+	 * Reads {@code unbbayes.web.allow-delete}: {@code true} (the default), {@code false}, or {@value #WITH_SIGN_IN}, which a
+	 * public server uses: without accounts nobody may delete there, with them everyone may delete their own (#3434).
+	 */
+	@Autowired
+	void setAllowDelete(@Value("${unbbayes.web.allow-delete:true}") String allow,
+			@Value("${unbbayes.web.auth.mode:off}") String authMode) {
+		String value = allow.strip();
+		if (WITH_SIGN_IN.equalsIgnoreCase(value)) {
+			setAllowDelete(AuthMode.parse(authMode) == AuthMode.ON);
+			return;
+		}
+		try {
+			setAllowDelete(Boolean.TRUE.equals(DefaultConversionService.getSharedInstance().convert(value, Boolean.class)));
+		} catch (ConversionException e) {
+			throw new IllegalArgumentException("unbbayes.web.allow-delete must be true, false or " + WITH_SIGN_IN + ", not \""
+					+ allow + "\"", e);
+		}
+	}
+
+	/** Turns deleting networks on or off (#1261). */
 	public void setAllowDelete(boolean allowDelete) {
 		this.allowDelete = allowDelete;
 	}
@@ -1041,9 +1515,7 @@ public class NetworkService {
 	public void shutdown() {
 		shutDown = true;
 		sweeper.shutdownNow();
-		for (OpenNetwork net : open.values()) {
-			stop(net);
-		}
+		open.values().forEach(this::close);
 		open.clear();
 	}
 
@@ -1054,7 +1526,18 @@ public class NetworkService {
 		OpResult run(OpenNetwork net) throws LoadException;
 	}
 
+	/** How long an op waits for its network to finish closing, in seconds. A network with ops in hand is not unloaded, so it is quick. */
+	private static final int CLOSING_SECONDS = 5;
+
 	private CompletableFuture<OpResult> onExecutor(String networkId, String clientOpId, Task task) {
+		return onExecutor(networkId, clientOpId, task, true);
+	}
+
+	/**
+	 * @param again whether to wait and try once more if the network is just being unloaded (#3737). The caller's thread
+	 *              waits, so that the ops of one client keep their order.
+	 */
+	private CompletableFuture<OpResult> onExecutor(String networkId, String clientOpId, Task task, boolean again) {
 		if (shutDown) {
 			return CompletableFuture.completedFuture(
 					OpResult.rejected(networkId, -1, clientOpId, CLOSED, "the service is shutting down", null));
@@ -1091,6 +1574,9 @@ public class NetworkService {
 			});
 		} catch (RejectedExecutionException e) {
 			net.inFlight.decrementAndGet();
+			if (again && net.executor.isShutdown() && awaitClosed(net)) {
+				return onExecutor(networkId, clientOpId, task, false);
+			}
 			future.complete(net.executor.isShutdown()
 					? OpResult.rejected(networkId, -1, clientOpId, CLOSED, "the network is closing",
 							"Send the op again: the network reopens.")
@@ -1098,6 +1584,16 @@ public class NetworkService {
 							"network " + networkId + " already has " + queueCapacity + " ops waiting"));
 		}
 		return future;
+	}
+
+	/** Waits until a network that is closing is closed; false if that takes too long. */
+	private static boolean awaitClosed(OpenNetwork net) {
+		try {
+			return net.closed.await(CLOSING_SECONDS, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
 	}
 
 	private interface Body {
@@ -1133,7 +1629,7 @@ public class NetworkService {
 	}
 
 	private OpenNetwork openOrNull(String networkId) {
-		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
+		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity, clock.getAsLong()) : null;
 	}
 
 	private static void stop(OpenNetwork net) {
@@ -1151,6 +1647,12 @@ public class NetworkService {
 	/** For tests: the actions ops can run. */
 	ActionRegistry actions() {
 		return actions;
+	}
+
+	/** For tests: true while the network is being closed and takes no more ops. */
+	boolean isClosing(String networkId) {
+		OpenNetwork net = open.get(networkId);
+		return net != null && net.executor.isShutdown();
 	}
 
 	/** For tests: runs {@code work} on the network's executor, as an op would. */
@@ -1172,13 +1674,13 @@ public class NetworkService {
 	/** A session on {@code network} (null for none), with no file and no file access. */
 	private NetworkSession newSession(ProbabilisticNetwork network) {
 		NetworkSession session = new NetworkSession(network, new SessionUndoManager(), null);
-		session.setMaxNodes(maxNodes);
-		// refuse a compile whose tree would not fit, before allocating it (#1263)
-		session.setMaxEstimatedCells(limits.compileCells());
-		session.setMaxCliqueEntries(limits.compileCells());
+		fit(session, maxNodes, limits.compileCells());
 		session.setFileAccess(noFiles);
 		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
 		session.setExactNodeNames(true);
+		// ops that were accepted run again on it: on a busy server a time limit could refuse one, and the network
+		// would no longer load. What a client asks for has the limit, see run() (#3886)
+		session.setSoftEvidenceLimit(Duration.ZERO);
 		return session;
 	}
 
@@ -1244,7 +1746,60 @@ public class NetworkService {
 			long latest = oplog.latestVersion(net.id);
 			net.session = replay(net.id, latest);
 			net.version = latest;
+			net.guests = oplog.ownership(net.id).filter(o -> o.ownerGuest() != null).isPresent();
+			net.onlyAuthor = onlyAuthor(net.id);
 		}
+	}
+
+	/**
+	 * What an action answered.
+	 *
+	 * @param met the guest's limit it met (#1348); null if none
+	 */
+	private record Ran(ActionResult result, LimitExceededException met) {
+		OpResult rejected(String networkId, long version, String clientOpId) {
+			return met == null ? OpResult.rejected(networkId, version, clientOpId, result)
+					: OpResult.rejected(networkId, version, clientOpId, met);
+		}
+	}
+
+	/**
+	 * Runs a client's action, on a guest's network within a guest's limits (#1348). Loading a network runs its logged ops
+	 * without them, so one that is over a limit lowered since still loads.
+	 */
+	private Ran run(OpenNetwork net, NetworkSession session, String action, JSONObject args) {
+		session.setSoftEvidenceLimit(softEvidenceLimit);
+		if (net.guests) {
+			AccountLimits.Guest guest = accounts.guest();
+			fit(session, Math.min(guest.nodes(), maxNodes), Math.min(guest.compileCells(), limits.compileCells()));
+			ActionResult result = actions.run(session, action, args);
+			GuestLimit met = GuestLimit.metBy(result.getError());
+			if (met == null) {
+				return new Ran(result, null);
+			}
+			if (oplog.ownership(net.id).filter(o -> o.ownerGuest() != null).isPresent()) {
+				return new Ran(result, met == GuestLimit.NODES ? tooManyNodes(guest)
+						: LimitExceededException.forGuest(met, "this network's tables would have more than "
+								+ guest.compileCells() + " cells, the most a guest can compile",
+								"Sign in to compile larger networks, or use fewer parents per node or fewer states."));
+			}
+			net.guests = false; // an account has claimed it since it was loaded; the refused action changed nothing
+		}
+		fit(session, maxNodes, limits.compileCells());
+		return new Ran(actions.run(session, action, args), null);
+	}
+
+	/** Sets how large the session's network may be. */
+	private static void fit(NetworkSession session, int nodes, long cells) {
+		session.setMaxNodes(nodes);
+		// refuse a compile whose tree would not fit, before allocating it (#1263)
+		session.setMaxEstimatedCells(cells);
+		session.setMaxCliqueEntries(cells);
+	}
+
+	private static LimitExceededException tooManyNodes(AccountLimits.Guest guest) {
+		return LimitExceededException.forGuest(GuestLimit.NODES, "a guest's network can have up to " + guest.nodes() + " nodes",
+				"Sign in to build larger networks.");
 	}
 
 	private static String key(String author, String clientOpId) {
@@ -1273,9 +1828,9 @@ public class NetworkService {
 		}
 		Action action = actions.get(op.action());
 		if (action != null && action.isReadOnly()) {
-			ActionResult result = actions.run(net.session, op.action(), op.args());
-			return result.isOk() ? OpResult.accepted(net.id, net.version, clientOpId, false, result.toJSON())
-					: OpResult.rejected(net.id, net.version, clientOpId, result);
+			Ran ran = run(net, net.session, op.action(), op.args());
+			return ran.result().isOk() ? OpResult.accepted(net.id, net.version, clientOpId, false, ran.result().toJSON())
+					: ran.rejected(net.id, net.version, clientOpId);
 		}
 
 		// an edit (or an unknown action, which the action layer rejects)
@@ -1286,13 +1841,16 @@ public class NetworkService {
 		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
 		Optional<OpRecord> logged = oplog.find(net.id, author, clientOpId);
 		if (logged.isPresent()) {
-			OpRecord record = logged.get();
-			return OpResult.accepted(net.id, record.version(), clientOpId, true, new JSONObject(record.result()))
-					.asDuplicate();
+			return firstResult(net, logged.get());
 		}
 		OpResult rejectedBefore = net.rejections.get(key(author, clientOpId));
 		if (rejectedBefore != null) {
 			return rejectedBefore.asDuplicate();
+		}
+		if (net.onlyAuthor != null && !author.equals(net.onlyAuthor) && !author.equals(Ownership.OPERATOR)) {
+			// it was allowed when it arrived, and the switch came first (#3888). Not remembered: it may be sent again later
+			LimitExceededException e = onlyOwnerEdits();
+			return OpResult.rejected(net.id, net.version, clientOpId, e.getCode(), e.getMessage(), e.getHint());
 		}
 		if (op.baseVersion() < 0 || op.baseVersion() > net.version) {
 			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
@@ -1311,9 +1869,10 @@ public class NetworkService {
 			return OpResult.rejected(net.id, net.version, clientOpId, e.getCode(), e.getMessage(), e.getHint());
 		}
 
-		ActionResult result = actions.run(net.session, op.action(), op.args());
+		Ran ran = run(net, net.session, op.action(), op.args());
+		ActionResult result = ran.result();
 		if (!result.isOk()) {
-			OpResult rejected = OpResult.rejected(net.id, net.version, clientOpId, result);
+			OpResult rejected = ran.rejected(net.id, net.version, clientOpId);
 			net.rejections.put(key(author, clientOpId), rejected);
 			return rejected;
 		}
@@ -1385,7 +1944,12 @@ public class NetworkService {
 
 	/** The refused action that {@code op} would run, at the top or inside a batch; null if none. */
 	private static String refusedAction(Op op) {
-		if (REFUSED.contains(op.action())) {
+		return actionIn(REFUSED, op);
+	}
+
+	/** The action of {@code actions} that {@code op} would run, at the top or inside a batch; null if none. */
+	public static String actionIn(Set<String> actions, Op op) {
+		if (op.action() != null && actions.contains(op.action())) {
 			return op.action();
 		}
 		if ("batch".equals(op.action()) && op.args() != null) {
@@ -1393,7 +1957,7 @@ public class NetworkService {
 			for (int i = 0; calls != null && i < calls.length(); i++) {
 				JSONObject call = calls.optJSONObject(i);
 				String name = call == null ? null : call.optString("action", null);
-				if (name != null && REFUSED.contains(name)) {
+				if (name != null && actions.contains(name)) {
 					return name;
 				}
 			}

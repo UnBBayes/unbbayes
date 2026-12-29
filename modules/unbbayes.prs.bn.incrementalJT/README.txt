@@ -1,15 +1,9 @@
-MAVEN CENTRAL
--------------
-From its 1.0.5 release, the Incremental Junction Tree plug-in is published to Maven Central (#2060):
+INSTALLING
+----------
+The Incremental Junction Tree plug-in comes as a ZIP, unbbayes.prs.bn.incrementalJT-<version>-dist.zip, on the
+GitHub releases page (https://github.com/UnBBayes/unbbayes/releases). Unzip it into the plugins folder of UnBBayes.
 
-    <dependency>
-        <groupId>org.unbbayes</groupId>
-        <artifactId>unbbayes.prs.bn.incrementalJT</artifactId>
-        <version>1.0.5</version>
-    </dependency>
-
-It depends on the core (org.unbbayes:unbbayes) it was released on, also from Maven Central. The desktop
-application still loads it from the plug-in zip in its plugins folder.
+It is not on Maven Central. The README of version 1.0.5 said that it was (#2979).
 
 CONFIGURING MAVEN
 ------------------

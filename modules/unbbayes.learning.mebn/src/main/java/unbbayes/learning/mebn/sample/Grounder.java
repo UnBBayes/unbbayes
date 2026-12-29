@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import unbbayes.learning.mebn.EngineUse;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.InputNode;
@@ -98,39 +99,42 @@ public final class Grounder {
 		addEntities(mebn, population);
 		addRelations(mebn, population);
 		MEBNQueryService service = new MEBNQueryService();
-		// from here on the knowledge base is in the PowerLoom engine: everything that can throw is inside the try, so the
-		// finally takes it out again whichever step fails (filling it, building the queries, or the SSBN)
-		KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
-		try {
-			service.fillKnowledgeBase(mebn, kb);
-			Set<String> given = new java.util.HashSet<String>();
-			for (Population.Relation r : population.getRelations()) {
-				given.add(r.getNode());
-			}
-			if (only != null) {
-				for (ResidentNode r : mebn.getDomainResidentNodes()) {
-					if (!only.contains(r.getName())) {
-						given.add(r.getName()); // not queried in this pass
+		// waits for the engine if an editor's window has it (#2959)
+		try (EngineUse engine = EngineUse.begin("MEBN Learning")) {
+			// from here on the knowledge base is in the PowerLoom engine: everything that can throw is inside the try, so the
+			// finally takes it out again whichever step fails (filling it, building the queries, or the SSBN)
+			KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
+			try {
+				service.fillKnowledgeBase(mebn, kb);
+				Set<String> given = new java.util.HashSet<String>();
+				for (Population.Relation r : population.getRelations()) {
+					given.add(r.getNode());
+				}
+				if (only != null) {
+					for (ResidentNode r : mebn.getDomainResidentNodes()) {
+						if (!only.contains(r.getName())) {
+							given.add(r.getName()); // not queried in this pass
+						}
 					}
 				}
+				List<Query> queries = worldQueries(mebn, kb, given);
+				if (queries.isEmpty()) {
+					throw new IllegalArgumentException("The population grounds no variable: every variable is given or has an argument type with no entity");
+				}
+				SSBN ssbn;
+				try {
+					ssbn = service.generateSSBN(queries, kb, newGenerator());
+				} catch (NullPointerException e) {
+					// MFragContextNodeAvaliator2 dereferences an undecided context's result: a variable that a context reads is not given
+					throw new IllegalArgumentException("UnBBayes could not decide a context node: give every variable that a context reads in the "
+							+ "population's relations (" + e.getMessage() + ")", e);
+				}
+				ProbabilisticNetwork net = (ProbabilisticNetwork) ssbn.getNetwork();
+				return new GroundWorld(net, variables(ssbn));
+			} finally {
+				// this world's knowledge base is done, however the call ended: out of the PowerLoom engine with its modules (#2617)
+				unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
 			}
-			List<Query> queries = worldQueries(mebn, kb, given);
-			if (queries.isEmpty()) {
-				throw new IllegalArgumentException("The population grounds no variable: every variable is given or has an argument type with no entity");
-			}
-			SSBN ssbn;
-			try {
-				ssbn = service.generateSSBN(queries, kb, newGenerator());
-			} catch (NullPointerException e) {
-				// MFragContextNodeAvaliator2 dereferences an undecided context's result: a variable that a context reads is not given
-				throw new IllegalArgumentException("UnBBayes could not decide a context node: give every variable that a context reads in the "
-						+ "population's relations (" + e.getMessage() + ")", e);
-			}
-			ProbabilisticNetwork net = (ProbabilisticNetwork) ssbn.getNetwork();
-			return new GroundWorld(net, variables(ssbn));
-		} finally {
-			// this world's knowledge base is done, however the call ended: out of the PowerLoom engine with its modules (#2617)
-			unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
 		}
 	}
 

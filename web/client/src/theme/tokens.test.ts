@@ -39,6 +39,11 @@ const TOKENS: Record<string, string[]> = {
   evidence: ['evidence'],
   tableHeader: ['table-header', 'table-header-text'],
   warning: ['warning', 'warning-fill'],
+  outline: ['outline'],
+  resident: ['resident', 'resident-fill'],
+  input: ['input', 'input-fill'],
+  context: ['context', 'context-fill'],
+  variable: ['variable', 'variable-fill'],
 };
 
 function number(text: string): number {

@@ -39,6 +39,14 @@ public class CiCacheWiringTest {
 				continue;
 			}
 			String text = read(".github/workflows/" + wf);
+			if (wf.equals("build.yml")) {
+				// save-core (#3627) only builds the core without tests: its repository lacks what the tests download, so it must not take the exact key
+				int from = text.indexOf("\n  save-core:\n");
+				int to = text.indexOf("\n  nightly-report:\n");
+				assertTrue("save-core is there", from > 0 && to > from);
+				assertFalse("save-core leaves the Maven cache to the others", text.substring(from, to).contains("maven-cache-save"));
+				text = text.substring(0, from) + text.substring(to);
+			}
 			java.util.List<String> setups = new java.util.ArrayList<String>();
 			Matcher m = setup.matcher(text);
 			while (m.find()) {

@@ -20,7 +20,7 @@ files:
     purpose: Linux, the same Java preferences
     conditional: true
   - path: "<tmp>/"
-    purpose: the plug-in framework's library cache (<time>.jpf-lib-cache, removed on exit) and the MLN plug-in's inference output (unbbayes-mln-out.txt)
+    purpose: the plug-in framework's library cache (<time>.jpf-lib-cache, removed on exit), the MLN plug-in's inference output (unbbayes-mln-out.txt), and the MEBN Learning plug-in's question and its answer (mebn-learning-ask<number>/, removed as soon as the answer is read)
     conditional: true
 hosts:
   - host: api.anthropic.com

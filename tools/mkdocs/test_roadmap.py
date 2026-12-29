@@ -25,8 +25,7 @@ SAMPLE = {
     "generated_from": "portfolio.yaml",
     "projects": [{"id": "web", "name": "Web editor"}],
     "releases": [
-        {"id": "web-1.0.0", "project": "web", "name": "Web 1.0.0", "column": "Now", "tracking": 974,
-         "latest_by": "December 2026"},
+        {"id": "web-1.0.0", "project": "web", "name": "Web 1.0.0", "column": "Now", "tracking": 974},
         {"id": "web-1.1.0", "project": "web", "name": "Web 1.1.0", "column": "Next", "milestone": "web-1.1"},
         {"id": "web-0.9.0", "project": "web", "name": "Web 0.9.0", "column": "Shipped", "shipped": "November 2026"},
     ],
@@ -52,7 +51,7 @@ class SchemaTest(unittest.TestCase):
         roadmap.validate(SAMPLE)
 
     def test_rejects_unknown_release_field(self):
-        for field in ("captain", "hub", "budget", "target", "notes", "session"):
+        for field in ("captain", "hub", "budget", "target", "notes", "session", "latest_by"):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "outside the allowed set"):
                 roadmap.validate(bad(**{field: "x"}))
 
@@ -71,7 +70,6 @@ class SchemaTest(unittest.TestCase):
         cases = {
             "column": dict(column="Soon"),
             "tracking": dict(tracking="#974"),
-            "latest_by is a day": dict(latest_by="2026-12-14"),
             "no name": dict(name=None),
             "unknown project": dict(project="nope"),
             "shipped on an open release": dict(shipped="December 2026"),
@@ -144,7 +142,8 @@ class PageTest(unittest.TestCase):
         out = roadmap.render_tables(roadmap.validate(data))
         self.assertNotIn("<script>", out)
         self.assertIn("https://github.com/UnBBayes/unbbayes/issues/974", out)
-        self.assertIn("December 2026", out)
+        self.assertIn("November 2026", out)
+        self.assertNotIn("Latest by", out)   # releases ship when they are ready: no target dates
 
 
 class ScriptTest(unittest.TestCase):

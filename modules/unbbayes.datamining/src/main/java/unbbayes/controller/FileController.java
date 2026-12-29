@@ -6,8 +6,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ResourceBundle;
 
-import javax.swing.JFileChooser;
-
 import unbbayes.datamining.datamanipulation.ArffSaver;
 import unbbayes.datamining.datamanipulation.InstanceSet;
 import unbbayes.datamining.datamanipulation.Loader;
@@ -21,7 +19,6 @@ import unbbayes.datamining.gui.datamanipulation.AttributeTypeChooserController;
 public class FileController
 {	 /** A instance of this object */
 	private static FileController singleton;
-	private JFileChooser fileChooser = new JFileChooser(new File(System.getProperty("user.dir")));
 
 
 	private ResourceBundle resourceNaiveBayesian = unbbayes.util.ResourceController.newInstance().getBundle(
@@ -30,14 +27,23 @@ public class FileController
 	
 	//--------------------------------------------------------------//
 
+	/**
+	 * Where UnBMiner's next file window starts: the folder that File &gt; Open and Save of UnBBayes use, not the
+	 * folder UnBBayes was started from, which is the root of the disk in the macOS desktop app (#3002).
+	 * @return the folder
+	 */
 	public File getCurrentDirectory()
-	{	 return fileChooser.getCurrentDirectory();
+	{	 return FileHistoryController.getInstance().getCurrentDirectory();
 	}
 
 	//--------------------------------------------------------------//
 
+	/**
+	 * Remembers the folder the user went to, for the next file window of UnBMiner and of UnBBayes (#3002).
+	 * @param file the folder
+	 */
 	public void setCurrentDirectory(File file)
-	{	 fileChooser.setCurrentDirectory(file);
+	{	 FileHistoryController.getInstance().setCurrentDirectory(file);
 	}
 
 	//--------------------------------------------------------------//

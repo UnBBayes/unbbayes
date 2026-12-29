@@ -25,6 +25,12 @@ public final class ErrorCodes {
 	public static final String IDEMPOTENCY_KEY_REUSED = NetworkService.IDEMPOTENCY_KEY_REUSED;
 	/** A GET whose URL (its {@code args}) is longer than the server reads; use the POST form (#1464). */
 	public static final String URI_TOO_LONG = "uri_too_long";
+	/** No share link that works has this id or this token (#1349): revoked, over, or never made. */
+	public static final String UNKNOWN_LINK = "unknown_link";
+	/** This network has no such member (#1349). */
+	public static final String UNKNOWN_MEMBER = "unknown_member";
+	/** An access token that is wrong, expired or revoked (#1352). */
+	public static final String UNAUTHENTICATED = "unauthenticated";
 	/** A batch with more calls than the server runs at once (#1464). */
 	public static final String BATCH_TOO_LONG = "batch_too_long";
 	/** A read's {@code args} not in canonical form, so it could not share a cache entry (#1464). */
@@ -53,7 +59,9 @@ public final class ErrorCodes {
 			NetworkService.NETWORK_LIMIT, NetworkService.RATE_LIMITED, NetworkService.DELETES_DISABLED,
 			NetworkService.DELETED_NETWORK, NetworkService.NOT_OWNER, NetworkService.EXAMPLE_COPY,
 			NetworkService.NOT_DELETED, NetworkService.OP_LIMIT, NetworkService.STORAGE_LIMIT,
-			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS)));
+			NetworkService.LOGIN_REQUIRED, NetworkService.FORBIDDEN_ROLE,
+			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS, UNKNOWN_LINK,
+			UNKNOWN_MEMBER, UNAUTHENTICATED)));
 
 	private ErrorCodes() {
 	}
@@ -75,6 +83,8 @@ public final class ErrorCodes {
 		}
 		switch (code) {
 		case UNKNOWN_NETWORK:
+		case UNKNOWN_LINK:
+		case UNKNOWN_MEMBER:
 			return HttpStatus.NOT_FOUND;
 		case BUSY:
 		case NetworkService.CLOSED:
@@ -92,6 +102,13 @@ public final class ErrorCodes {
 			return HttpStatus.INSUFFICIENT_STORAGE;
 		case NetworkService.RATE_LIMITED:
 			return HttpStatus.TOO_MANY_REQUESTS;
+		case UNAUTHENTICATED:
+			// with WWW-Authenticate: Bearer, see CallerFilter
+			return HttpStatus.UNAUTHORIZED;
+		case NetworkService.LOGIN_REQUIRED:
+			// no WWW-Authenticate: it is a limit that signing in lifts, not a challenge (login ADR section 4)
+			return HttpStatus.UNAUTHORIZED;
+		case NetworkService.FORBIDDEN_ROLE:
 		case NetworkService.DELETES_DISABLED:
 		case NetworkService.NOT_OWNER:
 		case NetworkService.EXAMPLE_COPY:

@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.ssbn.extension.noisyMax;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -36,5 +37,11 @@ public class NoisyMaxSSBNAlgorithmTest {
 		assertEquals(0.02f, ici.getProbErrorMargin(), 0f);
 		generator.setProbErrorMargin(0.03f);
 		assertEquals(0.03f, ici.getProbErrorMargin(), 0f);
+	}
+
+	/** It extends the default algorithm, but its own steps never look at the stop signal (#2960). */
+	@Test
+	public void doesNotClaimThatAQueryCanBeStopped() {
+		assertFalse(new NoisyMaxSSBNAlgorithm(new LaskeyAlgorithmParameters()).isCancellable());
 	}
 }

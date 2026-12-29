@@ -45,6 +45,9 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	private boolean isToCalculateProbOfNonMPE = true;
 
 	private boolean firstInitialization;
+
+	/** True while the core propagates: it then calls {@link #reset()} itself, and still needs the nodes of uncertain findings. */
+	private boolean isPropagating = false;
 	
 	private boolean ignoreEvidenceUnselectedNodes = false;
 
@@ -94,8 +97,17 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				}
 			}
 		}
-		super.propagate();
+		isPropagating = true;
+		try {
+			super.propagate();
+		} finally {
+			isPropagating = false;
+		}
 		this.updateMarginals(this.getNetwork());
+		IJunctionTree tree = getJunctionTree();
+		if (tree instanceof MaxProductJunctionTree && ((MaxProductJunctionTree) tree).isEvidenceImpossible()) {
+			return; // there is no explanation to mark; checkEvidence() tells the caller, as for other algorithms (#4239)
+		}
 		this.markMPEAs100Percent(this.getNetwork(), this.isToCalculateProbOfNonMPE());
 	}
 	
@@ -103,6 +115,9 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	
 	@Override
 	public void reset() {
+		if (!isPropagating) {
+			clearVirtualNodes(); // an uncertain finding is a node of its own, which would stay in the tables (#4285)
+		}
 		resetEvidences(getNet());
 		try {
 			getJunctionTree().initBeliefs();
@@ -262,6 +277,11 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		Map<String, Integer> evidenceMap = new HashMap<>();
 		// Mapping likelihood also to fix bug #3316285
 		Map<String, float[]> likelihoodMap = new HashMap<>();
+		// the best state of each node by itself could be of another combination that ties (#4429)
+		Map<INode, Integer> explanation = Collections.emptyMap();
+		if (!isToCalculateRelativeProb && getJunctionTree() instanceof IExplanationJunctionTree) {
+			explanation = ((IExplanationJunctionTree) getJunctionTree()).calculateExplanation(network, this).get(0);
+		}
 		
 		for (Node node : network.getNodes()) {
 			// only consider nodes with a value in the JTree at the left side of BN compilation pane
@@ -309,7 +329,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 						nodeWithMarginal.setMarginalAt(i, nodeWithMarginal.getMarginalAt(i)/greatestMarginal);
 					}
 				}
-				evidenceMap.put(nodeWithMarginal.getName(), index);
+				evidenceMap.put(nodeWithMarginal.getName(), explanation.getOrDefault(node, index));
 			}
 		}
 		// recalculate joint probability
@@ -320,7 +340,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				this.reset();
 				// Enter the list of evidence again
 				for (Entry<String, Integer> entry : evidenceMap.entrySet()) {
-					((TreeVariable) singleEntityNetwork.getNode(entry.getKey())).addFinding(entry.getValue());
+					TreeVariable node = (TreeVariable) singleEntityNetwork.getNode(entry.getKey());
+					if (node != null) { // the reset removes the node of an uncertain finding (#4429)
+						node.addFinding(entry.getValue());
+					}
 				}
 				// Enter the likelihood 
 				for (String name : likelihoodMap.keySet()) {

@@ -41,8 +41,8 @@ public final class ToolMentions {
 
 	/** The tools with plain words in {@link #TEXT_BUNDLE}, in the order the bundle lists them. */
 	static final String[] PHRASED = { "show_in_window", "compile", "junction_tree", "set_evidence",
-			"clear_evidence", "evidence_impact", "query", "set_cpt", "set_cpt_noisy_or", "suggest_cpt", "get_cpt",
-			"describe_network", "check_network", "d_separated", "expected_utilities", "search_docs" };
+			"clear_evidence", "evidence_impact", "query", "set_cpt", "set_cpt_noisy_or", "set_distribution", "suggest_cpt",
+			"get_cpt", "describe_network", "check_network", "d_separated", "expected_utilities", "search_docs" };
 
 	/**
 	 * The desktop control that does what a tool does, as {tool, bundle key of its label}. The

@@ -77,8 +77,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     release so far behaves. `on` signs people in with Google, GitHub or any OpenID Connect provider, keeps accounts and
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
-    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: who may open which
-    network comes with #1349. It fails to start unless it has:
+    `Authorization: Bearer` ignores cookies and needs no token). Step by step:
+    [Sign-in on your own server](../docs/developer/web-hosting.md#sign-in-on-your-own-server). It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -88,12 +88,77 @@ issue #525). Phase 1, the service, is tracked in #715.
     - a database, and `allowed-origins` unless it listens on this computer only.
     `POST /auth/login/<provider>` starts a sign-in, `POST /auth/logout` ends it, and `GET /api/account` says who is signed
     in. `POST /account/link/<provider>` adds a provider to the account; `PATCH /api/account`,
-    `DELETE /api/account/identities/<provider>` and `POST /api/account/sign-out-everywhere` change it. These are the
-    editor's own calls, not part of the public API. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+    `DELETE /api/account/identities/<provider>` and `POST /api/account/sign-out-everywhere` change it. `DELETE /api/account` deletes it, after a recent sign-in, and
+    `GET /api/account/deletion` says before what that would delete (#3824). These are the
+    editor's own calls, not part of the public API. The editor shows its sign-in button, account menu and `/account` page
+    only when `/api/info` says `signIn: true`. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+
+    **Who may open a network** (#1349, `unbbayes.web.access.Authorizer`), with sign-in `on`:
+
+    | | made before accounts (`legacy`) | made by a guest (`guest`) | made by a signed-in person (`private`) |
+    |---|---|---|---|
+    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner; its members, and whoever opened one of its share links (editing: editors, and a link for editors) |
+    | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
+    | share | nobody: claim it first | nobody | its owner |
+
+    Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
+    (not signed in, with the reason `account deleted` if that is why) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
+    expires closes them within the hour. With no room for one more editor it is closed with 4429 (this person's limit), 4430
+    (the address's) or 4431 (the whole server's), sign-in on or off (`docs/developer/web-limits.md`). A visitor who creates or
+    imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,
+    `docs/developer/web-limits.md`); under `/api/v1`, and for a script without cookies, both answer `401 login_required`.
+    `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
+    the operator's token edits it, and its `ownerToken` lets its holder read it. Over the WebSocket, `new_network` and
+    `create_network` are refused (`not_allowed`): they would replace the whole network.
+    `POST /api/v1/networks/{id}/claim` with `X-Owner-Token` makes an older network, or one made over MCP, the signed-in
+    caller's own: its link then stops working for everyone else, and editors they have open are closed.
+
+    **Share links** (#1349, `unbbayes.web.access.ShareLinks`). The owner makes one with `POST /api/v1/networks/{id}/share-links`
+    and `{"role": "viewer"}` or `"editor"`, with an optional `expiresAt`. The answer has its `token`, once: the server
+    keeps only a hash. The link is `/n/{id}#s={token}`; a browser never sends what follows `#`, so the token is in no log.
+    The page posts it to `POST /api/v1/share-links/redeem`, and the network then opens in that browser with no account.
+    `GET` on the same address lists the links and `DELETE .../share-links/{link}` revokes one, which closes the editors it
+    had opened at once (4403). A link that reaches its `expiresAt` closes them within a minute. In the editor all this is in
+    the **Share** dialog.
+
+    **Members** (#1349, `unbbayes.web.access.NetworkMembers`). Someone who opened a link while signed in can join with `POST
+    /api/v1/networks/{id}/members`. The network is then theirs to open, with the link's role, also when the link is revoked.
+    The owner lists the members with `GET` on that address, and changes a role (`PATCH .../members/{member}`) or removes one
+    (`DELETE`). An open editor follows at once: with a new role it connects again (1013), and without access it closes
+    (4403). **Neither revokes a link they still have:** with it
+    they can join again, with the link's role, so revoke that first.
+    `GET /api/v1/networks` lists the networks one owns and has joined, the latter with a `role` and the owner's `by` and `byProviders`; `?scope=mine` or `shared`
+    asks for one of the two. With `?deleted=true` one's own deleted networks that can still be restored come after them, each
+    with `deletedAt` and `restorableUntil`; a guest gets theirs too, on `/api/networks` (#3434).
+
+    **Class mode** (#3888). `PUT /api/v1/networks/{id}/editing` with `{"onlyOwner": true}` switches editing off for everybody
+    but the owner, whatever their link or role says; `false` gives everybody back what they had. Only the owner may, in the
+    browser. Open editors are told and stay connected. It lasts until it is switched back, and the owner's list has
+    `onlyOwnerEdits: true` for such a network.
+
+    **API tokens** (#1352, `unbbayes.web.auth.ApiTokens`). A signed-in person makes them at `/account/tokens`, and a script
+    sends one as `Authorization: Bearer ubb_pat_...` to `/api/v1`, and nowhere else. It acts as that person: `read` opens,
+    queries and exports their networks; `write` also creates, changes and deletes them. Sharing and claiming need the
+    browser. A token lasts a year at most and is shown once; the server keeps only a hash. One that does not work
+    gets `401 unauthenticated`, whatever cookies come with it.
+
+    Set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on: until then `legacy` networks open by their link, and
+    REST answers about them carry `Deprecation` and `Sunset`. Afterwards only the owner token's holder can read and claim one,
+    and unclaimed ones are deleted (#1349, `docs/developer/web-limits.md`, "Networks made before accounts").
+
+    Set `unbbayes.web.auth.privacy-notice` to the whole address of your own privacy notice. The sign-in dialog and the account menu then
+    link it, and the site has its footer and a bar about cookies (#3558). Without it they show neither, and the dialog links the
+    user guide's section on privacy. The bar says that UnBBayes uses only necessary cookies, with examples. If your hosting or proxy adds others, say so in your notice. The value `/privacy` is only for the project's
+    public copy: it shows the notice in the program, which names who runs web.unbbayes.org (#3830).
+    `unbbayes.web.auth.terms-of-use` does the same for your own terms of use, if you have any (#3863); `/terms` is the public copy's page.
+
+    Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
+    unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back
+    to a server version from before #2968 instead: it would open them all.
 
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
-    `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
+    `?version=N`; with sign-in on, an earlier version is only for people who may edit the network, else `403 forbidden_role` (#3885). Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
     clientOpId, so a retry returns the first result; `If-Match: "N"` refuses an edit with 412
     `stale_version` once the network has moved past version N, and the answer's `ETag` is the new
     version in the same `"<version>.<engine tag>"` form a read sends (`If-Match` takes either form). `batch` runs at most 200 calls (`batch_too_long`), never a batch inside a batch, and the
@@ -115,10 +180,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     - a server-side memo answers repeated queries: at most `unbbayes.web.rest.memo-entries` (1000) results
       and `memo-bytes` (16 MiB), and none over 1 MiB;
     - reads that reach the network spend `unbbayes.web.limits.reads-per-second` / `read-burst` (20 / 50)
-      per client, and a 304 or a memo hit is free;
+      per account, or per address without one, and a 304 or a memo hit is free;
     - arguments end up in access logs, so send private evidence with POST.
     `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public
-    instance sets it until Web 1.2.0 brings login.
+    instance has v1 on only together with sign-in (#3696).
 
     | Call | What it does |
     |------|--------------|
@@ -127,15 +192,15 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
     | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
     | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) the new network is marked as that example's copy; it is always a new network, answered 201 (#1260, #1879) |
-    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
+    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v`; an earlier one only for people who may edit it (#3885) |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
-    | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`); deletes are rate-limited per client like creations (`429`) |
+    | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`), and `with-sign-in` turns it on only together with sign-in, for a public server (#3434); deletes are rate-limited per client like creations (`429`) |
     | `POST /api/networks/{id}/restore` (header `X-Owner-Token`) | bring a deleted network back as it was, within `unbbayes.web.delete.retention` (default 7 days; then the purge removes it for good): `200`, `403 not_owner`, `409 not_deleted`, `404` once purged. A deleted network's other URLs answer `410 deleted_network` (#1283) |
-  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
+  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol (with sign-in `on` the server sets the author and ignores `author`)
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
-    whole `state`; other clients' accepted ops arrive as `op`, and
+    whole `state`, and so does one that may only view and missed something (#3885); other clients' accepted ops arrive as `op`, and
     beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
     server's own origin unless `unbbayes.web.allowed-origins` lists others.
 
@@ -157,7 +222,7 @@ npm ci && npm test                  # Node 20.19 or later
 npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
 cd ../server
 mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-1.2.0-SNAPSHOT.jar   # http://localhost:8080/
+java -jar target/unbbayes-web-server-1.3.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
 Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
@@ -170,6 +235,11 @@ cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
 npx playwright install chromium     # once
 npm run e2e
 ```
+
+`npm run e2e-auth` runs the sign-in flows against a small provider on this computer (`e2e-auth/provider.mjs`; Google and
+GitHub are never contacted). It needs an empty PostgreSQL: `playwright.auth.config.ts` says how to start one. Set
+`UB_AUTH_SHOTS` to a folder to get a screenshot of each step.
+A second copy of the service runs on the same database with sign-in off, to make networks from before accounts.
 
 ### MCP for agents (#851)
 
@@ -227,7 +297,9 @@ SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
 Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
 the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
 
-The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker. In CI, the job fetches the image for them from a mirror
+first, and its last step fails if anything else came from Docker Hub. For a new image or tag in the tests, add it to the step
+*Fetch PostgreSQL for the tests* in `web.yml` and `web-release.yml`.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of

@@ -24,10 +24,19 @@ public class InMemoryOpLog implements OpLog {
 		final List<OpRecord> ops = new ArrayList<>();
 		final Map<String, OpRecord> byClientOp = new HashMap<>();
 		final Instant created = Instant.now();
+		volatile Ownership ownership;
 		/** When it was soft-deleted (#1283); null while live. */
 		volatile Instant deletedAt;
+		/** When it was last restored (#1348); null if never. */
+		Instant restoredAt;
 		/** SHA-256 of its owner token (#1283); null when it has none. */
 		volatile String ownerHash;
+		/** Whether nobody but its owner may edit it (#3888). */
+		boolean onlyOwnerEdits;
+
+		NetworkLog(Ownership ownership) {
+			this.ownership = java.util.Objects.requireNonNull(ownership, "ownership");
+		}
 	}
 
 	private final ConcurrentHashMap<String, NetworkLog> networks = new ConcurrentHashMap<>();
@@ -39,9 +48,40 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
-	public void create(String networkId) {
-		if (networks.putIfAbsent(networkId, new NetworkLog()) != null) {
+	public void create(String networkId, Ownership ownership) {
+		if (networks.putIfAbsent(networkId, new NetworkLog(ownership)) != null) {
 			throw new OpLogException("network " + networkId + " exists already");
+		}
+	}
+
+	@Override
+	public Optional<Ownership> ownership(String networkId) {
+		return Optional.ofNullable(networks.get(networkId)).map(log -> log.ownership);
+	}
+
+	@Override
+	public boolean isOnlyOwnerEdits(String networkId) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			return log.onlyOwnerEdits;
+		}
+	}
+
+	@Override
+	public boolean setOnlyOwnerEdits(String networkId, boolean onlyOwner) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (log.deletedAt != null || log.ownership.ownerUser() == null) {
+				return false;
+			}
+			log.onlyOwnerEdits = onlyOwner;
+			return true;
 		}
 	}
 
@@ -120,7 +160,51 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
-	public boolean restore(String networkId) {
+	public List<String> unchangedSince(Ownership.State state, Instant cutoff) {
+		requireExpiring(state);
+		List<String> ids = new ArrayList<>();
+		networks.forEach((id, log) -> {
+			synchronized (log) {
+				if (isUnchangedSince(log, state, cutoff)) {
+					ids.add(id);
+				}
+			}
+		});
+		return ids;
+	}
+
+	@Override
+	public boolean expire(String networkId, Ownership.State state, Instant cutoff, Instant at) {
+		requireExpiring(state);
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (!isUnchangedSince(log, state, cutoff)) {
+				return false;
+			}
+			log.deletedAt = at;
+			return true;
+		}
+	}
+
+	private static void requireExpiring(Ownership.State state) {
+		if (state == Ownership.State.PRIVATE) {
+			throw new IllegalArgumentException("an account's networks do not expire");
+		}
+	}
+
+	/** Call it holding the log's lock. */
+	private static boolean isUnchangedSince(NetworkLog log, Ownership.State state, Instant cutoff) {
+		Instant changed = log.ops.isEmpty() ? log.created : log.ops.get(log.ops.size() - 1).time();
+		return log.deletedAt == null && log.ownership.state() == state
+				&& (state == Ownership.State.LEGACY || log.ownership.ownerGuest() != null) && changed.isBefore(cutoff)
+				&& (log.restoredAt == null || log.restoredAt.isBefore(cutoff));
+	}
+
+	@Override
+	public boolean restore(String networkId, Instant at) {
 		NetworkLog log = networks.get(networkId);
 		if (log == null) {
 			return false;
@@ -130,6 +214,7 @@ public class InMemoryOpLog implements OpLog {
 				return false;
 			}
 			log.deletedAt = null;
+			log.restoredAt = at;
 			return true;
 		}
 	}
@@ -150,6 +235,23 @@ public class InMemoryOpLog implements OpLog {
 			}
 		});
 		return ids;
+	}
+
+	@Override
+	public boolean claim(String networkId, Ownership from, java.util.UUID user, boolean evenDeleted) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (log.deletedAt != null && !evenDeleted || !log.ownership.equals(from)) {
+				return false;
+			}
+			log.ownership = Ownership.ofUser(user);
+			log.deletedAt = null;
+			log.ownerHash = null;
+			return true;
+		}
 	}
 
 	@Override
@@ -217,6 +319,18 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
+	public List<OpRecord> findByIds(String networkId, java.util.Collection<String> clientOpIds) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return List.of();
+		}
+		java.util.Set<String> ids = new java.util.HashSet<>(clientOpIds);
+		synchronized (log) {
+			return log.ops.stream().filter(op -> ids.contains(op.clientOpId())).toList();
+		}
+	}
+
+	@Override
 	public long latestVersion(String networkId) {
 		NetworkLog log = networks.get(networkId);
 		if (log == null) {
@@ -239,18 +353,74 @@ public class InMemoryOpLog implements OpLog {
 
 	@Override
 	public List<Entry> list(int limit) {
+		return list(limit, owner -> true);
+	}
+
+	@Override
+	public List<Entry> listLegacy(int limit) {
+		return list(limit, owner -> owner.state() == Ownership.State.LEGACY);
+	}
+
+	@Override
+	public List<Entry> listOwned(java.util.UUID user, int limit) {
+		java.util.Objects.requireNonNull(user, "user");
+		return list(limit, owner -> user.equals(owner.ownerUser()));
+	}
+
+	/** None: members are kept in PostgreSQL only. */
+	@Override
+	public List<Entry> listJoined(java.util.UUID user, int limit) {
+		return List.of();
+	}
+
+	@Override
+	public List<Entry> listOwnedByGuest(String principal, int limit) {
+		java.util.Objects.requireNonNull(principal, "principal");
+		return list(limit, owner -> principal.equals(owner.ownerGuest()));
+	}
+
+	@Override
+	public List<Entry> listDeleted(Ownership owner, Instant since, int limit) {
+		requireOwner(owner);
+		return list(limit, log -> log.deletedAt != null && !log.deletedAt.isBefore(since) && log.ownership.equals(owner),
+				Comparator.comparing(Entry::deletedAt));
+	}
+
+	@Override
+	public long countOwned(Ownership owner) {
+		requireOwner(owner);
+		return networks.values().stream().filter(log -> log.deletedAt == null && log.ownership.equals(owner)).count();
+	}
+
+	/** Refuses an ownership with nobody in it: counting those networks would count strangers'. */
+	private static void requireOwner(Ownership owner) {
+		if (owner.needsToken()) {
+			throw new IllegalArgumentException("nobody owns these networks");
+		}
+	}
+
+	/** @param listed which networks to list, by who they belong to */
+	private List<Entry> list(int limit, java.util.function.Predicate<Ownership> listed) {
+		return list(limit, log -> log.deletedAt == null && listed.test(log.ownership), Comparator.comparing(Entry::lastChange));
+	}
+
+	/**
+	 * @param listed which networks to list
+	 * @param age    their order, the last one first
+	 */
+	private List<Entry> list(int limit, java.util.function.Predicate<NetworkLog> listed, Comparator<Entry> age) {
 		List<Entry> entries = new ArrayList<>();
 		networks.forEach((id, log) -> {
-			if (log.deletedAt != null) {
-				return; // soft-deleted (#1283): not listed
-			}
 			synchronized (log) {
+				if (!listed.test(log)) {
+					return;
+				}
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
 				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
-						named(log.ops)));
+						named(log.ops), log.deletedAt, log.onlyOwnerEdits));
 			}
 		});
-		entries.sort(Comparator.comparing(Entry::lastChange).reversed().thenComparing(Entry::networkId));
+		entries.sort(age.reversed().thenComparing(Entry::networkId));
 		return new ArrayList<>(entries.subList(0, Math.min(Math.max(limit, 0), entries.size())));
 	}
 }

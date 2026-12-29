@@ -48,7 +48,17 @@
   {
    "args": ["wine1"],
    "node": "WineBody",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.4,
+    0.3,
+    0.3
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Full",
+    "Light",
+    "Medium"
+   ]
   },
   {
    "args": ["wine1"],

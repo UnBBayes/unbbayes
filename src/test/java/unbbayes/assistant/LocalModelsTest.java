@@ -23,10 +23,19 @@ public class LocalModelsTest {
 
 	@Test
 	public void latestTagAndCaseDoNotMatter() {
-		assertEquals("llama3.2:latest", LocalModels.pick(Arrays.asList("mistral:7b", "llama3.2:latest")));
+		assertEquals("qwen3:8b", LocalModels.pick(Arrays.asList("mistral:7b", "Qwen3:8b")).toLowerCase(java.util.Locale.ROOT));
 		assertTrue(LocalModels.matches("qwen3.5:9b", "Qwen3.5:9B"));
 		assertTrue(LocalModels.matches("llama3.2", "llama3.2:3b"));
 		assertTrue("a tagged entry wants that tag", !LocalModels.matches("qwen3.5:9b", "qwen3.5:27b"));
+	}
+
+	/** llama3.2 can't build a network: it is never picked, also when it is the only one (#3470). */
+	@Test
+	public void aModelThatIsTooWeakIsNeverPicked() {
+		assertNull(LocalModels.pick(Arrays.asList("llama3.2:latest")));
+		assertNull(LocalModels.pick(Arrays.asList("llama3.2:3b", "LLAMA3.2")));
+		assertEquals("mistral:7b", LocalModels.pick(Arrays.asList("llama3.2:latest", "mistral:7b")));
+		assertTrue(java.util.Collections.disjoint(LocalModels.PREFERRED, LocalModels.TOO_WEAK));
 	}
 
 	@Test

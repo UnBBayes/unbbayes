@@ -42,6 +42,7 @@ public class Resources extends GuiResources {
 	 */
 	static final Object[][] contents =
 	{	
+		{"nameStartsWithDigit", "A name can't start with a digit: the saved model could not be opened again. Put a letter or _ first."},
 		{"defaultMEBNEditor" , "MTheory"},
 		{"defaultMEBNEditorTip" , "Default MTheory Editor"},
 		{"MEBNModuleName" , "Multi Entity Bayesian Network"},
@@ -57,6 +58,20 @@ public class Resources extends GuiResources {
 		{"selectEntityFirst","First select a Entity that you want to add a Child"},
 		{"removingEntityWarning","Removing this node will also remove all its descendants. Continue?"},
 		{"removeRootWarning","Root node cannot be removed!"},
+		
+		// before something is deleted that a context node's formula names (#3245)
+		{"deletedNodeInFormulas", "These context nodes have {0} in their formulas:"},
+		{"formulaOfContextNode", "- {0} in {1}: {2}"},
+		{"moreFormulas", "- and {0} more"},
+		{"tablesLeft", "{0} is now called {1}. These probability tables still say {0}, because\nthey have an error or the name could mean something else there:"},
+		{"tableOfNode", "- {0} in {1}"},
+		{"tablesLeftRepair", "Please correct the name in them by hand."},
+		{"deleteAndRepair", "These formulas will be incomplete, and the model may not be saved\nuntil you change or delete them. Delete anyway?"},
+		{"deletedArgument", "{0} is an argument of {1}.\nThese nodes use it, and will lose that argument too:"},
+		{"deleteAndShorten", "The model can still be saved, but these nodes will say something else.\nDelete anyway?"},
+		{"deletedNodeOfInputs", "These input nodes stand for {0},\nand will be empty:"},
+		{"deleteAnyway", "Delete anyway"},
+		{"cancelDeleting", "Cancel"},
 		
 		//Menus MEBN
 		{"menuDelete", "Delete"}, 
@@ -109,6 +124,7 @@ public class Resources extends GuiResources {
 		
 		// miscellaneous messages
 		{"selectOnlyOneEntry" , "Please, select only one entry"},
+		{"stepsWithoutOrder", "These have no order yet. Move one up or down to set the order you see."},
 		
 		{"useNewLPDEditor" , "Use new LPD script editor (under test)."},
 		
@@ -134,6 +150,38 @@ public class Resources extends GuiResources {
         
         {"filter", "Filter"}, 
 		
+		{"scriptErrors", "Errors in the script: {0}"},
+		{"scriptWarnings", "The script compiles, with warnings: {0}"},
+		{"numberTip", "A number"},
+		{"numberSteps", "Calculation steps"},
+		{"numberMake", "Make it a number"},
+		{"numberChange", "Change"},
+		{"numberStepsProblem", "Type a whole number from 1 to {0}."},
+		{"numberMakeTitle", "Make {0} a number?"},
+		{"numberKeepStates", "Keep the states"},
+		{"numberStateGoes", "Its state goes away: {1}."},
+		{"numberStatesGo", "Its {0} states go away: {1}."},
+		{"numberFindingGoes", "{0} finding goes away: {1}."},
+		{"numberFindingsGo", "{0} findings go away: {1}."},
+		{"numberFindingGoesToo", "{0} finding goes away too: {1}."},
+		{"numberFindingsGoToo", "{0} findings go away too: {1}."},
+		{"numberTableStays", "The table stays as it is and must be written for a number."},
+		{"numberTableStaysForStates", "The table stays as it is and must be written for states."},
+		{"numberTablesOfOthers", "These tables may use its states and need a look: {0}."},
+		{"numberTablesOfOthersForStates", "These tables may use its value and need a look: {0}."},
+		{"numberNoWayBack", "This can''t be undone."},
+		{"numberChangeTitle", "Change {0}?"},
+		{"numberChangeAndRemoveOne", "Change and remove it"},
+		{"numberChangeAndRemove", "Change and remove them"},
+		{"numberKeepAsItIs", "Keep it as it is"},
+		{"numberStatesTitle", "Give {0} states?"},
+		{"numberGiveStates", "Give it states"},
+		{"numberKeep", "Keep the number"},
+		{"numberAndMore", "{0} and {1} more"},
+		{"numberValue", "Value:"},
+		{"numberGoesFromTo", "{0} goes from {1} to {2}."},
+		{"numberNoneBelow", "{0} has no value below {1}."},
+		{"numberNoneAbove", "{0} has no value above {1}."},
 	};
 	
 }

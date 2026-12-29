@@ -110,7 +110,9 @@ public class Edge implements java.io.Serializable {
  	/**
  	 *  Swaps the direction of this arc. 
  	 *  The parent becomes a child, and the child becomes the parent
+ 	 *  @throws IllegalArgumentException if one of the nodes refuses the new parent or child; the arc is as before then
  	 *  @see #isChangeDirectionSupported()
+ 	 *  @see unbbayes.prs.undo.ArcTurnEdit
  	 */   
     public void changeDirection() {
     	if (!isChangeDirectionSupported()) {
@@ -124,6 +126,15 @@ public class Edge implements java.io.Serializable {
 			node1.addParent(node2);
 			node2.addChild(node1);
 		} catch (InvalidParentException e) {
+			// don't leave the arc without a parent or a child
+			node1.removeParent(node2);
+			node2.removeChild(node1);
+			try {
+				node1.addChild(node2);
+				node2.addParent(node1);
+			} catch (InvalidParentException impossible) {
+				e.addSuppressed(impossible); // they accepted each other before
+			}
 			throw new IllegalArgumentException(e);
 		}
 	    

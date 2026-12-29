@@ -14,7 +14,7 @@ import unittest
 
 WF = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # Workflows whose group used to give main a group per run (no coalescing of waiting runs).
-COALESCED = ["web", "python", "python-quick", "mcp-tests", "mebn-learning"]
+COALESCED = ["web", "python", "python-quick", "mcp-tests", "mcp-eval-tests", "mebn-learning"]
 
 
 def group_and_cancel(name):

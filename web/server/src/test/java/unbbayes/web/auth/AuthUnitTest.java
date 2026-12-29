@@ -17,6 +17,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.session.MapSessionRepository;
 
+import unbbayes.web.limits.AccountLimits;
+
 /** The pieces of the security baseline that need no server (#1351). */
 class AuthUnitTest {
 
@@ -61,7 +63,46 @@ class AuthUnitTest {
 		// a secret store's trailing newline is not part of the secret, and the secret never prints
 		assertEquals("s3cret", auth.providers().get(0).clientSecret());
 		assertFalse(auth.providers().toString().contains("s3cret"));
+		// Google first, then by name, whatever order they were written in
+		assertEquals(java.util.List.of("Google", "Campus", "Lab"), good("unbbayes.web.auth.oidc.a.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.a.client-id=c", "unbbayes.web.auth.oidc.a.client-secret=t",
+				"unbbayes.web.auth.oidc.a.name=Lab", "unbbayes.web.auth.oidc.b.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.b.client-id=c", "unbbayes.web.auth.oidc.b.client-secret=t",
+				"unbbayes.web.auth.oidc.b.name=Campus").providers().stream().map(AuthProperties.Provider::name).toList());
 		assertEquals("https://web.example", auth.baseUrl());
+	}
+
+	/** Only a server with sign-in on and an address of its own has a notice to link (#3558). */
+	@Test
+	void thePrivacyNoticeIsTheOperatorsOwnAddress() {
+		String setting = "unbbayes.web.auth.privacy-notice=";
+		assertEquals(java.util.Optional.empty(), good().privacyNotice());
+		assertEquals(java.util.Optional.empty(), good(setting + " ").privacyNotice());
+		AuthProperties set = good(setting + " https://uni.example/privacy#web\n");
+		set.validate();
+		assertEquals(java.util.Optional.of("https://uni.example/privacy#web"), set.privacyNotice());
+		assertEquals(java.util.Optional.empty(), good(setting + "https://uni.example/privacy", "unbbayes.web.auth.mode=off").privacyNotice());
+		// the public copy's own page (#3830)
+		good(setting + "/privacy").validate();
+		assertEquals(java.util.Optional.of("/privacy"), good(setting + "/privacy").privacyNotice());
+		for (String wrong : new String[] { "/other", "http://uni.example/privacy", "javascript:alert(1)", "uni.example/privacy", "https:///x y" }) {
+			IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> good(setting + wrong).validate(), wrong);
+			assertTrue(refusal.getMessage().contains("privacy-notice"), refusal.getMessage());
+		}
+	}
+
+	/** The same for the terms of use (#3863), which don't need a notice. */
+	@Test
+	void theTermsOfUseAreTheOperatorsOwnAddress() {
+		String setting = "unbbayes.web.auth.terms-of-use=";
+		assertEquals(java.util.Optional.empty(), good(setting + " ").termsOfUse());
+		assertEquals(java.util.Optional.of("https://uni.example/terms"), good(setting + "https://uni.example/terms").termsOfUse());
+		assertEquals(java.util.Optional.empty(), good(setting + "/terms", "unbbayes.web.auth.mode=off").termsOfUse());
+		good(setting + "/terms").validate();
+		for (String wrong : new String[] { "/privacy", "http://uni.example/terms", "javascript:alert(1)" }) {
+			IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> good(setting + wrong).validate(), wrong);
+			assertTrue(refusal.getMessage().contains("terms-of-use"), refusal.getMessage());
+		}
 	}
 
 	/** The names an operator gives the secrets as environment variables (web/README.md). */
@@ -98,6 +139,20 @@ class AuthUnitTest {
 			assertThrows(IllegalStateException.class, () -> good("unbbayes.web.auth.base-url=" + bad).validate(), bad);
 		}
 		good("unbbayes.web.auth.base-url=http://localhost:8080").validate();
+	}
+
+	@Test
+	void theEndOfTheGracePeriodIsATimeOrNothing() {
+		String name = "unbbayes.web.auth.legacy-grace-end=";
+		assertEquals(java.util.Optional.empty(), good().legacyGraceEnd());
+		for (String same : new String[] { "2030-01-31T00:00:00Z", " 2030-01-30T21:00:00-03:00\n" }) {
+			good(name + same).validate();
+			assertEquals(java.time.Instant.parse("2030-01-31T00:00:00Z"), good(name + same).legacyGraceEnd().orElseThrow());
+		}
+		for (String bad : new String[] { "2030-01-31", "2030-01-31T00:00:00", "P90D", "soon" }) {
+			assertThrows(IllegalStateException.class, () -> good(name + bad).validate(), bad);
+		}
+		assertEquals(java.util.Optional.empty(), settings("unbbayes.web.auth.mode=off", name + "soon").legacyGraceEnd());
 	}
 
 	@Test
@@ -156,7 +211,9 @@ class AuthUnitTest {
 		request.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
 		SignedInSession signedIn = new SignedInSession(UUID.randomUUID(), "Ana", "google", Instant.now());
 		signedIn.store(request.getSession(true), Instant.now());
-		new CallerFilter(true, good()).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+		new CallerFilter(true, good(), new GuestCookies(good(), Duration.ofDays(90), AccountLimits.DEFAULTS, Duration.ofDays(7)),
+				new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ApiTokens.class))
+				.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 		Caller caller = (Caller) request.getAttribute(CallerFilter.ATTRIBUTE);
 		assertEquals(Caller.Kind.USER, caller.kind());
 		assertEquals(signedIn.userId().toString(), caller.principalId());
@@ -262,7 +319,8 @@ class AuthUnitTest {
 
 	@Test
 	void reservedAuthorsAreRecognised() {
-		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3" }) {
+		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3", "mcp-agent",
+				"Anonymous" }) {
 			assertTrue(ReservedAuthors.isReserved(reserved), reserved);
 		}
 		for (String free : new String[] { null, "", "ana", "restaurant", "administrator", "users", "userx:1" }) {

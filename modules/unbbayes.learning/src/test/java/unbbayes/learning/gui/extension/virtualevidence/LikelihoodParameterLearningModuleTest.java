@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +20,12 @@ import java.util.regex.Pattern;
 
 import org.junit.Test;
 
+import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
+import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.cpt.impl.UniformTableFunction;
 import unbbayes.util.ResourceController;
 
 /**
@@ -50,6 +57,35 @@ public class LikelihoodParameterLearningModuleTest {
 		} finally {
 			module.dispose();
 		}
+	}
+
+	/** After training, the window names the class states without a record and the skipped cells (#4238, #374). */
+	@Test
+	public void theMessageAfterTrainingNamesWhatIsMissing() throws Exception {
+		assertEquals(null, LikelihoodParameterLearningModule.warnings(trained("D,E\nyes,0.9\nno,0.9\n")));
+		String message = LikelihoodParameterLearningModule.warnings(trained("D,E\nyes,0.9\nyes,abc\n"));
+		assertTrue(message, message.contains(": no."));
+		assertTrue(message, message.contains("row 2, column 2 (E)"));
+	}
+
+	private static CSVLikelihoodEvidenceParameterLearning trained(String data) throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		for (String name : new String[] { "D", "E" }) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(name);
+			node.appendState("no");
+			node.appendState("yes");
+			node.getProbabilityFunction().addVariable(node);
+			net.addNode(node);
+		}
+		net.addEdge(new Edge(net.getNode("D"), net.getNode("E")));
+		for (Node node : net.getNodes()) {
+			new UniformTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+		}
+		CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) CSVLikelihoodEvidenceParameterLearning
+				.getInstance(net, new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8)));
+		learner.run();
+		return learner;
 	}
 
 	private static final Pattern KEY_USE = Pattern.compile("LearningWindows\\.text\\(\"([A-Za-z0-9]+)\"\\)");

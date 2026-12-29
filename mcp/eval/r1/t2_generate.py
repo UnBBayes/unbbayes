@@ -127,9 +127,9 @@ def question_text(labels_by_name, gold):
 
 
 def select_queries(t1_manifest):
-    """100 of the 140 T1 queries on networks with n = 20 and 50, 34 / 33 / 33 over the types, seeded."""
+    """100 of the 140 T1 queries of the first block on networks with n = 20 and 50, 34 / 33 / 33 over the types, seeded."""
     rng = random.Random(SEED)
-    pool = [q for q in t1_manifest["queries"] if int(q["network"].split("_")[1][1:]) in SIZES]
+    pool = [q for q in t1_manifest["queries"] if q.get("block", 1) == 1 and int(q["network"].split("_")[1][1:]) in SIZES]
     chosen = []
     for kind, quota in TYPE_QUOTAS.items():
         of_kind = sorted((q for q in pool if q["type"] == kind), key=lambda q: q["id"])
@@ -168,7 +168,7 @@ def build_questions(t1_manifest=None):
                 "evidence": {rename[n]: state_map[n][s] for n, s in q["evidence"].items()}}
         questions.append({"id": "t2_" + q["id"][3:], "t1_id": q["id"], "network": twin["name"], "t1_network": net,
                           "domain": domain["name"], "type": q["type"], "text": question_text(by_name, gold),
-                          "gold": gold, "states": by_name[gold["target"]]["states"], "truth": q["truth"]})
+                          "gold": gold, "width": q["width"], "findings": q["findings"], "states": by_name[gold["target"]]["states"], "truth": q["truth"]})
     return questions, twins
 
 

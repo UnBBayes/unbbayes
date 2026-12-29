@@ -211,7 +211,7 @@ public class NaiveBayesHypothesisManagementTest {
 
 	/**
 	 * Test method for
-	 * {@link NaiveBayesHypothesisManagement#removeIndividualsNotInRanking(org.semanticweb.owlapi.model.OWLOntology, Map)}
+	 * {@link NaiveBayesHypothesisManagement#removeIndividuals(org.semanticweb.owlapi.model.OWLOntology, java.util.Set)}
 	 * and
 	 * {@link NaiveBayesHypothesisManagement#saveOntology(org.semanticweb.owlapi.model.OWLOntology, String)}
 	 * 
@@ -284,7 +284,8 @@ public class NaiveBayesHypothesisManagementTest {
 		ranking.put("REDFOR", individuals);
 
 		// Remove the individuals from ontology
-		manager.removeIndividualsNotInRanking(ontology, ranking);
+		manager.removeIndividuals(ontology, ontology.individualsInSignature().map(ind -> ind.getIRI().getFragment())
+				.filter(id -> ranking.values().stream().noneMatch(ids -> ids.contains(id))).collect(Collectors.toSet()));
 
 		// Save the ontology as a new temp file
 		manager.saveOntology(ontology, tempOutput.getPath());

@@ -22,8 +22,8 @@
 	</licenses>
 
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>https://sourceforge.net/p/unbbayes/feature-requests/milestone/Subjective%20Bayes%20net/</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 
 
@@ -118,7 +118,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.51.0-SNAPSHOT</version>
+			<version>4.55.0-SNAPSHOT</version>
 			<scope>compile</scope>
 			<exclusions>
 				<!-- Do not load old log4j -->
@@ -145,7 +145,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.learning</artifactId>
-			<version>1.17.0-SNAPSHOT</version>
+			<version>1.18.1-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
 

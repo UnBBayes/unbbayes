@@ -3272,152 +3272,152 @@ responsável pela licitação.</rdfs:comment>
                                     <isProbDistOf rdf:resource="#SocioLaranja"/>
                                     <hasDeclaration rdf:datatype=
                                     "http://www.w3.org/2001/XMLSchema#string"
-                                    >if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = Analfabeto &amp; Tamanho = Grande ) [
+                                    >if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = Analfabeto &amp; Tamanho = Grande ) [
    true = 0.99,
    false = 0.01,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = Analfabeto &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = Analfabeto &amp; Tamanho = Medio ) [
    true = 0.95,
    false = 0.05,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = Analfabeto &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = Analfabeto &amp; Tamanho = Pequena ) [
    true = 0.90,
    false = 0.10,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Grande ) [
    true = 0.90,
    false = 0.10,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Medio ) [
    true = 0.85,
    false = 0.15,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Pequena ) [
    true = 0.80,
    false = 0.20,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Grande ) [
    true = 0.80,
    false = 0.20,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Medio ) [
    true = 0.75,
    false = 0.25,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Pequena ) [
    true = 0.70,
    false = 0.30,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Grande ) [
    true = 0.70,
    false = 0.30,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Medio ) [
    true = 0.65,
    false = 0.35,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = false &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Pequena ) [
    true = 0.60,
    false = 0.40,
    absurd = 0
 ] 
 
 
-else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Grande ) [
+else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Grande ) [
    true = 0.90,
    false = 0.10,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Medio ) [
    true = 0.85,
    false = 0.15,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Pequena ) [
    true = 0.80,
    false = 0.20,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Grande ) [
    true = 0.80,
    false = 0.20,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Medio ) [
    true = 0.60,
    false = 0.40,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Pequena ) [
    true = 0.30,
    false = 0.70,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Grande ) [
    true = 0.70,
    false = 0.30,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Medio ) [
    true = 0.50,
    false = 0.50,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Pequena ) [
    true = 0.10,
    false = 0.90,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Grande ) [
    true = 0.20,
-   false = 0.30,
+   false = 0.80,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Medio ) [
    true = 0.10,
    false = 0.90,
    absurd = 0
-] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Pequena ) [
    true = 0.01,
    false = 0.99,
    absurd = 0
 ]
 
-else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Grande ) [
+else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Grande ) [
    true = 0.90,
    false = 0.10,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Medio ) [
    true = 0.85,
    false = 0.15,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = Analfabeto &amp; Tamanho = Pequena ) [
    true = 0.80,
    false = 0.20,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Grande ) [
    true = 0.60,
    false = 0.40,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Medio ) [
    true = 0.40,
    false = 0.60,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoFundamental &amp; Tamanho = Pequena ) [
    true = 0.10,
    false = 0.90,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Grande ) [
    true = 0.50,
    false = 0.50,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Medio ) [
    true = 0.30,
    false = 0.70,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoMedio &amp; Tamanho = Pequena ) [
    true = 0.05,
    false = 0.95,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Grande ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Grande ) [
    true = 0.001,
    false = 0.999,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Medio ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Medio ) [
    true = 0.0001,
    false = 0.9999,
    absurd = 0
-] else if any soc have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Pequena ) [
+] else if any soc.emp have ( PossuiImovel = true &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Pequena ) [
    true = 0.001,
    false = 0.999,
    absurd = 0

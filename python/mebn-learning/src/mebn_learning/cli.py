@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shlex
 import sys
+import time
+from contextlib import nullcontext
 from pathlib import Path
 
-from . import __version__, confirm, mtheory
+from . import __version__, confirm, estimate, mtheory
 from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .core import PRIOR_BDEU1, PRIORS
@@ -21,6 +25,17 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
+from .progress import (
+    BAD_INPUT,
+    CANNOT_WRITE,
+    OVER_LIMIT,
+    STEP_FAILED,
+    UNEXPECTED,
+    Cancelled,
+    Progress,
+    cancellable,
+    end_with_starter,
+)
 from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
@@ -142,6 +157,12 @@ def _h5(args: argparse.Namespace) -> int:
     return 0
 
 
+def _count(text: str) -> int:
+    if (n := int(text)) < 0:
+        raise argparse.ArgumentTypeError("it can't be negative")
+    return n
+
+
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mebn-learning", description="Reference learner and generator for MEBN learning.")
     p.add_argument("--version", action="version", version=f"mebn-learning {__version__}")
@@ -199,6 +220,91 @@ def _build_parser() -> argparse.ArgumentParser:
     i.add_argument("source", type=Path)
     i.add_argument("out", type=Path)
     i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
+
+    d = sub.add_parser(
+        "check-data",
+        help="read your own tables (CSV folder or SQLite), list every problem at once, and apply your choices",
+        description="Reads your tables and never changes them. RUN gets check.json, choices.json, left-out.csv, "
+        "import-report.md and, when nothing is left to decide, data/ for 'learn'. Exit 0: ready to learn. 2: something "
+        "to settle first (it is listed), or a wrong choice. 3: RUN can't be written.",
+    )
+    d.add_argument("source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file")
+    d.add_argument("run", type=Path, help="the run folder: new, empty, or one of an earlier check")
+    d.add_argument(
+        "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
+    )
+    d.add_argument(
+        "--progress",
+        choices=["text", "json"],
+        default="text",
+        help="json: also write which table is being read to standard error, one JSON object a line (docs/events.md)",
+    )
+
+    ld = sub.add_parser(
+        "learn-data",
+        help="learn a model from your own tables, test it on hidden rows, and export it for UnBBayes",
+        description="Checks your tables as 'check-data' does, tests on hidden rows how well each column is predicted, learns the model "
+        "on all the rows and exports it. RUN gets report.md, report.json, learned/learned.ubf and check/. See docs/learn-data.md. "
+        "Exit 0: done. 2: something you can settle, such as an empty key or a missing Java. 3: RUN can't be written. 4: a step failed. 5: it would pass a limit of time or memory, and nobody said to go ahead.",
+    )
+    ld.add_argument(
+        "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
+    )
+    ld.add_argument("run", type=Path, nargs="?", help="the run folder: new or empty")
+    ld.add_argument(
+        "--estimate-only",
+        action="store_true",
+        help="say how long the whole run would take with 2 and with 3 parents, and stop; it needs no RUN and no Java, and writes nothing",
+    )
+    ld.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in RUN: keep its finished steps",
+    )
+    ld.add_argument(
+        "--choices",
+        type=Path,
+        default=None,
+        help="your choices: the choices.json of a check-data run, with how columns are treated and their order",
+    )
+    ld.add_argument(
+        "--date",
+        metavar="TABLE.COLUMN",
+        help="the column of dates that orders the rows, to test on later ones; needed when there are several. none: test on random rows",
+    )
+    ld.add_argument(
+        "--period",
+        choices=("month", "week", "day"),
+        help="test on whole months, weeks or days (default: the largest that leaves enough to learn from)",
+    )
+    ld.add_argument(
+        "--test-periods", type=int, metavar="N", help="how many of them, the last ones, are the test (default: a third)"
+    )
+    ld.add_argument("--max-parents", type=int, choices=(2, 3), default=2, help="most parents of a column (default 2)")
+    ld.add_argument(
+        "--most-common",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="also try the most common value of the related rows, where UnBBayes can hold it (default: yes)",
+    )
+    ld.add_argument(
+        "--prior",
+        choices=list(PRIORS),
+        default=PRIOR_BDEU1,
+        help="how small counts are treated: BDeu1 (default) is more cautious; CELL1 often accepts a link with fewer rows. "
+        "With several rows for each person, BDeu1 is safer (docs/learn-data.md)",
+    )
+    ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
+    ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
+    ld.add_argument(
+        "--progress",
+        choices=["text", "json"],
+        default="text",
+        help="json: also write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
+    _limit_options(ld)
+    _java_options(ld)
 
     y = sub.add_parser(
         "dry-load",
@@ -273,7 +379,19 @@ def _build_parser() -> argparse.ArgumentParser:
     l = sub.add_parser("learn", help="learn a theory from a data folder; writes theory.json and report.md")
     l.add_argument("folder", type=Path)
     l.add_argument("--out", type=Path, default=None, help="output folder (default <folder>/learned)")
-    l.add_argument("--max-parents", type=int, default=2)
+    l.add_argument("--max-parents", type=_count, default=2)
+    l.add_argument(
+        "--estimate-only",
+        action="store_true",
+        help="say how long learning with 2 and with 3 parents will take, and stop (docs/estimate.md)",
+    )
+    _limit_options(l)
+    l.add_argument(
+        "--progress",
+        choices=["none", "json"],
+        default="none",
+        help="json: write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
     l.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
     l.add_argument(
         "--aggregators",
@@ -311,6 +429,19 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="how a gate is written (default context_node)",
     )
+    e.add_argument(
+        "--data",
+        type=Path,
+        default=None,
+        help="the data folder the theory was learned from: the states get the names of its values, as far as an MTheory "
+        "can hold them (default: numbers, <node>_s0); needs --mapping",
+    )
+    e.add_argument(
+        "--mapping",
+        type=Path,
+        default=None,
+        help="with --data: write the original value of every state, and how each name is written, as JSON",
+    )
     _java_options(e)
 
     q = sub.add_parser("query", help="query an exported theory, posteriors as JSON, through UnBBayes (needs Java)")
@@ -323,14 +454,80 @@ def _build_parser() -> argparse.ArgumentParser:
     q.add_argument(
         "--observe", default=None, help="comma-separated attributes whose states in the findings are observed"
     )
+    q.add_argument(
+        "--mapping",
+        type=Path,
+        default=None,
+        help="the file that 'export --data' wrote with this .ubf: needed to observe a state, and the answer gets the values' own words",
+    )
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
+
+    a = sub.add_parser(
+        "ask",
+        help="ask about one row of your tables: its links and the rows that matter are filled in (needs Java)",
+    )
+    a.add_argument("data", type=Path, help="the data folder that 'learn' read (what 'import' writes)")
+    a.add_argument("theory", type=Path, help="the theory.json learned from it")
+    a.add_argument("--node", required=True, help="the column to ask about, as Table.Column")
+    which = a.add_mutually_exclusive_group(required=True)
+    which.add_argument(
+        "--key",
+        action="append",
+        help="the row, by its own key in your tables; for a key of several columns, give --key once for each, in order",
+    )
+    which.add_argument("--row", help="the row, by its number in the data folder's table, from 0")
+    a.add_argument(
+        "--observe",
+        default=None,
+        help='comma-separated columns whose values are known; "" for none (default: every column)',
+    )
+    a.add_argument(
+        "--max-rows",
+        type=int,
+        default=None,
+        help="use at most this many rows; an answer that leaves rows out is marked approximate",
+    )
+    a.add_argument(
+        "--known",
+        type=Path,
+        default=None,
+        help="a JSON file with single values to leave out or to change, for a 'what if' (docs/ask.md)",
+    )
+    a.add_argument("--before", action="store_true", help="also give the answer when only the links are known")
+    a.add_argument(
+        "--list",
+        action="store_true",
+        help="ask nothing: write the known values that the answer would rest on, and the states of their columns (no Java)",
+    )
+    a.add_argument("--out", type=Path, required=True, help="the answer, or with --list the list, JSON (docs/ask.md)")
+    _java_options(a)
+
+    b = sub.add_parser(
+        "ask-both",
+        help="ask the original and the learned model of an e2e run the same question (needs Java; docs/ask-both.md)",
+    )
+    b.add_argument("run_dir", type=Path, help="the folder of a finished e2e run")
+    b.add_argument("--node", required=True, help="what to ask about: an attribute by its name in the original model")
+    b.add_argument("--entity", required=True, help="which one, by its name in the population")
+    b.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each question")
+    b.add_argument("--timeout-ms", type=int, default=None, help="time limit of each question")
+    b.add_argument("--out", type=Path, required=True, help="the answers, JSON")
+    _java_options(b)
 
     j = sub.add_parser(
         "setup-java",
         help="download this release's Java bridge jar once (checked by sha256) so export and query run without Maven",
     )
     j.add_argument("--force", action="store_true", help="fetch it again even if it is in the cache")
+    j.add_argument(
+        "--check", action="store_true", help="download nothing: say whether the Java side is there (exit 1: missing)"
+    )
+    j.add_argument(
+        "--sha256",
+        default=None,
+        help="the fingerprint the jar must have (default: the one published beside it); also checks a jar already in the cache",
+    )
     j.add_argument("--version", default=None, help="the release to fetch (default: this package's version)")
     j.add_argument(
         "--url-base", default=None, help="where releases are downloaded from (default: the GitHub releases of UnBBayes)"
@@ -342,10 +539,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "(docs/comparison-report.md)",
     )
     c.add_argument("run_dir", type=Path, help="the run folder of the headless pipeline")
-    c.add_argument(
-        "--max-cells", type=int, default=None, help="cap on the largest clique of each query (HeadlessMebnCli)"
-    )
-    c.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query (HeadlessMebnCli)")
+    c.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each query")
+    c.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query")
     c.add_argument("--no-queries", action="store_true", help="leave out part (c), the queries (no Java needed)")
     _java_options(c)
 
@@ -358,6 +553,12 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--population", type=Path, required=True, help="the population file (docs/sampling.md)")
     x.add_argument("--seed", type=int, required=True, help="the sampler's seed; the run is determined by it")
     x.add_argument("--out", type=Path, required=True, help="the run folder to write (must not exist or be empty)")
+    x.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in --out: keep its finished steps",
+    )
     x.add_argument("--max-parents", type=int, default=2)
     x.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
     x.add_argument(
@@ -371,12 +572,56 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--max-queries", type=int, default=E2E_MAX_QUERIES, help="at most this many questions (default 10)")
     x.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each query")
     x.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query")
+    x.add_argument(
+        "--progress",
+        choices=["none", "json"],
+        default="none",
+        help="json: also write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
     _java_options(x)
+
+    d = sub.add_parser(
+        "describe",
+        help="say what there is to learn from an MTheory before e2e runs: its attributes, which arcs can't be, and the rows a population gives "
+        "(docs/e2e.md; no Java)",
+    )
+    d.add_argument("mtheory", type=Path, help="the MTheory, a .ubf file (its .owl beside it)")
+    d.add_argument("--population", type=Path, default=None, help="the population file (docs/sampling.md)")
+    d.add_argument(
+        "--progress",
+        choices=["none", "json"],
+        default="none",
+        help="json: also write the description to standard error, as a progress event (docs/events.md)",
+    )
 
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
     r.add_argument("--out", type=Path, default=None, help="Markdown file (default: next to the theory)")
     return p
+
+
+def _limit_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--go-ahead", action="store_true", help="learn also when it will pass a limit of time or memory; don't ask"
+    )
+    p.add_argument(
+        "--limit-minutes",
+        type=_positive,
+        default=estimate.MINUTES,
+        help="ask first when learning will take longer than this (default 10)",
+    )
+    p.add_argument(
+        "--limit-memory",
+        type=_positive,
+        default=estimate.MEMORY_SHARE,
+        help="ask first when learning will need more than this share of the computer's memory (default 0.5)",
+    )
+    p.add_argument(
+        "--jobs",
+        type=_at_least_one,
+        help=f"how many columns to learn at once, each in its own process (default: up to {estimate.MOST_JOBS} when that is worth it). "
+        "Fewer start when the memory limit has no room for them. The result is the same",
+    )
 
 
 def _java_options(p: argparse.ArgumentParser) -> None:
@@ -436,6 +681,189 @@ def _dry_load(args: argparse.Namespace) -> int:
     return 0
 
 
+EXIT_ASK, EXIT_CANCELLED = estimate.EXIT_ASK, 130
+
+
+def _at_least_one(text: str) -> int:
+    x = int(text)
+    if x < 1:
+        raise argparse.ArgumentTypeError("it must be 1 or more")
+    return x
+
+
+def _positive(text: str) -> float:
+    x = float(text)
+    if not 0 < x < float("inf"):
+        raise argparse.ArgumentTypeError("it must be more than 0")
+    return x
+
+
+def _learn(args) -> int:
+    """``learn``: say how long it will take, ask when that passes a limit, learn. 5: it asked, and the answer wasn't yes."""
+    progress = Progress(sys.stderr if args.progress == "json" else None)
+    reason = BAD_INPUT
+    try:
+        run = args.folder.parent
+        if not args.folder.exists() and args.folder.name == "data" and (run / "check.json").is_file():
+            raise ValueError(
+                f"{run}: 'check-data' still has something to settle there, so there is nothing to learn from yet"
+            )
+        with cancellable() if args.progress == "json" else nullcontext():
+            with progress.step("estimate") as detail:
+                schema, order, skel, values = read_dataset(args.folder)
+                aggregators = None if args.aggregators is None else [x.strip() for x in args.aggregators.split(",")]
+                kw = {"max_parents": args.max_parents, "search_gates": not args.no_gates}
+                kw |= {"aggregators": aggregators, "prior": args.prior}
+                memory = estimate.computer_memory()
+                most = None if args.go_ahead or memory is None else args.limit_memory * memory
+                each = estimate.of_each_process(skel, values)
+                room = None if memory is None else args.limit_memory * memory
+
+                def measure(most_bytes: float | None) -> tuple[dict, int]:
+                    est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most_bytes)
+                    return est, estimate.share_out(est, each, len(order), args.jobs, room)
+
+                est, jobs = measure(most)
+                detail.update(estimate.described(est, memory, args.limit_minutes, args.limit_memory))
+                over = detail["over"]
+            for k, e in est["parents"].items():
+                print(f"With {k} parents: {estimate.words(e)}", flush=True)
+            if args.estimate_only:
+                progress.done()
+                return 0
+            while over and not args.go_ahead:
+                if not estimate.asked(
+                    est, memory, over, args.limit_minutes, args.limit_memory, at_terminal=args.progress == "none"
+                ):
+                    progress.failed(EXIT_ASK, OVER_LIMIT)
+                    return EXIT_ASK
+                if est["parents"][str(args.max_parents)]["seconds"] is not None:
+                    break
+                est, jobs = measure(None)  # the memory is fine: now the time can be measured
+                over = [
+                    x for x in estimate.over(est, memory, args.limit_minutes, args.limit_memory) if x == estimate.TIME
+                ]
+            reason = STEP_FAILED
+            with progress.step("learn") as detail:
+                left, columns = estimate.Left(est), 0
+
+                def on_column(column: str) -> None:
+                    nonlocal columns
+                    columns += 1
+                    progress.update(column=columns, of=len(order), seconds_left=round(left.finished(column), 3))
+
+                t0 = time.perf_counter()
+                theory = learn_theory(
+                    schema,
+                    order,
+                    skel,
+                    values,
+                    **kw,
+                    noisy_or_candidate=args.noisy_or,
+                    noisy_or_margin=args.noisy_or_margin,
+                    min_support=args.min_support,
+                    on_column=on_column,
+                    jobs=jobs,
+                )
+                est["took"] = {"seconds": time.perf_counter() - t0}
+                detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
+                reason = CANNOT_WRITE
+                out = args.out or args.folder / "learned"
+                out.mkdir(parents=True, exist_ok=True)
+                dropped = import_warnings(args.folder)
+                if dropped:  # plan 2.3: a reference left out is never silent: a WARN line, theory.json and report.md
+                    theory["references_left_out"] = dropped
+                    for n in dropped:
+                        print(f"WARN {warning_text(n)}", file=sys.stderr)
+                (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
+                (out / "report.md").write_text(render_report(theory))
+                (out / "estimate.json").write_text(json.dumps(est, indent=2) + "\n")
+            print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
+            progress.done()
+            return 0
+    except Cancelled:
+        progress.cancelled()
+        return EXIT_CANCELLED
+    except Exception:
+        progress.failed(1, reason)
+        raise
+
+
+def _check_data(args) -> int:
+    """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
+    progress = Progress(sys.stderr if args.progress == "json" else None)
+    try:
+        return _check_tables(args, progress)
+    except Exception:
+        progress.failed(1, UNEXPECTED)  # what the window waits for; the error itself is still shown
+        raise
+
+
+def _check_tables(args, progress: Progress) -> int:
+    from . import owndata
+
+    def failed(code: int, reason: str, e: Exception) -> int:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        progress.failed(code, reason)
+        return code
+
+    try:
+        with cancellable() if args.progress == "json" else nullcontext(), progress.step("check") as detail:
+            done = owndata.check_to_folder(
+                args.source, args.run, args.choices, lambda t, i, k: progress.update(table=t, number=i, of=k)
+            )
+            r = done.report
+            detail |= {"tables": len(r["tables"]), "rows": sum(t["rows"] for t in r["tables"]), "ready": r["ready"]}
+    except Cancelled:
+        progress.cancelled()
+        return EXIT_CANCELLED
+    except (OSError, owndata.NotOurFolder) as e:
+        return failed(3, CANNOT_WRITE, e)
+    except owndata.DataCheckError as e:
+        return failed(2, BAD_INPUT, e)
+    for p in r["problems"]:
+        print(f"{owndata.problem_text(p)} Choice: {owndata.choice_text(p)}.")
+    waiting = owndata.to_decide(r)
+    for k in waiting:
+        print(f"TO DECIDE {owndata.proposed_text(k)}", file=sys.stderr)
+    for c in r["choices_not_used"]:
+        where = ".".join([c["table"], *([" + ".join(c["columns"])] if c.get("columns") else [])])
+        said = f"WARN no such problem in these tables: {c['problem']} in {where}"
+        if c["choice"] == owndata.LEAVE_COLUMN_OUT:
+            said += '. To leave out a column without empty cells, list it under "columns" with "treat": "leave-out"'
+        print(said, file=sys.stderr)
+    for text in r["to_settle"]:
+        print(f"TO SETTLE {text}", file=sys.stderr)
+    out = sum(t["left_out"] for t in r["tables"])
+    print(
+        f"wrote {args.run} ({len(r['tables'])} tables, {out:,} rows left out)"
+        + ("" if r["ready"] else "; not ready to learn")
+    )
+    choices = "" if args.choices is None else f" --choices {shlex.quote(str(args.choices))}"
+    if waiting:
+        lines = shlex.quote(str(args.run / owndata.REPORT_FILE))
+        print(
+            f"To confirm the proposed link{'s' * (len(waiting) > 1)} or give {'them' if len(waiting) > 1 else 'it'} up: {lines} has the lines for your choices"
+        )
+    if r["ready"]:
+        dates = [f"{d['table']}.{d['column']}" for d in r["dates"]]
+        which = " --date COLUMN" if len(dates) > 1 else ""
+        print(f"Next: mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}{which}")
+        if which:
+            print(
+                f"COLUMN is the column of dates that orders the rows: {', '.join(dates)}. Or none, to test on random rows"
+            )
+    elif not r["files_not_read"]:
+        mine = shlex.quote(str(args.run / owndata.CHOICES_FILE))
+        accept = any("proposed" in p for p in r["problems"])
+        print(
+            f"Next: copy {mine}, fill in what is to settle, and check again with --choices and your copy (docs/own-data.md)"
+            + '. To accept a proposed key, delete "by": "proposed" from its entry' * accept
+        )
+    progress.done()
+    return 0 if r["ready"] else 2
+
+
 def import_warnings(folder: Path) -> list[dict]:
     """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
     marker = folder / WARNINGS_FILE
@@ -446,7 +874,23 @@ def import_warnings(folder: Path) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code."""
+    end_with_starter()
     args = _build_parser().parse_args(argv)
+    if args.command not in STOP_THEIR_JAVA:
+        return _run_command(args)
+    try:
+        with cancellable():
+            return _run_command(args)
+    except Cancelled:
+        print("mebn-learning: cancelled", file=sys.stderr)
+        return EXIT_CANCELLED
+
+
+# Asked to stop, these stop their Java too (#3463). e2e, learn and learn-data have progress events, and do it themselves
+STOP_THEIR_JAVA = ("ask", "ask-both", "compare", "export", "query")
+
+
+def _run_command(args) -> int:
     try:
         if args.command == "generate":
             cfg = preset(args.config, **_overrides(args))
@@ -475,6 +919,8 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
             )
+        elif args.command == "check-data":
+            return _check_data(args)
         elif args.command == "dry-load":
             return _dry_load(args)
         elif args.command == "h5":
@@ -482,36 +928,18 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "datasets":
             print(describe(args.name))
         elif args.command == "learn":
-            schema, order, skel, values = read_dataset(args.folder)
-            theory = learn_theory(
-                schema,
-                order,
-                skel,
-                values,
-                max_parents=args.max_parents,
-                search_gates=not args.no_gates,
-                noisy_or_candidate=args.noisy_or,
-                noisy_or_margin=args.noisy_or_margin,
-                min_support=args.min_support,
-                aggregators=None if args.aggregators is None else [x.strip() for x in args.aggregators.split(",")],
-                prior=args.prior,
-            )
-            out = args.out or args.folder / "learned"
-            out.mkdir(parents=True, exist_ok=True)
-            dropped = import_warnings(args.folder)
-            if dropped:  # plan 2.3: a reference left out is never silent: a WARN line, theory.json and report.md
-                theory["references_left_out"] = dropped
-                for n in dropped:
-                    print(f"WARN {warning_text(n)}", file=sys.stderr)
-            (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
-            (out / "report.md").write_text(render_report(theory))
-            print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
+            return _learn(args)
         elif args.command == "export":
-            return mtheory.run_java(
-                mtheory.export_args(args.theory, args.out, args.name, args.report, args.gate_as),
+            code = mtheory.run_java(
+                mtheory.export_args(
+                    args.theory, args.out, args.name, args.report, args.gate_as, args.data, args.mapping
+                ),
                 args.classpath,
                 args.java,
             )
+            if code == 0 and args.mapping is not None:
+                mtheory.name_merged(args.data, args.mapping)
+            return code
         elif args.command == "query":
             return mtheory.run_java(
                 mtheory.query_args(
@@ -521,14 +949,55 @@ def main(argv: list[str] | None = None) -> int:
                     args.entity,
                     args.out,
                     args.observe.split(",") if args.observe else None,
+                    args.mapping,
                 ),
                 args.classpath,
                 args.java,
             )
+        elif args.command == "ask":
+            from mebn_learning import ask
+
+            observe = None if args.observe is None else [x.strip() for x in args.observe.split(",") if x.strip()]
+            question = (args.data, args.theory, args.node, args.key or args.row, args.out, observe)
+            if args.list:
+                if args.before or args.max_rows is not None:
+                    raise ValueError("--list asks nothing, so --before and --max-rows don't go with it")
+                print(ask.list_line(ask.list_file(*question, changed=args.known)))
+                return 0
+            answer = ask.ask_file(
+                *question, args.max_rows, args.classpath, args.java, changed=args.known, before=args.before
+            )
+            print(ask.line(answer))
+        elif args.command == "ask-both":
+            from mebn_learning import askboth
+
+            print(
+                askboth.line(
+                    askboth.ask_file(
+                        args.run_dir,
+                        args.node,
+                        args.entity,
+                        args.out,
+                        args.classpath,
+                        args.java,
+                        args.max_cells,
+                        args.timeout_ms,
+                    )
+                )
+            )
         elif args.command == "setup-java":
             from mebn_learning import bridge
 
-            jar = bridge.setup_java(args.version, args.url_base, args.force)
+            if args.check:
+                jar = bridge.cached_jar(args.version)
+                there = bool(os.environ.get(mtheory.CLASSPATH_ENV)) or jar.is_file()
+                print(f"ready: {jar}" if there else f"missing: {jar}")
+                return 0 if there else 1
+            try:
+                jar = bridge.setup_java(args.version, args.url_base, args.force, args.sha256)
+            except bridge.BridgeError as e:
+                print(f"mebn-learning: error: {e}", file=sys.stderr)
+                return 1 if args.sha256 is None else e.exit_code
             print(f"bridge jar ready: {jar}")
             print("export and query use it when --classpath and $MEBN_LEARNING_CLASSPATH are not set")
         elif args.command == "compare":
@@ -556,8 +1025,37 @@ def main(argv: list[str] | None = None) -> int:
                 ),
                 queries_off=args.no_queries,
                 max_queries=args.max_queries,
+                events=sys.stderr if args.progress == "json" else None,
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
+                go_on=args.go_on,
+            )
+        elif args.command == "describe":
+            from mebn_learning.describe import run as run_describe
+
+            return run_describe(args.mtheory, args.population, sys.stderr if args.progress == "json" else None)
+        elif args.command == "learn-data":
+            from mebn_learning import learndata
+
+            if args.estimate_only and (args.run or args.go_on):
+                _build_parser().error("--estimate-only writes nothing: leave RUN and --continue out")
+            if not args.estimate_only and not args.run:
+                _build_parser().error("learn-data needs RUN, a new or empty folder")
+            return learndata.run(
+                args.source,
+                args.run,
+                args.choices,
+                args.seed,
+                args.max_parents,
+                args.min_support,
+                args.classpath,
+                args.java,
+                limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead, args.jobs),
+                dates=learndata.Dates(args.date, args.period, args.test_periods),
+                go_on=args.go_on,
+                events=sys.stderr if args.progress == "json" else None,
+                most_common=args.most_common,
+                prior=args.prior,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

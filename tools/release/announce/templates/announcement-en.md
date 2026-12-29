@@ -4,26 +4,21 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: robust files, a gallery of networks and learning from data in the action layer
+**Subject:** UnBBayes {{core}} released: Netica files give the right answers
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows 4.49.0 (13 December 2026).
+It follows 4.53.0 (December 2026).
 
 What is new:
 
-- File > Open from Gallery... lists five bnlearn networks (Sachs, CHILD, Insurance, Hailfinder, Win95pts) with
-  their credit, source and licence, checks each download against a pinned SHA-256 and opens it.
-- `load_data`, `learn_network` and `fit_cpts` bring learning from data to the action layer (the Learning
-  plug-in 1.16.0 follows this release).
-- Large MEBN ground networks compile: the largest clique of one study falls from 143 million to 8 million cells.
-- log4j 1.2 is removed. Posteriors are normalised to 1e-6. Empty or garbage .dne files are refused with an error.
-  The network window's toolbar has names for screen readers.
-- The early Spring Boot REST server module is removed; its replacement, the web server's REST API v1, comes with Web 1.1.0, the next release.
-
-Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
+- UnBBayes enters the evidence that a Netica file (.dne) was saved with, when you compile it the first time.
+- A node without a table no longer gets a result that Netica had saved as its table. Some answers change, so please open such
+  files again, as Netica saved them.
+- More Netica files open. When one can't be read, the message names the node and says why.
+- Influence diagrams no longer need an order between decisions that don't depend on each other.
 
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
@@ -45,15 +40,14 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: a gallery of bnlearn networks (File > Open from Gallery...), learning from data in the action layer, faster MEBN compiling, log4j 1.2 removed. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out: Netica files open with the evidence they were saved with, and give the right answers. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
 {{core}}.
 
-[Optional personal line from Rommel.] It adds a gallery of five bnlearn networks with credit, source and licence,
-learning from data in the action layer, and faster compiling of large MEBN ground networks. It removes log4j 1.2,
-tightens the numbers and gives the network window's toolbar names for screen readers.
+[Optional personal line from Rommel.] Netica files now open with the evidence
+they were saved with, and give the right answers.
 
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

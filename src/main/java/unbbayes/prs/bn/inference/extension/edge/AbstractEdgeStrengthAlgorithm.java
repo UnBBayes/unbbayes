@@ -11,6 +11,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -389,40 +390,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 		Debug.println(getClass(), "Restoring to backup.");
 
-		// read the arcs in the backup and restore the structure of current net
-		// clean the arcs
-		for (Edge edge : new ArrayList<Edge>(currentNet.getEdges())) {
-			currentNet.removeEdge(edge);
-		}
-		// restore arcs from backup
-		for (Edge edge : backup.getEdges()) {
-			// extract the nodes from current net
-			Node origin = currentNet.getNode(edge.getOriginNode().getName());
-			Node destination = currentNet.getNode(edge.getDestinationNode().getName());
-			// add edge to current net
-			try {
-				currentNet.addEdge(new Edge(origin, destination));
-			} catch (InvalidParentException e) {
-				throw new RuntimeException("Could not restore backup edge " + edge, e);
-			}
-		}
-
-		// restore CPT from backup
-		for (Node node : currentNet.getNodes()) {
-			if (node instanceof ProbabilisticNode) {
-				// extract the cpt
-				PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
-				// get the cpt in the backup
-				PotentialTable backupTable = ((ProbabilisticNode) backup.getNode(node.getName()))
-						.getProbabilityFunction();
-				// fill the cpt with values from backup
-				for (int cell = 0; cell < backupTable.tableSize(); cell++) {
-					table.setValue(
-							// indexes may have changed due to different insertion order of arcs
-							table.translateTableIndex(backupTable, cell), backupTable.getValue(cell));
-				}
-			}
-		}
+		restoreInto(currentNet, backup);
 
 		// update mediator & notify GUI
 		INetworkMediator mediator = getMediator();
@@ -451,6 +419,45 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		// clear backup
 		if (delete) {
 			setNetBackup(null);
+		}
+	}
+
+	/**
+	 * Gives a copy of the network the arcs and tables from before this algorithm changed them (#2991). Nothing else changes,
+	 * neither in the copy nor here. Does nothing if there is no backup.
+	 * @param copy with nodes of the same names and states
+	 */
+	public synchronized void restoreCopy(Network copy) {
+		if (getNetBackup() != null) {
+			restoreInto(copy, getNetBackup());
+		}
+	}
+
+	private static void restoreInto(Network network, ProbabilisticNetwork backup) {
+		for (Edge edge : new ArrayList<Edge>(network.getEdges())) {
+			network.removeEdge(edge);
+		}
+		for (Edge edge : backup.getEdges()) {
+			Node origin = network.getNode(edge.getOriginNode().getName());
+			Node destination = network.getNode(edge.getDestinationNode().getName());
+			if (origin == null || destination == null) {
+				continue; // a node that was added for uncertain evidence and is gone
+			}
+			try {
+				network.addEdge(new Edge(origin, destination));
+			} catch (InvalidParentException e) {
+				throw new RuntimeException("Could not restore backup edge " + edge, e);
+			}
+		}
+		for (Node node : network.getNodes()) {
+			if (node instanceof ProbabilisticNode && backup.getNode(node.getName()) != null) {
+				PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+				PotentialTable backupTable = ((ProbabilisticNode) backup.getNode(node.getName())).getProbabilityFunction();
+				for (int cell = 0; cell < backupTable.tableSize(); cell++) {
+					// the arcs may have been added in another order
+					table.setValue(table.translateTableIndex(backupTable, cell), backupTable.getValue(cell));
+				}
+			}
 		}
 	}
 
@@ -503,6 +510,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 			super(originalNet.getName());
 			this.originalNet = originalNet;
 			setCreateLog(originalNet.isCreateLog());
+			LearnedFromFile.setText(this, LearnedFromFile.textOf(originalNet)); // its numbers still come from the file (#3408)
 			
 			// also clone the builder of Junction tree, so that the junction trees generated
 			// from the clone are also instances of the same class

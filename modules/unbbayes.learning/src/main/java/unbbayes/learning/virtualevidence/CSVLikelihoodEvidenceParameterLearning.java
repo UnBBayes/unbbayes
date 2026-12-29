@@ -6,8 +6,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -20,6 +22,8 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
+import unbbayes.learning.LearnedFromFileNote;
+import unbbayes.learning.LearningWindows;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -55,13 +59,18 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * </p>
  * 
  * <p>
- * The parameter learning will be performed by adding likelihood evidence to
- * Var_N given ClassVar.
+ * Each record is a case of its own, and its number for Var_N is the chance, from 0 to 1, that Var_N is true in
+ * that case. So for a class state with n records that have a number for Var_N (#4238):
  * </p>
+ * 
+ * <pre>
+ * P(Var_N = true | state) = (prior + sum of the numbers) / (2 * prior + n)
+ * </pre>
+ * 
  * <p>
- * The number in the input data will be interpreted as the likelihood of
- * Var_N=true, while the likelihood of Var_N=false will be interpreted as
- * 1-number.
+ * The prior is {@link #getDirichletDefaultPrior()}, the same as for the class variable. If Var_N has k states, k takes
+ * the place of 2, and the states other than the true one share the rest equally. The tables that the network had before
+ * don't count. If the run fails, no table changes.
  * </p>
  * <p>
  * The overall parameter learning will implicitly assume a Naive-Bayes model
@@ -111,6 +120,13 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 	/** Cells of the last {@link #run()} that were not used, see {@link #getSkippedCells()}. */
 	private final List<String> skippedCells = new ArrayList<String>();
+
+	/** States of the class variable that no record of the last {@link #run()} had. */
+	private final List<String> classStatesWithoutRecords = new ArrayList<String>();
+
+	/** [column][class state]: the sum of the numbers read by {@link #run()} so far, and how many there were. */
+	private double[][] clueSums;
+	private int[][] clueCounts;
 
 	/**
 	 * Default constructor is protected to restrict direct access. Use
@@ -168,11 +184,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 *                     </pre>
 	 * 
 	 *                     It is assumed that Var_N are Boolean variables. The
-	 *                     parameter learning will be performed by adding likelihood
-	 *                     evidence to Var_N given ClassVar. The number in the input
-	 *                     data will be interpreted as the likelihood of Var_N=true,
-	 *                     while the likelihood of Var_N=false will be interpreted
-	 *                     as 1-number.
+	 *                     number for Var_N is the chance that Var_N is true in
+	 *                     that record, which is a case of its own.
 	 */
 	@Override
 	public void setData(InputStream trainingData) {
@@ -192,11 +205,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 * ...
 	 *         </pre>
 	 * 
-	 *         It is assumed that Var_N are Boolean variables. The parameter
-	 *         learning will be performed by adding likelihood evidence to Var_N
-	 *         given ClassVar. The number in the input data will be interpreted as
-	 *         the likelihood of Var_N=true, while the likelihood of Var_N=false
-	 *         will be interpreted as 1-number.
+	 *         It is assumed that Var_N are Boolean variables. The number for
+	 *         Var_N is the chance that Var_N is true in that record, which is a
+	 *         case of its own.
 	 */
 	public InputStream getData() {
 		return trainingData;
@@ -220,6 +231,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		algorithm.run();
 
 		skippedCells.clear();
+		classStatesWithoutRecords.clear();
 
 		// open the data stream and parse as CSV
 		try (CSVParser csvParser = new CSVParser(new BufferedReader(new InputStreamReader(getData())),
@@ -272,28 +284,22 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			// count the frequency of class variable to update its CPT after loop
 			int[] classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
 
-			// iterate on the records and add likelihood evidence
+			checkHeader(headerNodes);
+			clueSums = new double[headerNodes.length][classVarAbsoluteFrequency.length];
+			clueCounts = new int[headerNodes.length][classVarAbsoluteFrequency.length];
+
 			for (CSVRecord record : csvParser) {
 				// Process this row.
 				processRecord(algorithm, record, headerNodes, classVarAbsoluteFrequency);
 			}
 
-			if (isUpdateClassVarCPT()) {
-				// The structure is expected to be a naive bayes.
-				// The class variable (1st header) supposedly has no parent,
-				// so we can just update its CPT directly.
-				// Otherwise, we should use soft evidence.
-				PotentialTable classVarTable = headerNodes[0].getProbabilityFunction();
-				for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
-					classVarTable.setValue(state, classVarAbsoluteFrequency[state]
-							// In Dirichlet-based parameter learning, the prior probability
-							// should be considered (added) to get the average posterior.
-							// This is usually "1" by default.
-							+ getDirichletDefaultPrior());
-				}
-				// normalize table to get relative frequencies (probabilities)
-				new NormalizeTableFunction().applyFunction(classVarTable);
-			}
+			// only now, so that a row that fails leaves the network as it was
+			updateTables(headerNodes, classVarAbsoluteFrequency);
+
+			// the header's names, in the order of the columns
+			List<String> columns = new ArrayList<String>(headerMap.keySet());
+			columns.sort(Comparator.comparing(headerMap::get));
+			noteLearnedFromFile(net, columns);
 
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
@@ -307,6 +313,87 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				System.err.println("  " + cell);
 			}
 		}
+		if (!classStatesWithoutRecords.isEmpty()) {
+			System.err.println("[WARNING] " + getClass().getSimpleName() + ": no record of the training data has these states of the class: "
+					+ String.join(", ", classStatesWithoutRecords));
+		}
+	}
+
+	/**
+	 * Called before the first record. Learning needs the class variable (the first column) among the parents of each clue.
+	 * 
+	 * @param headerNodes : the nodes of the columns
+	 * @throws IllegalArgumentException if a clue isn't a child of the class variable
+	 */
+	protected void checkHeader(ProbabilisticNode[] headerNodes) {
+		for (int column = 1; column < headerNodes.length; column++) {
+			if (headerNodes[column].getProbabilityFunction().getVariableIndex(headerNodes[0]) < 1) {
+				throw new IllegalArgumentException(MessageFormat.format(LearningWindows.text("clueIsNoChildOfClass"),
+						headerNodes[column].getName(), headerNodes[0].getName()));
+			}
+		}
+	}
+
+	/**
+	 * Called after the last record: writes the tables of the clues and, if {@link #isUpdateClassVarCPT()}, of the class variable.
+	 * Then it compiles the network again, so that {@link #getAlgorithm()} answers from the new tables.
+	 * 
+	 * @param headerNodes               : the nodes of the columns
+	 * @param classVarAbsoluteFrequency : how many records each state of the class variable had
+	 */
+	protected void updateTables(ProbabilisticNode[] headerNodes, int[] classVarAbsoluteFrequency) {
+		double prior = getDirichletDefaultPrior();
+		for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
+			if (classVarAbsoluteFrequency[state] == 0) {
+				classStatesWithoutRecords.add(headerNodes[0].getStateAt(state));
+			}
+		}
+
+		for (int column = 1; column < headerNodes.length; column++) {
+			ProbabilisticNode clue = headerNodes[column];
+			PotentialTable table = clue.getProbabilityFunction();
+			int classIndex = table.getVariableIndex(headerNodes[0]);
+			int trueState = getTrueState(clue);
+			int states = clue.getStatesSize();
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				int[] coord = table.getMultidimensionalCoord(cell);
+				double sum = clueSums[column][coord[classIndex]];
+				int count = clueCounts[column][coord[classIndex]];
+				double cases = (coord[0] == trueState) ? sum : (count - sum) / (states - 1);
+				table.setValue(cell, average(cases, count, states, prior));
+			}
+		}
+
+		if (isUpdateClassVarCPT()) {
+			int records = 0;
+			for (int frequency : classVarAbsoluteFrequency) {
+				records += frequency;
+			}
+			// the file says nothing about the parents that the class may have, so each column is the same
+			PotentialTable table = headerNodes[0].getProbabilityFunction();
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				int state = table.getMultidimensionalCoord(cell)[0];
+				table.setValue(cell, average(classVarAbsoluteFrequency[state], records, classVarAbsoluteFrequency.length, prior));
+			}
+		}
+
+		// compile again: the algorithm still has the tables from before, and its next propagate() would write them back
+		getAlgorithm().run();
+	}
+
+	/** (prior + cases) / (states * prior + count), or the same for each state if there is neither a case nor a prior. */
+	private static float average(double cases, int count, int states, double prior) {
+		double total = states * prior + count;
+		return (float) ((total > 0) ? (prior + cases) / total : 1d / states);
+	}
+
+	/**
+	 * Adds the note <i>learned from a file</i> to the network, once its tables have numbers from the data.
+	 * @param net     : the network
+	 * @param columns : the names of the columns, in their order
+	 */
+	protected void noteLearnedFromFile(ProbabilisticNetwork net, List<String> columns) {
+		LearnedFromFileNote.write(net, columns);
 	}
 
 	/**
@@ -338,15 +425,20 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	}
 
 	/**
-	 * Process a single row in the input CSV data.
+	 * @return the states of the class variable that no record of the last {@link #run()} had. Each clue gets the same
+	 *         probability for all of its states there.
+	 */
+	public List<String> getClassStatesWithoutRecords() {
+		return Collections.unmodifiableList(classStatesWithoutRecords);
+	}
+
+	/**
+	 * Process a single row in the input CSV data. Here it only adds the numbers of the row to the sums; the tables
+	 * change after the last row, in {@link #updateTables(ProbabilisticNode[], int[])}.
 	 * 
-	 * @param algorithm                 : {@link IInferenceAlgorithm#propagate()}
-	 *                                  will be called to propagate the virtual
-	 *                                  evidence. We assume that
-	 *                                  {@link IInferenceAlgorithm#run()} was
-	 *                                  already called, and
-	 *                                  {@link IInferenceAlgorithm#getNetwork()} is
-	 *                                  already pointing to {@link #getNet()}.
+	 * @param algorithm                 : the inference algorithm, already
+	 *                                  compiled for {@link #getNet()}. Learning
+	 *                                  doesn't use it; {@link CSVLikelihoodEvidenceTesting} does.
 	 * @param record                    : the row to process
 	 * @param headerNodes               : array representing the header
 	 * @param classVarAbsoluteFrequency : this array will be filled with absolute
@@ -394,21 +486,19 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		// (assuming that the class variable was in the column 0)
 		for (int column = 1; column < record.size(); column++) {
 			try {
-				// extract the node and likelihood
-				ProbabilisticNode node = headerNodes[column];
 				// this will throw NumberFormatException if not a number
-				float likelihood = Float.parseFloat(record.get(column));
-
-				// add likelihood evidence P(node|ClassVar)
-				addVirtualEvidence(node, likelihood, headerNodes[0], classVarValue);
+				float chance = Float.parseFloat(record.get(column));
+				// NaN is neither
+				if (!(chance >= 0f && chance <= 1f)) {
+					throw new IllegalArgumentException("Not a number from 0 to 1: " + chance);
+				}
+				clueSums[column][classVarValueIndex] += chance;
+				clueCounts[column][classVarValueIndex]++;
 			} catch (Exception e) {
 				// the other columns are still used
 				skipCell(record, column, headerNodes[column], e);
 			}
 		}
-
-		// we can propagate all likelihood evidence of this record at once
-		algorithm.propagate();
 
 	}
 
@@ -492,7 +582,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		Debug.println(getClass(), "Adding likelihood evidence '" + likelihood + "' to " + node + "; given " + condition
 				+ " = " + conditionState);
 
-		if (likelihood < 0f || likelihood > 1f) {
+		if (!(likelihood >= 0f && likelihood <= 1f)) { // NaN is neither
 			throw new IllegalArgumentException("Invalid likelihood: " + likelihood);
 		}
 		if (node == null) {

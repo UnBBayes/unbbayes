@@ -31,6 +31,7 @@ import unbbayes.prm.controller.prm.PrmCompiler;
 import unbbayes.prm.model.Attribute;
 import unbbayes.prm.model.AttributeStates;
 import unbbayes.prm.model.ParentRel;
+import unbbayes.prm.util.FileWindows;
 import unbbayes.prm.util.PathFinderAlgorithm;
 import unbbayes.prm.view.dialogs.ParentPathDialog;
 import unbbayes.prm.view.graphicator.IGraphicTableListener;
@@ -128,12 +129,13 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 		btnLoadPM.setIcon(UIManager.getIcon("FileChooser.upFolderIcon"));
 		btnLoadPM.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent arg0) {
-				String wd = System.getProperty("user.dir");
+				String wd = FileWindows.startFolder();
 				JFileChooser fc = new JFileChooser(wd);
 				int rc = fc.showDialog(null, unbbayes.prm.view.resources.Texts.get("selectDataFile"));
 
 				// File selected.
 				if (rc == JFileChooser.APPROVE_OPTION) {
+					FileWindows.remember(fc);
 					File file = fc.getSelectedFile();
 					loadProbabilisticModel(file);
 					// call your function here
@@ -146,12 +148,13 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 		btnSavePM.setEnabled(false);
 		btnSavePM.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				String wd = System.getProperty("user.dir");
+				String wd = FileWindows.startFolder();
 				JFileChooser fc = new JFileChooser(wd);
 				int rc = fc.showSaveDialog(PRMProcessPanel.this);
 
 				// File selected.
 				if (rc == JFileChooser.APPROVE_OPTION) {
+					FileWindows.remember(fc);
 					File file = fc.getSelectedFile();
 					saveProbabilisticModel(file);
 					// call your function here

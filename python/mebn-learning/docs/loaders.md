@@ -5,6 +5,8 @@ preprocessing rules of the evaluation plan (section 2.3) and writes a data folde
 plus `labels.json` (what each state means) and `import-report.md` (rows per table, every template with its states,
 every dropped or skipped column with the reason).
 
+This is the evaluation's import. For your own tables, [`check-data`](own-data.md) lists every problem at once and lets you choose.
+
 ## Sources
 
 **A folder of CSV files** with a `database.json` schema file and one `<table>.csv` per table (header row required):

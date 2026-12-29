@@ -54,6 +54,8 @@ public class PNCompilationPane extends JPanel {
     private final BoundsPanel boundsPanel;
     private final JSplitPane centerPanel;
     private final JLabel status;
+    /** The line at the bottom with the window of Core 5.0, instead of {@link #status}; null in today's window. */
+    private NetworkStatusLine statusLine;
     private final JPanel bottomPanel;
 
 	private final JPanel topPanel;
@@ -121,7 +123,8 @@ public class PNCompilationPane extends JPanel {
         evidenceTreeOrderBox = EvidenceTreeOrderControls.createComboBox(resource);
 
         //setar tooltip para esses bot_es
-        propagate.setToolTipText(resource.getString("propagateToolTip") + " (Ctrl + P)");
+        propagate.setToolTipText(resource.getString("propagateToolTip")
+        		+ (WindowStyle.current() == WindowStyle.NEW ? " (Ctrl + Enter)" : " (Ctrl + P)"));
         expand.setToolTipText(resource.getString("expandToolTip"));
         collapse.setToolTipText(resource.getString("collapseToolTip"));
         editMode.setToolTipText(resource.getString("editToolTip"));
@@ -133,9 +136,11 @@ public class PNCompilationPane extends JPanel {
         saveNetImage.setToolTipText(resource.getString("saveNetImageToolTip"));
         btnFilterNodes.setToolTipText(resource.getString("filterNodeToolTip"));
 
-		// add key bindings so that we can press ⌘P / Ctrl+P to propagate
+		// add key bindings so that we can press ⌘P / Ctrl+P to propagate; in the window of Core 5.0 it prints, and ⌘↩ /
+		// Ctrl+Enter propagates (#2998)
 		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-				.put(Shortcuts.menuKey(KeyEvent.VK_P), PROPAGATE_ACTION_MAP_KEY);
+				.put(Shortcuts.menuKey(WindowStyle.current() == WindowStyle.NEW ? KeyEvent.VK_ENTER : KeyEvent.VK_P),
+						PROPAGATE_ACTION_MAP_KEY);
 		this.getActionMap().put(PROPAGATE_ACTION_MAP_KEY, new AbstractAction() {
 			private static final long serialVersionUID = 7216994160743385022L;
 			@Override
@@ -323,7 +328,11 @@ public class PNCompilationPane extends JPanel {
         //setar o tamanho do divisor entre o jspGraph(vem do NetWindow) e jspTree
         centerPanel.setDividerSize(7);
 
-        if (netWindow.getGraphPane() != null) {
+        if (netWindow.getGraphPane() != null && WindowStyle.current() == WindowStyle.NEW) {
+        	statusLine = new NetworkStatusLine(netWindow.getGraphPane(), resource);
+        	bottomPanel.setLayout(new BorderLayout());
+        	bottomPanel.add(statusLine);
+        } else if (netWindow.getGraphPane() != null) {
         	// status on the left, zoom level on the right (#59)
         	ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
         } else {
@@ -368,6 +377,18 @@ public class PNCompilationPane extends JPanel {
      */
     public void setStatus(String status) {
         this.status.setText(status);
+        if (statusLine != null) {
+        	statusLine.say(status);
+        }
+        explainStatus(null); // what it said about the text before
+    }
+
+    /** @param explanation what the tooltip says about the status, until the next one; null for nothing */
+    void explainStatus(String explanation) {
+        this.status.setToolTipText(explanation);
+        if (statusLine != null) {
+        	statusLine.explain(explanation);
+        }
     }
 
     /**

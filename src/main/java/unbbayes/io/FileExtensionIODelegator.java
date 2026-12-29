@@ -322,6 +322,12 @@ public class FileExtensionIODelegator implements BaseIO {
 		return io.getLoadWarnings();
 	}
 
+	/** @return the evidence of the last file, from the I/O that read it (#4119) */
+	@Override
+	public FileEvidence getEvidence() {
+		return this.lastLoadIO == null ? FileEvidence.none() : this.lastLoadIO.getEvidence();
+	}
+
 	/**
 	 * @param name the name to set
 	 */
@@ -329,4 +335,21 @@ public class FileExtensionIODelegator implements BaseIO {
 		this.name = name;
 	}
 
+	/** The files of the one format that takes this file; empty if there are several, because the user picks one later. */
+	@Override
+	public List<File> getFilesWritten(File output, Graph graph) {
+		List<BaseIO> compatibleIOs = this.getCompatibleIOs(output, false);
+		if (compatibleIOs.size() > 1) {
+			return new ArrayList<File>();
+		}
+		return compatibleIOs.isEmpty() ? BaseIO.super.getFilesWritten(output, graph)
+				: compatibleIOs.get(0).getFilesWritten(output, graph);
+	}
+
+	/** The answer of the one format that takes this file; false if there are several, because the user picks one later. */
+	@Override
+	public boolean keepsLearnedFromFile(File file) {
+		List<BaseIO> compatibleIOs = this.getCompatibleIOs(file, true);
+		return compatibleIOs.size() == 1 && compatibleIOs.get(0).keepsLearnedFromFile(file);
+	}
 }

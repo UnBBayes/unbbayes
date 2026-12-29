@@ -46,6 +46,8 @@ public final class RoundTrip {
 		 */
 		public double[] doubleMarginals;
 		public String doubleError;
+		/** The posterior of the pass in logarithms, in the learner's state order, when the caller asked for it (#3015); else null. */
+		public double[] exact;
 
 		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
@@ -82,12 +84,23 @@ public final class RoundTrip {
 	/**
 	 * Same, with the MEBN plug-in's default cell budgets in force (#2592): an SSBN with a node table or an estimated junction tree over
 	 * them is refused, before any table is built, with its {@code SSBNTableTooLargeException}. For {@code Main query}, which lists such a
-	 * query as not built. Every other query of this class, H9's and the sizes pass included, runs without the budgets (see
+	 * query as not built. With findings, its marginals are checked by {@link LogPosterior} (#2712), and {@link Result#doubleMarginals} stays null.
+	 * Every other query of this class, H9's and the sizes pass included, runs without the budgets and the check (see
 	 * {@link #noEngineBudgets(LaskeySSBNGenerator)}).
 	 */
 	public static Result queryWithEngineBudgets(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
 			String... arguments) throws Exception {
 		return query(mebn, gates, false, true, resident, arguments);
+	}
+
+	/**
+	 * The same, and the check in logarithms runs for a question without findings too: {@link Result#exact} has its numbers, always (#3015).
+	 *
+	 * @throws IllegalStateException when the check could not run: then there is no answer
+	 */
+	public static Result queryChecked(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident, String... arguments)
+			throws Exception {
+		return query(mebn, gates, false, true, true, resident, arguments);
 	}
 
 	/**
@@ -270,14 +283,16 @@ public final class RoundTrip {
 	}
 
 	/**
-	 * The marginals in the learner's state order, state k first (#2182): UnBBayes lists a node's states sorted by name ({@code A_s10} before {@code A_s2}), so from 11
-	 * states up its position i is not the learner's state i. A node whose states do not all follow {@code <resident>_s<k>} keeps UnBBayes' order.
+	 * The marginals in the learner's state order, state k first (#2182): UnBBayes lists a node's states sorted by name ({@code A_s10} before {@code A_s2}), so its
+	 * position i is not the learner's state i.
+	 *
+	 * @param order the names of the node's states in the learner's order ({@link TheoryExporter#stateNames})
 	 */
-	static double[] inLearnerOrder(String resident, ProbabilisticNode node, double[] marginals) {
+	static double[] inLearnerOrder(List<String> order, ProbabilisticNode node, double[] marginals) {
 		double[] ordered = new double[marginals.length];
 		boolean[] seen = new boolean[marginals.length];
 		for (int i = 0; i < marginals.length; i++) {
-			int k = TheoryExporter.stateIndex(resident + "_s", node.getStateAt(i));
+			int k = order.indexOf(node.getStateAt(i));
 			if (k < 0 || k >= ordered.length || seen[k]) {
 				return marginals;
 			}
@@ -289,6 +304,11 @@ public final class RoundTrip {
 
 	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
 			String resident, String... arguments) throws Exception {
+		return query(mebn, gates, sizesOnly, engineBudgets, false, resident, arguments);
+	}
+
+	private static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
+			boolean alwaysCheck, String resident, String... arguments) throws Exception {
 		resident = Identifiers.of(resident); // the learner's name or the MTheory's (#2700)
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
@@ -317,8 +337,9 @@ public final class RoundTrip {
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
 		SSBN ssbn;
-		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
-		try {
+		// waits for the engine if an editor's window has it (#2959)
+		try (EngineUse engine = EngineUse.begin("MEBN Learning")) {
+			PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
 			try {
 				ssbn = service.executeQuery(mebn, kb, generator, Collections.singletonList(query));
 			} finally {
@@ -328,8 +349,8 @@ public final class RoundTrip {
 		} catch (RuntimeException e) {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
 			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
-			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
-			// MEBN plug-in (build_bridge.py's MEBN_PLUGIN_VERSION), which has no UnknownContextNodeException and still throws the NullPointerException
+			// relation finding is missing instead. The class is matched by name: MEBN 1.22.0, which --classpath can still give,
+			// has no UnknownContextNodeException and throws the NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {
@@ -363,23 +384,27 @@ public final class RoundTrip {
 		for (int i = 0; i < marginals.length; i++) {
 			marginals[i] = node.getMarginalAt(i);
 		}
-		marginals = inLearnerOrder(resident, node, marginals);
+		List<String> order = TheoryExporter.stateNames(mebn.getDomainResidentNode(resident));
+		marginals = inLearnerOrder(order, node, marginals);
 		List<String> failures = new ArrayList<String>();
 		if (ssbn.getWarningList() != null) {
 			for (unbbayes.prs.mebn.ssbn.SSBNWarning w : ssbn.getWarningList()) {
 				if (w.getCode() == unbbayes.prs.mebn.ssbn.SSBNWarning.CONTEXT_NODE_FAILURE) {
 					failures.add(String.valueOf(w.getExplanation()));
+				} else if (w.getCode() == unbbayes.prs.mebn.ssbn.SSBNWarning.LINK_LEFT_OUT) { // the answer can be wrong
+					warnings.add(w.getExplanation() + " " + w.getDetalhedExplanation());
 				}
 			}
 		}
 		// a node built with the default distribution because the context of its MFrag could not be proved (UnBBayes says nothing about it for
-		// a parent node): for an ANY helper of an entity with no related instance this is expected, the default is false, which is the
-		// learner's ANY with none; for any other node it is a wrong answer in waiting
+		// a parent node): for a helper of an entity with no related instance this is expected, the default is false, which is the
+		// learner's ANY with none, or the state that stands for none (MODE); for any other node it is a wrong answer in waiting
 		if (ssbn.getSsbnNodeList() != null) {
 			for (unbbayes.prs.mebn.ssbn.SSBNNode n : ssbn.getSsbnNodeList()) {
 				if (n.isUsingDefaultCPT()) {
 					failures.add(n.getName() + ": the path or context nodes of its MFrag failed, so UnBBayes used its default distribution"
-							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)" : ""));
+							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)"
+									: n.getResident().getName().matches(".*_mode\\d+") ? " (a MODE helper with no related instance: its last state, as the learner reads it)" : ""));
 				}
 			}
 		}
@@ -397,15 +422,111 @@ public final class RoundTrip {
 				total += cells;
 			}
 		}
+		if (engineBudgets) {
+			String question = resident + "(" + String.join(", ", arguments) + ")";
+			double[] exact = exact(question, order, (ProbabilisticNetwork) net, node, alwaysCheck);
+			Result checked = new Result(exact == null ? marginals : choose(question, marginals, exact, null, warnings), warnings, failures, largest, total);
+			checked.exact = alwaysCheck ? exact : null;
+			return checked;
+		}
 		Result result = new Result(marginals, warnings, failures, largest, total);
 		try {
-			result.doubleMarginals = inLearnerOrder(resident, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
+			result.doubleMarginals = inLearnerOrder(order, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
 		} catch (OutOfMemoryError e) {
 			result.doubleError = "out_of_memory";
 		} catch (Exception | StackOverflowError e) {
 			result.doubleError = e.getClass().getSimpleName() + ": " + e.getMessage();
 		}
 		return result;
+	}
+
+	/** How far the engine's float marginals may be from the pass in logarithms before the pass answers. */
+	static final double FLOAT_TOLERANCE = 1e-5;
+
+	/**
+	 * The check of the posterior that {@code Main query} answers with (#2712). The junction tree keeps floats. Findings that are too improbable for them, or
+	 * that many related instances pull opposite ways, leave marginals that are all zero, or that lost a state and still sum to one. So the sum
+	 * proves nothing: with findings, {@link LogPosterior} always checks the floats, and answers when the two differ.
+	 *
+	 * @param always check a question without findings too
+	 * @return the posterior of {@link LogPosterior}; null for a question without findings, unless {@code always}
+	 * @throws IllegalStateException when the check could not run
+	 */
+	private static double[] exact(String question, List<String> order, ProbabilisticNetwork net, ProbabilisticNode node, boolean always) {
+		List<String> findings = new ArrayList<String>();
+		for (unbbayes.prs.Node n : net.getNodes()) {
+			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasEvidence()) {
+				findings.add(n.getName() + " = " + n.getStateAt(((ProbabilisticNode) n).getEvidence()));
+			}
+		}
+		if (findings.isEmpty() && !always) {
+			return null;
+		}
+		try {
+			LogPosterior pass = LogPosterior.of(net, node);
+			if (pass.logWeight == Double.NEGATIVE_INFINITY) {
+				int shown = Math.min(10, findings.size());
+				throw new ImpossibleFindings("the findings have probability zero under the model, so " + question + " has no posterior. The model rules out "
+						+ "these findings, alone or together: " + String.join("; ", findings.subList(0, shown))
+						+ (findings.size() > shown ? "; and " + (findings.size() - shown) + " more" : "") + ". (An exported MTheory writes "
+						+ LpdScript.DECIMALS + " decimals, so a smaller probability is zero in it.)");
+			}
+			return inLearnerOrder(order, node, pass.posterior);
+		} catch (ImpossibleFindings e) {
+			throw e;
+		} catch (OutOfMemoryError | RuntimeException e) {
+			throw unchecked(question, whyUnchecked(net, e));
+		}
+	}
+
+	private static IllegalStateException unchecked(String question, String why) {
+		return new IllegalStateException("can't answer " + question + " safely: UnBBayes' single-precision tables can give a wrong answer, "
+				+ "and the check in double precision could not run: " + why);
+	}
+
+	/**
+	 * The engine's floats, or the exact posterior when they differ from it, with a warning that says so. Floats that nothing could check are
+	 * refused: they may sum to one and be wrong, and the engine's own probability of the findings can't vouch for them, since in core 4.50.0 it can
+	 * come out far too large (#2916).
+	 *
+	 * @param exact the posterior of {@link LogPosterior}; null when the pass could not run, and {@code why} says why
+	 * @throws IllegalStateException when the pass could not run
+	 */
+	static double[] choose(String question, double[] floats, double[] exact, String why, List<String> warnings) {
+		if (exact == null) {
+			throw unchecked(question, why);
+		}
+		for (int i = 0; i < floats.length; i++) {
+			if (!(Math.abs(floats[i] - exact[i]) <= FLOAT_TOLERANCE)) { // true for a NaN too
+				warnings.add("answered in double precision: the findings are too improbable for UnBBayes' single-precision tables");
+				return exact;
+			}
+		}
+		return floats;
+	}
+
+	/** Why {@link LogPosterior} could not run, and what the user can do about it. */
+	static String whyUnchecked(ProbabilisticNetwork net, Throwable e) {
+		String message = String.valueOf(e.getMessage());
+		if (e instanceof OutOfMemoryError || message.startsWith("a clique with at least")) {
+			return "the network is too big for it (" + (e instanceof OutOfMemoryError ? "out of memory" : message) + "). Ask with fewer entities or fewer "
+					+ "observed attributes" + (e instanceof OutOfMemoryError ? ", or give Java more memory: set JAVA_TOOL_OPTIONS=-Xmx8g, for example." : ".");
+		}
+		for (unbbayes.prs.Node n : net.getNodes()) {
+			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasLikelihood()) {
+				return "it can't use soft evidence (a likelihood), which " + n.getName() + " has. Give that finding as one observed state, or leave it out.";
+			}
+		}
+		return e.getClass().getSimpleName() + ": " + message + ". This is a defect: please report it at https://github.com/UnBBayes/unbbayes/issues.";
+	}
+
+	/** Findings that the model gives probability zero. */
+	static final class ImpossibleFindings extends IllegalStateException {
+		private static final long serialVersionUID = 1L;
+
+		ImpossibleFindings(String message) {
+			super(message);
+		}
 	}
 
 	/**
@@ -484,9 +605,9 @@ public final class RoundTrip {
 	}
 
 	/**
-	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. UnBBayes reads such
-	 * a relation as UNKNOWN and sums over the entities it could point to; the learner has no such case (a key is never null in its data, #2118),
-	 * so the answer is the open-world one, not the learner's. The query still runs.
+	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. Nobody knows such a
+	 * link: UnBBayes counts every entity that it could be, each as much as it explains the other findings (#4173, #4190). It doesn't mean that there is no link; the
+	 * learner never saw an entity without one (a key is never null in its data, #2118). The query still runs.
 	 */
 	static final int MAX_RELATION_WARNINGS = 10;
 
@@ -513,9 +634,9 @@ public final class RoundTrip {
 					}
 				}
 				if (!seen && ++missing <= MAX_RELATION_WARNINGS) {
-					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: UnBBayes reads it as unknown "
-							+ "(it sums over every entity it could point to), not as 'none'; the learner's data has no null keys, so this answer is not "
-							+ "the learner's (#2118)");
+					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding, so nobody knows this link. Where the "
+							+ "question needs it, every entity that it could be counts, as much as it explains the other findings. If there is really no link, "
+							+ "the model has no answer: it was learned from data where every link is known");
 				}
 			}
 		}

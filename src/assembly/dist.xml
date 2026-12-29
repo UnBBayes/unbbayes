@@ -47,6 +47,9 @@
 			<outputDirectory>examples/bn/net</outputDirectory>
 			<includes>
 				<include>Pathfinder.net</include>
+				<!-- the interval answers tutorial (#2856): the network and the side file that holds its ranges -->
+				<include>DiseaseTest.net</include>
+				<include>DiseaseTest.net.provenance.json</include>
 			</includes>
 		</fileSet>
 		<fileSet>

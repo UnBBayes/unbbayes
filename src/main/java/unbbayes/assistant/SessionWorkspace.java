@@ -1,5 +1,7 @@
 package unbbayes.assistant;
 
+import java.util.Collections;
+
 import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONArray;
@@ -8,6 +10,10 @@ import org.json.JSONObject;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.NetworkSession;
+import unbbayes.prs.Network;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericPart;
 
 /**
  * A {@link Workspace} on a {@link NetworkSession} (issue #488): reads and edits run on the
@@ -38,8 +44,19 @@ public class SessionWorkspace implements Workspace {
 		return ConversationExport.netText(session.getNetwork());
 	}
 
+	/** Runs an action that a language model wrote: its tables must name their rows (#4387). */
+	private ActionResult run(String action, JSONObject args) {
+		boolean before = session.isNamedRowsOnly();
+		session.setNamedRowsOnly(true);
+		try {
+			return registry.run(session, action, args);
+		} finally {
+			session.setNamedRowsOnly(before);
+		}
+	}
+
 	public ActionResult read(String action, JSONObject args) {
-		return registry.run(session, action, args);
+		return run(action, args);
 	}
 
 	public ActionResult apply(JSONArray calls, String stepName) {
@@ -47,7 +64,7 @@ public class SessionWorkspace implements Workspace {
 		if (stepName != null) {
 			args.put("name", stepName);
 		}
-		ActionResult result = registry.run(session, "batch", args);
+		ActionResult result = run("batch", args);
 		lastApplied = result.isOk() ? session.getLastStep() : null;
 		return result;
 	}
@@ -85,8 +102,22 @@ public class SessionWorkspace implements Workspace {
 		}
 		JSONObject data = r.getData();
 		return ActionResult.ok(Workspace.SHOW, "Shown: " + r.getSummary(), new JSONObject()
+				.putOpt("units", units(session.getNetwork(), data.optJSONObject("evidence")))
 				.put("evidence", data.optJSONObject("evidence")).put("posteriors", data.optJSONArray("posteriors"))
 				.put("compiledNow", data.optBoolean("compiledNow")), false);
+	}
+
+	/** @return the units of the numbers with evidence: {@code {"Heat": "°C"}}; null if there are none (#3775) */
+	public static JSONObject units(Network network, JSONObject evidence) {
+		JSONObject ret = new JSONObject();
+		for (String name : evidence == null ? Collections.<String>emptySet() : evidence.keySet()) {
+			Node node = network.getNode(name);
+			NumericPart part = node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
+			if (part != null && part.getType() != null) { // a node with states can have a formula too, and no type
+				ret.putOpt(name, part.getType().getUnit());
+			}
+		}
+		return ret.length() == 0 ? null : ret;
 	}
 
 	/**
@@ -99,15 +130,17 @@ public class SessionWorkspace implements Workspace {
 		for (String name : evidence.keySet()) {
 			Object value = evidence.get(name);
 			unbbayes.prs.Node node = session.getNetwork() == null ? null : session.getNetwork().getNode(name);
-			if (node != null && value instanceof String) {
+			boolean not = value instanceof JSONObject && ((JSONObject) value).length() == 1 && ((JSONObject) value).opt("not") instanceof String;
+			Object state = not ? ((JSONObject) value).get("not") : value; // "not this state" (#3775)
+			if (node != null && state instanceof String) {
 				for (int i = 0; i < node.getStatesSize(); i++) {
-					if (node.getStateAt(i).equalsIgnoreCase((String) value)) {
-						value = node.getStateAt(i);
+					if (node.getStateAt(i).equalsIgnoreCase((String) state)) {
+						value = not ? new JSONObject().put("not", node.getStateAt(i)) : node.getStateAt(i);
 						break;
 					}
 				}
 			}
-			ret.put(name, value);
+			ret.put(name, value instanceof Number ? new JSONObject().put("value", value) : value); // as in the editor
 		}
 		return ret;
 	}

@@ -304,6 +304,15 @@ public class MTheoryViewPane extends JPanel {
     }
 
     /**
+     * Shows or hides the status line. The new editor hides it, because it has one of its own.
+     *
+     * @param visible false to hide it
+     */
+    public void setStatusVisible(boolean visible) {
+        bottomPanel.setVisible(visible);
+    }
+
+    /**
      * Seta o status exibido na barra de status.
      *
      * @param status mensagem de status.

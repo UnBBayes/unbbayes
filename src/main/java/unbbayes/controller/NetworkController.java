@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
 import java.awt.print.PrinterException;
 import java.io.File;
+import java.text.Normalizer;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -47,6 +49,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * This class is responsible for delegating instructions that is going to be
  * executed in a SingleEntityNetwork or MultiEntityBayesianNetwork. Insert node
  * and propagate evidences, for instance.
+ * <p>
+ * Its methods change nodes and arcs only. They don't calculate the tables that come from a distribution (numeric nodes, issue
+ * #2803) and refuse nothing for them; the canvas does that. A plug-in that calls them in a network with such nodes brings the
+ * tables up to date itself, with {@link unbbayes.prs.bn.numeric.NumericEdit#update}.
  * 
  * @author Rommel Novaes Carvalho
  * @author Michael S. Onishi
@@ -260,9 +266,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * @see unbbayes.controller.INetworkMediator#evaluateNetwork()
 	 */
 	public void evaluateNetwork() {
-		if (singleEntityNetwork != null
-				&& singleEntityNetwork instanceof ProbabilisticNetwork
-				&& EvaluationController.canEvaluate((ProbabilisticNetwork) singleEntityNetwork)) {
+		String refusal = EvaluationController.getRefusal(singleEntityNetwork);
+		if (refusal == null) {
 			EvaluationController evaluationController = new EvaluationController(
 					(ProbabilisticNetwork) singleEntityNetwork);
 			screen.changeToPNEvaluationPane(evaluationController.getView());
@@ -270,13 +275,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			// The texts of the evaluation dialog are in GuiResources (#74).
 			ResourceBundle guiResource = unbbayes.util.ResourceController.newInstance().getBundle(
 					unbbayes.gui.resources.GuiResources.class.getName());
-			// An influence diagram is a ProbabilisticNetwork too, but has decision and utility nodes (#306): say so.
-			// Both keys are read with a literal, so EvaluationI18nTest finds them in the source.
-			String message = singleEntityNetwork instanceof ProbabilisticNetwork
-					? guiResource.getString("evaluationNoDecisionNodes")
-					: guiResource.getString("evaluationNotProbabilisticNetwork");
 			JOptionPane.showMessageDialog(screen,
-					message,
+					refusal,
 					guiResource.getString("evaluationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 		}
 	}
@@ -308,6 +308,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		if (senController != null)
 			return senController.insertProbabilisticNode(x, y);
 		return null;
+	}
+
+	/**
+	 * Adds a chance node as the window of Core 5.0 does (#2985): <i>Node 1</i>, with the states <i>yes</i> and <i>no</i>, half and
+	 * half. Its short name has no space, as in files.
+	 *
+	 * @return the node, or null if this is not a network with a single entity
+	 */
+	public Node insertChanceNode(double x, double y) {
+		return senController == null ? null : senController.insertChanceNode(x, y);
 	}
 
 	/*
@@ -981,6 +991,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		this.screen = screen;
 	}
 
+	/**
+	 * Renames a node. A description that was just the name, or the <i>Node 1</i> of a new node, follows it, and the node stays in its folder
+	 * (#2985, as {@code rename_node} does). The description stays as it is where a folder already has the new name.
+	 *
+	 * @throws IllegalArgumentException if another node has this name
+	 */
 	public void setNodeName(Node node, String name) {
 		Node existingNode = getNetwork().getNode(name);
 		if (existingNode != null
@@ -988,7 +1004,54 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			// there is node with same name. Avoid duplicate
 			throw new IllegalArgumentException(resource.getString("duplicateName"));
 		}
+		String oldName = node.getName();
+		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
+				: null;
 		node.setName(name);
+		String oldDescription = node.getDescription();
+		if (oldName != null && (oldName.equals(oldDescription) || SENController.isNameOfNewNode(oldName, oldDescription)) && (folders == null || !folders.hasFolder(name))) {
+			node.setDescription(name);
+			if (folders != null) {
+				folders.relabel(node, oldDescription);
+			}
+		}
+	}
+
+	/**
+	 * Names a node that still has the names of {@link #insertChanceNode(double, double)} with a full name, such as <i>Rain?</i>
+	 * (#2985). The short name is made from it: <i>Rain</i>, or <i>Rain_2</i> if another node has that. A text without a letter
+	 * from A to Z, such as <i>???</i> or a name in Cyrillic, leaves the short name as it is.
+	 *
+	 * @return false, with nothing changed, if the node has a name of its own, the text is empty or a short name already, or a
+	 *         folder has this name; {@link #setNodeName(Node, String)} is for those
+	 */
+	public boolean nameNewNode(Node node, String typed) {
+		String full = typed.trim();
+		if (!SENController.isNameOfNewNode(node.getName(), node.getDescription())
+				|| Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
+			return false;
+		}
+		String base = Normalizer.normalize(full, Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-zA-Z0-9]+", "_")
+				.replaceAll("^_|_$", "");
+		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
+				: null;
+		if (folders != null && folders.hasFolder(full)) {
+			return false;
+		}
+		if (!base.matches(".*[a-zA-Z].*")) {
+			base = node.getName();
+		}
+		String name = base;
+		for (int i = 2; getNetwork().getNode(name) != null && getNetwork().getNode(name) != node; i++) {
+			name = base + "_" + i;
+		}
+		String oldDescription = node.getDescription();
+		node.setName(name);
+		node.setDescription(full);
+		if (folders != null) {
+			folders.relabel(node, oldDescription);
+		}
+		return true;
 	}
 
 	

@@ -6,7 +6,7 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.23.1-SNAPSHOT</version>
+	<version>1.27.0-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -148,8 +148,14 @@
 		<!-- The released core this MEBN release is pinned to (versioning.md section 8, #1504), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.53.0</unbbayes.core.release>
+		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
+		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
+		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- The time of every entry of the jar and of the plug-in ZIP, so that the same commit always gives the same ZIP
+		     (#3058). It is not the release's date and never needs to change. -->
+		<project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
  	</properties>
 	<build>
 		<plugins>
@@ -165,8 +171,15 @@
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<!-- 3.2.0 or later, for project.build.outputTimestamp; named, so that Maven's own version does not matter (#3058) -->
+				<version>3.5.1</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-assembly-plugin</artifactId>
-				<version>2.5.5</version>
+				<!-- 3.2.0 or later: older ones ignore project.build.outputTimestamp (#3058) -->
+				<version>3.7.1</version>
 				<configuration>
 					<descriptors>
 						<descriptor>dist.xml</descriptor>
@@ -312,16 +325,15 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>${unbbayes.core.release}</version>
+			<version>${unbbayes.core.version}</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/mebn.md (#420, #443) -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
-			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.51.0-SNAPSHOT</version>
+			<!-- test scope only, from the reactor's core, because the pages that it checks are this checkout's. The release profile excludes exactly this artifact. -->
+			<version>4.55.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -400,13 +412,15 @@
 	<!--
 		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
 		MEBN release has no SNAPSHOT in its own version or in any dependency, so it is built on a released
-		core (4.49.0 from the step-1 tag of the three-step cut). Run: mvn -Prelease verify.
+		core (unbbayes.core.release above, from Maven Central). Run: mvn -Prelease verify.
 	-->
 	<profiles>
 		<profile>
 			<id>release</id>
 			<properties>
 				<release.allowSnapshots>false</release.allowSnapshots>
+				<!-- a release is built on the released core only (see unbbayes.core.version above) -->
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 			</properties>
 			<build>
 				<plugins>

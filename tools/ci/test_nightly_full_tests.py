@@ -1,8 +1,8 @@
-"""The nightly slow profile reaches the module shards (UnBBayes#2786).
+"""The nightly slow profile reaches the module shards (UnBBayes#2786) and the core's tests (#3624).
 
 TwoPassSamplerTest's draw-by-draw comparison runs only with ``-Dunbbayes.test.full=true`` (a JUnit ``Assume``: skipped,
 not failed, without it). The Build passes that flag on the nightly (``schedule``) run of both "Test the shard's modules"
-steps, the hosted one and the Mac one. If a later edit dropped it, the comparison would run nowhere and nothing would
+steps, the hosted one and the Mac one, and to the core's tests in the job `build`. If a later edit dropped it, the comparison would run nowhere and nothing would
 fail, so this pins it.
 """
 import pathlib
@@ -27,8 +27,17 @@ class NightlyFullTestsTest(unittest.TestCase):
         self.assertEqual(2, len(steps), "the hosted and the Mac shard step")
         for step in steps:
             self.assertIn(NIGHTLY, step)
-            run = step.split("\n        run: ", 1)[1].split("\n", 1)[0]
-            self.assertIn("$NIGHTLY_ARGS test", run, "the flag must reach Maven, before the goal")
+            commands = [line for line in step.split("\n") if "mvn -B -fae" in line]
+            # the hosted step has a third: the module that is tested beside the others (#3628)
+            self.assertEqual(3 if "$BESIDE" in step else 2, len(commands), "with the shard's -Dtest, and without it")
+            for run in commands:
+                self.assertIn("$NIGHTLY_ARGS test", run, "the flag must reach Maven, before the goal")
+
+    def test_the_core_s_tests_get_the_flag_at_night_too(self):
+        job = BUILD.read_text(encoding="utf-8").split("\n  build:\n", 1)[1]
+        step = job.split("\n      - name: Test\n", 1)[1].split("\n      - name: ", 1)[0]
+        self.assertIn(NIGHTLY, step)
+        self.assertIn("        run: xvfb-run -a mvn -B $NIGHTLY_ARGS test\n", step)
 
     def test_the_flag_is_the_property_the_test_reads(self):
         """A renamed property on either side would turn the nightly comparison off silently."""

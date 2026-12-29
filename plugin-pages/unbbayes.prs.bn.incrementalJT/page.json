@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Incremental junction tree",
+    "pt": "Árvore de junção incremental"
+  },
+  "sentence": {
+    "en": "For Java programs: recalculates a large network faster after some changes.",
+    "pt": "Para programas em Java: recalcula mais rápido uma rede grande depois de algumas mudanças."
+  },
+  "goodFor": {
+    "en": [
+      "You write a Java program that changes a large network again and again. After some changes, such as taking a node out, this way of calculating keeps most of its earlier work. After others it starts from the beginning.",
+      "It does so for networks of more than 100 nodes."
+    ],
+    "pt": [
+      "Você escreve um programa em Java que muda uma rede grande muitas vezes. Depois de algumas mudanças, como tirar um nó, esta forma de calcular aproveita quase todo o trabalho anterior. Depois de outras, ela começa do zero.",
+      "Ela faz isso em redes com mais de 100 nós."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "In UnBBayes' own window it still recalculates everything each time, so only programs gain from it.",
+      "pt": "Na janela do próprio UnBBayes, ela ainda recalcula tudo a cada vez; só programas ganham com ela."
+    },
+    {
+      "en": "In a program, calculating again after evidence was entered and taken back can give wrong numbers without a message.",
+      "pt": "Em um programa, calcular de novo depois de inserir e retirar evidências pode dar números errados sem nenhum aviso.",
+      "upTo": "1.0.7"
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Junction tree (incremental)",
+      "pt": "Árvore de Junção (incremental)"
+    },
+    "place": {
+      "en": "in a network's window, under More, then Options and Calculation",
+      "pt": "na janela de uma rede, em Mais, depois Opções e Cálculo"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/incremental-junction-tree.md",
+    "pt": "docs/pt/arvore-de-juncao-incremental.md"
+  }
+}

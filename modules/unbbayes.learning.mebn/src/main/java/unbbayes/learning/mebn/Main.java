@@ -21,7 +21,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * {@code query} runs SSBN queries on an exported theory and writes the posteriors as JSON. No window opens.
  * <pre>
  * java -cp ... unbbayes.learning.mebn.Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node]
- * java -cp ... unbbayes.learning.mebn.Main query MODEL FINDINGS.json --node A0 --entity T0x1 [--node ... --entity ...] [--observe A1,A2] --out POSTERIORS.json
+ * java -cp ... unbbayes.learning.mebn.Main query MODEL FINDINGS.json --node A0 --entity T0x1 [--node ... --entity ...] [--observe A1,A2] [--check always] --out POSTERIORS.json
  * </pre>
  * {@code MODEL} is a {@code .ubf} file or a {@code theory.json}. Exit codes: 0 done, 1 the command failed (message on stderr), 2 usage
  * error (message and usage on stderr). {@code --help} prints the usage on stdout and exits 0.
@@ -71,14 +71,26 @@ public final class Main {
 		return "UnBBayes could not build this query's network (a table too large to index, over 2^31 cells): " + name;
 	}
 
+	/**
+	 * The {@code code} of a query that isn't built, for {@code mebn-learning ask} (#3239): {@code TOO_LARGE} when the engine itself says that
+	 * the network doesn't fit, so that fewer rows can help. An {@link ArrayIndexOutOfBoundsException} doesn't say that: an older core gave it for a
+	 * large table, but since core 4.50.0 such a table has its own exception, so it can be any defect.
+	 */
+	static String notBuiltCode(Throwable t) {
+		return t instanceof ArrayIndexOutOfBoundsException ? "NOT_BUILT" : "TOO_LARGE";
+	}
+
 	static final String USAGE_TEXT = String.join("\n",
 			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node] [--any-as hub|chain|parents]",
+			"                  [--mode-as helper|none] [--labels LABELS.json --mapping MAPPING.json]",
 			"       Main query MODEL FINDINGS.json --node NODE --entity ENTITY [--node NODE --entity ENTITY ...]",
-			"                  [--observe ATTR,ATTR] [--any-as hub|chain|parents] --out POSTERIORS.json",
+			"                  [--observe ATTR,ATTR] [--any-as hub|chain|parents] [--mode-as helper|none] [--check always] [--mapping MAPPING.json]",
+			"                  --out POSTERIORS.json",
 			"",
 			"export  writes the MTheory of a theory.json (format mebn-learning-theory/1) as a UBF file, and with --report the",
 			"        export report: per family its fidelity class, gate route, related instances and table size; 'approximated' and",
-			"        'counts' for the theory. A family that cannot be exported (MODE, noisy-or) is listed, never written silently.",
+			"        'counts' for the theory. A family that cannot be exported (noisy-or, and MODE without --mode-as helper) is",
+			"        listed, never written silently.",
 			"        --gate-as input_node writes every gate as an input node (it marginalises an unobserved subclass; the default",
 			"        context_node does not).",
 			"        --any-as hub (the default) writes an ANY over the children of a hub, or over the other children of the entity's own",
@@ -88,11 +100,19 @@ public final class Main {
 			"        --any-as chain writes an ANY over a to-many slot as a chain of two-parent nodes (checked up to 500 related instances); the",
 			"        parents writes it over the instances themselves (a table of r^c cells, exponential in c). A chain model needs the",
 			"        query run with pruning off (query does so by itself); in the UnBBayes editor switch pruning off in the algorithm options.",
+			"        --mode-as helper writes a MODE, the most common value of related instances, exactly: a node of its own with a table of",
+			"        (states + 1) x states^instances cells, in the table language of MEBN 1.25.0, which is needed to open the file. The default",
+			"        none lists such a family as not exported.",
+			"        --labels names the states after the values in the data (labels.json of 'import': template -> the value of each state),",
+			"        as far as a table script can hold them; --mapping gets the original of each one. Without them state k is <node>_s<k>.",
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
 			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
 			"        UnBBayes cannot build (a table too large to build: the core refuses one over 2^31 cells, or it does not fit the heap)",
-			"        has built=false and the reason, and is not an error.",
+			"        has built=false and the reason, and is not an error. Findings that have probability zero under the model are one (exit 1).",
+			"        --check always checks the answer in logarithms also when no node has a finding, and adds the check's numbers as \"exact\".",
+			"        --mapping reads the file that 'export --labels' wrote with this .ubf: it is needed to observe a state, and each query",
+			"        then also has 'values', what each state is called in the data.",
 			"",
 			"exit codes: 0 done, 1 failed (message on stderr), 2 usage error.");
 
@@ -194,7 +214,10 @@ public final class Main {
 
 	private static void export(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as", "--any-as"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as", "--any-as", "--mode-as", "--labels", "--mapping"));
+		if (o.containsKey("--labels") != o.containsKey("--mapping")) {
+			throw new UsageException("--labels and --mapping go together");
+		}
 		if (positional.size() != 2) {
 			throw new UsageException("export needs THEORY.json and OUT.ubf");
 		}
@@ -205,13 +228,17 @@ public final class Main {
 		String name = o.containsKey("--name") ? o.get("--name").get(0) : stem(positional.get(1));
 		JSONObject theory = readJson(positional.get(0));
 		TheoryExporter exporter = new TheoryExporter();
-		anyAs(exporter, o);
+		helpersAs(exporter, o);
 		exporter.setNativeGates(gateAs.equals(TheoryExporter.GATE_AS_CONTEXT_NODE));
-		MultiEntityBayesianNetwork mebn = exporter.export(theory, name);
+		MultiEntityBayesianNetwork mebn = o.containsKey("--labels") ? exporter.export(theory, name, readJson(o.get("--labels").get(0)))
+				: exporter.export(theory, name);
 		exporter.save(mebn, new File(positional.get(1)).getAbsoluteFile());
 		JSONObject report = exporter.getReport();
 		if (o.containsKey("--report")) {
 			writeJson(o.get("--report").get(0), report);
+		}
+		if (o.containsKey("--mapping")) {
+			writeJson(o.get("--mapping").get(0), exporter.getMapping());
 		}
 		out.println("exported " + report.getJSONObject("families").length() + " families to " + positional.get(1)
 				+ (report.getBoolean("approximated") ? "; approximated: " + exporter.getNotExported() : "; every family exact")
@@ -226,10 +253,15 @@ public final class Main {
 		return v;
 	}
 
-	private static void anyAs(TheoryExporter exporter, Map<String, List<String>> o) throws UsageException {
+	private static void helpersAs(TheoryExporter exporter, Map<String, List<String>> o) throws UsageException {
 		String v = anyAs(o);
 		exporter.setAnyChain(v.equals("chain"));
 		exporter.setHubCounts(v.equals("hub"));
+		String mode = o.containsKey("--mode-as") ? o.get("--mode-as").get(0) : "none";
+		if (!mode.equals("helper") && !mode.equals("none")) {
+			throw new UsageException("--mode-as must be helper or none");
+		}
+		exporter.setModeHelpers(mode.equals("helper"));
 	}
 
 	private static String stem(String path) {
@@ -240,7 +272,7 @@ public final class Main {
 
 	private static void query(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out", "--any-as"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out", "--any-as", "--mode-as", "--check", "--mapping"));
 		if (positional.size() != 2) {
 			throw new UsageException("query needs MODEL and FINDINGS.json");
 		}
@@ -252,6 +284,10 @@ public final class Main {
 		if (!o.containsKey("--out")) {
 			throw new UsageException("--out POSTERIORS.json is needed");
 		}
+		boolean check = o.containsKey("--check");
+		if (check && !o.get("--check").get(0).equals("always")) {
+			throw new UsageException("--check must be always");
+		}
 		List<String> observe = new ArrayList<String>();
 		if (o.containsKey("--observe")) {
 			for (String v : o.get("--observe")) {
@@ -259,6 +295,10 @@ public final class Main {
 			}
 		}
 		JSONObject findings = readJson(positional.get(1));
+		JSONObject mapping = o.containsKey("--mapping") ? readJson(o.get("--mapping").get(0)) : null;
+		if (mapping != null && positional.get(0).endsWith(".json")) {
+			throw new UsageException("--mapping goes with the .ubf it was written with");
+		}
 		JSONArray results = new JSONArray();
 		for (int i = 0; i < nodes.size(); i++) {
 			// every query starts from a fresh MTheory: the SSBN of one query leaves findings and nodes behind
@@ -267,18 +307,21 @@ public final class Main {
 			Map<String, String> gates;
 			if (positional.get(0).endsWith(".json")) {
 				exporter = new TheoryExporter();
-				anyAs(exporter, o);
+				helpersAs(exporter, o);
 				mebn = exporter.export(readJson(positional.get(0)), stem(positional.get(0)));
 				gates = RoundTrip.nativeGates(exporter);
 			} else {
 				File ubf = new File(positional.get(0));
-				if (o.containsKey("--any-as")) {
-					throw new UsageException("--any-as applies to a theory.json that query exports itself; a .ubf is what it was exported as");
+				if (o.containsKey("--any-as") || o.containsKey("--mode-as")) {
+					throw new UsageException((o.containsKey("--any-as") ? "--any-as" : "--mode-as") + " applies to a theory.json that query exports itself; a .ubf is what it was exported as");
 				}
 				if (!ubf.isFile()) {
 					throw new IOException("no such file: " + positional.get(0));
 				}
 				mebn = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf.getCanonicalFile());
+				if (mapping != null) {
+					StateNames.read(mebn, mapping);
+				}
 				gates = RoundTrip.nativeGatesOf(mebn);
 			}
 			String node = Identifiers.of(nodes.get(i)); // the learner's name or the MTheory's, alike (#2700)
@@ -289,7 +332,8 @@ public final class Main {
 			JSONObject r = new JSONObject();
 			r.put("node", nodes.get(i)).put("entity", entities.get(i));
 			try {
-				RoundTrip.Result result = RoundTrip.queryWithEngineBudgets(mebn, gates, node, entities.get(i));
+				RoundTrip.Result result = check ? RoundTrip.queryChecked(mebn, gates, node, entities.get(i))
+						: RoundTrip.queryWithEngineBudgets(mebn, gates, node, entities.get(i));
 				JSONArray states = new JSONArray(), probabilities = new JSONArray();
 				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(node))) {
 					states.put(s);
@@ -297,15 +341,21 @@ public final class Main {
 				for (double p : result.marginals) {
 					probabilities.put(p);
 				}
+				if (mapping != null) {
+					r.putOpt("values", StateNames.values(mapping, node));
+				}
 				r.put("states", states).put("probabilities", probabilities).put("built", true)
 						.put("warnings", new JSONArray(result.warnings))
 						.put("context_failures", new JSONArray(result.contextFailures));
+				if (check) {
+					r.put("exact", new JSONArray(result.exact));
+				}
 			} catch (ArrayIndexOutOfBoundsException | OutOfMemoryError | NegativeArraySizeException | IllegalStateException e) {
 				String reason = notBuiltReason(e);
 				if (reason == null) {
 					throw e;
 				}
-				r.put("built", false).put("error", reason).put("warnings", new JSONArray());
+				r.put("built", false).put("code", notBuiltCode(e)).put("error", reason).put("warnings", new JSONArray());
 			} catch (Exception e) {
 				// the MEBN plug-in's cell budget (#2592) is a checked exception: a query not built, like the errors above. Found in the
 				// causes too, should a later engine wrap it
@@ -316,7 +366,7 @@ public final class Main {
 				if (budget == null) {
 					throw e;
 				}
-				r.put("built", false).put("error", notBuiltReason(budget)).put("warnings", new JSONArray());
+				r.put("built", false).put("code", notBuiltCode(budget)).put("error", notBuiltReason(budget)).put("warnings", new JSONArray());
 			}
 			results.put(r);
 		}

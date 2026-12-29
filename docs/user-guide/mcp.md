@@ -1,7 +1,8 @@
 # The UnBBayes MCP server: user guide
 
 The MCP server lets an AI assistant use UnBBayes. It runs on your computer and the assistant calls its
-**38 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
+**38 tools** to open, build, edit, save and query Bayesian networks and influence diagrams, and from 1.4.0
+`set_distribution` for [numbers](numeric-nodes.md) and three more to [learn from data](#learning-from-data). Every
 probability in an answer comes from UnBBayes' exact inference, not from the language model. This page is
 the reference for using it; if you are new, start with the [tutorial](../tutorials/mcp.md). Installing and
 connecting each client is on the [install page](../developer/mcp-server.md).
@@ -59,6 +60,7 @@ A new node starts with a uniform table, and every result flags tables still at t
 | `suggest_cpt` | checks a proposed table **without** writing it, so the assistant can show you numbers before using them |
 | `set_cpt_noisy_or` | fills a two-state node's table from one number per cause and a leak |
 | `set_cpt_from_counts` | builds a table from counts, for example the result of a SQL `GROUP BY`, with a prior weight |
+| `set_distribution` (from 1.4.0) | makes a node a [number](numeric-nodes.md), such as a temperature, or calculates a node's table from the numbers above it |
 
 Example: *"Cough is caused by bronchitis (80%) and happens 10% of the time without it."*
 `set_cpt_noisy_or` `{"node": "Cough", "state": "yes", "causes": [{"parent": "B", "state": "yes", "probability": 0.8}], "leak": 0.1}`:
@@ -74,7 +76,7 @@ a proposal first.
 |---|---|
 | `compile` | compiles the network into a junction tree (queries do it when needed) |
 | `junction_tree` | the compilation log, with cliques and separators |
-| `set_evidence`, `clear_evidence` | enters or removes findings (hard or soft evidence) |
+| `set_evidence`, `clear_evidence` | enters or removes findings (hard or soft evidence; for a number, a value or a range) |
 | `query` | exact posterior probabilities of the nodes you ask about, given the evidence |
 | `query_scenarios` | one query per scenario, each on its own, like the desktop's CSV scenarios |
 | `evidence_impact` | explains why a probability moved: how much each finding contributes |
@@ -103,6 +105,20 @@ Example: *"Why does a positive X-ray matter so much for lung cancer?"* `evidence
 `{"target": "L", "state": "yes", "evidence": {"X": "yes", "S": "yes"}}`: "P(L = yes | S = yes, X = yes) = 0.645991
 (prior 0.055). Biggest mover: X = yes (without it 0.1, difference 0.545991), via X <- E <- L."
 
+## Learning from data
+
+From MCP 1.4.0. The downloads and the Claude Desktop extension include UnBBayes Learning, which these three tools need
+([tutorial, step 11](../tutorials/mcp.md#11-learn-from-data)).
+
+| Tool | What it does |
+|---|---|
+| `load_data` | keeps a data set with the open network, from rows in the call or from a file in the networks folder (a `.csv` whose first line names the columns, or UnBBayes' learning text format) |
+| `learn_network` | learns the arcs and the tables from the data and opens the result in place of the current network; `order`, `required_arcs` and `forbidden_arcs` say what you already know |
+| `fit_cpts` | keeps the arcs and learns only the tables, also when values are missing; one `undo` takes it back |
+
+`fit_cpts`' `prior_weight` says how many cases the current tables are worth. The default is 0: the data decides. A high weight
+on a wrong model makes the numbers worse, so raise it only for tables you trust.
+
 ## Reasoning about structure and decisions
 
 | Tool | What it does |
@@ -118,8 +134,19 @@ X-ray result.)
 
 Example, in `oil-wildcatter.net`: `expected_utilities` `{}` gives "Best option for Test: yes. Best option for
 Drill: yes." with the utilities 22.5 (test) and 20.0 (no test). With `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}`
-the best Drill option is no (−10 against −40.49). The probability of the evidence assumes the decisions
-not yet made are chosen uniformly at random (#936).
+the best Drill option is no (−10 against −40.49). While a decision is open, read what comes after it in `bestPlan`:
+here, drill if Seismic is closed or open and not if it is diffuse, assuming the test is made. While a decision is open, all
+probabilities, also that of the evidence, are those you'd have if its option had been picked at random, each one equally likely,
+and you hadn't been told which (#3488).
+
+An option can be impossible with the evidence, for example a patient who had a reaction to a drug can't be one who
+didn't get it. It then has `null` instead of a number, the decision lists it in `impossible`, and it is never the best
+option.
+
+While a decision is open, evidence that depends on it can leave another decision without numbers. Its options then have
+`null`, `best` is `null`, and `noUtilities` says what to decide, or which evidence to add or remove. For the open decision
+itself, `noBest` says that its numbers answer a what-if: no option is the best. Make the decision first, then enter what you
+see after it.
 
 ## Undo, redo and batch
 
@@ -137,10 +164,26 @@ A `batch` `{"name": "Add Cough", "actions": [...]}` does both in one step, so a 
 |---|---|---|
 | **Networks folder** | Settings → Extensions → UnBBayes → *Networks folder*. Default `~/Documents/UnBBayes`, made on first start | `--root DIR` (repeat for several folders). The folder must exist, unless you add `--create-roots` |
 | **Read-only** | the *Read-only* switch in the same place | `--read-only` |
+| **Call log** (from MCP 1.4.0) | *Call log file*, in the same place. Empty, the default, keeps no log | `--call-log FILE`, or the variable `UNBBAYES_MCP_CALL_LOG` |
 | **HTTP mode** | not for the extension | `--http PORT` serves Streamable HTTP for ChatGPT, claude.ai and other remote clients; a bearer token is required (`UNBBAYES_MCP_TOKEN` or `--token`), and the server listens on this computer only unless you give `--host`. See [Over HTTP](../developer/mcp-server.md#5-over-http-chatgpt-claudeai-and-other-remote-clients) |
 
 **Read-only** offers only the tools that change no network and write no file: open, describe, query and
 the like. Use it when the assistant should never edit or save.
+
+**Call log** keeps a record of the tools that the assistant called, for example to check that an answer came from UnBBayes.
+It is off unless you name a file. Each call adds one line, and what is already in the file stays:
+
+```json
+{"time":"2026-12-24T16:20:05.123Z","tool":"query","status":"ok","ms":12,"args":["evidence","targets"]}
+```
+
+- **It never has the answers.** A line has the time (UTC), the tool, *ok* or *error*, the milliseconds it took and the
+  arguments' names. After an error, `error` has its code. A name that the tool doesn't have is only counted, in
+  `unknownArgs`, because it can be a name from your network.
+- **The arguments' values are left out,** because they can hold private names and numbers. To add them, start the server with
+  `--call-log-args`. The extension doesn't offer that.
+- **Give a full path,** or one that starts with `~/`. The folder must exist. If the file can't be written, the server says
+  so in its own log and works without it.
 
 The server reads and writes only inside the networks folder, and follows no symbolic link that leaves it. The extension
 also bundles a few example networks, read-only, that open **by name**: `asia.net`, `alarm.net`, `car_buyer.net`,
@@ -152,67 +195,12 @@ It makes no network calls and calls no language model.
 
 ## ChatGPT and claude.ai through a tunnel
 
-> **Tried live on 2026-12-15** with UnBBayes MCP 1.1.0. ChatGPT (Plus, web): the screening question came back as
-> 9.1743% from the UnBBayes tool. claude.ai: the same question gave "about 9.2%" and the chat showed the connector
-> as used. Screens change often; if one differs, the field names above are what to look for.
+ChatGPT and claude.ai connect to a public **HTTPS** address, not to a program on your computer. So you start UnBBayes in
+HTTP mode and put a tunnel in front of it. [Step 8 of the tutorial](../tutorials/mcp.md#8-from-chatgpt-and-claudeai) goes
+through it: the shared folder and the token, the tunnel, the form in each app, and what you should see.
 
-ChatGPT and claude.ai connect to a public **HTTPS** address, not to a program on your computer. So you
-start UnBBayes in HTTP mode and put a tunnel in front of it.
-
-1. **Make a folder with only the networks you want to share**, and a long random token:
-
-   ```sh
-   export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"
-   java -Djava.awt.headless=true -jar /absolute/path/to/unbbayes-mcp.jar \
-     --root /absolute/path/to/shared-networks --read-only --http 8765
-   ```
-
-   Leave `--read-only` on unless the assistant must build or save networks.
-2. **Start a tunnel** to port 8765 in another terminal. Either one works:
-
-   ```sh
-   cloudflared tunnel --url http://127.0.0.1:8765     # Cloudflare: prints https://<random>.trycloudflare.com
-   ngrok http 8765                                    # ngrok: prints https://<random>.ngrok-free.app
-   ```
-
-   Your server's address is the printed URL followed by `/mcp`. If `cloudflared` answers `status 429`, the free
-   quick tunnels are rate-limited for now: wait, or use a free Cloudflare account and a named tunnel
-   (`cloudflared tunnel login`, `cloudflared tunnel create NAME`, then `cloudflared tunnel run --url http://127.0.0.1:8765 NAME`
-   with a DNS name on your own domain).
-3. **Add it in the app**, with the address from step 2 and the token from step 1:
-   - **claude.ai:** Settings → Connectors → Add custom connector (you do this yourself in the app). Paste the
-     address. claude.ai detects the sign-in method **API key** by itself: paste only the token into the *API
-     key* field (*Send as* is `Authorization: Bearer` by default; no extra header is needed). Claude cannot
-     change a connector's authentication afterwards: to change it, remove the connector and add it again. In a
-     new chat, the connector is under + → Plugins → Connectors; the answer shows "Used <connector name>".
-   - **ChatGPT:** Plugins → Add → **Add custom MCP server** (seen on a Plus account on 2026-12-15; OpenAI's
-     [help page](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
-     documents it for Business, Enterprise and Edu). The form asks for a name and description, then a
-     **Connection**: *Server URL* (paste the address from step 2) or *Tunnel* (OpenAI's own tunnel, which needs a
-     tunnel ID and an API key from the OpenAI Platform and OpenAI's `tunnel-client` program, so it is more work
-     than the Cloudflare route). Then **Authentication**: *OAuth*, *No authentication* or *OAuth or no
-     authentication*. There is no field for a fixed token or header, and UnBBayes' HTTP mode does not do OAuth
-     yet, so for ChatGPT start the server with `--no-auth` instead of a token and choose *No authentication*.
-     Do that only for a short test with read-only mode and a folder of example networks, and stop the tunnel
-     right after: anyone who learns the address can call the tools while it is up.
-4. **Ask a question** such as "A screening test is 90% sensitive and 91% specific, and the condition affects
-   1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
-   call in the answer.
-   ![ChatGPT's Add custom MCP server form: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
-   ![claude.ai's Add custom connector dialog with the API key sign-in detected and the token field empty (the address shown is the example one used for the test)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
-
-   What you should see: ChatGPT's answer comes with a result card from UnBBayes, and claude.ai's shows
-   "Used <connector name>". The test question named UnBBayes ("Use the screening.net network in UnBBayes"), so
-   it shows that the connection works and the numbers come from UnBBayes; whether an app picks UnBBayes on
-   its own is a different question, measured in the [tool-selection eval](https://github.com/UnBBayes/unbbayes/issues/1496).
-
-   ![ChatGPT answering the screening question with 9.1743% from the UnBBayes tool](../assets/mcp-tunnel/chatgpt-answer.png)
-   ![claude.ai answering "about 9.2% (0.0917)" with the connector's tool row shown](../assets/mcp-tunnel/claudeai-answer.png)
-
-5. **When you are done,** press Ctrl-C in both terminals. The tunnel and the token stop working.
-
-Anyone who has the address and the token can open every network in the folder, so share only what you
-mean to. If the app says it cannot connect, see "`401` or `403` over HTTP" under Troubleshooting.
+Anyone who has the address and the token can open every network in the folder, so share only what you mean to, and stop the
+tunnel when you are done. If the app says it cannot connect, see "`401` or `403` over HTTP" under Troubleshooting.
 
 ## Will the assistant use UnBBayes on its own?
 
@@ -230,7 +218,8 @@ each kind.
 Our target was at least 80% and at most 10%. What to take from it:
 
 - **Claude Desktop needs the skill.** Without it, Desktop answered the mammogram question by hand and made no tool
-  call; the `unbbayes-probability` skill (in the release downloads) fixes that. See "Settings" above.
+  call; the `unbbayes-probability` skill (in the release downloads) fixes that. [Step 7 of the
+  tutorial](../tutorials/mcp.md#install-the-skill) shows how to install it.
 - **If an assistant still answers by hand,** say "use UnBBayes", or add one line to your preferences.
 - **ChatGPT and claude.ai** were tried with a question that named UnBBayes, so they show the connection works, not
   unprompted use.
@@ -248,6 +237,12 @@ These keep a runaway request from hanging your computer. Each has an option; the
 | Most entries in all clique tables after compiling | 20,000,000 | `--max-clique-entries` |
 | Networks kept open (the least recently used closes) | 8 | `--max-networks` |
 | Time limit of every tool call | 30 seconds | `--timeout-seconds` |
+| Time limit of the learner in `learn_network` and `fit_cpts` | 120 seconds | `--learn-timeout-seconds` |
+| Largest data file `load_data` reads | 64 MiB | `--max-data-file-mb` |
+| Most rows in a data set | 100,000 | `--max-data-rows` |
+| Most cells (rows × columns) in all data sets of one network | 20,000,000 | `--max-data-cells` |
+
+The last four are for the learning tools, which the server offers only when UnBBayes Learning is installed beside it.
 
 A network too big to compile within the limits is refused with a message that says which limit.
 

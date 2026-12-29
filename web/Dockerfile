@@ -7,8 +7,9 @@
 # is for (#2180): no emulation of the Maven build. Only the runtime stage below is made per platform.
 # Base images come from the official images' mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257),
 # so a Docker Hub outage does not break the build. Update a digest in the PR that bumps its tag.
-# They are build arguments so that the CI check of this image (web.yml, job `image`) can name the registry that served
-# them, when ECR Public refuses with "Too Many Requests" (#2376). Every other build uses these defaults.
+# They are build arguments so that the CI check of this image (web.yml, job `image`) and the release (web-release.yml) can
+# name the registry that served them, when ECR Public refuses with "Too Many Requests" (#2376, #3202). Every other build uses
+# these defaults.
 ARG BUILD_BASE=public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
 ARG RUNTIME_BASE=public.ecr.aws/docker/library/eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
 FROM --platform=$BUILDPLATFORM $BUILD_BASE AS build
@@ -47,8 +48,9 @@ COPY web/Dockerfile web/pins.en[v] web/
 COPY tools/release/web tools/release/web
 RUN tools/release/web/install-pinned.sh
 
-# the home page's examples (#904) are bundled from examples/bn
+# the home page's examples (#904) are bundled from examples/bn, and the gallery's shared models (#1800) from both
 COPY examples/bn examples/bn
+COPY examples/gallery/bnlearn examples/gallery/bnlearn
 COPY web web
 # -Pclient builds the editor (it downloads its own Node) and puts it in the jar under static/.
 # COMMIT is the short git sha shown by /api/info (#1392). The build context has no .git, so it comes in as a

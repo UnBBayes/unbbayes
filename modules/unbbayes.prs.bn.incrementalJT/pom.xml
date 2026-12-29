@@ -6,7 +6,7 @@
 	<name>Incrementally/dynamically compile junction tree structures</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.0.5-SNAPSHOT</version>
+	<version>1.0.7-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -15,9 +15,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
@@ -147,9 +146,12 @@
 	</organization>
 	<properties>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<!-- the released core this plug-in compiles against, from Maven Central (#2060, as metaphor in #2040);
+		<!-- the released core that a release of this plug-in is built with, from Maven Central (#2060, as metaphor in #2040);
 		     check-tag.sh plugins checks it equals the team tag's core -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.53.0</unbbayes.core.release>
+		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
+		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
+		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
  	</properties>
 	<build>
 		<plugins>
@@ -189,14 +191,14 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>${unbbayes.core.release}</version>
+			<version>${unbbayes.core.version}</version>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-junction-tree.md (#419, #443) -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
-			<version>4.51.0-SNAPSHOT</version>
+			<version>4.55.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -213,6 +215,8 @@
 			<id>release</id>
 			<properties>
 				<release.allowSnapshots>false</release.allowSnapshots>
+				<!-- a release is built on the released core only (see unbbayes.core.version above) -->
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 			</properties>
 			<build>
 				<plugins>
@@ -371,7 +375,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -398,11 +402,5 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>Incrementally/dynamically compile junction tree structures, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>

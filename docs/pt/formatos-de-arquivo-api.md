@@ -142,6 +142,6 @@ mesmas probabilidades.
 
 ## Próximos passos
 
-- [File formats](../reference/file-formats.md) (em inglês): o que cada formato mantém e perde.
+- [Formatos de arquivo](referencia-formatos.md): o que cada formato mantém e perde.
 - [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md) (em inglês): abrir, editar e salvar redes a partir
   de Java.

@@ -1,0 +1,42 @@
+{"v": 1, "event": "step", "step": "check", "state": "running"}
+{"v": 1, "event": "step", "step": "check", "state": "done", "seconds": 0.528, "detail": {"tables": 2, "rows": 443, "columns": 4}}
+{"v": 1, "event": "step", "step": "estimate", "state": "running"}
+{"v": 1, "event": "step", "step": "estimate", "state": "done", "seconds": 0.061, "detail": {"max_parents": 2, "learnings": {"Machine.Kind": 26.89990089197225, "Reading.Temp": 26.107447202667657, "Reading.Part": 26.107447202667657, "Reading.Stopped": 26.107447202667657}, "parents": {"2": {"sets": 76, "seconds": 0.7704994047554201, "bytes": 554809}, "3": {"sets": 161, "seconds": 0.8738958465577924, "bytes": 575139}}, "over": []}}
+{"v": 1, "event": "step", "step": "import", "state": "running"}
+{"v": 1, "event": "step", "step": "import", "state": "done", "seconds": 0.009}
+{"v": 1, "event": "step", "step": "test", "state": "running"}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 1, "of": 5, "seconds_left": 0.77}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 2, "of": 5, "seconds_left": 3.524}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 3, "of": 5, "seconds_left": 1.938}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 4, "of": 5, "seconds_left": 1.659}}
+{"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 5, "of": 5, "seconds_left": 1.415}}
+{"v": 1, "event": "step", "step": "test", "state": "done", "seconds": 0.391}
+{"v": 1, "event": "step", "step": "learn", "state": "running"}
+{"v": 1, "event": "step", "step": "learn", "state": "done", "seconds": 0.009, "detail": {"arcs": 2}}
+{"v": 1, "event": "step", "step": "export", "state": "running"}
+{"v": 1, "event": "step", "step": "export", "state": "done", "seconds": 4.899}
+{"v": 1, "event": "step", "step": "halves", "state": "running"}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 1, "of": 20, "seconds_left": 0.394}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 2, "of": 20, "seconds_left": 0.376}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 3, "of": 20, "seconds_left": 0.23}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 4, "of": 20, "seconds_left": 0.233}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 5, "of": 20, "seconds_left": 0.213}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 6, "of": 20, "seconds_left": 0.192}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 7, "of": 20, "seconds_left": 0.182}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 8, "of": 20, "seconds_left": 0.158}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 9, "of": 20, "seconds_left": 0.135}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 10, "of": 20, "seconds_left": 0.118}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 11, "of": 20, "seconds_left": 0.102}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 12, "of": 20, "seconds_left": 0.088}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 13, "of": 20, "seconds_left": 0.075}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 14, "of": 20, "seconds_left": 0.064}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 15, "of": 20, "seconds_left": 0.053}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 16, "of": 20, "seconds_left": 0.044}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 17, "of": 20, "seconds_left": 0.035}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 18, "of": 20, "seconds_left": 0.027}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 19, "of": 20, "seconds_left": 0.019}}
+{"v": 1, "event": "step", "step": "halves", "state": "running", "detail": {"half": 20, "of": 20, "seconds_left": 0.01}}
+{"v": 1, "event": "step", "step": "halves", "state": "done", "seconds": 0.219}
+{"v": 1, "event": "step", "step": "report", "state": "running"}
+{"v": 1, "event": "step", "step": "report", "state": "done", "seconds": 0.003, "detail": {"better": 3}}
+{"v": 1, "event": "run", "state": "done"}

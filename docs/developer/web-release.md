@@ -21,7 +21,7 @@ their own computer:
 | `ghcr.io/unbbayes/unbbayes-web:<version>` | The Docker image from `web/Dockerfile`, on GitHub's container registry |
 | `SHA256SUMS.txt` | Checksums of the files above |
 
-There is no login yet (design D10). Both ways of running it must listen on localhost only:
+Sign-in is off by default ([how to turn it on](web-hosting.md)). So both ways of running it must listen on localhost only:
 - `web/compose.yaml` already publishes `127.0.0.1:8080`.
 - The jar must default to `server.address=127.0.0.1`, and the image must set `0.0.0.0` inside the
   container.
@@ -69,7 +69,9 @@ everything and keeps the files as workflow artifacts, with no image push and no 
    package.json. Release builds use no caches.
 2. Builds the core, then the jar with `-Pclient`, and runs the server, client and end-to-end tests
    (#959).
-3. Builds the image and smoke-tests it with `docker compose up`:
+3. Builds the image and smoke-tests it with `docker compose up`. If a registry refuses a base image, the build asks the next
+   one for the same digest: Amazon ECR Public, then Google's mirror, then Docker Hub (`tools/ci/pull-image.sh`, and
+   `tools/ci/buildx-web.sh` for the two-platform image).
    - `/actuator/health` answers `UP`;
    - importing `examples/bn/asia.net` and querying it gives the desktop's numbers;
    - port 8080 is bound to 127.0.0.1 only.
@@ -108,5 +110,11 @@ Final (needs Rommel's go):
   empty "Unreleased" section.
 - [ ] The tag contains the release's docs pages and none for another unpublished release. After
   Rommel publishes, merge the news post PR.
+- [ ] Right after publishing, a PR in `unbbayes.github.io` changes the tag of the web editor (`id: "web"`) in
+  `src/data/releases.ts`, so that the downloads page offers the new version.
+- [ ] Deploying the public copy ([web-hosting.md](web-hosting.md#the-gate-copy)), with Rommel's go: build the image, run the
+  gate on the gate copy, and **drop the gate copy** (`GATE_DROP=1`) before the preview.
+- [ ] If the live database was saved in a snapshot, it is deleted by the date in its name, with Rommel's yes
+  ([web-hosting.md](web-hosting.md)). It never ends by itself.
 - [ ] Announce it only where Rommel says.
 - [ ] Post on #97 when it is done.

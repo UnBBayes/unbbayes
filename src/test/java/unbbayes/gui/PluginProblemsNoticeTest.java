@@ -17,9 +17,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.imageio.ImageIO;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -120,6 +122,64 @@ public class PluginProblemsNoticeTest {
 		}
 	}
 
+	/** UnBBayes 5 names every plug-in made for UnBBayes 4 in one notice, in the UI's language, and only once (#2395). */
+	@Test
+	public void pluginsMadeForAnotherMajorAreInOneNotice() throws IOException {
+		File plugins = tmp.newFolder("refused");
+		write(plugins, "unbbayes.util.extension.core", "5.0.0", "");
+		write(plugins, "test.old", "1.2.0", "<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.50.0\"/>");
+		write(plugins, "test.needs.old", "2.0.0", "<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\"/>"
+				+ "<import plugin-id=\"test.old\"/>");
+		UnBBayesPluginContextHolder holder = new UnBBayesPluginContextHolder() { };
+		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
+		PrintStream original = System.err;
+		System.setErr(new PrintStream(new java.io.ByteArrayOutputStream(), true, "UTF-8"));
+		try {
+			holder.publishPlugins();
+		} finally {
+			System.setErr(original);
+		}
+		java.util.List<unbbayes.util.extension.manager.RefusedPlugin> refused = holder.takeUnshownRefusals();
+		String english = PluginProblemsNotice.text(refused, new java.util.ArrayList<String>(), bundle(Locale.ENGLISH),
+				DocsLinks.installPlugins(Locale.ENGLISH));
+		assertTrue(english, english.startsWith("These plug-ins do not work with this version of UnBBayes:"));
+		assertTrue(english, english.contains("- test.old 1.2.0: made for UnBBayes 4."));
+		assertTrue(english, english.contains("- test.needs.old 2.0.0: needs test.old, which does not work either."));
+		assertTrue(english, english.contains("Install a newer version of them"));
+		assertTrue("the other problems' header is for the other problems", !english.contains("cannot be used"));
+		Locale pt = new Locale("pt", "BR");
+		String portuguese = PluginProblemsNotice.text(refused, Arrays.asList(PROBLEM), bundle(pt), DocsLinks.installPlugins(pt));
+		assertTrue(portuguese, portuguese.startsWith("Estes plug-ins n\u00e3o funcionam com esta vers\u00e3o do UnBBayes:"));
+		assertTrue(portuguese, portuguese.contains("- test.old 1.2.0: feito para o UnBBayes 4."));
+		assertTrue(portuguese, portuguese.contains("- test.needs.old 2.0.0: precisa de test.old, que tamb\u00e9m n\u00e3o funciona."));
+		assertTrue(portuguese, portuguese.indexOf("test.old") < portuguese.indexOf(PROBLEM));
+		assertNull("shown once", PluginProblemsNotice.takeNotice(holder));
+	}
+
+	/** For a plug-in made for a newer UnBBayes the advice is to update UnBBayes, and not to look for a newer plug-in. */
+	@Test
+	public void aPluginMadeForANewerMajorSaysToUpdateUnBBayes() throws IOException {
+		File plugins = tmp.newFolder("newer");
+		write(plugins, "unbbayes.util.extension.core", "5.0.0", "");
+		write(plugins, "test.next", "3.0.0", "<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"6.0.0\"/>");
+		UnBBayesPluginContextHolder holder = new UnBBayesPluginContextHolder() { };
+		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
+		holder.publishPlugins();
+		String notice = PluginProblemsNotice.text(holder.takeUnshownRefusals(), new java.util.ArrayList<String>(),
+				bundle(Locale.ENGLISH), DocsLinks.installPlugins(Locale.ENGLISH));
+		assertTrue(notice, notice.contains("- test.next 3.0.0: made for UnBBayes 6, which is newer. Update UnBBayes."));
+		assertTrue(notice, !notice.contains("Install a newer version"));
+	}
+
+	private static void write(File plugins, String id, String version, String imports) throws IOException {
+		File dir = new File(plugins, id);
+		assertTrue(dir.mkdirs());
+		Files.write(new File(dir, "plugin.xml").toPath(), ("<?xml version=\"1.0\" ?>\n"
+				+ "<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n"
+				+ "<plugin id=\"" + id + "\" version=\"" + version + "\">"
+				+ (imports.isEmpty() ? "" : "<requires>" + imports + "</requires>") + "</plugin>\n").getBytes(StandardCharsets.UTF_8));
+	}
+
 	/** With no problem there is no notice. */
 	@Test
 	public void noProblemNoNotice() {
@@ -131,21 +191,14 @@ public class PluginProblemsNoticeTest {
 	 * {@code target/screenshots/} for the pull request.
 	 */
 	@Test
-	public void theContentPaints() throws IOException {
+	public void theContentPaints() throws Exception {
 		String text = PluginProblemsNotice.text(Arrays.asList(PROBLEM), bundle(Locale.ENGLISH),
 				DocsLinks.installPlugins(Locale.ENGLISH));
-		JScrollPane content = PluginProblemsNotice.scrollable(text);
-		content.setSize(content.getPreferredSize());
-		content.doLayout();
-		content.getViewport().doLayout();
-		content.getViewport().getView().setSize(content.getViewport().getExtentSize().width,
-				content.getViewport().getView().getPreferredSize().height);
-		BufferedImage image = new BufferedImage(content.getWidth(), content.getHeight(), BufferedImage.TYPE_INT_RGB);
-		Graphics2D g = image.createGraphics();
-		g.setColor(java.awt.Color.WHITE);
-		g.fillRect(0, 0, image.getWidth(), image.getHeight());
-		content.printAll(g);
-		g.dispose();
+		// on the event thread, as in the program: Swing lays the same text out there too, and the crash of #3148 was that
+		// happening while this thread painted
+		AtomicReference<BufferedImage> painted = new AtomicReference<BufferedImage>();
+		SwingUtilities.invokeAndWait(() -> painted.set(paint(text)));
+		BufferedImage image = painted.get();
 
 		int dark = 0;
 		for (int y = 0; y < image.getHeight(); y++) {
@@ -160,5 +213,22 @@ public class PluginProblemsNoticeTest {
 		File out = new File("target/screenshots");
 		out.mkdirs();
 		ImageIO.write(image, "png", new File(out, "plugin-problems-notice.png"));
+	}
+
+	/** Builds, lays out and paints the notice's content. */
+	private static BufferedImage paint(String text) {
+		JScrollPane content = PluginProblemsNotice.scrollable(text);
+		content.setSize(content.getPreferredSize());
+		content.doLayout();
+		content.getViewport().doLayout();
+		content.getViewport().getView().setSize(content.getViewport().getExtentSize().width,
+				content.getViewport().getView().getPreferredSize().height);
+		BufferedImage image = new BufferedImage(content.getWidth(), content.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		g.setColor(java.awt.Color.WHITE);
+		g.fillRect(0, 0, image.getWidth(), image.getHeight());
+		content.printAll(g);
+		g.dispose();
+		return image;
 	}
 }

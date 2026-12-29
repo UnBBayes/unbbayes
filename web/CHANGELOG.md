@@ -8,12 +8,93 @@ CI or docs are not listed.
 
 ## Unreleased
 
-- Saved networks (#1338): the op log and snapshots on PostgreSQL already shipped in 1.0; this adds seeded property tests for replay (a restart from a snapshot equals a full replay, for 25 random histories and four snapshot intervals) and documents the storage format (`docs/developer/web-storage.md`).
-- Operators: the server now has Spring Security and a sign-in switch, `unbbayes.web.auth.mode`, `off` by default, which behaves exactly as before (no cookie, no CSRF check, no new headers). `on` keeps sessions in the database tables of Flyway migration V3 and protects cookie-authenticated state changes with a CSRF token (`__Host-XSRF-TOKEN` cookie, `X-XSRF-TOKEN` header, sent by the editor); it refuses to start without a sign-in provider, the postgres profile or `allowed-origins` (#1351).
-- Operators: with `unbbayes.web.auth.mode=on` the server signs people in with Google, GitHub or any OpenID Connect provider set in its configuration. It keeps an account id, a display name and the provider's id for the person: no password, no e-mail address and no provider token (Flyway migration V4). `on` now also needs `unbbayes.web.auth.base-url` and each provider's `client-secret`. The editor's sign-in screens and the rules for who may open which network come next, so leave it `off` on a public server (#1347).
-- With sign-in on, the server lets a person link a second provider to their account, unlink one (never the last), change their display name and sign out everywhere (#1347). The account page itself comes with the editor's sign-in screens.
-- A WebSocket client may no longer pick the author names the server uses itself (`admin`, `rest`, `user:...`, `guest:...`, `link:...`): the connection is closed with 4400 (#1351).
-- Fewer networks are rebuilt from their whole edit history when they are loaded. A network with two or more parents on a node, with several findings, or with a node at the very edge of the canvas was hardly ever stored as a snapshot. Such networks now get their snapshots as they are edited; nothing was lost (#2953).
+The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
+[known limits of 1.2.0](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |
+| 3886 | Soft evidence on a large network: if it can't be calculated in 20 seconds, the server stops, keeps your evidence as it was and says so. Other people's changes to the network no longer wait behind it. |
+| 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.2.0. |
+| 3491 | Influence diagrams: a utility that has no connection to the decision is counted. It was left out, and every option could show 0. |
+| 3490 | Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one. |
+| 3531 | Influence diagrams with several decisions: no utility is left out any more, and a decision after another open one shows the best expected utility you can still reach with each option. Options that are equally good are all in bold. These numbers can change from 1.2.0. |
+| 3528 | Influence diagrams: a decision whose expected utilities can be wrong, because evidence depends on another open decision, shows **?** instead, and the status bar says what to do. |
+| 3675 | Influence diagrams: evidence that rules out one option of a decision leaves the others open. It was refused as too improbable. |
+| 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
+| 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
+| 3809 | A large network also opens over a slow connection, at the first attempt, and the changes that others make while it loads are there afterwards. The page used to connect again and again without getting further. |
+| 3809 | A connection that hangs is noticed. After at most a minute the page connects again by itself, and at once when the computer is online again, and sends the changes that waited. It used to say *Connected* and wait. When the Wi-Fi of a whole class fails, every page gets its own place back, also when no other is free. |
+| 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
+| 4378 | The canvas no longer goes on scrolling by itself after a drag at its edge that a second finger ended, or whose node somebody else deleted meanwhile. |
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
+
+## 1.2.0 (2026-12-25)
+
+Web 1.2.0 adds accounts: people sign in with Google, GitHub or another OpenID Connect provider, and their networks are
+private until they share them. Guests can still work without an account, with limits. Sign-in is off by default, and with it off a
+server works as before. The user guide's
+[Guests and accounts](https://unbbayes.org/unbbayes/user-guide/web-editor/#guests-and-accounts) shows what people see.
+
+**Operators:** the update runs the database migrations V3 to V9, with sign-in off too, so make a backup first. How to turn sign-in on is in
+[Sign-in on your own server](https://unbbayes.org/unbbayes/developer/web-hosting/#sign-in-on-your-own-server).
+
+**Known limits:** deleting an account deletes its shared networks too; they can't be handed over to somebody else yet (#3825). Somebody who loses the account at Google or GitHub, and has
+linked no second one, can't get back into theirs. API tokens work on `/api/v1` only, so a server that has the REST API off
+can't use them.
+
+**Known limits of influence diagrams, new probabilities and Evaluation.** Web 1.1.0 has them too, and the next Web release on Core 4.53.0 is planned to repair them:
+[what they are, and what helps](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
+
+Built on the released core 4.52.1 and MCP module 1.3.0, pinned to their release commits (`web/pins.env`).
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1347, 1351 | Sign in with Google, GitHub or any OpenID Connect provider (`unbbayes.web.auth.mode=on`). The server keeps an account id, a display name and the provider's id: no password, no e-mail address and no provider token. An account page links a second provider, changes the name and signs out everywhere. |
+| 1348, 3448 | Work as a guest, without an account: up to 3 networks of 50 nodes, files up to 256 KB, each network deleted 7 days after its last edit. The editor says which limit was met. After signing in it offers to keep the networks made in this browser before. |
+| 1349 | A network belongs to the account that made it, and nobody else can open it. The owner shares it with links to view or to edit, with or without an end date, and sees, changes or removes the people who joined. |
+| 1349, 3434 | The start page has the tabs `My networks`, `Shared with me` and `Gallery`. Deleted networks can be restored there. |
+| 1349, 2972 | Networks from before accounts still open by their link until the date the operator sets (`unbbayes.web.auth.legacy-grace-end`). Whoever made one can claim it; others can save a copy. **For operators:** a network that nobody claims within 7 days after that date is deleted, and 7 days after that it is removed for good. A server that starts after the date logs a warning with the day the deleting begins. |
+| 3885 | Earlier versions of a shared network, and its past edits, are for its owner and the people who may edit it. Whoever may only view gets the current version; `?version=` with an earlier one answers `403 forbidden_role`. The Share window says who can read them. With sign-in off nothing changes. |
+| 1349 | Someone who may only view a network sees `View only`, and `Open a copy` makes one of their own. |
+| 1352, 3335 | Personal access tokens for `/api/v1`, to read or also to write, for 30 days, 90 days or a year. A token is shown once and can be revoked at any time; the server keeps only its hash. |
+| 3075, 3376 | When a sign-in or the access to a network ends, the editor says so and turns read-only. Edits not sent yet are kept in the browser for 30 days and made after signing in again, but never over something that somebody else changed since. |
+| 3645 | On a phone, or in a narrow window, the editor no longer scrolls sideways. The top bar keeps the network's name and `Share`; its new `⋯` menu has every other command. |
+| 3592 | People behind one internet connection no longer share the limits of one person: each person may have 10 editors open, and an address 60. An editor that finds no room says why and connects by itself when there is some; it used to show an empty page. |
+| 1800 | `From the gallery or a URL…` opens 11 gallery models, with their licence and source, or any `https` address of a `.net`, `.net.gz`, `.dne` or `.xml` file. Your browser downloads the file, never the server. Four models have to be downloaded from their source first. |
+| 3558 | A site footer and a bar about the cookies the site needs, once the operator has set the address of their privacy notice (`unbbayes.web.auth.privacy-notice`). |
+| 3830 | The privacy notice of web.unbbayes.org, at `/privacy`, in English and Portuguese. The banner for guests on the start page and the account page link it. A server of your own links your own notice. |
+| 3863 | The terms of use of web.unbbayes.org, at `/terms`, in English and Portuguese. The footer and the Help menu link them, and the sign-in dialog and the guests' banner say that you accept them. The **Share** window now begins with what people with a link can do, copies included. A server of your own can link its own terms (`unbbayes.web.auth.terms-of-use`). |
+| 2968 | Turning sign-in off again keeps private networks closed: nobody can open them until it is on again. Networks made without accounts work as before. |
+| 3592 | Limits for operators: `connections-per-client` and `edits-per-second` count people instead of addresses. New ones, all under `unbbayes.web.limits.`: `connections-per-address` (60), `connections` for the whole server (180), `address.edits-per-second` (100), `address.edit-burst` (300), `address.create-burst` and `address.sign-in-burst` (60 each). With sign-in off, only the limits for an address apply. |
+| 3434 | `unbbayes.web.allow-delete=with-sign-in` turns deleting on together with sign-in. |
+| 3824 | People can delete their own account on the account page. The dialog says what goes with it and names the shared networks. `DELETE /api/account` does it, after a recent sign-in: the name, sign-in methods, tokens, links and memberships go at once, and its networks are deleted, shared ones too. This can't be undone; the same person can sign in again and gets a new, empty account. **For operators:** a row with a random id and times is left. `unbbayes.web.account.purge` is `off` by default; `list` counts such rows in the log, and `delete` removes them after `unbbayes.web.account.delete.retention` (7 days). The purge of deleted networks is unchanged. |
+| 3696 | On the public copy, switching sign-in on also opens the REST API, `/api/v1`, and switching it off closes both. On your own server the API is on unless you turn it off (`unbbayes.web.api.v1.enabled`). |
+| 3696 | With sign-in on, a script with an API token shares the rate of its account's browsers: 20 edits, queries or other `POST` and `PATCH` calls a second after 50 in a row, then `429` with `Retry-After`. `GET` reads are counted per account instead of per address. With sign-in off nothing changes. |
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 3521 | Influence diagrams: once a decision is made, the options not chosen show a dash instead of 0, and say which option was chosen. |
+| 3531 | Influence diagrams with several decisions: in many cases a utility is no longer left out of the expected utilities. The rest is under Known limits. These numbers can change from 1.1.0. |
+| 2953 | Networks with two or more parents on a node, with several findings, or with a node at the edge of the canvas are now stored as snapshots, so they load without replaying their whole history. Nothing was lost before. |
+| 3638 | `Fit the network on screen`, and opening a network, show every card with a free edge around them, also for large networks and on a phone once the Evidence panel is closed. Cards used to touch the edge or were cut off. Showing or hiding the Evidence panel fits the network again, unless you have moved it. |
+| 3670 | A change that is too large to send no longer keeps the editor from saving the ones after it. The page says that it wasn't made and goes on. Before you delete or cut so much that it can't be undone, the page asks first. |
+| 3875 | **For operators:** an open editor that nobody uses no longer keeps the database awake, so a hosted database that sleeps when idle can sleep. The server asked it every minute; now all clean-ups run together, a minute after the start and then every hour. A deleted network is therefore removed for good up to an hour after its 7 days. |
+| 3737 | An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again. |
+| 3075 | The Evidence panel no longer cuts off the percentages of a network that is read-only. |
+| 3592 | An editor whose computer went away, such as a laptop that was shut, gives back its place after about a minute. |
+| 1349, 1351 | A WebSocket client may no longer pick the author names that the server uses itself, such as `admin` or `user:...`. |
 
 ## 1.1.0 (2026-12-23)
 

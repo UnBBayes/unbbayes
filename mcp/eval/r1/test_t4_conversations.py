@@ -142,6 +142,19 @@ class Running(unittest.TestCase):
     def replies(self, answers):
         return [arms.Reply(text='The answer is {"p": %r}' % a, input_tokens=10, output_tokens=2) for a in answers]
 
+    def test_no_tools_answers_a_made_up_tool_call_with_an_error(self):
+        call = arms.Reply(tool_calls=[{"id": "1", "name": "python", "arguments": {}}])
+        model = arms.StubModel([call] + self.replies(self.conv.truth))
+        result = t4.run_conversation("no-tools", self.conv, model, os.path.join(self.tmp, "w"))
+        self.assertIn("no such tool", model.requests[1]["messages"][-1]["content"])
+        self.assertEqual((result.score["answered"], result.tool_calls), (12, 1))
+
+    def test_a_turn_that_was_cut_short_has_no_answer(self):
+        replies = self.replies(self.conv.truth)
+        replies[1] = arms.Reply(text='I guess {"p": 0.5}, but let me check', stop="length")
+        result = t4.run_conversation("no-tools", self.conv, arms.StubModel(replies), os.path.join(self.tmp, "w"))
+        self.assertEqual((result.answers[1], result.score["answered"]), (None, 11))
+
     def test_no_tools_keeps_the_history_and_scores_the_answers(self):
         model = arms.StubModel(self.replies(self.conv.truth))
         result = t4.run_conversation("no-tools", self.conv, model, os.path.join(self.tmp, "w"))

@@ -4,8 +4,8 @@ import java.util.Locale;
 
 /**
  * Author names only the server may set (design docs/design/web-login.md §2): the prefixes {@code user:},
- * {@code guest:} and {@code link:}, the REST layer's {@code rest} (also as {@code rest:...}) and the name
- * {@code admin}. A client that could pick one of them could forge an author, and with it the idempotent replay
+ * {@code guest:} and {@code link:}, the REST layer's {@code rest} (also as {@code rest:...}), and the names
+ * {@code admin}, {@code mcp-agent} (the MCP endpoint's) and {@code anonymous} (whoever sends no name). A client that could pick one of them could forge an author, and with it the idempotent replay
  * key {@code (network, author, clientOpId)} of another principal. With {@code auth.mode=off} the editing
  * handler refuses a client-supplied author that is reserved; with sign-in on the author is always the
  * server's own, and the client's is ignored.
@@ -25,6 +25,7 @@ public final class ReservedAuthors {
 		}
 		String a = author.trim().toLowerCase(Locale.ROOT);
 		return a.startsWith("user:") || a.startsWith("guest:") || a.startsWith("link:")
-				|| a.equals("rest") || a.startsWith("rest:") || a.equals("admin");
+				|| a.equals("rest") || a.startsWith("rest:") || a.equals("admin")
+				|| a.equals("mcp-agent") || a.equals("anonymous");
 	}
 }

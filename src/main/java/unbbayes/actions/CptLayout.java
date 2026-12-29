@@ -12,6 +12,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.id.UtilityNode;
 
 /**
@@ -27,7 +28,7 @@ import unbbayes.prs.id.UtilityNode;
  */
 final class CptLayout {
 
-	/** Rows that sum to within this of 1 are accepted (tables hold floats). */
+	/** Two values closer than this are the same number (tables hold floats). Whether a row adds up to 1: {@link #addsUpTo1}. */
 	static final double SUM_TOLERANCE = 1e-4;
 
 	/**
@@ -134,7 +135,7 @@ final class CptLayout {
 
 	/**
 	 * True if every value is &gt;= 0 (within {@link #NEGATIVE_TOLERANCE}) and every row sums to 1
-	 * (within {@link #SUM_TOLERANCE}).
+	 * ({@link #addsUpTo1}).
 	 */
 	boolean isValid() {
 		return firstInvalidRow() < 0;
@@ -154,11 +155,16 @@ final class CptLayout {
 					return r;
 				}
 			}
-			if (Math.abs(rowSum(r) - 1) > SUM_TOLERANCE) {
+			if (!addsUpTo1(rowSum(r))) {
 				return r;
 			}
 		}
 		return -1;
+	}
+
+	/** True if a row with this sum adds up to 1, but for rounding, as compiling sees it (#4250). */
+	boolean addsUpTo1(double sum) {
+		return TableCheck.addsUpTo1(sum, getStateCount());
 	}
 
 	/** True if the value can be a utility: any finite number. */
@@ -168,7 +174,7 @@ final class CptLayout {
 
 	/** True if the value can stand in a distribution: a number not below -{@link #NEGATIVE_TOLERANCE}. */
 	static boolean isProbability(float value) {
-		return value >= -NEGATIVE_TOLERANCE && !Float.isInfinite(value);
+		return TableCheck.isProbability(value);
 	}
 
 	/**
@@ -212,7 +218,7 @@ final class CptLayout {
 				bad |= !isProbability(value);
 				sum += value;
 			}
-			if (!bad && Math.abs(sum - 1) <= SUM_TOLERANCE) {
+			if (!bad && addsUpTo1(sum)) {
 				continue;
 			}
 			changed++;
@@ -298,7 +304,8 @@ final class CptLayout {
 			String state = given.get(parent.getName());
 			if (state == null) {
 				throw new ActionException(ActionException.INVALID_TABLE,
-						"a row of " + node.getName() + " does not give the state of its parent " + parent.getName());
+						"a row of " + node.getName() + " does not give the state of its parent " + parent.getName(),
+						"It names " + given.keySet() + ". Use the parents' names, as in 'given': " + configuration(0) + ".");
 			}
 			row = row * parent.getStatesSize() + NetworkSession.stateIndex(parent, state);
 		}

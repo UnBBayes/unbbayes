@@ -10,8 +10,14 @@ import java.util.UUID;
  * @param userId    the account
  * @param sessionId the session that ended, or null for every session of the account. It was a credential: never log
  *                  it or send it to a browser
+ * @param accountDeleted whether the account itself was deleted (#3824), so that signing in again brings nothing back
  */
-public record SignedOut(UUID userId, String sessionId) {
+public record SignedOut(UUID userId, String sessionId, boolean accountDeleted) {
+
+	/** A sign-out from an account that stays. */
+	public SignedOut(UUID userId, String sessionId) {
+		this(userId, sessionId, false);
+	}
 
 	/** Without the session id, so a log line never carries it. */
 	@Override

@@ -4,21 +4,23 @@
 package unbbayes.gui.mebn.extension.kb.protege;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.HierarchyListener;
 import java.util.Enumeration;
+import java.util.Locale;
+import java.util.ResourceBundle;
 
 import javax.swing.AbstractButton;
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
-import javax.swing.ImageIcon;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
@@ -35,7 +37,9 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBaseBuilder;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBase;
+import unbbayes.gui.mebn.extension.kb.protege.resources.Resources;
 import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 
 /**
  * This is the option panel related to {@link OWL2KnowledgeBaseBuilder}
@@ -94,7 +98,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 			if (this.getKB() == null
 					|| !(this.getKB() instanceof OWL2KnowledgeBase)
 					|| ((OWL2KnowledgeBase)this.getKB()).getDefaultOWLReasoner() == null) {
-				return new JLabel("No OWL2 reasoner found.", SwingConstants.CENTER);
+				return new JLabel(word("noReasoner"), SwingConstants.CENTER);
 			}
 			
 			// extract currently selected reasoner
@@ -102,12 +106,12 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 			
 			// this is the return of this method
 			this.setOWLAPIReasonerOptionPanel(new JPanel(new BorderLayout()));
-			this.getOWLAPIReasonerOptionPanel().setBorder(new TitledBorder("Current reasoner"));
-			this.getOWLAPIReasonerOptionPanel().setBackground(Color.WHITE);
+			this.getOWLAPIReasonerOptionPanel().setBorder(new TitledBorder(word("currentReasoner")));
+			this.getOWLAPIReasonerOptionPanel().setOpaque(false);
 			
 			// just create a label telling what is the currently selected reasoner
-			this.setOWLAPIReasonerLabel(new JLabel(reasoner.getReasonerName(),IconController.getInstance().getCompileIcon(), SwingConstants.CENTER));
-			this.getOWLAPIReasonerLabel().setToolTipText("Select another one and press \"confirm\" to change this reasoner.");
+			this.setOWLAPIReasonerLabel(new JLabel(shown(reasoner.getReasonerName()),IconController.getInstance().getCompileIcon(), SwingConstants.CENTER));
+			this.getOWLAPIReasonerLabel().setToolTipText(word("currentReasonerTip"));
 			this.getOWLAPIReasonerOptionPanel().add( this.getOWLAPIReasonerLabel() , BorderLayout.CENTER);
 			
 			
@@ -117,7 +121,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 					if (e.getChangeFlags() == HierarchyEvent.SHOWING_CHANGED) {
 						Debug.println(this.getClass(), "Showing changed on OWLAPI Reasoner label");
 						try {
-							getOWLAPIReasonerLabel().setText(((OWL2KnowledgeBase)getKB()).getDefaultOWLReasoner().getReasonerName());
+							getOWLAPIReasonerLabel().setText(shown(((OWL2KnowledgeBase)getKB()).getDefaultOWLReasoner().getReasonerName()));
 							getOWLAPIReasonerLabel().updateUI();
 							getOWLAPIReasonerLabel().repaint();
 						} catch (Exception e2) {
@@ -139,14 +143,14 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	}
 	
 	/**
-	 * This is just an extension of {@link JRadioButtonMenuItem} which also holds an instance of {@link OWLReasonerInfo}.s
+	 * This is just an extension of {@link JRadioButton} which also holds an instance of {@link OWLReasonerInfo}.s
 	 * @author Shou Matsumoto
 	 */
-	class JRadioButtonMenuItemWithReasonerInfo extends JRadioButtonMenuItem {
+	class JRadioButtonWithReasonerInfo extends JRadioButton {
 		private static final long serialVersionUID = -2542776227138651025L;
 		private OWLReasonerInfo reasonerInfo;
-		public JRadioButtonMenuItemWithReasonerInfo(OWLReasonerInfo reasonerInfo, ImageIcon icon, boolean selected) {
-			super(reasonerInfo.getReasonerName(), icon, selected);
+		public JRadioButtonWithReasonerInfo(OWLReasonerInfo reasonerInfo, boolean selected) {
+			super(shown(reasonerInfo.getReasonerName()), selected);
 			this.reasonerInfo = reasonerInfo;
 			// the name will store the reasoner ID
 			this.setName(reasonerInfo.getReasonerId());
@@ -197,33 +201,23 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		
 		// this is the return of this method
 		this.setProtege41ReasonerOptionPanel(new JPanel(new GridLayout(0, 1)));
-		this.getProtege41ReasonerOptionPanel().setBackground(Color.WHITE);
-		this.getProtege41ReasonerOptionPanel().setBorder(new TitledBorder("Choose another reasoner"));
+		this.getProtege41ReasonerOptionPanel().setOpaque(false);
+		this.getProtege41ReasonerOptionPanel().setBorder(new TitledBorder(word("otherReasoner")));
 		
 		// create radio boxes to select a reasoner.
 		try {
 			// reset previously selected reasoner option
 //			for (ProtegeOWLReasonerInfo installedReasoner : protegeStorageImplementor.getOWLEditorKit().getOWLModelManager().getOWLReasonerManager().getInstalledReasonerFactories()) {
 			for (OWLReasonerInfo reasonerInfo : owl2KB.getAvailableOWLReasonersInfo()) {
-				JRadioButtonMenuItem radioItem = null;
+				JRadioButton radioItem = null;
 				try {
 					// create radio item representing a reasoner installed in protege
-					radioItem = new JRadioButtonMenuItemWithReasonerInfo(
+					radioItem = new JRadioButtonWithReasonerInfo(
 										reasonerInfo, 
-										IconController.getInstance().getEntityInstance(),
 										reasonerInfo.getReasonerName().equals(reasonerName)	// just test name equality
 //										|| reasonerInfo.getReasonerFactory().createReasoner(currentReasoner.getRootOntology()).getClass().equals(currentReasoner.getClass())  // test class equality
 								);	
-					radioItem.setBackground(Color.WHITE);
-					// This is strange, but Swing is not "marking" the selected radio Items (even when the item is selected, its radio button is not visually "selected")
-//					if (radioItem.isSelected()) {
-//						// reinforce GUI to "mark" it as selected by "pressing" it
-//						try {
-//							radioItem.doClick();
-//						}catch (Exception e) {
-//							Debug.println(getClass(), "Error during click processing", e);
-//						}
-//					}
+					radioItem.setOpaque(false);
 					Debug.println(this.getClass(), radioItem.getName() + (radioItem.isSelected()?" is selected.":" is not selected."));
 				} catch (Throwable e) {
 					// OK. This one failed, but let's try the others
@@ -264,16 +258,16 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		
 		// this is the return of this method
 		JPanel ret = new JPanel(new GridLayout(0, 1));
-		ret.setBackground(Color.WHITE);
-		ret.setBorder(new TitledBorder("File configuration"));
+		ret.setOpaque(false);
 		
 		// instantiate the check box
 		JCheckBox checkBox = new JCheckBox(
-				"Choose a separate file for findings.", 
+				word("separateFile"), 
 //				IconController.getInstance().getFolderSmallIcon(), 
 				!kb.isToUseSameOntology()
 			);
-		checkBox.setBackground(Color.WHITE);
+		checkBox.setOpaque(false);
+		checkBox.setToolTipText(word("separateFileTip"));
 		setChooseFileCheckBox(checkBox);	// make sure the checkbox is an attribute which is accessible from other methods
 		
 		// return the check box
@@ -286,8 +280,9 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	 * @return
 	 */
 	protected JComponent createDefaultErrorPanel() {
-		JTextArea textArea = new JTextArea("Could not create OWL2 Knowledge Base");
+		JTextArea textArea = new JTextArea(word("noKnowledgeBase"));
 		textArea.setEditable(false);
+		textArea.setOpaque(false);
 		return textArea;
 	}
 
@@ -327,7 +322,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		try {
 			Enumeration<AbstractButton> buttonGroupElements = this.getReasonerButtonGroup().getElements();
 			while (buttonGroupElements.hasMoreElements()) {
-				JRadioButtonMenuItemWithReasonerInfo selectedMenu = (JRadioButtonMenuItemWithReasonerInfo)buttonGroupElements.nextElement();
+				JRadioButtonWithReasonerInfo selectedMenu = (JRadioButtonWithReasonerInfo)buttonGroupElements.nextElement();
 				
 				if (selectedMenu.isSelected()) {
 					// extract the reasoner ID from the selected radio button (it is stored in its name)
@@ -404,22 +399,25 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		// extract current OWL reasoner to compare to the loaded reasoners
 		OWLReasoner currentReasoner = owl2KB.getDefaultOWLReasoner();
 		
+		// the check box first, because a model that isn't in an ontology has no reasoner
+		if (owl2KB instanceof PROWL2KnowledgeBase && getChooseFileCheckBox() != null) {
+			getChooseFileCheckBox().setSelected(!((PROWL2KnowledgeBase) owl2KB).isToUseSameOntology());
+		}
+		if (currentReasoner == null) {
+			return;
+		}
+		
 		// extract the current reasoner name
 		String reasonerName = currentReasoner.getReasonerName();
 		if (owl2KB instanceof PROWL2KnowledgeBase) {
 			// a factory name is a more precise identification, so use it if available
 			reasonerName = ((PROWL2KnowledgeBase)owl2KB).getOWLModelManager().getOWLReasonerManager().getCurrentReasonerFactory().getReasonerName();
-			
-			// also revert changes in the choose file checkbox
-			getChooseFileCheckBox().setSelected(!((PROWL2KnowledgeBase) owl2KB).isToUseSameOntology());
-			getChooseFileCheckBox().updateUI();
-			getChooseFileCheckBox().repaint();
 		}
 		
 		// iterate on all button elements to check which one should be set as selected
 		Enumeration<AbstractButton> buttonGroupElements = this.getReasonerButtonGroup().getElements();
 		while (buttonGroupElements.hasMoreElements()) {
-			JRadioButtonMenuItemWithReasonerInfo menu = (JRadioButtonMenuItemWithReasonerInfo)buttonGroupElements.nextElement();
+			JRadioButtonWithReasonerInfo menu = (JRadioButtonWithReasonerInfo)buttonGroupElements.nextElement();
 			menu.setSelected(menu.getReasonerInfo().getReasonerName().equals(reasonerName));	// just test name equality
 			menu.updateUI();
 			menu.repaint();
@@ -467,7 +465,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 			}
 		}
 		
-		this.updateUI();
+		this.showSettings();
 	}
 
 	/*
@@ -478,20 +476,22 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		return kb;
 	}
 
-	/* (non-Javadoc)
-	 * @see javax.swing.JScrollPane#updateUI()
+	/**
+	 * Fills this panel for the current knowledge base. A change of theme doesn't, or it would undo what the user has just
+	 * chosen. It has no title, because the options that show it name the knowledge base above it (#2217).
 	 */
-	@Override
-	public void updateUI() {
+	private void showSettings() {
+		this.setReasonerButtonGroup(new ButtonGroup()); // without the buttons of the knowledge base before
 		
-		JPanel newView = new JPanel(new GridLayout(0, 1));
-		newView.setBackground(Color.WHITE);
-		newView.setBorder(new TitledBorder(this.getName()));
+		JPanel newView = new JPanel();
+		newView.setLayout(new BoxLayout(newView, BoxLayout.Y_AXIS));
+		newView.setOpaque(false);
 		
 		// add reasoners from OWL API
 		try {
 			JComponent owlAPIOptionPanel = this.createOWLAPIReasonerOptionPanel(this.getKB());
 			if (owlAPIOptionPanel != null) {
+				owlAPIOptionPanel.setAlignmentX(LEFT_ALIGNMENT);
 				newView.add(owlAPIOptionPanel);
 			}
 		} catch (Exception e) {
@@ -502,6 +502,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		try {
 			JComponent protege41component = this.createProtege41ReasonerOptionPanel(this.getKB());
 			if (protege41component != null) {
+				protege41component.setAlignmentX(LEFT_ALIGNMENT);
 				newView.add(protege41component);
 			}
 		} catch (Exception e) {
@@ -511,19 +512,32 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		try {
 			JComponent chooseFileComponent = this.chooseFileOptionPanel(this.getKB());
 			if (chooseFileComponent != null) {
+				chooseFileComponent.setAlignmentX(LEFT_ALIGNMENT);
 				newView.add(chooseFileComponent);
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error creating choose File Option Panel", e);
 		}
 		
-		this.setViewportView(newView);
-		
-		super.updateUI();
-		
-		this.repaint();
-		
-//		System.gc();
+		JPanel top = new JPanel(new BorderLayout()); // in a tall window the settings stay together at the top
+		top.setOpaque(false);
+		top.add(newView, BorderLayout.NORTH);
+		this.setViewportView(top);
+		this.setBorder(BorderFactory.createEmptyBorder());
+		this.setOpaque(false);
+		this.getViewport().setOpaque(false);
+	}
+
+	/** @return a reasoner's name; for Prot&eacute;g&eacute;'s reasoner that does nothing, under both its names, a word that says so */
+	private static String shown(String reasonerName) {
+		return "None".equals(reasonerName) || "Prot\u00e9g\u00e9 Null Reasoner".equals(reasonerName) ? word("nullReasoner") : reasonerName;
+	}
+
+	/** @return the text in the language that UnBBayes shows */
+	private static String word(String key) {
+		ResourceBundle words = ResourceController.newInstance().getBundle(Resources.class.getName(), Locale.getDefault(),
+				OWL2KnowledgeBaseOptionPanelBuilder.class.getClassLoader()); // the program's own doesn't see a plug-in's classes
+		return words.getString(key);
 	}
 
 	/**

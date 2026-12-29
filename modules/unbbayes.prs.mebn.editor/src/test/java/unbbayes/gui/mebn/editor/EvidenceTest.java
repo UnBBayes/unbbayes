@@ -1,0 +1,991 @@
+package unbbayes.gui.mebn.editor;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
+import java.io.File;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPopupMenu;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.controller.mebn.MEBNController;
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Network;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.kb.FindingsLoad;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.EngineLock;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+
+/** The side bar's <i>Evidence</i> tab, its inspector, and the <i>Knowledge base</i> button with its menu (#2879). */
+public class EvidenceTest {
+
+	private static final File FOLDER = new File("examples/mebn/StarTrek");
+	private static final File SITUATION = new File(FOLDER, "KnowledgeBase_Situation1.plm");
+
+	private MultiEntityBayesianNetwork model;
+	private MEBNEditor editor;
+	private final List<String> asked = new ArrayList<>(), warned = new ArrayList<>();
+	private boolean answer = true;
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	@Before
+	public void open() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		model = new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf"));
+		on(() -> {
+			editor = new MEBNEditor(model, null, Locale.ENGLISH);
+			editor.setConfirm(question -> {
+				asked.add(question);
+				return answer;
+			});
+			editor.setWarn(warned::add);
+			editor.setSize(1280, 700);
+			layOut(editor);
+			editor.getSideBar().setSelectedIndex(3);
+		});
+	}
+
+	/** PowerLoom is one for the whole program. */
+	@After
+	public void emptyTheKnowledgeBase() throws Exception {
+		if (editor != null && editor.getController().getModelController().getKnowledgeBaseInUse() instanceof PowerLoomKB) {
+			on(() -> editor.getController().getModelController().clearKnowledgeBase());
+		}
+	}
+
+	/** Runs a step on the interface thread, and then what the step left for later. */
+	private static void on(Step step) throws Exception {
+		Throwable[] failed = new Throwable[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				step.run();
+			} catch (Throwable e) {
+				failed[0] = e;
+			}
+		});
+		SwingUtilities.invokeAndWait(() -> { });
+		if (failed[0] instanceof Error) {
+			throw (Error) failed[0];
+		}
+		if (failed[0] != null) {
+			throw (Exception) failed[0];
+		}
+	}
+
+	private static void layOut(Container parent) {
+		parent.doLayout();
+		for (Component child : parent.getComponents()) {
+			if (child instanceof Container) {
+				layOut((Container) child);
+			}
+		}
+	}
+
+	private static List<Component> all(Container parent, String name) {
+		List<Component> found = new ArrayList<>();
+		for (Component child : parent.getComponents()) {
+			if (name.equals(child.getName())) {
+				found.add(child);
+			}
+			if (child instanceof Container) {
+				found.addAll(all((Container) child, name));
+			}
+		}
+		return found;
+	}
+
+	private Component part(String name) {
+		List<Component> found = all(editor.getInspector(), name);
+		return found.isEmpty() ? null : found.get(0);
+	}
+
+	private static void press(Component button) {
+		assertNotNull(button);
+		assertTrue(button.isEnabled());
+		((AbstractButton) button).doClick(0);
+	}
+
+	private void choose(String item) {
+		press(all(editor.knowledgeBaseMenu(), item).get(0));
+	}
+
+	private ResidentNode node(String name) {
+		return model.getDomainResidentNode(name);
+	}
+
+	private void select(ResidentNode node) {
+		RowTree tree = editor.getEvidenceTree().getTree();
+		for (int i = 0; i < tree.getRowCount(); i++) {
+			if (RowTree.elementOf(tree.getPathForRow(i)) == node) {
+				tree.setSelectionRow(i);
+				return;
+			}
+		}
+		throw new AssertionError("no row for " + node);
+	}
+
+	private void load(File file) {
+		editor.getKnowledgeBase().setChoose((chooser, toLoad) -> file);
+		choose("loadEvidence");
+	}
+
+	private Header.CutButton button() {
+		return (Header.CutButton) all(editor, "knowledgeBase").get(0);
+	}
+
+	private String line() {
+		return editor.knowledgeBaseMenu().getAccessibleContext().getAccessibleDescription();
+	}
+
+	@Test
+	public void aLoadReportsInTheStatusLineAndTheTabHasTheCounts() throws Exception {
+		on(() -> {
+			assertEquals("", editor.getEvidenceTree().getTree().count(node("StarshipClass")));
+			load(SITUATION);
+		});
+		on(() -> {
+			assertEquals("Knowledge base loaded: 16 entities, 36 observations.", editor.getStatus().getText());
+			assertTrue("no dialog", warned.isEmpty() && asked.isEmpty());
+			assertEquals("Knowledge base: 36 observations", button().getText());
+			assertEquals("16 entities, 36 observations\nFrom KnowledgeBase_Situation1.plm", line());
+			assertEquals("2", editor.getEvidenceTree().getTree().count(node("StarshipClass")));
+			assertEquals("StarshipClass(st), 2 observations", editor.getEvidenceTree().getTree().spoken(node("StarshipClass")));
+			load(SITUATION);
+		});
+		on(() -> {
+			assertEquals("the same file adds nothing", "Knowledge base: 36 observations", button().getText());
+			select(node("StarshipClass"));
+		});
+		on(() -> {
+			assertEquals("StarshipClass(st)", editor.getInspector().getTitle());
+			assertEquals(2, all(editor.getInspector(), "observation").size());
+		});
+	}
+
+	private File changed(String from, String to, String... more) throws Exception {
+		String text = new String(Files.readAllBytes(SITUATION.toPath()), StandardCharsets.UTF_8);
+		assertTrue(from, text.contains(from));
+		File file = new File(folder.getRoot(), "other.plm");
+		Files.write(file.toPath(), (text.replace(from, to) + "\n" + String.join("\n", more)).getBytes(StandardCharsets.UTF_8));
+		return file;
+	}
+
+	private static List<String> cells(LoadDialog dialog, String name) {
+		JTable table = (JTable) all(dialog.getContentPane(), name).get(0);
+		List<String> rows = new ArrayList<>();
+		for (int row = 0; row < table.getRowCount(); row++) {
+			List<String> cells = new ArrayList<>();
+			for (int column = 0; column < table.getColumnCount(); column++) {
+				cells.add(String.valueOf(table.getValueAt(row, column)));
+			}
+			rows.add(String.join(" | ", cells));
+		}
+		return rows;
+	}
+
+	private String classOf(String ship) {
+		List<String> found = new ArrayList<>();
+		for (RandomVariableFinding one : node("StarshipClass").getRandomVariableFindingList()) {
+			if (one.getArguments()[0].getName().equals(ship)) {
+				found.add(one.getState().getName());
+			}
+		}
+		return String.join(" and ", found);
+	}
+
+	/** #3388: the second value was added beside the first one, and the status line said that all was well. */
+	@Test
+	public void aLoadAsksOnceWhichValuesWin() throws Exception {
+		File other = changed("(STARSHIPCLASS ST2) WARBIRD", "(STARSHIPCLASS ST2) FRIGATE", "(ASSERT (STARSHIP_LABEL ST8))");
+		on(() -> load(SITUATION));
+		List<LoadDialog> shown = new ArrayList<>();
+		String[] button = {"cancel"};
+		on(() -> {
+			editor.setShowDialog(dialog -> {
+				shown.add(dialog);
+				assertEquals("Loading other.plm\u2026", editor.getStatus().getText());
+				assertEquals("the model waits for the answer", "WarBird", classOf("ST2"));
+				assertEquals("keepHere", dialog.getRootPane().getDefaultButton().getName());
+				press(all(dialog.getContentPane(), button[0]).get(0));
+			});
+			load(other);
+			LoadDialog question = shown.get(0);
+			assertEquals(Arrays.asList("StarshipClass(ST2) | WarBird | Frigate"), cells(question, "clashes"));
+			assertEquals("1 observation has another value in the file. Which values do you want? The other 35 observations in other.plm "
+					+ "are loaded either way. Using the file's values replaces the ones here. This can't be undone.",
+					question.getAccessibleContext().getAccessibleDescription());
+			assertEquals("Cancel loads nothing", "WarBird", classOf("ST2"));
+			assertNull(model.getObjectEntityContainer().getEntityInstanceByName("ST8"));
+			assertEquals("Knowledge base loaded: 16 entities, 36 observations.", editor.getStatus().getText());
+			assertEquals("16 entities, 36 observations\nFrom KnowledgeBase_Situation1.plm", line());
+
+			button[0] = "keepHere";
+			load(other);
+			assertEquals("WarBird", classOf("ST2"));
+			assertNotNull("the rest is loaded", model.getObjectEntityContainer().getEntityInstanceByName("ST8"));
+			assertEquals("Knowledge base loaded: 17 entities, 36 observations.", editor.getStatus().getText());
+
+			button[0] = "useFile";
+			load(other);
+			assertEquals("Frigate", classOf("ST2"));
+			assertEquals(3, shown.size());
+			load(other);
+			assertEquals("the same values again are no question", 3, shown.size());
+		});
+	}
+
+	@Test
+	public void theQuestionShowsUncertainEvidence() throws Exception {
+		on(() -> {
+			load(SITUATION);
+			ResidentNode node = node("StarshipClass");
+			RandomVariableFinding known = node.getRandomVariableFindingList().stream()
+					.filter(one -> one.getArguments()[0].getName().equals("ST2")).findFirst().get();
+			Map<Entity, Double> numbers = new LinkedHashMap<>();
+			numbers.put(known.getState(), 70d);
+			node.removeRandomVariableFinding(known);
+			node.addRandomVariableFinding(new RandomVariableFinding(node, known.getArguments(),
+					new UncertainEvidence("uncertain", node, numbers, false), model));
+			editor.setShowDialog(dialog -> {
+				assertEquals(Arrays.asList("StarshipClass(ST2) | uncertain | WarBird"), cells(dialog, "clashes"));
+				JTable table = (JTable) all(dialog.getContentPane(), "clashes").get(0);
+				assertEquals("How probable each state should be in the answer: WarBird 70%",
+						((JComponent) table.prepareRenderer(table.getCellRenderer(0, 1), 0, 1)).getToolTipText());
+			});
+			load(SITUATION);
+			assertEquals("closing it is Cancel", 1, node.getRandomVariableFindingList().stream().filter(Evidence::isUncertain).count());
+		});
+	}
+
+	/** #3388: the reason went only to the console. */
+	@Test
+	public void whatWasNotLoadedIsCountedAndListed() throws Exception {
+		File other = changed("(STARSHIPCLASS ST1) FREIGHTER", "(STARSHIPCLASS ST1) TUGBOAT",
+				"(ASSERT (= (OPERATORSPECIES ST3) UNKNOWN))", "(ASSERT (ISOWNSTARSHIP ST1 ST2))", "(ASSERT (CLOAKMODE ST77))");
+		on(() -> {
+			List<LoadDialog> shown = new ArrayList<>();
+			editor.setShowDialog(shown::add);
+			load(other);
+			assertEquals("Knowledge base loaded: 17 entities, 36 observations. 3 weren't loaded.", editor.getStatus().getText());
+			assertTrue("no question", shown.isEmpty());
+			AbstractButton show = (AbstractButton) all(editor.getStatus(), "statusAction").get(0);
+			assertEquals("Show", show.getText());
+			press(show);
+			List<String> rows = cells(shown.get(0), "problems");
+			assertEquals(4, rows.size());
+			assertTrue(rows.get(0), rows.get(0).matches("\\d+ \\| StarshipClass\\(ST1\\) = TUGBOAT: not one of its states"));
+			assertTrue(rows.get(1), rows.get(1).endsWith("= UNKNOWN: the knowledge base can't store the value UNKNOWN"));
+			assertTrue(rows.get(2), rows.get(2).endsWith("IsOwnStarship takes 1 argument, not 2"));
+			assertTrue(rows.get(3), rows.get(3).endsWith("| ST77 was added: no line declares it"));
+			assertTrue("the list can be opened again", show.isVisible());
+			assertEquals("What to check in other.plm", shown.get(0).getTitle());
+			JTable table = (JTable) all(shown.get(0).getContentPane(), "problems").get(0);
+			for (int row = 0; row < table.getRowCount(); row++) {
+				JComponent reason = (JComponent) table.prepareRenderer(table.getCellRenderer(row, 1), row, 1);
+				assertTrue("not cut: " + rows.get(row), reason.getPreferredSize().width <= table.getColumnModel().getColumn(1).getPreferredWidth());
+			}
+			assertEquals("Tab leaves the table", KeyboardFocusManager.getCurrentKeyboardFocusManager()
+					.getDefaultFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS),
+					table.getFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS));
+		});
+	}
+
+	/** #3264, #3498: a refused entity was said to be a refused value, and two names that are one here went without a word. */
+	@Test
+	public void theListSaysWhatIsWrongWithAName() throws Exception {
+		File other = changed("(ASSERT (STARSHIP_LABEL ST0))", "(ASSERT (STARSHIP_LABEL ST0))",
+				"(ASSERT (STARSHIP_LABEL |Old One|))", "(ASSERT (STARSHIP_LABEL |old one|))", "(ASSERT (CLOAKMODE UNKNOWN))");
+		on(() -> {
+			FindingsLoad load = editor.getController().getModelController().readFindings(other);
+			String[][] ends = {{"| Old One and old one are one entity here: their names differ only in capitals",
+					": the knowledge base can't store an entity called UNKNOWN"},
+					{"| Old One e old one s\u00e3o uma s\u00f3 entidade aqui: os nomes s\u00f3 diferem em mai\u00fasculas e min\u00fasculas",
+							": a base de conhecimento n\u00e3o aceita uma entidade chamada UNKNOWN"}};
+			for (int language = 0; language < 2; language++) {
+				Words words = new Words(language == 0 ? Locale.ENGLISH : new Locale("pt"));
+				LoadDialog list = LoadDialog.problems(null, words, load.getProblems(), "other.plm", text -> { });
+				String rows = String.join("\n", cells(list, "problems")) + "\n";
+				for (String end : ends[language]) {
+					assertTrue(end + " in " + rows, rows.contains(end + "\n"));
+				}
+				list.dispose();
+			}
+		});
+	}
+
+	@Test
+	public void copyGivesTheListAsText() throws Exception {
+		File other = changed("(STARSHIPCLASS ST1) FREIGHTER", "(STARSHIPCLASS ST1) TUGBOAT");
+		on(() -> {
+			FindingsLoad load = editor.getController().getModelController().readFindings(other);
+			List<String> copied = new ArrayList<>();
+			LoadDialog list = LoadDialog.problems(null, new Words(new Locale("pt")), load.getProblems(), "other.plm", copied::add);
+			press(all(list.getContentPane(), "copy").get(0));
+			assertEquals(1, copied.size());
+			assertTrue(copied.get(0), copied.get(0).endsWith("\tStarshipClass(ST1) = TUGBOAT: n\u00e3o \u00e9 um dos estados do n\u00f3"));
+			list.dispose();
+		});
+	}
+
+	@Test
+	public void aFileThatStopsMakingSenseSaysWhere() throws Exception {
+		File other = changed("(ASSERT (STARSHIP_LABEL ST0))", "(ASSERT (STARSHIP_LABEL ST0)");
+		on(() -> {
+			int before = model.getObjectEntityContainer().getListEntityInstances().size();
+			load(other);
+			assertEquals(1, warned.size());
+			assertTrue(warned.get(0), warned.get(0).matches(
+					"other\\.plm couldn't be read: it stops making sense at line \\d+\\. Nothing was loaded\\."));
+			assertEquals("nothing was loaded", before, model.getObjectEntityContainer().getListEntityInstances().size());
+		});
+	}
+
+	/** A question would fail later, when the knowledge base gets it. */
+	@Test
+	public void aValueThatTheKnowledgeBaseRefusesIsNotAdded() throws Exception {
+		on(() -> {
+			load(SITUATION);
+			ResidentNode node = node("OperatorSpecies");
+			Evidence evidence = new Evidence(editor.getController().getModelController(), null, new Words(Locale.ENGLISH));
+			List<ObjectEntityInstance> ship = Arrays.asList(model.getObjectEntityContainer().getEntityInstanceByName("ST3"));
+			assertEquals("The knowledge base can't store the value Unknown, so nothing was added.",
+					evidence.add(node, ship, node.getPossibleValueByName("Unknown").getState()));
+			assertTrue(node.getRandomVariableFindingList().isEmpty());
+			assertNull(evidence.add(node, ship, node.getPossibleValueByName("Friend").getState()));
+		});
+	}
+
+	@Test
+	public void clearingAsksFirstAndSaysItCantBeUndone() throws Exception {
+		on(() -> load(SITUATION));
+		on(() -> {
+			answer = false;
+			choose("clearEvidence");
+			assertEquals(Arrays.asList("Clear all evidence and entities? This can't be undone."), asked);
+			assertEquals("the answer was no", "Knowledge base: 36 observations", button().getText());
+			answer = true;
+			choose("clearEvidence");
+		});
+		on(() -> {
+			assertEquals("Knowledge base: empty", button().getText());
+			assertEquals("no entities, no observations", line());
+			assertFalse("nothing is left to clear", all(editor.knowledgeBaseMenu(), "clearEvidence").get(0).isEnabled());
+			assertTrue(model.getObjectEntityContainer().getListEntityInstances().isEmpty());
+		});
+	}
+
+	/** #3865: the status said that the evidence was saved, and the old file was empty. The message is the one for a model. */
+	@Test
+	public void evidenceThatCantBeWrittenGivesTheReason() throws Exception {
+		on(() -> load(SITUATION));
+		File named = new File(new File(folder.getRoot(), "gone"), "mine.plm"); // there is no such folder
+		on(() -> {
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> named);
+			choose("saveEvidence");
+			assertEquals(1, warned.size());
+			assertTrue(warned.get(0), warned.get(0).contains("mine.plm") && !warned.get(0).contains("Exception"));
+			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().contains("saved"));
+		});
+	}
+
+	@Test
+	public void evidenceIsSavedAndLoadedAgain() throws Exception {
+		on(() -> load(SITUATION));
+		File named = new File(folder.getRoot(), "mine"), file = new File(folder.getRoot(), "mine.plm");
+		on(() -> {
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> named);
+			choose("saveEvidence");
+			assertTrue("it gets the ending", file.isFile());
+			assertEquals("Evidence saved in mine.plm.", editor.getStatus().getText());
+			assertTrue(asked.isEmpty());
+			Files.write(file.toPath(), "old".getBytes(StandardCharsets.UTF_8));
+			answer = false;
+			choose("saveEvidence");
+			assertEquals(Arrays.asList("Replace mine.plm?"), asked);
+			assertEquals("old", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+			answer = true;
+			choose("saveEvidence");
+			choose("clearEvidence");
+			load(file);
+		});
+		on(() -> assertEquals("Knowledge base: 36 observations", button().getText()));
+	}
+
+	@Test
+	public void whatFailsIsSaidAndNoFileChosenDoesNothing() throws Exception {
+		on(() -> {
+			String before = editor.getStatus().getText();
+			load(null);
+			assertEquals("no file, so nothing is said", before, editor.getStatus().getText());
+			load(new File(folder.getRoot(), "missing.plm"));
+			assertEquals(1, warned.size());
+			assertTrue(warned.get(0), warned.get(0).startsWith("The evidence couldn't be loaded: "));
+			assertFalse(warned.get(0).contains("\n"));
+		});
+	}
+
+	@Test
+	public void aBusyEngineIsSaidAndNothingChanges() throws Exception {
+		on(() -> load(SITUATION));
+		EngineLock.Hold hold = EngineLock.getInstance().acquireNow("another model");
+		try {
+			on(() -> choose("clearEvidence"));
+		} finally {
+			hold.close();
+		}
+		on(() -> {
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().contains("another model"));
+			assertEquals("Knowledge base: 36 observations", button().getText());
+		});
+	}
+
+	@Test
+	public void anObservationIsAddedOnceAndRemoved() throws Exception {
+		ResidentNode node = node("StarshipClass");
+		on(() -> select(node));
+		on(() -> {
+			assertTrue(part("evidenceNone").isVisible());
+			JComboBox<?> ship = (JComboBox<?>) part("argument"), value = (JComboBox<?>) part("value");
+			assertEquals("ST0", ((Entity) ship.getItemAt(0)).getName());
+			assertEquals("st \u00b7 Starship", ((JLabel) ship.getParent().getComponent(0)).getText());
+			ship.setSelectedIndex(3);
+			value.setSelectedIndex(1);
+			press(part("addObservation"));
+			assertEquals(1, node.getRandomVariableFindingList().size());
+		});
+		String added = node.getRandomVariableFindingList().get(0).toString();
+		on(() -> {
+			assertEquals("Added " + added + ".", editor.getStatus().getText());
+			assertEquals("Knowledge base: 1 observation", button().getText());
+			assertEquals("the choice stays", 3, ((JComboBox<?>) part("argument")).getSelectedIndex());
+			((JComboBox<?>) part("value")).setSelectedIndex(0);
+			press(part("addObservation"));
+			assertEquals("one value for the same entity", 1, node.getRandomVariableFindingList().size());
+			assertTrue(part("evidenceProblem").isVisible());
+			assertTrue(((JTextArea) part("evidenceProblem")).getText().startsWith("ST3 already has the value "));
+			press(part("removeObservation"));
+		});
+		on(() -> {
+			assertTrue(node.getRandomVariableFindingList().isEmpty());
+			assertEquals("Removed " + added + ".", editor.getStatus().getText());
+			assertTrue(part("evidenceNone").isVisible());
+		});
+	}
+
+	@Test
+	public void absurdIsNoValueAndATypeWithoutEntitiesIsNamed() throws Exception {
+		on(() -> {
+			select(node("ItExists"));
+		});
+		on(() -> {
+			assertEquals("true and false", 2, ((JComboBox<?>) part("value")).getItemCount());
+			assertTrue("also with a capital letter", new Evidence(editor.getController().getModelController(), null, null)
+					.valuesOf(node("StarshipClass")).stream().noneMatch(one -> one.getName().equals("Absurd")));
+			choose("clearEvidence");
+		});
+		on(() -> {
+			assertFalse(part("addObservation").isEnabled());
+			assertEquals("Starship has no entities yet. Add them in the Entities tab, or load evidence.",
+					((JTextArea) part("evidenceProblem")).getText());
+			// a triplestore's menu has no Load, so the form doesn't advise it
+			Words words = new Words(Locale.ENGLISH);
+			unbbayes.controller.mebn.ModelController commands = editor.getController().getModelController();
+			EvidencePanel form = new EvidencePanel(node("ItExists"), words,
+					new Evidence(commands, new Entities(commands, words), words), new EvidencePanel.Commands() {
+						@Override
+						public String add(ResidentNode node, List<ObjectEntityInstance> arguments, Entity value) {
+							return null;
+						}
+
+						@Override
+						public void remove(RandomVariableFinding observation) {
+						}
+
+						@Override
+						public boolean loadsEvidence() {
+							return false;
+						}
+
+						@Override
+						public boolean allowsUncertain() {
+							return false;
+						}
+					});
+			assertEquals("Starship has no entities yet. Add them in the Entities tab.",
+					((JTextArea) all(form, "evidenceProblem").get(0)).getText());
+		});
+	}
+
+	/** Opens a node with the option on or off, as OK in the options does. */
+	private void allowUncertain(boolean allowed) throws Exception {
+		java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
+		field.setAccessible(true);
+		((ClassicViews) field.get(editor)).controller().setToIncludeSoftEvidences(allowed);
+		((TabPanel) part("evidencePanel")).refresh();
+	}
+
+	private JComboBox<?> values() {
+		return (JComboBox<?>) part("value");
+	}
+
+	private void type(String... percents) {
+		List<Component> fields = all(editor.getInspector(), "percent");
+		assertEquals(percents.length, fields.size());
+		for (int i = 0; i < percents.length; i++) {
+			((JTextField) fields.get(i)).setText(percents[i]);
+		}
+	}
+
+	private String text(String name) {
+		return part(name) instanceof JLabel ? ((JLabel) part(name)).getText() : ((JTextArea) part(name)).getText();
+	}
+
+	@Test
+	public void uncertainEvidenceIsOfferedOnlyWithTheOption() throws Exception {
+		on(() -> select(node("StarshipClass")));
+		on(() -> {
+			assertEquals("the values only", 5, values().getItemCount());
+			assertFalse(part("uncertainForm").isVisible());
+			allowUncertain(true);
+			assertEquals(6, values().getItemCount());
+			assertFalse("not chosen yet", part("uncertainForm").isVisible());
+			assertTrue(part("addObservation").isEnabled());
+			values().setSelectedIndex(5);
+			assertTrue(part("uncertainForm").isVisible());
+			assertFalse("no numbers yet", part("addObservation").isEnabled());
+			allowUncertain(false);
+			assertEquals(5, values().getItemCount());
+			assertFalse(part("uncertainForm").isVisible());
+			assertTrue(part("addObservation").isEnabled());
+		});
+	}
+
+	@Test
+	public void theNumbersDecideWhetherItCanBeAdded() throws Exception {
+		on(() -> select(node("StarshipClass")));
+		on(() -> {
+			allowUncertain(true);
+			values().setSelectedIndex(5);
+			Component add = part("addObservation");
+			assertEquals("Each state needs a number, 0 or more.", text("uncertainRatio"));
+			type("40", "30", "20", "10", "");
+			assertFalse("a field is empty", add.isEnabled());
+			for (String wrong : new String[] { "-1", "x", "NaN", "1e3" }) {
+				type("40", "30", "20", "10", wrong);
+				assertFalse(wrong, add.isEnabled());
+				assertEquals(wrong, "Each state needs a number, 0 or more.", text("uncertainRatio"));
+			}
+			type("0", "0", "0", "0", "0");
+			assertFalse("all are 0", add.isEnabled());
+			assertEquals("At least one number must be above 0.", text("uncertainRatio"));
+			assertEquals(text("uncertainRatio"), part("uncertainLikelihood").getAccessibleContext().getAccessibleDescription());
+			type("90", "80", "20", "10", "0");
+			assertTrue("likelihoods needn't add up to 100", add.isEnabled());
+			assertEquals("Only the ratio between the numbers matters.", text("uncertainRatio"));
+			assertFalse(part("uncertainSum").isVisible());
+			press(part("uncertainProbability"));
+			assertFalse(add.isEnabled());
+			assertTrue(part("uncertainSum").isVisible());
+			assertEquals("Add up to 100% to continue. Now: 200%.", text("uncertainSum"));
+			type("60", "40", "", "", "");
+			assertFalse("the sum is 100%, but fields are empty", add.isEnabled());
+			assertTrue(part("uncertainSum").isVisible());
+			assertEquals("Each state needs a number, 0 or more.", text("uncertainSum"));
+			assertEquals(text("uncertainSum"), part("uncertainProbability").getAccessibleContext().getAccessibleDescription());
+			assertEquals("the other choice has its own line", "Only the ratio between the numbers matters.", text("uncertainRatio"));
+			type("33.3", "33,3", "33.4", "0", "0");
+			assertTrue("a comma is a decimal sign too", add.isEnabled());
+			assertFalse(part("uncertainSum").isVisible());
+			((TabPanel) part("evidencePanel")).refresh();
+			assertEquals("a refresh keeps what was typed", "33.3", ((JTextField) part("percent")).getText());
+		});
+	}
+
+	@Test
+	public void anUncertainObservationIsShownAndRefusesASecondOne() throws Exception {
+		ResidentNode node = node("StarshipClass");
+		on(() -> select(node));
+		on(() -> {
+			allowUncertain(true);
+			((JComboBox<?>) part("argument")).setSelectedIndex(3);
+			values().setSelectedIndex(5);
+			type("12.5", "50", "0", "0", "0");
+			press(part("addObservation"));
+		});
+		on(() -> {
+			assertEquals("Added uncertain evidence: StarshipClass(ST3).", editor.getStatus().getText());
+			allowUncertain(false); // it stays
+			Container row = (Container) part("observation");
+			assertEquals("ST3:", ((JLabel) row.getComponent(0)).getText());
+			JLabel value = (JLabel) row.getComponent(1);
+			assertEquals("uncertain", value.getText());
+			assertEquals("How often you would see this sign in each state: "
+					+ "Cruiser 12.5%, Explorer 50%, Freighter 0%, Frigate 0%, WarBird 0%", value.getToolTipText());
+			assertEquals(value.getToolTipText(), part("removeObservation").getAccessibleContext().getAccessibleDescription());
+			assertEquals("Remove ST3: uncertain", part("removeObservation").getAccessibleContext().getAccessibleName());
+			press(part("addObservation"));
+			assertEquals("ST3 already has uncertain evidence. Remove it first.", text("evidenceProblem"));
+			// one that the classic editor added
+			node.getRandomVariableFindingList().clear();
+			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] {
+					(ObjectEntityInstance) ((JComboBox<?>) part("argument")).getItemAt(3) },
+					new SoftEvidenceEntity("x", Arrays.asList(0f, 2f), false), model));
+			((TabPanel) part("evidencePanel")).refresh();
+			value = (JLabel) ((Container) part("observation")).getComponent(1);
+			assertEquals("uncertain", value.getText());
+			assertEquals("How probable each state should be in the answer: Absurd 0.0, Cruiser 2.0", value.getToolTipText());
+			press(part("removeObservation"));
+		});
+		on(() -> {
+			assertTrue(node.getRandomVariableFindingList().isEmpty());
+			assertEquals("Removed uncertain evidence: StarshipClass(ST3).", editor.getStatus().getText());
+		});
+	}
+
+	/** The engine reads the numbers by place; here an entity goes and another comes after they were typed. */
+	@Test
+	public void theNumbersStayWithTheirEntities() throws Exception {
+		ModelController commands = editor.getController().getModelController();
+		ResidentNode node = model.getDomainResidentNodes().stream().filter(one -> one.getTypeOfStates() == IResidentNode.OBJECT_ENTITY)
+				.findFirst().get();
+		Words words = new Words(Locale.ENGLISH);
+		Entities entities = new Entities(commands, words);
+		Evidence evidence = new Evidence(commands, entities, words);
+		on(() -> {
+			ObjectEntity type = (ObjectEntity) node.getPossibleValueLinkList().get(0).getState();
+			while (type.getInstanceList().size() < 3) {
+				assertNull(entities.addEntity(type, "EXTRA" + type.getInstanceList().size()));
+			}
+			List<Entity> all = evidence.valuesOf(node);
+			Map<Entity, Double> percents = new LinkedHashMap<>();
+			for (Entity one : all) {
+				percents.put(one, 0d);
+			}
+			percents.put(all.get(1), 20d);
+			percents.put(all.get(2), 60d);
+			UncertainEvidence likelihood = new UncertainEvidence("uncertain", node, percents, true);
+			UncertainEvidence probability = new UncertainEvidence("uncertain", node, percents, false);
+			assertEquals("the largest is 1", 1 / 3f, numberOf(likelihood, node, all.get(1)), 1e-6f);
+			assertEquals(1f, numberOf(likelihood, node, all.get(2)), 1e-6f);
+			assertEquals("they add up to 1", .75f, numberOf(probability, node, all.get(2)), 1e-6f);
+			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[0], likelihood, model));
+			assertEquals("0% isn't about it", 0, entities.observationsOf(all.get(0)));
+			assertEquals(1, entities.observationsOf(all.get(1)));
+			entities.delete(all.get(0));
+			assertNull(entities.addEntity(type, "AAA"));
+			assertEquals(1, node.getRandomVariableFindingList().size());
+			assertEquals(1f, numberOf(likelihood, node, all.get(2)), 1e-6f);
+			assertEquals(type.getInstanceList().size(), likelihood.getSoftEvidence().size());
+			entities.delete(all.get(2));
+			assertTrue("it was about that entity", node.getRandomVariableFindingList().isEmpty());
+		});
+	}
+
+	private static float numberOf(UncertainEvidence evidence, ResidentNode node, Entity value) {
+		return evidence.getSoftEvidence().get(node.getPossibleValueListIncludingEntityInstances().indexOf(value));
+	}
+
+	@Test
+	public void savingSaysThatUncertainEvidenceIsLeftOut() throws Exception {
+		on(() -> load(SITUATION));
+		on(() -> select(node("StarshipClass")));
+		File file = new File(folder.getRoot(), "rest.plm");
+		on(() -> {
+			allowUncertain(true);
+			JComboBox<?> ship = (JComboBox<?>) part("argument");
+			for (int i = 0; i < ship.getItemCount(); i++) { // the first ship without an observation
+				ship.setSelectedIndex(i);
+				values().setSelectedIndex(5);
+				type("1", "2", "3", "4", "5");
+				press(part("addObservation"));
+				if (editor.getStatus().getText().startsWith("Added")) {
+					break;
+				}
+			}
+		});
+		on(() -> {
+			assertEquals("Knowledge base: 37 observations", button().getText());
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> file);
+			answer = false;
+			choose("saveEvidence");
+			assertEquals(Arrays.asList("1 uncertain observation can't be saved: a knowledge base only keeps plain values. Save the rest?"),
+					asked);
+			assertFalse(file.exists());
+			answer = true;
+			choose("saveEvidence");
+			assertTrue(file.isFile());
+			choose("clearEvidence");
+			load(file);
+		});
+		on(() -> assertEquals("Knowledge base: 36 observations", button().getText()));
+	}
+
+	/** The same numbers and question give the same answer as in the classic editor, for both choices. */
+	@Test
+	public void theAnswerIsTheClassicEditorsAnswer() throws Exception {
+		List<double[]> answers = new ArrayList<>();
+		// a prior that isn't uniform: with a uniform one, both choices would give the same answer
+		String prior = "[ Absurd = 0, Cruiser = 0.4, Explorer = 0.3, Freighter = 0.1, Frigate = 0.1, WarBird = 0.1 ]";
+		for (boolean likelihood : new boolean[] { true, false }) {
+			ResidentNode node = node("StarshipClass");
+			on(() -> {
+				node.setTableFunction(prior);
+				node.getRandomVariableFindingList().clear();
+				select(node);
+			});
+			on(() -> {
+				allowUncertain(true);
+				((JComboBox<?>) part("argument")).setSelectedIndex(3);
+				values().setSelectedIndex(5);
+				press(part(likelihood ? "uncertainLikelihood" : "uncertainProbability"));
+				type("5", "10", "15", "20", "50");
+				press(part("addObservation"));
+			});
+			assertEquals(1, node.getRandomVariableFindingList().size());
+			double[][] found = new double[2][];
+			on(() -> {
+				found[0] = marginals(editor.getController().getModelController()
+						.query(Arrays.asList(new MEBNQueryService().createQuery(model, "StarshipClass", "ST3"))).getNetwork());
+				MultiEntityBayesianNetwork other = new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf"));
+				MEBNController classic = new MEBNController(other, new MEBNNetworkWindow(other));
+				classic.setSSBNGenerator(editor.getController().getModelController().getSSBNGenerator());
+				ResidentNode same = other.getDomainResidentNode("StarshipClass");
+				same.setTableFunction(prior);
+				ObjectEntityInstance ship = other.getObjectEntityContainer().getListEntityInstances().stream()
+						.filter(one -> one.getName().equals("ST3")).findFirst().get();
+				// what its form makes of "0,0.05,0.1,0.15,0.2,0.5": the first state is Absurd
+				classic.createRandomVariableFinding(same, new ObjectEntityInstance[] { ship },
+						new SoftEvidenceEntity("x", Arrays.asList(0f, .05f, .1f, .15f, .2f, .5f), likelihood));
+				found[1] = marginals(classic.executeQuery(Arrays.asList(new MEBNQueryService().createQuery(other, "StarshipClass", "ST3"))));
+			});
+			assertArrayEquals(found[1], found[0], 1e-5);
+			answers.add(found[0]);
+		}
+		assertArrayEquals("the probabilities that were typed", new double[] { 0, .05, .1, .15, .2, .5 }, answers.get(1), 1e-5);
+		// prior times number: .02, .03, .015, .02, .05, which add up to .135
+		assertArrayEquals("the likelihoods that were typed", new double[] { 0, .02 / .135, .03 / .135, .015 / .135, .02 / .135, .05 / .135 },
+				answers.get(0), 1e-5);
+	}
+
+	private static double[] marginals(Network network) {
+		TreeVariable node = (TreeVariable) network.getNode("StarshipClass__ST3");
+		double[] found = new double[node.getStatesSize()];
+		for (int i = 0; i < found.length; i++) {
+			found[i] = node.getMarginalAt(i);
+		}
+		return found;
+	}
+
+	@Test
+	public void theTabFiltersAndSaysThatMebnCallsItAFinding() throws Exception {
+		on(() -> {
+			editor.getEvidenceTree().getFilter().setText("zone");
+			assertEquals(5, editor.getEvidenceTree().getTree().getRowCount());
+			assertTrue(((javax.swing.JComponent) all(editor.getSideBar(), "tabEvidence").get(0)).getToolTipText().contains("finding"));
+			select(node("ZoneMD"));
+			press(all(editor.getEvidenceTree().getTree().menuOf(node("ZoneMD")), "showOnCanvas").get(0));
+		});
+		on(() -> {
+			assertSame(node("ZoneMD"), editor.getController().getSelectedNode());
+			assertEquals("Resident node", editor.getInspector().getTitle());
+			assertNull(editor.getEvidenceTree().getSelected());
+		});
+	}
+
+	/** @return a knowledge base that has no files, because it keeps its evidence elsewhere; it only notes what it is asked */
+	private static KnowledgeBase remote(List<String> calls) {
+		return (KnowledgeBase) Proxy.newProxyInstance(EvidenceTest.class.getClassLoader(), new Class<?>[] {KnowledgeBase.class},
+				(proxy, method, arguments) -> {
+					if (Arrays.asList("loadModule", "saveGenerativeMTheory", "saveFindings").contains(method.getName())) {
+						calls.add(method.getName() + (Arrays.asList(arguments).contains(null) ? " without a file" : " with a file"));
+					}
+					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
+				});
+	}
+
+	@Test
+	public void aKnowledgeBaseWithoutFilesAsksForNone() throws Exception {
+		on(() -> {
+			List<String> calls = new ArrayList<>();
+			editor.getController().getModelController().setKnowledgeBase(remote(calls));
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> {
+				throw new AssertionError("no file dialog");
+			});
+			JPopupMenu menu = editor.knowledgeBaseMenu();
+			assertEquals("Load evidence", ((AbstractButton) all(menu, "loadEvidence").get(0)).getText());
+			assertEquals("Save evidence", ((AbstractButton) all(menu, "saveEvidence").get(0)).getText());
+			choose("loadEvidence");
+			choose("saveEvidence");
+			assertEquals(Arrays.asList("loadModule without a file", "saveGenerativeMTheory without a file",
+					"saveFindings without a file"), calls);
+			assertTrue(warned.toString(), warned.isEmpty());
+		});
+	}
+
+	@Test
+	public void aSectionWithoutLoadAndSaveHidesThem() throws Exception {
+		on(() -> {
+			Words words = new Words(Locale.ENGLISH);
+			unbbayes.controller.mebn.ModelController commands = editor.getController().getModelController();
+			Entities entities = new Entities(commands, words);
+			KnowledgeBaseMenu menu = new KnowledgeBaseMenu(words, commands, entities, new Evidence(commands, entities, words),
+					editor, new Host());
+			List<String> names = new ArrayList<>();
+			for (Component item : menu.menu().getComponents()) {
+				if (item instanceof AbstractButton) {
+					names.add(item.getName());
+				}
+			}
+			assertEquals("what was added here can still be cleared", Arrays.asList("clearEvidence", "chooseKnowledgeBase"), names);
+			menu.clear();
+			assertEquals(Arrays.asList("Clear the evidence and entities added here? The triplestore isn't changed. "
+					+ "This can't be undone."), asked);
+			assertEquals("Triplestore: connected\nhttp://localhost/repository",
+					menu.menu().getAccessibleContext().getAccessibleDescription());
+		});
+	}
+
+	/** An editor whose knowledge base is only read. */
+	private class Host implements KnowledgeBaseMenu.Host, KnowledgeBaseSection {
+
+		@Override
+		public KnowledgeBaseSection section() {
+			return this;
+		}
+
+		@Override
+		public boolean isFor(KnowledgeBase knowledgeBase) {
+			return true;
+		}
+
+		@Override
+		public String getTitle(KnowledgeBase knowledgeBase) {
+			return "Triplestore: connected";
+		}
+
+		@Override
+		public List<String> getDetails(KnowledgeBase knowledgeBase) {
+			return Arrays.asList("http://localhost/repository");
+		}
+
+		@Override
+		public boolean canLoadAndSave(KnowledgeBase knowledgeBase) {
+			return false;
+		}
+
+		@Override
+		public void failed(Throwable error) {
+			throw new AssertionError(error);
+		}
+
+		@Override
+		public void say(String text) {
+		}
+
+		@Override
+		public void warn(String text) {
+		}
+
+		@Override
+		public boolean confirm(String question, String action) {
+			asked.add(question);
+			return false;
+		}
+
+		@Override
+		public void say(String text, List<FindingsLoad.Problem> problems, String source) {
+		}
+
+		@Override
+		public FindingsLoad.Choice choose(FindingsLoad load, String source) {
+			throw new AssertionError("nothing is loaded");
+		}
+
+		@Override
+		public String paused() {
+			return null;
+		}
+
+		@Override
+		public void modelChanged() {
+		}
+
+		@Override
+		public void showOptions() {
+		}
+	}
+
+	@Test
+	public void theButtonsWordsAreCutUntilTheNumberNoLongerFits() throws Exception {
+		on(() -> {
+			Header.CutButton button = new Header.CutButton();
+			button.setWords("Base: 36 observations", "Base: 36".length());
+			int whole = button.getPreferredSize().width, height = button.getPreferredSize().height;
+			button.setSize(whole, height);
+			assertFalse(button.isSmall());
+			assertNull(button.getToolTipText(null));
+			button.setSize(whole - 20, height);
+			assertFalse("the number fits", button.isSmall());
+			assertEquals("Base: 36 observations", button.getToolTipText(null));
+			button.setSize(button.getMinimumSize().width, height);
+			assertTrue(button.isSmall());
+			assertEquals("it still wants all of its words", whole, button.getPreferredSize().width);
+			button.setWords("Base: 37 observations", "Base: 37".length());
+			assertEquals("", button.getText());
+			assertEquals("Base: 37 observations", button.getToolTipText(null));
+			button.setSize(whole + 20, height);
+			assertEquals("Base: 37 observations", button.getText());
+		});
+	}
+}

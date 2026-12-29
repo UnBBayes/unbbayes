@@ -1,23 +1,23 @@
 # Script your network with the REST API
 
-Web 1.1.0 adds a public, versioned REST API under `/api/v1`: the contract that scripts and the Python client build
+The web editor has a public, versioned REST API under `/api/v1`: the contract that scripts and the Python client build
 on. Anything the editor can do to a network, a script can do too, and an editor that has the network open shows
 each change live. This tutorial uses `curl` on the chest clinic example: you import it, ask a question, change it
-safely with an ETag and an idempotency key, run any action of the action layer, and export it. It takes about
-fifteen minutes.
+safely with an ETag and an idempotency key, run any action of the action layer, and export it. The last step uses
+an API token on a server where people sign in. It takes about twenty minutes.
 
 *Em português: [Automatize sua rede com a API REST](../pt/tutorial-web-api-rest.md).*
 
 **Before you start**, run the web editor on your computer (see [Start it](../user-guide/web-editor.md#start-it)) and
 open <http://localhost:8080/>. The API is on for a server you run yourself. On the public copy at
-<https://web.unbbayes.org> it is off until sign-in exists, so the calls below answer 404 there. Download the chest
-clinic file into the folder you run `curl` from:
+<https://web.unbbayes.org> it is on only while people can sign in there, and then it needs a token:
+[step 7](#7-on-a-server-with-sign-in-use-a-token). Download the chest clinic file into the folder you run `curl` from:
 
 ```bash
 curl -sLO https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/net/asia.net
 ```
 
-The kit's `rest-v1-walkthrough.sh` runs every command of this tutorial in order.
+The kit's `rest-v1-walkthrough.sh` runs every command of steps 1 to 6 in order.
 
 ## 1. The server and its API
 
@@ -29,7 +29,7 @@ The answer names the web version, the core it runs (`coreVersion`), the commit i
 versions it serves (`"api": {"versions": ["v1"]}`), how many networks it stores (`networkCount`) and the most it keeps
 (`networkLimit`, 200 by default). It needs no sign-in, so a monitor can poll it.
 
-`GET /api/v1/actions` lists the 30 actions this server runs, each with its arguments as a JSON schema: the same names
+`GET /api/v1/actions` lists the actions this server runs, each with its arguments as a JSON schema: the same names
 and arguments as the MCP tools. The API's full description is the OpenAPI document at `/api/v1/openapi.json`; open
 <http://localhost:8080/swagger-ui.html> to read it in the browser and try calls from there.
 
@@ -142,10 +142,37 @@ curl -s -X DELETE -H 'X-Owner-Token: <the ownerToken of step 2>' http://localhos
 The export is the network as a `.net` file (also `net.gz`, `xml` or `dne`); the delete answers `204`. A deleted network
 can be restored for 7 days (`POST /api/v1/networks/{id}/restore`).
 
+## 7. On a server with sign-in, use a token
+
+On your own server, which has no sign-in unless you [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server), the calls above need nothing
+more. Where people sign in, a script works as you, with an API token. Without one, importing a network answers `401` with the code `login_required`.
+
+1. Sign in, and choose **API tokens** in the account menu. Type a name such as `Laptop`, tick **write**, and click **Create token**. **read** alone lets a
+   script open, query and export your networks, but not change them. The guide has a [picture](../user-guide/web-editor.md#api-tokens).
+2. Copy the token now: it is shown only this once. Anyone who has it can work on your networks, so keep it like a password. Put it in an environment
+   variable. This asks for it without showing it, and keeps it out of the shell's history:
+
+    ```bash
+    read -rs UNBBAYES_TOKEN && export UNBBAYES_TOKEN
+    ```
+
+3. Send it with every call:
+
+    ```bash
+    curl -s -X POST -H "Authorization: Bearer $UNBBAYES_TOKEN" https://web.unbbayes.org/api/v1/networks/import -F file=@asia.net
+    ```
+
+    The network is yours: you find it under **My networks** on the start page, and nobody else can open it. There is no `ownerToken` in the answer,
+    because your token is enough to delete it.
+4. Click **Revoke** next to the token when you no longer need it. The same call then answers `401`, with the code `unauthenticated`.
+
+A script and your open editors share one limit, 20 edits or queries a second after 50 in a row. Past it the answer is `429`, and its `Retry-After`
+header says how many seconds to wait.
+
 ## What next
 
 - The [user guide](../user-guide/web-editor.md) describes the editor, its limits and its settings.
 - The [REST v1 design](../design/rest-v1.md) explains the contract: versioning, the error codes, the read cache and
-  what will change when sign-in arrives (Web 1.2.0).
+  sign-in.
 - The [web README](https://github.com/UnBBayes/unbbayes/tree/main/web) lists every setting, including
   `unbbayes.web.api.v1.enabled=false`, which turns v1 off.

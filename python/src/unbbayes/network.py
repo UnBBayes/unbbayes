@@ -187,8 +187,13 @@ class Network:
             args["evidence"] = dict(evidence)
         return Beliefs.from_query(self.do("query", args))
 
-    def expected_utilities(self) -> dict[str, dict[str, float]]:
-        """For an influence diagram: ``{decision: {option: expected utility}}``."""
+    def expected_utilities(self) -> dict[str, dict[str, float | None]]:
+        """For an influence diagram: ``{decision: {option: expected utility}}``.
+
+        An option under which the evidence is impossible has ``None``. So has every option of a
+        decision that can't be calculated yet, because evidence depends on another open decision;
+        then ``do("expected_utilities")`` says why, in ``noUtilities``.
+        """
         data = self.do("expected_utilities")
         return {
             d["node"]: dict(zip(d["options"], d["expectedUtilities"], strict=True))

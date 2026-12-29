@@ -26,11 +26,11 @@ WEB_GATE = ("if: needs.changes.outputs.web == 'true' && "
 GATED = {
     "web.yml": ({"server", "e2e", "image"}, {"client", "openapi", "changes", "image-gate"}),
     "python.yml": ({"test", "sdist", "live"}, {"lint"}),
-    "mebn-learning.yml": ({"test"}, {"lint"}),
+    "mebn-learning.yml": ({"test"}, {"lint", "windows", "nightly-report"}),
 }
 GATE_OF = {"web.yml": WEB_GATE}
 # one light job each, the same on a draft
-UNGATED = {"docs.yml", "mcp-tests.yml", "python-quick.yml", "checks.yml"}
+UNGATED = {"docs.yml", "mcp-tests.yml", "mcp-eval-tests.yml", "python-quick.yml", "checks.yml"}
 
 
 def text(name):

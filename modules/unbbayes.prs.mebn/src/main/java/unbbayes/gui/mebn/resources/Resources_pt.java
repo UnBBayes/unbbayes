@@ -45,6 +45,7 @@ public class Resources_pt extends GuiResources_pt {
 	{	
 
 
+		{"nameStartsWithDigit", "Um nome não pode começar com um dígito: o modelo salvo não poderia ser aberto de novo. Comece com uma letra ou _."},
 		{"defaultMEBNEditor" , "MTheory"},
 		{"defaultMEBNEditorTip" , "Editor padrão de MTheory"},
 		{"MEBNModuleName" , "Rede Bayesiana Multi-Entidade"},
@@ -60,6 +61,20 @@ public class Resources_pt extends GuiResources_pt {
 		{"selectEntityFirst","Selecione uma entidade para a qual se deseja adicionar uma nova entidade"},
 		{"removingEntityWarning","Remover esta entidade tamb�m remover� todos os seus descendentes. Deseja Continuar?"},
 		{"removeRootWarning","Root node cannot be removed!"},
+		
+		// before something is deleted that a context node's formula names (#3245)
+		{"deletedNodeInFormulas", "Estes n\u00f3s de contexto t\u00eam {0} em suas f\u00f3rmulas:"},
+		{"formulaOfContextNode", "- {0} em {1}: {2}"},
+		{"moreFormulas", "- e mais {0}"},
+		{"tablesLeft", "{0} agora se chama {1}. Estas tabelas de probabilidade ainda dizem {0}, porque\nt\u00eam um erro ou porque o nome pode significar outra coisa nelas:"},
+		{"tableOfNode", "- {0} em {1}"},
+		{"tablesLeftRepair", "Corrija o nome nelas \u00e0 m\u00e3o."},
+		{"deleteAndRepair", "Estas f\u00f3rmulas ficar\u00e3o incompletas, e talvez n\u00e3o seja poss\u00edvel salvar o modelo\nat\u00e9 que voc\u00ea as altere ou exclua. Excluir mesmo assim?"},
+		{"deletedArgument", "{0} \u00e9 argumento de {1}.\nEstes n\u00f3s o usam e tamb\u00e9m v\u00e3o perder esse argumento:"},
+		{"deleteAndShorten", "Ainda ser\u00e1 poss\u00edvel salvar o modelo, mas o significado destes n\u00f3s vai mudar.\nExcluir mesmo assim?"},
+		{"deletedNodeOfInputs", "Estes n\u00f3s de entrada representam {0}\ne v\u00e3o ficar vazios:"},
+		{"deleteAnyway", "Excluir mesmo assim"},
+		{"cancelDeleting", "Cancelar"},
 		
 		//Menus MEBN
 		{"menuDelete", "Delete"}, 
@@ -112,6 +127,7 @@ public class Resources_pt extends GuiResources_pt {
 		
 		// miscellaneous messages
 		{"selectOnlyOneEntry" , "Por favor, selecione somente um único elemento."},
+		{"stepsWithoutOrder", "Estes ainda não têm ordem. Mova um para cima ou para baixo para definir a ordem que você vê."},
 		
 		{"useNewLPDEditor" , "Usar novo editor de LPD (em teste)."},
 		
@@ -138,5 +154,37 @@ public class Resources_pt extends GuiResources_pt {
         
         {"filter", "Filtro"}, 
 		
+		{"scriptErrors", "Erros no script: {0}"},
+		{"scriptWarnings", "O script compila, com avisos: {0}"},
+		{"numberTip", "Um número"},
+		{"numberSteps", "Passos de cálculo"},
+		{"numberMake", "Transformar em número"},
+		{"numberChange", "Mudar"},
+		{"numberStepsProblem", "Digite um número inteiro de 1 a {0}."},
+		{"numberMakeTitle", "Transformar {0} em número?"},
+		{"numberKeepStates", "Manter os estados"},
+		{"numberStateGoes", "O estado é apagado: {1}."},
+		{"numberStatesGo", "Os {0} estados são apagados: {1}."},
+		{"numberFindingGoes", "{0} evidência é apagada: {1}."},
+		{"numberFindingsGo", "{0} evidências são apagadas: {1}."},
+		{"numberFindingGoesToo", "{0} evidência também é apagada: {1}."},
+		{"numberFindingsGoToo", "{0} evidências também são apagadas: {1}."},
+		{"numberTableStays", "A tabela fica como está e precisa ser reescrita para um número."},
+		{"numberTableStaysForStates", "A tabela fica como está e precisa ser reescrita para estados."},
+		{"numberTablesOfOthers", "Estas tabelas podem usar os estados e precisam ser conferidas: {0}."},
+		{"numberTablesOfOthersForStates", "Estas tabelas podem usar o valor e precisam ser conferidas: {0}."},
+		{"numberNoWayBack", "Não dá para desfazer."},
+		{"numberChangeTitle", "Mudar {0}?"},
+		{"numberChangeAndRemoveOne", "Mudar e apagar"},
+		{"numberChangeAndRemove", "Mudar e apagar"},
+		{"numberKeepAsItIs", "Manter como está"},
+		{"numberStatesTitle", "Dar estados a {0}?"},
+		{"numberGiveStates", "Dar estados"},
+		{"numberKeep", "Manter o número"},
+		{"numberAndMore", "{0} e mais {1}"},
+		{"numberValue", "Valor:"},
+		{"numberGoesFromTo", "{0} vai de {1} a {2}."},
+		{"numberNoneBelow", "{0} não tem valor abaixo de {1}."},
+		{"numberNoneAbove", "{0} não tem valor acima de {1}."},
 	};
 }

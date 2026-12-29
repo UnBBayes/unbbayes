@@ -35,6 +35,7 @@ import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
@@ -78,7 +79,7 @@ public class EntityEditionPane extends JPanel{
 	private DefaultMutableTreeNode selectedTreeNode;
 	private ObjectEntity selected; 
 
-	private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+	private final Pattern wordPattern = NameRule.PATTERN;
 	private Matcher matcher;	
 
 	private final IconController iconController = IconController.getInstance();
@@ -332,19 +333,13 @@ public class EntityEditionPane extends JPanel{
 
 							}
 							catch (TypeException typeException){
-								JOptionPane.showMessageDialog(null, 
-										resource.getString("nameDuplicated"), 
-										resource.getString("nameError"), 
-										JOptionPane.ERROR_MESSAGE);
+								NameRule.showTaken(null, resource);
 								txtName.selectAll();
 							}
 						}  else {
 							txtName.setBackground(MebnToolkit.getColorTextFieldError()); 
 							txtName.setForeground(Color.WHITE); 
-							JOptionPane.showMessageDialog(null, 
-									resource.getString("nameException"), 
-									resource.getString("nameError"), 
-									JOptionPane.ERROR_MESSAGE);
+							NameRule.showError(null, nameValue, resource);
 							txtName.selectAll();
 						}
 					}

@@ -1,85 +1,98 @@
 # Novidades: versão {{core}}
 
-O UnBBayes {{core}} (dezembro de 2026) vem depois da 4.49.0 (13 de dezembro de 2026). Baixe-a na
+O UnBBayes {{core}} (dezembro de 2026) vem depois da 4.53.0 (dezembro de 2026). Baixe-o na
 [página da versão {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
 e siga [Instalar e executar](../instalar.md). As versões anteriores têm página própria, na lista de
 [Novidades](index.md).
 
-![Arquivo > Abrir da galeria... na versão {{core}} do programa: os modelos da galeria com crédito, fonte e licença](../../assets/whats-new/{{core}}/after-pt/light/open-from-gallery.png#only-light)
-![Arquivo > Abrir da galeria... na versão {{core}} do programa: os modelos da galeria com crédito, fonte e licença](../../assets/whats-new/{{core}}/after-pt/dark/open-from-gallery.png#only-dark)
+![A janela da rede na versão {{core}} depois de Compilar: o exame positivo vem do arquivo do Netica, e a chance de gripe é de 15,38%](../../assets/whats-new/{{core}}/after-pt/light/netica-evidence.png#only-light)
+![A janela da rede na versão {{core}} depois de Compilar: o exame positivo vem do arquivo do Netica, e a chance de gripe é de 15,38%](../../assets/whats-new/{{core}}/after-pt/dark/netica-evidence.png#only-dark)
 
 *In English: [What's new in {{core}}](../../project/whats-new/{{core}}.md).*
 
 ## O que mudou
 
-A {{core}} trata de arquivos robustos e números honestos: arquivos ruins falham com uma mensagem clara, os números
-são mais precisos e o programa fica mais fácil de usar com leitor de tela. Traz o aprendizado a partir de dados
-para a camada de ações, uma galeria de redes e a compilação mais rápida de redes MEBN grandes.
+Arquivos do Netica (`.dne`) dão as respostas certas. O UnBBayes agora insere as evidências com que um arquivo assim foi
+salvo, e não usa mais um resultado salvo como tabela. Por isso **algumas respostas mudam**.
 
-### Novo
+## Confira o seu trabalho
 
-- **Uma galeria de redes** (#1894, #1801). Cinco redes do bnlearn (Sachs, CHILD, Insurance, Hailfinder e Win95pts)
-  estão em `examples/gallery/bnlearn/` no repositório, com a origem de cada tabela, e suas crenças coincidem com as
-  do pgmpy até 1e-5. **Arquivo > Abrir da galeria...** lista cada modelo com crédito, fonte e licença, baixa-o da
-  fonte, confere-o com um SHA-256 fixo e o abre. As redes estão no repositório, não no ZIP do programa.
-- **Aprendizado a partir de dados na camada de ações** (#1088, #1089). `load_data` guarda um conjunto de dados na
-  sessão (um arquivo CSV com linha de cabeçalho ou o formato de texto do aprendizado), `learn_network` aprende uma
-  rede com ele e `fit_cpts` aprende as tabelas da rede aberta. Aparecem quando há um aprendiz instalado: o plug-in
-  Learning 1.16.0, que vem depois desta versão.
-- **Redes MEBN grandes compilam** (#2109, #2069). A árvore de junção é triangulada com a regra min-fill e
-  reinícios com semente; na rede de um estudo MEBN, a maior clique cai de 143.327.232 para 8.388.608 células. As
-  probabilidades a posteriori não mudam.
-- **Uma MEBN de demonstração**, `examples/mebn/ProcurementRedFlags` (#1983): sinais de alerta em compras públicas,
-  com variáveis ocultas e tabelas noisy-or. Está no repositório; toda probabilidade é ilustrativa. Veja
-  [Uma ontologia PR-OWL 2 no editor MEBN](../prowl2.md#um-segundo-exemplo-sinais-de-alerta-em-compras-públicas).
-- **Plug-ins podem traduzir seus menus** (#552): um pacote de recursos `<id do plug-in>.PluginResources` dá os
-  nomes dos itens de menu e as dicas em cada idioma.
-- **Documentação** (#151): cinco páginas novas, em inglês e português: Avaliar uma rede, Usar o UnBBayes como
-  biblioteca, Arquitetura, Plug-ins: visão geral e História.
+- **Arquivos do Netica (`.dne`) com um nó sem tabela:** abra de novo o arquivo original. As versões anteriores usavam
+  como tabela o resultado que o Netica tinha salvado junto do nó (`belief`), sem nenhuma mensagem, e as respostas podiam
+  estar erradas. Uma rede que você salvou de um arquivo assim com uma versão anterior continua com a tabela errada,
+  também como `.dne`. Comece de novo do arquivo que o Netica salvou (#4140).
+- **Um nó assim com uma equação:** o UnBBayes não lê equações. Uma mensagem diz qual é o nó, e você preenche a tabela
+  dele (#4140).
+- **Arquivos do Netica salvos com evidências:** agora o primeiro **Compilar** as insere, e por isso os números não são
+  os da 4.53.0. Para ver os números sem evidências, use **Desfazer** ou **Reiniciar** (#4119).
 
-### Corrigido
+## Novo
 
-- **O log4j 1.2 foi removido** (#1735): chegou ao fim da vida em 2015 e tem CVEs abertas. O registro passa pelo
-  SLF4J com o Log4j 2, e o `log4j2.xml`, ao lado dos lançadores, define os níveis. Um arquivo `log4j.properties`
-  não é mais lido.
-- **A normalização é mais precisa** (#2091): uma probabilidade a posteriori podia somar 0,9999646; a tolerância
-  agora é 1e-6.
-- **Arquivos corrompidos**: um arquivo `.dne` vazio ou com lixo é recusado com um erro, não carregado como rede
-  vazia (#1200); uma clique de mais de 2^31 células dá um erro claro, não `NegativeArraySizeException` (#2194).
-- **Decisões e diagramas de influência**: Avaliar num diagrama de influência diz que a avaliação vale só para redes
-  bayesianas (#306), e clicar com o botão direito num estado de nó de decisão na árvore de evidências não mostra
-  mais um erro (#291).
-- **Arquivos de evidência em modo texto** (`-i ARQUIVO`) aceitam nomes de estado com espaços, e um nó ou estado
-  desconhecido é informado com o número da linha (#292).
-- **Consultas MEBN terminam** quando todos os filhos de um nó central são pais de um mesmo nó (#2069).
-- **Acessibilidade e temas**: os botões da barra de ferramentas da janela da rede têm nome (#1853); Ajuda > Sobre
-  é legível no tema escuro, com contraste de pelo menos 4,5:1 (#1854).
-- Um plug-in cujo plug-in pré-requisito falta agora recebe um aviso no console em vez de sumir (#2367); a janela de
-  conflito de E/S em português lê-se corretamente (#2368); as redes do bnlearn abrem organizadas, não empilhadas
-  num só ponto (#2467); a janela Editar a rede aprendida abre no tamanho da rede (#491); o registro da compilação
-  não compete mais com a construção (#998); o exemplo ALARM não tem nós sobrepostos (#1777).
-- Correções do **Assistente do UnBBayes (alfa)**: veja as notas de versão do próprio Assistente.
+- **As evidências de um arquivo do Netica contam** (#4119). O primeiro **Compilar** depois de abrir insere os estados,
+  as opções de decisões, as verossimilhanças e os valores medidos com que o arquivo foi salvo. A linha abaixo da rede
+  diz quantas são. Depois disso elas são como qualquer outra evidência: **Desfazer** e **Reiniciar** as retiram. O guia
+  lista as formas: [Netica DNE](../referencia-formatos.md#netica-dne).
+- **Mais arquivos do Netica abrem** (#4119): nós feitos a partir de modelos, estados que só têm números, as linhas de um
+  nó em qualquer ordem, e `@imposs` e `@undef` em uma tabela.
+- **Decisões que não dependem uma da outra** (#4120). Um diagrama de influência não precisa mais de um arco entre duas
+  decisões quando a ordem delas não faz diferença. Quando pode fazer, a mensagem diz quais são as duas decisões e qual
+  arco dá a ordem.
+- **O modo texto mostra as mensagens sobre o arquivo** ao lado da saída, no fluxo de erros (#4119).
 
-### Para desenvolvedores
+## Corrigido
 
-- **O servidor REST inicial em Spring Boot foi removido na 4.50.0** (#1564): o módulo `modules/unbbayes.server.springframework.boot`
-  e seus endpoints `/api/networks`, obsoletos desde a 4.49.0 (#1329). Use a API REST v1 do servidor web.
-- O mapa de algoritmos de `GlobalOptionsDialog` agora tem chaves `JRadioButton` (#552): um plug-in que o
-  sobrescreve deve mudar o tipo da chave e ser recompilado. Tipos públicos novos: `DataLearner`, `DataTable` e
-  `LearningActions`; o resto são acréscimos. O núcleo é compilado com um só nível de Java, `--release 8` (#1440).
+- **Um nó do Netica sem tabela** recebe a mesma probabilidade para cada estado, como no Netica, e uma mensagem diz qual
+  é o nó (#4140).
+- **Uma tabela do Netica com valores de menos ou de mais** é recusada, e a mensagem diz o nó e a linha (#4119). Antes, o
+  arquivo abria com zeros na tabela, ou terminava em um erro do Java.
+- **As mensagens sobre arquivos do Netica** também estão em português (#4119).
+
+## Para desenvolvedores
+
+- `BaseIO.getEvidence()` dá as evidências que o último arquivo tem junto da rede. O leitor não insere nada: chame
+  `FileEvidence.enter(network)` depois de compilar a rede, e então `propagate()` (#4119).
+- `LoadWarning.DNE_PROBS_MISSING` agora é um só aviso para todos os nós sem tabela, com outros argumentos.
+  `DNE_EQUATION_ONLY` e `DNE_PROBS_UNDEFINED` são novos (#4140, #4119).
+- `unbbayes.prs.id.DecisionOrder` dá a ordem das decisões, ou as duas cuja ordem falta (#4120).
+- **Para diagramas de influência, chame `JunctionTreeAlgorithm.run()`.** O método obsoleto
+  `ProbabilisticNetwork.compile()` pode dar utilidades esperadas erradas, sem nenhuma mensagem (#4148).
+
+Todas as mudanças, também as da API, estão no [`RELEASE.txt`](../../../RELEASE.txt) (em inglês).
 
 ## Limites conhecidos
 
-- **A {{core}} ainda não está no Maven Central.** O envio espera o limite mensal do Central para versões novas de
-  artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
-- **O aprendizado a partir de dados precisa do plug-in Learning 1.16.0**, que exige o núcleo {{core}} e vem depois
-  desta versão.
-- Compilar uma rede com clique acima de 2^20 células pode levar alguns segundos a mais (até 150 triangulações
-  extras). As redes que acompanham o programa não são afetadas.
-- Uma URL digitada em **Arquivo > Abrir da galeria...** abre sem a conferência do SHA-256, e a janela avisa.
-- Com os plug-ins de amostragem instalados (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), abrir uma rede pergunta qual módulo deve tratá-la. Escolha **Probabilistic Network** para abrir no editor com inferência exata (árvore de junção), como nos tutoriais ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- Com o plug-in PR-OWL 2 RL instalado, abrir um arquivo `.ubf` pergunta o formato do arquivo. Escolha **Arquivo UnBBayes com PR-OWL 2.0** para modelos PR-OWL 2 ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- O Assistente é alfa.
+- **Arquivos do Netica que não abrem,** cada um com uma mensagem: uma rede ao longo do tempo (`delays`, #1178), um
+  número sem faixas, uma tabela com mais de 10 milhões de valores, e mais de 10.000 estados sem nome (`numstates`)
+  (#4119).
+- **Quem insere as evidências de um arquivo do Netica:** a janela da rede. Os clientes MCP as recebem com a próxima
+  versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta (#4119).
+- **A ponderação pela verossimilhança** não percebe evidências impossíveis, também quando elas vêm de um arquivo. Ela
+  então mostra números, ou `NaN`, sem nenhuma mensagem (#4153).
+- **MEBN, quando não se sabe a qual objeto algo está ligado,** por exemplo o destino de um voo: o MEBN trata todos os
+  candidatos como igualmente prováveis, mesmo que o modelo diga outra coisa, e pode não contar o que foi observado
+  depois da ligação. Essas respostas podem estar erradas, sem nenhuma mensagem. Se você sabe qual é a ligação, insira-a
+  como evidência (#4172).
+- **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao 4.53.0 abre um arquivo com números como uma rede
+  com estados, e perde os números se o salvar.
+- **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam
+  uma rede com um número, ao contrário dos outros algoritmos. Elas escrevem um número como o passo de cálculo em que ele
+  cai, por exemplo `65..67.05`, e não como um valor único (#4061).
+- **Pequenos morros em uma curva.** Antes de qualquer evidência, a curva de um número abaixo de outro número pode mostrar em
+  cada extremo um pequeno morro que não existe. A média e o intervalo de 9 de 10 casos não são lidos da curva (#4077).
+- **Formas de um número.** As linhas em *Distribuição* conhecem duas, *Normal* e *Uniforme*. Uma probabilidade para cada
+  intervalo ainda não tem campos: escreva-a como texto, por exemplo `bins { 0..30: 0.2, 30..100: 0.8 }`. Os nós abaixo só
+  podem então comparar o número com um extremo de um intervalo, por exemplo 30. Caso contrário, o texto é recusado. Um nó com estados abaixo de um número recebe as chances por limites ou de uma tabela
+  própria, e não por uma curva.
+- **Evidências muito improváveis.** Muitas evidências que juntas são muito improváveis podem ficar sem resposta em um
+  diagrama de influência. Uma mensagem avisa (#2923).
+- Depois que evidências se tornam permanentes (`JunctionTreeAlgorithm.setAsPermanentEvidence`) em uma rede com tabelas
+  extremas, mais evidências posteriores recebem essa mensagem do que na versão 4.51.0. Nenhuma das respostas dadas estava
+  errada (#2923).
+- **Programas Java com o plug-in da árvore de junção incremental:** em uma rede com mais de 100 nós, as probabilidades podem
+  sair erradas, sem aviso, quando o programa insere evidência e compila de novo depois. Chame
+  `setDynamicJunctionTreeNetSizeThreshold(Integer.MAX_VALUE)` antes do primeiro `run()`; assim, ele sempre compila do zero.
+  A janela do programa não é afetada (#3923).
+- Os plug-ins LPE e MarkovEngine não mostram mensagem quando as evidências não podem ser todas verdadeiras (#2923).
 
 ## Números de versão
 

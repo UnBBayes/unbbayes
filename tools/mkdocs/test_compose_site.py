@@ -47,6 +47,17 @@ class ManifestRulesTest(unittest.TestCase):
         # An older docs release republished must not fail the run.
         self.assertIsNone(compose_site.stale_product("docs-v4.49.0.2", MANIFEST, TIMES.get))
 
+    def test_a_docs_release_that_only_a_product_names_is_current(self):
+        # As docs-v4.52.2.2, which held only pages of the web version (#4162). It is newer than the site tag.
+        manifest = {"site": dict(MANIFEST["site"]), "products": [dict(p) for p in MANIFEST["products"]]}
+        times = dict(TIMES, **{"docs-v4.50.0.1": 600})
+        self.assertIn("docs-v4.50.0.1 was published", compose_site.stale_product("docs-v4.50.0.1", manifest, times.get))
+        manifest["products"][0]["tag"] = "docs-v4.50.0.1"
+        self.assertIsNone(compose_site.stale_product("docs-v4.50.0.1", manifest, times.get))
+        # Another product's own release still needs its line.
+        manifest["products"][0]["tag"] = "v4.50.0"
+        self.assertIsNotNone(compose_site.stale_product("v4.50.0", manifest, times.get))
+
     def test_pre_releases_and_unknown_tags_never_fail(self):
         self.assertIsNone(compose_site.stale_product("learning-v1.17.0-rc1", MANIFEST, lambda t: 999))
         self.assertIsNone(compose_site.stale_product("assistant-v4.49.0-alpha2", MANIFEST, lambda t: 999))
@@ -67,6 +78,24 @@ class ManifestRulesTest(unittest.TestCase):
             self.assertTrue(g.startswith("docs/") and g.endswith(".md"), "%s: %s is not a docs page glob" % (name, g))
         prefixes = [p["tag_prefix"] for p in manifest["products"]]
         self.assertEqual(len(prefixes), len(set(prefixes)))
+
+    def test_an_api_page_comes_from_the_same_release_as_its_tutorial(self):
+        """docs/pt/medg-api.md came from the core's tag, and docs/pt/medg.md from the plug-ins' (#2755)."""
+        manifest = json.loads((HERE / "site-manifest.json").read_text())
+
+        def products(page):
+            return [p["name"] for p in manifest["products"] if compose_site.matches(page, p["pages"])]
+
+        docs = HERE.parents[1] / "docs"
+        pairs = 0
+        for api in sorted(docs.glob("tutorials/*-api.md")) + sorted(docs.glob("pt/*-api.md")):
+            tutorial = api.with_name(api.name.replace("-api.md", ".md"))
+            if tutorial.exists():
+                pairs += 1
+                with self.subTest(page=api.name):
+                    self.assertEqual(products(tutorial.relative_to(docs.parent).as_posix()),
+                                     products(api.relative_to(docs.parent).as_posix()))
+        self.assertGreater(pairs, 20)
 
 
 SITE_YML = ("site_name: t\n"
@@ -149,7 +178,7 @@ class MergeNavTest(unittest.TestCase):
         self.assertEqual(nav, compose_site.read_nav(written))
 
 
-class ComposeTest(unittest.TestCase):
+class ComposeCase(unittest.TestCase):
     """Composes a tiny repository: the site tag has old pages; the product tag's newer page and picture win."""
 
     def git(self, *args):
@@ -209,6 +238,8 @@ class ComposeTest(unittest.TestCase):
         finally:
             os.chdir(cwd)
 
+
+class ComposeTest(ComposeCase):
     def test_compose_takes_a_products_new_page_into_the_nav(self):
         # #2302: the page the learning tag added is in the composed nav, where that tag's nav puts it
         _, out = self.compose([self.LEARNING])
@@ -253,6 +284,72 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(sources, json.loads((out / "compose-sources.json").read_text()))
 
 
+class UnreleasedProductTest(ComposeCase):
+    """#2722: a claimed product whose tag has none of its pages yet stays off the composed site."""
+
+    LAB = {"name": "lab", "tag": "learning-v1.15.0", "tag_prefix": "lab-v", "unreleased": True,
+           "pages": ["docs/tutorials/lab*.md"]}
+    INDEX = ("# Tutorials\n\n| product | tutorial |\n|---|---|\n| Learning | [learn](learning.md) |\n"
+             "| Lab | [lab](lab.md#start), [more](lab-more.md), [#1](https://example.org/1.md) |\n")
+
+    def setUp(self):
+        super().setUp()
+        # A later site tag that already has the lab pages, a row about them, and their nav lines, one in a new section.
+        self.write("docs/tutorials/lab.md", "# Lab\n[more](lab-more.md)\n")
+        self.write("docs/tutorials/lab-more.md", "# More lab\n")
+        self.write("docs/tutorials/index.md", self.INDEX)
+        self.write("mkdocs.yml", SITE_YML + "      - Lab: tutorials/lab.md\n"
+                                            "      - Labs:\n          - More: tutorials/lab-more.md\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "site with lab")
+        self.git("tag", "-f", "docs-v1")
+
+    def test_its_pages_nav_entries_and_rows_are_gone_and_a_released_products_stay(self):
+        sources, out = self.compose([self.LAB, self.LEARNING])
+        self.assertEqual([], list((out / "docs").rglob("lab*")))
+        self.assertEqual([{"Home": "index.md"},
+                          {"Tutorials": [{"Learning": "tutorials/learning.md"},
+                                         {"More learning": "tutorials/learning-more.md"},
+                                         {"Other": "tutorials/other.md"}]}],
+                         compose_site.read_nav((out / "mkdocs.yml").read_text()))
+        self.assertEqual(self.INDEX[:self.INDEX.index("| Lab")], (out / "docs/tutorials/index.md").read_text())
+        self.assertIn("Learning 1.15.0", (out / "docs/tutorials/learning.md").read_text())
+        self.assertEqual({"docs/tutorials/learning.md", "docs/tutorials/learning-more.md"}, set(sources["pages"]))
+        self.assertEqual({"lab": ["docs/tutorials/lab-more.md", "docs/tutorials/lab.md"]}, sources["hidden"])
+
+    def test_it_is_accepted_when_the_site_has_no_page_of_it_either(self):
+        sources, _ = self.compose([self.LEARNING, dict(self.LAB, pages=["docs/tutorials/nothing-yet*.md"])])
+        self.assertEqual({"lab": []}, sources["hidden"])
+
+    def test_without_the_mark_an_empty_product_still_fails(self):
+        # a typo in a glob or a tag must not take live pages off the site
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([{k: v for k, v in self.LAB.items() if k != "unreleased"}])
+        self.assertIn("lab: no page at learning-v1.15.0 matches its globs", str(e.exception))
+
+    def test_the_mark_must_go_once_the_tag_has_the_pages(self):
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([dict(self.LEARNING, unreleased=True)])
+        self.assertIn('learning-v1.15.0 has its pages (docs/tutorials/learning-more.md); remove "unreleased"',
+                      str(e.exception))
+
+    def test_it_cannot_hide_a_released_products_page(self):
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([dict(self.LAB, tag="learning-v1.15.0-base", pages=["docs/tutorials/learning-more.md"]),
+                          self.LEARNING])
+        self.assertIn("learning-more.md is claimed by two products, learning (learning-v1.15.0) and lab (unreleased)",
+                      str(e.exception))
+
+    def test_any_other_link_to_a_hidden_page_fails_with_its_line(self):
+        hidden = {"docs/tutorials/lab.md"}
+        for text in ("# T\nSee [the lab](../tutorials/lab.md).\n", "# T\n| a | [lab](lab.md) and [web](web.md) |\n"):
+            with self.subTest(text=text), self.assertRaises(compose_site.ComposeError) as e:
+                compose_site.unlink_hidden("docs/tutorials/x.md", text, hidden)
+            self.assertIn("docs/tutorials/x.md, line 2, links to docs/tutorials/lab.md", str(e.exception))
+        fenced = "```md\n[lab](lab.md)\n```\n[lab](https://example.org/lab.md)\n"
+        self.assertEqual(fenced, compose_site.unlink_hidden("docs/tutorials/x.md", fenced, hidden))
+
+
 class CheckLiveTest(unittest.TestCase):
     def test_page_url(self):
         b = "https://unbbayes.org/unbbayes/"
@@ -282,6 +379,24 @@ class CheckLiveTest(unittest.TestCase):
             finally:
                 check_live.fetch = orig
 
+    def test_the_list_of_plug_ins(self):
+        """#4065: a list that never arrived, or an older one, fails; without a list, nothing is asked for."""
+        built, asked = '{"format": 1, "plugins": {"ação": {}}}\n', []
+        orig = check_live.fetch
+        self.addCleanup(setattr, check_live, "fetch", orig)
+        with tempfile.TemporaryDirectory() as t:
+            Path(t, "docs").mkdir()
+            Path(t, "site").mkdir()
+            check_live.fetch = lambda url: asked.append(url) or (404, "")
+            self.assertEqual({}, check_live.check(t, "https://x.org/u/", 0))
+            self.assertEqual([], asked)
+            Path(t, "site", "plugins.json").write_text(built, encoding="utf-8")
+            for answer, ok in (((200, built), True), ((200, '{"format": 1}'), False), ((404, ""), False)):
+                check_live.fetch = lambda url, answer=answer: answer
+                result = check_live.check(t, "https://x.org/u/", 0)
+                self.assertEqual({"plugins.json"}, set(result))
+                self.assertEqual((ok, "https://x.org/u/plugins.json"), (result["plugins.json"][0], result["plugins.json"][2]))
+
     def test_pages_to_check_skips_the_frozen_archives(self):
         with tempfile.TemporaryDirectory() as t:
             for rel in ("docs/a.md", "docs/wiki/w.md", "docs/project/sourceforge/bugs/1.md", "docs/project/p.md"):
@@ -299,6 +414,18 @@ class DocsSiteWorkflowTest(unittest.TestCase):
         wf = yaml.safe_load((HERE.parents[1] / ".github" / "workflows" / "docs-site.yml").read_text())
         cls.on = wf.get("on", wf.get(True))
         cls.jobs = wf["jobs"]
+        cls.concurrency = wf["concurrency"]
+
+    def test_a_run_that_deploys_nothing_cannot_cancel_a_waiting_deploy(self):
+        """Only the runs that build share the group `docs-site`; any other run has a group of its own (#3129)."""
+        deploys = " ".join(self.jobs["build"]["if"].split())
+        self.assertEqual("${{ (" + deploys + ") && 'docs-site' || format('docs-site-no-deploy-{0}', github.run_id) }}",
+                         " ".join(self.concurrency["group"].split()))
+
+    def test_waiting_deploys_queue_up(self):
+        """Without `queue: max`, a second release cancels the first one's waiting deploy and manifest check (#3129)."""
+        self.assertEqual("max", self.concurrency["queue"])
+        self.assertIs(False, self.concurrency["cancel-in-progress"])
 
     def test_triggers_are_the_docs_run_and_manual_only(self):
         """No push, pull request or schedule deploys (#1487): only a release's Docs run, or a person."""

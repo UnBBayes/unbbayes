@@ -1,0 +1,157 @@
+# https://bnma.co/bn/130, calculated by tools/gallery/netica_answers.py from the file with SHA-256 b0ad814efd6a7207f969edeb3e137f35776ad3ad758bdb3467b5485b5bd7a4da
+Q
+P	PressureMaps	0.4	0.6
+P	WeatherMaps	0.5	0.4	0.1
+P	RailTraffic	0.2	0.8
+P	Damage	0.54	0.46
+P	PeriodicMaintenance	0.3	0.7
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.5875	0.4125
+P	Replaced	0.01	0.99
+P	AssetState	0.405628412	0.210365413	0.384006175
+P	AssetFailure	0.491351105	0.508648895
+P	TestResult	0.525955143	0.474044857
+Q	AssetFailure=0
+P	PressureMaps	0.410218956	0.589781044
+P	WeatherMaps	0.537895294	0.377007349	0.0850973562
+P	RailTraffic	0.274939009	0.725060991
+P	Damage	0.80441548	0.19558452
+P	PeriodicMaintenance	0.279690095	0.720309905
+P	TonnageMaintenance	0.462281604	0.537718396
+P	Maintained	0.650001316	0.349998684
+P	Replaced	0.0146907882	0.985309212
+P	AssetState	0.0825536786	0.214068321	0.703378
+P	AssetFailure	1	0
+P	TestResult	0.223931202	0.776068798
+Q	TestResult=0	AssetFailure=0
+P	PressureMaps	0.397306768	0.602693232
+P	WeatherMaps	0.4900126	0.406059771	0.103927629
+P	RailTraffic	0.180249635	0.819750365
+P	Damage	0.470312634	0.529687366
+P	PeriodicMaintenance	0.312094618	0.687905382
+P	TonnageMaintenance	0.522461433	0.477538567
+P	Maintained	0.550280254	0.449719746
+P	Replaced	0.00694909202	0.993050908
+P	AssetState	0.36496987	0.477977877	0.157052254
+P	AssetFailure	1	0
+P	TestResult	1	0
+Q	WeatherMaps=2	RailTraffic=0	PressureMaps=0
+P	PressureMaps	1	0
+P	WeatherMaps	0	0	1
+P	RailTraffic	1	0
+P	Damage	0.85	0.15
+P	PeriodicMaintenance	0.3	0.7
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.5875	0.4125
+P	Replaced	0.01	0.99
+P	AssetState	0.199090719	0.218091969	0.582817313
+P	AssetFailure	0.653490638	0.346509362
+P	TestResult	0.335286662	0.664713338
+Q	Replaced=1
+P	PressureMaps	0.4	0.6
+P	WeatherMaps	0.5	0.4	0.1
+P	RailTraffic	0.2	0.8
+P	Damage	0.54	0.46
+P	PeriodicMaintenance	0.3	0.7
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.5875	0.4125
+P	Replaced	0	1
+P	AssetState	0.4080275	0.2113875	0.380585
+P	AssetFailure	0.489023	0.510977
+P	TestResult	0.528670225	0.471329775
+Q	RailTraffic=1	PressureMaps=1
+P	PressureMaps	0	1
+P	WeatherMaps	0.5	0.4	0.1
+P	RailTraffic	0	1
+P	Damage	0.44	0.56
+P	PeriodicMaintenance	0.3	0.7
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.5875	0.4125
+P	Replaced	0.01	0.99
+P	AssetState	0.472253475	0.207872975	0.31987355
+P	AssetFailure	0.43904803	0.56095197
+P	TestResult	0.587461105	0.412538895
+Q	WeatherMaps=0	PressureMaps=0	PeriodicMaintenance=0
+P	PressureMaps	1	0
+P	WeatherMaps	1	0	0
+P	RailTraffic	0.2	0.8
+P	Damage	0.598000002	0.401999998
+P	PeriodicMaintenance	1	0
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.325	0.675
+P	Replaced	0.01	0.99
+P	AssetState	0.397954496	0.232417198	0.369628306
+P	AssetFailure	0.488669524	0.511330476
+P	TestResult	0.528664965	0.471335035
+Q	PressureMaps=0
+P	PressureMaps	1	0
+P	WeatherMaps	0.5	0.4	0.1
+P	RailTraffic	0.2	0.8
+P	Damage	0.564000001	0.435999999
+P	PeriodicMaintenance	0.3	0.7
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.5875	0.4125
+P	Replaced	0.01	0.99
+P	AssetState	0.389638397	0.210963598	0.399398006
+P	AssetFailure	0.503903844	0.496096156
+P	TestResult	0.511193712	0.488806288
+Q	Maintained=0	Replaced=1
+P	PressureMaps	0.4	0.6
+P	WeatherMaps	0.5	0.4	0.1
+P	RailTraffic	0.2	0.8
+P	Damage	0.54	0.46
+P	PeriodicMaintenance	0.165957447	0.834042553
+P	TonnageMaintenance	0.25106383	0.74893617
+P	Maintained	1	0
+P	Replaced	0	1
+P	AssetState	0.353	0.192	0.455
+P	AssetFailure	0.5408	0.4592
+P	TestResult	0.46822	0.53178
+Q	AssetState=1	TestResult=0	AssetFailure=0
+P	PressureMaps	0.401137421	0.598862579
+P	WeatherMaps	0.504217936	0.397440803	0.0983412613
+P	RailTraffic	0.208341086	0.791658914
+P	Damage	0.569430764	0.430569236
+P	PeriodicMaintenance	0.317549837	0.682450163
+P	TonnageMaintenance	0.532592555	0.467407445
+P	Maintained	0.533492465	0.466507535
+P	Replaced	0.00518995726	0.994810043
+P	AssetState	0	1	0
+P	AssetFailure	1	0
+P	TestResult	1	0
+Q	PressureMaps=1
+P	PressureMaps	0	1
+P	WeatherMaps	0.5	0.4	0.1
+P	RailTraffic	0.2	0.8
+P	Damage	0.524	0.476
+P	PeriodicMaintenance	0.3	0.7
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.5875	0.4125
+P	Replaced	0.01	0.99
+P	AssetState	0.416288422	0.209966623	0.373744955
+P	AssetFailure	0.482982613	0.517017387
+P	TestResult	0.535796097	0.464203903
+Q	PeriodicMaintenance=1	PressureMaps=1
+P	PressureMaps	0	1
+P	WeatherMaps	0.5	0.4	0.1
+P	RailTraffic	0.2	0.8
+P	Damage	0.524	0.476
+P	PeriodicMaintenance	0	1
+P	TonnageMaintenance	0.5	0.5
+P	Maintained	0.7	0.3
+P	Replaced	0.01	0.99
+P	AssetState	0.40057818	0.20567378	0.39374804
+P	AssetFailure	0.497267944	0.502732056
+P	TestResult	0.51909669	0.48090331
+Q	AssetState=1	Maintained=1	Damage=1
+P	PressureMaps	0.379130434	0.620869566
+P	WeatherMaps	0.422608695	0.446956522	0.130434783
+P	RailTraffic	0.0469565209	0.953043479
+P	Damage	0	1
+P	PeriodicMaintenance	0.490909091	0.509090909
+P	TonnageMaintenance	0.854545455	0.145454545
+P	Maintained	0	1
+P	Replaced	0.0388349515	0.961165049
+P	AssetState	0	1	0
+P	AssetFailure	0.5	0.5
+P	TestResult	0.5	0.5

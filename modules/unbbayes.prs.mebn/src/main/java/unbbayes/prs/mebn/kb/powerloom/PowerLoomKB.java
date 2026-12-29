@@ -2,49 +2,52 @@ package unbbayes.prs.mebn.kb.powerloom;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
-import java.util.StringTokenizer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import unbbayes.io.exception.UBIOException;
+import unbbayes.io.mebn.SafeSave;
 import unbbayes.prs.mebn.Argument;
-import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
-import unbbayes.prs.mebn.ResidentNodePointer;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVAnd;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVExists;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVForAll;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVIff;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVImplies;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVOr;
-import unbbayes.prs.mebn.context.EnumSubType;
-import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.kb.FindingsFile;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.KnowledgeBaseQueryException;
 import unbbayes.prs.mebn.kb.SearchResult;
@@ -54,9 +57,14 @@ import unbbayes.util.Debug;
 import edu.isi.powerloom.Environment;
 import edu.isi.powerloom.PLI;
 import edu.isi.powerloom.PlIterator;
+import edu.isi.powerloom.logic.Logic;
 import edu.isi.powerloom.logic.LogicObject;
 import edu.isi.powerloom.logic.TruthValue;
+import edu.isi.stella.InputStringStream;
+import edu.isi.stella.KeyValueList;
 import edu.isi.stella.Module;
+import edu.isi.stella.OutputStream;
+import edu.isi.stella.Stella;
 import edu.isi.stella.Stella_Object;
 
 /**
@@ -138,6 +146,10 @@ public class PowerLoomKB implements KnowledgeBase {
 
 	private static final String POSSIBLE_STATE_SUFIX = "_state";
 
+	/** A concept with one instance, {@code (TIMESTEP_LABEL T0)}; either name may be barred, {@code |bob smith|} (#3311). */
+	private static final Pattern INSTANCE_DECLARATION = Pattern.compile(
+			"\\(\\s*(\\|(?:\\\\.|[^|\\\\])*\\||[^\\s()|;]+)\\s+(\\|(?:\\\\.|[^|\\\\])*\\||[^\\s()|;]+)\\s*\\)");
+
 	private MultiEntityBayesianNetwork mebn = null;
 
 	private String wildCardSymbol = "?";
@@ -182,7 +194,12 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public synchronized static PowerLoomKB getNewInstanceKB() {
 		
-		return new PowerLoomKB(nextId++); 
+		initialize();  // makes the lock below, the first time
+		// PLI.createModule doesn't take PowerLoom's lock, and it adds names to the tables that removeModule takes names from:
+		// without the lock here, a fact of another thread's knowledge base was lost now and then, and its query answered UNKNOWN (#3627)
+		synchronized (Logic.$POWERLOOM_LOCK$) {
+			return new PowerLoomKB(nextId++); 
+		}
 	
 	}
 	
@@ -197,8 +214,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file) {
 		requireAlive();
 		Debug.println("Saving generative module...");
-		PLI.sSaveModule(moduleGenerativeName, file.getAbsolutePath(),
-				"REPLACE", environment);
+		save(moduleGenerative, "", file);
 		Debug.println("...File save sucefull");
 	}
 
@@ -208,9 +224,91 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file) {
 		requireAlive();
 		Debug.println("Saving finding module...");
-		PLI.sSaveModule(moduleFindingName, file.getAbsolutePath(), "REPLACE",
-				environment);
+		save(moduleFinding, spellingComments(mebn), file);
 		Debug.println("...File save sucefull");
+	}
+
+	/**
+	 * Writes a module to a file. PowerLoom's own way empties the old file first, and says nothing if the disk is full (#3865), so it
+	 * writes to the memory here.
+	 *
+	 * @throws UncheckedIOException if the file can't be written; the message is for the user, and the old file is as it was
+	 */
+	private static void save(Module module, String comments, File file) {
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		byte[] facts = contentOf(module), rest = comments.getBytes(Charset.defaultCharset());
+		content.write(facts, 0, facts.length);
+		content.write(rest, 0, rest.length);
+		try {
+			SafeSave.write(file, content.toByteArray());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e.getMessage(), e);
+		}
+	}
+
+	/** @return the module with the model, or the one with the findings; for the tests */
+	Module getModule(boolean generative) {
+		return generative ? moduleGenerative : moduleFinding;
+	}
+
+	/** @return the bytes that {@code PLI.saveModule} writes to a file, by the same steps */
+	static byte[] contentOf(Module module) {
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		Object moduleBefore = Stella.$MODULE$.get(), contextBefore = Stella.$CONTEXT$.get();
+		try {
+			Stella.$MODULE$.set(module);
+			Stella.$CONTEXT$.set(module);
+			synchronized (Logic.$POWERLOOM_LOCK$) {
+				OutputStream out = OutputStream.newOutputStream();
+				out.nativeStream = new PrintStream(content);
+				Logic.doSaveModule(module, out);
+				out.nativeStream.flush();
+			}
+		} finally {
+			Stella.$CONTEXT$.set(contextBefore);
+			Stella.$MODULE$.set(moduleBefore);
+		}
+		return content.toByteArray();
+	}
+
+	/** Starts a comment line of a file of findings with the name of an instance as the user typed it (#3264). */
+	static final String SPELLING_COMMENT = "; UnBBayes name: ";
+
+	private static final Pattern SPELLING = Pattern.compile("(?m)^" + Pattern.quote(SPELLING_COMMENT) + "(\\S+)[ \\t]*\\r?$");
+
+	/** The names that a loaded file gives as they were typed, by the name in small letters. */
+	private final Map<String, String> spellings = new LinkedHashMap<String, String>();
+
+	/**
+	 * The names that PowerLoom writes in capitals, such as 1ABC for 1abc, as they were typed. They are comments for the end of the
+	 * file, so that PowerLoom and older versions read it as before.
+	 */
+	private static String spellingComments(MultiEntityBayesianNetwork mebn) {
+		StringBuilder comments = new StringBuilder();
+		if (mebn != null) {
+			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
+				String name = instance.getName();
+				if (PowerLoomNames.isPlainSymbol(name) && !PowerLoomNames.inCapitals(name).equals(name)) {
+					comments.append(SPELLING_COMMENT).append(name).append(System.lineSeparator());
+				}
+			}
+		}
+		return comments.length() == 0 ? "" : System.lineSeparator() + comments;
+	}
+
+	/** @return the names that a file of findings gives as they were typed, by the name in small letters */
+	static Map<String, String> spellingsIn(String text) {
+		Map<String, String> spellings = new LinkedHashMap<String, String>();
+		Matcher comment = SPELLING.matcher(text);
+		while (comment.find()) {
+			spellings.put(comment.group(1).toLowerCase(Locale.ROOT), comment.group(1));
+		}
+		return spellings;
+	}
+
+	/** @return a name that PowerLoom gives, as the user typed it if the loaded file says so */
+	private String asTyped(String name) {
+		return spellings.getOrDefault(name.toLowerCase(Locale.ROOT), name);
 	}
 
 	/**
@@ -218,6 +316,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public synchronized void loadModule(File file, boolean findingModule) throws UBIOException{
 		requireAlive();
+		useOwnModule();
 		Debug.println("Loading module " + file);
 		
 		// a temporary file of its own (#2689): the rewritten copy used to be "Temp.plm" in the working directory, which two
@@ -225,7 +324,12 @@ public class PowerLoomKB implements KnowledgeBase {
 		// one loaded the other's modules (NoSuchContextException) or the other's findings (a wrong answer)
 		File tempFile = preLoad(file, findingModule);
 		try {
-			PLI.load(tempFile.getAbsolutePath(), environment);
+			// as text: PLI.load takes each byte of the file for a character, which broke names with an accent (#3498)
+			String text = new String(Files.readAllBytes(tempFile.toPath()), Charset.defaultCharset());
+			spellings.putAll(spellingsIn(text));
+			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withPoints(PowerLoomNames.withCodes(text))), environment);
+		} catch (IOException e) {
+			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
 		} finally {
 			if (!tempFile.delete()) {
 				tempFile.deleteOnExit();
@@ -245,21 +349,16 @@ public class PowerLoomKB implements KnowledgeBase {
 		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
 			
 			boolean hasOrder = entity.isOrdereable();	// use a local variable, so that we don't need to call isOrderable in next loop
-			ObjectEntityInstanceOrdereable previousInOrder = null;	// this will be used if we find an entity with ordering
+			// read before the load adds instances to the model (#3311)
+			List<String> order = hasOrder ? orderWithFile(entity, file) : null;
+			List<String> instanceNames = getEntityByType(entity.getType().getName());
 			
-			for (String instanceName : getEntityByType(entity.getType().getName())) {
+			for (String printedName : instanceNames) {
+				String instanceName = asTyped(printedName);
 				ObjectEntityInstance instance = entity.getInstanceByName(instanceName);
 				try {
 					if (instance == null) {
 						instance = entity.addInstance(instanceName);
-					}
-					// special treatment if instance has ordering
-					if (hasOrder) {
-						((ObjectEntityInstanceOrdereable)instance).setPrev(previousInOrder);
-						if (previousInOrder != null) {
-							previousInOrder.setProc((ObjectEntityInstanceOrdereable) instance);
-						}
-						previousInOrder = (ObjectEntityInstanceOrdereable) instance;
 					}
 					if (mebn.getObjectEntityContainer().getEntityInstanceByName(instance.getName()) == null) {
 						mebn.getObjectEntityContainer().addEntityInstance(instance);
@@ -270,9 +369,136 @@ public class PowerLoomKB implements KnowledgeBase {
 					Debug.println(getClass(), e.getClass().getName(), e);
 				}
 			}
+			if (order != null) {
+				linkInOrder(entity, order);
+			}
 		}
 		
 		Debug.println("Entity instances loaded from file: " + file);
+	}
+
+	/**
+	 * Makes this knowledge base's module the current one of the engine. A new knowledge base takes that place from the others, and
+	 * PowerLoom prints a name of any other module with its path: a load in one window after another window had made its knowledge
+	 * base added every entity a second time, as /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/ST1 (#3388).
+	 */
+	private void useOwnModule() {
+		PLI.sChangeModule(moduleFindingName, environment);
+	}
+
+	/** Reads the file by itself: PowerLoom isn't asked, and nothing is loaded (#3388). */
+	@Override
+	public FindingsFile readFindings(File file) throws UBIOException {
+		return new PowerLoomFile(file);
+	}
+
+	@Override
+	public boolean keepsNumbers() {
+		return true;
+	}
+
+	/** Asks PowerLoom, in modules of its own that are removed again. A name such as UNKNOWN is a STELLA class (#2731). */
+	@Override
+	public boolean refuses(String value) {
+		PowerLoomKB probe = getNewInstanceKB();
+		try {
+			probe.requireAlive();
+			PLI.sEvaluate("(defconcept REFUSED_PROBE)", probe.moduleGenerativeName, environment);
+			return PLI.sEvaluate("(assert (REFUSED_PROBE " + PowerLoomNames.symbol(value) + "))",
+					probe.moduleGenerativeName, environment) == null;
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "PowerLoom refused the value " + value, e);
+			return true;
+		} finally {
+			if (!destroyed) {
+				useOwnModule(); // the probe took it
+			}
+			probe.destroy();
+		}
+	}
+
+	/**
+	 * The instances of an ordered entity in the order the model gives them, following {@link ObjectEntityInstanceOrdereable#getPrev()}.
+	 *
+	 * @param entity an ordered entity
+	 * @return a new list, first instance first; empty if the instances have no order yet
+	 */
+	private static List<ObjectEntityInstanceOrdereable> modelOrder(ObjectEntity entity) {
+		List<ObjectEntityInstanceOrdereable> order = new ArrayList<ObjectEntityInstanceOrdereable>();
+		Map<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable> next =
+				new IdentityHashMap<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable>();
+		ObjectEntityInstanceOrdereable first = null;
+		for (ObjectEntityInstance instance : entity.getInstanceList()) {
+			ObjectEntityInstanceOrdereable current = (ObjectEntityInstanceOrdereable) instance;
+			ObjectEntityInstanceOrdereable previous = current.getPrev();
+			if (previous != null) {
+				next.put(previous, current);
+				if (previous.getPrev() == null) {
+					first = previous;
+				}
+			} else if (entity.getInstanceList().size() == 1) {
+				first = current;	// a single instance has no neighbours, and is an order all the same
+			}
+		}
+		// the size check ends the walk if the links form a loop
+		for (ObjectEntityInstanceOrdereable i = first; i != null && order.size() < entity.getInstanceList().size(); i = next.get(i)) {
+			order.add(i);
+		}
+		return order;
+	}
+
+	/**
+	 * The order that an ordered entity's instances have with a file of facts: first the model's own, then those that only the file
+	 * declares, as in {@code (ASSERT (TIMESTEP_LABEL T0))}, in the file's order. PowerLoom can't tell: it gives the instances of a
+	 * concept in an order of its own, often the last one first, whatever the file's order is (#3311).
+	 *
+	 * @param entity an ordered entity of the model, before the file is loaded
+	 * @param file   the facts, or null for the model alone
+	 * @return the names; null if the model has instances without an order and the file doesn't declare them: nobody can tell
+	 *         where they belong (#3550)
+	 * @throws UBIOException if the file can't be read
+	 */
+	public static List<String> orderWithFile(ObjectEntity entity, File file) throws UBIOException {
+		Map<String, String> order = new LinkedHashMap<String, String>(); // names are compared without case, as ObjectEntity.getInstanceByName does
+		for (ObjectEntityInstanceOrdereable instance : modelOrder(entity)) {
+			order.put(instance.getName().toLowerCase(Locale.ROOT), instance.getName());
+		}
+		if (file != null) {
+			String text;
+			try {
+				text = new String(Files.readAllBytes(file.toPath()), Charset.defaultCharset());	// as preLoad reads it
+			} catch (IOException e) {
+				throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
+			}
+			Matcher declaration = INSTANCE_DECLARATION.matcher(text);
+			while (declaration.find()) {
+				if (PowerLoomNames.fromPowerLoom(declaration.group(1)).equalsIgnoreCase(entity.getType().getName())) {
+					String name = PowerLoomNames.fromPowerLoom(declaration.group(2));
+					order.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+				}
+			}
+		}
+		for (ObjectEntityInstance instance : entity.getInstanceList()) {
+			if (!order.containsKey(instance.getName().toLowerCase(Locale.ROOT))) {
+				return null;
+			}
+		}
+		return new ArrayList<String>(order.values());
+	}
+
+	/**
+	 * Links the instances in the list, as it gives them. A name without an instance is left out, and an instance that isn't in the
+	 * list gets no place: a file can use a step that it never declares, and PowerLoom's order of those isn't the file's (#3550).
+	 */
+	public static void linkInOrder(ObjectEntity entity, List<String> names) {
+		Set<ObjectEntityInstanceOrdereable> ordered = new LinkedHashSet<ObjectEntityInstanceOrdereable>();
+		for (String name : names) {
+			ObjectEntityInstance instance = entity.getInstanceByName(name);
+			if (instance != null) {
+				ordered.add((ObjectEntityInstanceOrdereable) instance);
+			}
+		}
+		ObjectEntityInstanceOrdereable.link(new ArrayList<ObjectEntityInstanceOrdereable>(ordered));
 	}
 
 	/**
@@ -280,6 +506,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
 	 */
 	public void clearKnowledgeBase() {
+		spellings.clear();
 		if (destroyed || !used) {
 			return;	// nothing left to empty, or nothing put in yet
 		}
@@ -322,12 +549,22 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 
 	/**
-	 * Takes one module out of the PowerLoom engine. Its own method so that a test can make it fail.
+	 * Takes one module out of the PowerLoom engine, with its names. Its own method so that a test can make it fail.
+	 *
+	 * <p>By default PowerLoom keeps the names (symbols and surrogates) of a module it removes, in tables that the whole engine
+	 * shares. They grew by about 200 names per query and never shrank, and removing a module walks through these tables several
+	 * times, so every query was slower than the one before (#3627). No one can use the names of a removed knowledge base, so
+	 * PowerLoom is told not to keep them.</p>
+	 *
+	 * <p>This changes the shared tables, so it holds the lock that every call of {@link PLI} holds.</p>
 	 *
 	 * @param module the module to remove
 	 */
 	protected void removeModule(Module module) {
-		Module.destroyModule(module);
+		synchronized (Logic.$POWERLOOM_LOCK$) {
+			KeyValueList.setDynamicSlotValue(module.dynamicSlots, Stella.SYM_STELLA_PROTECT_SURROGATESp, Stella.FALSE_WRAPPER, null);
+			Module.destroyModule(module);
+		}
 	}
 
 	/** True once the finding module is out of the engine, which a {@link #destroy()} that failed half-way can leave. */
@@ -558,7 +795,9 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		Debug.println("Analising node " + resident);
 		
-		switch(resident.getTypeOfStates()){
+		if (NumberFindings.isNumber(resident)) {
+			range = "(?range NUMBER)"; // also for whole numbers: INTEGER accepts 7.5 all the same (#2595)
+		} else switch(resident.getTypeOfStates()){
 		
 		// this is now a default case
 //		case IResidentNode.OBJECT_ENTITY:
@@ -639,7 +878,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			i++; 
 		}
 
-		if (resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if (hasTrueAndFalse(resident)
 				&& !arguments.isEmpty()) {
 			Stella_Object result = null;
 			try {
@@ -677,6 +916,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void createGenerativeKnowledgeBase(
 			MultiEntityBayesianNetwork mebn) {
 		requireAlive();
+		useOwnModule(); // every question starts here
 		
 		this.mebn = mebn;
 		
@@ -737,7 +977,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		// stores wildcards found in arguments
 		List<ObjectEntityInstance> wildCardArgs = new ArrayList<ObjectEntityInstance>();
 		
-		if(randonVariableFinding.getNode().getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if(hasTrueAndFalse(randonVariableFinding.getNode())
 				&& (randonVariableFinding.getArguments().length > 0)){
 		
 			finding+= "(";
@@ -772,7 +1012,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	        	 }
 			}
 			finding+= ") "; 
-			finding+= PowerLoomNames.symbol(randonVariableFinding.getState().getName());  
+			finding+= randonVariableFinding.getState() instanceof NumberEntity
+					? PowerLoomNames.number(((NumberEntity) randonVariableFinding.getState()).getValue())
+					: PowerLoomNames.symbol(randonVariableFinding.getState().getName());
 			finding+= ")";	
 		}
 
@@ -845,50 +1087,86 @@ public class PowerLoomKB implements KnowledgeBase {
 			List<OVInstance> ovInstances) {
 		requireAlive();
 
-		String formula = "";
-
-		NodeFormulaTree formulaTree = (NodeFormulaTree) context
-				.getFormulaTree();
-
-		formula += "(";
-		if ((formulaTree.getTypeNode() == EnumType.OPERAND)
-				&& (formulaTree.getSubTypeNode() == EnumSubType.NODE)) {
-			formula += makeOperandString(formulaTree, ovInstances);
-		} else {
-			formula += makeOperatorString(formulaTree, ovInstances);
-		}
-		formula += ")";
-
-		Debug.println("Original formula: " + context.getLabel());
-		Debug.println("PowerLoom formula: " + formula);
-
-		TruthValue answer = PLI.sAsk(formula, moduleFindingName, null);
-
-		if (PLI.isTrue(answer)) {
-			Debug.println("Result: true");
-			return true;
-		} else if (PLI.isFalse(answer)) {
-			Debug.println("Result: false");
-			return false;
-		} else if (PLI.isUnknown(answer)) {
-			Debug.println("Result: unknown");
-//			return false;
-			return null;
-		} else {
-			return false;
+		IncompleteConditions.check(context);
+		NodeFormulaTree formula = (NodeFormulaTree) context.getFormulaTree();
+		try {
+			Boolean answer = newFormula().answer(formula, ovInstances);
+			Debug.println("Condition " + context.getLabel() + ": " + (answer == null ? "unknown" : answer));
+			return answer;
+		} catch (IllegalStateException tooLong) {
+			throw tooLong(context, tooLong);
 		}
 	}
-    
+
+	/** @return true, false, or null when PowerLoom doesn't know this fact */
+	private Boolean askFact(String fact) {
+		Debug.println("PowerLoom formula: " + fact);
+		TruthValue answer = PLI.sAsk(fact, moduleFindingName, null);
+		return PLI.isTrue(answer) ? Boolean.TRUE : PLI.isUnknown(answer) ? null : Boolean.FALSE;
+	}
+
+	private PowerLoomFormula newFormula() {
+		return new PowerLoomFormula(this::entitySymbols, this::askFact);
+	}
+
+	private static KnowledgeBaseQueryException tooLong(ContextNode context, IllegalStateException reason) {
+		return new KnowledgeBaseQueryException(context.getName() + ": "
+				+ ((NodeFormulaTree) context.getFormulaTree()).getFormulaViewText(), reason);
+	}
+
+	/**
+	 * Searches for the entities that fulfil a condition (#3595).
+	 *
+	 * @param searched the variables to find entities for
+	 * @return the combinations of entities, as PowerLoom symbols
+	 */
+	private List<String[]> search(ContextNode context, List<OrdinaryVariable> searched, List<OVInstance> ovInstances) {
+		try {
+			return newFormula().search((NodeFormulaTree) context.getFormulaTree(), searched, ovInstances, this::findForFacts);
+		} catch (IllegalStateException tooLong) {
+			throw tooLong(context, tooLong);
+		}
+	}
+
+	/**
+	 * Asks PowerLoom for the entities for which some facts are true, for example <code>all ((?S Starship_label)(?Z Zone_label))
+	 * (= (StarshipZone ?S) ?Z)</code>.
+	 */
+	private List<String[]> findForFacts(List<OrdinaryVariable> variables, String facts) {
+		StringBuilder question = new StringBuilder("all (");
+		for (OrdinaryVariable variable : variables) {
+			question.append('(').append(PowerLoomNames.variable(variable.getName())).append(' ')
+					.append(PowerLoomNames.symbol(variable.getValueType().getName())).append(')');
+		}
+		final String plQuery = question.append(") ").append(facts).toString();
+		Debug.println("PowerLoom search: " + plQuery);
+		return query(plQuery, () -> {
+			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
+			List<String[]> found = new ArrayList<String[]>();
+			while (iterator.nextP()) {
+				String[] line = new String[variables.size()];
+				for (int i = 0; i < line.length; i++) {
+					line[i] = symbol(PLI.getNthString(iterator, i, moduleFinding, environment));
+				}
+				found.add(line);
+			}
+			return found;
+		});
+	}
+
+	/** @return a name that PowerLoom printed, without the modules that it may write before it */
+	private static String symbol(String printed) {
+		int bar = printed.indexOf('|');
+		return printed.substring(bar >= 0 ? bar : printed.lastIndexOf('/') + 1);
+	}
+
 	/**
 	 * @see KnowledgeBase
 	 */
-    public List<String> evaluateSingleSearchContextNodeFormula(ContextNode context, List<OVInstance> ovInstances)
-                                     throws OVInstanceFaultException{
+	public List<String> evaluateSingleSearchContextNodeFormula(ContextNode context, List<OVInstance> ovInstances)
+			throws OVInstanceFaultException {
 		requireAlive();
-    	
-    	String formula = ""; 
-		
-		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
+		IncompleteConditions.check(context);
 		
 		List<OrdinaryVariable> ovFaultList = context.getOVFaultForOVInstanceSet(ovInstances); 
 		
@@ -902,31 +1180,11 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null; 
 		}
 		
-		//The list have only one element
-		OrdinaryVariable ovFault = ovFaultList.get(0); 
-		
-		//Build the retrieve statement. 
-		formula+=" all ";
-		
-		//List of variables of retrieve. Only one ordinary variable fault. 
-		formula+="(" + PowerLoomNames.variable(ovFault.getName()) + " " + PowerLoomNames.symbol(ovFault.getValueType().getName()) + ")"; 
-		
-		//Formula
-		formula+= "(";  
-		formula+= makeOperatorString(formulaTree, ovInstances); 		
-		formula+= ")"; 
-		
-		Debug.println("PowerLoom Formula: " + formula); 
-		
-		final String plQuery = formula;
-		return query(plQuery, () -> {
-			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
-			List<String> result = new ArrayList<String>();
-			while (iterator.nextP()) {
-				result.add(PowerLoomNames.fromPowerLoom(PLI.getNameInModule(iterator.value, moduleFinding, environment)));
-			}
-			return result;
-		});
+		List<String> names = new ArrayList<String>();
+		for (String[] line : search(context, ovFaultList, ovInstances)) {
+			names.add(PowerLoomNames.fromPowerLoom(line[0]));
+		}
+		return names;
 	}
 
 	/**
@@ -935,82 +1193,29 @@ public class PowerLoomKB implements KnowledgeBase {
 	public SearchResult evaluateSearchContextNodeFormula(
 			ContextNode context, List<OVInstance> ovInstances) {
 		requireAlive();
+		IncompleteConditions.check(context);
 		
-    	String formula = ""; 
-		
-		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
-		
-		OrdinaryVariable ovFaultArray[] = context.getOVFaultForOVInstanceSet(ovInstances).toArray(
-		                                		   new OrdinaryVariable[context.getOVFaultForOVInstanceSet(ovInstances).size()]); 
+		List<OrdinaryVariable> ovFaultList = context.getOVFaultForOVInstanceSet(ovInstances);
 		
 		//The search isn't necessary. 
-		if(ovFaultArray.length == 0){
+		if(ovFaultList.isEmpty()){
 			return null; 
 		}
 		
-		//Build the retrieve statement. 
-		
-		//List of variables of retrieve
-		//Sample: (all ((?x Person)(?Y Person) (Likes ?x ?y)))
-		//That will be: (retrieve (all ((?x Person)(?Y Person) (Likes ?x ?y))))
-        
-		formula+=" all ";
-		
-		formula+="("; 
-        for(OrdinaryVariable ov: ovFaultArray){
-        	formula+= "(" + " " + PowerLoomNames.variable(ov.getName()) + " " + PowerLoomNames.symbol(ov.getValueType().getName()) + ")"; 
-        }
-        
-        formula+=")"; 
-		
-		//Formula
-		formula+= "(";  
-		formula+= makeOperatorString(formulaTree, ovInstances); 		
-		formula+= ")"; 
-		
-		Debug.println("Evaluate PowerLoom Formula: " + formula); 
-		
-		PlIterator iterator = null;
-		
-		final String plQuery = formula;
-		iterator = query(plQuery, () -> PLI.sRetrieve(plQuery, moduleFindingName, null));
-		
-		SearchResult searchResult; 
-		try {
-			Debug.println("Result Set Size = " + ((iterator==null)?0:iterator.length()));
-		}catch (Exception e) {
-//			e.printStackTrace();
-			Debug.println(this.getClass(), "", e);
+		List<String[]> lines = search(context, ovFaultList, ovInstances);
+		if (lines.isEmpty()) {
+			return null;
 		}
-		if(iterator != null && iterator.length() != 0){
-			
-			//Create the SearchResult object. 
-			searchResult = new SearchResult(ovFaultArray);
-			while(iterator.nextP()){
-				String[] resultN = new String[ovFaultArray.length];
-				Debug.print("   >"); 
-				for(int i = 0; i < ovFaultArray.length; i++){ 
-//					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment);
-					// This is just a quick fix to avoid weird names like /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/PERSON1
-					String printed = PLI.getNthString(iterator, i, moduleFinding, environment);
-					String name = PowerLoomNames.fromPowerLoom(printed);
-					// a barred name (#342) keeps its case; a bare one was upper-cased by PowerLoom
-					resultN[i] = !name.equals(printed) ? name
-							: printed.replaceAll("/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_[0-9]+/FINDINGS_MODULE_[0-9]+/", "").toLowerCase();
-					Debug.print(" " + resultN[i]);
-				}
-				Debug.println(" <   "); 
-				searchResult.addResult(resultN); 
+		SearchResult found = new SearchResult(ovFaultList.toArray(new OrdinaryVariable[0]));
+		for (String[] line : lines) {
+			for (int i = 0; i < line.length; i++) {
+				String name = PowerLoomNames.fromPowerLoom(line[i]);
+				// a barred name (#342) keeps its case; a bare one was upper-cased by PowerLoom
+				line[i] = name.equals(line[i]) ? name.toLowerCase() : name;
 			}
-			
-		}else{
-
-			//No result for this evaluation
-			searchResult = null; 
-			
+			found.addResult(line);
 		}
-		
-		return searchResult;
+		return found;
 	}
 
     
@@ -1019,6 +1224,14 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public Map<OrdinaryVariable, List<String>> evaluateMultipleSearchContextNodeFormula(List<ContextNode> contextList, List<OVInstance> ovInstances){
 		requireAlive();
+		for (ContextNode context : contextList) {
+			IncompleteConditions.check(context);
+			if (!PowerLoomFormula.isOnlyFacts((NodeFormulaTree) context.getFormulaTree())) {
+				// nothing in UnBBayes asks this; one question to PowerLoom would miss entities (#3595)
+				throw new UnsupportedOperationException("Several conditions can be searched at once only if they are facts joined by \"and\": "
+						+ context.getName());
+			}
+		}
 	
 		
 		HashMap<OrdinaryVariable, List<String>> values = new HashMap<OrdinaryVariable, List<String>>(); 
@@ -1072,10 +1285,7 @@ public class PowerLoomKB implements KnowledgeBase {
         	
         	Debug.println("Context = " + context);
         	Debug.println("Formula = " + formula);	
-        	formula+="("; 
-        	NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
-    		formula+= makeOperatorString(formulaTree, ovInstances);
-    		formula+=")"; 
+        	formula+= PowerLoomFormula.write((NodeFormulaTree) context.getFormulaTree(), ovInstances);
     		
         }
         
@@ -1126,7 +1336,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		String finding = "";
 		
-		if(randomVariable.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if(hasTrueAndFalse(randomVariable)
 				&& !listArguments.isEmpty()){
 			finding+= PowerLoomNames.symbol(randomVariable.getName()) + " ";
 			for(OVInstance argument: listArguments){
@@ -1168,6 +1378,10 @@ public class PowerLoomKB implements KnowledgeBase {
 				//TODO throw a exception when the search return more than one result...
 				if (iterator.nextP()) {
 					String state = PowerLoomNames.fromPowerLoom(PLI.getNthString(iterator, 0, moduleFinding, environment));
+					if (NumberFindings.isNumber(randomVariable)) {
+						NumberEntity number = NumberEntity.read(state);
+						return number == null || !NumberFindings.fits(randomVariable, number.getValue()) ? null : new StateLink(number);
+					}
 					return randomVariable.getPossibleValueByName(state);
 				}
 				return null;
@@ -1202,315 +1416,21 @@ public class PowerLoomKB implements KnowledgeBase {
 	/*-------------------------------------------------------------------------*/
 	
 	/**
-	 * It makes an operator string from the NodeFormulaTree. (an operator and
-	 * its operands).
-	 * 
-	 * @param operatorNode
-	 * @param ovInstances
-	 * @return
+	 * The entities that a variable can stand for, as symbols for a command. PowerLoom may print one with the path of its module
+	 * in front; a plain symbol has no "/", and a barred one (#342) is kept as it is.
 	 */
-	private String makeOperatorString(NodeFormulaTree operatorNode,
-			List<OVInstance> ovInstances) {
-
-		String operator = "";
-
-		switch (operatorNode.getTypeNode()) {
-
-		case SIMPLE_OPERATOR:
-
-			BuiltInRV builtIn = (BuiltInRV) operatorNode.getNodeVariable();
-			
-			if(builtIn instanceof BuiltInRVAnd){
-				operator+= makeBynaryStatement(operatorNode, "AND", ovInstances);
-			}else
-				if(builtIn instanceof BuiltInRVOr){
-					operator+= makeBynaryStatement(operatorNode, "OR", ovInstances);	
-				}else
-					if(builtIn instanceof BuiltInRVEqualTo){
-						operator+= makeEqualStatement(operatorNode, " = ", ovInstances); 	
-					}else
-						if(builtIn instanceof BuiltInRVIff){
-							operator+= makeBynaryStatement(operatorNode, "<=>", ovInstances);
-						}else
-							if(builtIn instanceof BuiltInRVImplies){
-								operator+= makeBynaryStatement(operatorNode, "=>", ovInstances);
-							}else
-								if(builtIn instanceof BuiltInRVNot){
-									operator+= makeUnaryStatement(operatorNode, "NOT", ovInstances) ; 
-								}	    
-			                    break;
-			
-		case QUANTIFIER_OPERATOR:
-
-			builtIn = (BuiltInRV) operatorNode.getNodeVariable();
-			
-			if (builtIn instanceof BuiltInRVExists) {
-				operator += makeQuantifier(operatorNode, "EXISTS", ovInstances);
-			} else if (builtIn instanceof BuiltInRVForAll) {
-				operator += makeQuantifier(operatorNode, "FORALL", ovInstances);
+	private List<String> entitySymbols(OrdinaryVariable variable) {
+		final String type = PowerLoomNames.symbol(variable.getValueType().getName());
+		return query(type, () -> {
+			List<String> symbols = new ArrayList<String>();
+			PlIterator iterator = PLI.sGetConceptInstances(type, moduleFindingName, environment);
+			while (iterator.nextP()) {
+				symbols.add(symbol(PLI.getNthString(iterator, 0, moduleFinding, environment)));
 			}
-
-			break;
-
-		case OPERAND:
-			if(operatorNode.getSubTypeNode() == EnumSubType.NODE){
-				   operator += makeNodeOperandCase(operatorNode, ovInstances);
-			}
-			break; 
-			
-		default:
-			Debug.println("ERROR! type of operator don't found");
-
-		}
-
-		return operator;
-
+			return symbols;
+		});
 	}
 
-	/**
-	 * The case of a operator that consists in only a node. 
-	 * ex: IsOwnStarship(st)
-	 * 
-	 * This case is valid only if the node is a boolean node. 
-	 */
-	private String makeNodeOperandCase(NodeFormulaTree operatorNode,
-			List<OVInstance> ovInstances) {
-		
-		String operator = ""; 
-		
-		ResidentNodePointer node = (ResidentNodePointer)operatorNode.getNodeVariable(); 
-		   operator+= PowerLoomNames.symbol(node.getResidentNode().getName()); 
-
-		   for(OrdinaryVariable ordVariable: node.getOrdinaryVariableList()){
-			   operator += " "; 
-			   OVInstance ovInstance = getOVInstanceForOV(ordVariable, ovInstances); 
-			   if(ovInstance != null){
-			       operator += PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
-			   }
-			   else{
-				   operator += PowerLoomNames.variable(ordVariable.getName()); 
-			   } 
-		   }
-		   
-		return operator;
-	}
-	
-	/**
-	 * It makes an operand string from the NodeFormulaTree.
-	 * 
-	 * @param operator
-	 * @param ovInstances
-	 * @return
-	 */
-	private String makeOperandString(NodeFormulaTree operator, List<OVInstance> ovInstances){
-		
-		String operand = ""; 
-		
-		switch(operator.getTypeNode()){
-		
-		case SIMPLE_OPERATOR:
-			operand += makeOperatorString(operator, ovInstances);
-			break;
-
-		case QUANTIFIER_OPERATOR:
-			operand += makeOperatorString(operator, ovInstances); 
-		break; 	
-		
-		case OPERAND: 
-			
-		   switch(operator.getSubTypeNode()){
-		   
-		   case OVARIABLE: 
-			   OrdinaryVariable ov = (OrdinaryVariable)operator.getNodeVariable(); 
-			   OVInstance ovInstance = getOVInstanceForOV(ov, ovInstances); 
-			   if(ovInstance != null){
-			       operand+= PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
-			   }
-			   else{ 
-				   operand+= PowerLoomNames.variable(ov.getName()); 
-			   }
-			   break; 
-		   
-		   case NODE:
-			   
-			   ResidentNodePointer node = (ResidentNodePointer)operator.getNodeVariable(); 
-			   operand+= PowerLoomNames.symbol(node.getResidentNode().getName()); 
-			   
-			   operand+= " "; 
-			   
-			   for(OrdinaryVariable ordVariable: node.getOrdinaryVariableList()){
-				   ovInstance = getOVInstanceForOV(ordVariable, ovInstances); 
-				   if(ovInstance != null){
-				       operand+= PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
-				   }
-				   else{
-					   operand+= PowerLoomNames.variable(ordVariable.getName()); 
-				   }
-				   operand+=" "; 
-			   }
-			   
-			   break;   
-			   
-		   case ENTITY:
-			   Entity entity = (Entity) operator.getNodeVariable(); 
-			   operand+= PowerLoomNames.symbol(entity.getName()); 
-		   }
-		   
-		break; 
-		
-		}
-
-		return operand;
-	}
-	
-	/*
-	 * Used for: 
-	 * AND
-	 * OR
-	 * => (implies)
-	 * <=> (iff)
-	 */
-	private String makeBynaryStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		
-		retorno+= conectiveName; 
-		
-    	ArrayList<NodeFormulaTree> listChildren = (ArrayList<NodeFormulaTree>)node.getChildren(); 
-    	
-    	NodeFormulaTree leftOperando = listChildren.get(0);
-    	
-    	retorno+= "( "; 
-		retorno+= makeOperandString(leftOperando, ovInstances);   		
-    	retorno+=" ) "; 
-    	
-    	retorno+= "( "; 
-    	NodeFormulaTree rightOperando = listChildren.get(1); 
-		retorno+= makeOperandString(rightOperando, ovInstances);   
-    	retorno+=" ) "; 
-    	
-    	return retorno; 
-    	
-	}
-	
-	/* 
-	 * Used for:
-	 * = (equal)
-	 */
-	private String makeEqualStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		retorno+= conectiveName; 
-    	
-		ArrayList<NodeFormulaTree> listChildren = (ArrayList<NodeFormulaTree>)node.getChildren(); 
-    	
-    	NodeFormulaTree leftOperand = listChildren.get(0);
-    	
-    	// Brackets aren't necessary when the operand is a ordinary variable. 
-    	// ex: StarshipZone(st) = ov -> (= (StarshipZone ST) ?ov)
-    	// ex: ov = StarshipZone(st) -> (= ?ov (StarshipZone ST))
-    	if((leftOperand.getTypeNode() == EnumType.OPERAND)&&(leftOperand.getSubTypeNode() == EnumSubType.OVARIABLE)){
-    		retorno+= " ";
-    		retorno+= this.makeOperandString(leftOperand, ovInstances);
-    		retorno+= " ";
-    	}else{
-    		retorno+= " ( ";
-    		retorno+= this.makeOperandString(leftOperand, ovInstances);
-    		retorno+= " ) ";
-    	}
-    	
-    	NodeFormulaTree rightOperand = listChildren.get(1); 
-    	
-    	if((rightOperand.getTypeNode() == EnumType.OPERAND)&&(rightOperand.getSubTypeNode() == EnumSubType.OVARIABLE)){
-    		retorno+= " ";
-    		retorno+= this.makeOperandString(rightOperand, ovInstances);
-    		retorno+= " ";
-    	}else{
-    		retorno+= " ( ";
-    		retorno+= this.makeOperandString(rightOperand, ovInstances);
-    		retorno+= " ) ";
-    	}
-		
-		return retorno; 
-	}
-	
-	/*
-	 * Used for:
-	 * NOT
-	 */
-	private String makeUnaryStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		retorno+= conectiveName; 	
-		
-		ArrayList<NodeFormulaTree> listChildren = (ArrayList<NodeFormulaTree>)node.getChildren(); 
-    	
-    	retorno+= "( "; 
-		retorno+= this.makeOperandString(listChildren.get(0), ovInstances);   		
-    	retorno+=" ) "; 
-		
-		return retorno; 
-	
-	}
-	
-	/* 
-	 * Used for:
-	 * ALL
-	 * EXISTS
-	 */
-	private String makeQuantifier(NodeFormulaTree node, String name, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		retorno+= name; 
-		
-		List<NodeFormulaTree> listChildren = node.getChildren(); 
-    	
-		/*--------------------- Exemplar variables --------------------------*/
-    	NodeFormulaTree listExemplares = listChildren.get(0);  //Var...
-    	
-    	retorno+="("; 
-    	for(NodeFormulaTree exemplar : listExemplares.getChildren()){
-    		OrdinaryVariable ov = (OrdinaryVariable)exemplar.getNodeVariable(); 
-    		retorno+= PowerLoomNames.variable(ov.getName()) + ",";
-    	}
-    	
-    	//delete the virgle
-    	if(listExemplares.getChildren().size() > 0){
-    	   retorno = retorno.substring(0, retorno.length() - 2); 
-    	}
-    	
-    	retorno+=")"; 
-    	
-    	/*-------------------------- Formula ----------------------------------*/
-    	NodeFormulaTree formula = listChildren.get(1); 
-    	retorno+="("; 
-		retorno+= makeOperatorString(formula, ovInstances);   		
-		retorno+=")"; 
-		
-		return retorno; 
-	}
-
-	private OVInstance getOVInstanceForOV(OrdinaryVariable ov,
-			List<OVInstance> list) {
-
-		for (OVInstance ovi : list) {
-			if (ovi.getOv().equals(ov)) {
-				return ovi;
-			}
-		}
-
-		return null;
-	}
-
-	/*
-	 * Save the definitions file (content of current KB)
-	 * 
-	 * @param name Name of the file
-	 */
-	private void saveDefinitionsFile(String name){
-		PLI.sSaveModule(moduleGenerativeName, name, "REPLACE", environment); 
-	}
-	
 	/*
 	 * Load the definitions file (content of current KB)
 	 * 
@@ -1548,6 +1468,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public void fillFindings(ResidentNode resident) {
 		requireAlive();
+		useOwnModule();
 		final boolean NONBOOLEAN = false;
 		final boolean ISBOOLEAN = true;
 		boolean booleanValue = false;
@@ -1567,7 +1488,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		String queryString = "";
 		int argcount = 0;
-		if(resident.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES){
+		if(!hasTrueAndFalse(resident)){
 			
 			// filling ordinary; the name is not upper-cased: a barred name is case-sensitive (#342)
 			
@@ -1680,7 +1601,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public List<RandomVariableFinding> parsePLIStringAndFillBooleanFinding(ResidentNode resident , String strPLI, boolean isBool , boolean boolValue )  {
 		
-		StringTokenizer tokenizer =  new StringTokenizer(strPLI , PLI_TOKEN_SEPARATOR);
+		Iterator<String> names = PowerLoomNames.allFromPowerLoom(strPLI).iterator();
 		
 		List<ObjectEntityInstance> argumentInstances = null;
 		List<Argument> arguments = resident.getArgumentList();
@@ -1691,13 +1612,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null;
 		}
 		
-		while (tokenizer.hasMoreTokens()) {
+		while (names.hasNext()) {
 			argumentInstances = new ArrayList<ObjectEntityInstance>();
 			String token = null;
 			Debug.println("Arguments:");
 			for (int i = 0 ;  i < arguments.size() ; i++) {
 				// Extract arguments
-				token = tokenizer.nextToken();
+				token = asTyped(names.next());
 				try {
 					ObjectEntityInstance instance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(token);
 					Debug.print(" | " + token);
@@ -1718,7 +1639,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			String possibleValue = null;
 			// let's extract the possible value, if necessary
 			if (!isBool) {
-				possibleValue = tokenizer.nextToken();
+				possibleValue = NumberFindings.isNumber(resident) ? names.next() : asTyped(names.next());
 				Debug.println(this.getClass(), "Possible Value = " + possibleValue);
 			}
 			try {
@@ -1730,7 +1651,14 @@ public class PowerLoomKB implements KnowledgeBase {
 				} else {
 					StateLink possibleValueStateLink = resident.getPossibleValueByName(possibleValue);
 					Entity possibleValueEntity = null;
-					if (possibleValueStateLink != null) {
+					if (NumberFindings.isNumber(resident)) {
+						NumberEntity number = NumberEntity.read(possibleValue);
+						if (number == null || !NumberFindings.fits(resident, number.getValue())) {
+							System.err.println(skippedFindingMessage(resident, argumentInstances, possibleValue));
+							continue;
+						}
+						possibleValueEntity = number;
+					} else if (possibleValueStateLink != null) {
 						possibleValueEntity = possibleValueStateLink.getState();
 					} else if (resident.getTypeOfStates() != IResidentNode.OBJECT_ENTITY) {
 						// the state concept is open (#2517): the situation may give a value that is not a state
@@ -1758,6 +1686,11 @@ public class PowerLoomKB implements KnowledgeBase {
 		return resident.getRandomVariableFindingList();
 	}
 
+	/** A node that was made a number can still have the type of the states that it had (#2595). */
+	private static boolean hasTrueAndFalse(ResidentNode resident) {
+		return resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES && !NumberFindings.isNumber(resident);
+	}
+
 	/**
 	 * The console line when PowerLoom refuses to declare a state of a node (#2731): a name such as UNKNOWN is a STELLA class,
 	 * which PowerLoom cannot use as a value. The node's other states are declared; a situation fact or a finding that gives
@@ -1780,6 +1713,10 @@ public class PowerLoomKB implements KnowledgeBase {
 				names.append(", ");
 			}
 			names.append(argument == null ? "?" : argument.getInstanceName());
+		}
+		if (NumberFindings.isNumber(resident)) {
+			return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value + " isn't a number of the node's type "
+					+ NumberFindings.typeOf(resident);
 		}
 		return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value
 				+ " is not one of the node's states " + resident.getPossibleValueList();
@@ -1804,16 +1741,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			MultiEntityBayesianNetwork mebn = resident.getMFrag().getMultiEntityBayesianNetwork();
 			// extract entity
 			ObjectEntity entity = (ObjectEntity)resident.getPossibleValueLinkList().get(0).getState();
-			if (entity.isValidInstanceName(name)) {
-				ObjectEntityInstance instance = entity.addInstance(name);
-				mebn.getObjectEntityContainer().addEntityInstance(instance);
-				if (!mebn.getNamesUsed().contains(name)) {
-					mebn.getNamesUsed().add(name); 
-				}
-				return instance;
-			} else {
-				Debug.println(getClass(), name + " is not valid as a possible state of " + resident);
+			// any name, as for an argument: a file can use one that the windows don't accept, such as São Paulo (#3498)
+			ObjectEntityInstance instance = entity.addInstance(name);
+			mebn.getObjectEntityContainer().addEntityInstance(instance);
+			if (!mebn.getNamesUsed().contains(name)) {
+				mebn.getNamesUsed().add(name); 
 			}
+			return instance;
 		} catch(Exception e){
 			Debug.println(getClass(), e.getMessage(), e);
 		}
@@ -1899,7 +1833,10 @@ public class PowerLoomKB implements KnowledgeBase {
 		Exception lastFailure = null;
 		for (int attempt = 1; attempt <= attempts; attempt++) {
 			try {
-				return call.call();
+				// PLI looks the module up before it takes this lock, so it is taken here for the whole call (#3627)
+				synchronized (Logic.$POWERLOOM_LOCK$) {
+					return call.call();
+				}
 			} catch (Exception e) {
 				lastFailure = e;
 				Debug.println(this.getClass(), "PowerLoom query failed, attempt " + attempt + " of " + attempts + ": " + query, e);

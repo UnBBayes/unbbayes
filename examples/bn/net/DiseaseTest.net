@@ -1,0 +1,35 @@
+net
+{
+     node_size = (90 36);
+     name = "DiseaseTest";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Disease
+{
+     label = "Disease";
+     position = (100 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("yes" "no");
+}
+
+node Test
+{
+     label = "Test";
+     position = (400 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("positive" "negative");
+}
+
+potential (Disease)
+{
+ data = ( 0.01 0.99 );
+}
+
+potential (Test | Disease)
+{
+ data = (( 0.9 0.1 )
+( 0.05 0.95 ));
+}
+

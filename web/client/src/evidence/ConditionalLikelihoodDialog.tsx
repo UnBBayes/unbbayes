@@ -5,6 +5,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { VIEW_ONLY_WHY } from '../account/ViewOnly';
+import { WindowNotices } from '../account/WindowNotices';
 import type { Messages } from '../i18n';
 import type { NetworkDoc, NetworkNode } from '../protocol/types';
 import { combinations, comboKey, conditionalOp, conditionCandidates, initialGiven, initialWeights } from './conditional';
@@ -18,10 +20,12 @@ export interface ConditionalLikelihoodDialogProps {
   node: NetworkNode;
   messages: Messages;
   onSend: (op: Op) => void;
+  /** This person may not edit now (#3888): what they typed stays, and can be applied when they may again. */
+  locked?: boolean;
   onClose: () => void;
 }
 
-export function ConditionalLikelihoodDialog({ doc, node, messages, onSend, onClose }: ConditionalLikelihoodDialogProps) {
+export function ConditionalLikelihoodDialog({ doc, node, messages, onSend, locked = false, onClose }: ConditionalLikelihoodDialogProps) {
   const finding = doc.evidence[node.name];
   const candidates = conditionCandidates(doc, node);
   const [given, setGiven] = useState<string[]>(() => initialGiven(doc, node, finding));
@@ -65,7 +69,7 @@ export function ConditionalLikelihoodDialog({ doc, node, messages, onSend, onClo
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (op) {
+            if (op && !locked) {
               onSend(op);
               onClose();
             }
@@ -133,12 +137,13 @@ export function ConditionalLikelihoodDialog({ doc, node, messages, onSend, onClo
               {problem === 'noGiven' ? messages.conditionalNeedsGiven : problem === 'invalid' ? messages.weightsInvalid : messages.weightsAllZero}
             </p>
           )}
+          <WindowNotices />
           <div className="ub-dialog-buttons">
             <span className="ub-spacer" />
             <button type="button" className="ub-button" onClick={onClose}>
               {messages.cancel}
             </button>
-            <button type="submit" className="ub-button primary" disabled={!op}>
+            <button type="submit" className="ub-button primary" disabled={!op} aria-disabled={locked} aria-describedby={locked ? VIEW_ONLY_WHY : undefined}>
               {messages.applyEvidence}
             </button>
           </div>

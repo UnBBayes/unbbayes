@@ -24,10 +24,13 @@ public class LPEResources_pt extends ListResourceBundle {
 		{"mapAlgorithmDescription", "Explicação Mais Provável com Árvore de Junção"},
 		{"entropyArcExplanationName", "Explicação de arco baseada em entropia ({0})"},
 		{"bayesFactorArcExplanationName", "Explicação de arco por fator de Bayes ({0})"},
+		{"bayesFactorUncertainFinding", "O fator de Bayes não pode ser calculado com uma evidência incerta ({0}). Insira um estado, ou escolha outro algoritmo."},
 		{"mapSelectNodes", "Selecione os nós a considerar:"},
 		{"mapIgnoreEvidence", "Ignorar a evidência nos nós não selecionados."},
 		{"lpeLabel", "LPE"},
 		{"absorptionJunctionTreeName", "Árvore de Junção com absorção"},
+		{"absorptionJunctionTreeDescription", "Ao propagar, a evidência passa a fazer parte da rede: uma evidência posterior pode afastar um nó das novas probabilidades informadas antes."},
+		{"absorptionTableTooLarge", "O UnBBayes não consegue absorver esta evidência: a tabela de {0} ficaria grande demais, com {1} pais. Nada foi alterado. Escolha o algoritmo Árvore de Junção, que não altera as tabelas."},
 		{"markovNetAlgorithmName", "Rede de Markov (alfa)"}
 	};
 }

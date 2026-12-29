@@ -15,9 +15,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
@@ -165,7 +164,7 @@
 		<!-- The core the module is built and tested on, as in unbbayes.learning: the reactor's SNAPSHOT, so main builds
 		     before the released core is on Central (4.50.0's upload is held to 2027-01-01 UTC, #1038). The "release"
 		     profile sets it to unbbayes.core.release, so a release is built on the released core only. -->
-		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
 	</properties>
 	<build>
 		<plugins>
@@ -376,7 +375,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -403,11 +402,5 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>Montecarlo Logic Sampling, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>

@@ -1,0 +1,99 @@
+package unbbayes.io.mebn.prowl2.owlapi;
+
+import java.awt.GraphicsEnvironment;
+import java.io.File;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+
+import javax.swing.SwingUtilities;
+
+import unbbayes.gui.LoadWarningsDialog;
+import unbbayes.gui.UnBBayesFrame;
+import unbbayes.io.LoadWarning;
+import unbbayes.util.ResourceController;
+
+/**
+ * What a PR-OWL 2 reader left out of a model, or read in another way, in the language of the user (#3333).
+ * The PR-OWL 2 plug-in and its text mode have a copy each, because neither depends on the other.
+ */
+public final class ReadingWarnings {
+
+	/** {@link LoadWarning#getCode()}: a type is read without the type above it. */
+	public static final String NO_PARENT = "TypeWithoutParent";
+
+	/** {@link LoadWarning#getCode()}: the file makes several types one and the same, for example each below the other. */
+	public static final String SAME_TYPE = "TypesReadWithoutTheirLinks";
+
+	/** {@link LoadWarning#getCode()}: decision and utility nodes are read as ordinary nodes. */
+	public static final String DECISION_NODES = "DecisionNodesReadAsOrdinary";
+
+	/** {@link LoadWarning#getCode()}: a part of a context node's condition isn't in the file (#3564). */
+	public static final String INCOMPLETE_CONDITION = "IncompleteCondition";
+
+	/** {@link LoadWarning#getCode()}: the .ubf file ends too early (#3502). The words are those of MEBN's own reader. */
+	public static final String UBF_INCOMPLETE = "UbfIncomplete";
+
+	/** {@link LoadWarning#getCode()}: the .ubf file gives some entities, such as time steps, no place in their order (#3502). */
+	public static final String ORDER_INCOMPLETE = "UbfOrderIncomplete";
+
+	static final String NAMES_MORE = "UbfNamesMore";
+
+	/** So many names are shown in a list at most. */
+	private static final int LONGEST_LIST = 12;
+
+	private final List<LoadWarning> warnings = new ArrayList<LoadWarning>();
+
+	/** @param arguments the names that the message of the code asks for */
+	public void add(String code, Object... arguments) {
+		LoadWarning warning = new LoadWarning(code, text(code, arguments));
+		System.err.println(warning);
+		warnings.add(warning);
+	}
+
+	private static String text(String key, Object... arguments) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(ReadingWarningsResources.class.getName(),
+				Locale.getDefault(), ReadingWarnings.class.getClassLoader()).getString(key), arguments);
+	}
+
+	/** @return the names in one line; of a long list, the first ones and how many more there are */
+	public static String list(Collection<String> names) {
+		int shown = names.size() > LONGEST_LIST ? LONGEST_LIST - 1 : names.size();
+		String first = String.join(", ", new ArrayList<String>(names).subList(0, shown));
+		return shown == names.size() ? first : text(NAMES_MORE, first, names.size() - shown);
+	}
+
+	/** @return a copy, in the order in which they were found */
+	public List<LoadWarning> getAll() {
+		return new ArrayList<LoadWarning>(warnings);
+	}
+
+	/**
+	 * Shows the warnings in the core's dialog, when the main window of UnBBayes is open. The window of MEBN doesn't pass
+	 * a reader's warnings on to it, so the reader has to. A program without that window calls {@code getLoadWarnings()}.
+	 *
+	 * @param file the file that was opened
+	 */
+	public static void show(File file, Collection<LoadWarning> warnings) {
+		if (warnings.isEmpty() || GraphicsEnvironment.isHeadless() || UnBBayesFrame.getIUnBBayes() == null) {
+			return;
+		}
+		List<LoadWarning> shown = withoutThoseOfMebn(warnings);
+		if (shown.isEmpty()) {
+			return;
+		}
+		SwingUtilities.invokeLater(() -> new LoadWarningsDialog(UnBBayesFrame.getIUnBBayes(), file, shown).setVisible(true));
+	}
+
+	/**
+	 * Leaves out the incomplete conditions: MEBN 1.24.0 and later, which this plug-in needs, tell the user about them
+	 * when the window opens, whatever read the model. Shown here too, they would come twice (#3958).
+	 */
+	static List<LoadWarning> withoutThoseOfMebn(Collection<LoadWarning> warnings) {
+		List<LoadWarning> shown = new ArrayList<LoadWarning>(warnings);
+		shown.removeIf(warning -> INCOMPLETE_CONDITION.equals(warning.getCode()));
+		return shown;
+	}
+}

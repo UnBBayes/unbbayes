@@ -41,6 +41,7 @@ public final class TableActions {
 		ret.add(new SetCptNoisyOr());
 		ret.add(new SuggestCpt());
 		ret.add(new SetCptFromCounts());
+		ret.add(new SetDistribution());
 		return ret;
 	}
 
@@ -86,6 +87,7 @@ public final class TableActions {
 		}
 		ret.put("rows", rows);
 		ret.put("defaultTable", session.hasDefaultTable(node));
+		NumericNodes.describe(node, ret);
 		if (layout.isUtility()) {
 			ret.put("utility", true); // one number per row, the utility
 		}
@@ -120,6 +122,7 @@ public final class TableActions {
 	static boolean write(NetworkSession session, CptLayout layout, double[][] values, Provenance provenance)
 			throws ActionException {
 		Node node = layout.getNode();
+		NumericNodes.requireTableByHand(node);
 		NodeEdit.State before = NodeEdit.capture(session.requireNetwork(), node);
 		for (int r = 0; r < values.length; r++) {
 			for (int s = 0; s < values[r].length; s++) {
@@ -145,7 +148,7 @@ public final class TableActions {
 	 * @return true if an undo step was recorded
 	 */
 	static boolean record(NetworkSession session, Node node, UndoableEdit tableEdit, Provenance before,
-			Provenance after) {
+			Provenance after) throws ActionException {
 		if (before == after) {
 			session.record(tableEdit);
 			return tableEdit != null;
@@ -251,7 +254,8 @@ public final class TableActions {
 							+ "probability per state of the node. For a utility node, the utility table: the "
 							+ "same rows, each with one number, the utility ('utility': true). Says whether it is still a default table, and "
 							+ "where the numbers came from ('provenance': source, reference, range, and the counts "
-							+ "behind each row), for the table and for rows that differ from it.",
+							+ "behind each row), for the table and for rows that differ from it. A table that is calculated has "
+							+ "'distribution', and a node that is a number has 'number'; its states are intervals of values.",
 					Schema.object().required("node", Schema.string("The chance or utility node")), true);
 		}
 
@@ -345,6 +349,22 @@ public final class TableActions {
 		return ret.append(". See get_cpt for the order.").toString();
 	}
 
+	/** Most rows that a refusal names; the others are in get_cpt. */
+	private static final int MAX_NAMED_ROWS = 8;
+
+	/** The refusal of a table whose rows have no names, with the names to give (#4387). */
+	private static ActionException unnamedRows(CptLayout layout) {
+		StringBuilder names = new StringBuilder();
+		for (int r = 0; r < Math.min(layout.getRowCount(), MAX_NAMED_ROWS); r++) {
+			names.append(r > 0 ? ", " : "").append(layout.configuration(r));
+		}
+		return new ActionException(ActionException.INVALID_TABLE,
+				"'probabilities' doesn't say which row of " + layout.getNode().getName() + " is which, so the numbers could land in the "
+						+ "wrong rows",
+				"Give 'rows' instead, each with 'given' and 'probabilities'. The table has " + layout.getRowCount()
+						+ " rows; their 'given': " + names + (layout.getRowCount() > MAX_NAMED_ROWS ? ", ... (get_cpt lists all)" : "") + ".");
+	}
+
 	/** {@code set_cpt}. */
 	static final class SetCpt extends AbstractAction {
 		SetCpt() {
@@ -370,6 +390,7 @@ public final class TableActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ContinuousNodes.requireEditable(session.node(args.string("node")), "set_cpt");
 			Node node = StructureActions.nodeOf(session, args.string("node"), "set_cpt", "chance", "utility");
+			NumericNodes.requireTableByHand(node);
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
 			if (layout.isUtility() && normalize) {
@@ -391,7 +412,7 @@ public final class TableActions {
 						"Give the rows to change as 'rows', each with 'given' and 'probabilities'.");
 			}
 			JSONObject[] objects = new JSONObject[layout.getRowCount()];
-			double[][] values = probabilities != null ? fromProbabilities(layout, probabilities)
+			double[][] values = probabilities != null ? fromProbabilities(session, layout, probabilities)
 					: fromRows(layout, rows, partial, objects);
 			boolean wasDefault = session.hasDefaultTable(node);
 			boolean[] given = new boolean[values.length];
@@ -481,6 +502,26 @@ public final class TableActions {
 		}
 
 		/** Reads the 'probabilities' form into one array per row. */
+		/** The table given as 'probabilities'; refused if its rows need names (#4387), unless all of them are the same. */
+		private static double[][] fromProbabilities(NetworkSession session, CptLayout layout, JSONArray probabilities)
+				throws ActionException {
+			if (!session.isNamedRowsOnly() || layout.getRowCount() == 1) {
+				return fromProbabilities(layout, probabilities);
+			}
+			double[][] values;
+			try {
+				values = fromProbabilities(layout, probabilities);
+			} catch (ActionException e) {
+				throw unnamedRows(layout); // the usual hint asks for lists again
+			}
+			for (double[] row : values) {
+				if (!java.util.Arrays.equals(row, values[0])) {
+					throw unnamedRows(layout);
+				}
+			}
+			return values;
+		}
+
 		private static double[][] fromProbabilities(CptLayout layout, JSONArray probabilities) throws ActionException {
 			int rows = layout.getRowCount();
 			// a utility table may be one flat list, one utility per row
@@ -687,7 +728,7 @@ public final class TableActions {
 					for (int s = 0; s < values[r].length; s++) {
 						values[r][s] /= sum;
 					}
-				} else if (Math.abs(sum - 1) > CptLayout.SUM_TOLERANCE) {
+				} else if (!layout.addsUpTo1(sum)) {
 					throw new ActionException(ActionException.INVALID_TABLE,
 							layout.describeRow(r) + " sums to " + NetworkSession.round(sum) + ", not 1",
 							"Fix the numbers, or pass normalize: true to divide each row by its sum.");
@@ -746,6 +787,7 @@ public final class TableActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNode node = StructureActions.editableChanceNode(session, args.string("node"), "suggest_cpt");
+			NumericNodes.requireTableByHand(node);
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
 			JSONArray probabilities = args.optArray("probabilities");
@@ -756,7 +798,7 @@ public final class TableActions {
 						"Give the table once: 'probabilities', one list of numbers per row in get_cpt's order, "
 								+ "or 'rows', each with 'given' and 'probabilities'; not both.");
 			}
-			double[][] values = probabilities != null ? SetCpt.fromProbabilities(layout, probabilities)
+			double[][] values = probabilities != null ? SetCpt.fromProbabilities(session, layout, probabilities)
 					: SetCpt.fromRows(layout, rows, false);
 			SetCpt.checkAndNormalize(layout, values, normalize);
 			JSONObject table = tableJSON(session, layout, values);

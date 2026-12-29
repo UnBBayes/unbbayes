@@ -149,7 +149,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		// optimistic (#56): see SampledConfusionMatrix. The forward sample ignores findings, so
 		// there are no conditions.
 		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
-				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
+				evidenceNodeList, Collections.<TreeVariable, SampledConfusionMatrix.Condition>emptyMap(),
 				positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int i = 0; i < sampleMatrix.length; i++) {
 			checkCancelled(); // stop once this evaluation is cancelled (#121)
@@ -158,6 +158,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		float[][] CM = estimate.getCM();
 		lastPCCStandardError = estimate.getPCCStandardError();
 		lastUnsampledTargetStates = estimate.getUnsampledStates();
+		lastImpossibleTargetStates = estimate.getImpossibleStates();
 		
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for computing CM: " + (float)(end-init)/1000);

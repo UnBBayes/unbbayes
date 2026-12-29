@@ -49,7 +49,9 @@ round limit, and how many model calls the task took.
 An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
 first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
 named nearest to that word is the one the answer says mattered most. A mention just after "not", "than", "instead of", "unlike" or "except" doesn't count ("smoking, not the X-ray, raised it most" names smoking). The node's name also counts when
-written as `(X)` or `X =`.
+written as `(X)` or `X =`. When the task has only two findings, "mattered more", "had more influence" or
+"the bigger mover" counts too, but not in a question (#4386). Results saved before 29 December 2026 were
+graded without this rule, and stay as they were graded.
 
 The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,
 with every table set except the target's. The model gets the question, then each of the task's `replies`
@@ -125,7 +127,12 @@ passes (for example `18-20 / 24`) and lists the tasks that did not pass every ru
 On Ollama, a model sometimes writes a tool call the server can't parse, and Ollama refuses the request
 with an error such as "XML syntax error ... closed by </parameter>". The assistant sends that request again
 once (#1458). The report counts these retries ("Requests sent again after a malformed tool call") and notes
-them on each task. A second refusal in a row still fails the task.
+them on each task. A second refusal in a row fails the task, except in a build that leaves the numbers to the
+assistant (`hands-build-10` and `11`): there the model is told to go on (#3069).
+
+In those builds the code decides when the network is done (#3069, `BuildProgress`). The tools column says how
+often the model was sent back for an unfinished build, and whether the assistant arranged and showed the
+network itself.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 
@@ -213,10 +220,48 @@ First run (2026-12-14, qwen3.5:9b on Ollama, one run each):
 
 ## Results
 
+### Gemini, five runs (#1061, 2026-12-22 to 2026-12-26)
+
+The first complete week of [Weekly runs](#weekly-runs-1061): **gemini-3.5-flash-lite** on Google's free tier, 98 tasks, five
+runs on five days. Run 1 was on `0be4925ce`, the others on `3cb12ab84`. Both are older than #3103, which changed how the
+assistant builds a whole network in one request, so **those builds can go differently today**. The step-by-step tasks don't
+get #3103's new check.
+
+| Kind | Passed / graded, all runs | Per run (min-max) |
+|---|---|---|
+| Probabilities | 50 / 50 | 100% |
+| D-separation | 33 / 36 | 89-100% |
+| Docs | 24 / 24 | 100% |
+| Edits | 20 / 20 | 100% |
+| Show | 57 / 57 | 100% |
+| Build | 8 / 52 | 9-18% |
+| Fix | 38 / 46 | 70-100% |
+| Explain | 50 / 57 | 85-92% |
+| Path | 5 / 5 | 100% |
+| Elicit | 47 / 49 | 89-100% |
+| Scope | 46 / 48 | 90-100% |
+| **All** | **378 / 444 (85%)** | **83-88%** |
+
+English: 332 of 395 (84%). Portuguese: 46 of 49 (94%), without a build among its tasks. Median time per graded task: 5 s.
+
+- **Builds:** the two requests for a whole network (`hands-build-10` and `11`) passed 8 of 10 times. The nine step-by-step
+  tasks passed 0 of 42.
+- **Why builds fail:** 33 of the 44 failures are "filled tables before the user agreed", as in the first run below. In 6 it asked for the
+  numbers without suggesting any, in 3 it left tables uniform, and in 2 it listed a big table in full.
+- **Tables the wrong way round (#4387).** In `hands-fix-4` (4 of 5 runs), `hands-fix-6` (1 of 5) and `hands-fix-8` (2 of 4) the
+  answer repeats the person's numbers, and the table has them swapped. In `hands-elicit-7` (run 4) two of the person's
+  numbers are in each other's rows, in the answer too.
+- **The grader's fault, not the model's (#4386):** the five failures of `hands-explain-8`. Every answer names the right finding,
+  but says that it mattered "more", not "most". The table counts them as failures, as they were graded.
+- **46 tasks weren't graded:** 45 because of the daily limit, 1 because the service was busy.
+- **Without the tools** (run 1 only, 22 tasks graded both ways): 14 right, against 21 with them.
+
+The saved runs and the full report are in `tools/assistant-eval/results/2026-W52-gemini-3.5-flash-lite/`.
+
 ### Gemini, hosted (#1057, 2026-12-22)
 
 The first hosted run: **gemini-3.5-flash-lite** on Google's free tier, the provider the setup screen
-offers when Ollama is not running. All 98 tasks, both arms (`-Dunbbayes.eval.arm=both`), one run, with
+offered then when Ollama was not running (it no longer picks one, #2906). All 98 tasks, both arms (`-Dunbbayes.eval.arm=both`), one run, with
 a 20 s pause after every task. Run on main at **`bb6ce370c`** from 06:34 to 07:59 UTC, before this
 issue's changes to the harness. The counts below apply this issue's "not graded" rule by hand to that
 run's report.
@@ -483,7 +528,8 @@ What is left:
 - gemma4:12b timed out (no answer in two minutes) in 6 of 18 tasks.
 
 The setup screen's order of local models follows these results (`LocalModels`): nemotron when installed,
-then qwen3.5:9b, which is also the model it suggests installing because it fits a 16 GB Mac.
+then qwen3.5:9b, which is also the model it suggests installing because it is the best of the small
+ones (about 7 GB to download). All these runs were on a Mac with 128 GB; none was on a smaller computer.
 
 ### Fix tasks (issue #720)
 

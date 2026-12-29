@@ -48,7 +48,7 @@ E1 writes the run folder; the report only reads it.
 |---|---|---|
 | `run.json` | the run's seed-determined record: seed, population file and its sha256, sizes, the commits of the sampler, learner and engine, the learner's options. **No time or memory** | E1 |
 | `cost.json` | E1's times and peak memory per step ([#1841](https://github.com/UnBBayes/unbbayes/issues/1841)) | E1 |
-| `original.ubf` (+ `.owl`, `.repository`, optional `original.plm`) | the MTheory the data were sampled from | E1 (a copy) |
+| `original.ubf` (+ `.owl`, `.repository`, optional `original.plm`) | the MTheory the data were sampled from. The `.plm` is not read ([#2886](https://github.com/UnBBayes/unbbayes/issues/2886)) | E1 (a copy) |
 | `data/` | the sampled tables in the loader's format ([#1715](https://github.com/UnBBayes/unbbayes/issues/1715)) | E1, from the sampler ([#1911](https://github.com/UnBBayes/unbbayes/issues/1911)) |
 | `data/conditionals.jsonl` | per sampled ground node and world: the original's conditional distribution that the sampler drew its value from | the sampler |
 | `learned/theory.json`, `learned/learned.ubf`, `learned/export-report.json` | the learner's theory, its export, and the export's fidelity per family | E1 (`learn`, `export`) |
@@ -112,8 +112,11 @@ One line per sampled ground node per world:
   {"id": "q001", "entities": {"Vehicle": ["Obj1"]},
    "findings": [{"node": "ImageTypeReport", "arguments": ["Rpt1"], "state": "Wheeled"}],
    "question": {"node": "ObjectType", "arguments": ["Obj1"]}}
-]}
+ ],
+ "links": [{"node": "ReportedObject", "arguments": ["Rpt1"], "state": "Obj1"}]}
 ```
+
+`links` (0.3.0) holds the population's relations, once for all questions. A folder of 0.2.0 doesn't have it.
 
 E1 writes this file; the sampler chooses no query. The questions are in the original's names, in a fixed order. The report translates each one through `mapping.json`
 for the learned model. The input is `HeadlessMebnCli`'s, with one question per entry.
@@ -137,9 +140,16 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
   "unmapped": {"original": [], "learned": ["A5_any0"]},
   "structure": {…},
   "parameters": {…},
-  "queries": {…}
+  "queries": {…},
+  "summary": {"parameters": {"attributes": 5, "not_compared": 2, "tv_mean": 0.04, "tv_worst": 0.072},
+              "queries": {"questions": 5, "not_compared": 0, "tv_mean": 0.03, "tv_worst": 0.05}}
 }
 ```
+
+- **`summary`** ([#3012](https://github.com/UnBBayes/unbbayes/issues/3012)) has the two averages that say how close the learned
+  model came: of `tv_mean` over the attributes of part (b), and of `tv` over the questions of part (c). Each attribute and
+  each question counts once. `tv_worst` is the largest of the same numbers. `not_compared` counts those with no distance,
+  such as an attribute with two arguments or a question that failed. With nothing to average, both numbers are `null`.
 
 - **`data/`:** its sha256 is that of the sorted list of `name sha256` lines of its files.
 - **Engine:** the record is in `run.json`; the report names the jar it ran under `cost.json` only, because a path is
@@ -178,8 +188,12 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
     `in_both` when the number is the same. The report says which route it used (`"reference": "theory"` or
     `"coverage"`). Comparing exact paths on hand-built models needs coverage to record the chain, which is a later
     change to `coverage.py`.
-  - The arcs the language cannot state are counted under `unstated_arcs` and listed with their reason, never compared
-    as missing.
+  - The arcs the language cannot state are counted under `repair_effort.unstated_arcs`, never compared as missing.
+    `structure.unstated_arcs` lists them: `child`, `parent`, `arc` (with the arguments, as `Speed(obj, t) <- Speed(obj, tPrev)`),
+    `reason`, and the reason's `code`, for a program that chooses its own words (`REASONS` in `coverage.py`). It is empty on the `theory` route.
+  - A relation that the population left out was drawn, so it is a column of the data and an attribute in `mapping.json`. It links nothing, and the
+    arcs that need it are among the ones that can't be stated. `structure.not_given` names it. [`describe`](e2e.md#before-a-run) says the same before the run.
+    See [below](#a-link-that-the-population-left-out) for the questions.
 - **The learned side:** `usefulness.theory_from_families` of `learned/theory.json`.
 - **Statuses:**
   - `in_both` and `missing` are exact.
@@ -221,16 +235,41 @@ than `exact`) is flagged `export_fidelity` in its row.
           "max_abs_difference": 0.0174, "tv": 0.0174}}
 ```
 
-- **Each model:** each question is run on each model through `HeadlessMebnCli` in **its own JVM**: one process per
-  question and per model, with the call's entities and findings.
-  - In MEBN 1.22.0 a failed SSBN can break later calls in the same process
+- **Each model:** each question is run on each model through the module's `QueryWorld` in **its own JVM**: one process per
+  question and per model, on the call's entities and findings only.
+  - `QueryWorld` first removes the entities and findings that the model's file carries, as the sampler does, and a `.plm`
+    beside the model is not read. The data were not sampled from those facts, and the learned model doesn't have them
+    ([#2886](https://github.com/UnBBayes/unbbayes/issues/2886)).
+  - In MEBN 1.22.0 a failed SSBN could break later calls in the same process. MEBN 1.23.0 fixed that
     ([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)).
   - One process per call also keeps one model's memory from counting against the other's.
-- **Settings:** `--max-cells` and `--timeout-ms` pass through to the CLI. The marginals are the CLI's `float32`.
+- **Settings:** `--max-cells` and `--timeout-ms` pass through to `QueryWorld`. 
+- **The links (0.3.0, [#3015](https://github.com/UnBBayes/unbbayes/issues/3015)).** When `queries.json` has `links`, both models get them
+  with every question. Without them UnBBayes reads each link as unknown and sums over every row it could point to, which answers another
+  question and soon doesn't fit in memory.
+  - *The original* gets the whole population and all its links.
+  - *The learned model* gets the links from the tables it was learned from (`learned/data`), and only the rows that can change the
+    answer. The answer is the same as with all rows ([ask.md](ask.md#which-rows)).
+  - Nothing is ever left out to make a question fit. One that is too large is an error in its row, and its message names the link that
+    joins the most rows.
+  - A finding on a state or a row that the learned model doesn't have is the error `NOT_IN_LEARNED_MODEL`.
+  - A run folder of 0.2.0 has no `links` and is compared as before.
+- **Every answer is checked in logarithms (0.3.0, #3015).** Many strong findings that contradict each other can leave UnBBayes'
+  single-precision tables with a wrong answer that looks normal ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The marginals
+  are the check's numbers. When the check can't run, the row has the error `NOT_CHECKED` and no answer. The check needs MEBN 1.23.1 or
+  later, which the bridge jar holds. With a bridge jar from before 0.3.0 the error is `OLD_JAVA_SIDE`.
 - **A failure:** `{"error": {"code": "SSBN_NOT_BUILT", "message": "…"}}` in that model's place, and no difference
   in that row. The error code is `HeadlessMebn.ErrorCode`.
 - **States:** the learned model's states are put in the original's order through `mapping.json` before the
   difference.
+- **An answer that can be wrong:** the model's entry has `left_out`, with MEBN's message, if MEBN couldn't count some links that nobody knows (#4178). The numbers
+  and the difference stay, and `report.md` has the message in the row's note.
+
+#### A link that the population left out
+
+The questions don't tell the original model what was drawn for such a link. So nobody knows it there, and MEBN counts every entity that it could be, each as much
+as it explains the findings. If the original model has a table for the link, that table counts too. This needs MEBN 1.26.0 or later, which the bridge jar holds from 0.5.0 on.
+Before, the original's answer could be wrong without a message ([#4178](https://github.com/UnBBayes/unbbayes/issues/4178)).
 
 ### `report.md`
 

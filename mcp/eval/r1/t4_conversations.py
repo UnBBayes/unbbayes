@@ -162,7 +162,7 @@ def read_probability(text):
         return None
     try:
         p = float(obj["p"])
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return p if 0 <= p <= 1 else None
 
@@ -228,20 +228,26 @@ def run_conversation(arm, conv, model, workdir, client_factory=arms.McpClient):
                 reply = model.chat(messages, tools)
                 result.input_tokens += reply.input_tokens
                 result.output_tokens += reply.output_tokens
-                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})
+                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls,
+                                 "raw": reply.raw})
                 result.transcript.append({"role": "assistant", "turn": q["turn"], "text": reply.text,
                                           "tool_calls": reply.tool_calls})
                 text = reply.text
+                if reply.stop != "stop":            # cut short: whatever it holds is not an answer (deviations log)
+                    text = ""
+                    break
                 if not reply.tool_calls:
                     break
                 for call in reply.tool_calls:
                     result.tool_calls += 1
-                    allowed = {t["function"]["name"] for t in tools}
+                    allowed = {t["function"]["name"] for t in tools or ()}     # no-tools: a call the model made up
                     if call["name"] not in allowed:
                         out = {"ok": False, "error": {"message": "no such tool: %s" % call["name"]}}
                     else:
                         try:
                             out = client.call(call["name"], call.get("arguments") or {})
+                        except arms.ServerGone:
+                            raise
                         except Exception as e:
                             out = {"ok": False, "error": {"message": str(e)}}
                     messages.append({"role": "tool", "tool_call_id": call.get("id"), "name": call["name"],

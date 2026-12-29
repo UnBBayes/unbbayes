@@ -881,7 +881,7 @@ company.</rdfs:comment>     <isParentOf>
             <hasProbDist>
               <DeclarativeDist rdf:ID="IsProcurementDirectedByIndexes_Table">
                 <hasDeclaration rdf:datatype="http://www.w3.org/2001/XMLSchema#string"
-                >if any ind have ( IsProcurementDirected = true ) [
+                >if any proc have ( IsProcurementDirected = true ) [
   true = 0.20,
   false = 0.80,
   absurd = 0.0

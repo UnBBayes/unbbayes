@@ -34,8 +34,16 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 		{"Message" , "Message"},
 		{"Error" , "Error"},
 		
-		{"ConnectionError" , "Error trying connect to triplestore."},
-		{"ConnectionSuccessfull" , "Connection sucessfull."},
+		{"ConnectionError" , "Couldn't connect to the triplestore. Check the URL and the repository name."},
+		{"ConnectionErrorDetails" , "The system says: {0}"},
+		{"ConnectionSuccessfull" , "Connected."},
+		// the options (#2217)
+		{"DatabaseURL" , "Database URL"},
+		{"RepositoryName" , "Repository name"},
+		{"Connect" , "Connect"},
+		// #2879: the Knowledge base button of the MEBN 2.0 editor
+		{"TriplestoreConnected" , "Triplestore: connected"},
+		{"TriplestoreNotConnected" , "Triplestore: not connected"},
 		// #606: a query before Connect
 		{"NotConnected" , "Connect to a triplestore first: in MEBN Options, Knowledge Base tab, choose Triplestore Reasoner, enter the database URL and the repository name, and click Connect."},
 		

@@ -15,7 +15,9 @@ import {
   utilityText,
   wouldCycle,
   type BeliefFlowNode,
+  utilitiesNote,
 } from './graph';
+import { messagesFor } from '../i18n';
 
 const table = { rows: [], defaultTable: true };
 
@@ -40,6 +42,14 @@ const garden: NetworkDoc = {
 };
 
 describe('toFlowNodes', () => {
+  it('keeps the measured size of a node, so that it is not hidden until it is measured again (#4038)', () => {
+    const [first, ...others] = toFlowNodes(garden, null, false);
+    const measured = { width: 185, height: 79 };
+    const next = toFlowNodes(garden, null, false, [{ ...first, measured }, ...others]);
+    expect(next[0].measured).toEqual(measured);
+    expect(next[1]).not.toHaveProperty('measured');
+  });
+
   const beliefs = {
     type: 'beliefs' as const,
     networkId: 'n1',
@@ -211,11 +221,32 @@ describe('expected utilities on decision cards (#908)', () => {
     ]);
     // equal utilities fill every bar; other options than the decision's show nothing
     expect(decisionBars(['a', 'b'], { options: ['a', 'b'], expectedUtilities: [3, 3], best: 'a' }).map((b) => b.probability)).toEqual([1, 1]);
+    // equally good options are all marked (#3531), whatever their last digits
+    const tie = utilitiesOf({ decisions: [{ node: 'D', options: ['a', 'b', 'c'], expectedUtilities: [3, 3.0000002, 1], best: 'a', bestOptions: ['a', 'b'] }] })!;
+    expect(decisionBars(['a', 'b', 'c'], tie.get('D')).map((b) => b.best)).toEqual([true, true, false]);
     expect(decisionBars(['a', 'b'], { options: ['a', 'c'], expectedUtilities: [3, 3], best: 'a' })).toEqual([
       { state: 'a', probability: null },
       { state: 'b', probability: null },
     ]);
     expect(decisionBars(['a'], undefined)).toEqual([{ state: 'a', probability: null }]);
+  });
+
+  it('gives an option that the evidence rules out no number, and leaves it out of the scale (#3490)', () => {
+    expect(decisionBars(['yes', 'no', 'half'], { options: ['yes', 'no', 'half'], expectedUtilities: [-30, null, -40], best: 'yes' })).toEqual([
+      { state: 'yes', utility: -30, probability: 1, best: true },
+      { state: 'no', probability: null, impossible: true },
+      { state: 'half', utility: -40, probability: 0, best: false },
+    ]);
+  });
+
+  it('gives the options not chosen no number once the decision is made (#3521)', () => {
+    const decided = { options: ['drill', 'wait', 'sell'], expectedUtilities: [0, -10, null], best: 'wait', fixedByEvidence: true };
+    expect(decisionBars(decided.options, decided)).toEqual([
+      { state: 'drill', probability: null, chosen: 'wait' },
+      { state: 'wait', utility: -10, probability: 1, best: true },
+      { state: 'sell', probability: null, chosen: 'wait' },
+    ]);
+    expect(utilitiesOf({ decisions: [{ node: 'D', ...decided }] })!.get('D')).toEqual(decided);
   });
 
   it('reads the expected_utilities result and formats a utility', () => {
@@ -237,5 +268,25 @@ describe('expected utilities on decision cards (#908)', () => {
     const nodes = toFlowNodes(id, null, false, [], new Map([['D', { options: ['a', 'b'], expectedUtilities: [1, 2], best: 'b' }]]));
     expect(nodes[0].data.bars.map((b) => b.utility)).toEqual([1, 2]);
     expect(nodes[1].data.bars).toEqual([]);
+  });
+
+  it('reads why a decision has no numbers, also when it is made (#3528)', () => {
+    const noUtilities = { decide: 'E', enter: ['X'], remove: ['F'] };
+    const made = utilitiesOf({ decisions: [{ node: 'D', options: ['a', 'b'], expectedUtilities: [null, null], best: 'a', fixedByEvidence: true, impossible: [], noUtilities: { reason: 'r', ...noUtilities }, noBest: null }] })!.get('D')!;
+    expect(decisionBars(['a', 'b'], made)).toEqual([
+      { state: 'a', probability: null, missing: noUtilities },
+      { state: 'b', probability: null, chosen: 'a' },
+    ]);
+  });
+
+  it('has the note of the earlier decision, and a missing number before a what-if (#3528)', () => {
+    const doc = { edges: [{ from: 'D1', to: 'X' }, { from: 'X', to: 'D2' }] } as NetworkDoc;
+    const eu = (more: object) => ({ options: ['a'], expectedUtilities: [null], best: null, ...more });
+    const missing = (decide: string) => eu({ noUtilities: { decide, enter: [], remove: [] } });
+    const note = (...entries: [string, ReturnType<typeof eu>][]) => utilitiesNote(doc, new Map(entries), messagesFor('en'));
+    expect(note(['D2', missing('D1')], ['D1', missing('D2')])).toContain('for D1 yet. This network is too large');
+    expect(note(['D1', eu({ noBest: ['F'] })], ['D2', missing('D1')])).toContain('for D2 yet');
+    expect(note(['D2', eu({ noBest: ['F'] })], ['D1', eu({ noBest: ['F'] })])).toContain('No best option for D1');
+    expect(note(['D1', eu({ best: 'a' })])).toBeNull();
   });
 });

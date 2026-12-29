@@ -160,10 +160,13 @@ public class UnBBayesLearner implements StructureLearner {
 				matrix[r][k] = row[order[k]];
 			}
 		}
-		int[] repetitions = new int[data.size()];
-		Arrays.fill(repetitions, 1);
+		boolean counted = data.getCounts() != null;
+		int[] repetitions = counted ? data.getCounts() : new int[data.size()];
+		if (!counted) {
+			Arrays.fill(repetitions, 1);
+		}
 		beforeSearch(variables);
-		new AlgorithmController(variables, matrix, repetitions, data.size(), pamp.clone(), false);
+		new AlgorithmController(variables, matrix, repetitions, data.size(), pamp.clone(), counted);
 		Dag ret = new Dag(data.getNames());
 		for (int k = 0; k < order.length; k++) {
 			for (Node parent : variables.get(k).getParents()) {

@@ -7,13 +7,12 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { Messages } from '../i18n';
-import type { NetworkStore } from '../protocol/store';
+import { TOO_LARGE_TO_SEND, type NetworkStore } from '../protocol/store';
 import type { NetworkDoc } from '../protocol/types';
 import { Icon } from '../shell/Icon';
 import { Tip } from '../shell/Tip';
 import { download } from '../canvas/exportImage';
 import { MAX_FILE_BYTES, parseScenarioCsv, resultsCsv, type ScenarioFile, type ScenariosData } from './scenarios';
-import { MAX_OP_CHARS, opChars } from '../canvas/clipboard';
 import { treeRows, type JunctionTreeData } from './junctionTree';
 import {
   findingText,
@@ -61,12 +60,16 @@ interface Run<T> {
   outcome: Outcome<T> | null;
 }
 
-function useRead<T>(store: NetworkStore, doc: NetworkDoc) {
+function useRead<T>(store: NetworkStore, doc: NetworkDoc, messages: Messages) {
   const [run, setRun] = useState<Run<T> | null>(null);
   const start = (action: string, args: Record<string, unknown> | null) => {
     const version = doc.version;
     setRun({ version, outcome: null });
-    void store.read(action, args).then((answer) => setRun({ version, outcome: outcome<T>(answer) }));
+    void store.read(action, args).then((answer) => {
+      const tooLarge = answer.error?.code === TOO_LARGE_TO_SEND;
+      const why = action === 'query_scenarios' ? messages.scenariosTooBig : messages.readTooLarge;
+      setRun({ version, outcome: tooLarge ? { ok: false, error: why } : outcome<T>(answer) });
+    });
   };
   return { run, start, clear: () => setRun(null), outdated: run !== null && run.version !== doc.version };
 }
@@ -159,7 +162,7 @@ function ImpactTab({ store, doc, messages, enabled, onFind, onHighlight, node: a
   const [target, setTarget] = useState(asked && targets.includes(asked) ? asked : (targets[0] ?? ''));
   const node = doc.nodes.find((n) => n.name === target);
   const [state, setState] = useState(node?.states[0] ?? '');
-  const read = useRead<ImpactResult>(store, doc);
+  const read = useRead<ImpactResult>(store, doc, messages);
   // a target that got evidence or went away is replaced by the first one left
   useEffect(() => {
     if (!targets.includes(target)) {
@@ -265,7 +268,7 @@ function ImpactTab({ store, doc, messages, enabled, onFind, onHighlight, node: a
 function SeparationTab({ store, doc, messages, enabled, onFind, onHighlight, node: asked }: TabProps) {
   const [roles, setRoles] = useState<Record<string, Role>>(() => ({ ...initialRoles(doc), ...(asked ? { [asked]: 'x' as Role } : {}) }));
   const args = separationArgs(doc, roles);
-  const read = useRead<SeparationResult>(store, doc);
+  const read = useRead<SeparationResult>(store, doc, messages);
   const run = () => {
     if (args) {
       read.start('d_separated', args.y.length ? args : { x: args.x, z: args.z });
@@ -363,7 +366,7 @@ function SeparationTab({ store, doc, messages, enabled, onFind, onHighlight, nod
 }
 
 function CheckTab({ store, doc, messages, enabled, onFind, onHighlight }: TabProps) {
-  const read = useRead<CheckResult>(store, doc);
+  const read = useRead<CheckResult>(store, doc, messages);
   const run = () => read.start('check_network', null);
   const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
   useEffect(() => {
@@ -409,7 +412,7 @@ function CheckTab({ store, doc, messages, enabled, onFind, onHighlight }: TabPro
  * with the posteriors of the chosen nodes per row and a CSV of the results to download.
  */
 function ScenariosTab({ store, doc, messages, enabled }: TabProps) {
-  const read = useRead<ScenariosData>(store, doc);
+  const read = useRead<ScenariosData>(store, doc, messages);
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; parsed: ScenarioFile } | null>(null);
   const chance = doc.nodes.filter((n) => n.type === 'chance').map((n) => n.name);
@@ -418,7 +421,7 @@ function ScenariosTab({ store, doc, messages, enabled }: TabProps) {
   const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
   const args = file ? { scenarios: file.parsed.scenarios, targets: chosen } : null;
   // an op over the socket's message limit would close it (and be sent again on reconnect)
-  const tooBig = args !== null && opChars({ action: 'query_scenarios', args }) > MAX_OP_CHARS;
+  const tooBig = args !== null && store.tooLarge({ action: 'query_scenarios', args });
   const runnable = enabled && file !== null && file.parsed.problemCount === 0 && file.parsed.scenarios.length > 0 && chosen.length > 0 && !tooBig;
   const run = () => args && !tooBig && read.start('query_scenarios', args);
 
@@ -539,7 +542,7 @@ function ScenariosTab({ store, doc, messages, enabled }: TabProps) {
  * their separators; clicking a clique rings its nodes on the canvas.
  */
 function TreeTab({ store, doc, messages, onHighlight }: TabProps) {
-  const read = useRead<JunctionTreeData>(store, doc);
+  const read = useRead<JunctionTreeData>(store, doc, messages);
   const run = () => read.start('junction_tree', null);
   const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
   const [picked, setPicked] = useState<number | null>(null);
@@ -589,7 +592,7 @@ function TreeTab({ store, doc, messages, onHighlight }: TabProps) {
 
 function EvaluationTab({ store, doc, messages, enabled, onFind, onHighlight, node: asked }: TabProps) {
   const [setup, setSetup] = useState<EvaluationSetup>(() => initialSetup(doc, asked));
-  const read = useRead<EvaluationResult>(store, doc);
+  const read = useRead<EvaluationResult>(store, doc, messages);
   const built = evaluationArgs(doc, setup);
   const change = (next: Partial<EvaluationSetup>) => {
     setSetup((s) => ({ ...s, ...next }));

@@ -1,0 +1,665 @@
+{
+ "label": "exploratory, made after the results",
+ "published": {
+  "file": "docs/evidence/h5-confirmatory-e47644fc1/run/h5.json",
+  "sha256": "1eec9c26537d8565ff503f452f3ba5a2e86a1dbc1ff0d6fa531efae301b858de"
+ },
+ "databases": [
+  {
+   "label": "exploratory, made after the results",
+   "database": "rel-f1",
+   "rules": "main",
+   "held_out_values": 65820,
+   "values_per_template": {
+    "races.year": 221,
+    "races.round": 221,
+    "constructor_results.points": 2165,
+    "constructor_standings.points": 2166,
+    "constructor_standings.position": 2166,
+    "constructor_standings.wins": 2166,
+    "qualifying.position": 4305,
+    "results.grid": 4321,
+    "results.position": 4321,
+    "results.positionOrder": 4321,
+    "results.points": 4321,
+    "results.laps": 4321,
+    "results.milliseconds": 4321,
+    "results.fastestLap": 4321,
+    "results.rank": 4321,
+    "results.statusId": 4321,
+    "standings.points": 4507,
+    "standings.position": 4507,
+    "standings.wins": 4507
+   },
+   "plain_guessing": 1.3325236821027557,
+   "plain_guessing_per_template": {
+    "races.year": 1.1344335651199273,
+    "races.round": 1.1236864508484343,
+    "constructor_results.points": 1.0703299365190122,
+    "constructor_standings.points": 1.1010387058183189,
+    "constructor_standings.position": 1.090509385712416,
+    "constructor_standings.wins": 0.5337528671045858,
+    "qualifying.position": 1.0937818686238985,
+    "results.grid": 1.0965280197744176,
+    "results.position": 1.578690098481401,
+    "results.positionOrder": 1.0815575889934195,
+    "results.points": 0.8084687109611712,
+    "results.laps": 1.0966402594581506,
+    "results.milliseconds": 1.4320327834528024,
+    "results.fastestLap": 2.82075706176895,
+    "results.rank": 2.920568141211946,
+    "results.statusId": 1.5854333976455093,
+    "standings.points": 1.148490396757608,
+    "standings.position": 1.0668202679974959,
+    "standings.wins": 0.4398758975410178
+   },
+   "published_loss": {
+    "A0": 0.7846809137548238,
+    "ONE": 0.7659582417245533,
+    "FLAT": 1.4362019827486514,
+    "A0-CELL1": 0.7891733669564092
+   },
+   "published_loss_per_template": {
+    "races.year": {
+     "A0": 1.319426992026003,
+     "ONE": 0.7243608184862558,
+     "FLAT": 0.4935658563060643,
+     "A0-CELL1": 0.8788371862905835
+    },
+    "races.round": {
+     "A0": 0.9627102596595039,
+     "ONE": 0.8639901493839783,
+     "FLAT": 1.2959356042052739,
+     "A0-CELL1": 1.0717562792102977
+    },
+    "constructor_results.points": {
+     "A0": 0.968045446563776,
+     "ONE": 0.96804029990818,
+     "FLAT": 0.968045446563776,
+     "A0-CELL1": 0.9687989514839372
+    },
+    "constructor_standings.points": {
+     "A0": 0.7709831124379489,
+     "ONE": 0.8956434537430266,
+     "FLAT": 0.7155102769100428,
+     "A0-CELL1": 0.7709062617692056
+    },
+    "constructor_standings.position": {
+     "A0": 0.7402114313531132,
+     "ONE": 0.7402276216755914,
+     "FLAT": 0.9259698147133543,
+     "A0-CELL1": 0.7392977776458521
+    },
+    "constructor_standings.wins": {
+     "A0": 0.4289148815097131,
+     "ONE": 0.42890301276223913,
+     "FLAT": 0.5786633856765249,
+     "A0-CELL1": 0.4293749809758694
+    },
+    "qualifying.position": {
+     "A0": 1.008007121629419,
+     "ONE": 0.9822495656751864,
+     "FLAT": 1.605419671519514,
+     "A0-CELL1": 1.0068593501132639
+    },
+    "results.grid": {
+     "A0": 0.9453761387310047,
+     "ONE": 0.9633986543037355,
+     "FLAT": 1.9242853777956759,
+     "A0-CELL1": 0.9447117119572729
+    },
+    "results.position": {
+     "A0": 1.1689441737795803,
+     "ONE": 1.1689444878954671,
+     "FLAT": 1.5830444170900924,
+     "A0-CELL1": 1.2732206132853132
+    },
+    "results.positionOrder": {
+     "A0": 0.23047687653420026,
+     "ONE": 0.2341835087540725,
+     "FLAT": 0.24688767796062236,
+     "A0-CELL1": 0.23080963321168038
+    },
+    "results.points": {
+     "A0": 0.30470766133294935,
+     "ONE": 0.24854399992638945,
+     "FLAT": 0.339437366936687,
+     "A0-CELL1": 0.30122713413278956
+    },
+    "results.laps": {
+     "A0": 0.7861473025169028,
+     "ONE": 0.786147239576506,
+     "FLAT": 1.8160876252392713,
+     "A0-CELL1": 0.7861749537788528
+    },
+    "results.milliseconds": {
+     "A0": 0.9493922336330339,
+     "ONE": 0.9495137847419727,
+     "FLAT": 2.116928615344556,
+     "A0-CELL1": 0.9481328219029311
+    },
+    "results.fastestLap": {
+     "A0": 1.531413709977032,
+     "ONE": 1.3804157059658118,
+     "FLAT": 4.250579057523131,
+     "A0-CELL1": 1.5312021307079806
+    },
+    "results.rank": {
+     "A0": 1.0369900394781566,
+     "ONE": 1.0391534091650998,
+     "FLAT": 2.155372950753222,
+     "A0-CELL1": 1.018172816665089
+    },
+    "results.statusId": {
+     "A0": 0.4516310286456511,
+     "ONE": 0.4517028709066355,
+     "FLAT": 0.6533836036090005,
+     "A0-CELL1": 0.4584066928805683
+    },
+    "standings.points": {
+     "A0": 0.9190019364762297,
+     "ONE": 0.7881219659882414,
+     "FLAT": 1.164966172360097,
+     "A0-CELL1": 0.918949660217646
+    },
+    "standings.position": {
+     "A0": 0.6545650064160212,
+     "ONE": 0.6545823068866403,
+     "FLAT": 0.7655630877169532,
+     "A0-CELL1": 0.6536365807399545
+    },
+    "standings.wins": {
+     "A0": 0.31425916643402013,
+     "ONE": 0.34593024713371384,
+     "FLAT": 1.427074226718494,
+     "A0-CELL1": 0.31470411881662974
+    }
+   },
+   "same_as_a0_by_construction": []
+  },
+  {
+   "label": "exploratory, made after the results",
+   "database": "rel-f1",
+   "rules": "sensitivity",
+   "held_out_values": 65820,
+   "values_per_template": {
+    "races.year": 221,
+    "races.round": 221,
+    "constructor_results.points": 2165,
+    "constructor_standings.points": 2166,
+    "constructor_standings.position": 2166,
+    "constructor_standings.wins": 2166,
+    "qualifying.position": 4305,
+    "results.grid": 4321,
+    "results.position": 4321,
+    "results.positionOrder": 4321,
+    "results.points": 4321,
+    "results.laps": 4321,
+    "results.milliseconds": 4321,
+    "results.fastestLap": 4321,
+    "results.rank": 4321,
+    "results.statusId": 4321,
+    "standings.points": 4507,
+    "standings.position": 4507,
+    "standings.wins": 4507
+   },
+   "plain_guessing": 1.0360702507845296,
+   "plain_guessing_per_template": {
+    "races.year": 0.7207668878983452,
+    "races.round": 0.6953583762634092,
+    "constructor_results.points": 0.7715867597826208,
+    "constructor_standings.points": 0.7221296952448342,
+    "constructor_standings.position": 0.6768107524900264,
+    "constructor_standings.wins": 0.5337528671045858,
+    "qualifying.position": 0.6817912161259634,
+    "results.grid": 0.6900734369021875,
+    "results.position": 1.248186404618777,
+    "results.positionOrder": 0.6788955329924238,
+    "results.points": 0.8084687109611712,
+    "results.laps": 0.7033407635563126,
+    "results.milliseconds": 1.2256482167744718,
+    "results.fastestLap": 2.4342588959360576,
+    "results.rank": 2.5097100933324574,
+    "results.statusId": 1.4422051690609958,
+    "standings.points": 0.7225551636227507,
+    "standings.position": 0.691890746574725,
+    "standings.wins": 0.4398758975410178
+   },
+   "published_loss": {
+    "A0": 0.5497278831149954,
+    "ONE": 0.5628647852261568
+   },
+   "published_loss_per_template": {
+    "races.year": {
+     "A0": 0.25571939165169133,
+     "ONE": 0.4026430453361983
+    },
+    "races.round": {
+     "A0": 0.6466130178800105,
+     "ONE": 0.6466290238598504
+    },
+    "constructor_results.points": {
+     "A0": 0.7672899499288219,
+     "ONE": 0.7672929712318294
+    },
+    "constructor_standings.points": {
+     "A0": 0.47284283543134864,
+     "ONE": 0.5864833670279
+    },
+    "constructor_standings.position": {
+     "A0": 0.4173848152375562,
+     "ONE": 0.41740885489933705
+    },
+    "constructor_standings.wins": {
+     "A0": 0.5366341797098635,
+     "ONE": 0.47264177147741837
+    },
+    "qualifying.position": {
+     "A0": 0.6506296747978454,
+     "ONE": 0.6212253566916079
+    },
+    "results.grid": {
+     "A0": 0.5537261881545675,
+     "ONE": 0.6207283387067419
+    },
+    "results.position": {
+     "A0": 1.0887960715693223,
+     "ONE": 1.021507813031395
+    },
+    "results.positionOrder": {
+     "A0": 0.34008340478070986,
+     "ONE": 0.3709668808598847
+    },
+    "results.points": {
+     "A0": 0.34361648279004453,
+     "ONE": 0.35138325363334283
+    },
+    "results.laps": {
+     "A0": 0.38251959907718475,
+     "ONE": 0.3825171118948437
+    },
+    "results.milliseconds": {
+     "A0": 0.7952511268070468,
+     "ONE": 0.8022723166139267
+    },
+    "results.fastestLap": {
+     "A0": 0.9285557648803475,
+     "ONE": 0.9723513349715689
+    },
+    "results.rank": {
+     "A0": 0.7323097803943283,
+     "ONE": 0.735097328889537
+    },
+    "results.statusId": {
+     "A0": 0.35828884849684856,
+     "ONE": 0.35838981736246295
+    },
+    "standings.points": {
+     "A0": 0.3956703384322345,
+     "ONE": 0.4618730735608598
+    },
+    "standings.position": {
+     "A0": 0.2627283234156998,
+     "ONE": 0.2627282163188236
+    },
+    "standings.wins": {
+     "A0": 0.3545652270867841,
+     "ONE": 0.38895394032785763
+    }
+   },
+   "same_as_a0_by_construction": []
+  },
+  {
+   "label": "exploratory, made after the results",
+   "database": "rel-stack",
+   "rules": "main",
+   "held_out_values": 136962,
+   "values_per_template": {
+    "badges.Class": 45654,
+    "badges.Name": 45654,
+    "badges.TagBased": 45654
+   },
+   "plain_guessing": 0.6982541915297138,
+   "plain_guessing_per_template": {
+    "badges.Class": 0.2074161655270799,
+    "badges.Name": 1.8828139341479126,
+    "badges.TagBased": 0.004532474914148623
+   },
+   "published_loss": {
+    "A0": 0.6183674484010908,
+    "ONE": 0.6186564957737012,
+    "FLAT": 0.8856906691729827,
+    "A0-CELL1": 0.6184013571804122
+   },
+   "published_loss_per_template": {
+    "badges.Class": {
+     "A0": 0.2074161655270799,
+     "ONE": 0.2074161655270799,
+     "FLAT": 0.2074161655270799,
+     "A0-CELL1": 0.20741823157216524
+    },
+    "badges.Name": {
+     "A0": 1.6470890608056246,
+     "ONE": 1.647395948547227,
+     "FLAT": 2.425263313413266,
+     "A0-CELL1": 1.6470931369412554
+    },
+    "badges.TagBased": {
+     "A0": 0.0005971188705681173,
+     "ONE": 0.001157373246797106,
+     "FLAT": 0.024392528578602312,
+     "A0-CELL1": 0.000692703027816242
+    }
+   },
+   "same_as_a0_by_construction": [
+    "badges.Class"
+   ]
+  },
+  {
+   "label": "exploratory, made after the results",
+   "database": "rel-stack",
+   "rules": "sensitivity",
+   "held_out_values": 136962,
+   "values_per_template": {
+    "badges.Class": 45654,
+    "badges.Name": 45654,
+    "badges.TagBased": 45654
+   },
+   "plain_guessing": 0.47127269060816285,
+   "plain_guessing_per_template": {
+    "badges.Class": 0.2074161655270799,
+    "badges.Name": 1.20186943138326,
+    "badges.TagBased": 0.004532474914148623
+   },
+   "published_loss": {
+    "A0": 0.4231260732567022,
+    "ONE": 0.41506615231476907
+   },
+   "published_loss_per_template": {
+    "badges.Class": {
+     "A0": 0.2074161655270799,
+     "ONE": 0.2074161655270799
+    },
+    "badges.Name": {
+     "A0": 1.0612727935779935,
+     "ONE": 1.0354180862179627
+    },
+    "badges.TagBased": {
+     "A0": 0.0006892606650332258,
+     "ONE": 0.002364205199264972
+    }
+   },
+   "same_as_a0_by_construction": [
+    "badges.Class"
+   ]
+  },
+  {
+   "label": "exploratory, made after the results",
+   "database": "rel-salt",
+   "rules": "main",
+   "held_out_values": 3345762,
+   "values_per_template": {
+    "salesdocument.SALESOFFICE": 100182,
+    "salesdocument.SALESGROUP": 100182,
+    "salesdocument.CUSTOMERPAYMENTTERMS": 100182,
+    "salesdocument.SHIPPINGCONDITION": 100182,
+    "salesdocument.SALESDOCUMENTTYPE": 100182,
+    "salesdocument.SALESORGANIZATION": 100182,
+    "salesdocument.DISTRIBUTIONCHANNEL": 100182,
+    "salesdocument.ORGANIZATIONDIVISION": 100182,
+    "salesdocument.BILLINGCOMPANYCODE": 100182,
+    "salesdocument.TRANSACTIONCURRENCY": 100182,
+    "salesdocument.HEADERINCOTERMSCLASSIFICATION": 100182,
+    "salesdocumentitem.PLANT": 448752,
+    "salesdocumentitem.SHIPPINGPOINT": 448752,
+    "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": 448752,
+    "salesdocumentitem.PRODUCT": 448752,
+    "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": 448752
+   },
+   "plain_guessing": 1.0449582931968082,
+   "plain_guessing_per_template": {
+    "salesdocument.SALESOFFICE": 0.011594458161096135,
+    "salesdocument.SALESGROUP": 0.4775269136893547,
+    "salesdocument.CUSTOMERPAYMENTTERMS": 1.562467516396145,
+    "salesdocument.SHIPPINGCONDITION": 1.7034471643740108,
+    "salesdocument.SALESDOCUMENTTYPE": 0.9671895419627184,
+    "salesdocument.SALESORGANIZATION": 1.454595845141504,
+    "salesdocument.DISTRIBUTIONCHANNEL": 0.09244817470630162,
+    "salesdocument.ORGANIZATIONDIVISION": 0.0,
+    "salesdocument.BILLINGCOMPANYCODE": 1.4546202303937894,
+    "salesdocument.TRANSACTIONCURRENCY": 0.938857205030042,
+    "salesdocument.HEADERINCOTERMSCLASSIFICATION": 1.325560926948055,
+    "salesdocumentitem.PLANT": 1.1343177445152224,
+    "salesdocumentitem.SHIPPINGPOINT": 1.2404032053661542,
+    "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": 1.2366526741752686,
+    "salesdocumentitem.PRODUCT": 0.620595537945588,
+    "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": 1.3290825530445183
+   },
+   "published_loss": {
+    "A0": 0.3511603273854573,
+    "ONE": 0.35120146928184914,
+    "FLAT": 1.65898908407371,
+    "A0-CELL1": 0.3507484022461875
+   },
+   "published_loss_per_template": {
+    "salesdocument.SALESOFFICE": {
+     "A0": 0.011594458161096135,
+     "ONE": 0.011594458161096135,
+     "FLAT": 0.011594458161096135,
+     "A0-CELL1": 0.01160045756481595
+    },
+    "salesdocument.SALESGROUP": {
+     "A0": 0.47743933750002326,
+     "ONE": 0.47743922290631136,
+     "FLAT": 0.47743933750002326,
+     "A0-CELL1": 0.47746694974298176
+    },
+    "salesdocument.CUSTOMERPAYMENTTERMS": {
+     "A0": 1.503406724026822,
+     "ONE": 1.5034066931871781,
+     "FLAT": 1.503406724026822,
+     "A0-CELL1": 1.5034348365195753
+    },
+    "salesdocument.SHIPPINGCONDITION": {
+     "A0": 1.5698943400611487,
+     "ONE": 1.5699158741831145,
+     "FLAT": 1.5698943400611487,
+     "A0-CELL1": 1.569524363421843
+    },
+    "salesdocument.SALESDOCUMENTTYPE": {
+     "A0": 0.29776665101581706,
+     "ONE": 0.29784401594532295,
+     "FLAT": 0.29776665101581706,
+     "A0-CELL1": 0.2962412233747734
+    },
+    "salesdocument.SALESORGANIZATION": {
+     "A0": 1.2828334706299933,
+     "ONE": 1.2828581517251612,
+     "FLAT": 1.2828334706299933,
+     "A0-CELL1": 1.2823672967747841
+    },
+    "salesdocument.DISTRIBUTIONCHANNEL": {
+     "A0": 0.055445116229095336,
+     "ONE": 0.05544784232274081,
+     "FLAT": 0.055445116229095336,
+     "A0-CELL1": 0.05554095476894187
+    },
+    "salesdocument.ORGANIZATIONDIVISION": {
+     "A0": -0.0,
+     "ONE": -0.0,
+     "FLAT": -0.0,
+     "A0-CELL1": -0.0
+    },
+    "salesdocument.BILLINGCOMPANYCODE": {
+     "A0": 0.00047442830438274594,
+     "ONE": 0.0004986253555135577,
+     "FLAT": 0.00047442830438274594,
+     "A0-CELL1": 0.0004391234504242207
+    },
+    "salesdocument.TRANSACTIONCURRENCY": {
+     "A0": 0.6486673821447586,
+     "ONE": 0.6488248129114691,
+     "FLAT": 0.6486673821447586,
+     "A0-CELL1": 0.6456937786033916
+    },
+    "salesdocument.HEADERINCOTERMSCLASSIFICATION": {
+     "A0": 0.8965325649374333,
+     "ONE": 0.8965719575852065,
+     "FLAT": 0.8965325649374333,
+     "A0-CELL1": 0.8951252682625523
+    },
+    "salesdocumentitem.PLANT": {
+     "A0": 0.038485243388589566,
+     "ONE": 0.038686994193664725,
+     "FLAT": 0.038485243388589566,
+     "A0-CELL1": 0.03672929093159765
+    },
+    "salesdocumentitem.SHIPPINGPOINT": {
+     "A0": 0.008885723833374444,
+     "ONE": 0.008888319660737016,
+     "FLAT": 0.5144466406725057,
+     "A0-CELL1": 0.008951008406904997
+    },
+    "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": {
+     "A0": 0.5680237604785917,
+     "ONE": 0.5680411350774685,
+     "FLAT": 9.351954734649784,
+     "A0-CELL1": 0.5679897849380996
+    },
+    "salesdocumentitem.PRODUCT": {
+     "A0": 0.49153206685989714,
+     "ONE": 0.4915326369577718,
+     "FLAT": 0.8510156370128941,
+     "A0-CELL1": 0.49159152292309305
+    },
+    "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": {
+     "A0": 0.005638751796282266,
+     "ONE": 0.0056456954996047274,
+     "FLAT": 0.10744714593566831,
+     "A0-CELL1": 0.005710683762012366
+    }
+   },
+   "same_as_a0_by_construction": [
+    "salesdocument.SALESOFFICE",
+    "salesdocument.ORGANIZATIONDIVISION"
+   ]
+  },
+  {
+   "label": "exploratory, made after the results",
+   "database": "rel-salt",
+   "rules": "sensitivity",
+   "held_out_values": 3345762,
+   "values_per_template": {
+    "salesdocument.SALESOFFICE": 100182,
+    "salesdocument.SALESGROUP": 100182,
+    "salesdocument.CUSTOMERPAYMENTTERMS": 100182,
+    "salesdocument.SHIPPINGCONDITION": 100182,
+    "salesdocument.SALESDOCUMENTTYPE": 100182,
+    "salesdocument.SALESORGANIZATION": 100182,
+    "salesdocument.DISTRIBUTIONCHANNEL": 100182,
+    "salesdocument.ORGANIZATIONDIVISION": 100182,
+    "salesdocument.BILLINGCOMPANYCODE": 100182,
+    "salesdocument.TRANSACTIONCURRENCY": 100182,
+    "salesdocument.HEADERINCOTERMSCLASSIFICATION": 100182,
+    "salesdocumentitem.PLANT": 448752,
+    "salesdocumentitem.SHIPPINGPOINT": 448752,
+    "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": 448752,
+    "salesdocumentitem.PRODUCT": 448752,
+    "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": 448752
+   },
+   "plain_guessing": 0.8815984117861864,
+   "plain_guessing_per_template": {
+    "salesdocument.SALESOFFICE": 0.010997504293879284,
+    "salesdocument.SALESGROUP": 0.33204948005659535,
+    "salesdocument.CUSTOMERPAYMENTTERMS": 1.261726199033792,
+    "salesdocument.SHIPPINGCONDITION": 1.3006588025985637,
+    "salesdocument.SALESDOCUMENTTYPE": 0.9174402539074782,
+    "salesdocument.SALESORGANIZATION": 1.1418092032838483,
+    "salesdocument.DISTRIBUTIONCHANNEL": 0.09244817470630162,
+    "salesdocument.ORGANIZATIONDIVISION": 0.0,
+    "salesdocument.BILLINGCOMPANYCODE": 1.1418208219562265,
+    "salesdocument.TRANSACTIONCURRENCY": 0.8114724999091264,
+    "salesdocument.HEADERINCOTERMSCLASSIFICATION": 1.1704820865025607,
+    "salesdocumentitem.PLANT": 0.9489929468897245,
+    "salesdocumentitem.SHIPPINGPOINT": 1.0617217336671085,
+    "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": 1.1859672753715016,
+    "salesdocumentitem.PRODUCT": 0.4583242846818899,
+    "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": 1.0915777034723877
+   },
+   "published_loss": {
+    "A0": 0.3425143717730536,
+    "ONE": 0.3425259219923485
+   },
+   "published_loss_per_template": {
+    "salesdocument.SALESOFFICE": {
+     "A0": 0.010997504293879284,
+     "ONE": 0.010997504293879284
+    },
+    "salesdocument.SALESGROUP": {
+     "A0": 0.33198629817132486,
+     "ONE": 0.33198614437796764
+    },
+    "salesdocument.CUSTOMERPAYMENTTERMS": {
+     "A0": 1.2330097366755415,
+     "ONE": 1.2330096825934949
+    },
+    "salesdocument.SHIPPINGCONDITION": {
+     "A0": 1.2316878936528557,
+     "ONE": 1.231692282389877
+    },
+    "salesdocument.SALESDOCUMENTTYPE": {
+     "A0": 0.4489118306339861,
+     "ONE": 0.4490631345507688
+    },
+    "salesdocument.SALESORGANIZATION": {
+     "A0": 1.0623548269094074,
+     "ONE": 1.0623585466472083
+    },
+    "salesdocument.DISTRIBUTIONCHANNEL": {
+     "A0": 0.05845120166949806,
+     "ONE": 0.05845253330554622
+    },
+    "salesdocument.ORGANIZATIONDIVISION": {
+     "A0": -0.0,
+     "ONE": -0.0
+    },
+    "salesdocument.BILLINGCOMPANYCODE": {
+     "A0": 0.00044993803848340205,
+     "ONE": 0.0004762662636444842
+    },
+    "salesdocument.TRANSACTIONCURRENCY": {
+     "A0": 0.6444808138010472,
+     "ONE": 0.644481380704997
+    },
+    "salesdocument.HEADERINCOTERMSCLASSIFICATION": {
+     "A0": 0.9910698556700049,
+     "ONE": 0.9911147678482065
+    },
+    "salesdocumentitem.PLANT": {
+     "A0": 0.10413684368239194,
+     "ONE": 0.10416216373833394
+    },
+    "salesdocumentitem.SHIPPINGPOINT": {
+     "A0": 0.10343185210642807,
+     "ONE": 0.10343173250422967
+    },
+    "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": {
+     "A0": 0.5750061155406225,
+     "ONE": 0.575013738116402
+    },
+    "salesdocumentitem.PRODUCT": {
+     "A0": 0.3677032944250152,
+     "ONE": 0.36770514534005466
+    },
+    "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": {
+     "A0": 0.06094132234578598,
+     "ONE": 0.0609408937134283
+    }
+   },
+   "same_as_a0_by_construction": [
+    "salesdocument.SALESOFFICE",
+    "salesdocument.ORGANIZATIONDIVISION"
+   ]
+  }
+ ]
+}

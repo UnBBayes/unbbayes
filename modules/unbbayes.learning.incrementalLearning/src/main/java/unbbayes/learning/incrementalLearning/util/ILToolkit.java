@@ -57,6 +57,13 @@ public class ILToolkit extends LearningToolkit {
 		return ret;
 	}
 	
+	/**
+	 * The MDL score of a variable with these parents, on the old and the new cases together. The penalty takes the
+	 * number of cases from the same table as the rest of the score, so it has the old ones, and a row with a count
+	 * is worth that many (#3518).
+	 *
+	 * @param old the counts of the old cases, by state and by states of the parents
+	 */
 	protected double g(LearningNode variable, ArrayList<Node> parents,int[][]old){
 			double riSum = 0;
 			double qiSum = 0;
@@ -64,6 +71,7 @@ public class ILToolkit extends LearningToolkit {
 			  int  nijk = 0;
 			  int  ri   = variable.getEstadoTamanho();
 			  int  qi   = 1;
+			  long cases = 0;
 			  int ArrayNijk[][] = toIntArray(getFrequencies(variable,parents));
 			  updateFrequencies(ArrayNijk, old);			  
 			  if (parents != null && parents.size() > 0){
@@ -80,10 +88,11 @@ public class ILToolkit extends LearningToolkit {
 						 }
 					}
 					qiSum += riSum;
+					cases += nij;
 					nij = 0;
 					riSum = 0;
 			  }
-			  qiSum -= 0.5*qi*(ri -1)*log(caseNumber);
+			  qiSum -= 0.5*qi*(ri -1)*log(Math.max(1, cases));
 			  return qiSum;
 		}
 		

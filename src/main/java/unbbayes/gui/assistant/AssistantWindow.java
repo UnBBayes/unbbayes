@@ -89,28 +89,34 @@ public class AssistantWindow {
 			}
 
 			/**
-			 * Copies the lesson's network to ~/.unbbayes/lessons, so the user can save their own
-			 * copy, and opens it in a new window (#914).
+			 * Opens the lesson's network in a new window, as a copy without a file (#3354): Save asks where to put it,
+			 * so starting the lesson again never touches the user's work.
 			 */
 			public AssistantPanel.Target openLesson(String resource) {
+				java.nio.file.Path folder = null;
 				try {
-					java.io.File file = lessonFile(resource);
+					folder = java.nio.file.Files.createTempDirectory("unbbayes-lesson");
+					java.io.File file = lessonFile(resource, folder);
 					if (file == null) {
 						return null;
 					}
-					// as File > Open does with the network module: it reads the file into a new window
-					unbbayes.util.extension.UnBBayesModule window = frame.getController().loadNet(file,
-							new unbbayes.gui.NetworkWindow(new unbbayes.prs.bn.ProbabilisticNetwork("lesson")));
+					unbbayes.util.extension.UnBBayesModule window = frame.loadCopy(file,
+							new NetworkWindow(new unbbayes.prs.bn.ProbabilisticNetwork("lesson")),
+							resource.replaceFirst("\\.[^.]*$", ""));
 					if (window == null) {
 						return null;
 					}
-					window.setFile(file);
 					frame.addWindow(window);
 					window.setVisible(true);
 					window.setSelected(true);
 					return selected(frame, registry);
 				} catch (java.io.IOException | java.beans.PropertyVetoException e) {
 					return null;
+				} finally {
+					if (folder != null) {
+						new java.io.File(folder.toFile(), resource).delete();
+						folder.toFile().delete();
+					}
 				}
 			}
 		};
@@ -133,13 +139,13 @@ public class AssistantWindow {
 	}
 
 	/**
-	 * A lesson's network, copied from the lessons folder on the classpath to
-	 * {@code ~/.unbbayes/lessons/} (#914).
+	 * A lesson's network, copied from the lessons folder on the class path into {@code folder}, for the editor to read.
 	 *
 	 * @param resource a file name in {@link unbbayes.assistant.Lesson#FOLDER}
+	 * @param folder   an empty folder
 	 * @return the copy, or null if there is no such file
 	 */
-	static java.io.File lessonFile(String resource) throws java.io.IOException {
+	static java.io.File lessonFile(String resource, java.nio.file.Path folder) throws java.io.IOException {
 		if (!resource.matches("[A-Za-z0-9_.-]+")) {
 			return null;
 		}
@@ -148,11 +154,9 @@ public class AssistantWindow {
 			if (in == null) {
 				return null;
 			}
-			java.io.File folder = new java.io.File(System.getProperty("user.home"), ".unbbayes/lessons");
-			folder.mkdirs();
-			java.io.File file = new java.io.File(folder, resource);
-			java.nio.file.Files.copy(in, file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			return file;
+			java.nio.file.Path file = folder.resolve(resource);
+			java.nio.file.Files.copy(in, file);
+			return file.toFile();
 		}
 	}
 

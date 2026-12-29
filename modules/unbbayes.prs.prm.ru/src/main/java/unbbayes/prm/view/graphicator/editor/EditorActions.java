@@ -74,6 +74,8 @@ import com.mxgraph.util.png.mxPngImageEncoder;
 import com.mxgraph.util.png.mxPngTextDecoder;
 import com.mxgraph.view.mxGraph;
 
+import unbbayes.prm.util.FileWindows;
+
 /**
  *
  */
@@ -552,7 +554,7 @@ public class EditorActions {
                     } else if (editor.getCurrentFile() != null) {
                         wd = editor.getCurrentFile().getParent();
                     } else {
-                        wd = System.getProperty("user.dir");
+                        wd = FileWindows.startFolder();
                     }
 
                     JFileChooser fc = new JFileChooser(wd);
@@ -605,6 +607,7 @@ public class EditorActions {
                         return;
                     } else {
                         lastDir = fc.getSelectedFile().getParent();
+                        FileWindows.remember(fc);
                     }
 
                     filename = fc.getSelectedFile().getAbsolutePath();
@@ -1261,11 +1264,6 @@ public class EditorActions {
     public static class ImportAction extends AbstractAction {
 
         /**
-         *
-         */
-        protected String lastDir;
-
-        /**
          * Loads and registers the shape as a new shape in mxGraphics2DCanvas
          * and adds a new entry to use that shape in the specified palette
          *
@@ -1307,8 +1305,7 @@ public class EditorActions {
             BasicGraphEditor editor = getEditor(e);
 
             if (editor != null) {
-                String wd = (lastDir != null) ? lastDir : System
-                        .getProperty("user.dir");
+                String wd = FileWindows.startFolder();
 
                 JFileChooser fc = new JFileChooser(wd);
 
@@ -1321,7 +1318,7 @@ public class EditorActions {
                 int rc = fc.showDialog(null, mxResources.get("importStencil"));
 
                 if (rc == JFileChooser.APPROVE_OPTION) {
-                    lastDir = fc.getSelectedFile().getParent();
+                    FileWindows.remember(fc);
 
                     try {
                         if (fc.getSelectedFile().isDirectory()) {
@@ -1452,8 +1449,7 @@ public class EditorActions {
                     mxGraph graph = editor.getGraphComponent().getGraph();
 
                     if (graph != null) {
-                        String wd = (lastDir != null) ? lastDir : System
-                                .getProperty("user.dir");
+                        String wd = FileWindows.startFolder();
 
                         JFileChooser fc = new JFileChooser(wd);
 
@@ -1495,6 +1491,7 @@ public class EditorActions {
 
                         if (rc == JFileChooser.APPROVE_OPTION) {
                             lastDir = fc.getSelectedFile().getParent();
+                            FileWindows.remember(fc);
 
                             try {
                                 if (fc.getSelectedFile().getAbsolutePath()

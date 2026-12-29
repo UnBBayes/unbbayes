@@ -20,7 +20,7 @@ It is useful without any LLM: it is also UnBBayes's scripting layer.
 | **Compilation is a cache** | A fingerprint of the structure and tables tells whether the junction tree is still good, so edits made in the editor are noticed too. `query` compiles by itself. |
 | **Default tables are flagged** | `add_node`, `add_edge` and state changes leave tables the user did not set. They are flagged until `set_cpt` sets them, and `compile` and `query` warn about them (principle 4 of the plan: ask, don't invent). |
 | **Small Bayesian networks first** (decision 6) | Chance, decision and utility nodes can be edited (influence diagrams since #908); `create_network` still builds chance nodes only. Limits on nodes, states and junction-tree size. |
-| **Java 8, no new dependency** | The core compiles for Java 8. |
+| **No new dependency** | The core compiles for Java 21 (Java 8 until Core 4.x). |
 
 ## Using it from Java
 
@@ -77,6 +77,10 @@ may differ from before). Not brought back: a table's provenance, the flag that a
 default, evidence on a removed node, and its folder, colour and explanation. An action has no
 inverse when a table it must write back is not valid.
 
+**Numeric nodes (#2803).** A table that is calculated from a distribution is never part of an inverse: it follows by itself.
+There is no inverse when a node with a distribution is removed, because no action sets one yet, or when the action moved the
+bins of another number, because the inverse would name bins that are gone. Undo works in both cases.
+
 A `batch` has an inverse too (#1210), but only when every action inside it has one: a `batch` of
 the inner inverses in reverse order, so the last change is taken back first. A batch cannot hold
 a batch, so an inner inverse that is itself a batch (`remove_node`'s) contributes its own calls.
@@ -119,7 +123,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 |---|---|---|---|
 | `new_network` | `name` | Starts an empty network, replacing the session's (and its evidence and undo history). | — |
 | `create_network` | `name`, `nodes`, `normalize` | Builds a whole network from one spec (each node: `name`, `states`, `description`, `parents`, `cpt` as `set_cpt` rows), replacing the session's. All or nothing; arcs that would make a cycle are refused and reported, missing tables and rows stay uniform and are listed; ends with a `check_network` report. | one step |
-| `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Returns the overview and any load warnings. | — |
+| `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Enters the evidence that a `.dne` file was saved with. Returns the overview and any load warnings. | — |
 | `save_network` | `path` (optional) | Saves as `.net` or `.xml`, by extension; without a path, to the last file. | — |
 | `describe_network` | — | Nodes (type, states, parents, children), arcs, evidence, default tables, compiled or not, what undo/redo would do. | read-only |
 | `add_node` | `name`, `type`, `states`, `description`, `x`, `y` | Adds a node. `type` is `chance` (the default: a uniform, flagged table), `decision` (`states` are its options; no table) or `utility` (no `states`; a table of zeros, flagged). | yes |
@@ -138,17 +142,18 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
 | `suggest_cpt` | `node`, `probabilities` or `rows`, `normalize` | Checks a whole table like `set_cpt` and returns it marked `suggested`, without writing it: the assistant offers numbers this way before asking the user (#919). | read-only |
 | `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
+| `set_distribution` | `node`, `distribution`, `type`, `unit`, `bins`, `edges` | With `type`, makes a chance node a number (#2803): its states become bins. Without it, calculates the table of a node with states from its parents. For a node that is a number already, what is left out stays. The language is in the [design](../design/lpd2.md). Refuses a change that gives any number more bins than the session's limit on states, also through the limits and intervals in the text, and a change that would move the bins under a child's hand-written table. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
 | `junction_tree` | — | Compiles with the log on and returns the desktop's compilation log (#965) and the junction tree: cliques and separators with their nodes and table sizes. Log cut at 200,000 characters. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
-| `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence (for an influence diagram, decisions with a finding are fixed and the others weighted uniformly, as in the marginals; #936); `evidence` here is a what-if for this query only. | read-only |
+| `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence (for an influence diagram, each open decision counts as if its option had been picked at random and nobody had said which; #3488); `evidence` here is a what-if for this query only. | read-only |
 | `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
-| `query_scenarios` | `scenarios`, `targets` | One query per scenario (#962), each with only its own findings, like the desktop's CSV evidence scenarios (`CSVMultiEvidenceIO`): posteriors and P(evidence) per scenario, or an `error` for a scenario whose evidence is impossible. In an influence diagram with an undecided decision, `set_evidence`, `query` and `query_scenarios` add a note (in `notes` and the summary) that P(evidence) assumes those decisions are chosen uniformly at random; none when every decision has a finding (#936). The session's evidence is left out and not changed. At most 1000 scenarios. | read-only |
+| `query_scenarios` | `scenarios`, `targets` | One query per scenario (#962), each with only its own findings, like the desktop's CSV evidence scenarios (`CSVMultiEvidenceIO`): posteriors and P(evidence) per scenario, or an `error` for a scenario whose evidence is impossible. In an influence diagram with an undecided decision, `set_evidence`, `query` and `query_scenarios` add a note (in `notes` and the summary) what P(evidence) and the probabilities mean then; none when every decision has a finding (#936, #3488). The session's evidence is left out and not changed. At most 1000 scenarios. | read-only |
 | `bounds` | `node` | The lower and upper probability of each state of a chance node (#2589, design [interval-answers.md](../design/interval-answers.md)), given the session's hard findings, over every choice of the rows inside the ranges of their provenance (`set_cpt`'s `range`). `method` is `exact` (every corner tried; at most 4096) or `outer` (a sound interval that may be wider), with `vertexCombinations`, `rowsDropped` and which tables were used, not needed or read as points. Refuses soft, likelihood and stale findings (`bounds_finding_not_hard`, `bounds_finding_stale`) and evidence that may have probability 0 (`bounds_refused`). | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
-| `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
-| `evaluate` | `target`, `evidence`, `method`, `sampleSize`, `seed`, `conditions`, `costs` | The desktop's network evaluation (#968): confusion matrix, PCC, and each evidence node's individual and marginal PCC, marginal improvement and cost rate, best first. Approximate (likelihood weighting; same numbers as the desktop for a seed) or exact (no `conditions`, at most 10,000 configurations). Conditions with probability 0 are refused (`impossible_evidence`). Runs on a copy; stopped after 60 s. | read-only |
+| `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one: `best` is the first of `bestOptions`, which has more than one if they are equally good (`unbbayes.prs.id.BestOptions` decides it, #3531). For a decision after another open one, the number is the best expected utility that can still be reached if this option is settled on now, whatever is learned before. An option under which the evidence is impossible has `null`, its name is in the decision's `impossible`, and it is never the best one (#3490; `unbbayes.prs.bn.numeric.OptionWeights` decides it). A decision whose numbers can be wrong because evidence depends on another open decision, or because the network is too large, has `null` for every option, and `noUtilities` gives the `reason`, what to `decide`, and the evidence to `enter` or to `remove`. If evidence depends on this decision itself while it is open, its numbers answer a what-if: `best` is `null`, `bestOptions` is empty, and `noBest` gives the `reason` and the `evidence` (#3528; `unbbayes.prs.id.MissingUtilities` decides both). While a decision is open, `bestPlan` says what follows from the best choices (#627): the next decision's best choice for each result, the probabilities if those choices are made, or which decision comes first. In a diagram that is too large for it, every node has the status `too_large` and no numbers (#3531). With no open decision it is null. Calculated by `unbbayes.prs.id.BestPlan`, on a copy. | read-only Where decisions can be made in any order, `bestPlan.order` is a sentence that says so and names the one the plan starts with (`unbbayes.prs.id.DecisionOrder`, #4120). |
+| `evaluate` | `target`, `evidence`, `method`, `sampleSize`, `seed`, `conditions`, `costs` | The desktop's network evaluation (#968): confusion matrix, PCC, and each evidence node's individual and marginal PCC, marginal improvement and cost rate, best first. Approximate (likelihood weighting; same numbers as the desktop for a seed) or exact (no `conditions`, at most 10,000 configurations). Conditions with probability 0 are refused (`impossible_evidence`). The PCC is the mean over the target's states, each with the same weight, without the states that can't happen under the conditions; `impossibleStates` names those (#3803). `unsampledStates` names the ones that can happen but that the sample missed. Runs on a copy; stopped after 60 s. | read-only |
 | `check_network` | — | Lists problems, each with a suggested fix: default, uniform or invalid tables, parents with no effect, probabilities near 0 or 1, unnamed states, isolated or cut-off nodes, large tables or cliques, compile failures. | read-only |
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
@@ -165,6 +170,9 @@ parents so that the **last listed parent varies fastest**, the order of Hugin `.
 without parents) or rows keyed by the parents' states (`rows`), in any order. With `partial: true`,
 `rows` may give only some rows and the others keep their values, so a table can be filled one row at a
 time; it stays flagged as a default while a row not yet given is still uniform (#721).
+With `NetworkSession.setNamedRowsOnly(true)`, a table with several different rows must come as `rows`, so that
+nobody has to know the order. The Assistant works this way: a language model that guessed the order put the user's
+numbers in the wrong rows (#4387).
 
 **Noisy-OR** (`set_cpt_noisy_or`, #721) fills a big table from a few numbers. `state` is the node's state
 that means the effect is present. Each cause is `{"parent": "Flu", "state": "yes", "probability": 0.8}`:
@@ -214,18 +222,27 @@ network itself was saved) and `open_network` skips it with a `provenance` warnin
 over 8 MiB is not read. When an arc or a state changed since a table's provenance was recorded,
 `save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
 
+**The note *learned from a file*** (#3408) belongs to the whole network, not to a table, and stays when an arc or a state
+changes. `save_network` writes it inside the `.net` or `.xml` file and `open_network` reads it. No action shows it to a
+model. See [File formats](../reference/file-formats.md#what-each-format-keeps).
+
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
 out (`{"not": "yes"}`), likelihood evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state),
 or soft evidence by Jeffrey's rule (`{"soft": [0.7, 0.3]}`, the probability each state should end
 up with given the other findings; the desktop's junction tree option "use soft evidence instead of
-likelihood evidence", #967). Soft findings are worked out from one propagation of the other
-findings, as on the desktop, so several soft findings that depend on each other land near their
-targets rather than on them.
+likelihood evidence", #967). The other findings go in first. With several soft findings, each node
+ends up on its target, within 0.00001, and the rest of the network changes as little as possible
+(#3494). `probabilityOfEvidence` is that of the other findings. If no probabilities fit all targets,
+the error is `impossible_evidence` and names them. If they only just fit, the answer is at most 0.001
+away from them, and the summary says so. An action that is still fitting after 20 s stops with `timeout` and changes nothing
+(#3886); `session.setSoftEvidenceLimit` sets another time, and `Duration.ZERO` means no limit. The time counts from the start of the
+action, so all actions of a `batch`, or all scenarios of `query_scenarios`, share it.
 A finding can also be a conditional likelihood (#966): `{"conditional": [{"given": {"Disease": "yes"},
 "weights": [0.9, 0.1]}, {"given": {"Disease": "no"}, "weights": [0.3, 0.7]}]}`, one row per
 combination of the given nodes' states. As in the desktop's dialog, it becomes a virtual node whose
 parents are the node and the given nodes, so they must share a clique of the junction tree (e.g. the
 node's parents); weights above 1 are divided by their sum.
+For a node that is a number, a finding is also its value, `{"value": 75}`, or a range, `{"range": [70, 80]}` (`null` for an open end).
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,

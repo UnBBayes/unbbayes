@@ -8,8 +8,11 @@ import importlib.util
 import io
 import json
 import os
+import pathlib
+import re
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +50,10 @@ def run(id_, rest_secs, last_end):
 class ParseTest(unittest.TestCase):
     def test_classes_with_their_module(self):
         got = cb.parse_surefire(LOG)
+        # a line as in Build 51629401768: LaTeX's own message came right behind the class
+        stuck = LOG.replace("in unbbayes.learning.TanWithoutBSearchTest", "in unbbayes.learning.TanWithoutBSearchTestERROR: Can't use the class")
+        self.assertNotEqual(LOG, stuck)
+        self.assertEqual(got, cb.parse_surefire(stuck))
         self.assertEqual([
             ("unbbayes.learning", "unbbayes.learning.TanWithoutBSearchTest", 0.96, 1),
             ("unbbayes.learning", "unbbayes.learning.bench.DefaultLearnerShdTest", 2.182, 3),
@@ -66,6 +73,27 @@ class ParseTest(unittest.TestCase):
         got = cb.parse_surefire(log, index={"a.OneTest": "one", "a.TwoTest": "two"})
         self.assertEqual([("core", "a.BeforeTest", 1.0, 1), ("one", "a.OneTest", 2.0, 1), ("two", "a.TwoTest", 3.0, 1),
                           ("?", "a.UnknownTest", 4.0, 1)], got)
+
+    def test_two_commands_side_by_side_take_the_module_from_the_source_tree(self):
+        # build.yml's rest (#3628): the two commands write into one log, so the last "surefire" line may be the other command's.
+        script = 'echo "Tested side by side: $BESIDE"\n'
+        mixed = ("[INFO] --- surefire:3.5.4:test (default-test) @ mebn ---\n"
+                 "[INFO] --- surefire:3.5.4:test (default-test) @ textmode ---\n"
+                 "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 76.0 s -- in a.GoldenTest\n"
+                 "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.0 s -- in a.TextTest\n")
+        index = {"a.GoldenTest": "mebn", "a.TextTest": "textmode"}
+        self.assertEqual([("mebn", "a.GoldenTest", 76.0, 1), ("textmode", "a.TextTest", 3.0, 2)],
+                         cb.parse_surefire(script + "Tested side by side: unbbayes.prs.mebn\n" + mixed, index))
+        # the script's own text, which every shard's log shows, says nothing
+        self.assertEqual(["textmode", "textmode"], [c[0] for c in cb.parse_surefire(script + mixed, index)])
+
+    def test_the_step_that_tests_side_by_side_says_so(self):
+        workflow = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        line = 'echo "Tested side by side: $BESIDE"'
+        self.assertEqual(1, workflow.count(line))
+        self.assertLess(workflow.index(line), workflow.index('-pl "$BESIDE"'))
+        self.assertIsNone(cb.PARALLEL_BUILD.search(line))
+        self.assertIsNotNone(cb.PARALLEL_BUILD.search(line.replace("$BESIDE", "unbbayes.prs.mebn")))
 
     def test_the_module_index_reads_artifact_ids_and_test_classes_from_the_tree(self):
         with tempfile.TemporaryDirectory() as d:
@@ -230,16 +258,30 @@ class FakeGitHub:
 
     def __init__(self, runs, jobs_of, page_size=100):
         self.runs, self.jobs_of, self.page_size, self.paths = runs, jobs_of, page_size, []
+        self.missing = ()
+        self.log = run(0, 42, "2026-12-23T07:05:00Z")["logs"]["2"] + "noise that is not kept\n"
 
     def json(self, path):
         self.paths.append(path)
         if "/actions/workflows/" in path:
             return {"workflow_runs": self.runs if "page=1" in path else []}
         run_id = int(path.split("/runs/")[1].split("/")[0])
+        if re.search(r"/actions/runs/\d+$", path):
+            return {"created_at": "2026-12-23T07:00:00Z"}
         page = int(path.split("page=")[-1])
         jobs = self.jobs_of[run_id]
         n = self.page_size
         return {"total_count": len(jobs), "jobs": jobs[(page - 1) * n:page * n]}
+
+    def file(self, path, target):
+        """All logs of a run as GitHub zips them: a file per job, and a folder with the steps of each."""
+        self.paths.append(path)
+        jobs = self.jobs_of[int(path.split("/runs/")[1].split("/")[0])]
+        with zipfile.ZipFile(target, "w") as z:
+            for n, j in enumerate(jobs):
+                if j["conclusion"] != "skipped" and j["name"] not in self.missing:
+                    z.writestr(f"{n}_{j['name']}.txt", self.log)
+                    z.writestr(f"{j['name']}/1_Set up job.txt", "a step")
 
     def text(self, path):
         self.paths.append(path)
@@ -248,13 +290,13 @@ class FakeGitHub:
 
 class CollectTest(unittest.TestCase):
     def collect(self, fake, cache, runs=20):
-        old = cb.gh_json, cb.gh_text
-        cb.gh_json, cb.gh_text = fake.json, fake.text
+        old = cb.gh_json, cb.gh_text, cb.gh_file
+        cb.gh_json, cb.gh_text, cb.gh_file = fake.json, fake.text, fake.file
         try:
             with contextlib.redirect_stderr(io.StringIO()):
-                return cb.collect(cache, runs)
+                return cb.collect(cache, runs) if isinstance(runs, int) else runs()
         finally:
-            cb.gh_json, cb.gh_text = old
+            cb.gh_json, cb.gh_text, cb.gh_file = old
 
     def test_skip_runs_are_cached_but_not_reported_and_the_queue_counts(self):
         listed = [api_run(30), api_run(29, "merge_group", "gh-readonly-queue/main/pr-1-a"),
@@ -275,6 +317,46 @@ class CollectTest(unittest.TestCase):
             calls = len(fake.paths)
             self.assertEqual(2, self.collect(fake, d))
             self.assertEqual(calls + 1, len(fake.paths), "a second collect only lists: every run and log is cached")
+
+    def test_a_run_that_is_listed_twice_counts_once(self):
+        jobs = run(1, 1, "2026-12-23T07:05:00Z")["jobs"]
+        fake = FakeGitHub([api_run(30), api_run(30), api_run(29)], {30: jobs, 29: jobs})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(2, self.collect(fake, d, runs=2))
+            self.assertEqual(["29", "30"], sorted(os.listdir(d)))
+
+    def test_all_logs_of_a_run_come_in_one_call(self):
+        fake = FakeGitHub([api_run(29)], {29: run(29, 1, "2026-12-23T07:05:00Z")["jobs"]})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(1, self.collect(fake, d))
+            self.assertEqual(1, len([p for p in fake.paths if p.endswith("/logs")]), fake.paths)
+            self.assertEqual({"jobs.json", "1.log", "2.log"}, set(os.listdir(os.path.join(d, "29"))), "the zip is not kept")
+
+    def test_a_job_that_the_zip_does_not_hold_is_fetched_alone(self):
+        fake = FakeGitHub([api_run(29)], {29: run(29, 1, "2026-12-23T07:05:00Z")["jobs"]})
+        fake.missing = ("headless",)
+        with tempfile.TemporaryDirectory() as d:
+            self.collect(fake, d)
+            self.assertTrue(any(p.endswith("/jobs/1/logs") for p in fake.paths))
+            self.assertTrue(os.path.exists(os.path.join(d, "29", "1.log")))
+
+    def test_a_parallel_build_is_still_seen_as_one_in_the_kept_lines(self):
+        text = cb.kept(["[INFO] Using the MultiThreadedBuilder implementation with a thread count of 3\n", "noise\n",
+                        "[INFO] --- surefire:3.2.5:test (default-test) @ wrong.module ---\r\n",
+                        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1 s -- in a.B\n"])
+        self.assertEqual([("right.module", "a.B", 1.0, 1)], cb.parse_surefire(text, {"a.B": "right.module"}))
+
+    def test_fetch_takes_any_run_and_says_when_no_test_ran(self):
+        fake = FakeGitHub([], {7: run(7, 1, "2026-12-23T07:05:00Z")["jobs"], 8: skip_run_jobs()})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(self.collect(fake, d, lambda: cb.fetch(7, os.path.join(d, "a"))))
+            self.assertIn("2.log", os.listdir(os.path.join(d, "a")))
+            calls = len(fake.paths)
+            tests = [j for j in skip_run_jobs() if cb.job_times(j) and cb.TEST_JOBS.match(j["name"])]
+            self.assertEqual(bool(tests), self.collect(fake, d, lambda: cb.fetch(8, os.path.join(d, "b"))))
+            self.assertEqual(calls + 2 + bool(tests), len(fake.paths))
+            with open(os.path.join(d, "a", "jobs.json"), encoding="utf-8") as f:
+                self.assertEqual({"id": 7, "created_at": "2026-12-23T07:00:00Z"}, json.load(f)["run"])
 
     def test_stops_at_the_wanted_number_of_runs(self):
         listed = [api_run(i) for i in range(50, 40, -1)]
@@ -322,6 +404,57 @@ class CacheTest(unittest.TestCase):
             with contextlib.redirect_stderr(err):
                 self.assertEqual(1, cb.main(["report", "--cache", os.path.join(d, "none")]))
             self.assertIn("run collect first", err.getvalue())
+
+
+class Newest(unittest.TestCase):
+    """Which Builds of main the guard's second look reads."""
+
+    def pick(self, listing, shards, n=2, look_back=60):
+        """`listing`: (id, ended at, the shards that ran[, branch]); the pull request's Build started at 12:00."""
+        def job(name, ran=True):
+            return {"id": 1, "name": name, "created_at": "2026-12-24T12:00:00Z", "started_at": "2026-12-24T12:00:05Z",
+                    "completed_at": "2026-12-24T12:01:00Z", "conclusion": "success" if ran else "skipped", "status": "completed"}
+        rows = [{"id": r[0], "event": "merge_group", "conclusion": "success", "updated_at": f"2026-12-24T{r[1]}:00Z",
+                 "head_branch": r[3] if len(r) > 3 else "gh-readonly-queue/main/pr-1"} for r in listing]
+        asked = []
+
+        def gh(path):
+            if "/jobs?" not in path:
+                self.assertIn("event=merge_group&status=success", path)
+                self.assertIn("created=%3C%3D2026-12-24T12:00:00Z", path)
+                return {"workflow_runs": rows}
+            rid = int(path.split("/runs/")[1].split("/")[0])
+            asked.append(rid)
+            jobs = [job("route")] + [job(f"modules shard ({s})") for s in next(r[2] for r in listing if r[0] == rid)]
+            return {"jobs": jobs, "total_count": len(jobs)}
+        real = cb.gh_json, cb.save_logs
+        cb.gh_json, cb.save_logs = gh, lambda *a: 1
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "jobs.json"), "w", encoding="utf-8") as f:
+                    # run again at 12:40: the jobs are new, the run and the main it tests are those of 12:00
+                    again = dict(job("build"), created_at="2026-12-24T12:40:00Z")
+                    json.dump({"run": {"id": 7, "created_at": "2026-12-24T12:00:00Z"}, "jobs": [again]}, f)
+                got = [int(os.path.basename(x)) for x in cb.newest(d, shards, os.path.join(d, "main"), n, look_back)]
+                self.assertEqual(sorted(got), sorted(int(x) for x in os.listdir(os.path.join(d, "main"))) if got else [])
+                return got, asked
+        finally:
+            cb.gh_json, cb.save_logs = real
+
+    def test_the_newest_that_ended_before_the_build_started_oldest_first(self):
+        got, asked = self.pick([(1, "11:10", ["rest"]), (4, "12:30", ["rest"]), (2, "11:20", ["rest"]), (3, "11:30", ["rest"])], ["rest"])
+        self.assertEqual([2, 3], got)
+        self.assertEqual([3, 2], asked, "no call for a Build that isn't needed")
+
+    def test_it_goes_further_back_for_a_shard_that_the_newest_did_not_run(self):
+        runs = [(1, "11:10", ["protege"]), (2, "11:20", ["rest"]), (3, "11:30", ["protege"]), (4, "11:40", ["rest"]), (5, "11:50", ["rest"])]
+        self.assertEqual([1, 3, 4, 5], self.pick(runs, ["protege"])[0])
+        self.assertEqual([4, 5], self.pick(runs, ["protege"], look_back=2)[0])
+
+    def test_builds_without_tests_and_other_branches_don_t_count(self):
+        runs = [(1, "11:10", ["rest"]), (2, "11:20", []), (3, "11:30", ["rest"], "gh-readonly-queue/release/pr-1")]
+        self.assertEqual([1], self.pick(runs, ["rest"])[0])
+        self.assertEqual([], self.pick([], ["rest"])[0])
 
 
 if __name__ == "__main__":

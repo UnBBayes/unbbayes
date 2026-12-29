@@ -38,7 +38,7 @@ descompacte cada um na pasta `plugins/` da sua pasta do UnBBayes:
 Abra o UnBBayes de novo. Aparece um menu **Amostragem** (*Sampling*) com **Amostragem lógica** (*Logic
 Sampling*), **Ponderação pela verossimilhança** (*Likelihood Weighting Sampling*) e **Amostragem de Gibbs**
 (*Gibbs Sampling*), e a janela **Opções Globais** (*Global Option*) do editor de redes passa a listar
-**Ponderação pela verossimilhança** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de Junção**
+**Ponderação pela verossimilhança** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de junção**
 (*Junction tree*).
 
 ## Números aleatórios e esta página
@@ -117,6 +117,19 @@ outros nós como a amostragem lógica e dá a cada caso um *peso*, a probabilida
 sorteados para os seus pais. Um caso com `E = yes` recebe peso 0,98, porque `P(X = yes | E = yes) = 0,98`; um
 caso com `E = no` recebe 0,05. A estimativa de uma probabilidade é a parcela ponderada dos casos.
 
+A evidência também pode dizer que um nó **não** está em um estado: segure **Ctrl** (**⌘** no Mac) e dê um duplo clique no
+estado. Esse nó é sorteado entre os outros estados, e o peso é a soma das probabilidades deles. Por exemplo, se X não é
+`yes`, a probabilidade de L ser `yes` é de apenas 0,12 %.
+
+A **evidência incerta** dá um número a cada estado, em vez de escolher um. O nó é então sorteado em proporção às suas
+probabilidades vezes esses números, e o peso é a soma dos produtos. Se os números dependem de outros nós, use a ponderação
+pela verossimilhança ou a árvore de junção: a amostragem de Gibbs recusa essa evidência com uma mensagem.
+
+!!! warning "UnBBayes 4: números errados para esses dois tipos de evidência"
+    Até o UnBBayes 4.54.0, a ponderação pela verossimilhança e a amostragem de Gibbs tomavam "não `yes`" por "`yes`", e a
+    evidência incerta pelo primeiro estado, sem aviso ([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)): com "X não é
+    `yes`", L fica em `yes` com cerca de 49 %. Para essa evidência, use a árvore de junção nessas versões.
+
 1. Abra `asia.net` (**Arquivo > Abrir...**, *File > Open...*).
 2. Clique no botão **Opções Globais** (*Global Option*, a engrenagem na barra de ferramentas do editor). Na aba
    **Algoritmo de Inferência** (*Inference Algorithm*), escolha **Ponderação pela verossimilhança**
@@ -130,24 +143,32 @@ caso com `E = no` recebe 0,05. A estimativa de uma probabilidade é a parcela po
 4. Na árvore de evidências, sob **X**, dê um duplo clique em **yes** e clique em **Propagar as evidências**
    (*Propagate evidence*). O UnBBayes sorteia de novo, com a evidência.
 
-![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,82%](../assets/tutorials/approximate-inference-pt/light/04-lw.png#only-light)
-![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,82%](../assets/tutorials/approximate-inference-pt/dark/04-lw.png#only-dark)
+![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,81%](../assets/tutorials/approximate-inference-pt/light/04-lw.png#only-light)
+![Depois de X = yes e Propagar as evidências com ponderação pela verossimilhança: L fica em yes com 48,81%](../assets/tutorials/approximate-inference-pt/dark/04-lw.png#only-dark)
 
 A probabilidade de `yes` de cada nó dado `X = yes`:
 
 | Nó | Exato | Ponderação pela verossimilhança |
 |---|---|---|
 | A | 1,32 % | 1,38 % |
-| S | 68,78 % | 69,25 % |
-| T | 9,24 % | 9,29 % |
-| L | 48,87 % | **48,82 %** |
+| S | 68,78 % | 69,27 % |
+| T | 9,24 % | 9,28 % |
+| L | 48,87 % | **48,81 %** |
 | B | 50,63 % | 50,34 % |
 | E | 57,60 % | 57,63 % |
-| D | 64,08 % | 63,57 % |
+| D | 64,08 % | 63,59 % |
 
 **Tolerância: 1,5 ponto.** Nas 200 execuções a maior diferença foi de 1,13 ponto. Os pesos deixam a estimativa
 mais ruidosa do que 100.000 casos sem peso deixariam, porque poucos casos pesados contam mais que muitos leves;
 quanto mais rara a evidência, mais ruído.
+
+A amostragem para depois de 60 segundos, mesmo que faltem amostras. A linha de status então avisa, por exemplo *A amostragem
+parou depois de 60 segundos. Amostras: 1.234.567 de 3.000.000*, e os números vêm das amostras que foram sorteadas.
+
+!!! warning "UnBBayes 4: números errados depois de 60 segundos"
+    Até o UnBBayes 4.54.0, as amostras que não foram sorteadas a tempo contavam como casos com todos os nós no primeiro
+    estado. Os números saíam errados, sem aviso ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). Se **Compilar
+    rede bayesiana** ou **Propagar as evidências** levar 60 segundos ou mais nessas versões, escolha uma amostra menor.
 
 ## 3. Amostragem de Gibbs
 
@@ -216,6 +237,7 @@ diz isso.
 - **Árvore de junção** sempre que couber na memória: é exata e, na *Asia*, instantânea.
 - **Ponderação pela verossimilhança** para redes grandes em que a evidência não é rara demais. Aumente o tamanho
   da amostra até os números pararem de mudar.
+  Se nenhuma amostra concordar com a evidência, ela avisa que a evidência é impossível ou rara demais, e não mostra números.
 - **Gibbs** para redes grandes, também com nós determinísticos ou evidência rara. Se ela avisar que não
   convergiu, aumente o tamanho da amostra.
 - **Amostragem lógica** para gerar dados a partir de uma rede, para testes ou para aprendizagem.

@@ -331,4 +331,26 @@ public class StructureConstraintsTest {
 		}
 		assertTrue("cycle: " + learned, KnownNetworks.isAcyclic(nodes));
 	}
+
+	@Test
+	public void aCopyIsOnItsOwn() {
+		StructureConstraints facts = new StructureConstraints().require("a", "b").forbid("b", "c")
+				.addTier(java.util.Arrays.asList("a", "b")).addTier(java.util.Arrays.asList("c"));
+		StructureConstraints copy = facts.copy();
+		assertEquals(facts.toString(), copy.toString());
+		copy.require("a", "c").forbid("c", "b").addTier(java.util.Arrays.asList("d"));
+		assertFalse(facts.isRequired("a", "c"));
+		assertTrue(facts.getForbiddenArcs().size() == 1 && facts.getTiers().size() == 2);
+	}
+
+	@Test
+	public void theCircleGoesTheWayOfItsArcs() {
+		StructureConstraints facts = new StructureConstraints().require("x", "a").require("a", "b").require("b", "c");
+		assertTrue(facts.getRequiredCircle().isEmpty());
+		java.util.List<String> circle = facts.require("c", "a").getRequiredCircle();
+		assertEquals(3, circle.size());
+		for (int i = 0; i < 3; i++) {
+			assertTrue(circle.toString(), facts.isRequired(circle.get(i), circle.get((i + 1) % 3)));
+		}
+	}
 }

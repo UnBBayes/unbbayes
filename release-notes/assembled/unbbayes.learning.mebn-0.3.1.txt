@@ -1,0 +1,2 @@
+==== release-notes/unbbayes.learning.mebn/4008.fix.md
+The advice about the columns of a link names the right table. The window said to add a copy of such a column to the table that has the link. It belongs in the table that the link points at. If you followed the old advice, take that copy out, add one to the other table and learn again.

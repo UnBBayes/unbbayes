@@ -1,15 +1,25 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
+import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -42,11 +52,13 @@ public class MEBNQueryService {
 	 * Soft evidence is only inserted when {@link #isUseSimpleSoftEvidenceInKB()} is true.
 	 *
 	 * @return the same knowledge base, for chaining
+	 * @throws IllegalArgumentException if a finding is a number and the knowledge base can't store one (#2595); it isn't cleared then
 	 */
 	public KnowledgeBase fillKnowledgeBase(MultiEntityBayesianNetwork mebn, KnowledgeBase knowledgeBase) {
 		if (mebn == null || knowledgeBase == null) {
 			throw new IllegalArgumentException("The MTheory and the knowledge base must not be null");
 		}
+		NumberFindings.check(mebn, knowledgeBase);
 		// must remove unwanted findings entered previously
 		knowledgeBase.clearKnowledgeBase();
 		knowledgeBase.createGenerativeKnowledgeBase(mebn);
@@ -77,9 +89,27 @@ public class MEBNQueryService {
 	 */
 	public SSBN generateSSBN(List<Query> queries, KnowledgeBase knowledgeBase, ISSBNGenerator generator)
 			throws Exception {
+		return generateSSBN(queries, knowledgeBase, generator, null);
+	}
+
+	/**
+	 * Like {@link #generateSSBN(List, KnowledgeBase, ISSBNGenerator)}, for a query that can be stopped (#2960).
+	 *
+	 * @param cancelled says whether to stop; null for never. An algorithm that can't be cancelled
+	 *                  ({@link CancellableSSBNGenerator#isCancellable()}) never looks at it and runs to its end.
+	 * @throws unbbayes.prs.mebn.ssbn.exception.QueryCancelledException if it stopped
+	 */
+	public SSBN generateSSBN(List<Query> queries, KnowledgeBase knowledgeBase, ISSBNGenerator generator,
+			BooleanSupplier cancelled) throws Exception {
 		if (generator == null) {
 			throw new IllegalArgumentException("No SSBN generator was given");
 		}
+		if (!(generator instanceof LaskeySSBNGenerator && ((LaskeySSBNGenerator) generator).isAnsweringNumbers())) {
+			NumberNotAnsweredException.check(queries); // here too, for the generators of plug-ins that are older than numbers (#2595)
+		}
+		// asked before the builder for polymorphism goes in: that one checks the signal like the default one it extends
+		boolean stoppable = cancelled != null && generator instanceof CancellableSSBNGenerator
+				&& ((CancellableSSBNGenerator) generator).isCancellable();
 		IBuilderStructure backup = null;
 		try {
 			if (isPolymorphismEnabled() && (generator instanceof LaskeySSBNGenerator)) {
@@ -87,12 +117,85 @@ public class MEBNQueryService {
 				((LaskeySSBNGenerator) generator).setBuilderStructure(AliasNodeBuilderStructure.newInstance());
 				Debug.println(getClass(), "Enabled simple polymorphism in builder structure.");
 			}
-			return generator.generateSSBN(queries, knowledgeBase);
+			SSBN ssbn = stoppable ? ((CancellableSSBNGenerator) generator).generateSSBN(queries, knowledgeBase, cancelled)
+					: generator.generateSSBN(queries, knowledgeBase);
+			if (ssbn != null) {
+				warnAboutTables(ssbn, queries);
+			}
+			return ssbn;
 		} finally {
 			if (backup != null) {
 				((LaskeySSBNGenerator) generator).setBuilderStructure(backup);
 			}
 		}
+	}
+
+	/**
+	 * Adds a warning for each table of the answer that names a variable its MFrag doesn't have. Such a table compiles, but the evidence
+	 * it should read counts for nothing. Earlier versions left files like that behind when a variable was renamed (#3472).
+	 */
+	private static void warnAboutTables(SSBN ssbn, List<Query> queries) {
+		Set<ResidentNode> tables = Collections.newSetFromMap(new IdentityHashMap<ResidentNode, Boolean>());
+		List<SSBNWarning> warnings = new ArrayList<SSBNWarning>();
+		for (ResidentNode node : nodesOf(ssbn, queries)) {
+			// another plug-in's compiler may have another language; LPD 2 has its own warnings, which come with the tables
+			if (node != null && Lpd2Parser.isLpd2(node.getTableFunction())) {
+				continue;
+			}
+			if (node == null || !tables.add(node) || node.getCompiler() != null && node.getCompiler().getClass() != Compiler.class) {
+				continue;
+			}
+			List<Object> arguments = new ArrayList<Object>();
+			arguments.add(node);
+			try {
+				for (LpdDiagnostic warning : LpdChecker.warnings(node.getTableFunction(), node)) {
+					if (warning.getCode() == LpdDiagnostic.Code.UNKNOWN_VARIABLE) {
+						arguments.add(warning);
+					}
+				}
+			} catch (RuntimeException e) {
+				Debug.println(MEBNQueryService.class, "The table of " + node + " could not be checked", e); // the answer is there
+			}
+			if (arguments.size() > 1) {
+				warnings.add(new SSBNWarning(SSBNWarning.UNKNOWN_VARIABLE_IN_TABLE, null, null, arguments.toArray()));
+			}
+		}
+		List<LpdTableWarning> aboutTables = new ArrayList<LpdTableWarning>();
+		if (ssbn.getSsbnNodeList() != null) {
+			for (SSBNNode node : ssbn.getSsbnNodeList()) {
+				aboutTables.addAll(node.getTableWarnings());
+			}
+		}
+		if (!aboutTables.isEmpty()) {
+			warnings.add(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null, LpdTableWarning.texts(aboutTables).toArray()));
+		}
+		if (!warnings.isEmpty()) {
+			if (ssbn.getWarningList() == null) {
+				ssbn.setWarningList(new ArrayList<SSBNWarning>());
+			}
+			ssbn.getWarningList().addAll(warnings);
+		}
+	}
+
+	/** @return the nodes whose tables the answer comes from; all of the model if the algorithm doesn't say */
+	private static List<ResidentNode> nodesOf(SSBN ssbn, List<Query> queries) {
+		List<ResidentNode> nodes = new ArrayList<ResidentNode>();
+		if (ssbn.getSimpleSsbnNodeList() != null) {
+			for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+				nodes.add(node.getResidentNode());
+			}
+		}
+		if (ssbn.getSsbnNodeList() != null) {
+			for (SSBNNode node : ssbn.getSsbnNodeList()) {
+				nodes.add(node.getResident());
+			}
+		}
+		if (nodes.isEmpty() && queries != null && !queries.isEmpty()) {
+			for (MFrag mfrag : queries.get(0).getResidentNode().getMFrag().getMultiEntityBayesianNetwork().getDomainMFragList()) {
+				nodes.addAll(mfrag.getResidentNodeList());
+			}
+		}
+		return nodes;
 	}
 
 	/**

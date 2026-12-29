@@ -5,13 +5,16 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import javax.swing.SwingUtilities;
 import javax.swing.undo.UndoManager;
@@ -23,16 +26,27 @@ import org.json.JSONObject;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.Finding;
 import unbbayes.actions.NetworkSession;
+import unbbayes.actions.NumericNodes;
 import unbbayes.actions.StepUndo;
 import unbbayes.prs.Node;
+import unbbayes.assistant.SessionWorkspace;
 import unbbayes.assistant.Workspace;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
+import unbbayes.controller.Observation;
 import unbbayes.controller.SENController;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericModelException;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.MissingUtilities;
 
 /**
  * The assistant's tools on the network open in an editor window (issue #489).
@@ -138,8 +152,16 @@ public class EditorWorkspace implements Workspace {
 			args = new JSONObject(args == null ? "{}" : args.toString()).put("evidence", merged);
 		}
 		NetworkSession reading = new NetworkSession(copy, new UndoManager(), null);
+		reading.setNamedRowsOnly(true); // suggest_cpt, as in the edits (#4387)
 		markDefaults(reading);
 		ActionResult result = registry.run(reading, action, args);
+		List<Node> waiting = window.getNetworkController().getSENController() == null ? new ArrayList<Node>()
+				: window.getNetworkController().getSENController().getFileEvidence().getNodes();
+		if (result.isOk() && !waiting.isEmpty() && result.getData().has("algorithm")) { // a calculation
+			result.getData().put("fileEvidenceNotCounted", "The file was saved with evidence on "
+					+ waiting.stream().map(Node::getName).collect(Collectors.joining(", "))
+					+ ". The window enters it with its first Compile, which wasn't yet, so these numbers don't count it.");
+		}
 		if (impact && result.isOk() && !skippedEvidence.isEmpty()) {
 			result.getData().put("windowEvidenceLeftOut", new JSONArray(skippedEvidence));
 		}
@@ -156,8 +178,8 @@ public class EditorWorkspace implements Workspace {
 
 	/**
 	 * The findings in the window; empty in edit mode. Must run on the Swing thread. A hard
-	 * finding is {@code "Node": "state"}; soft evidence, and a "not" finding (which the window
-	 * keeps as a likelihood with a 0), is {@code "Node": {"likelihood": [...]}}, so
+	 * finding is {@code "Node": "state"}; "not this state" (#3775) and the value or range of a number are as in {@link Finding};
+	 * soft evidence is {@code "Node": {"likelihood": [...]}}, so
 	 * evidence_impact's numbers match the window's (review of #784). A likelihood that depends on
 	 * other nodes' states can't be given that way: it is left out, and its node named in
 	 * {@link #skippedEvidence}.
@@ -186,9 +208,13 @@ public class EditorWorkspace implements Workspace {
 				}
 				ret.put(node.getName(), new JSONObject().put("likelihood", likelihood));
 			} else if (variable.hasEvidence()) {
-				ret.put(node.getName(), node.getStateAt(variable.getEvidence()));
+				String state = node.getStateAt(variable.getEvidence());
+				ret.put(node.getName(), (variable.isNegativeFinding() ? Finding.notState(state) : Finding.state(state)).toJSON());
 			}
 		}
+		// the value or range of a number, which its node doesn't know (#4031)
+		window.getNetworkController().getSENController().getAnswer().getObserved()
+				.forEach((number, finding) -> ret.put(number.getName(), Finding.numeric(finding).toJSON()));
 		return ret;
 	}
 
@@ -276,6 +302,7 @@ public class EditorWorkspace implements Workspace {
 					};
 					NetworkSession session = new NetworkSession((ProbabilisticNetwork) window.getNet(),
 							canvas.getUndoManager(), redraw);
+					session.setNamedRowsOnly(true); // a language model wrote the calls (#4387)
 					markDefaults(session);
 					JSONObject args = new JSONObject().put("actions", calls);
 					if (stepName != null) {
@@ -313,6 +340,7 @@ public class EditorWorkspace implements Workspace {
 					"this window cannot run inference"));
 		}
 		try {
+			DistributionRefusedException.check(window.getNet(), sen.getInferenceAlgorithm());
 			boolean compiledNow = false;
 			if (!onSwingThread(() -> window.isCompiled())) {
 				ActionResult failed = compile(sen);
@@ -325,6 +353,8 @@ public class EditorWorkspace implements Workspace {
 			return onSwingThread(() -> evidence(sen, args, compiled));
 		} catch (ActionException e) {
 			return ActionResult.failed(SHOW, e);
+		} catch (DistributionRefusedException e) {
+			return ActionResult.failed(SHOW, new ActionException(ActionException.UNSUPPORTED_NODE, e.getMessage(), null, e));
 		} catch (Exception e) {
 			return ActionResult.failed(SHOW,
 					new ActionException(ActionException.INTERNAL, "could not show it: " + e.getMessage(), null, e));
@@ -377,24 +407,30 @@ public class EditorWorkspace implements Workspace {
 	private ActionResult evidence(SENController sen, JSONObject args, boolean compiledNow) throws ActionException {
 		ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
 		NetworkSession names = new NetworkSession(net, new UndoManager(), null); // label and case resolution
-		Map<Node, Integer> findings = new LinkedHashMap<Node, Integer>();
+		Map<Node, Observation> findings = new LinkedHashMap<Node, Observation>(); // a node is in a state, or not in it (#3775)
 		for (Node node : net.getNodes()) {
 			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()
 					&& !((TreeVariable) node).hasLikelihood()) {
-				findings.put(node, ((TreeVariable) node).getEvidence());
+				TreeVariable variable = (TreeVariable) node;
+				findings.put(node, variable.isNegativeFinding() ? Observation.isNot(variable.getEvidence())
+						: Observation.is(variable.getEvidence()));
 			}
 		}
+		Map<ProbabilisticNode, NumericFinding> numbers = new LinkedHashMap<ProbabilisticNode, NumericFinding>(sen.getAnswer().getObserved());
 		List<String> cleared = new ArrayList<String>();
 		if (args.optBoolean("clear_all")) {
 			for (Node node : findings.keySet()) {
 				cleared.add(node.getName());
 			}
+			numbers.keySet().forEach(number -> cleared.add(number.getName()));
 			findings.clear();
+			numbers.clear();
 		}
 		JSONArray clear = args.optJSONArray("clear");
 		for (int i = 0; clear != null && i < clear.length(); i++) {
 			Node node = names.node(clear.getString(i));
-			if (findings.remove(node) != null) {
+			boolean number = numbers.remove(node) != null;
+			if (findings.remove(node) != null || number) {
 				cleared.add(node.getName());
 			}
 		}
@@ -405,34 +441,51 @@ public class EditorWorkspace implements Workspace {
 				if (!(node instanceof TreeVariable)) {
 					throw new ActionException(ActionException.INVALID_ARGUMENTS, node.getName() + " cannot take evidence");
 				}
-				findings.put(node, state(node, String.valueOf(evidence.get(key))));
+				NumericFinding number = NumericNodes.isNumber(node) ? number(node, evidence.get(key)) : null;
+				findings.remove(node);
+				numbers.remove(node);
+				if (number != null) {
+					numbers.put((ProbabilisticNode) node, number);
+				} else {
+					findings.put(node, observation(node, evidence.get(key)));
+				}
 			}
 		}
 		// rebuild: back to the priors, then every finding, then one propagation
-		sen.getInferenceAlgorithm().reset();
-		for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
-			((TreeVariable) finding.getKey()).addFinding(finding.getValue());
-		}
 		try {
-			sen.getInferenceAlgorithm().propagate();
+			sen.showObserved(findings, numbers);
 		} catch (Exception e) {
-			sen.getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
-			window.getEvidenceTree().updateTree(true);
+			if (e instanceof NumericModelException) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "this evidence can't be used: " + e.getMessage(),
+						"The window shows the evidence from before.", e);
+			}
+			if (e instanceof ImpossibleEvidenceException && ((ImpossibleEvidenceException) e).isTooImprobable()) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"this evidence is too improbable to compute an answer",
+						"It may be possible, but its probability is too small for the engine. Use fewer findings.", e);
+			}
 			throw new ActionException(ActionException.INVALID_ARGUMENTS,
 					"this evidence is impossible in the network: " + e.getMessage(),
 					"Its probability is 0; choose other states.", e);
 		}
-		window.getEvidenceTree().updateTree(false);
 		window.getGraphPane().repaint();
 
 		JSONObject shown = new JSONObject();
 		StringBuilder summary = new StringBuilder();
-		for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
-			String state = finding.getKey().getStateAt(finding.getValue());
-			shown.put(finding.getKey().getName(), state);
-			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(" = ").append(state);
+		for (Map.Entry<Node, Observation> finding : findings.entrySet()) {
+			String state = finding.getKey().getStateAt(finding.getValue().getState());
+			boolean not = finding.getValue().isNot();
+			shown.put(finding.getKey().getName(), (not ? Finding.notState(state) : Finding.state(state)).toJSON());
+			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(not ? " is not " : " = ").append(state);
 		}
+		numbers.forEach((number, finding) -> {
+			shown.put(number.getName(), Finding.numeric(finding).toJSON());
+			summary.append(summary.length() == 0 ? "" : ", ").append(number.getName()).append(" = ").append(finding);
+		});
 		JSONArray posteriors = new JSONArray();
+		StringBuilder notes = new StringBuilder();
+		Map<DecisionNode, Set<Integer>> impossible = sen.getAnswer().getImpossibleOptions(net);
+		Map<DecisionNode, MissingUtilities> missing = MissingUtilities.of(net);
 		JSONArray targets = args.optJSONArray("targets");
 		List<Node> nodes = new ArrayList<Node>();
 		if (targets != null && targets.length() > 0) {
@@ -447,17 +500,56 @@ public class EditorWorkspace implements Workspace {
 				continue;
 			}
 			JSONArray p = new JSONArray();
+			Set<Integer> without = impossible.getOrDefault(node, Collections.<Integer>emptySet());
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				p.put(((TreeVariable) node).getMarginalAt(i));
+				boolean noNumber = without.contains(i) || missing.containsKey(node) // #3490, #3528
+						|| ((TreeVariable) node).isWithoutAnswer(); // #4153
+				p.put(noNumber ? JSONObject.NULL : (Object) ((TreeVariable) node).getMarginalAt(i));
 			}
 			posteriors.put(new JSONObject().put("node", node.getName())
 					.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", p));
+			if (node instanceof DecisionNode) {
+				List<Node> below = MissingUtilities.findingsBelow((DecisionNode) node);
+				if (missing.containsKey(node)) {
+					notes.append(' ').append(missing.get(node).getText((DecisionNode) node, Node::getName, Locale.ROOT));
+				} else if (!below.isEmpty() && without.size() < node.getStatesSize() - 1) {
+					notes.append(' ').append(MissingUtilities.getNoBestText((DecisionNode) node, below, Node::getName, Locale.ROOT));
+				}
+			}
 		}
 		return ActionResult.ok(SHOW,
-				(summary.length() == 0 ? "No evidence" : "Evidence " + summary) + " shown in the window, propagated.",
+				(summary.length() == 0 ? "No evidence" : "Evidence " + summary) + " shown in the window, propagated." + notes,
 				new JSONObject().put("evidence", shown).put("cleared", new JSONArray(cleared))
+						.putOpt("units", SessionWorkspace.units(net, shown))
 						.put("posteriors", posteriors).put("compiledNow", compiledNow),
 				false);
+	}
+
+	/** @return what was observed of a number: 88, or one of the forms in {@link Finding}; null if it is about one of its steps: its name, or {@code {"not": name}} */
+	private static NumericFinding number(Node node, Object given) throws ActionException {
+		if (given instanceof Number) {
+			given = new JSONObject().put("value", given);
+		}
+		if (!(given instanceof JSONObject)) {
+			return null;
+		}
+		Finding finding = Finding.parse(node.getName(), given);
+		if (finding.getKind() == Finding.Kind.NOT_STATE) { // one of its steps is ruled out (#3775)
+			return null;
+		}
+		if (finding.getNumeric() == null) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS, node.getName() + " is a number and can't have this evidence",
+					"Give {\"value\": 85} or {\"range\": [80, 92]}.");
+		}
+		return finding.getNumeric();
+	}
+
+	/** @return what was observed of a node with states: a state's name, or {@code {"not": name}} (#3775) */
+	private static Observation observation(Node node, Object given) throws ActionException {
+		if (given instanceof JSONObject && ((JSONObject) given).length() == 1 && ((JSONObject) given).opt("not") instanceof String) {
+			return Observation.isNot(state(node, ((JSONObject) given).getString("not")));
+		}
+		return Observation.is(state(node, String.valueOf(given)));
 	}
 
 	/** The index of a state by name, ignoring case if no state matches exactly. */
@@ -591,6 +683,7 @@ public class EditorWorkspace implements Workspace {
 		File file = File.createTempFile("unbbayes-assistant-", ".net");
 		try {
 			NetIO io = new NetIO();
+			io.setToSaveEvidenceNodes(true); // or evidence_impact would leave the likelihood evidence out
 			io.save(file, network);
 			return (ProbabilisticNetwork) io.load(file);
 		} catch (IOException e) {

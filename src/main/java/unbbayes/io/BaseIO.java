@@ -100,5 +100,37 @@ public interface BaseIO {
 	public default java.util.List<LoadWarning> getLoadWarnings() {
 		return java.util.Collections.emptyList();
 	}
-   
+
+	/**
+	 * Gets the evidence that the last file of {@link #load(File)} has beside its network (#4119). The reader doesn't enter it, and
+	 * {@link #getLoadWarnings()} says so; see {@link FileEvidence} for how a program does.
+	 * @return the evidence; empty for a format without it, and for readers that don't read it. Never null.
+	 */
+	public default FileEvidence getEvidence() {
+		return FileEvidence.none();
+	}
+
+	/**
+	 * Says which files {@link #save(File, Graph)} writes for the file the user chose, so that UnBBayes can ask before it
+	 * replaces one of them (issue #3047). A format that adds an extension to the name, or writes another file beside it,
+	 * overrides this method.
+	 * @param output the file as it would be given to {@link #save(File, Graph)}
+	 * @param graph the network or model that would be saved: a format may name its files after what is in it. It can be null
+	 * if the window has none; the format then answers from the name alone
+	 * @return the files, whether they exist or not; empty if that depends on a format the user has not picked yet.
+	 * The default is the given file alone.
+	 */
+	public default java.util.List<File> getFilesWritten(File output, Graph graph) {
+		return java.util.Collections.singletonList(output);
+	}
+
+	/**
+	 * Says whether {@link #save(File, Graph)} and {@link #load(File)} keep the note that a network was learned from a file
+	 * ({@link unbbayes.prs.LearnedFromFile}, issue #3408) inside the file. If not, UnBBayes keeps it in a file beside the network.
+	 * @param file the file to save to or to open
+	 * @return the default is false
+	 */
+	public default boolean keepsLearnedFromFile(File file) {
+		return false;
+	}
 }

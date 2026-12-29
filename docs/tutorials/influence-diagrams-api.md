@@ -126,14 +126,86 @@ These are the numbers of steps 3 to 5 of [the GUI tutorial](influence-diagrams.m
    `ProbabilisticNetwork`. `JunctionTreeAlgorithm.run()` compiles it; for an influence diagram it also solves
    the decisions, from the last one back to the first. Decision nodes are `DecisionNode`s and chance nodes
    `ProbabilisticNode`s, both `TreeVariable`s: `getMarginalAt(i)` is a probability for a chance node and the
-   expected utility of option `i` for a decision node.
+   expected utility of option `i` for a decision node. An option under which the findings are impossible reads 0
+   there, which is no expected utility: `OptionWeights.impossible(net)` names these options, so leave them out before you
+   look for the best one. While another decision is open, a number can also be wrong if some of the evidence depends on
+   that decision. `MissingUtilities.of(net)` names the decisions whose numbers you must not use, each with the reason
+   (`getText`). If `MissingUtilities.findingsBelow(decision)` isn't empty, the numbers of that decision answer a what-if,
+   and no option is the best.
 2. **Decide.** A decision is entered like evidence: `addFinding(i)` on the decision node, then `propagate()`.
-   The same holds for an observation such as the test result. Enter them in the order they happen, and read
-   each decision once the decisions and observations before it are in: before that, its numbers do not use
-   them ([#627](https://github.com/UnBBayes/unbbayes/issues/627)).
+   The same holds for an observation such as the test result.
+   From UnBBayes 4.53.0, `addFinding(i, true)` rules option `i` of a decision out and leaves the others open, and
+   `OptionWeights.impossible(net)` names it too. A likelihood on a decision is refused.
+   Enter decisions and observations in the order they happen, and read
+   each decision once the decisions and observations before it are in: before that, the number of an
+   option is the best expected utility that can still be reached if you settle on it now, whatever you learn before.
 3. **One run per test result.** The program opens the diagram again for each result, as **Reset beliefs**
    does in the editor, decides to test, reads the result's probability, enters the result and compares the two
    options of `Drill`.
+
+## The best plan in one call
+
+The program above enters each result itself. `BestPlan.of(net)` does it for you, on a copy: your network and its
+findings do not change, and you do not need to compile it first.
+
+```java title="BestPlanExample.java"
+import java.io.File;
+import java.util.Arrays;
+
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.id.BestPlan;
+
+/** Prints what follows from the best choice of the first open decision. */
+public class BestPlanExample {
+
+    public static void main(String[] args) throws Exception {
+        ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(new File(args[0]));
+        for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
+            System.out.println(entry.getNode().getName() + ": " + entry.getStatus()
+                    + ", assumes " + entry.getAssumedChoices());
+            if (entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+                for (BestPlan.Result result : entry.getResults()) {
+                    System.out.println("  " + result.getGiven() + ": best " + result.getBest());
+                }
+            } else {
+                System.out.println("  " + Arrays.toString(rounded(entry.getValues())) + " " + entry.getBest());
+            }
+        }
+    }
+
+    private static double[] rounded(double[] values) {
+        for (int i = 0; i < values.length; i++) {
+            values[i] = Math.round(values[i] * 100) / 100.0;
+        }
+        return values;
+    }
+}
+```
+
+Run it the same way, with `examples/bn/net/oil-wildcatter.net`:
+
+```text title="Output"
+Test: EXPECTED_UTILITIES, assumes {}
+  [22.5, 20.0] [yes]
+Seismic: PROBABILITIES, assumes {Test=yes}
+  [0.24, 0.35, 0.41] []
+Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
+  {Seismic=closed}: best [yes]
+  {Seismic=open}: best [yes]
+  {Seismic=diffuse}: best [no]
+```
+
+- `Seismic` has its probabilities *if she tests*, and `getAssumedChoices()` says so.
+- `Drill` has its best choice for each result of `Seismic`. A result with probability 0 is left out.
+- Only the next decision is filled in. The decisions after it are `DECIDE_FIRST`, and `getDecision()` says which
+  decision to make first. In a very large diagram every node can be `TOO_LARGE`: then there are no numbers from
+  `BestPlan`, and `getDecision()` is null. It can help to enter what is already known, because there are fewer
+  results then.
+- From UnBBayes 4.54.0, decisions without an order between them are planned too, where the arcs show that the order makes no difference.
+  `DecisionOrder.of(net.getNodes())` has the order that UnBBayes chose, and `getChosenText()` says which decision the plan starts
+  with. Where the order can matter, `BestPlan.of` and `JunctionTreeAlgorithm.run()` refuse with a message that names the two decisions.
+- If two choices are equally good, `getBest()` has both, and what follows is a `TIE`, without numbers.
 
 ## Next steps
 

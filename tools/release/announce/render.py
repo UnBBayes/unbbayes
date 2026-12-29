@@ -37,6 +37,11 @@ Placeholders:
     ones, from ``releases.tsv``.
 ``{{plugin_table}}``
     the table of plug-in ZIPs, from ``plugins.tsv``.
+``{{plugin_links}}``
+    the same table for a release that attaches no plug-ins (#3344): each row links to the newest published ZIP,
+    from ``published.tsv``. ``check_published.py`` compares that file with GitHub.
+``{{published_plugin:<artifactId>}}``
+    that plug-in's version in ``published.tsv``.
 
 An unknown placeholder or plug-in is an error, so a typo cannot reach a published page. Each rendered file
 starts with a comment that names its template: edit the template, then run this script.
@@ -56,6 +61,9 @@ PREVIOUS = "4.22.18"
 
 #: The last release published on GitHub (2026-12-06): the notes of the next one say what changed since it.
 PUBLISHED = "4.38.64"
+
+#: The repository whose releases hold the plug-ins' ZIPs.
+REPO = "UnBBayes/unbbayes"
 
 #: The versions of the last published release (#781). Used by default; ``--versions`` overrides it, and
 #: ``tools/release/versions.txt`` is the fallback when this file does not exist (as in the tests).
@@ -153,6 +161,38 @@ def plugin_table(rows, versions):
     return "\n".join(lines)
 
 
+def read_published(path):
+    """Return ``{artifactId: (version, release tag, SHA-256)}`` from ``published.tsv``."""
+    published = {}
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 4 or parts[0] in published:
+            raise ValueError(f"{path}:{number}: expected one 'artifactId<TAB>version<TAB>tag<TAB>SHA-256' per plug-in, got {line!r}")
+        published[parts[0]] = tuple(parts[1:])
+    return published
+
+
+def zip_url(artifact, version, tag):
+    """The address of a plug-in's published ZIP."""
+    return f"https://github.com/{REPO}/releases/download/{tag}/{artifact}-{version}-dist.zip"
+
+
+def plugin_links(rows, published):
+    """Return the Markdown table that links to each plug-in's published ZIP (#3344)."""
+    lines = ["| Plug-in | Newest version | Tier | Also install |", "|---|---|---|---|"]
+    for artifact, tier, needs, label in rows:
+        for name in [artifact, *needs]:
+            if name not in published:
+                raise KeyError(f"no published ZIP for plug-in {name!r} in published.tsv")
+        version, tag, _ = published[artifact]
+        name = f"`{artifact}`" + (f" ({label})" if label else "")
+        also = ", ".join(f"`{need}`" for need in needs) or "—"
+        lines.append(f"| {name} | [{version}]({zip_url(artifact, version, tag)}) | {tier} | {also} |")
+    return "\n".join(lines)
+
+
 def read_releases(path):
     """Return the rows of ``releases.tsv``, newest first: ``(version, date_en, date_pt, summary_en, summary_pt)``."""
     rows = []
@@ -178,7 +218,7 @@ def release_values(releases, core, language):
     return {"latest_summary": latest[0][column + 2], "previous_releases": "\n".join(lines) or "None yet."}
 
 
-def render(template, versions, plugins, extra=None):
+def render(template, versions, plugins, extra=None, published=None):
     """Return ``template`` with every placeholder replaced; raise on an unknown one."""
     core = versions[set_versions.CORE]
     values = {"core": core, "previous": PREVIOUS, "published": PUBLISHED, **counts(core), **(extra or {})}
@@ -193,6 +233,10 @@ def render(template, versions, plugins, extra=None):
             return _version(versions, argument)
         if name == "plugin_table" and argument is None:
             return plugin_table(plugins, versions)
+        if name == "published_plugin" and argument:
+            return (published or {})[argument][0]  # a KeyError, as for an unknown plug-in
+        if name == "plugin_links" and argument is None:
+            return plugin_links(plugins, published or {})
         if name in values and argument is None:
             return values[name]
         raise KeyError(f"unknown placeholder {match.group(0)}")
@@ -245,6 +289,8 @@ def build(root, versions_file=None, site=None):
         versions_file or default_versions_file(root)))
     announce = root / "tools/release/announce"
     plugins = read_plugins(announce / "plugins.tsv")
+    published_file = announce / "published.tsv"
+    published = read_published(published_file) if published_file.exists() else {}
     releases_file = announce / RELEASES
     releases = read_releases(releases_file) if releases_file.exists() else []
     core = versions[set_versions.CORE]
@@ -256,7 +302,7 @@ def build(root, versions_file=None, site=None):
         template = (announce / "templates" / template_name).read_text(encoding="utf-8")
         extra = release_values(releases, core, "pt" if template_name.endswith("-pt.md") else "en") \
             if template_name.startswith("whats-new-index-") else None
-        out[path] = with_header(template_name, path.name, render(template, versions, plugins, extra))
+        out[path] = with_header(template_name, path.name, render(template, versions, plugins, extra, published))
     return out
 
 

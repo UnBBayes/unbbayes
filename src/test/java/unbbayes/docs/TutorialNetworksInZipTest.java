@@ -130,4 +130,12 @@ public class TutorialNetworksInZipTest {
 		assertTrue("the zip contains Pathfinder.net", examplesInZip().contains("examples/bn/net/Pathfinder.net"));
 		assertTrue("the file exists", root("examples/bn/net/Pathfinder.net").isFile());
 	}
+
+	/** The interval answers tutorial needs its network and the side file with the ranges; the network alone has none. */
+	@Test
+	public void theIntervalExampleShipsWithItsRanges() throws Exception {
+		Set<String> inZip = examplesInZip();
+		assertTrue("the network", inZip.contains("examples/bn/net/DiseaseTest.net"));
+		assertTrue("its ranges", inZip.contains("examples/bn/net/DiseaseTest.net.provenance.json"));
+	}
 }

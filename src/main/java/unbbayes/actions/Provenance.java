@@ -8,6 +8,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -23,6 +24,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
@@ -50,7 +52,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * its parents with their state counts. Adding or removing an arc, or changing the number of
  * states, makes the rows mean something else, so the provenance is then not reported or saved
  * ({@link #fits(CptLayout)}). It is kept in the session, though, so undoing that change brings
- * it back with the numbers it describes.
+ * it back with the numbers it describes. When the bins of a numeric parent move, under a table that is the same for all of
+ * them, the table's source stays ({@link #withoutStatesOf}).
  * <p>
  * <b>Persistence</b> is a side file next to the network file, {@code <file>.provenance.json}
  * (e.g. {@code asia.net.provenance.json}), written by {@code save_network} and read by
@@ -77,12 +80,10 @@ final class Provenance {
 
 	/** The side file's list of the tables nobody has set yet (#1522). */
 	static final String DEFAULT_TABLES = "defaultTables";
-	/** Appended to a network file's name to name its side file. */
-	static final String SIDE_FILE_SUFFIX = ".provenance.json";
 	/** The side file's {@code format} field. */
-	static final String FORMAT = "unbbayes-provenance";
+	static final String FORMAT = LearnedFromFileIO.SIDE_FILE_FORMAT;
 	/** The side file's {@code version} field. */
-	static final int VERSION = 1;
+	static final int VERSION = LearnedFromFileIO.SIDE_FILE_VERSION;
 	/** The longest reference accepted, in characters (a SQL query fits; a whole paper does not). */
 	static final int MAX_REFERENCE_LENGTH = 4000;
 	/** A number may lie this far outside its range (tables hold floats). */
@@ -138,6 +139,64 @@ final class Provenance {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * The provenance after the states of some parents changed, under a table that is the same for all of them (#2803): the table's
+	 * entry stays, and so does a row's own entry that is the same for all of their states. Other rows then have no source.
+	 *
+	 * @param now   the table as it is laid out now, with the same parents
+	 * @param moved the parents whose states changed
+	 * @param lost  run if a row's own entry doesn't stay; at most once
+	 * @return the provenance for the new layout; null if nothing is left
+	 */
+	Provenance withoutStatesOf(CptLayout now, Collection<Node> moved, Runnable lost) {
+		int others = 1; // combinations of the parents that didn't change
+		for (int i = 0; i < parents.length; i++) {
+			others *= moved.contains(parents[i]) ? 1 : parentSizes[i];
+		}
+		JSONObject[] kept = new JSONObject[others];
+		boolean[] seen = new boolean[others];
+		boolean differs = false;
+		for (int r = 0; r < rows.length; r++) {
+			int other = withoutStatesOf(r, parentSizes, moved);
+			if (!seen[other]) {
+				seen[other] = true;
+				kept[other] = rows[r];
+			} else if (kept[other] != rows[r] && (kept[other] == null || rows[r] == null || kept[other] == UNSOURCED
+					|| rows[r] == UNSOURCED || !kept[other].similar(rows[r]))) {
+				differs |= kept[other] != UNSOURCED || rows[r] != null;
+				kept[other] = UNSOURCED;
+			}
+		}
+		if (differs) {
+			lost.run();
+		}
+		int[] sizes = new int[parents.length];
+		for (int i = 0; i < sizes.length; i++) {
+			sizes[i] = parents[i].getStatesSize();
+		}
+		JSONObject[] after = new JSONObject[now.getRowCount()];
+		boolean any = table != null;
+		for (int r = 0; r < after.length; r++) {
+			after[r] = kept[withoutStatesOf(r, sizes, moved)];
+			any |= after[r] != null && after[r] != UNSOURCED;
+		}
+		return any ? new Provenance(now, table, after) : null;
+	}
+
+	/** The row's index if the table had only the parents that aren't in {@code moved}; the last parent varies fastest. */
+	private int withoutStatesOf(int row, int[] sizes, Collection<Node> moved) {
+		int index = 0;
+		int stride = 1;
+		for (int i = parents.length - 1; i >= 0; i--) {
+			if (!moved.contains(parents[i])) {
+				index += row % sizes[i] * stride;
+				stride *= sizes[i];
+			}
+			row /= sizes[i];
+		}
+		return index;
 	}
 
 	/** The table's entry (a copy), or null. */
@@ -318,7 +377,7 @@ final class Provenance {
 
 	/** The side file of a network file: {@code <file>.provenance.json}. */
 	static File sideFile(File networkFile) {
-		return new File(networkFile.getPath() + SIDE_FILE_SUFFIX);
+		return LearnedFromFileIO.sideFile(networkFile);
 	}
 
 	/**

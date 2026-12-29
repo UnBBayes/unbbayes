@@ -353,6 +353,63 @@ unchanged, except as below.
      Vehicle Identification's `any0` nodes. It is a limit of the engine, which this amendment does not change.
 4. **CI cost:** `tests/test_lback_run.py` gains 6 tests, under a second together, with no Java.
 
+## 13. Amendment 3 (2026-12-23): the gradient-boosting baseline's library
+
+This fixes what amendment 1, item 7, left to a later amendment. It is written before the baseline runs, and comes
+after amendment 4 in this file because it was merged later. Rommel allowed scikit-learn as an **optional extra only**,
+"for now", worried about its size (#2567, issuecomment-7997988273).
+
+1. **Library and version:** scikit-learn **1.9.1**, `sklearn.ensemble.HistGradientBoostingClassifier`.
+   - It is installed only by the extra `boosting` (`uv sync --extra boosting`). It pulls in joblib 1.6.0,
+     threadpoolctl 3.8.0, narwhals 2.31.0 and cloudpickle 3.1.3; numpy and scipy are already core.
+   - Installed size of the extra: about 35 MB (scikit-learn 31 MB), on macOS arm64 with Python 3.11.
+   - Neither the default install nor the preview plug-in zip contains any of them, and every module imports without
+     them. `tests/test_boosting_extra.py` checks all three.
+2. **Lock:** the baseline runs with the `uv.lock` of this amendment's merge commit, sha256
+   `e468c2d60dd0edd6070bbb426c79201bbdf60a24c915bde2cfa6e737b94984c9` as committed here. The boosting run records the
+   hash it used, in each world's measures and in the report; a different hash is reported, not hidden.
+3. **The target:** binary. The class is "the target is in the query's state", and the baseline gives the probability of
+   that class, which is what decision quality ranks and scores. A multiclass fit is not used.
+4. **Features: the one-row table**, as B1's baseline (plan, section 2.7) builds it. There is one row per instance of the
+   target, and it reads only the attributes the query treats as known: every other column for a mechanical query; the
+   listed ones and the given relations for a listed query.
+   - The slots are `ONE`'s candidate slots: paths of at most two steps to a known attribute (`core.candidate_slots`).
+   - A slot that reaches one instance (to-one) gives that instance's value, missing when there is none.
+   - A slot that reaches many (to-many) gives the count of related instances, the share of each state among them, and
+     the most frequent state. Ties go to the first state in the schema; with no related instance the share and the
+     mode are missing.
+   - **Encoding:** states, to-one values and modes are integer codes in the schema's state order, passed as categorical
+     features (`categorical_features`; every attribute has far fewer than 255 states). Counts and shares are numbers.
+     A missing value is NaN, which the library handles natively.
+   - Training rows come from the training world and test rows from the test world. The test world's target column is
+     never read.
+5. **Tuning: 10 candidates**, B1's rule (plan, section 2.7): the library defaults, plus 9 settings.
+   - The 9 settings are learning rate 0.03, 0.1 or 0.3 × at most 2, 4 or 8 leaves (`max_leaf_nodes`), each with at most
+     200 trees (`max_iter=200`).
+   - **`early_stopping=False` in all 10**, so no candidate draws a split of its own. The library's `'auto'` turns
+     early stopping on above 10,000 rows, with its own validation split.
+   - `random_state` is the world's test seed (section 5). Every other parameter is the library default.
+   - **Validation:** one fifth of the training rows of the target, rounded down, drawn with numpy's
+     `default_rng([test seed, target index])`. The target index is the query's place in the fixed queries. Each
+     candidate fits on the other four fifths and is scored by log-loss on the fold.
+   - **The lowest log-loss wins. Ties** (within 1e-12) go to the earlier candidate in this order: the defaults first,
+     then learning rate ascending, then leaves ascending. The winner is then fitted on all the training rows.
+   - **When the fold cannot choose**, the defaults are used without selection, and the report names the reason. That
+     is when the fold has fewer than 10 rows, or either part lacks one of the two classes.
+6. **When the baseline gives no answer:** if the training rows hold only one class (the state never drawn, or drawn
+   for every row), nothing is fitted. The baseline is "not answered (one class in training)" on that world, counted
+   in amendment 4's table of reasons like the engine's, and it gets no precision, log-loss or lift there.
+7. **The fold's limit:** training rows share related entities (two procurements with the same participant, two
+   reports of one object), so the fold is not independent of the rows that fit. It can favour a setting that
+   memorises shared neighbours. The choice is development tuning, not an estimate of accuracy.
+8. **Two lock hashes:** the learner ran with the counted runs' `uv.lock` (amendment 2), and the baseline runs with
+   this amendment's. The report states both.
+9. **The fallback, designed and not built:** if the extra has to go, for its size or by Rommel's word, the package
+   writes "a booster we wrote".
+   - It would be numpy only: gradient boosting on log-loss with leaf-limited trees over histogram bins (255, as the
+     library uses), with the same target, features, candidates, validation fold, tie rule and seed.
+   - It would be reported under that name, never as scikit-learn's, and fixed by its own amendment before it runs.
+
 ## 14. Amendment 5 (2026-12-23): the evaluation again, with an engine that checks its answers
 
 Section 13 is amendment 3 (the gradient-boosting baseline), a separate change (UnBBayes PR #2795). This amendment was
@@ -424,3 +481,33 @@ as below.
 8. **What replaces the report's do-not-cite note** (#2939): the new tables, or the statement that nothing changed. The
    earlier tables stay in the side-by-side view.
 9. **CI cost:** `tests/test_lback_run.py` gains 8 tests, about a second together, with no Java.
+
+## 15. Amendment 6 (2026-12-24): the baseline's `uv.lock`
+
+This changes one thing in amendment 3, item 2, before the baseline runs: the `uv.lock` that it runs with.
+
+- **Now:** sha256 `42fbf7dfd9d39968223bbff38cb19694397ed0739e54671bd0bbcce6c2cba86e`.
+- **Before:** `e468c2d60dd0edd6070bbb426c79201bbdf60a24c915bde2cfa6e737b94984c9`.
+- **The only difference** is the version of this package, 0.2.0 to 0.3.0.dev0 (#3639). Every other package has the same version and the same hashes.
+
+The boosting run still records the hash it used, and a different one is reported, not hidden.
+
+## 16. Amendment 7 (2026-12-25): the baseline's `uv.lock`, after 0.3.0
+
+This changes one thing in amendment 6, before the baseline runs: the `uv.lock` that it runs with.
+
+- **Now:** sha256 `4728cd654d7538f82f16f0a4d32cecadf10ed327e3b5ad6a4c04f175efb39b40`.
+- **Before:** `42fbf7dfd9d39968223bbff38cb19694397ed0739e54671bd0bbcce6c2cba86e`.
+- **The only difference** is the version of this package, 0.3.0.dev0 to 0.4.0.dev0 (#3998). Every other package has the same version and the same hashes.
+
+The boosting run still records the hash it used, and a different one is reported, not hidden.
+
+## 17. Amendment 8 (2026-12-26): the baseline's `uv.lock`, after the cut of 0.4.0
+
+This changes one thing in amendment 7, before the baseline runs: the `uv.lock` that it runs with.
+
+- **Now:** sha256 `ad8cb911a10588e533f5e1183232af2950fd65b122567014558f15bf43cbb3d5`.
+- **Before:** `4728cd654d7538f82f16f0a4d32cecadf10ed327e3b5ad6a4c04f175efb39b40`.
+- **The only difference** is the version of this package, 0.4.0.dev0 to 0.5.0.dev0 (#3994). Every other package has the same version and the same hashes.
+
+The boosting run still records the hash it used, and a different one is reported, not hidden.

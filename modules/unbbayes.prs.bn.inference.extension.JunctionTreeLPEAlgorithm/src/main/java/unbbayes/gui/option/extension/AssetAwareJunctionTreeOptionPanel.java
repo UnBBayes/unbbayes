@@ -16,9 +16,14 @@ import unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm;
 import unbbayes.util.Debug;
 
 /**
+ * The options of {@link AssetAwareInferenceAlgorithm}. <code>plugin.xml</code> doesn't offer it.
+ * 
  * @author Shou Matsumoto
- *
+ * @deprecated It can't be made: the constructor throws an {@link IllegalArgumentException}, because
+ * {@link AssetAwareInferenceAlgorithm} accepts only an incremental junction tree algorithm, and this panel gives it a
+ * {@link JunctionTreeAlgorithm}.
  */
+@Deprecated
 public class AssetAwareJunctionTreeOptionPanel extends JunctionTreeOptionPanel {
 
 	private static final long serialVersionUID = -528991137535805602L;

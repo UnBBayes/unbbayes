@@ -188,6 +188,28 @@ public class Assistant {
 	private static final Pattern PROMISE = Pattern.compile(
 			"\\b(?:i'll|i will|i'm going to|i am going to|let me|let's|i need to|now i|next,? i|then i"
 					+ "|first,? i|vou|vamos|preciso)\\b");
+	/**
+	 * Sent when a build stops with tables still to fill in (#3069), whatever the reply says: a
+	 * question, a promise or numbers in the text. {@code %s} lists the nodes. The source rule is
+	 * repeated so that being sent back never makes a guess look like data (#735).
+	 */
+	static final String BUILD_NOTE = "(UnBBayes: your reply was not shown to the user, because the network does "
+			+ "not work yet. The user asked for a working network and left the numbers to you, so don't ask. "
+			+ "These nodes still have no table: %s. If a node or an arrow is missing, add it first. Then call "
+			+ "set_cpt for each of these nodes: use the user's numbers where they gave any, and otherwise your own "
+			+ "estimates with source \"llm\", never another source for a number you chose. Then call "
+			+ "show_in_window.)";
+	/** Sent when Ollama could not read a tool call in the middle of a build, even after a retry (#3069). */
+	static final String MALFORMED_NOTE = "(UnBBayes: your last tool call could not be read, so nothing of it ran. "
+			+ "Go on with the build, with one simple tool call per reply.)";
+	/** Sent when every table is in but the network could not be compiled (#3069); {@code %s} is the error. */
+	static final String NOT_SHOWN_NOTE = "(UnBBayes: your reply was not shown to the user. Every table is filled "
+			+ "in, but the network could not be compiled: %s. Fix it with the edit tools, then call "
+			+ "show_in_window.)";
+	/** Sent once after UnBBayes itself finished a build (#3069); {@code %s} is what the window shows. */
+	static final String FINISHED_NOTE = "(UnBBayes: your reply was not shown to the user. Every table is filled "
+			+ "in, and the network is now arranged, compiled and shown in the user's window: %s. Now give the "
+			+ "answer in the four parts of rule 5, quoting only the numbers in the tables and in this result.)";
 	/** What {@link Workspace#SHOW} does, for the model. */
 	static final String SHOW_DESCRIPTION = "Works in the user's window, so they watch it happen: compiles the "
 			+ "network if needed (the window switches to run mode with probability bars), removes the evidence in "
@@ -391,10 +413,16 @@ public class Assistant {
 			return id;
 		}
 
-		/** The evidence in the window after this step: node name to state. */
+		/** The evidence in the window after this step: node name to state, or to an object as in {@link unbbayes.actions.Finding}. */
 		public JSONObject getEvidence() {
 			JSONObject ret = data.optJSONObject("evidence");
 			return ret == null ? new JSONObject() : ret;
+		}
+
+		/** @return the unit of a number with evidence, as it was in this step; null if it had none (#3775) */
+		public String getUnit(String node) {
+			JSONObject units = data.optJSONObject("units");
+			return units == null ? null : units.optString(node, null);
 		}
 
 		/** The nodes whose evidence this step removed. */
@@ -606,6 +634,10 @@ public class Assistant {
 	 * go on answering it.
 	 */
 	private String asked;
+	/** The running turn's build (#3069), or null if it is not one that must end with a working network. */
+	private BuildProgress build;
+	/** Whether the user's last message asks for a whole network and leaves the numbers to the assistant. */
+	private boolean buildAsked;
 	/** The answers and notes {@link #plainWords} rewrote in the running turn (#1728). */
 	private List<JSONObject> turnRewritten = new ArrayList<JSONObject>();
 
@@ -824,7 +856,8 @@ public class Assistant {
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
 				+ "of the effect with only that cause, plus a leak for none of them; set_cpt_noisy_or), or a usual "
-				+ "row plus the exceptions.\n"
+				+ "row plus the exceptions. A quantity with a value, such as a temperature or a price, can be a "
+				+ "number: set_distribution with a type, once the user agreed to its average and spread.\n"
 				+ (askFirst
 						? "5. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
 								+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "
@@ -918,15 +951,26 @@ public class Assistant {
 			if (!read && !editTools.contains(action.getName())) {
 				continue;
 			}
-			String description = action.getDescription() + (read ? ""
+			boolean table = "set_cpt".equals(action.getName()) || "suggest_cpt".equals(action.getName());
+			String description = action.getDescription()
+					+ (table ? " In this program, a node with parents takes 'rows' only: rows without names are refused." : "")
+					+ (read ? ""
 					: askFirst ? " (Proposed to the user, who applies or rejects it.)"
 							: " (Runs at once; the user can undo it.)");
-			ret.put(function(action.getName(), description, action.getInputSchema()));
+			JSONObject schema = action.getInputSchema();
+			if (table) {
+				schema = new JSONObject(schema.toString()); // the same as in the workspace's session (#4387)
+				schema.getJSONObject("properties").getJSONObject("probabilities").put("description",
+						"Only for a node without parents: one number per state. For a node with parents, give 'rows'");
+			}
+			ret.put(function(action.getName(), description, schema));
 		}
 		ret.put(function(Workspace.SHOW, SHOW_DESCRIPTION, new JSONObject().put("type", "object")
 				.put("properties", new JSONObject()
 						.put("evidence", new JSONObject().put("type", "object").put("description",
-								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}"))
+								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}, or to {\"not\": \"yes\"} for a state "
+										+ "that is ruled out. For a number, "
+										+ "{\"value\": 85} or {\"range\": [80, 92]}, with null for an end that is open"))
 						.put("clear", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
 								.put("description", "Nodes whose evidence to remove first"))
 						.put("clear_all", new JSONObject().put("type", "boolean").put("description",
@@ -970,6 +1014,8 @@ public class Assistant {
 		}
 		begin();
 		asked = text;
+		// #3069: step by step, a lesson or askFirst leave the pace and the numbers to the user
+		buildAsked = !askFirst && !stepByStep && lessonContext == null && BuildProgress.isRequest(text);
 		try {
 			knownText.add(text);
 			List<Step> steps = new ArrayList<Step>();
@@ -1259,6 +1305,7 @@ public class Assistant {
 		turnShown = new ArrayList<Shown>();
 		turnNotes = new ArrayList<String>();
 		turnRewritten = new ArrayList<JSONObject>();
+		build = buildAsked && networkIsEmpty() ? new BuildProgress() : null;
 		boolean sentBack = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			if (stopRequested) {
@@ -1271,6 +1318,20 @@ public class Assistant {
 				// stopped while the reply was being written: it is dropped, as if never asked
 				listener.draft("");
 				return stopped(steps, made, sources);
+			} catch (ChatClient.ChatException e) {
+				if (build == null || !client.isMalformedToolCall(e)) {
+					throw e;
+				}
+				listener.draft("");
+				if (round < MAX_ROUNDS - 1 && build.tryAgain()) {
+					messages.add(new JSONObject().put("role", "user").put("content", MALFORMED_NOTE));
+					continue;
+				}
+				return finish(unfinished(phrase("The model wrote a step that Ollama could not read, several times. "
+						+ "Ask again, or try a larger model.",
+						"O modelo escreveu várias vezes um passo que o Ollama não conseguiu ler. "
+								+ "Peça de novo ou tente um modelo maior."), made),
+						steps, null, made, sources);
 			}
 			listener.draft("");
 			messages.add(reply.getMessage());
@@ -1293,6 +1354,11 @@ public class Assistant {
 				return stopped(steps, made, sources);
 			}
 			if (reply.getToolCalls().isEmpty()) {
+				String back = build == null || round >= MAX_ROUNDS - 1 ? null : goOnBuilding(made);
+				if (back != null) {
+					messages.add(new JSONObject().put("role", "user").put("content", back));
+					continue;
+				}
 				List<String> guessed = NumberCheck.unsupported(reply.getText(), knownText);
 				if (!sentBack && !guessed.isEmpty() && round < MAX_ROUNDS - 1) {
 					// a text-only answer with made-up numbers: once per message, back to the tools
@@ -1317,13 +1383,15 @@ public class Assistant {
 					messages.add(new JSONObject().put("role", "user").put("content", NO_TOOLS_NOTE));
 					continue;
 				}
-				if (!sentBack && round < MAX_ROUNDS - 1 && announcesNextStep(reply.getText())) {
-					// said what it would do next, then stopped (#857): once per message, back to the tools
+				if (round < MAX_ROUNDS - 1 && announcesNextStep(reply.getText())
+						&& (!sentBack || (build != null && build.tryAgain()))) {
+					// said what it would do next, then stopped (#857): once per message, back to the
+					// tools; in a build, as often as its tries allow (#3069)
 					sentBack = true;
 					messages.add(new JSONObject().put("role", "user").put("content", PROMISE_NOTE));
 					continue;
 				}
-				return finish(reply.getText(), steps, null, made, sources);
+				return finish(unfinished(reply.getText(), made), steps, null, made, sources);
 			}
 			if (!askFirst) {
 				int before = made.size() + turnShown.size();
@@ -1376,7 +1444,86 @@ public class Assistant {
 		}
 		listener.draft("");
 		messages.add(reply.getMessage());
-		return finish(reply.getText(), steps, null, made, sources);
+		return finish(unfinished(reply.getText(), made), steps, null, made, sources);
+	}
+
+	/**
+	 * Called when the model stops during a build (#3069): the code, not the model, decides whether
+	 * the build is done. If only the layout or the window is left, it does them here.
+	 *
+	 * @return the note that sends the model back, or null to go on with the reply: the network
+	 *         works, it has no nodes yet, or the tries are used up
+	 */
+	private String goOnBuilding(List<Change> made) {
+		JSONObject network = described();
+		if (network == null || network.optJSONArray("nodes") == null || network.getJSONArray("nodes").length() == 0) {
+			return null; // nothing built: perhaps the model has to ask what the network is about
+		}
+		List<String> missing = build.missing(network);
+		if (!missing.isEmpty()) {
+			return build.tryAgain() ? String.format(BUILD_NOTE, String.join(", ", missing)) : null;
+		}
+		if (build.isShown()) {
+			return null;
+		}
+		ActionResult result = showBuild(made);
+		if (!result.isOk()) {
+			return build.tryAgain() ? String.format(NOT_SHOWN_NOTE, summary(result)) : null;
+		}
+		return build.askForAnswer() ? String.format(FINISHED_NOTE, result.toJSON()) : null;
+	}
+
+	/** Arranges, compiles and shows a build whose tables are all in. */
+	private ActionResult showBuild(List<Change> made) {
+		arrange(made);
+		ActionResult result = workspace.show(new JSONObject());
+		if (result.isOk()) {
+			shown(result);
+		}
+		return result;
+	}
+
+	/** Arranges a build's network in layers if the model has not (#1729, #3069), as a change the user can undo. */
+	private void arrange(List<Change> made) {
+		if (!build.needsLayout(described())) {
+			return;
+		}
+		List<ChatClient.ToolCall> calls = Collections.singletonList(
+				new ChatClient.ToolCall("unbbayes_layout", "layout_network", new JSONObject()));
+		ActionResult result = workspace.apply(new Proposal(calls).toBatch(), stepName);
+		if (result.isOk()) {
+			build.edited(calls);
+			if (workspace.lastApplied() != null) { // null when every node was already in its place
+				changed(calls, result, null, made);
+			}
+		}
+	}
+
+	/**
+	 * {@code text}, and what a build still lacks when it ends without a working network (#3069), so
+	 * the user is never left to find out. The names come from the network, not from the model.
+	 */
+	private String unfinished(String text, List<Change> made) {
+		JSONObject network = build == null ? null : described();
+		if (network == null || network.optJSONArray("nodes") == null || network.getJSONArray("nodes").length() == 0) {
+			return text;
+		}
+		List<String> missing = build.missing(network);
+		String left;
+		if (!missing.isEmpty()) {
+			left = phrase("The network isn't finished. These nodes still need their tables: ",
+					"A rede não está pronta. Estes nós ainda precisam das tabelas: ") + String.join(", ", missing) + ".";
+		} else if (!build.isShown() && !showBuild(made).isOk()) { // the last rounds may end before it was shown
+			left = phrase("The tables are filled in, but the network isn't compiled.",
+					"As tabelas estão preenchidas, mas a rede não está compilada.");
+		} else {
+			return text;
+		}
+		return text == null || text.trim().isEmpty() ? left : text.trim() + "\n\n" + left;
+	}
+
+	private String phrase(String english, String portuguese) {
+		return "pt".equals(locale.getLanguage()) ? portuguese : english;
 	}
 
 	/**
@@ -1400,11 +1547,10 @@ public class Assistant {
 			JSONArray batch = new Proposal(edits).toBatch();
 			ActionResult result = workspace.apply(batch, stepName);
 			if (result.isOk()) {
-				Change change = new Change(changes.size() + 1, edits, result, workspace.lastApplied(), text);
-				change.workspace = workspace;
-				changes.add(change);
-				made.add(change);
-				listener.change(change);
+				if (build != null) {
+					build.edited(edits);
+				}
+				changed(edits, result, text, made);
 				editOutcome = "Done (with the other edits of this reply, as one step the user can undo): "
 						+ result.toJSON();
 			} else {
@@ -1415,10 +1561,34 @@ public class Assistant {
 		}
 		List<JSONObject> ret = new ArrayList<JSONObject>();
 		for (ChatClient.ToolCall call : calls) {
+			if (build != null && !stopRequested && Workspace.SHOW.equals(call.getName())) {
+				arrange(made); // before showing: an edit takes the window out of run mode
+			}
 			ret.add(editTools.contains(call.getName()) ? toolMessage(call, editOutcome)
 					: stopRequested ? toolMessage(call, NOT_RUN) : runTool(call, steps, sources));
 		}
 		return ret;
+	}
+
+	/** Records a change that worked, and shows it to the user. */
+	private void changed(List<ChatClient.ToolCall> edits, ActionResult result, String text, List<Change> made) {
+		Change change = new Change(changes.size() + 1, edits, result, workspace.lastApplied(), text);
+		change.workspace = workspace;
+		changes.add(change);
+		made.add(change);
+		listener.change(change);
+	}
+
+	/** Records what the window now shows, for the user and the number check. */
+	private void shown(ActionResult result) {
+		knownText.add(result.toJSON().toString());
+		// the card is the record of it; no separate "ran" line
+		Shown shown = new Shown(++shownCount, result.getData());
+		turnShown.add(shown);
+		listener.shown(shown);
+		if (build != null) {
+			build.shown();
+		}
 	}
 
 	/** Runs a read-only tool or a docs search; anything else is refused with an error result. */
@@ -1441,6 +1611,11 @@ public class Assistant {
 			if (opened != null) {
 				// from now on every tool runs in the new window; the old one keeps its network and history
 				workspace = opened;
+				if (build != null) {
+					build.newWindow();
+				} else if (buildAsked) {
+					build = new BuildProgress();
+				}
 				content = new JSONObject().put("ok", true).put("summary", "A new, empty network is open in its own "
 						+ "window, and your tools now work on it. The network that was open is unchanged.").toString();
 				ok = true;
@@ -1453,12 +1628,8 @@ public class Assistant {
 		} else if (Workspace.SHOW.equals(call.getName())) {
 			ActionResult result = workspace.show(call.getArguments());
 			content = result.toJSON().toString();
-			knownText.add(content);
 			if (result.isOk()) {
-				// the card is the record of it; no separate "ran" line
-				Shown shown = new Shown(++shownCount, result.getData());
-				turnShown.add(shown);
-				listener.shown(shown);
+				shown(result);
 				return toolMessage(call, content);
 			}
 			ok = false;
@@ -1670,12 +1841,17 @@ public class Assistant {
 	}
 
 	private boolean networkIsEmpty() {
+		JSONObject network = described();
+		return network != null && network.optJSONArray("nodes") != null && network.getJSONArray("nodes").length() == 0;
+	}
+
+	/** What describe_network says of the workspace's network, or null if it cannot tell. */
+	private JSONObject described() {
 		try {
 			ActionResult r = workspace.read("describe_network", new JSONObject());
-			return r.isOk() && r.getData() != null && r.getData().optJSONArray("nodes") != null
-					&& r.getData().getJSONArray("nodes").length() == 0;
+			return r.isOk() ? r.getData() : null;
 		} catch (RuntimeException e) {
-			return false;
+			return null;
 		}
 	}
 

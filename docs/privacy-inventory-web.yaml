@@ -10,10 +10,31 @@ cookies:
     lifetime: about 30 days (observed expiry on 2026-12-16 was 2027-01-15)
     purpose: keeps a visitor's requests on the same server instance
     conditional: false
+  # The next four only on a server with sign-in on (unbbayes.web.auth.mode=on), which the hosted copy is not yet (#1353).
+  - name: __Host-ubb_session
+    set_by: the UnBBayes web server, on signing in (#1347)
+    lifetime: 90 days at most; the server ends it after 14 days without use
+    purpose: keeps a person signed in
+    conditional: true
+  - name: __Host-XSRF-TOKEN
+    set_by: the UnBBayes web server
+    lifetime: until the browser is closed
+    purpose: proves that a change comes from the editor's own page (CSRF protection)
+    conditional: true
+  - name: __Host-ubb_guest
+    set_by: the UnBBayes web server, with a visitor's first network (#1348)
+    lifetime: 90 days from its last use in the editor (unbbayes.web.auth.guest-cookie-lifetime)
+    purpose: opens a guest's networks again in the browser that made them; the server keeps only its hash
+    conditional: true
+  - name: __Host-ubb_grant
+    set_by: the UnBBayes web server, when somebody who is not signed in opens a share link (#1349)
+    lifetime: until the last link opened in this browser ends, and 90 days at most
+    purpose: keeps the networks open that share links opened in this browser; the server keeps only its hash
+    conditional: true
 storage:
   - key: unbbayes.recent
     kind: local
-    purpose: the start page's "Your recent networks (this browser)" list
+    purpose: the start page's "Your recent networks (this browser)" list. While somebody is signed in it has none of their own networks nor those they joined; a private network that a link opened is noted with their account's id, and leaves the list when that sign-in ends (#1349)
   - key: "unbbayes.owner.*"
     kind: local
     purpose: the edit token for each network this browser created (ownership)
@@ -48,10 +69,40 @@ storage:
   - key: unbbayes.author
     kind: session
     purpose: this tab's author name in the edit log, kept for the tab's life
+  - key: "unbbayes.unsent.*"
+    kind: local
+    purpose: edits the server hadn't confirmed when the page was left or hidden, or when the sign-in ended, with how the nodes they change looked before and after, per account (or for the browser, without an account), network and page, until they are made; after 30 days the app deletes them when it next starts in this browser (#3075, #3809)
+    conditional: true
+  - key: unbbayes.guest-banner
+    kind: session
+    purpose: the guest's banner was closed (#1348)
+    conditional: true
+  - key: unbbayes.cookie-bar
+    kind: local
+    purpose: the bar about cookies was closed, with the edition of its text, so that it does not come back on every visit; only on a server with sign-in on and a privacy notice (#3558)
+    conditional: true
+  - key: unbbayes.notice
+    kind: session
+    purpose: a message for the next page this tab loads, for example that a network was claimed, with its name; deleted as soon as that page shows it (#1349)
+    conditional: true
+  - key: unbbayes.share
+    kind: session
+    purpose: the id of the network whose Share dialog opens after signing in and keeping the network; deleted when it opens, or when the sign-in or the keeping is called off (#1349)
+    conditional: true
+# Not stored in the browser, but sent: every page makes a random id when it loads and keeps it only in its memory. It is in the
+# address of the editor's connection (page=...), so the hosting's request log can keep it. It says that a new connection belongs to
+# the same page as a silent one, and is gone when the page is closed or loaded again (#3809).
 files: []
 hosts:
   - host: unbbayes-web.goatcounter.com
     purpose: visit counting, hosted copy only; one image request per page load, fixed path, never a network id, name or content
+  # Only when a visitor opens a file from there (#1800). Their browser asks for it itself, without cookies or a referrer; as with
+  # any download, that site sees the visitor's address (IP). Our server takes no part.
+  - host: www.bnlearn.com
+    purpose: the file of a gallery model that we only link to, after the visitor chooses Open model
+    conditional: true
+  # A visitor may also type any address under "From the gallery or a URL", and their browser then asks that site in the same
+  # way. That is not listed as a host: a "*" here would make the check accept every host.
 subjects:
   - GoatCounter
   - visit counting

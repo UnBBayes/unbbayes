@@ -37,7 +37,7 @@ TABLES_MARK = "<!-- roadmap:tables -->"
 # The only fields roadmap.json may hold. Anything else fails the build: the repo is public.
 TOP_FIELDS = {"updated", "generated_from", "projects", "releases"}
 PROJECT_FIELDS = {"id", "name"}
-RELEASE_FIELDS = {"id", "project", "name", "column", "tracking", "milestone", "latest_by", "shipped"}
+RELEASE_FIELDS = {"id", "project", "name", "column", "tracking", "milestone", "shipped"}
 COLUMNS = ("Now", "Next", "Later", "Shipped")
 _MONTH = re.compile(r"^(January|February|March|April|May|June|July|August|September|October|"
                     r"November|December) \d{4}$")
@@ -85,10 +85,6 @@ def validate(data):
                  "release %s: tracking must be an issue number" % rid)
         if "milestone" in r:
             need(isinstance(r["milestone"], str) and r["milestone"].strip(), "release %s: empty milestone" % rid)
-        if "latest_by" in r:
-            need(r["column"] != "Shipped", "release %s is shipped, so it has no latest_by" % rid)
-            need(isinstance(r["latest_by"], str) and _MONTH.match(r["latest_by"]),
-                 "release %s: latest_by must be 'Month YYYY'" % rid)
         if r["column"] == "Shipped":
             need(isinstance(r.get("shipped"), str) and _MONTH.match(r["shipped"]),
                  "release %s: shipped must be 'Month YYYY'" % rid)
@@ -142,11 +138,10 @@ def render_tables(data, src=""):
             continue
         rows.sort(key=lambda r: order[r["column"]])   # stable: keeps the file's order inside a column
         out.append('<h2 id="roadmap-%s">%s</h2>' % (_e(p["id"]), _e(p["name"])))
-        out.append("<table><thead><tr><th>When</th><th>Release</th><th>Issue</th><th>Latest by</th>"
-                   "</tr></thead><tbody>")
+        out.append("<table><thead><tr><th>When</th><th>Release</th><th>Issue</th></tr></thead><tbody>")
         for r in rows:
-            out.append('<tr data-id="%s"><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
-                       % (_e(r["id"]), r["column"], _e(r["name"]), _link(r), _e(r.get("latest_by", ""))))
+            out.append('<tr data-id="%s"><td>%s</td><td>%s</td><td>%s</td></tr>'
+                       % (_e(r["id"]), r["column"], _e(r["name"]), _link(r)))
         out.append("</tbody></table>")
     shipped = [r for r in data["releases"] if r["column"] == "Shipped"]
     if shipped:

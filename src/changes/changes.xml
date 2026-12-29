@@ -8,18 +8,623 @@
 	</properties>
 	<body>
 	
-		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
-			<action dev="Rommel Carvalho" type="fix" issue="2906">
-				UnBBayes Assistant: the setup screen shows two of Google's rules when Google Gemini is chosen, before a key is saved: people in the European Economic Area, Switzerland or the United Kingdom need a paid key, and on the free tier Google may use what is sent, and people may read it. Gemini is no longer selected by itself when Ollama isn't running, and its name no longer says "free key". (2906)
+		<release version="4.55.0" date="unreleased" description="Changes after 4.54.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3946">
+				Plug-in MEBN 1.26.0: Saving a model no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names. (3946)
 			</action>
-			<action dev="Rommel Carvalho" type="fix" issue="2385">
-				Main window toolbars: every button has an accessible name, its tooltip in English or Portuguese, so VoiceOver and UI automation no longer read blank buttons.
+			<action dev="Rommel Carvalho" type="fix" issue="3264">
+				Plug-in MEBN 1.26.0: An entity's instance keeps the name you typed after saving and opening: 9 came back as _9, and 9 and _9 became one instance. (3264)
 			</action>
-			<action dev="Rommel Carvalho" type="add" issue="1782">
-				Plug-ins also load from ~/.unbbayes/plugins, a folder of your own that UnBBayes creates on first start, besides the plugins folder of the installation. A plug-in there with the same id as an installed one is refused. The system property unbbayes.user.plugins moves the folder.
+			<action dev="Rommel Carvalho" type="fix" issue="3498">
+				Plug-in MEBN 1.26.0: Loading a knowledge base no longer loses the observations about entities whose name is a number or has a space, an accent or a sign. (3498)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3865">
+				Plug-in MEBN 1.26.0: Saving a knowledge base on a full disk no longer empties the old .plm file, and the user gets a message. (3865)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3873">
+				Plug-in MEBN 1.26.0: The classic editor refuses a second finding for the same node and entities, instead of using only one of the two without a message. (3873)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: Scripts of numbers in LPD 2 are checked by the core's rules, whatever is observed. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: A number can be a finding, also in a .plm file. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: Questions work in a model with numbers; each answer says whether it is exact or approximate. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4170">
+				Plug-in MEBN 1.26.0: Possible findings are no longer refused as impossible when a node with a finding loses a parent that the question doesn't need. (4170)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4173">
+				Plug-in MEBN 1.26.0: Questions about a link that nobody observed use the link's table and all findings; earlier versions gave wrong answers without a message. A message names the unknown links. (4173)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4183">
+				Plug-in MEBN 1.26.0: A condition that searches for entities counts those whose link nobody knows, each with its probability, instead of leaving them out without a message. (4183)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4183">
+				Plug-in MEBN 1.26.0: A question asked again after a finding changed could use an earlier table, if the same parents stood for other variables (old table language). (4183)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4199">
+				Plug-in MEBN 1.26.0: A question about a later time step could leave out parents of the steps before, and the answer was wrong without a message. (4199)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: A node can be made a number in the current editor, which also shows the answers about numbers. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2595">
+				Plug-in MEBN 1.26.0: A state that a number refuses leaves no name behind in the model. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4204">
+				Plug-in MEBN 1.26.0: Each answer of the Bayes-Ball Algorithm comes with a warning, because it can miss a finding or a parent. Some of its wrong answers in models with time steps are repaired. (4204)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Plug-in Gibbs Sampling 1.4.2: Gibbs sampling counts "not this state" and uncertain evidence. It took them for one observed state. (4260)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4317">
+				Plug-in Gibbs Sampling 1.4.2: Gibbs sampling with one chain and a million samples or more gave less exact probabilities, without a message. (4317)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4153">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting refuses evidence that no sample agrees with, with a message, instead of showing NaN or 100%. (4153)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4259">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting that reaches its time limit answers from the samples that were drawn, and the status line says how many. (4259)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting counts "not this state" and uncertain evidence. It took them for one observed state. (4260)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4317">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting with a million samples or more gave less exact probabilities, without a message. (4317)
+			</action>
+		</release>
+
+		<release version="4.54.1" date="unreleased" description="Changes after 4.54.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="4148">
+				ProbabilisticNetwork.compile() could give wrong expected utilities for an influence diagram with several decisions. It now gives the numbers of JunctionTreeAlgorithm.run(). Java programs that call it for an influence diagram should calculate again. (4148)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4259">
+				A sampling that stops early no longer counts the samples that weren't drawn. (4259)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Evaluate network with likelihood weighting counts "not this state" and uncertain evidence. (4260)
+			</action>
+		</release>
+		<release version="4.54.0" date="2026-12-26" description="Changes after 4.53.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="4140">
+				A Netica file with a node without a table gives the right answers: its states are equally likely, and the result that Netica saved is no longer read as the table. (4140)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4120">
+				Influence diagrams calculate decisions without an order between them where every order gives the same answers. Where the order can matter, UnBBayes still asks for it. (4120)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4119">
+				UnBBayes enters the evidence that a Netica file was saved with: in the network window with the first Compile, and for the assistant and MCP clients with open_network. Java programs get it from BaseIO.getEvidence(). (4119)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4119">
+				More Netica files open: templates, states that have only numbers, the lines of a node in any order, #0, @imposs and @undef in tables. A table with a wrong number of values is refused with a message. (4119)
+			</action>
+		</release>
+
+		<release version="4.53.0" date="2026-12-26" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="update" issue="2617">
+				Plug-in MEBN 1.24.0: a query with many findings is faster, because comparing names that aren't numbers no longer raises an error inside each time. (2617)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2960">
+				Plug-in MEBN 1.24.0: a program can stop a query of the default algorithm. ModelController.query and MEBNQueryService.generateSSBN take a signal that is asked between the steps, while the structure is built and while a table is filled; a stop throws QueryCancelledException, and the same query can be asked again. ModelController.isQueryCancellable says whether the chosen algorithm can stop. No window uses it yet. (2960)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2602">
+				Plug-in MEBN 1.24.0: both LPD script editors show every error of a script at once, each with its line and column, instead of only the first; a script that compiles gets a warning for a name that is probably a misspelt state, and for a name after any or all that is not a variable of the MFrag. (2602)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3181">
+				Plug-in MEBN 1.24.0: both LPD script editors warn about a parent in a condition that has none of the variables after its any or all, because a comparison with it is always false, and name the variable it needs. (3181)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2951">
+				Plug-in MEBN 1.24.0: in an LPD script, a state or variable that starts with a lowercase "i" is no longer taken for an "if" after a comma, and an "IF" in capitals after a comma is. (2951)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3055">
+				Plug-in MEBN 1.24.0: a model given by its file name alone, with no folder, opens (HeadlessMebnCli --model model.ubf). UbfIO failed with a NullPointerException, and only ./model.ubf or a full path worked. (3055)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2959">
+				Plug-in MEBN 1.24.0: two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing. Headless queries and MEBN Learning wait for their turn. (2959)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2997">
+				Plug-in MEBN 1.24.0: one reader (UbfIO or PrOwlIO) can open several different MEBN files. The PR-OWL loader kept the nodes of the file before, so the next, different file failed as "invalid pr-owl format"; each load now starts empty, also after a file that failed. The MEBN window was not affected, because it makes a new reader for each window. (2997)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3311, 2419">
+				Plug-in MEBN 1.23.3: loading a knowledge base file keeps the order of time steps and other ordered entities. It could reverse it, and questions over time steps then got wrong answers with no message, so answers can change after a load. A model saved after such a load has the wrong order in its file: put it right in the panel of entity instances and save. (3311, 2419)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3149">
+				Plug-in MEBN 1.24.0: the Starship examples use what a sensor report says about a ship's distance; a typing mistake in their scripts had left it out. The tutorial's answer, DangerToSelf(ST0, T0) = Un, is now 74.43 % instead of 74.51 %. (3149)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2877">
+				Plug-in MEBN 1.24.0: after a resident node is renamed, the open window with its table can be closed again, and editing the table doesn't open a second one. (2877)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3185">
+				Plug-in MEBN 1.24.0: The MEBN window says so when findings can't all be true, instead of showing 0 for every state with no message. The findings stay, and the other nodes show their probabilities without any findings until one is removed or changed. (3185)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2593">
+				Plug-in MEBN 1.24.0: a query can answer some nodes that it refused because their table was too large, by using a chain of small tables with the same answer. The script's conditions with any, all or CARDINALITY must all be over the same variables; other large nodes are still refused, and the message now says why. (2593)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3282">
+				Plug-in MEBN 1.24.0: MEBN models free what their tables used to find user-defined functions. (3282)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3068">
+				Plug-in MEBN 1.24.0: Closing a MEBN model or quitting asks whether to save its changes, in the classic editor. Needs core 4.52.0 or later. (3068)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3245">
+				Plug-in MEBN 1.24.0: The MEBN editor asks before it deletes a node, a variable or an MFrag that the formula of a context node names. The question lists those context nodes with their MFrags and formulas, and Cancel is the default. Before, nothing was said: the model often could not be saved any more, or a formula was saved without one of its arguments. (3245)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3323">
+				Plug-in MEBN 1.24.0: Deleting an ordinary variable that is an argument of a resident node now asks first when formulas or input nodes use that node, in any MFrag, and lists them. They lose the argument too, and the editor now shows it. Before, nothing was said, the editor showed the old arguments, and the saved file always left out the last argument, even if another one was deleted. (3323)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2879">
+				Plug-in MEBN 1.24.0: An entity can be renamed to its own name in other small or capital letters, such as st1 to ST1. Before, the editor said that the name was already in use. (2879)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3406">
+				Plug-in MEBN 1.24.0: Changing the arguments of a resident node in its panel now keeps the formulas and input nodes that use the node right, in any MFrag. Taking an argument off asks first and lists them; they lose that argument too. Before, nothing was said, the editor showed the old arguments, and the saved file left out the last argument, even if another one was taken off. Adding an argument gives them an empty place for it; before, input nodes lost all their arguments, and a formula's empty place only showed after the model was saved and opened again. (3406)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3246">
+				Plug-in MEBN 1.24.0: MEBN models that an older editor saved with a name that starts with a digit, such as `1abc`, open again: a node, an MFrag or a variable with such a name gave `Stream closed`. An entity and the model keep their name; they came back as `_1abc`, and the entity lost the order of its instances. A model that was saved through a linked folder, with the full path of its `.owl` in the `.ubf`, opens too. If a probability table names a variable such as `1abc`, give the variable another name in the editor and in the table: the table's language doesn't read such a name. (3246)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3253">
+				Plug-in MEBN 1.24.0: Renaming a resident node also changes its name in the probability tables that use it. The editor lists the tables where it can't do that. (3253)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3472">
+				Plug-in MEBN 1.24.0: Renaming an ordinary variable also changes its name in the probability tables that use it. Before, queries could then answer without the evidence and say nothing. (3472)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3425">
+				Plug-in MEBN 1.24.0: Deleting a resident node whose parent is an input node now takes the arc between them away too. Before, the arc stayed in the open model, and the editor drew it into a new node that got the old name. Saved files were right. (3425)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3481">
+				Plug-in MEBN 1.24.0: A likelihood on a node no longer hides the other evidence about that node. The answer left that evidence out, with no message: for example, a report on a vehicle didn't count if the vehicle's type also had a likelihood. This needs the option for uncertain evidence, which is off by default. (3481)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3472">
+				Plug-in MEBN 1.24.0: A query warns when its answer comes from a probability table that names a variable its MFrag doesn't have, as files from earlier versions can after a variable was renamed. (3472)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3388">
+				Plug-in MEBN 1.24.0: loading a knowledge base in one MEBN window after another window used its own no longer adds every entity a second time, and HeadlessMebn says which lines of a PowerLoom file it couldn't use, and why. A file with another value than the model's own finding is now an error. (3388)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3293">
+				Plug-in MEBN 1.24.0: A state's "globally exclusive" mark and the order of a node's states are kept when a model is saved and opened again. (3293)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3545">
+				Plug-in MEBN 1.24.0: the conditions of context nodes keep their states, their entities and the variables of "for all" and "there exists" when a model is saved and opened. For models of earlier versions, a message lists the conditions to write again. (3545)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3499">
+				Plug-in MEBN 1.24.0: a .ubf file without a line break at the end, or cut off, no longer hangs the program when it is opened. (3499)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3384">
+				Plug-in MEBN 1.24.0: deleting a resident node or an MFrag lists the input nodes that will be empty and asks first, and the classic window shows them empty. (3384)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3550">
+				Plug-in MEBN 1.24.0: time steps that a program gives with its question have the order of the call; they had none, which gave wrong answers with no warning. A question that needs the step before stops when the steps have no order, and saving no longer drops such steps. (3550)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3584">
+				Plug-in MEBN 1.24.0: opening a .ubf file that was cut off says what is missing, and steps that the file doesn't name, or whose names are numbers, no longer disappear. (3584)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3548">
+				Plug-in MEBN 1.24.0: conditions of context nodes that compare with a state, an entity or true and false, or have "for all" or "there exists", are answered instead of stopping the question with an internal error. (3548)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3596">
+				Plug-in MEBN 1.24.0: an entity can no longer get the name of an MFrag, a node or anything else that isn't an entity. (3596)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3620">
+				Plug-in MEBN 1.24.0: After an MFrag is deleted, the names of its nodes are free again. A new node or an entity could not get such a name: the message said that an object with this name exists, although nothing in the model had it. In an older version, save the model and open it again to free the names. (3620)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3627">
+				Plug-in MEBN 1.25.0: a program that asks many queries without the window no longer gets slower with each one. PowerLoom now forgets the names of a knowledge base that was removed. (3627)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3595">
+				Plug-in MEBN 1.25.0: the search for the entities that fulfil a condition no longer misses some or finds too many; some questions use more parents than before. (3595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3615">
+				Plug-in MEBN 1.25.0: a .ubf file ends with the line "% End of file", so a file that was cut off always opens with a message. (3615)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2594">
+				Plug-in MEBN 1.25.0: Tables can be written in LPD 2, a new version of the script language that counts parents and compares the counts. Scripts without the word lpd2 at the start keep their meaning. (2594)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in MEBN 1.25.0: MEBN queries with findings answer a little sooner: the exact check of each answer takes about 40% less time. The answers stay the same. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3513">
+				Plug-in MEBN 1.25.0: Deleting one of two input nodes that say the same, or only its arc, takes that one. Before, the other node was taken out of the MFrag, the deleted one stayed, and the resident node lost both as parents. A copy pasted into the same MFrag makes such a pair. (3513)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3164">
+				Plug-in MEBN 1.25.0: The command line HeadlessMebnCli can translate the old table scripts of a model to LPD 2, and compares the tables. (3164)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in MEBN 1.25.0: A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. Before, that save stopped with an error. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3482">
+				Plug-in MEBN 1.25.0: uncertain evidence of both kinds in one model gives the right answer, and nodes that miss their new probabilities are named. (3482)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3792">
+				Plug-in MEBN 1.25.0: A MEBN save that fails on a full disk gives the system's reason, not another program. (3792)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3409">
+				Plug-in Learning 1.18.0: A network learned from a file has a note with the names of the columns that were used, so that a later version of the Assistant can ask before an online model sees it. It doesn't ask yet. (3409)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3130">
+				Plug-in Learning 1.18.0: Preview: a Java program can learn a network with one request, one run and one result, whatever the method, correct its arcs in a review with undo, and make the network, all without a window. The new classes are in `unbbayes.learning.api` and may change until Learning 2.0. `LearningData` reads a table and names the line of a mistake, and `LearningRequest.check()` tells what is wrong before the run. (3130)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3131">
+				Plug-in Learning 1.18.0: Preview: the new classes in `unbbayes.learning.api` say how sure each arc is. The result has the share of the resamples that connected two variables, and the pairs that were left out. `LearningRun.stopAndKeep()` returns what is there so far, a `LearningListener` hears the progress, and the averaged methods now obey required and forbidden arcs. `ReviewModel.leaveOutBelow` leaves out the weak arcs. The Learning API tutorial has a new step about these classes. (3131)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3131">
+				Plug-in Learning 1.18.0: Bootstrap averaging of a file with a count column no longer writes every counted case out in memory, so a very large count can't use up the memory. The results stay the same up to 10 million cases; above that, a seed draws other resamples than before. More than 2,147,483,647 cases are refused with a message. (3131)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3511">
+				Plug-in Learning 1.18.0: With a count column, the MDL score uses the number of cases instead of the number of rows, so it no longer keeps too many arcs. Networks learned with MDL from such files can change: on `contact-lenses3.txt`, GES now finds 3 arcs instead of 5, the same as with the cases written out. (3511)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3518">
+				Plug-in Incremental Learning 1.3.2: Improving a network with new data no longer adds too many arcs. The penalty for more arcs used only the number of new rows; it now uses all the cases, old and new, and a row with a count is worth that many. The arcs that an update adds or removes can change. (3518)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3132">
+				Plug-in Learning 1.18.0: Preview: a review of learned arcs can check itself. `ReviewModel.checkDirections()` says whether the directions still fit the data as well as the learned ones, which variables are in the way, and which directions fit. `ReviewModel.getCompeting` names the variables that could have been the parent instead, and in how many cases the two columns differ. `StructureConstraints.comesBefore` says that one variable comes before another, and a circle of such facts and required arcs is found before the learning starts. (3132)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1895">
+				Plug-in Learning 1.18.0: The learning benchmark (`unbbayes.learning.bench`) reads Sachs, Child, Insurance, Hailfinder and Win95pts from the plug-in's jar, with no network access. They are the gallery's copies from the bnlearn repository, redistributed with the permission of its author, Marco Scutari. Asia and Alarm aren't in the jar: they are downloaded only with `--download true`, or `LearningBenchmark.setDownload(true)` in a program. For programs: `BenchmarkNetworks.load(name, cache)` is deprecated; use `load(name)`, or `loadOrDownload(name, cache)` for Asia and Alarm. (1895)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3072">
+				Plug-in Incremental Learning 1.3.2: The plug-in now asks for UnBBayes 4.50.0 or a later 4.x, and for Learning 1.14.12 or a later 1.x. Before, it asked for UnBBayes 4.38.64 and for any Learning. On an UnBBayes older than 4.50.0 it isn't loaded any more. (3072)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3072">
+				Plug-in Learning 1.18.0: The plug-in now asks for UnBBayes 4.50.0 or a later 4.x, the oldest one that it is tested with. Before, it asked for 4.38.64, so an older UnBBayes loaded it although it couldn't run all of it. On an UnBBayes older than 4.50.0 it isn't loaded any more. (3072)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3333">
+				Plug-in PR-OWL 2 1.2.17: Opening a PR-OWL 2 model could freeze UnBBayes: when an entity had the name of an MFrag and another entity below it, which the MEBN window lets you make, or when a class was below one of PR-OWL 2's own classes, as in the files of PR-OWL 2 Decision (MEDG). These models now open. If a model has decision or utility nodes, a message names them: they are read as ordinary nodes, so use the MEDG plug-in for the decisions. (3333)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3333">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Opening a PR-OWL 2 model with an entity named like an MFrag, or with decision nodes, no longer freezes UnBBayes. (3333)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3333">
+				Plug-ins PR-OWL 2 TextMode 1.1.2 and PR-OWL 2 1.2.17: Opening a PR-OWL 2 model names the types that the file makes one and the same. (3333)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2 models open sooner, and queries that use the ontology's findings take less time: most questions about which individuals fit are now answered with a few tests of the reasoner, and no longer with one for each individual. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in PR-OWL 2 1.2.17: Saving as PR-OWL 2 stops with a message when the file would lose a part of a condition, and files that already lost a part open again. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in PR-OWL 2 RL 1.0.12: Saving as PR-OWL 2 RL stops with a message when the file would lose a part of a condition, and files that already lost a part open again. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Saving as PR-OWL 2 in text mode stops with a message when the file would lose a part of a condition, and files that already lost a part open again. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2 models open sooner: the reasoner no longer puts all data properties in order at every opening. If an ontology says that two data properties are equivalent, the values of one now also count for the other. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: In rare ontologies a PR-OWL 2 query can now give another answer: where a class covers everything that another one leaves out, the reasoner's own list missed individuals that fit. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: Opening a PR-OWL 2 model takes less time again: which node belongs to a random variable is now settled with a few tests of the reasoner, and no longer with one for each node of the model. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3598">
+				Plug-in PR-OWL 2 1.2.17: Saving as PR-OWL 2 keeps the parents of entities, and older files get theirs back. (3598)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3598">
+				Plug-in PR-OWL 2 RL 1.0.12: PR-OWL 2 RL files keep the parents of entities, and opening a file reads them. (3598)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3598">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Renamed and removed entities stay that way after a save, and files of the PR-OWL 2 plug-in get lost parents back. (3598)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3256">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A PR-OWL 2 text mode save that fails leaves the old .ubf and .owl files as they were. (3256)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A renamed resident node keeps its link to an OWL property. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-ins PR-OWL 2 TextMode 1.1.2 and PR-OWL 2 1.2.17: A model that was saved as PR-OWL 2 can be saved as .ubf again, and the message of a save that stops says when .ubf keeps the condition. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in MEDG 0.1.3: Saving as PR-OWL 2 Decision stops with a message when the file would lose a part of a condition. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3502">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2: a .ubf file that ends inside a line no longer hangs, names that start with a digit open again, and the states keep the order of the file. (3502)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3502">
+				Plug-in PR-OWL 2 TextMode 1.1.2: PR-OWL 2 text mode: a .ubf file that ends inside a line no longer hangs, names that start with a digit open again, and the states keep the order of the file. (3502)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3767">
+				Plug-in PR-OWL 2 1.2.17: A PR-OWL 2 save that fails, for example on a full disk, names the file and the reason. (3767)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3767">
+				Plug-in PR-OWL 2 RL 1.0.12: A PR-OWL 2 RL save of only the .owl file that fails leaves the old file as it was, and the message gives the reason. (3767)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3767">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A PR-OWL 2 text mode save that fails on a full disk gives the system's reason. (3767)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Closing a model asks whether to save it when only an OWL property, the match of its arguments or an import was changed, with MEBN 1.25.0 or later. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 1.2.17: Closing a model asks whether to save it when only its ontology was changed, such as a class in Prot&#233;g&#233;'s tab or a node's OWL property, with MEBN 1.25.0 or later. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 1.2.17: On a Mac, Prot&#233;g&#233;'s menu inside the MEBN window is drawn again. Drawing it used to fail with an error. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-ins PR-OWL 2 RL 1.0.12 and PR-OWL 2 1.2.17: A renamed resident node keeps its link to an OWL property, and imports are found in the model's folder. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 1.2.17: MEBN's options for Prot&#233;g&#233;: changing the theme no longer undoes what you had just chosen. The settings are in English and Portuguese and follow the dark theme. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 RL 1.0.12: MEBN's options for the triplestore: changing the theme no longer clears the address you typed. Whether you are connected is said in words, in place of a red or green button. The settings are in English and Portuguese and follow the dark theme. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 TextMode 1.1.2: PR-OWL 2's options: Cancel puts back the rdf:type check box; English and Portuguese texts, dark theme. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3807">
+				Plug-in PR-OWL 2 1.2.17: In rare ontologies, opening a PR-OWL 2 model or asking a query never ended: the reasoner could run without end when two names turned out to be one individual without the ontology saying so directly. (3807)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3738">
+				Plug-in Incremental Junction Tree 1.0.7: Likelihood evidence works in the approximate junction tree, for the programs that use it with virtual nodes. In networks with a loop, the first propagation with evidence failed. Evidence that depends on another node was counted several times when no clique holds both nodes, and could be lost when other evidence changed. (3738)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3838">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2: a PR-OWL 2 RL .owl file is refused with a message that names the format to choose, instead of opening as an empty model. (3838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3838">
+				Plug-in PR-OWL 2 RL 1.0.12: PR-OWL 2 RL: an ordinary PR-OWL 2 .owl file is refused with a message that names the format to choose, instead of opening as an empty model that a save writes over the file. (3838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3838">
+				Plug-in PR-OWL 2 TextMode 1.1.2: PR-OWL 2 text mode: a PR-OWL 2 RL .owl file is refused with a message that names the format to choose. (3838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3817">
+				Plug-in PR-OWL 2 1.2.17: A .ubf file of PR-OWL 2 that was cut off after a complete line opens with a message. (3817)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3817">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A .ubf file of the text mode that was cut off after a complete line opens with a message. (3817)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3851">
+				Plug-in Incremental Junction Tree 1.0.7: Likelihood evidence now changes the probabilities when *Junction tree (incremental)* is chosen in the window. Until now the window accepted it and then showed the old probabilities, without a message. Programs that make the algorithm themselves need `setToCreateVirtualNode(true)` for that. For the programs that already do so, answers in the approximate junction tree change in this release: evidence that depends on another node is counted once. (3851)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 1.2.17: Comparisons of a node with a state or an entity in context nodes are answered for the individual asked about. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 1.2.17: A question stops with a message when the PR-OWL 2 knowledge base can't check a context node's condition; before, the condition counted as false. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 RL 1.0.12: The Triplestore Reasoner answers comparisons with a state or an entity in context nodes, and a question stops with a message when a condition can't be checked. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A question stops with a message when the text mode of PR-OWL 2 can't check a context node's condition, and a comparison with a state looks at the state also for nodes with two arguments. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="252">
+				Plug-in PR-OWL 2 1.2.17: Saving with PR-OWL 2 no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names. (252)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="252">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Saving no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names. (252)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3263">
+				Plug-in PR-OWL 2 1.2.17: One UbfIO2 can read several files: a file opened after a save no longer gives the saved model with empty conditions. (3263)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3263">
+				Plug-in PR-OWL 2 RL 1.0.12: One UbfIO2RL can read several files when Prot&#233;g&#233;'s part doesn't start. (3263)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3017, 3024">
+				Plug-in MEBN Learning 0.3.0: MEBN Learning has a window, Tools &gt; "MEBN Learning...", to learn an MTheory from your own tables or to check the learner on a model you know. (3017, 3024)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4008">
+				Plug-in MEBN Learning 0.3.1: The advice about the columns of a link names the right table. The window said to add a copy of such a column to the table that has the link. It belongs in the table that the link points at. If you followed the old advice, take that copy out, add one to the other table and learn again. (4008)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3994">
+				Plug-in MEBN Learning 0.4.0: When UnBBayes is ended by force, for example in the Task Manager, a learning run or a question that it started stops within seconds. It used to go on unseen until it was finished. A run keeps its finished steps, and Run again goes on from there. This needs version 0.4.0 of the mebn-learning program, which the window offers to install. (3994)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3994">
+				Plug-in MEBN Learning 0.4.0: When UnBBayes is ended by force while a question on the page Ask is being answered, the values you gave no longer stay in the temporary folder. The question's files are now in .unbbayes/mebn-learning-questions in your home folder, and what is left there is removed when you open the learning window again. So are the folders that versions 0.2.0 and 0.3.0 left in the temporary folder, once they are a day old. (3994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3315">
+				Plug-in MEBN Learning 0.4.0: A column that is part of a key or a link of several columns can be learned. A flight finds its weather by airport, day and hour, and now the hour can explain the delay, too. Columns lists the hour with the weather, and it starts unticked, so nothing changes until you tick it. If two tables have the same values, a tick moves from one to the other. You no longer need a copy of the column in your files. If you made one for version 0.3.0, untick the copy, or take it out of the file, before you tick the column itself. This needs version 0.4.0 of the mebn-learning program, which the window offers to install. (3315)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4050">
+				Plug-in MEBN Learning 0.4.0: A saved model now answers rightly in the MEBN window about a row without a link, where it uses the row's group. Take a house without a town, in a model that asks whether any other house of the town is red: it now has no other houses. Before, the answer was an average over all towns, and nothing said so. A model that an earlier version saved keeps its old answer until you learn or export it again. This needs version 0.4.0 of the mebn-learning program, which the window offers to install. (4050)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3684">
+				Plug-in MEBN Learning 0.4.0: A column can now depend on the most common value of many linked rows. For example, a town's style can follow the paint that most of its houses have; before, the learner only tried whether at least one house is red. Review shows such an arc with the sign "most" and a table with one row for each value. It is tried only on links with few enough rows for UnBBayes: up to 18 for a column with 2 values, 11 with 3, 6 with 6. Below the arcs, Review names the links where it wasn't tried, and why. A new model can differ from one that version 0.3 learned from the same tables, because there is more to choose from. To learn as before, untick "Also try the most common value of linked rows" under Learning settings. A model that you saved stays as it is. On made-up tables this finds a cause that was missed before; whether it helps on your data, the page Quality shows. The plug-in now needs the MEBN plug-in 1.25.0 or later, and version 0.4.0 of the mebn-learning program, which the window offers to install. (3684)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2617">
+				A network with a node that has many children, or many neighbours, compiles faster; the junction tree is the same. (2617)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3483">
+				Invert Edge can be undone with the numbers of both tables, no longer makes a cycle, and is off while the network is compiled. (3483)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3490">
+				Influence diagrams: an option under which the findings are impossible says so, instead of an expected utility of 0 that could make it look like the best one. (3490)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3520">
+				Influence diagrams with several open decisions: a combination of options that the evidence rules out no longer makes the expected utilities of the other decisions wrong. (3520)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3483">
+				Drawing an arc no longer accepts a cycle or a second arc between the same two nodes. (3483)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3531">
+				Influence diagrams with several decisions: a utility is no longer left out, and a decision after another open one shows the best expected utility you can still reach with each option. These numbers can change. (3531)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3528">
+				Influence diagrams: no expected utility is shown where evidence below another open decision could make it wrong, and no option is called the best while evidence depends on the decision. (3528)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3488">
+				Influence diagrams: the probability of the evidence and the chance nodes are right while a decision is open and evidence depends on it. (3488)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3491">
+				Influence diagrams: a utility with no connection to the decision is counted, also with only one decision. (3491)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3613">
+				UnBBayes Assistant: the first message of a chat says that the numbers the Assistant puts into tables are its own estimates, unless you give them to it. (3613)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3408">
+				A network that was learned from a file keeps a note with the names of the columns when it is saved, opened or pasted from. (3408)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3667">
+				Soft evidence (the option "Use soft evidence instead of likelihood evidence") that gives probability to a state which another finding rules out now gets the message "These findings can't all be true". Before, the message said that the findings are too improbable to compute. Soft evidence with a condition is no longer refused when another finding rules out one of the condition's states. (3667)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3675">
+				Influence diagrams: ruling out one option of a decision works and leaves the others open. (3675)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2867">
+				The bounds from the tables' ranges change with Propagate evidence, together with the probabilities. (2867)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3806">
+				Influence diagrams: the best plan no longer leaves out an open decision that comes after one already made. (3806)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3803">
+				Evaluate network leaves out target states that can't happen, so its PCC is higher for such a target. The exact method of the evaluate action no longer ends in an internal error. (3803)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2803">
+				.net and XMLBIF files keep numeric nodes. An older version opens them as nodes with states, and loses the numbers if it saves the file. (2803)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2803">
+				The assistant and MCP clients can make a node a number, such as a temperature, with the new action set_distribution. (2803)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3847">
+				A network with a table that comes from a distribution is calculated by the junction tree only. Other algorithms, such as those of the plug-ins, refuse it with a message and change nothing. They would take the steps of a number for states, and answer wrong without saying so. (3847)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3494, 3804">
+				Soft evidence ends on the probabilities typed, also on several nodes and after other evidence changes. These answers change. (3494, 3804)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3886">
+				Actions: a calculation of soft evidence that takes more than 20 seconds stops with an error and changes nothing. (3886)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3883">
+				Soft evidence refused right after compiling: a finding that is then removed no longer shows 100%. (3883)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3967">
+				Java programs: running the junction tree again after likelihood evidence no longer gives wrong answers later. (3967)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4004">
+				With the first column of a table frozen, each state's name stands beside its own numbers again. (4004)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4015">
+				Adding or removing a state or an option no longer replaces numbers in the tables of the nodes below it. (4015)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3936">
+				In a list of nodes beside a network's beliefs, choosing a node that wasn't shown brings it into view. The view could stay where it was when the node made the picture larger. (3936)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3972">
+				The node that likelihood evidence adds is no longer drawn in edit mode or written into saved files. (3972)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				The card and the list of nodes show the curve, the average and the 9 of 10 cases of a number, and mark close answers. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				The assistant can observe a value or a range of a number, and Undo takes back evidence in a compiled window. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				A small window shows what is believed about a number, and takes a value or a range as evidence. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				Evaluate refuses a network with a number and names the node, and so do the bounds, in English and Portuguese. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				A number says when most of its answer is in one wide calculation step, and Add steps there makes the steps finer without losing the evidence. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3421">
+				The newest version of a plug-in loads, also when an older one is still there, in either plug-in folder. (3421)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2804">
+				Links are easier to read in both themes, with a contrast of at least 4.5 to 1. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				A node can be a number in the network window: its distribution is edited line by line, as a text or as a table. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4084">
+				Back in edit mode after Compile, the table is the one of the selected node and not of the node from before. (4084)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3600">
+				File &gt; Open Example has a network with numbers, the temperature of a machine. (3600)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3483">
+				The network window keeps calculated tables up to date after each edit, or refuses the edit and says why. (3483)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4118">
+				A Netica file whose node has state names and number ranges opens with the right states and answers; a message names the ranges and the evidence that are left out. (4118)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4130">
+				In a network window, the keyboard stays where you type when the drawing area scrolls. Before, the next Backspace or Delete could delete the selected node. (4130)
+			</action>
+		</release>
+		<release version="4.52.2" date="unreleased" description="Changes after 4.52.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3938">
+				Likelihood evidence, then editing and compiling again: the nodes that the evidence added to the network are removed before it is compiled, so likelihood evidence entered later gives the right answers. (3938)
+			</action>
+		</release>
+		<release version="4.52.1" date="unreleased" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3686">
+				Changing or removing the evidence of one node no longer drops the likelihood evidence of another. (3686)
+			</action>
+		</release>
+		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3354">
+				UnBBayes Assistant: starting a lesson again no longer replaces the network you saved from it. A lesson's network opens as a copy without a file, as File &gt; Open Example does, so Save asks where to put it. Files already in .unbbayes/lessons stay as they are.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3154">
+				UnBBayes Assistant: it asks Ollama for the context it needs, 32,768 tokens. On a computer with less than 24 GiB of graphics memory, Ollama read only 4,096 tokens and dropped the rest without saying so, so a build could stop after one node. A request that is still cut, or a model that doesn't fit in memory, now stops with a message that says what to do. Tried on a Mac with 128 GB; not on Windows or Linux, nor on a computer where the model does not fit in memory.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3242">
+				Plug-in MEBN 1.23.2: a save that fails leaves every old file as it was. Before, a MEBN model that couldn't be written left the user's old .ubf empty, for example after deleting a node that a context node's formula names. The .ubf, .owl and .repository files are now complete before any old one is replaced, and the message names the MFrag and the context node to repair, or the file that another program has open. If an old file cannot be put back after a failed replacement, it is kept in a folder that the message names. New files are made beside the old ones first, so a folder where files may be changed but not added is now refused. (3242)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3243">
+				Plug-in MEBN 1.23.2: the editor does not take a name that starts with a digit for a model, an MFrag, a node, a variable or an entity, and says why. Such a name was saved without a warning, and then the file could not be opened again, or opened with another name. For a variable with a character that is not allowed, the message said that the name was duplicated; it says what is wrong now. An entity's instance can still get such a name (3264). (3243)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3190">
+				Plug-in MEBN 1.23.2: headless queries (HeadlessMebn, HeadlessMebnCli, QueryWorld): with findings, a state that is possible is no longer answered 0 because a 32-bit number cannot hold its probability. When many findings agree, the other states can fall below what a 32-bit number holds, and they read exactly 0 although the double-precision check had their value, for example 1e-50. The whole answer now comes from that check, and its precision says float64. A state that the model rules out is still 0, and so is one below about 1e-308, which a 64-bit number cannot hold either. (3190)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3244">
+				Plug-in MEBN 1.23.2: a model saved in a folder that is reached through a link opens again. Before, its .ubf had the full path of its .owl, and opening it said "No pr-owl file found". To repair a .ubf that was saved that way, open it in a text editor and leave only the file's name in its PrOwl line: PrOwl="/the/full/path/model.owl" becomes PrOwl="model.owl". (3244)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3069">
+				UnBBayes Assistant: when you ask for a network and leave the numbers to it, the assistant checks that the network is finished. If a small model stops early, it is sent back to fill in the missing tables, and the assistant arranges and compiles the network itself if only that is left. If tables are still missing, the answer names them.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2271">
+				UnBBayes Assistant: a request to build a network with a larger table no longer ends with a question about the numbers, unless you asked to give or check them.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3116">
+				Plug-ins Medical Metaphor 1.3.2 and AFIN Metaphor 1.3.2: with either one installed, File &gt; Open asked which module to use for every .net and XMLBIF file. The network now opens in the editor with no question, and the plug-ins' own windows open and save networks as before. (3116)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3002">
+				Plug-in MLN 1.0.8: the windows that load a model, evidence or query file started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder. (3002)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3055">
+				Plug-in PR-OWL 2 1.2.16: a model given by its file name alone, with no folder, opens. UbfIO2 failed with a NullPointerException, and only ./model.ubf or a full path worked. (3055)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2940">
+				UnBBayes Assistant: if a model service redirects a message to another address, the message is no longer sent there. The assistant names the address, in English or Portuguese, so you can choose it in Settings if you trust it. A redirect within the same server is still followed. (2940)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2930">
+				UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking". (2930)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2905">
+				File > Open Example lists the networks that come with UnBBayes and with each plug-in, with a search, and the main window offers a new network, Open and three examples while nothing is open. An example opens as a copy, so the example itself is never changed. (2905)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2905">
+				Save and Save as ask before they replace another file, and cancelling Save as no longer makes the window forget its file. (2905)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="627">
+				Influence diagrams: expected_utilities also returns bestPlan, what follows from the best choice while a decision is open: the probabilities of later results and the best choice of a later decision for each result. New public class unbbayes.prs.id.BestPlan. (627)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2908">
+				Closing a network with unsaved changes and quitting UnBBayes ask first, and name what a file format can't keep. New method UnBBayesModule.hasUnsavedChanges(), false by default. (2908)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="531">
+				Plug-in Junction Tree LPE 2.0.6: with it installed, File &gt; Open asked which of two readers to use for every .net file. It now asks only for a file that has a value tree. (531)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2617">
+				For programs: appending and merging two evidence files (CSVMultiEvidenceIO) is faster, and so are UnBMiner 1.3.2's TriangularDistributionSampler and LastBinSamplerListener on many rows. (2617)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2959">
+				For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow; adding a node or going back to the selection tool no longer fails there with a NullPointerException. (2959)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3047">
+				Saving asks about every file it would replace: also the X.owl and X.repository beside a MEBN model's X.ubf (with plug-in MEBN 1.24.0), the files of an MSBN's sections (with plug-in MSBN 1.2.2), and a name without extension saved as .net.gz. New default method BaseIO.getFilesWritten(File, Graph) for plug-ins. (3047)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="520">
 				Plug-in Japanese OOBN resources 1.1.2: four texts of the OOBN module were in English in Japanese, the module's name, a new network's name, and the node's right-click items "Resize to fit text" and "Change color". They now have Japanese texts, and a test checks that every key of each English OOBN bundle has a Japanese and a Portuguese text.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3117">
+				Plug-in MEDG 0.1.2: with it installed, File &gt; Open of a PR-OWL 2 .ubf with no decision nodes asked which reader to use, with "PR-OWL Decision" preselected, which can't read it. The two Decision readers now claim only files that have decision or utility nodes, so a plain MEBN or PR-OWL 2 .ubf opens with no question. (3117)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2543">
 				Plug-ins UnBMiner 1.3.1, Medical Metaphor 1.3.1, AFIN Metaphor 1.3.1, PRM 0.2.1, PRM (RU) 0.3.1, MSBN 1.2.1, OOBN 1.4.1, Japanese OOBN resources 1.1.2, NoisyMax 0.2.1, SBN 0.2.1, Likelihood Weighting 1.3.1, Monte Carlo 1.2.1 and Gibbs 1.4.1: the README.txt in each plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. (2543)
@@ -31,14 +636,105 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2330">
 				Plug-in Junction Tree LPE 2.0.5: in Portuguese, Global Options listed two of its algorithms in English, "Junction tree with absortion" and "Markov Net (alpha)". They now read "&#193;rvore de Jun&#231;&#227;o com absor&#231;&#227;o" and "Rede de Markov (alfa)"; the English names are unchanged. (2330)
 			</action>
-			<action dev="Rommel Carvalho" type="add" issue="2589">
-				Interval answers, step 4: a new bounds action, also a tool of the MCP server, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges, and the MCP tutorial has a new step 9 in English and Portuguese with the known-answer example, checked by a test.
-			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2384">
 				Plug-in PRM (RU) 0.3.1: asking for a blood type in the BloodType example failed with a database error when a mother was not in the table (the compiler bound the text "null" of her empty key to the INTEGER id); the compiler now stops at an empty foreign key, as it already did for children. The PRM tutorial has a PRM - RU query step in English and Portuguese (a dependency on the mother's blood type, its table, and XX's blood type), checked by a test. (2384)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3002">
+				Plug-ins UnBMiner 1.3.1 and PRM (RU) 0.3.1: their file windows started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2775">
 				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2694">
+				Plug-ins: faster independence tests and sampling, and no needless wait when opening PR-OWL 2 RL files. Learning 1.17.0: the counts of the constraint-based searches (PC-stable, MMHC) go into an array read column by column, with bit-for-bit the same statistics. Gibbs Simulation 1.4.1: one-chain sampling reads the tables through precomputed positions, with the same samples for the same seed. PR-OWL 2 RL 1.0.11: the reasoner's status is read every 25 ms instead of after a whole 8-second sleep, which every load on a 2-core machine spent.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2745">
+				Plug-in Gibbs Sampling 1.4.1: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2979">
+				Plug-in Incremental Junction Tree 1.0.6: its README said that the plug-in is on Maven Central. It isn't: it comes as a ZIP on the GitHub releases page, and the README now says so. (2979)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2926">
+				Plug-in MEBN 1.23.1: headless queries with many strong findings that contradict each other no longer give a confident wrong answer. With findings, every answer is also computed in double precision, in logarithms, and that answer is given when the two differ by more than 1e-5. The MEBN window has no such check yet (2923).
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2684">
+				Plug-in MEBN 1.23.1: the terms of an LPD's expressions (sums, products, MIN, MAX, the rest of the probability) give their number directly (IExpressionValue.getNumber()) instead of writing it as text and reading it back for every cell of a table, and a term that cannot be computed yet no longer costs an exception. The numbers are the same bit for bit. The 56 golden examples take 25.4 s instead of 27.2 s (median of three runs each). (2684)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2544">
+				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2236">
+				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.11: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2958">
+				Plug-in Monte Carlo 1.2.1: the network file window of Logic Sampling, Gibbs Sampling and Likelihood Weighting started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. It now starts in the folder that File &gt; Open uses, and File &gt; Open follows it when you open a network from another folder.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2617">
+				Plug-in PR-OWL 2 1.2.15: queries that name an individual (inverse P value i, P value i, {i}) run 2 to 3 times faster with the Protege knowledge base, with the same answers. They are answered from the reasoner's property values instead of one HermiT satisfiability test per individual of the ontology.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2694">
+				Plug-ins Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster: empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2778">
+				Plug-in MEDG 0.1.1: a query no longer saves its network (XMLBIF) and its log under examples/MEBN/SSBN of the working folder unless asked. To save again: unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true in application.properties or as a system property. (2778)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3119">
+				An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again; it failed on Java 9 and later. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens. (3119)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3203">
+				UnBBayes Assistant: a local model no longer takes more and more memory; Ollama unloads it when the conversation ends and when UnBBayes closes. (3203)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3352">
+				UnBBayes Assistant: Undo or Clear on an older card can't change another network any more; the older cards have no buttons and say why. (3352)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3353">
+				UnBBayes Assistant: Cancel on the first set-up closes the assistant, and the note for the service Other names the address you type. (3353)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3470">
+				UnBBayes Assistant: with a Llama 3 model in Ollama it no longer stops after its first change with a wrong message about the context, and llama3.2, too small to build networks, is no longer selected by itself. (3470)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3475">
+				UnBBayes Assistant: with Ollama on another computer, the set-up and the chat no longer say that your network stays on this one; they name the computer that gets it. (3475)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3479">
+				UnBBayes Assistant: with one of Ollama's cloud models, the set-up and the chat say that it runs on Ollama's servers, and UnBBayes never selects such a model by itself. (3479)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3531">
+				Influence diagrams with two or more decisions no longer lose a utility in many cases: the expected utilities could leave one out, also without evidence, and a wrong option could then have the highest one. (3531)
+			</action>
+		</release>
+		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2916">
+				The probability of the evidence is right with many findings: it was far too large on long chains, and NaN with 100 or more findings that agree on one node, as were that node's probabilities. New method IJunctionTree.getLogN() gives its natural logarithm, however small it is.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				A finding stays what you entered when you propagate again: in an influence diagram, likelihood evidence became certain at the second propagation (3049), and after observations that can't all be true, removing one of them gave normal looking, wrong numbers.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				When findings can't all be true, UnBBayes says so instead of showing 0 for every probability. The window keeps the findings and shows the other nodes without them. The few findings that it can't compute get a message of their own. New API: JunctionTreeAlgorithm.checkEvidence and ImpossibleEvidenceException. (2923)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				Findings that contradict each other, or that are very improbable together, get the right answer. When a float lost digits that can matter, the propagation is repeated in double precision with logarithms. All other answers keep every digit. (2923)
+			</action>
+		</release>
+		<release version="4.51.0" date="2026-12-23" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2905">
+				Open and Save no longer start at the root of the disk. When UnBBayes is started from there, they start in the Documents folder, or in the home folder if there is none. Otherwise they still start in the folder UnBBayes was started from. The last folder used in the session still wins.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2903">
+				Start-up no longer looks up the name of the computer: Log4j did it for a property that UnBBayes does not use. On Linux, Java itself still looks it up once.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2906">
+				UnBBayes Assistant: the setup screen shows two of Google's rules when Google Gemini is chosen, before a key is saved: people in the European Economic Area, Switzerland or the United Kingdom need a paid key, and on the free tier Google may use what is sent, and people may read it. Gemini is no longer selected by itself when Ollama isn't running, and its name no longer says "free key". (2906)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2385">
+				Main window toolbars: every button has an accessible name, its tooltip in English or Portuguese, so VoiceOver and UI automation no longer read blank buttons.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1782">
+				Plug-ins also load from ~/.unbbayes/plugins, a folder of your own that UnBBayes creates on first start, besides the plugins folder of the installation. A plug-in there with the same id as an installed one is refused. The system property unbbayes.user.plugins moves the folder.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2589">
+				Interval answers, step 4: a new bounds action, which the MCP server also gets in its next release, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2377">
 				A plug-in whose prerequisite plug-in is not installed is now named in a notice in the main window. The notice says which plug-in is missing, to unzip its ZIP into the plugins folder, and gives the address of the install page. It appears once per session: reloading the plug-ins shows it again only for a new problem, and the console warning is printed once too. (2377)
@@ -56,22 +752,13 @@
 				Plug-in Learning 1.17.0: parameter learning checked that every column of a table sums to 1 once for each column, a pass over the whole table each time, so a node with many parent states took time that grew with the square of its table. LearningToolkit now runs the check once per table, with the same tables and counts. (2774)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2694">
-				The progress dialog of loading and saving data (more than 1,000 rows) closed only at the next tick of its half-second timer, so every such load or save took at least half a second; it now closes as soon as the work ends. Plug-ins Learning 1.17.0, Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster too: structure learning counts rows with plain arithmetic, empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
+				The progress dialog of loading and saving data (more than 1,000 rows) closed only at the next tick of its half-second timer, so every such load or save took at least half a second; it now closes as soon as the work ends. Plug-in Learning 1.17.0 is faster too: structure learning counts rows with plain arithmetic.
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2694">
-				Plug-ins: faster independence tests and sampling, and no needless wait when opening PR-OWL 2 RL files. Learning 1.17.0: the counts of the constraint-based searches (PC-stable, MMHC) go into an array read column by column, with bit-for-bit the same statistics. Gibbs Simulation 1.4.1: one-chain sampling reads the tables through precomputed positions, with the same samples for the same seed. PR-OWL 2 RL 1.0.11: the reasoner's status is read every 25 ms instead of after a whole 8-second sleep, which every load on a 2-core machine spent.
-			</action>
-			<action dev="Rommel Carvalho" type="update" issue="2745">
-				Plug-in Gibbs Sampling 1.4.1: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
+				Plug-in Learning 1.17.0: faster independence tests. The counts of the constraint-based searches (PC-stable, MMHC) go into an array read column by column, with bit-for-bit the same statistics.
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2693">
 				Core: compiling a large network into a junction tree is faster, with the same junction tree. Matching each node to its smallest clique and separator (associateCliques), and dropping the cliques contained in another (cliques), compared every node or clique with every other; they now look only at the cliques and separators that hold the node, from an index, in the same order and with the same tests. The dynamic compilation of a network of 2,000 nodes in the MarkovEngine tests takes under a quarter of the time it did (86 s to 19 s on a Mac), and the whole MarkovEngineTest class 58 s instead of 152 s. A test runs the old and the new code on the bundled networks, influence diagrams and random networks and finds the same cliques, associations and links.
-			</action>
-			<action dev="Rommel Carvalho" type="fix" issue="2926">
-				Plug-in MEBN 1.23.1: headless queries with many strong findings that contradict each other no longer give a confident wrong answer. With findings, every answer is also computed in double precision, in logarithms, and that answer is given when the two differ by more than 1e-5. The MEBN window has no such check yet (2923).
-			</action>
-			<action dev="Rommel Carvalho" type="update" issue="2684">
-				Plug-in MEBN 1.23.1: the terms of an LPD's expressions (sums, products, MIN, MAX, the rest of the probability) give their number directly (IExpressionValue.getNumber()) instead of writing it as text and reading it back for every cell of a table, and a term that cannot be computed yet no longer costs an exception. The numbers are the same bit for bit. The 56 golden examples take 25.4 s instead of 27.2 s (median of three runs each). (2684)
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2770">
 				Plug-in MEBN 1.23.0: building the tables of an SSBN is faster again, with the same numbers. The memo of 2670 was made anew for every row of a table, because each row got new copies of the parents' argument lists and of the ordinary variables' possible values, although they are the same for every row. The compiler now builds them once per table and every row shares them, so an if-clause keeps one memo for the whole table; at each row the memo checks, by identity, that each leaf still carries the same argument lists and forgets the verdicts of a leaf whose lists changed. Nothing is kept across nodes, queries or findings. The 56 golden examples give byte-identical expected and table files, and the test class takes 25.6 s instead of 30.0 s on the same machine (three runs each). (2770)
@@ -107,7 +794,7 @@
 				Plug-in Learning 1.17.0 runs on core 4.50.0, but its search time limit (learn_network's time_limit_seconds, #1090) needs core 4.51.0 or later: on core 4.50.0 the core's learn_network does not take the option, and Learning runs the search with no deadline and says so once in the log.
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2617">
-				Plug-in MEBN 1.23.0 and UnBBayes Learning MEBN: queries no longer get slower the longer a program runs. PowerLoom is one engine for the whole program and every knowledge base (PowerLoomKB.getNewInstanceKB) adds two modules to it, which were emptied at best and never removed; a program that makes a knowledge base per query (HeadlessMebn, the mebn command line, the learner's round trip and grounder) piled them up, and each query was slower than the one before (a test class that takes 20 seconds alone took 54 to 143 in a long run). New PowerLoomKB.destroy() takes a knowledge base's modules out of the engine, and those callers use it when a query is done. After destroy(), clearKnowledgeBase() and clearFindings() do nothing and every other call that needs the engine throws an IllegalStateException; isDestroyed() tells. The answers do not change. (2617)
+				Plug-in MEBN 1.23.0: queries no longer get slower the longer a program runs. PowerLoom is one engine for the whole program and every knowledge base (PowerLoomKB.getNewInstanceKB) adds two modules to it, which were emptied at best and never removed; a program that makes a knowledge base per query (HeadlessMebn, the mebn command line, the learner's round trip and grounder) piled them up, and each query was slower than the one before (a test class that takes 20 seconds alone took 54 to 143 in a long run). New PowerLoomKB.destroy() takes a knowledge base's modules out of the engine, and those callers use it when a query is done. After destroy(), clearKnowledgeBase() and clearFindings() do nothing and every other call that needs the engine throws an IllegalStateException; isDestroyed() tells. The answers do not change. (2617)
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2617">
 				Plug-in MEBN 1.23.0: a headless MEBN query (HeadlessMebn and the mebn command line) is about 1.5 times faster. HeadlessMebn no longer keeps the SSBN generator's step-by-step log, so it no longer saves every generated SSBN as an XMLBIF file under examples/MEBN/SSBN of the folder the program runs in (nothing read those files; a caller that wants them uses LaskeySSBNGenerator with its log on). Compiler.removeMFragScopePrefix no longer compiles a pattern on every call. (2617)
@@ -131,16 +818,13 @@
 				Plug-in MEBN 1.23.0: the pom named the read-only SourceForge tracker as its issue management and linked request IDs to it; it now names GitHub Issues (https://github.com/UnBBayes/unbbayes/issues) and links each ID to its issue. The SourceForge site deployment is removed: the site is not deployed from Maven. (2750)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2778">
-				Plug-ins MEBN 1.23.0 and MEDG 0.1.1: a query no longer saves its SSBN (XMLBIF) and its log under examples/MEBN/SSBN of the working folder unless asked; the save was about half the time of a small query and left files in the working folder of API and headless users. The SSBN log is unchanged. To save again: unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true in application.properties or as a system property. (2778)
+				Plug-in MEBN 1.23.0: a query no longer saves its SSBN (XMLBIF) and its log under examples/MEBN/SSBN of the working folder unless asked; the save was about half the time of a small query and left files in the working folder of API and headless users. The SSBN log is unchanged. To save again: unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true in application.properties or as a system property. (2778)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2731">
 				Plug-in MEBN 1.23.0: a headless query whose findings have probability zero under the model fails with the new error code IMPOSSIBLE_EVIDENCE, naming the question and the findings, instead of answering with all zeros (checked in double precision, so very improbable evidence is not reported). A state or finding PowerLoom refuses (Unknown, a name it reserves) is reported with its node and value. (2731)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2792">
 				Plug-in MEBN 1.23.0: a headless query whose findings are possible but too improbable for float32 is answered from the double-precision pass (which now rescales its messages and cliques), marked with precision float64, instead of giving zeros or NaN; when that pass cannot run, the call fails with the new error code EVIDENCE_UNDERFLOW. (2792)
-			</action>
-			<action dev="Rommel Carvalho" type="fix" issue="2544">
-				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1843">
 				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 254 px down) instead of 160, so their cards do not overlap once the network is compiled.
@@ -162,9 +846,6 @@
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="1771">
 				Plug-in MEBN 1.23.0: golden tests for the shipped MEBN examples. Each PR-OWL 1 example the MEBN plug-in loads (52 cases over examples/mebn and the plug-in's own examples, with their PowerLoom situation files) is queried through the headless API, and every posterior is compared with a committed expected file within 1e-6, so an engine change that moves a shipped example's numbers fails the build. The test list is the example list: an example with no case fails the build unless it is excluded with the issue that will test it (PR-OWL 2 and other plug-ins' examples, #2476). How to add a case and regenerate an expected file: docs/developer/mebn-golden-tests.md. (1771)
-			</action>
-			<action dev="Rommel Carvalho" type="fix" issue="2236">
-				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.11: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
 			</action>
 		</release>
 

@@ -25,6 +25,9 @@ later on the PATH for the Java side, and the network once, for step 2.
    uv run mebn-learning setup-java
    ```
 
+   With `--sha256 HEX`, the jar must have that fingerprint instead of the one published beside it, and a jar already in the cache is checked too.
+   `--check` downloads nothing: it says whether the Java side is there, and exits with 1 when it is missing.
+
 3. Make the findings file from the data and the theory, export, then query. The example's first attribute is `A0` and its first entity
    `T0x0`; use the names of your own data:
 
@@ -56,8 +59,8 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core release v4.50.0: its zip and the MEBN plug-in 1.22.0's zip, checked against
-that release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+Or build the bridge jar the release ships, from the same released assets (the core 4.53.0's zip from the release v4.53.0 and the MEBN plug-in 1.26.0's zip from
+the release mebn-v1.26.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
 uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
@@ -67,7 +70,8 @@ uv run mebn-learning export theory.json out.ubf --classpath /tmp/bridge/mebn-lea
 The release workflow (`.github/workflows/mebn-learning-bridge.yml`) does this at the tag, runs the first-use flow on the result and attaches the jar and its
 `.sha256` to the GitHub release.
 
-The exit codes are 0 (done), 1 (failed, the message is on stderr) and 2 (a mistake in the command line). `--help` of either
+The exit codes are 0 (done), 1 (failed, the message is on stderr), 2 (a mistake in the command line) and 130 (stopped with Ctrl+C or SIGTERM,
+which stops the Java they started too; a file that Java was writing can be incomplete). `--help` of either
 command lists its options.
 
 ## How names are written
@@ -94,22 +98,81 @@ value: an entity instance named `Region.TerrainType` in a findings file stays `R
 - **Other UnBBayes tools read the MTheory itself**, so they see the written names. `mebn-learning compare` translates
   its questions to them for you (`mebn_learning.mtheory.identifier` is the same rule in Python).
 
+### The states: the words of your data
+
+Without more options, state k of a node is `<node>_s<k>`. With the data folder that the theory was learned from, `export` names the states
+after its values (#3013), so that you recognise your data in the MEBN editor: `Tracked`, not `Object__ObjectType_s1`.
+
+```bash
+uv run mebn-learning export RUN/theory.json RUN/model.ubf --data RUN/data --mapping RUN/mapping.json
+```
+
+An MTheory can't hold every value as it is. A table script reads a state name as ASCII letters, digits and underscores, and doesn't tell
+upper from lower case. So:
+
+| The value | Its name | Why |
+|---|---|---|
+| `Tracked` | `Tracked` | already a name |
+| `São Paulo` | `Sao_Paulo` | accents go; what is not a letter or a digit becomes one underscore |
+| `3`, `-2.5` | `value_3`, `minus_2_5` | a name starts with a letter |
+| `(5, 12]` | `above_5_up_to_12` | a group of numbers, in words |
+| `max`, `true`, or a name used elsewhere in the model | `value_max`, `value_true` | the script, the file format or the model uses the word |
+| `Unknown`, `Type`, `Symbol` and some 40 more | `value_Unknown`, `value_Type` | PowerLoom, the part of UnBBayes that holds what is known, has the word for itself |
+| `inactive` | `Inactive` | the released MEBN plug-ins, up to 1.23.1, take a small `i` at the start of an entry for an `if` |
+| `yes` and `YES` in one column | `yes` and `value_YES` | two states never get the same name |
+| `other` or `missing` in your data, beside the state that the learner added | `value_other`, `value_missing` | the learner's own state keeps the plain word |
+| `東京` | `state_2` | nothing is left of it; the number is its place in the column, from 1 |
+
+Two columns can share a state name. No value gets into a table script in any other way.
+
+- **`mapping.json`** has the way back: for each column, how its node is written, and for each state, in the learner's order, its name in the
+  MTheory (`written`) and the value in your data (`value`).
+
+  ```json
+  {"schema": "mebn-learning-mapping/1", "entity_types": {"Object": "Object"}, "relations": {"Object.Location": "Object__Location"},
+   "attributes": {"Object.ObjectType": {"written": "Object__ObjectType",
+                                        "states": [{"written": "NonVehicle", "value": "NonVehicle"}, {"written": "Tracked", "value": "Tracked"}]}}}
+  ```
+
+  With the data folder of `check-data`, the state *other* also has `merged`: how many of your values became *other*, in how many rows, and
+  the 100 most frequent of them, the most frequent first. A value of yours that is called *other* has none.
+
+  ```json
+  {"written": "other", "value": "other", "merged": {"different": 4, "rows": 31, "values": ["SEA", "SFO", "JFK", "DEN"]}}
+  ```
+
+  A data folder of `import` doesn't say which values these were, so `merged` isn't there.
+
+- **`query MODEL.ubf --mapping mapping.json`** answers with the names and, in `values`, with your own words. A findings file gives a state by
+  its number, and the MTheory alone doesn't say which state that is. So without the mapping, `--observe` is an error on such a file, not a guess.
+- **`ask`** needs none of this: its answers always have your own words.
+- **The answers are the same** as with the numbered states.
+- **`e2e` and the evaluation** keep the numbered states.
+
 ## The findings file
 
 `findings.json` is what `python -m mebn_learning.roundtrip DATA THEORY OUT.json` writes: `entities` (type to names), `relations`
 (foreign key to pairs), `subclasses` (flag per entity) and `states` (the observed state of every attribute and entity). `query` puts in
 the entities, relations and subclass flags, and the states of the attributes named in `--observe`; the others are what the
-theory infers.
+theory infers. A state that is `null` isn't known: that entity gets no finding (#3015).
+
+To ask about one row of your own tables you need no findings file: `mebn-learning ask` writes it, with only the rows that matter.
+See [ask.md](ask.md).
 
 `posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
-`warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
-`states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name `<node>_s<k>`, never by its position in that list (#2182).
+`warnings`. A query whose network UnBBayes cannot build has `built: false`, the reason, and a `code`:
+`TOO_LARGE` when the network doesn't fit, else `NOT_BUILT`. It is not an error.
+Findings that have probability zero under the model are an error: there is no posterior, so `query` names the findings, writes no file and
+exits 1. Findings that are only very improbable, even too improbable for UnBBayes' single-precision tables, are answered in double
+precision, and `warnings` says so (#2712). If that pass can't run, the query fails with exit 1,
+and the error says why and what to do.
+`states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name, never by its position in that list (#2182).
 
 ## Limits (read these first)
 
-* **`MODE` and noisy-or families are not exported.** The stock UnBBayes editor has no way to write "the most frequent state" as a
-  table, and the exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
-  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". An exact `MODE` might come with a function plug-in (not tried). Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
+* **`MODE` and noisy-or families are not exported by default.** `MODE` can be written exactly since MEBN 1.25.0, as a node of its own whose table grows with
+  every related instance: the Java side does it with `--mode-as helper`, and `learn-data` uses that where the table is small enough. `export` and `query` here don't have the option. The exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
+  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
 * **UnBBayes tabulates a node over all its parent instances.** A node with c related instances of an r-state parent has r^c
   columns, and the time of a query doubles with every instance at r = 2 (measured: 24 instances in 117 s; `docs/scaling-related-instances.md`).
   The export report states per family the largest number of related instances on the training data and the size of its table
@@ -152,9 +215,16 @@ theory infers.
   UnBBayes' CPT compiler gives a wrong row when both reach the same unobserved parent instance (engine bug, filed on the MEBN team: the
   exported script is right, the compiled table has `[0.5, 0.5]` where the learner has `[0.9, 0.1]`). The copy is listed in the export
   report as "added by the exporter, deterministic, not learned" and adds one node per entity. Cost, measured on the h9-01 case with the structure (`SameParentCaseTest`): the one affected query went from 9 to 11 SSBN nodes and 4 to 6 cliques, the largest clique stayed at 729 cells. It is the default export, behind no option (the plain export gives a wrong answer without saying so). Why: UnBBayes issue [#2086](https://github.com/UnBBayes/unbbayes/issues/2086); the copy comes out once the engine is fixed and released.
-* **A missing relation is read as unknown, not as none** (#2118). The learner never has a null foreign key (a data set with one is rejected by
-  the loader, and the relational importer skips such a relation), so every family stays `exact`. But UnBBayes reads a relation that has no
-  finding for an entity as *unknown* and sums over every entity it could point to, so a query whose findings leave a relation out gets the open-world
-  answer, not the learner's (on the `same-parent` case: a different posterior). `query` warns about each relation of an entity that has no finding.
-  Give every relation finding, as `roundtrip` does. The closed-world reading (a "none" finding the engine understands) is the open part of #2118.
+* **A missing relation means that nobody knows the link** (#2118, #4173). UnBBayes then counts every entity that it could be, each as much as it explains the
+  other findings. This is so for a value of the linked entity, for one two relations away, and for `ANY` and `MODE` over its rows. `query` warns about each
+  relation of an entity that has no finding. If you know the link, add its finding, as `roundtrip` does.
+  * **It doesn't mean that there is no link.** The learner never saw an entity without one: a data set with a null foreign key is rejected by the loader, and the
+    relational importer skips such a relation. So the model has no answer for such an entity.
+  * **The entities count with the same chance,** apart from the findings. The learner doesn't learn how likely each one is.
+  * **With many entities or many unknown links,** the network can get too large. MEBN then stops and says so, or it leaves the unknown links out, and `query`
+    says that the answer can be wrong.
+  * **A file from an earlier version** gives the same answers when it is asked with MEBN 1.26.0 or later. Version 0.4.0 wrote the condition of an `ANY` twice (#4050), so
+    that a missing relation counted as no related rows in earlier versions of MEBN. Now it is written once.
 * The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.
+* **A variable that depends on the step before** isn't exported. Which ways of writing one UnBBayes answers correctly was tested by hand: see
+  [step-before.md](step-before.md).

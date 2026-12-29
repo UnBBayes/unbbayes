@@ -43,21 +43,49 @@ CREATING A RELEASE
    release candidate) to write them everywhere. See "Names and versions" in CONTRIBUTING.md.
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
+2a. Pull requests leave their entries as files in release-notes/ (#2797; on main since Core 4.52.0's cut). In the
+release prep pull request on main, put those of the components you release into the three files, before the
+branch is cut:
+python3 tools/release/fragments.py assemble <component> ... (first with --dry-run to read them)
+Then cut the release branch from the merge commit of that pull request: a change merged later would be in the code without
+an entry. If main moved on and you want the newer code, assemble again.
+A fix picked to a release branch brings its fragment along. In the same pull request into that branch, run
+"assemble <component> --branch release/<version>": the build there fails while a fragment is left. Then, on main and
+before the tag, run "fragments.py sync --from release/<version> <component>", so that main has the same notes and doesn't
+list the fix again. Running either of them twice changes nothing.
 2b. Check that no fix is missing (#1101): python3 tools/release/notes_check.py --since <last tag> --to <release commit>
 (for a plug-in, add --notes <module>/RELEASE.txt). It lists the closed "bug" issues that the commits since the
 last tag name and that have no line in the RELEASE.txt. Add a BUG LIST line for each, or re-run with
 --ignore N:reason for a fix that only touched tests, the build or the docs, and paste the output on the
 release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for want of this step.
+No check finds a missing feature: before the release commit, compare the issues listed for the release with the notes.
 2c. A released section never changes: a fix merged after a release goes under the next version's section,
 not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
+On a release branch or tag, add --target <branch or tag>: a section may then be the copy the branch got at its cut
+from main, when a Core release was tagged after the cut (#3170).
 That check reads each plug-in's released number from its pom at the tag, so the poms must say what versions.txt
 says, -SNAPSHOT or -rc1 aside. CI checks this on every change (#2874):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
+On a release of the core, <unbbayes.core.version> must be that core in each module that has it. set_versions.py writes it (#1438),
+and Maven doesn't notice a wrong one, because the release profile replaces it. CI checks it (#4169):
+python3 tools/release/set_versions.py tools/release/versions.txt --check-core-version --target release/<version>
 2d. Every module version this release ships, and every version an earlier release shipped, has a RELEASE.txt
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
 section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
 python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
+On a release branch or tag, and in a pull request into a release branch, CI runs the checks of 2c and 2d with the
+scripts of main's newest commit, not the branch's own (#3279). To run them by hand, the same way, with
+the release branch checked out:
+python3 tools/release/release_checks.py tree --target release/<version>
+If a mistake on main turns the release red, fix main and run the failed job again. On a branch, never on a tag,
+tools/release/checks-commit.txt can hold the checks at an older commit of main (docs/design/versioning.md section 4).
+2e. Before the tag, main must have the release branch's final RELEASE.txt sections: once the tag exists, --check-frozen
+fails on every change into main until they are equal (#3112). Compare the two, as they are on GitHub, and put any
+difference on main in a pull request (CI lets one through that makes the section exactly the branch's):
+python3 tools/release/set_versions.py tools/release/versions.txt --compare-notes release/<version>
+If that release is tagged already, first see which side has the text of the module's own tag: main may be the right one
+(MEBN 1.23.1 on main and on release/plugins-4.50.0-p3). Never change a released section to match a branch.
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs
@@ -75,23 +103,18 @@ A config.cfg next to the jar is only read, as defaults: each user's settings are
 (or the folder given with -Dunbbayes.config.dir), so the installation folder can be read-only.
 c) Zip the remain files again (without the '-dist' part).
 
--> NEW WEBSITE**
-6. Make the necessary changes in the web site by changing the files in /src/site/.
-7. Create the website. Go to the projects root folder command line and run**:
-mvn site:site -Dmaven.test.skip=true
-8. Verify that the created website is correct.
-9. Since we do not know how to add direct html code using the apt format, we have to manually change the
-generated video_tutorial.html file. Replace the code for showing the youtube video by copying from the .apt 
-source file and pasting into the corresponding postion in the .html generated file. Also make sure to 
-change the css file to make the left menu box big enough to fit the powered by images. To make this process 
-easier, there are files already changed on src/site/changes folder.
-10. Deploy the new website. Go to the projects root folder command line and run**:
-mvn site:deploy -Dmaven.test.skip=true
+-> WEBSITE
+6. Publishing the release on GitHub updates https://unbbayes.org/unbbayes/ through the "Docs site" workflow. Follow the
+checklist in docs/developer/docs-on-release.md; nothing is deployed with Maven. (Steps 7 to 10 were about the old
+SourceForge site.)
 
--> AFTER THE RELEASE (merge back and open the next version)
-11. The release is tagged on a release branch (release/<version>) whose version commits are not on main. Right after
-publishing, merge that branch into main with a plain "git merge" (not cherry-picks), so the tag's history is on main.
-Take main's side of the poms and application.properties, and of the plug-in descriptors that belong to other plug-ins.
+-> AFTER THE RELEASE (bring the release's pages to main and open the next version)
+11. The release is tagged on a release branch (release/<version>), and that branch is not merged back into main. After
+the tag nothing more goes into it: the upload to Maven Central (step 13 on) needs the tag to be the tip of the branch.
+Main gets what it lacks in pull requests: each fix by itself, the final release notes before the tag (steps 2a and 2e),
+and right after publishing the release's pages. These are what's new and its pictures (docs/project/whats-new,
+docs/pt/novidades, docs/assets/whats-new), their lines in mkdocs.yml, and tools/release/announce. Without them, the
+next docs release cut from main takes the pages offline. Take the files from the tag only if main didn't change them since the cut.
 12. Open the next version on main: in tools/release/versions.txt set the core to the next version (4.49.0 for the
 first release with a feature, the next patch, 4.48.86, for fixes only) and every plug-in to its released number with the PATCH
 raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the release 1.14.10), then run
@@ -108,6 +131,9 @@ src/changes/changes.xml (and a section at the top of RELEASE.txt), and set the d
 its GitHub release was published). Otherwise every PR merged after the tag adds its entry to the released section
 (#2666, #2658). The released section stays as it is in the tag; check with
 "git diff v<released> main -- src/changes/changes.xml" that only the new section gained lines.
+12c. In the same PR, compare the plug-in API with the release you just published: in tools/checks/plugin_api.toml set
+"baseline" to it and "sha256" to the line of its unbbayes-<version>.zip in SHA256SUMS.txt. After a new major release, also set
+"next" to the major after it and empty "accepted" (#1048).
 
 -> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
 13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release
@@ -130,9 +156,6 @@ cannot be deleted or replaced. Agents never hold the GPG key or the Portal token
 account steps 1 to 5 from the design.
 
 * For now we are skipping the tests because we have to fix some tests before doing that.
-** To make sure you can deploy the website, please configure your machine to be able to connect 
-to the sourceforge server. Read http://docs.codehaus.org/display/MAVENUSER/MavenAndSourceforge 
-for details.
 
 LOGS AND CONSOLE OUTPUTS
 ---------------------------

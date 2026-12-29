@@ -50,6 +50,15 @@ public class FileHistoryController
 	//--------------------------------------------------------------//
 
 	/**
+	 * @return the user's Documents folder; without one by that name, their home folder or the system's default folder
+	 */
+	public static File getDocumentsDirectory()
+	{	 return getStartDirectory(null, System.getProperty("user.home"), true);
+	}
+
+	//--------------------------------------------------------------//
+
+	/**
 	 * Chooses where the first Open or Save window starts (#2905). A double-click on the desktop app gives it a working
 	 * folder the user never chose: the root of the disk on macOS, the app's own folder on Windows. So the desktop app
 	 * starts in the user's Documents folder. The ZIP starts in its working folder, as it always has: that is where the

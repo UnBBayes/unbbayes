@@ -28,14 +28,21 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   `first-network-gallery-pt pt`). Its own folders, because `capture.sh` empties the output folder first. The
   picture of the download page beside it (`gallery-download.png`) is a browser screenshot of the Asia entry
   (`#asia`) in the built site, 900 px wide at 2x, light and dark.
-- `LearnMTheoryTutorial.java`: MEBN Learning's GUI path (#2582): Tools > "Learn MTheory from data... (preview)", the dialog, the
-  run's output, then the original and the learned MTheory with the comparison report. It runs the real `mebn-learning e2e`, so
-  it needs the MEBN plug-in and the `unbbayes.learning.mebn` plug-in in `UNBBAYES_HOME/plugins`, `mebn-learning` on the PATH and
-  its Java side (`MEBN_LEARNING_CLASSPATH`, or `mebn-learning setup-java`). Pass `-Dshots.population=<file>` (and `shots.seed`,
-  `shots.run`) through `JAVA_TOOL_OPTIONS`. The run folder defaults to the dialog's, `<name>-learned-seed<seed>` next to the
-  MTheory, and the scenario's earlier run there is removed first. Pictures: `docs/assets/tutorials/mebn-learning-gui` and
-  `mebn-learning-gui-pt`.
+- `MebnLearningCheck.java`: the tutorial on checking the learner in the MEBN Learning window (#3024): the vehicle model with 400 objects through all five steps,
+  then with 60, with the real learning program. Pictures: `docs/assets/tutorials/mebn-learning-gui` and `mebn-learning-gui-pt`. Run one theme at a time, each with
+  new folders (see the class comment). Without a display, run it on Linux with `xvfb-run -a -s "-screen 0 3200x2400x24"` and `-Dsun.java2d.uiScale=2` in
+  `JAVA_TOOL_OPTIONS`: at a scale of 1, the text is measured for half the size of the pictures, and its ends are cut off.
+- `MebnLearningWindow.java`: the MEBN Learning window (#3017) through its real menu item: the start page without and with the learning
+  program, then each run of its list opened. The class comment says what it needs.
+- `MebnLearningKeyColumns.java`: the same window with a column that is part of a key or a link of several columns (#3315). One picture is on the design page
+  `docs/design/mebn-learning-0.3.md`.
+- `MebnLearningOwnData.java`: the same window, for the tutorial on learning from your own data (#3025): the flights of `python/mebn-learning/examples/flights`
+  through all six steps, as a reader does them, with the real learning program. Pictures: `docs/assets/tutorials/mebn-learning-own-data` and
+  `mebn-learning-own-data-pt`. Run one theme at a time, each with new folders (see the class comment).
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
+- `NumericNodesTutorial.java`: the scenario for "Build a network with a number in it" (#3600). It builds the network from an empty one, so its file argument isn't
+  used, and prints what the window says at each step, to compare with the page. Run
+  `capture.sh NumericNodesTutorial none docs/assets/tutorials/numeric-nodes` (and `numeric-nodes-pt pt`).
 - `HelpMenuShots.java`: the Help menu (#449).
 - `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).
 - `FileOpenCheck.java`: File > Open with the plug-ins in `UNBBAYES_HOME`; paints the file chooser, and exits with status 1 if another dialog comes first or the PRM (RU) plug-in is missing (#2034).
@@ -90,6 +97,15 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
       tools/docs-screenshots/capture.sh MebnNoisyMaxTutorial \
       modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf docs/assets/tutorials/mebn-noisy-max
     ```
+- `MebnScriptTutorial.java`: the script editor's errors and warning, for the "Find the mistakes in a script" section of the same
+  page (#2602); run it like `MebnTutorial`, into `docs/assets/tutorials/mebn-script` (and `mebn-script-pt pt`).
+- `MebnLpd2Tutorial.java`: a table in LPD 2 in the script editor, an error's line and column, and the answer, for the LPD 2 guide
+  (`docs/user-guide/lpd2.md`) and "Count the parents in a table" of the same page (#3950); it needs MEBN 1.25.0 or later. Run it like
+  `MebnTutorial`, into `docs/assets/tutorials/mebn-lpd2` (and `mebn-lpd2-pt pt`).
+- `MebnNumbersTutorial.java`: a node that is a number, its findings and its answer, for step 10 of the same page (#2595); run it like
+  `MebnTutorial`, with `ServerRoom/ServerRoom.ubf`, into `docs/assets/tutorials/mebn-numbers` (and `mebn-numbers-pt pt`).
+- `MebnChangeTutorial.java`: a renamed variable and the question before a deletion, for "Rename and delete" of the same page (#3599);
+  run it like `MebnTutorial`, into `docs/assets/tutorials/mebn-change` (and `mebn-change-pt pt`).
 - `Prowl2Tutorial.java`: the scenario for "A PR-OWL 2 ontology in the MEBN editor" (#421). It answers the
   "I/O extension conflict" question with the PR-OWL 2 reader and picks the PR-OWL 2 knowledge base in MEBN
   Options. Run it with `UNBBAYES_HOME` set to the PR-OWL 2 text-mode download (it includes the MEBN plug-in),

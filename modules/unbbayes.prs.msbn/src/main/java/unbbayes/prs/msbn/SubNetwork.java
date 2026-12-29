@@ -5,10 +5,14 @@ import java.util.List;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IJunctionTree;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTree;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 
 /**
@@ -21,6 +25,12 @@ public class SubNetwork extends ProbabilisticNetwork {
 	private static final long serialVersionUID = 0;		
 	
 	private char[] visited;
+
+	/** Calculates this section together with the others; null if it wasn't compiled in an MSBN. */
+	private transient SectionFindings findings;
+
+	/** The tree of that compilation: with another one, this network was compiled on its own since. */
+	private transient IJunctionTree treeOfFindings;
 	
 	/**
 	 * Child subnetworks. 
@@ -202,7 +212,24 @@ public class SubNetwork extends ProbabilisticNetwork {
 			if (elimine(caller)) {				
 				updateArcsAux(caller);
 			}
-		}	
+		} else if (adjacents.isEmpty()) {
+			elimineAll();
+		}
+	}
+
+	/** The only section of its network has no neighbor to eliminate for (#201). */
+	private void elimineAll() {
+		nodeEliminationOrder.clear();
+		ArrayList<Node> all = SetToolkit.clone(copiaNos);
+		while (minimumWeightElimination(all)) {
+			// it inserted arcs, and nodes are left
+		}
+		makeAdjacents();
+	}
+
+	/** @return how many arcs moralization and triangulation have added */
+	int getAddedArcsSize() {
+		return arcosMarkov.size();
 	}
 	
 	/**
@@ -218,10 +245,15 @@ public class SubNetwork extends ProbabilisticNetwork {
 		}
 	}
 	
+	/** Gives the other section each arc between two shared nodes that it doesn't have. */
 	private void updateArcsAux(SubNetwork net) {
 		ArrayList<Node> dsepset = SetToolkit.intersection(nodeList, net.nodeList);
-		for (int i = arcosMarkov.size()-1; i>=0; i--) {
-			Edge e = (Edge) arcosMarkov.get(i);
+		// Also the arcs that the user drew: the other section may not have them. Without them the two sections would split what
+		// belongs together, and show different probabilities for the same node (#4406).
+		ArrayList<Edge> arcs = new ArrayList<Edge>(arcosMarkov);
+		arcs.addAll(getEdges());
+		for (int i = arcs.size()-1; i>=0; i--) {
+			Edge e = arcs.get(i);
 			if (dsepset.contains(e.getOriginNode()) 
 				&& dsepset.contains(e.getDestinationNode())) {
 				
@@ -309,6 +341,67 @@ public class SubNetwork extends ProbabilisticNetwork {
     	visited[nodeIndex] = 2;
     }
     
+	void setFindings(SectionFindings findings) {
+		this.findings = findings;
+		this.treeOfFindings = findings == null ? null : junctionTree;
+	}
+
+	private boolean isPartOfMSBN() {
+		return findings != null && treeOfFindings == junctionTree && !findings.isCalculating();
+	}
+
+	/**
+	 * Calculates the findings of all sections of the MSBN, not only of this one (#4269).
+	 * @throws unbbayes.prs.bn.ImpossibleEvidenceException if there is no answer for them. The findings stay, and the sections have
+	 *         their probabilities without findings
+	 */
+	@Override
+	public void updateEvidences(Clique rootClique, boolean isToUpdateMarginals) throws Exception {
+		if (isPartOfMSBN()) {
+			findings.calculate(this);
+		} else {
+			super.updateEvidences(rootClique, isToUpdateMarginals);
+		}
+	}
+
+	/**
+	 * Takes back the findings of this section, and those on its nodes in other sections. The findings on nodes that it doesn't have
+	 * stay: {@link SingleAgentMSBN#clearFindings()} takes back all.
+	 */
+	@Override
+	public void initialize() throws Exception {
+		if (!isPartOfMSBN()) {
+			super.initialize();
+			return;
+		}
+		resetEvidences();
+		try {
+			findings.calculate(this);
+		} catch (ImpossibleEvidenceException e) {
+			// the other sections contradict each other: this one has its probabilities without findings, and the next calculation says so
+			Debug.println(getClass(), "No answer for the findings of the other sections", e);
+		}
+	}
+
+	/** Enters the findings of this section into its tables from the compilation, without the other sections. */
+	void calculateAlone() throws Exception {
+		junctionTree.initBeliefs();
+		for (Node each : getNodes()) {
+			TreeVariable node = (TreeVariable) each;
+			if (!node.hasEvidence()) {
+				continue;
+			}
+			// the calculation takes the finding from the probabilities that the node shows
+			if (node.getVectorFinding() != null) {
+				node.setMarginalProbabilities(node.getVectorFinding());
+			} else {
+				node.addFinding(node.getEvidence(), node.isNegativeFinding());
+			}
+		}
+		// also without a finding: else the tree keeps the total of the last calculation, and a 0 would still give a message (#4287)
+		super.updateEvidences(null, false);
+	}
+
 	/**
 	 * @see unbbayes.prs.bn.SingleEntityNetwork#updateMarginais()
 	 */

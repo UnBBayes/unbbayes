@@ -255,6 +255,12 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 		}
 	}
 
+	/** Also true in the middle of a propagation, which compiles each sampled network and then enters the findings again. */
+	@Override
+	protected boolean isToKeepVirtualNodes() {
+		return isInSecondOrderPropagation || super.isToKeepVirtualNodes();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -484,7 +490,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 					// evidence with no virtual node (the virtual node has
 					// failed) so, use old routine for likelihood evidence
 					((TreeVariable) getNet().getNode(name))
-							.setMarginalProbabilities(likelihoodMap.get(name));
+							.addVectorFinding(likelihoodMap.get(name));
 				}
 			}
 
@@ -644,7 +650,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 					// virtual node has failed)
 					// so, use old routine for likelihood evidence
 					((TreeVariable) getNet().getNode(name))
-							.setMarginalProbabilities(likelihoodMap.get(name));
+							.addVectorFinding(likelihoodMap.get(name));
 				}
 			}
 		}
@@ -834,8 +840,10 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 						// after reset
 						int evidenceIndex = ((ProbabilisticNode) node)
 								.getEvidence();
-						if (((ProbabilisticNode) node)
-								.getMarginalAt(evidenceIndex) == 0) {
+						if (((ProbabilisticNode) node).getVectorFinding() != null) {
+							// a likelihood that was propagated without a virtual node: enter it again (#3049)
+							likelihoodMap.put(node.getName(), ((ProbabilisticNode) node).getVectorFinding());
+						} else if (((ProbabilisticNode) node).isNegativeFinding()) {
 							// this is a "NOT" evidence (evidence about "NOT" in
 							// a given state)
 							negativeEvidenceNodeNames.add(node.getName());

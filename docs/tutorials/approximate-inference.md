@@ -113,6 +113,19 @@ nodes as logic sampling does, and gives each case a *weight*, the probability of
 drawn for its parents. A case where `E = yes` gets weight 0.98, because `P(X = yes | E = yes) = 0.98`; a case
 where `E = no` gets 0.05. The estimate of a probability is the weighted share of cases.
 
+Evidence can also say that a node is **not** in a state: hold **Ctrl** (**⌘** on a Mac) and double-click the state. Such a
+node is drawn among its other states, and the weight is the sum of their probabilities. For example, if X is not `yes`, the
+probability that L is `yes` is only 0.12 %.
+
+**Uncertain evidence** gives a number to each state instead of choosing one. The node is then drawn in proportion to its
+probabilities times these numbers, and the weight is the sum of the products. If the numbers depend on other nodes, use
+likelihood weighting or the junction tree: Gibbs sampling refuses such evidence with a message.
+
+!!! warning "UnBBayes 4: wrong numbers for these two kinds of evidence"
+    Up to UnBBayes 4.54.0, likelihood weighting and Gibbs sampling took "not `yes`" for "`yes`", and uncertain evidence for the
+    first state. Nothing said so ([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)): with "X is not `yes`", L is `yes`
+    with about 49 %. Use the junction tree for such evidence there.
+
 1. Open `asia.net` (**File > Open**).
 2. Click the **Global Option** button (the gear in the editor toolbar). On the **Inference Algorithm** tab,
    choose **Likelihood weighting**. Keep the sample size, 100000, and click **Confirm**.
@@ -124,24 +137,32 @@ where `E = no` gets 0.05. The estimate of a probability is the weighted share of
 4. In the evidence tree, under **X**, double-click **yes**, then click **Propagate evidence**. UnBBayes samples
    again, with the evidence.
 
-![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.82%](../assets/tutorials/approximate-inference/light/04-lw.png#only-light)
-![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.82%](../assets/tutorials/approximate-inference/dark/04-lw.png#only-dark)
+![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.81%](../assets/tutorials/approximate-inference/light/04-lw.png#only-light)
+![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.81%](../assets/tutorials/approximate-inference/dark/04-lw.png#only-dark)
 
 The probability of `yes` of each node given `X = yes`:
 
 | Node | Exact | Likelihood weighting |
 |---|---|---|
 | A | 1.32 % | 1.38 % |
-| S | 68.78 % | 69.25 % |
-| T | 9.24 % | 9.29 % |
-| L | 48.87 % | **48.82 %** |
+| S | 68.78 % | 69.27 % |
+| T | 9.24 % | 9.28 % |
+| L | 48.87 % | **48.81 %** |
 | B | 50.63 % | 50.34 % |
 | E | 57.60 % | 57.63 % |
-| D | 64.08 % | 63.57 % |
+| D | 64.08 % | 63.59 % |
 
 **Tolerance: 1.5 points.** In the 200 runs the largest difference was 1.13 points. The weights make the
 estimate noisier than 100,000 unweighted cases would be, because a few heavy cases count more than many
 light ones; the rarer the evidence, the noisier.
+
+The sampling stops after 60 seconds, even if there are samples left. The status line then says so, for example *Sampling
+stopped after 60 seconds, with 1,234,567 of 3,000,000 samples*, and the numbers come from the samples that were drawn.
+
+!!! warning "UnBBayes 4: wrong numbers after 60 seconds"
+    Up to UnBBayes 4.54.0, the samples that weren't drawn in time counted as cases with every node in its first state. The
+    numbers were wrong, and nothing said so ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). If **Compile** or
+    **Propagate evidence** takes 60 seconds or more there, choose a smaller sample size.
 
 ## 3. Gibbs sampling
 
@@ -208,6 +229,7 @@ says so.
 - **Junction tree** whenever it fits in memory: it is exact, and on *Asia* it is instant.
 - **Likelihood weighting** for large networks where the evidence is not too unlikely. Raise the sample size
   until the numbers stop moving.
+  If no sample agrees with the evidence, it says that the evidence is impossible or too unlikely, and shows no numbers.
 - **Gibbs** for large networks, also with deterministic nodes or unlikely evidence. If it warns that it did not
   converge, raise the sample size.
 - **Logic sampling** to make data from a network, for tests or for learning.

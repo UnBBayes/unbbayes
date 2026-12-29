@@ -1,10 +1,13 @@
 package unbbayes.prs.msbn;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
+import unbbayes.gui.msbn.resources.Resources;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.util.ResourceController;
 import unbbayes.util.SetToolkit;
 
 /**
@@ -81,6 +84,7 @@ public abstract class AbstractMSBN extends Network {
 	 * @throws Exception	if a compilation error occurs.
 	 */
 	public void compile(SubNetwork activeNet) throws Exception {		
+		refuseDecisions();
 		links.clear();
 	
 		for (int i = nets.size()-1; i>=0; i--) {
@@ -110,6 +114,18 @@ public abstract class AbstractMSBN extends Network {
 		}
 		
 		initBeliefs();
+	}
+	
+	/** Sections pass on probabilities, not utilities, so a plan would be wrong (#201). */
+	private void refuseDecisions() throws Exception {
+		for (SubNetwork net : nets) {
+			for (Node node : net.getNodes()) {
+				if (node.getType() == Node.DECISION_NODE_TYPE || node.getType() == Node.UTILITY_NODE_TYPE) {
+					throw new Exception(MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+							.getString("decisionInSection"), node.getName(), net.getName()));
+				}
+			}
+		}
 	}
 	
 	protected abstract void initBeliefs() throws Exception;
@@ -182,6 +198,67 @@ public abstract class AbstractMSBN extends Network {
 		for (int i = 0; i < netsSize-1; i++) {
 			insertLink(inters, naArvore);						
 		}
+		refuseCircles();
+	}
+
+	/**
+	 * What is known about a shared node goes from one section to the next only if both have the node. So all sections between two that
+	 * have it need it too. If the sections share their nodes in a circle, no tree of sections can do that, and the probabilities would
+	 * be wrong (#4407). {@link #insertLink} takes the largest intersections first, so it finds such a tree if there is one.
+	 */
+	private void refuseCircles() throws Exception {
+		for (int i = 0; i < nets.size(); i++) {
+			for (int k = i + 1; k < nets.size(); k++) {
+				SubNetwork one = nets.get(i);
+				SubNetwork other = nets.get(k);
+				List<SubNetwork> between = getSectionsBetween(one, other);
+				for (Node node : SetToolkit.intersection(one.getNodes(), other.getNodes())) {
+					List<SubNetwork> without = new ArrayList<SubNetwork>();
+					for (SubNetwork each : between) {
+						if (!each.getNodes().contains(node)) {
+							without.add(each);
+						}
+					}
+					if (!without.isEmpty()) {
+						throw new Exception(getCircleMessage(node, one, other, without));
+					}
+				}
+			}
+		}
+	}
+
+	/** @return the sections on the way from one to the other in the tree, without these two */
+	private static List<SubNetwork> getSectionsBetween(SubNetwork one, SubNetwork other) {
+		List<SubNetwork> above = new ArrayList<SubNetwork>();
+		for (SubNetwork each = one; each != null; each = each.parent) {
+			above.add(each);
+		}
+		List<SubNetwork> ret = new ArrayList<SubNetwork>();
+		SubNetwork meeting = other;
+		while (!above.contains(meeting)) {
+			ret.add(meeting);
+			meeting = meeting.parent;
+		}
+		ret.addAll(above.subList(0, above.indexOf(meeting) + 1));
+		ret.remove(one);
+		ret.remove(other);
+		return ret;
+	}
+
+	/**
+	 * The message if sections share their nodes in a circle. A subclass whose user doesn't know the sections can say it in other words.
+	 * @param node a node that is in two sections
+	 * @param one	a section with this node
+	 * @param other	another section with this node
+	 * @param without	the sections between the two that don't have the node; at least one
+	 */
+	protected String getCircleMessage(Node node, SubNetwork one, SubNetwork other, List<SubNetwork> without) {
+		StringBuilder names = new StringBuilder();
+		for (SubNetwork each : without) {
+			names.append(names.length() == 0 ? "" : ", ").append(each.getName());
+		}
+		return MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+				.getString("sectionsInCircle"), node.getName(), one.getName(), other.getName(), names);
 	}
 	
 	private ArrayList<Node>[][] makeIntersection() {
@@ -277,23 +354,22 @@ public abstract class AbstractMSBN extends Network {
 	 * Must be called after the distributedMoralization method. 
 	 */
 	protected void cooperativeTriangulation() {
-		initTriangulation();			
-		coTriag();
-		
-		boolean inseriu = false;
-		for (int i = nets.size()-1; i>=0; i--) {
-			SubNetwork net = nets.get(i);
-			for (int j = net.getAdjacentsSize()-1; j>=0; j--) {
-				SubNetwork net2 = (SubNetwork) net.adjacents.get(j);
-				if (net.elimine(net2)) {
-					inseriu = true;					
-				}
-			}
+		initTriangulation();
+		int before;
+		do {
+			// When a pass adds no arc, each section is triangulated together with the arcs of its neighbors. Only then does each
+			// part of a linkage fit into a clique on both sides (#201).
+			before = getAddedArcsSize();
+			coTriag();
+		} while (getAddedArcsSize() > before);
+	}
+
+	private int getAddedArcsSize() {
+		int size = 0;
+		for (SubNetwork net : nets) {
+			size += net.getAddedArcsSize();
 		}
-		
-		if (inseriu) {
-			coTriag();				
-		}
+		return size;
 	}
 	
 	private void coTriag() {

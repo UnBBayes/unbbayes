@@ -63,8 +63,11 @@ encontrar ali (`UnBBayesPluginContextHolder`). Por isso:
   primeira vez que o UnBBayes inicia). Coloque ali seus próprios plug-ins, descompactados do mesmo modo. É a pasta a
   usar com o aplicativo de desktop sem instalação, cuja pasta `plugins` é somente leitura. Para usar outra pasta,
   inicie o UnBBayes com `-Dunbbayes.user.plugins=<pasta>`;
-- um plug-in da sua pasta com o **mesmo id** de um já instalado não é carregado: o UnBBayes avisa na saída de erro e
-  mantém o instalado. Remova um dos dois;
+- se houver várias cópias de um plug-in, **a mais nova é carregada**, esteja em qual das duas pastas estiver. Se a versão
+  for a mesma, vale a de `plugins/`. Se a mais nova não puder ser usada, por exemplo porque precisa de um UnBBayes mais
+  novo, é carregada a mais nova que puder, e um aviso na abertura diz isso. A saída de erro cita cada cópia que ficou de
+  fora (desde a versão 4.53.0; antes, uma cópia na sua pasta era recusada, mesmo se fosse mais nova).
+  Uma cópia do núcleo do UnBBayes (`unbbayes.util.extension.core`) na sua pasta nunca é carregada;
 - **Plugins > Recarregar Plugins** carrega plug-ins acrescentados com o UnBBayes aberto.
 
 Quando um plug-in é carregado, seus itens de menu e botões aparecem: com o exemplo hello-world descompactado em
@@ -113,6 +116,9 @@ anexados a cada [versão](https://github.com/UnBBayes/unbbayes/releases). O
 3. Siga [Building a plug-in with Maven](../wiki/building-a-plug-in-with-eclipse.md) para gerá-lo, rodá-lo a partir da
    pasta do código (`UnBBayesMainDelegator`) e depurá-lo.
 4. Escolha o ponto de extensão na tabela acima e leia o comentário dele no `plugin.xml` do núcleo.
+
+Se você já tem um plug-in, veja [Leve seu plug-in do UnBBayes 4 para o 5](migrar-plug-in-para-5.md): o UnBBayes 5 não carrega
+plug-ins feitos para o 4.
 
 Os problemas conhecidos do JPF estão em [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
 

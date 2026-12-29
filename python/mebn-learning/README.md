@@ -1,7 +1,7 @@
 # mebn-learning
 
 Reference learner and generator for MEBN / PR-OWL learning: the Python package of the UnBBayes project
-`mebn-learning` (release mebn-learning-0.1.0, issue #1721). Research code with unit tests; it is not
+`mebn-learning` (release mebn-learning-0.4.0, issue #3994; releases are tagged `mebn-learning-v<version>`). Research code with unit tests; it is not
 published to PyPI. Licence: LGPL-3.0-or-later.
 
 It is its own [uv](https://docs.astral.sh/uv/) project, apart from the client package in `../`.
@@ -44,6 +44,13 @@ preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
 uv run mebn-learning import tests/fixtures/uw-cse-like /tmp/uw-data
 ```
 
+**For your own tables, start with `check-data`.** It lists every empty or unmatched key, empty value and unreadable file at once, applies your
+choices and never changes your files; see [docs/own-data.md](docs/own-data.md):
+
+```bash
+uv run mebn-learning check-data my-tables /tmp/run
+```
+
 ```bash
 uv run mebn-learning datasets
 ```
@@ -56,15 +63,21 @@ uv run pytest
 ```
 
 `export` and `query` (0.2.0) run a learned theory in UnBBayes through Java (`mebn-learning setup-java` fetches the Java side once, no Maven): see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
+`mebn-learning learn-data` (0.3.0) learns from your own tables in one command: it checks them, tests on hidden rows how well each column is
+predicted, learns the model and exports it for UnBBayes. See [docs/learn-data.md](docs/learn-data.md).
+
+`mebn-learning ask` (0.3.0) asks about one row of your own tables, with its links and the rows that can change the answer filled in: see
+[docs/ask.md](docs/ask.md). `mebn-learning ask-both` (0.3.0) asks the original and the learned model of an `e2e` run the same question: see
+[docs/ask-both.md](docs/ask-both.md).
 
 `mebn-learning compare RUN_DIR` (0.2.0) compares a learned theory with the MTheory its data were sampled from:
 structure (arcs in both, missing, added, reversed, and the repair effort), parameters (total variation and KL per
-attribute) and queries asked of both models through UnBBayes' `HeadlessMebnCli`. It writes `report.json` and
+attribute) and queries asked of both models on the sampled population only, through the module's `QueryWorld`. It writes `report.json` and
 `report.md` into the run folder; see [docs/comparison-report.md](docs/comparison-report.md).
 
 `mebn-learning e2e --mtheory X.ubf --population P.json --seed S --out DIR` (0.2.0) runs the whole cycle in one command, with no window: it
 samples tables from an MTheory, then imports, learns, exports a UBF the GUI opens, and writes the comparison report. The same seed gives the same
-files. See [docs/e2e.md](docs/e2e.md).
+files. See [docs/e2e.md](docs/e2e.md), and [docs/events.md](docs/events.md) for a program that follows the run.
 
 ## What `learn` writes
 
@@ -87,8 +100,9 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 - A learned theory's query can be too large for exact inference in UnBBayes (its junction tree does not fit in memory). Then select **Grounded Gibbs Sampling** as the SSBN algorithm in UnBBayes (it needs three plug-ins: MEBN Gibbs, Gibbs sampling and Monte Carlo sampling, see [Install the MEBN plug-in](../../docs/tutorials/mebn.md#install-the-mebn-plug-in)) and check its warnings (R-hat and standard error); see [docs/export-mtheory.md](docs/export-mtheory.md) and the [MEBN tutorial, step 6](../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
 - Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
   elicited prior in this release. Recall of planted arcs is partial on small data.
-- The numbers of the pilot (`pilot/`) and of the confirmation run all come from generated data. The confirmation run of release 0.1.0
-  (H1, H2 and H6 supported) is described in [docs/release-0.1.0.md](docs/release-0.1.0.md); nothing here has run on real data.
+- The numbers of the pilot (`pilot/`) and of the confirmation run of release 0.1.0 (H1, H2 and H6 supported, see
+  [docs/release-0.1.0.md](docs/release-0.1.0.md)) all come from generated data. H5, held-out prediction, ran on three real databases
+  on 23 December 2026 and is inconclusive: see entry 55 of [the freeze record](docs/evaluation-plan-freeze.md).
 
 ## Evaluation plan and pilot
 

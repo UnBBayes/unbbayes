@@ -19,6 +19,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.learning.mebn.TheoryExporter;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn;
 
 /** {@link QueryWorld}: a query on the sampled world only (#2567). */
@@ -113,6 +114,83 @@ public class QueryWorldTest {
 			int k = a.getJSONArray("states").toList().indexOf(expected.getString(i));
 			assertTrue(a.toString(), k >= 0);
 			assertEquals(a.toString(), 1.0, a.getJSONArray("marginals").getDouble(k), 1e-5);
+		}
+	}
+
+	/**
+	 * #3015: a call with {@code "checked": true} gets the posterior of the pass in logarithms for every question, and it is the engine's own
+	 * within a float's reach. When that pass couldn't run for one of them, there is no answer, and the reason is given.
+	 */
+	@Test
+	public void aCheckedCallHasTheNumbersOfThePassInLogarithmsOrNoAnswer() throws Exception {
+		JSONObject answer = new JSONObject(run(fraudCall().put("checked", true), 0)).getJSONArray("answers").getJSONObject(0);
+		JSONArray floats = answer.getJSONArray("marginals"), exact = answer.getJSONArray("doubleMarginals");
+		assertEquals(floats.length(), exact.length());
+		for (int i = 0; i < exact.length(); i++) {
+			assertEquals(floats.getDouble(i), exact.getDouble(i), 1e-5);
+		}
+		JSONObject result = new JSONObject().put("answers", new JSONArray().put(answer));
+		assertNull(QueryWorld.unchecked(result));
+		answer.remove("doubleMarginals");
+		answer.put("doubleError", "out of memory");
+		String why = QueryWorld.unchecked(result);
+		assertTrue(why, why.contains("doFurtherInvestigation") && why.contains("out of memory"));
+	}
+
+	/** The limits of a query reach the engine: one cell is too few for any clique (#2886). A bad option is a usage error. */
+	@Test
+	public void theLimitsOfAQueryReachTheEngine() throws Exception {
+		File f = tmp.newFile("limits.json");
+		Files.write(f.toPath(), fraudCall().toString().getBytes(StandardCharsets.UTF_8));
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		PrintStream quiet = new PrintStream(new ByteArrayOutputStream(), true, "UTF-8");
+		String[] model = {GrounderTest.FRAUD.getPath(), f.getPath()};
+		assertEquals(2, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "1"}, new PrintStream(out, true, "UTF-8"), quiet));
+		String text = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
+		assertTrue(text, new JSONObject(text).has("error"));
+		assertEquals(0, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "1000000", "--timeout-ms", "600000"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--max-cells"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "many"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--kb", "facts.plm"}, quiet, quiet));
+	}
+
+	/**
+	 * #4178: with 2 houses whose town nobody knows, each counts in every town, and the answer is right. With 30, the table over them would be
+	 * too large, so MEBN leaves them out. Its answer is then a wrong one, and the result says so.
+	 */
+	@Test
+	public void anAnswerWithoutTheUnknownLinksSaysSo() throws Exception {
+		JSONObject theory = new JSONObject("{\"format\":\"mebn-learning-theory/1\",\"schema\":{\"types\":[\"Town\",\"House\"],\"fks\":["
+				+ "{\"name\":\"town\",\"src\":\"House\",\"dst\":\"Town\"}],\"attrs\":[{\"name\":\"Red\",\"etype\":\"House\",\"r\":2},"
+				+ "{\"name\":\"Style\",\"etype\":\"Town\",\"r\":2}],\"subs\":{},\"order\":[\"Red\",\"Style\"]},\"families\":{"
+				+ "\"Red\":{\"entity_type\":\"House\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,\"table\":[[0.7,0.3]]}},"
+				+ "\"Style\":{\"entity_type\":\"Town\",\"states\":2,\"arcs\":[{}],\"map\":{\"features\":[{\"path\":[{\"fk\":\"town\",\"fwd\":false}],"
+				+ "\"attr\":\"Red\",\"agg\":[\"ANY\",1]}],\"gate\":null,\"table\":[[0.9,0.1],[0.2,0.8]]}}}}");
+		File model = new File(tmp.getRoot(), "towns.ubf");
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.save(exporter.export(theory, "Towns"), model);
+		for (int houses : new int[] { 2, 30 }) {
+			JSONArray names = new JSONArray();
+			for (int i = 0; i < houses; i++) {
+				names.put("h" + i);
+			}
+			JSONObject call = new JSONObject().put("checked", true).put("entities", new JSONObject().put("Town", new JSONArray("[\"t0\",\"t1\"]")).put("House", names))
+					.put("queries", new JSONArray("[{\"node\":\"Style\",\"arguments\":[\"t0\"]}]"));
+			File f = new File(tmp.getRoot(), houses + ".json");
+			Files.write(f.toPath(), call.toString().getBytes(StandardCharsets.UTF_8));
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			int code = QueryWorld.run(new String[] { model.getPath(), f.getPath() }, new PrintStream(out, true, "UTF-8"), System.err);
+			JSONObject result = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+			assertEquals(result.toString(), 0, code);
+			double got = result.getJSONArray("answers").getJSONObject(0).getJSONArray("doubleMarginals").getDouble(1);
+			double right = 0.8 - 0.7 * Math.pow(1 - 0.3 / 2, houses); // each house is in t0 with 1/2 and red with 0.3
+			if (houses == 2) {
+				assertEquals(right, got, 1e-6);
+				assertTrue("a right answer: " + result, !result.has("leftOut") && result.getJSONArray("warnings").length() > 0);
+			} else {
+				assertTrue(got + " and not " + right, Math.abs(right - got) > 0.1);
+				assertTrue(result.toString(), result.getString("leftOut").contains("30") && !result.getString("leftOut").contains("\n"));
+			}
 		}
 	}
 

@@ -128,7 +128,7 @@ public class Protege41CompatiblePROWLIO extends OWLAPICompatiblePROWLIO {
 						// We are now sure that this is not a NULL reasoner.
 						try {
 							kit.getOWLModelManager().getOWLReasonerManager().setCurrentReasonerFactoryId(info.getReasonerId());
-							kit.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(kit.getOWLModelManager().getOWLReasonerManager().getReasonerPreferences().getPrecomputedInferences());
+							kit.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(ReasonerStart.inferences(kit.getOWLModelManager().getOWLReasonerManager()));
 							
 							// maybe there would be some synchronization problems, because of protege's asynchronous initialization of reasoners. Let's wait until it becomes ready
 							for (long i = 0; i < this.getMaximumBuzyWaitingCount(); i++) {
@@ -138,7 +138,7 @@ public class Protege41CompatiblePROWLIO extends OWLAPICompatiblePROWLIO {
 									Debug.println(this.getClass(), "No reasoner is chosen. Trying to reload...");
 									// try reloading again
 									kit.getOWLModelManager().getOWLReasonerManager().setCurrentReasonerFactoryId(info.getReasonerId());
-									kit.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(kit.getOWLModelManager().getOWLReasonerManager().getReasonerPreferences().getPrecomputedInferences());
+									kit.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(ReasonerStart.inferences(kit.getOWLModelManager().getOWLReasonerManager()));
 									continue;
 								}
 								if (ReasonerStatus.INITIALIZED.equals(kit.getOWLModelManager().getOWLReasonerManager().getReasonerStatus())) {

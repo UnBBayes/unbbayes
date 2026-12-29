@@ -47,6 +47,16 @@ public class IoUbfResources extends ListResourceBundle {
 		{"MTheoryConfigError", "Some MTheory data where not loaded - using default"},
 		{"MFragConfigError", "Some MFrag/Node data where not loaded - using default"},
 		{"MFragTypeException", "System has tried to store a unexpected MFrag type"},
+		{"UbfElementNotInOwl", "The .ubf file places \"{0}\", which is not in its .owl file. Its position and color were left out."},
+		{"UbfIncomplete", "{0} is incomplete: it ends too early. The rest of the model comes from {1}.\nWhere nodes are drawn, their colors, and the order of entities such as time steps may be missing.\nIf you have another copy of {0}, open that one. If you save this model over it, what is missing stays lost."},
+		{"UbfOrderIncomplete", "These entities of {0} have no place in the order: {1}.\nThe file is damaged, or an earlier version of UnBBayes left them out. They are in the model, after the others.\nPut all of {0} in the right order and save the model. Until then, a question that needs the order can''t be answered."},
+		{"UbfNamesMore", "{0} and {1} more"},
+		{"UbfStateOfNode", "{0} of {1}"},
+		{"UbfMarksNotKept", "This format can''t keep the mark \"Globally exclusive\". The saved file doesn''t have it for: {0}."},
+		{"NumberNotRead", "{0} is a number, but the .ubf file doesn''t say correctly which one: {1} Questions can''t be answered until you give it a type or states."},
+		{"NumberTypesMissing", "These nodes are numbers, but their types are only in the model''s .ubf file: {0}. Open the .ubf file. Without it, questions can''t be answered."},
+		{"NumbersNotSaved", "The model wasn''t saved. This file format can''t hold numbers yet, and these nodes are numbers: {0}. Save the model as UnBBayes File (.ubf), which keeps them."},
+		{"UbfIncompleteTitle", "Incomplete file"},
 		{"UnknownPrOWLError", "Error manipulating pr-owl file (.owl)"}
 	};
 }

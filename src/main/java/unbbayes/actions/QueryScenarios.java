@@ -73,7 +73,9 @@ final class QueryScenarios extends AbstractAction {
 				targets.add(StructureActions.chanceNode(session, name));
 			}
 		}
-		JSONArray results = new JSONArray();
+		final JSONArray results = new JSONArray();
+		final List<String> tinyNotes = new ArrayList<String>();	// P(evidence) too small for a number (#2916)
+		final List<String> precisionNotes = new ArrayList<String>();	// P(evidence) is approximate (#2803)
 		int impossible = 0;
 		for (Map<String, Finding> row : rows) {
 			try {
@@ -81,18 +83,18 @@ final class QueryScenarios extends AbstractAction {
 					public JSONObject call() throws ActionException {
 						JSONArray posteriors = new JSONArray();
 						for (TreeVariable node : targets) {
-							JSONArray values = new JSONArray();
-							for (int s = 0; s < node.getStatesSize(); s++) {
-								float value = node.getMarginalAt(s);
-								if (Float.isNaN(value)) {
-									throw NetworkSession.impossible(null);
-								}
-								values.put(NetworkSession.decimal(value));
-							}
-							posteriors.put(new JSONObject().put("node", node.getName()).put("probabilities", values));
+							posteriors.put(InferenceActions.posterior(session, node));
 						}
-						return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-								NetworkSession.decimal(session.getNetwork().PET()));
+						String tinyNote = session.evidenceNote();
+						if (tinyNote != null) {
+							tinyNotes.add("Scenario " + (results.length() + 1) + ": " + tinyNote);
+						}
+						JSONObject answer = session.putProbabilityOfEvidence(new JSONObject().put("posteriors", posteriors));
+						String approximate = NetworkSession.approximateEvidenceNote(answer);
+						if (approximate != null) {
+							precisionNotes.add("Scenario " + (results.length() + 1) + ": " + approximate);
+						}
+						return answer;
 					}
 				}));
 			} catch (ActionException e) {
@@ -119,6 +121,11 @@ final class QueryScenarios extends AbstractAction {
 				noteTexts.add(note);
 				notes.put(note);
 			}
+		}
+		tinyNotes.addAll(precisionNotes);
+		for (String note : tinyNotes) {
+			noteTexts.add(note);
+			notes.put(note);
 		}
 		data.put("notes", notes);
 		return ok("Ran " + rows.size() + " scenario" + (rows.size() == 1 ? "" : "s")

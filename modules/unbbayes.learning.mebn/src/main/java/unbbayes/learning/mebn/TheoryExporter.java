@@ -3,6 +3,7 @@ package unbbayes.learning.mebn;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +100,11 @@ public class TheoryExporter {
 	void setTwoStateHelpers(boolean twoState) {
 		this.twoStateHelpers = twoState;
 	}
+	/**
+	 * The most common value of related instances (MODE) gets a helper node of its own, in the new table language (#3684). Off by default: such a family
+	 * is then listed as not exported, as the registered studies say.
+	 */
+	private boolean modeHelpers = false;
 	private boolean hubCounts = !"false".equals(System.getProperty("h9.hubcounts"));
 	private final Map<String, ResidentNode> sharedNodes = new java.util.LinkedHashMap<String, ResidentNode>();
 	private JSONArray hubReport = new JSONArray();
@@ -137,6 +143,11 @@ public class TheoryExporter {
 
 	public void setHubCounts(boolean hubCounts) {
 		this.hubCounts = hubCounts;
+	}
+
+	/** Whether the most common value of related instances is written, exactly, through a helper node; it needs MEBN 1.25.0 to be read. */
+	public void setModeHelpers(boolean modeHelpers) {
+		this.modeHelpers = modeHelpers;
 	}
 
 	/** The features written as hub counts in the last export, one object each: family, feature, shape, and the keys of the nodes. */
@@ -189,8 +200,9 @@ public class TheoryExporter {
 	 */
 	public List<String> getExportNotes() {
 		List<String> notes = new ArrayList<String>(addedByExporter);
-		notes.add("A relation (foreign key) with no finding for an entity is read by UnBBayes as unknown, not as none; the learner never has a null key, "
-				+ "so every family stays exact, but a query that leaves a relation finding out gets the open-world answer. RoundTrip warns (#2118).");
+		notes.add("Give every entity a finding for each of its relations (foreign keys). A missing one means that nobody knows the link: UnBBayes counts every "
+				+ "entity that it could be, each as much as it explains the other findings (MEBN 1.26.0 or later, #4173). It doesn't mean that there is no link. The learner "
+				+ "never saw an entity without one, so the model has no answer for that. RoundTrip warns (#2118).");
 		if (gateAs.containsValue(GATE_AS_CONTEXT_NODE)) {
 			notes.add("Native gates (gate_as: context_node) need the subclass observed for every queried entity: when it is not, UnBBayes "
 					+ "cannot prove the context node and silently uses the gate-false (default) row. Gates written as input nodes "
@@ -219,6 +231,48 @@ public class TheoryExporter {
 	 * @throws IllegalArgumentException if the format is not {@link #FORMAT} or the schema is malformed
 	 */
 	public MultiEntityBayesianNetwork export(JSONObject theory, String name) {
+		return export(theory, name, Collections.<String, List<String>> emptyMap());
+	}
+
+	/**
+	 * {@link #export(JSONObject, String)}, with the states named after the values in the user's tables (#3013). The answers are the same.
+	 *
+	 * @param labels template -> the value each of its states stands for, in the learner's order ({@code labels.json})
+	 * @return the MTheory; {@link #getMapping()} has the way back from its names
+	 * @throws IllegalArgumentException also when the labels are not this theory's
+	 */
+	public MultiEntityBayesianNetwork export(JSONObject theory, String name, JSONObject labels) throws JSONException {
+		// the export without the labels has every other name the MTheory will have: nodes, MFrags, variables, helpers
+		MultiEntityBayesianNetwork plain = export(theory, name);
+		java.util.Set<String> taken = new java.util.HashSet<String>(plain.getNamesUsed());
+		taken.add(name);
+		for (MFrag mfrag : plain.getMFragList()) {
+			for (Node n : mfrag.getNodes()) {
+				taken.add(n.getName());
+			}
+		}
+		Map<String, List<String>> names = StateNames.plan(theory.getJSONObject("schema"), labels, taken);
+		Map<String, List<String>> byNode = new HashMap<String, List<String>>();
+		for (Map.Entry<String, List<String>> e : names.entrySet()) {
+			byNode.put(Identifiers.of(e.getKey()), e.getValue());
+		}
+		MultiEntityBayesianNetwork mebn = export(theory, name, byNode);
+		mapping = StateNames.mapping(theory.getJSONObject("schema"), labels, names);
+		return mebn;
+	}
+
+	/** The mapping of the last export with labels ({@link StateNames#FORMAT}), or null. */
+	public JSONObject getMapping() {
+		return mapping;
+	}
+
+	private JSONObject mapping;
+	/** The state names of each attribute's node, in the learner's order; empty for the learner's own {@code <node>_s<k>}. */
+	private Map<String, List<String>> namedStates = Collections.emptyMap();
+
+	private MultiEntityBayesianNetwork export(JSONObject theory, String name, Map<String, List<String>> namedStates) {
+		this.namedStates = namedStates;
+		mapping = null;
 		String format = theory.optString("format", "");
 		if (!FORMAT.equals(format)) {
 			throw new IllegalArgumentException("Unsupported theory format '" + format + "'; expected " + FORMAT);
@@ -414,11 +468,16 @@ public class TheoryExporter {
 	}
 
 	/**
-	 * The states of a resident node in the learner's order: state k is {@code <node name>_s<k>} (#2182). UnBBayes keeps a node's possible-value list sorted by name,
+	 * The states of a resident node in the learner's order. An MTheory whose states are named after the data (#3013) has its order in
+	 * {@link StateNames}. In any other, state k is {@code <node name>_s<k>} (#2182). UnBBayes keeps a node's possible-value list sorted by name,
 	 * not in creation order, so from 11 states up ({@code A_s10} sorts before {@code A_s2}) a position in that list is not a state index. A node whose states do
 	 * not all follow that pattern (a Boolean one, an object-entity one) keeps the list order.
 	 */
 	static List<String> stateNames(ResidentNode node) {
+		List<String> named = StateNames.of(node.getMFrag().getMultiEntityBayesianNetwork(), node.getName());
+		if (named != null) {
+			return named;
+		}
 		List<String> listed = new ArrayList<String>();
 		for (unbbayes.prs.mebn.entity.Entity e : node.getPossibleValueList()) {
 			listed.add(e.getName());
@@ -459,20 +518,7 @@ public class TheoryExporter {
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, type));
 		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
-		List<String> stateNames = new ArrayList<String>();
-		for (int k = 0; k < states; k++) {
-			// not name_<number>: PR-OWL names the argument relationships of a node that way (Age_1), and the
-			// individuals of one ontology must have distinct names
-			String state = name + "_s" + k;
-			if (mebn.getNamesUsed().contains(state)) {
-				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
-			}
-			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
-			mebn.getNamesUsed().add(state);
-			node.addPossibleValueLink(value);
-			value.addNodeToListIsPossibleValueOf(node);
-			stateNames.add(state);
-		}
+		List<String> stateNames = addStates(mebn, node, name, states, namedStates.get(name));
 		if (table.length() != 1) {
 			throw new IllegalArgumentException(name + " has no parents, so its table has one row, not " + table.length());
 		}
@@ -511,6 +557,7 @@ public class TheoryExporter {
 				double bits = Math.log(fam.getInt("states")) / Math.log(2);
 				int most = 0;
 				double hubBits = 0;
+				double modeBits = 0;
 				JSONArray features = map.getJSONArray("features");
 				for (int j = 0; j < features.length(); j++) {
 					JSONObject f = features.getJSONObject(j);
@@ -534,10 +581,20 @@ public class TheoryExporter {
 						hubBits = Math.max(hubBits, cellsLog2(countTable));
 						continue;
 					}
+					if ("MODE".equals(f.getJSONArray("agg").getString(0))) {
+						// the family reads the helper: the parent's states and "none". The helper's own table has a parent per related instance
+						int states = parentStates(schema, f.getString("attr"));
+						bits += cellsLog2(states + 1);
+						modeBits = Math.max(modeBits, cellsLog2(states + 1) + c * log2(states));
+						continue;
+					}
 					// a chained helper is one three-state parent whatever c is; otherwise one parent per related instance
 					bits += chained ? cellsLog2(helperStateNames("", true).size()) /* the chain helper stays Boolean, with its absurd state */ : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
 				}
-				boolean buildable = withinCellLimit(bits) && withinCellLimit(hubBits);
+				boolean buildable = withinCellLimit(bits) && withinCellLimit(hubBits) && withinCellLimit(modeBits);
+				if (modeBits > 0) {
+					entry.put("mode_table_cells_log2", modeBits);
+				}
 				if (hubBits > 0) {
 					entry.put("hub_count_table_cells_log2", hubBits);
 				}
@@ -575,7 +632,7 @@ public class TheoryExporter {
 		for (int i = 0; i < features.length(); i++) {
 			JSONObject f = features.getJSONObject(i);
 			String kind = f.getJSONArray("agg").getString(0);
-			if (!"VALUE".equals(kind) && !"ANY".equals(kind)) {
+			if (!"VALUE".equals(kind) && !"ANY".equals(kind) && !("MODE".equals(kind) && modeHelpers)) {
 				return "aggregator " + kind;
 			}
 			JSONArray path = f.getJSONArray("path");
@@ -619,7 +676,7 @@ public class TheoryExporter {
 		ObjectEntity childType = entity(mebn, fam.getString("entity_type"));
 		ResidentNode node = addResident(mebn, mfrag, name, childType);
 		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
-		List<String> stateNames = addStates(mebn, node, name, fam.getInt("states"));
+		List<String> stateNames = addStates(mebn, node, name, fam.getInt("states"), namedStates.get(name));
 		OrdinaryVariable own = node.getOrdinaryVariableList().get(0);
 		// ordinary variables by the path that reaches them (the child's own is the empty path)
 		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
@@ -666,6 +723,16 @@ public class TheoryExporter {
 					}
 				}
 				values.add(trueAt);
+				continue;
+			}
+			if ("MODE".equals(kind0)) {
+				// the helper has one state per row of the table: the parent's states, then "none"
+				ResidentNode helper = addModeHelper(mebn, schema, residents, name, j, fam.getString("entity_type"), f);
+				addInput(mebn, mfrag, node, helper, own, name + "_in" + j);
+				vars.add(own);
+				parents.add(helper);
+				kinds.add("VALUE");
+				values.add(-1);
 				continue;
 			}
 			ResidentNode parent = residents.get(f.getString("attr"));
@@ -841,8 +908,8 @@ public class TheoryExporter {
 	}
 
 	private static String stateName(ResidentNode parent, int k) {
-		// by name, not by position: the possible-value list of a node is sorted by name (A_s10 comes before A_s2), not in creation order
-		return parent.getName() + "_s" + k;
+		// not by the position in the node's possible-value list: that one is sorted by name (A_s10 comes before A_s2), not in creation order
+		return stateNames(parent).get(k);
 	}
 
 	/** The name of the "true" state of a two-state helper node (a categorical state, not a Boolean: it has no absurd state). */
@@ -1080,6 +1147,46 @@ public class TheoryExporter {
 	}
 
 	/**
+	 * The helper of a MODE feature (#3684): on the entity type, in its own MFrag with the path's context nodes, the state that most of the related
+	 * instances have, as the learner's column has it. A tie gives the first state in the learner's order. With no related instance the state is "none",
+	 * which is the last arm, so also the default distribution.
+	 */
+	private ResidentNode addModeHelper(MultiEntityBayesianNetwork mebn, JSONObject schema, Map<String, ResidentNode> residents,
+			String family, int j, String ownType, JSONObject feature) throws JSONException {
+		String name = family + "_mode" + j;
+		ResidentNode parent = residents.get(feature.getString("attr"));
+		if (parent == null) {
+			throw new IllegalArgumentException(family + " has the parent " + feature.getString("attr") + ", which is not exported");
+		}
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode helper = addResident(mebn, mfrag, name, entity(mebn, ownType));
+		helper.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
+		List<String> parentStates = stateNames(parent);
+		int r = parentStates.size();
+		List<String> states = new ArrayList<String>();
+		for (int s = 0; s <= r; s++) {
+			String state = s == r ? name + "_none" : namedStates.containsKey(parent.getName()) ? parentStates.get(s) : name + "_s" + s;
+			if ((s == r || !namedStates.containsKey(parent.getName())) && mebn.getNamesUsed().contains(state)) {
+				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
+			}
+			states.add(state);
+		}
+		addStates(mebn, helper, name, r + 1, states);
+		OrdinaryVariable own = helper.getOrdinaryVariableList().get(0);
+		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
+		byPath.put("", own);
+		OrdinaryVariable end = walkPath(mebn, schema, mfrag, name, own, ownType, feature.getJSONArray("path"), byPath);
+		addInput(mebn, mfrag, helper, parent, end, name + "_in");
+		helper.setTableFunction(LpdScript.mostCommon(parent.getName(), end.getName(), parentStates, states));
+		String note = name + ": added by the exporter, deterministic, not learned: the most common " + parent.getName()
+				+ " of the related instances, the first in the column's order when several are equally common, and " + states.get(r)
+				+ " when there is no related instance (#3684)";
+		addedByExporter.add(note);
+		helper.setDescription(note);
+		return helper;
+	}
+
+	/**
 	 * A deterministic copy of the parent's state for the child's entity: a categorical resident node with the parent's states, in its own MFrag
 	 * with the path's context nodes (#2086). Used for a feature whose parent attribute an earlier feature of the family reads too.
 	 */
@@ -1090,7 +1197,7 @@ public class TheoryExporter {
 		ResidentNode copy = addResident(mebn, mfrag, name, entity(mebn, ownType));
 		copy.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 		int n = parent.getPossibleValueList().size();
-		List<String> own = addStates(mebn, copy, name, n);
+		List<String> own = addStates(mebn, copy, name, n, namedStates.get(parent.getName()));
 		OrdinaryVariable ov = copy.getOrdinaryVariableList().get(0);
 		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
 		byPath.put("", ov);
@@ -1230,13 +1337,14 @@ public class TheoryExporter {
 		return LpdScript.table(states, p);
 	}
 
-	private List<String> addStates(MultiEntityBayesianNetwork mebn, ResidentNode node, String name, int states) {
+	/** Gives {@code node} its states: {@code named}, which can be shared with other nodes, or the learner's {@code <name>_s<k>}. */
+	private List<String> addStates(MultiEntityBayesianNetwork mebn, ResidentNode node, String name, int states, List<String> named) {
 		List<String> stateNames = new ArrayList<String>();
 		for (int k = 0; k < states; k++) {
 			// not name_<number>: PR-OWL names the argument relationships of a node that way (Age_1), and the
 			// individuals of one ontology must have distinct names
-			String state = name + "_s" + k;
-			if (mebn.getNamesUsed().contains(state)) {
+			String state = named == null ? name + "_s" + k : named.get(k);
+			if (named == null && mebn.getNamesUsed().contains(state)) {
 				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
 			}
 			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
@@ -1244,6 +1352,9 @@ public class TheoryExporter {
 			node.addPossibleValueLink(value);
 			value.addNodeToListIsPossibleValueOf(node);
 			stateNames.add(state);
+		}
+		if (named != null) {
+			StateNames.remember(mebn, name, named);
 		}
 		return stateNames;
 	}
@@ -1386,8 +1497,15 @@ public class TheoryExporter {
 	 * folder of the .ubf, and where a folder is reached through a link (/var is /private/var on macOS) it would
 	 * write an absolute path instead, which does not load back.
 	 * Workaround for https://github.com/UnBBayes/unbbayes/issues/1996 (the fix belongs in {@link UbfIO}).
+	 *
+	 * <p>The {@code .repository} file that Protege writes beside them is removed: it holds the absolute path of this computer's copy of the PR-OWL
+	 * file, so the user's home folder, and nothing needs it to open the MTheory (#2712).
 	 */
 	public void save(MultiEntityBayesianNetwork mebn, File ubf) throws IOException {
-		UbfIO.getInstance().saveMebn(ubf.getCanonicalFile(), mebn);
+		File file = ubf.getCanonicalFile();
+		UbfIO.getInstance().saveMebn(file, mebn);
+		String name = file.getName();
+		int dot = name.lastIndexOf('.');
+		java.nio.file.Files.deleteIfExists(new File(file.getParentFile(), (dot > 0 ? name.substring(0, dot) : name) + ".repository").toPath());
 	}
 }

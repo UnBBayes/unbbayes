@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import unbbayes.prs.INode;
+import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -26,6 +27,15 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //    private boolean hasLikelihood = false;
 
 	private float[] likelihood = null;
+
+	/** See {@link #getFittedVector()}. */
+	private float[] fittedVector = null;
+
+	/** See {@link #getVectorFinding()}. */
+	private float[] vectorFinding = null;
+
+	/** See {@link #isNegativeFinding()}. */
+	private boolean negativeFinding = false;
 	
 	private List<INode> likelihoodParents = new ArrayList<INode>();
 
@@ -45,6 +55,83 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     
     public void initMarginalList() {
     	marginalList = new float[getStatesSize()];
+    }
+
+    /**
+     * Adds a state or option at the end, or removes the last one, and brings the tables of the children along (#4015):
+     * <ul>
+     * <li>a column that still exists keeps its numbers exactly, wherever this node stands among the parents;</li>
+     * <li>a column of a new state gets the average of the other states, for the same states of the other parents.</li>
+     * </ul>
+     * Children without a table, such as decisions and continuous nodes, are left alone.
+     *
+     * @param newSize how many states this node has afterwards
+     * @param change adds or removes the states of this node, and changes nothing in the children
+     * @throws TableTooLargeException if a table would get too large. Nothing has changed then.
+     */
+    protected void changeStates(int newSize, Runnable change) {
+    	int oldSize = getStatesSize();
+    	List<PotentialTable> tables = new ArrayList<PotentialTable>();
+    	List<float[]> numbers = new ArrayList<float[]>();
+    	for (Node child : getChildren()) {
+    		Object function = child instanceof IRandomVariable ? ((IRandomVariable) child).getProbabilityFunction() : null;
+    		if (function instanceof PotentialTable && ((PotentialTable) function).indexOfVariable(this) >= 0) {
+    			PotentialTable table = (PotentialTable) function;
+    			if (newSize > oldSize && oldSize > 0) {
+    				PotentialTable.checkedTableSize((long) table.tableSize() / oldSize * newSize);
+    			}
+    			float[] old = new float[table.tableSize()];
+    			for (int cell = 0; cell < old.length; cell++) {
+    				old[cell] = table.getValue(cell);
+    			}
+    			tables.add(table);
+    			numbers.add(old);
+    		}
+    	}
+
+    	// this node and the parents after it leave each table and come back in the same order, which gives the table its new size
+    	List<List<Node>> removed = new ArrayList<List<Node>>();
+    	for (PotentialTable table : tables) {
+    		List<Node> variables = table.cloneVariables();
+    		List<Node> after = variables.subList(table.indexOfVariable(this), variables.size());
+    		for (int i = after.size() - 1; i >= 0; i--) {
+    			table.removeVariable(after.get(i), true);
+    		}
+    		removed.add(after);
+    	}
+    	change.run();
+    	for (int i = 0; i < tables.size(); i++) {
+    		for (Node variable : removed.get(i)) {
+    			tables.get(i).addVariable(variable);
+    		}
+    		writeBack(tables.get(i), numbers.get(i), oldSize);
+    	}
+    }
+
+    /** Writes the numbers that the table had when this node had that many states. See {@link #changeStates(int, Runnable)}. */
+    private void writeBack(PotentialTable table, float[] old, int oldSize) {
+    	int step = 1; // so many cells lie between a state of this node and the next one
+    	for (int i = 0; i < table.indexOfVariable(this); i++) {
+    		step *= table.getVariableAt(i).getStatesSize();
+    	}
+    	int size = getStatesSize();
+    	boolean payoffs = table.getVariableAt(0).getType() == Node.UTILITY_NODE_TYPE;
+    	for (int cell = 0; cell < table.tableSize(); cell++) {
+    		int state = cell / step % size;
+    		int first = cell / step / size * oldSize * step + cell % step; // the same place, in the first state of this node
+    		double value = 0;
+    		if (state < oldSize) {
+    			value = old[first + state * step];
+    		} else if (oldSize > 0) {
+    			for (int other = 0; other < oldSize; other++) {
+    				value += old[first + other * step];
+    			}
+    			value /= oldSize;
+    		} else if (!payoffs) { // the first state: there is nothing to take an average of
+    			value = 1d / table.getVariableAt(0).getStatesSize();
+    		}
+    		table.setValue(cell, (float) value);
+    	}
     }
     
     //by young
@@ -145,6 +232,24 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     //by young end
     }
 
+    /**
+     * Some algorithms leave only zeros when they have no answer for the evidence, as likelihood weighting does when no sample
+     * agrees with it (#4153). Zeros aren't probabilities, so nobody should show them as numbers.
+     * @return true if this is a chance node with states whose probabilities are all 0; false for any other node, and before
+     *         there are probabilities
+     */
+    public boolean isWithoutAnswer() {
+    	if (marginalList == null || marginalList.length == 0 || getType() != Node.PROBABILISTIC_NODE_TYPE) {
+    		return false;
+    	}
+    	for (float value : marginalList) {
+    		if (value != 0f) {
+    			return false;
+    		}
+    	}
+    	return true;
+    }
+
     public void setMarginalAt(int index, float value) {
     	if (marginalList == null) {
     		initMarginalList();
@@ -152,11 +257,38 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
         marginalList[index] = value;
     }
     
+    /**
+     * Sets the marginals of all the states.
+     * <p>
+     * Plug-ins from before UnBBayes 4.51.1 restore a "not this state" finding with {@link #addFinding(int)} followed by
+     * the old marginals. So that they still work, a finding on a state becomes "not this state"
+     * ({@link #isNegativeFinding()}) if the new marginal of that state is 0 and another one is above 0. It never works
+     * the other way, and all zeros, which is what impossible evidence leaves, change nothing (#2923). New code must not
+     * rely on this: say which kind it is with {@link #addFinding(int, boolean)}.
+     * @param marginalProbabilities the marginal of each state
+     */
     public void setMarginalProbabilities(float marginalProbabilities[]) {
     	System.arraycopy( marginalProbabilities, 0, marginalList, 0, marginalProbabilities.length);
+    	if (isMarginalsOfNegativeFinding(marginalProbabilities)) {
+    		negativeFinding = true;
+    	}
 //        for (int i = 0; i < getStatesSize(); i++) {
 //            setMarginalAt(i, marginalProbabilities[i]);
 //        }
+    }
+
+    /** @return true if this node has a finding on one state, and the vector is 0 there and above 0 somewhere else */
+    private boolean isMarginalsOfNegativeFinding(float[] vector) {
+    	if (evidence < 0 || evidence >= vector.length || likelihood != null || vectorFinding != null
+    			|| vector[evidence] != 0f || this instanceof ContinuousNode) { // its two numbers are mean and variance
+    		return false;
+    	}
+    	for (float value : vector) {
+    		if (value > 0f) {
+    			return true;
+    		}
+    	}
+    	return false;
     }
 
     /**
@@ -164,7 +296,75 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
      */
     public void resetEvidence() {
         evidence = -1;
+        vectorFinding = null;
+        negativeFinding = false;
         this.resetLikelihood();
+    }
+
+    /**
+     * Enters a likelihood directly into the tables of the junction tree, for a network that cannot have virtual nodes
+     * (an influence diagram). The node then has evidence, at index 0, like a node with a finding on one state; only
+     * {@link #getVectorFinding()} tells them apart, because the propagation replaces the marginals.
+     * @param vector the likelihood of each state
+     */
+    void addVectorFinding(float[] vector) {
+    	addFinding(0);
+    	setMarginalProbabilities(vector);
+    	vectorFinding = vector.clone();
+    	negativeFinding = false; // setMarginalProbabilities takes a likelihood of 0 for the first state for "not"
+    }
+
+    /**
+     * The new probabilities in {@link #getLikelihood()} as a likelihood vector, from {@link SoftEvidenceFit}, until it is
+     * propagated (#3494). {@link JeffreyRuleLikelihoodExtractor} returns it instead of working out a vector for this node alone.
+     * @return null if there is none
+     */
+    float[] getFittedVector() {
+    	return fittedVector == null ? null : fittedVector.clone();
+    }
+
+    /** @param vector see {@link #getFittedVector()}. The next likelihood or finding of this node takes it away */
+    void setFittedVector(float[] vector) {
+    	fittedVector = vector;
+    }
+
+    /** @return puts the evidence and the marginals of this node back as they are now */
+    Runnable rememberFinding() {
+    	final int oldEvidence = evidence;
+    	final float[] oldLikelihood = likelihood == null ? null : likelihood.clone(); // the extractor changes it in place
+    	final float[] oldVector = vectorFinding;
+    	final float[] oldFitted = fittedVector;
+    	final boolean wasNegative = negativeFinding;
+    	final List<INode> oldParents = new ArrayList<INode>(likelihoodParents);
+    	final float[] oldMarginals = marginalList == null ? null : marginalList.clone();
+    	return () -> {
+    		evidence = oldEvidence;
+    		likelihood = oldLikelihood;
+    		vectorFinding = oldVector;
+    		fittedVector = oldFitted;
+    		negativeFinding = wasNegative;
+    		likelihoodParents = new ArrayList<INode>(oldParents);
+    		marginalList = oldMarginals;
+    	};
+    }
+
+    /**
+     * @return the likelihood of each state if this node's evidence is a likelihood that was propagated without a virtual
+     *         node, as in an influence diagram; null for any other evidence, and without evidence (#627)
+     */
+    public float[] getVectorFinding() {
+    	return vectorFinding == null ? null : vectorFinding.clone();
+    }
+
+    /**
+     * Tells the finding "not this state" from "this state". The node remembers it, because the marginals can't tell:
+     * they hold the finding only until the next propagation, and after an impossible observation all of them are 0
+     * (#2923).
+     * @return true if the evidence says that the node is <b>not</b> in the state {@link #getEvidence()}; false for any
+     *         other evidence, and without evidence
+     */
+    public boolean isNegativeFinding() {
+    	return negativeFinding && hasEvidence() && !hasLikelihood();
     }
 
 
@@ -195,6 +395,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		evidence = -1;
     	}
     	likelihood = null;
+    	fittedVector = null;
     	if (this.getLikelihoodParents() != null) {
     		this.getLikelihoodParents().clear();
     	}
@@ -220,7 +421,8 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
     
     /**
-     * Add the state associated to the given index as the evidence.
+     * Add the state associated to the given index as the evidence. It replaces a likelihood or new probabilities that were
+     * entered in this node and aren't propagated yet.
      *
      * @param stateIndex the index of the state to be set as evidence.
      * @param isNegative: if set to true, the evidence will have the meaning
@@ -230,7 +432,12 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //        float[] likelihood = new float[getStatesSize()];
 //        likelihood[stateIndex] = 1;
 //        setMarginalProbabilities(likelihood);
+        if (hasLikelihood()) {
+        	resetLikelihood(); // it waits for the next propagation, and would count there instead of this state (#3494)
+        }
         evidence = stateIndex;
+        vectorFinding = null;
+        negativeFinding = isNegative;
         for (int i = 0; i < getStatesSize(); i++) {
         	// if not isNegative, set marginal to 1 if stateindex == i; 0 otherwise.
         	// if isNegative, set marginal to 0 if stateindex == i; 1 otherwise.
@@ -265,6 +472,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
      */
     public void addLikeliHood(float likelihood[], final List<INode> dependencies) {
     	this.likelihood = likelihood;
+    	this.vectorFinding = null;
+    	this.fittedVector = null;
+    	this.negativeFinding = false;
     	if (dependencies != null) {
     		this.setLikelihoodParents(new ArrayList<INode>(dependencies));
     	} else {

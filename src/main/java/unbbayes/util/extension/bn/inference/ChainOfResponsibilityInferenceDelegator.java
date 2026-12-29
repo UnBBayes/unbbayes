@@ -5,6 +5,7 @@ import java.util.List;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.util.Debug;
 
 /**
@@ -191,6 +192,43 @@ public class ChainOfResponsibilityInferenceDelegator
 
 		// default description
 		return "Implementation that will delegate to first compatible inference algorithm in a list.";
+	}
+
+	/** Delegate to {@link #getCompatibleAlgorithm()}: null if there is none. */
+	@Override
+	public StatusNotice getStatusNotice() {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm == null ? null : algorithm.getStatusNotice();
+	}
+
+	/** @return the answer of the algorithm that this one hands the evidence to (#4289) */
+	@Override
+	public boolean takesNewProbabilities() {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm != null && algorithm.takesNewProbabilities();
+	}
+
+	/** @return the answer of the algorithm that this one hands the evidence to (#4295) */
+	@Override
+	public float[] getNewProbabilities(INode node) {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm == null ? null : algorithm.getNewProbabilities(node);
+	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4295) */
+	@Override
+	public boolean propagationChangesNetwork() {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm != null && algorithm.propagationChangesNetwork();
+	}
+
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		if (algorithm != null) {
+			algorithm.evidenceRemoved(node);
+		}
 	}
 
 	/**

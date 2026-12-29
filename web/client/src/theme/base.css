@@ -42,12 +42,13 @@ a {
   cursor: pointer;
 }
 
-.ub-icon-button:hover:not(:disabled) {
+.ub-icon-button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--ub-hover);
   color: var(--ub-text);
 }
 
-.ub-icon-button:disabled {
+.ub-icon-button:disabled,
+.ub-icon-button[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
 }
@@ -75,12 +76,13 @@ button:not([class]),
 }
 
 button:not([class]):hover:not(:disabled),
-.ub-button:hover:not(:disabled) {
+.ub-button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--ub-hover);
 }
 
 button:not([class]):disabled,
-.ub-button:disabled {
+.ub-button:disabled,
+.ub-button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }
@@ -94,6 +96,17 @@ button:not([class]):disabled,
 /* the hover above would turn a primary button's fill pale under its light text */
 .ub-button.primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ub-accent) 85%, var(--ub-text));
+}
+
+/* something that can't be undone */
+.ub-button.danger {
+  border-color: var(--ub-danger);
+  background: var(--ub-danger);
+  color: var(--ub-on-danger);
+}
+
+.ub-button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--ub-danger) 85%, var(--ub-text));
 }
 
 input[type='text'],
