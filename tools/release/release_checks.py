@@ -168,7 +168,8 @@ def pull_request_checks(root, args):
     dates, never their history."""
     fetch(root, "+refs/tags/*:refs/tags/*", "+refs/heads/release/*:refs/remotes/origin/release/*")
     branch = re.sub(r"^refs/(?:heads|tags)/", "", args.target)
-    checks = [("version steps", ["check_version_steps.py", "--root", ".", "--branch", branch])]
+    checks = [("version steps", ["check_version_steps.py", "--root", ".", "--branch", branch,
+                                 *(["--base", args.steps_base] if args.steps_base and not on_release(args.target) else [])])]
     if args.base:
         about = ["--base", args.base, "--repo", args.repo]
         checks += [("frozen notes", versions("--check-frozen-pr", "--target", args.target, *about)),
@@ -207,6 +208,7 @@ def main(argv=None):
         p.add_argument("--here", action="store_true", help="run the checks beside this script, on a release too")
         if name == "pull-request":
             p.add_argument("--base", help="the ref the pull request starts from")
+            p.add_argument("--steps-base", help="the ref a change into main starts from: a wrong version step that is there already only warns")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
