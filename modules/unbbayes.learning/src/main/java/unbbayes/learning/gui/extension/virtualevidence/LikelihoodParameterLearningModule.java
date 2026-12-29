@@ -6,10 +6,13 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.MessageFormat;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 
 import unbbayes.controller.FileHistoryController;
 import unbbayes.gui.SimpleFileFilter;
@@ -221,11 +224,50 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 		try (InputStream stream = new BufferedInputStream(new FileInputStream(dataFile))) {
 			learning.setNet(graph);
 			learning.setData(stream);
+			if (learning instanceof CSVLikelihoodEvidenceParameterLearning) {
+				((CSVLikelihoodEvidenceParameterLearning) learning).setGuessConfirmation(this::confirmGuessedStates);
+			}
 			learning.run();
+		}
+		if (learning instanceof CSVLikelihoodEvidenceParameterLearning
+				&& ((CSVLikelihoodEvidenceParameterLearning) learning).isCancelled()) {
+			return null;
 		}
 		showWarnings(learning);
 
 		return learning.getNet();
+	}
+
+	/**
+	 * Asks, before any table changes, whether the guessed true states are right (#4532).
+	 * 
+	 * @param guesses : each clue with the state that its numbers will count for
+	 * @return true if the user chose <i>Continue</i>; false for <i>Cancel</i> or a closed question
+	 */
+	protected boolean confirmGuessedStates(Map<String, String> guesses) {
+		Object[] buttons = { LearningWindows.text("guessedStatesContinue"), LearningWindows.text("guessedStatesCancel") };
+		JTextArea text = new JTextArea(guessedStatesQuestion(guesses));
+		text.setEditable(false);
+		text.setOpaque(false);
+		text.setLineWrap(true);
+		text.setWrapStyleWord(true);
+		text.setColumns(50);
+		// with many clues the question scrolls instead of leaving the screen
+		text.setRows(Math.min(guesses.size() + 7, 18));
+		text.setCaretPosition(0);
+		JScrollPane scroll = new JScrollPane(text);
+		scroll.setBorder(null);
+		return JOptionPane.showOptionDialog(getUnbbayesFrame(), scroll, LearningWindows.text("guessedStatesTitle"),
+				JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, buttons, buttons[0]) == 0;
+	}
+
+	/** @return the text of {@link #confirmGuessedStates(Map)} */
+	static String guessedStatesQuestion(Map<String, String> guesses) {
+		StringBuilder clues = new StringBuilder();
+		for (Map.Entry<String, String> guess : guesses.entrySet()) {
+			clues.append('\n').append(guess.getKey()).append(": ").append(guess.getValue());
+		}
+		return MessageFormat.format(LearningWindows.text("guessedStatesMessage"), clues.toString());
 	}
 
 	/**

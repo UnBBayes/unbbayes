@@ -202,4 +202,69 @@ public class LikelihoodParameterLearningModuleTest {
 			controller.setDefaultLocale(original);
 		}
 	}
+
+	/** The menu asks nothing when the true state is clear, and once, before any table changes, when it isn't (#4532). */
+	@Test
+	public void theMenuAsksOnlyWhenTheTrueStateIsNotClear() throws Exception {
+		assertEquals(Collections.emptyList(), menu("\"present\" \"absent\"", true).asked);
+		Menu continued = menu("\"low\" \"high\"", true);
+		assertEquals(Collections.singletonList("{Fast=high}"), continued.asked);
+		assertEquals(0.65f, continued.fastIsTheLastState(), 1e-5f);
+
+		Menu cancelled = menu("\"low\" \"high\"", false);
+		assertEquals(Collections.singletonList("{Fast=high}"), cancelled.asked);
+		assertEquals("nothing opens", null, cancelled.trained);
+		assertEquals("no table changes", 0.5f, cancelled.fastIsTheLastState(), 1e-5f);
+	}
+
+	/** The question names each clue with its state. */
+	@Test
+	public void theQuestionNamesTheCluesAndTheirStates() {
+		String question = LikelihoodParameterLearningModule.guessedStatesQuestion(Collections.singletonMap("Fast", "high"));
+		assertTrue(question, question.contains("Fast: high"));
+	}
+
+	private static class Menu {
+		final java.util.List<String> asked = new java.util.ArrayList<String>();
+		Object trained;
+		ProbabilisticNetwork net;
+
+		float fastIsTheLastState() {
+			PotentialTable table = (PotentialTable) ((ProbabilisticNode) net.getNode("Fast")).getProbabilityFunction();
+			return table.getValue(1); // car, last state
+		}
+	}
+
+	/** The wizard on the tutorial's example with other states for Fast, the answer to the question given. */
+	private Menu menu(String fastStates, final boolean answer) throws Exception {
+		File net = folder.newFile();
+		File renamed = new File(net.getPath() + ".net");
+		Files.write(renamed.toPath(), TUTORIAL_NET.replaceFirst("(node Fast\\n\\{\\n  states = \\()\"false\" \"true\"", "$1" + fastStates)
+				.getBytes(StandardCharsets.UTF_8));
+		final File csv = folder.newFile();
+		Files.write(csv.toPath(), "Kind,Fast,Large\ncar,0.9,0.2\ncar,0.7,0.1\ntruck,0.2,0.95\n".getBytes(StandardCharsets.UTF_8));
+		final Menu result = new Menu();
+		final CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) CSVLikelihoodEvidenceParameterLearning
+				.getInstance();
+		LikelihoodParameterLearningModule module = new LikelihoodParameterLearningModule() {
+			@Override
+			protected File chooseTrainingData(FileHistoryController history) {
+				return csv;
+			}
+
+			@Override
+			protected boolean confirmGuessedStates(java.util.Map<String, String> guesses) {
+				result.asked.add(guesses.toString());
+				return answer;
+			}
+		};
+		module.setLearningComponent(learner);
+		try {
+			result.trained = module.runWizard(renamed);
+			result.net = learner.getNet();
+		} finally {
+			module.dispose();
+		}
+		return result;
+	}
 }
