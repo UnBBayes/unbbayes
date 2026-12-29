@@ -17,6 +17,7 @@ import unbbayes.gui.Configurations;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.SplashScreen;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.WindowStyle;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LearnedFromFileIO;
@@ -157,7 +158,7 @@ public class MainController {
 	public void newPN() {
 		NamedWindowBuilder builder = new NetworkWindowBuilder();
 		if (builder != null) {
-			builder.setName(resource.getString("NewPNName"));
+			builder.setName(resource.getString(WindowStyle.current() == WindowStyle.NEW ? "newNetworkName" : "NewPNName"));
 			if (getScreen() != null) {
 				UnBBayesModule module = builder.buildUnBBayesModule();
 				getScreen().addWindow(module);

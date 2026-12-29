@@ -661,4 +661,10 @@ public class CPTMutualInformationAlgorithm
 	public boolean propagationChangesNetwork() {
 		return getWrappedObject().propagationChangesNetwork();
 	}
+
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		getWrappedObject().evidenceRemoved(node);
+	}
 }

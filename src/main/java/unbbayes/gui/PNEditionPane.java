@@ -242,7 +242,20 @@ public class PNEditionPane extends JPanel {
 			}
 		};
 		jtbEdition = new JToolBar();
-		centerPanel = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
+		centerPanel = new JSplitPane(JSplitPane.VERTICAL_SPLIT) {
+			private static final long serialVersionUID = 1L;
+
+			/** The tools stay above the canvas also when a plug-in's window puts it here itself, as OOBN's does (#2985). */
+			@Override
+			public void setRightComponent(Component c) { // setBottomComponent calls it too
+				if (c != null && c != modelColumns && modelTools != null
+						&& javax.swing.SwingUtilities.isDescendingFrom(netWindow.getGraphPane(), c)) {
+					showCanvas(c);
+				} else {
+					super.setRightComponent(c);
+				}
+			}
+		};
 		centerPanel.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
 			if (!makingRoom) {
 				heightAtDivider = cpfPane == null ? 0 : cpfPane.getPreferredSize().height;
@@ -485,7 +498,13 @@ public class PNEditionPane extends JPanel {
 							final String name = txtName.getText(0, txtName.getText()
 									.length());
 							matcher = wordPattern.matcher(name);
-							if (matcher.matches()) {
+							if (netWindow.getGraphPane().nameNewNode(nodeAux, name)) {
+								txtName.setText(nodeAux.getName());
+								txtDescription.setText(nodeAux.getDescription());
+								netWindow.getGraphPane().updateSelectedNode();
+								netWindow.getGraphPane().update();
+								numbers.nameChanged();
+							} else if (matcher.matches()) {
 								// one "Rename" undo step (issue #12)
 								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
 									public void run() {
@@ -1529,6 +1548,7 @@ public class PNEditionPane extends JPanel {
 			disableTree(topPanel);
 			if (modelTools != null) {
 				disableTree(tbEdition); // its tools go off with the buttons that they press
+				disableTree(modelTools); // and what a plug-in added
 				disableTree(jtbEdition); // and so do the header's
 			}
 		}
@@ -1639,6 +1659,23 @@ public class PNEditionPane extends JPanel {
 		 * (so that closed windows are not kept alive by the singleton holder).
 		 */
 		private UnBBayesPluginContextHolder.OnReloadActionListener pluginReloadListener;
+
+		/** What a plug-in adds to this bar goes to the tools with words, where the user sees it (#2985). */
+		@Override
+		protected void addImpl(Component added, Object constraints, int index) {
+			if (modelTools == null) {
+				super.addImpl(added, constraints, index);
+			} else {
+				modelTools.addPlugInPart(added);
+			}
+		}
+
+		@Override
+		public void remove(Component part) {
+			if (modelTools == null || !modelTools.removePlugInPart(part)) {
+				super.remove(part);
+			}
+		}
 
 		public ToolBarEdition() {
 
@@ -2060,6 +2097,10 @@ public class PNEditionPane extends JPanel {
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), canvasPlace, resource);
 			modelColumns.findIn(this);
 			modelHeader.follow(modelColumns);
+		}
+		Component before = ((BorderLayout) canvasPlace.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+		if (before != null && before != canvas) {
+			canvasPlace.remove(before);
 		}
 		canvasPlace.add(canvas, BorderLayout.CENTER);
 		if (centerPanel.getBottomComponent() != modelColumns) {

@@ -35,6 +35,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"InputNodeHasNoParents", "Nós de Input não devem possuir pais"},
 		{"InstanceOutputNodeHasNoParents", "Nós de Output em instâncias não devem possuir pais"},
 		{"InstanceInputNodeHasNoMultipleParents", "Nós de Input em instâncias não devem possuir múltiplos pais"},
+		{"instancesInCircle", "Não compilada: instâncias compartilham os nós em círculo, e isso não pode ser calculado.\nO nó {0} está em {1} e em {2},\nmas não é usado no caminho entre elas, em: {3}.\nColoque os nós dessas instâncias em uma só classe."},
+		{"sameFullName", "Não compilada: dois nós teriam o mesmo nome, {0},\nporque um nó de uma instância recebe o nome dela na frente.\nSão {1} e {2}.\nDê outro nome a um deles ou à sua instância."},
 		{"NoNodeIsParentOf2InstanceInput","Um nó não deve ser pai de duas ou mais instâncias de Input"},
 		{"PleaseAddParentToInstanceInputNodes","Insira um arco a um nó de Input"},
 		{"PleaseAddChildToInstanceOutputNodes", "Insira um arco a um nó de Output"},

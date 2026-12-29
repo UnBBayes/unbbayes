@@ -40,6 +40,8 @@ public class Resources_ja extends ListResourceBundle {
 		{"PleaseAddChildToInstanceOutputNodes", "出力ノードと繋げて下さい"},
 		{"InstanceInputTypeCompatibilityFailed", "ノードタイプが不正です。ノードのステートの数と名前をチェックして下さい"},
 		{"ClassCycleFound", "サイクルが発見されました: どれかのクラスが自らを包容しています"},
+		{"instancesInCircle", "コンパイルできません。インスタンスが円を描くようにノードを共有しているため、計算できません。\nノード {0} は {1} と {2} にありますが、\nその間にある {3} では使われていません。\nこれらのインスタンスのノードを一つのクラスにまとめて下さい。"},
+		{"sameFullName", "コンパイルできません。二つのノードが同じ名前 {0} になります。\nインスタンスの中のノードには、その前にインスタンスの名前が付くからです。\nそれは {1} と {2} です。\nどちらかのノードかインスタンスの名前を変えて下さい。"},
 	};
 
 }

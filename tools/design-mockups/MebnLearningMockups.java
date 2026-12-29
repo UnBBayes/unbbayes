@@ -875,6 +875,9 @@ public class MebnLearningMockups {
 		return picture(BOX, NODE, arcs, own ? weak ? "ObjectType>MTI" : "TerrainType>GISReport" : null, own);
 	}
 
+	/** The second line of a node, by its name; only the pictures with numbers have some. */
+	static final Map<String, String> SUB = new HashMap<>();
+
 	/** A model: groups, nodes and arcs (parent, child, label, where the label goes). {@code chosen} is "parent>child". */
 	static JComponent picture(Object[][] boxes, Object[][] nodes, Object[][] arcs, String chosen, boolean own) {
 		Map<String, Rectangle2D> r = new LinkedHashMap<>();
@@ -926,7 +929,7 @@ public class MebnLearningMockups {
 				Rectangle2D q = title(b);
 				g.drawString((String) b[0], (float) q.getX(), (float) q.getY() + 12);
 			}
-			r.forEach((n, q) -> node(g, q, n, null, own ? false : n.equals("ImageTypeReport")));
+			r.forEach((n, q) -> node(g, q, n, SUB.get(n), own ? false : n.equals("ImageTypeReport")));
 			for (Object[] l : labels) {
 				String s = own ? (DesignKit.pt ? ((String) l[2]).replace('.', ',') : (String) l[2]) : (String) l[2];
 				g.setFont(DesignKit.font(Font.BOLD, own ? 11.5f : 13f));

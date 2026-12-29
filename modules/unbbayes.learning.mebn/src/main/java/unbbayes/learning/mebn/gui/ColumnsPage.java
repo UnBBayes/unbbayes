@@ -589,7 +589,14 @@ final class ColumnsPage extends JPanel {
 		limits.removeAll();
 		JPanel two = Ui.panel(new GridLayout(1, 2, 24, 0));
 		String parents = tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3";
-		two.add(tables.getSettings().isMostCommon() ? limit(parents, "limitLinks") : limit(parents, "limitLinks", "limitNoMost"));
+		List<String> left = new ArrayList<String>(Arrays.asList(parents, "limitLinks"));
+		if (!tables.getSettings().isMostCommon()) {
+			left.add("limitNoMost");
+		}
+		if (LearnSettings.CELL1.equals(tables.getSettings().getPrior())) {
+			left.add("limitCell1");
+		}
+		two.add(limit(left.toArray(new String[0])));
 		two.add(limit("limitSelf", "limitSupport"));
 		limits.add(Ui.card(false, Ui.text(say.get("limitsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(8), two));
 		dates.revalidate();

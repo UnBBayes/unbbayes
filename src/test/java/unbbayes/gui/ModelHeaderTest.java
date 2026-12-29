@@ -184,7 +184,7 @@ public class ModelHeaderTest {
 			for (Component each : more().getComponents()) {
 				names.append(each instanceof javax.swing.JMenuItem ? each.getName() : "-").append(' ');
 			}
-			assertEquals("moreAccuracy moreGroups moreFilter moreCanvasSize - filePrint filePicture - moreOptions ", names.toString());
+			assertEquals("moreAccuracy moreGroups moreFilter moreCanvasSize moreOpenCopy - filePrint filePicture - moreOptions ", names.toString());
 			window.getNetWindowEdition().getBtnHierarchy().setVisible(false); // as Naive Bayes does
 			assertFalse(find(more(), "moreGroups", javax.swing.JMenuItem.class).isVisible());
 			assertTrue(find(more(), "filePrint", javax.swing.JMenuItem.class).isEnabled());
@@ -197,6 +197,90 @@ public class ModelHeaderTest {
 		EdtTestSupport.settle(); // the event of the window that closes
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(window.getNetWindowEdition().getBtnFilterNodes().isSelected());
+		});
+	}
+
+	@Test
+	public void moreOpensTheNewOptions() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		boolean[] seen = new boolean[1];
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.SwingUtilities.invokeLater(() -> { // the dialog waits for an answer, so this runs while it is open
+				for (java.awt.Window each : java.awt.Window.getWindows()) {
+					if (each instanceof OptionsDialog && each.isShowing()) {
+						seen[0] = true;
+						each.dispose();
+					}
+				}
+			});
+			find(more(), "moreOptions", javax.swing.JMenuItem.class).doClick(0);
+		});
+		assertTrue("the dialog of the new window", seen[0]);
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().getBtnGlobalOption().setVisible(false); // as a plug-in can do
+			assertNull(find(more(), "moreOptions", javax.swing.JMenuItem.class));
+		});
+	}
+
+	@Test
+	public void moreOpensACopy() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		EdtTestSupport.runOnEdt(() -> {
+			int before = frame.getDesktop().getAllFrames().length;
+			javax.swing.JMenuItem copy = find(more(), "moreOpenCopy", javax.swing.JMenuItem.class);
+			assertEquals(isPortuguese() ? "Abrir uma cópia" : "Open a copy", copy.getText());
+			assertTrue(copy.isEnabled());
+			copy.doClick(0);
+			assertEquals(before + 1, frame.getDesktop().getAllFrames().length);
+		});
+	}
+
+	/** As OOBN's window does: a pane of its own, the canvas put there by the window, a button of its own, and no Compile. */
+	@Test
+	public void aPlugInsWindowKeepsTheToolsAndItsButton() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		PNEditionPane[] made = new PNEditionPane[1];
+		JButton own = new JButton("Type");
+		int[] pressed = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			PNEditionPane pane = new PNEditionPane(window, window.getController());
+			made[0] = pane;
+			pane.getTbEdition().getBtnAddDecisionNode().setVisible(false);
+			pane.getBtnCompile().setVisible(false);
+			own.addActionListener(e -> pressed[0]++);
+			pane.getTbEdition().add(own);
+			pane.getCenterPanel().setBottomComponent(window.getJspGraph());
+			window.getContentPane().add(pane, "plug-in");
+			((java.awt.CardLayout) window.getContentPane().getLayout()).show(window.getContentPane(), "plug-in");
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PNEditionPane pane = made[0];
+			ModelTools tools = pane.getModelTools();
+			assertTrue("the tools", tools.isShowing() && tools.getHeight() > 0);
+			assertTrue("the canvas", window.getJspGraph().isShowing() && pane.hasCanvas(window.getJspGraph()));
+			assertEquals("the canvas is under them", tools.getY() + tools.getHeight(), window.getJspGraph().getY());
+			assertTrue("its button", own.isShowing() && own.getWidth() > 0);
+			assertTrue("before Delete", own.getLocationOnScreen().x < find(tools, "toolDelete", WordTool.class).getLocationOnScreen().x);
+			assertEquals("OOBN's menu opens at its button", 0, own.getX());
+			own.doClick(0);
+			assertEquals(1, pressed[0]);
+			assertFalse(find(tools, GraphAction.CREATE_DECISION_NODE.name(), WordTool.class).isVisible());
+			assertFalse("nothing to compile", find(pane.getModelHeader(), "seeBeliefs", JButton.class).isVisible());
+			assertFalse(find(pane.getModelHeader(), "viewBeliefs", javax.swing.AbstractButton.class).isShowing());
+
+			pane.setEditingEnabled(false);
+			assertFalse("off while the network compiles", own.isEnabled());
+			pane.setEditingEnabled(true);
+			assertTrue(own.isEnabled());
+			assertTrue(find(tools, GraphAction.CREATE_EDGE.name(), WordTool.class).isEnabled());
+
+			pane.getCenterPanel().setBottomComponent(window.getJspGraph()); // once more, as data mining does
+			assertTrue(tools.isShowing() && pane.hasCanvas(window.getJspGraph()));
+			pane.getTbEdition().remove(own);
+			assertNull(own.getParent());
 		});
 	}
 

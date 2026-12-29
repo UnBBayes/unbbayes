@@ -1,0 +1,147 @@
+net
+{
+     UnBBayes_gallery_title = "Go Surfing?";
+     UnBBayes_gallery_model_by = "Bayesian Intelligence";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/113";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. 1 text box is left out. The formulas of 3 nodes are left out; their tables are kept. The numbers of cases behind the tables are left out. The decisions that Netica had worked out are left out; UnBBayes works them out itself. Nodes without a table in the file have a table with equal probabilities, as in Netica.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "Surfing";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+decision GoSurfiing
+{
+     label = "Go Surfing?";
+     position = (620 40);
+     UNBBAYES_NODE_COLOR = "-14336";
+     states = ("Yes" "No");
+}
+
+node Wind_Direction
+{
+     label = "";
+     position = (910 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Good" "Poor");
+}
+
+node Swell_Size
+{
+     label = "";
+     position = (330 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("0To1" "1To3" "3To10");
+}
+
+node Wave_Quality
+{
+     label = "";
+     position = (620 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Good" "Moderate" "Poor");
+}
+
+utility U
+{
+     label = "";
+     position = (620 388);
+     UNBBAYES_NODE_COLOR = "-16711681";
+}
+
+node Wind_Forecast1
+{
+     label = "";
+     position = (910 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Good" "Poor");
+}
+
+node Wind_Forecast2
+{
+     label = "";
+     position = (1200 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Good" "Poor");
+}
+
+node Swell_Forecast1
+{
+     label = "";
+     position = (40 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("0To1" "1To3" "3To10");
+}
+
+node Swell_Forecast2
+{
+     label = "";
+     position = (330 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("0To1" "1To3" "3To10");
+}
+
+potential (GoSurfiing)
+{
+}
+
+potential (Wind_Direction)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (Swell_Size)
+{
+ data = ( 0.139069 0.6985824 0.1623487 );
+}
+
+potential (Wave_Quality | Wind_Direction Swell_Size)
+{
+ data = ((( 0.0 0.0 1.0 )
+( 0.0 1.0 0.0 )
+( 1.0 0.0 0.0 ))
+(( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 )
+( 0.0 1.0 0.0 )));
+}
+
+potential (U | GoSurfiing Wave_Quality)
+{
+ data = (( 200.0 
+ 50.0 
+ -200.0 )
+( -100.0 
+ -10.0 
+ 10.0 ));
+}
+
+potential (Wind_Forecast1 | Wind_Direction)
+{
+ data = (( 0.8 0.2 )
+( 0.2 0.8 ));
+}
+
+potential (Wind_Forecast2 | Wind_Direction)
+{
+ data = (( 0.7 0.3 )
+( 0.3 0.7 ));
+}
+
+potential (Swell_Forecast1 | Swell_Size)
+{
+ data = (( 0.538505 0.4496154 0.01187963 )
+( 0.1607922 0.6365594 0.2026484 )
+( 0.001255014 0.0602724 0.9384726 ));
+}
+
+potential (Swell_Forecast2 | Swell_Size)
+{
+ data = (( 0.2749195 0.491328 0.2337525 )
+( 0.1367667 0.4060658 0.4571675 )
+( 0.0116258 0.07964021 0.908734 ));
+}
+

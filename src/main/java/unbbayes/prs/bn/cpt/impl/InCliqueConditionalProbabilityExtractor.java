@@ -15,6 +15,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -185,7 +186,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 				nodes.remove(null);	// do not allow null content
 				clique = this.getCliqueContainingAllNodes((SingleEntityNetwork) net, nodes);
 			}
-		} else if (!clique.getNodesList().contains(mainNode) || !clique.getNodesList().containsAll(parentNodes)) {
+		} else if (!SameName.contains(clique.getNodesList(), mainNode) || !SameName.containsAll(clique.getNodesList(), parentNodes)) {
 			throw new NoCliqueException(clique + " should contain " + mainNode + " and " + parentNodes);
 		}
 		
@@ -209,7 +210,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 				if (remainingParents.isEmpty()) {
 					break;
 				}
-				if (remainingParents.removeAll(candidateClique.getNodesList())) { // if true, then there is intersection
+				if (SameName.removeAll(remainingParents, candidateClique.getNodesList())) { // if true, then there is intersection
 					cliquesAlsoWithSomeOfTheParents.add(candidateClique);
 				}
 			}
@@ -556,10 +557,10 @@ public class InCliqueConditionalProbabilityExtractor implements
 			return ret;
 		}
 		visitedCliques.add(currentClique);
-		if (currentClique.getNodesList() != null && currentClique.getNodesList().contains(mainNode)) {
-			if (currentClique.getNodesList().containsAll(includedParentNodes)) {
+		if (currentClique.getNodesList() != null && SameName.contains(currentClique.getNodesList(), mainNode)) {
+			if (SameName.containsAll(currentClique.getNodesList(), includedParentNodes)) {
 				ret.addAll(currentClique.getNodesList());
-				ret.remove(mainNode);
+				ret.removeIf(node -> SameName.same(node, mainNode));
 			}
 			if (currentClique.getParent() != null) {
 				ret.addAll(getValidConditionNodesRec(mainNode, includedParentNodes, currentClique.getParent(), visitedCliques));
@@ -579,7 +580,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 	 */
 	public List<INode> getValidConditionNodes(INode mainNode, List<INode> includedParentNodes, Graph net, 
 			IInferenceAlgorithm algorithm) {	// algorithm is ignored
-		if (includedParentNodes != null && mainNode != null && includedParentNodes.contains(mainNode)) {
+		if (includedParentNodes != null && mainNode != null && SameName.contains(includedParentNodes, mainNode)) {
 			throw new IllegalArgumentException(mainNode + " cannot be conditioned to itself.");
 		}
 		try {
@@ -624,7 +625,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 			}
 		}
 		// do not include itself as valid condition (i.e. a node should never depend to itself).
-		ret.remove(mainNode);
+		ret.removeIf(node -> SameName.same(node, mainNode));
 		return new ArrayList<INode>(ret);	// convert set to list
 	}
 	

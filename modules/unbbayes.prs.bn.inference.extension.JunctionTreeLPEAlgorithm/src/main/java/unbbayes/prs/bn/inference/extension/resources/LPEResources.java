@@ -29,6 +29,8 @@ public class LPEResources extends ListResourceBundle {
 		{"mapIgnoreEvidence", "Ignore evidence in unselected nodes."},
 		{"lpeLabel", "LPE"},
 		{"absorptionJunctionTreeName", "Junction tree with absortion"},
+		{"absorptionJunctionTreeDescription", "Evidence becomes part of the network when you propagate: a later finding can move a node away from new probabilities entered before."},
+		{"absorptionTableTooLarge", "UnBBayes can''t absorb this evidence: the table of {0} would get too large, with {1} parents. Nothing was changed. Choose the algorithm Junction Tree, which leaves the tables as they are."},
 		{"markovNetAlgorithmName", "Markov Net (alpha)"}
 	};
 }

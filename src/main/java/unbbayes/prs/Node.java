@@ -33,8 +33,9 @@ import unbbayes.util.SerializablePoint2D;
  * <li>for a map or set that means "this very node object" (shapes, undo snapshots, paste
  * bookkeeping), use {@link java.util.IdentityHashMap} or
  * {@code Collections.newSetFromMap(new IdentityHashMap<>())}, or compare with {@code ==};</li>
- * <li>use name equality only where matching by name is the point (e.g. finding the node
- * with the same name in a cloned network).</li>
+ * <li>where matching by name is the point (e.g. finding the node with the same name in a
+ * cloned network), say so with {@link SameName}: from Core 5.0 on a node is to be equal only
+ * to itself.</li>
  * </ul>
  * {@link Network} keeps its own name index up to date through
  * {@link NodeNameChangedListener}; other caches keyed by nodes must either be rebuilt
@@ -54,6 +55,10 @@ public abstract class Node implements Serializable,
 	 * 
 	 */
 	private static final long serialVersionUID = 6852804931629660275L;
+	
+	static {
+		EqualByName.start();
+	}
 	
 	private String description;
 	protected String name;
@@ -664,14 +669,16 @@ public abstract class Node implements Serializable,
 		
 		// the following check is supposedly equivalent to the above.
 		// it will be faster in VM which uses fast operations in boolean operations
-		return (obj == this)
-				|| (
-						(obj != null) 
-						&& (obj instanceof Node)
-						&& (nameHash == ((Node) obj).nameHash)		// this is just to get better result in the mean case (most of nodes are different each other when there are lots of nodes)
-						&& (((Node) obj).name.equals(this.name))	// the last resort is to compare the id
-					)
-				;
+		if (obj == this) {
+			return true;
+		}
+		boolean sameName = (obj instanceof Node)
+				&& (nameHash == ((Node) obj).nameHash)		// this is just to get better result in the mean case (most of nodes are different each other when there are lots of nodes)
+				&& (((Node) obj).name.equals(this.name));	// the last resort is to compare the id
+		if (sameName) {
+			EqualByName.found();	// does nothing unless somebody counts these places (#37)
+		}
+		return sameName;
 		
 	}
 

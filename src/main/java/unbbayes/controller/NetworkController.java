@@ -10,10 +10,14 @@ import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
 import java.awt.print.PrinterException;
 import java.io.File;
+import java.text.Normalizer;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import javax.imageio.ImageIO;
 import javax.swing.JComponent;
@@ -327,8 +331,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public Node insertDecisionNode(double x, double y) {
 		if (senController != null)
-			return senController.insertDecisionNode(x, y);
+			return added(senController.insertDecisionNode(x, y));
 		return null;
+	}
+
+	/** The decision and utility nodes added here and not read from a file (#2985); by identity, because a node equals its namesake. */
+	private final Set<Node> addedHere = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+
+	private Node added(Node node) {
+		addedHere.add(node);
+		return node;
 	}
 
 	/*
@@ -339,7 +351,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public Node insertUtilityNode(double x, double y) {
 		if (senController != null)
-			return senController.insertUtilityNode(x, y);
+			return added(senController.insertUtilityNode(x, y));
 		return null;
 	}
 	
@@ -1014,6 +1026,46 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				folders.relabel(node, oldDescription);
 			}
 		}
+	}
+
+	/**
+	 * Names a node that still has the names it was added with (<i>Node 1</i>, or <i>D1</i> for both) with a full name, such as <i>Rain?</i>
+	 * (#2985). A decision or utility node counts only if this controller added it: in a file, a script may use <i>D1</i>. The short name is made from it: <i>Rain</i>, or <i>Rain_2</i> if another node has that. A text without a letter
+	 * from A to Z, such as <i>???</i> or a name in Cyrillic, leaves the short name as it is.
+	 *
+	 * @return false, with nothing changed, if the node has a name of its own, the text is empty or a short name already, or a
+	 *         folder has this name; {@link #setNodeName(Node, String)} is for those
+	 */
+	public boolean nameNewNode(Node node, String typed) {
+		String full = typed.trim();
+		boolean isNew = SENController.isNameOfNewNode(node.getName(), node.getDescription())
+				|| addedHere.contains(node) && node.getName().equals(node.getDescription()) && node.getName().matches("[DU][0-9]+");
+		if (!isNew || Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
+			return false;
+		}
+		String latin = full.replace("\u00df", "ss").replace("\u00e6", "ae").replace("\u00c6", "Ae").replace("\u0153", "oe")
+				.replace("\u0152", "Oe").replace('\u00f8', 'o').replace('\u00d8', 'O').replace('\u0142', 'l').replace('\u0141', 'L');
+		String base = Normalizer.normalize(latin, Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-zA-Z0-9]+", "_")
+				.replaceAll("^_|_$", "");
+		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
+				: null;
+		if (folders != null && folders.hasFolder(full)) {
+			return false;
+		}
+		if (!base.matches(".*[a-zA-Z].*")) {
+			base = node.getName();
+		}
+		String name = base;
+		for (int i = 2; getNetwork().getNode(name) != null && getNetwork().getNode(name) != node; i++) {
+			name = base + "_" + i;
+		}
+		String oldDescription = node.getDescription();
+		node.setName(name);
+		node.setDescription(full);
+		if (folders != null) {
+			folders.relabel(node, oldDescription);
+		}
+		return true;
 	}
 
 	

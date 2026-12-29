@@ -981,7 +981,9 @@ public class UShape extends JComponent implements ActionListener,
 			if (node != null) {
 				// check if name matches with a pattern
 				Matcher matcher = getNodeNamePattern().matcher(textInput.getText());
-				if (matcher.matches()) {
+				if (getCanvas() instanceof GraphPane && ((GraphPane) getCanvas()).nameNewNode(node, textInput.getText())) {
+					setName(node.getName());
+				} else if (matcher.matches()) {
 					NetworkController controller = null;
 					if (getCanvas() instanceof GraphPane) {
 							controller = ((GraphPane)getCanvas()).getController();

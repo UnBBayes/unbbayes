@@ -137,20 +137,20 @@ likelihood weighting or the junction tree: Gibbs sampling refuses such evidence 
 4. In the evidence tree, under **X**, double-click **yes**, then click **Propagate evidence**. UnBBayes samples
    again, with the evidence.
 
-![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.82%](../assets/tutorials/approximate-inference/light/04-lw.png#only-light)
-![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.82%](../assets/tutorials/approximate-inference/dark/04-lw.png#only-dark)
+![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.81%](../assets/tutorials/approximate-inference/light/04-lw.png#only-light)
+![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.81%](../assets/tutorials/approximate-inference/dark/04-lw.png#only-dark)
 
 The probability of `yes` of each node given `X = yes`:
 
 | Node | Exact | Likelihood weighting |
 |---|---|---|
 | A | 1.32 % | 1.38 % |
-| S | 68.78 % | 69.25 % |
-| T | 9.24 % | 9.29 % |
-| L | 48.87 % | **48.82 %** |
+| S | 68.78 % | 69.27 % |
+| T | 9.24 % | 9.28 % |
+| L | 48.87 % | **48.81 %** |
 | B | 50.63 % | 50.34 % |
 | E | 57.60 % | 57.63 % |
-| D | 64.08 % | 63.57 % |
+| D | 64.08 % | 63.59 % |
 
 **Tolerance: 1.5 points.** In the 200 runs the largest difference was 1.13 points. The weights make the
 estimate noisier than 100,000 unweighted cases would be, because a few heavy cases count more than many

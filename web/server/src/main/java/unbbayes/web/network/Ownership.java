@@ -30,6 +30,9 @@ public record Ownership(State state, UUID ownerUser, String ownerGuest) {
 	/** A network with no principal: only the holder of its owner token may read it, until someone claims it. */
 	public static final Ownership TOKEN_ONLY = new Ownership(State.GUEST, null, null);
 
+	/** The author of what the operator does with their token, on any network; no client can take the name either. */
+	public static final String OPERATOR = "admin";
+
 	public Ownership {
 		Objects.requireNonNull(state, "state");
 		boolean fits = switch (state) {
@@ -40,6 +43,14 @@ public record Ownership(State state, UUID ownerUser, String ownerGuest) {
 		if (!fits) {
 			throw new IllegalArgumentException("these owners do not fit a " + state + " network");
 		}
+	}
+
+	/**
+	 * The author an account's edits are logged under (login ADR §2). A client can't take such a name: with sign-in on the
+	 * server says who the author is.
+	 */
+	public static String authorOf(UUID user) {
+		return "user:" + user;
 	}
 
 	/** A network owned by an account. */

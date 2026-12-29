@@ -45,7 +45,7 @@ public final class RunModel implements ProgressListener {
 	}
 
 	/** Reasons of the window's own, beside those of events.md. */
-	static final String OTHER_VERSION = "other-version", CANNOT_START = "cannot-start", FILES_MISSING = "files-missing", TOO_OLD = "too-old";
+	static final String OTHER_VERSION = "other-version", CANNOT_START = "cannot-start", FILES_MISSING = "files-missing", TOO_OLD = "too-old", TOO_OLD_FOR_PRIOR = "too-old-prior";
 
 	private static final ProgramStep NOT_RUN = new ProgramStep(StepState.LOCKED, -1, new JSONObject());
 

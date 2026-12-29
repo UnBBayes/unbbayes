@@ -1,0 +1,61 @@
+# https://bnma.co/bn/125, calculated by tools/gallery/netica_answers.py from the file with SHA-256 2dd3a68163bc225cfc74bf96e00d122b34ea3f1546874ed392c76847e94eb0a7
+Q
+P	Chambers	0.166666667	0.166666667	0.166666667	0.166666667	0.166666667	0.166666667
+P	FirstShot	0.666666667	0.333333333
+P	SecondShot	0.666666667	0.333333333
+P	ThirdShot	0.666666667	0.333333333
+Q	SecondShot=0
+P	Chambers	0	0	0.25	0.25	0.25	0.25
+P	FirstShot	0.75	0.25
+P	SecondShot	1	0
+P	ThirdShot	0.75	0.25
+Q	ThirdShot=0	FirstShot=0
+P	Chambers	0	0	0	0.5	0.5	0
+P	FirstShot	1	0
+P	SecondShot	1	0
+P	ThirdShot	1	0
+Q	Chambers=5	SecondShot=0	ThirdShot=0
+P	Chambers	0	0	0	0	0	1
+P	FirstShot	0	1
+P	SecondShot	1	0
+P	ThirdShot	1	0
+Q	ThirdShot=0
+P	Chambers	0.25	0	0	0.25	0.25	0.25
+P	FirstShot	0.5	0.5
+P	SecondShot	0.75	0.25
+P	ThirdShot	1	0
+Q	FirstShot=1	SecondShot=1
+P	Chambers	1	0	0	0	0	0
+P	FirstShot	0	1
+P	SecondShot	0	1
+P	ThirdShot	1	0
+Q	FirstShot=0	ThirdShot=0	SecondShot=0
+P	Chambers	0	0	0	0.5	0.5	0
+P	FirstShot	1	0
+P	SecondShot	1	0
+P	ThirdShot	1	0
+Q	FirstShot=1
+P	Chambers	0.5	0	0	0	0	0.5
+P	FirstShot	0	1
+P	SecondShot	0.5	0.5
+P	ThirdShot	1	0
+Q	FirstShot=1	Chambers=0
+P	Chambers	1	0	0	0	0	0
+P	FirstShot	0	1
+P	SecondShot	0	1
+P	ThirdShot	1	0
+Q	ThirdShot=1	FirstShot=0	SecondShot=0
+P	Chambers	0	0	1	0	0	0
+P	FirstShot	1	0
+P	SecondShot	1	0
+P	ThirdShot	0	1
+Q	FirstShot=1	Chambers=5
+P	Chambers	0	0	0	0	0	1
+P	FirstShot	0	1
+P	SecondShot	1	0
+P	ThirdShot	1	0
+Q	Chambers=4	FirstShot=0	SecondShot=0
+P	Chambers	0	0	0	0	1	0
+P	FirstShot	1	0
+P	SecondShot	1	0
+P	ThirdShot	1	0

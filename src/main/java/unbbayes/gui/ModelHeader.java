@@ -6,6 +6,8 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Line2D;
 import java.util.ResourceBundle;
@@ -45,6 +47,7 @@ final class ModelHeader extends JPanel {
 	private final ViewSwitch views;
 	private final JButton more;
 	private final JButton seeBeliefs;
+	private OpenCopyAction openCopy;
 
 	ModelHeader(PNEditionPane pane, NetworkWindow window, ResourceBundle words) {
 		setName("modelHeader");
@@ -97,6 +100,17 @@ final class ModelHeader extends JPanel {
 		add(Box.createHorizontalStrut(UIScale.scale(10)));
 		add(seeBeliefs);
 		compile.addPropertyChangeListener("enabled", e -> followCompile(compile));
+		compile.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentShown(ComponentEvent e) {
+				followCompile(compile);
+			}
+
+			@Override
+			public void componentHidden(ComponentEvent e) {
+				followCompile(compile);
+			}
+		});
 		followCompile(compile);
 	}
 
@@ -110,7 +124,10 @@ final class ModelHeader extends JPanel {
 		});
 	}
 
+	/** OOBN and MSBN hide the button in their windows, where a network alone has no beliefs; then nothing here leads to them. */
 	private void followCompile(AbstractButton compile) {
+		seeBeliefs.setVisible(compile.isVisible());
+		views.setVisible(compile.isVisible());
 		seeBeliefs.setEnabled(compile.isEnabled());
 		views.setEnabledAt(BELIEFS, compile.isEnabled(), seeBeliefs.getToolTipText());
 	}
@@ -125,16 +142,24 @@ final class ModelHeader extends JPanel {
 		filter.setVisible(pane.getBtnFilterNodes().isVisible());
 		filter.setEnabled(pane.getBtnFilterNodes().isEnabled());
 		press(menu, "moreCanvasSize", pane.getBtnResizeCanvas(), words);
+		if (openCopy == null) {
+			openCopy = new OpenCopyAction(window);
+		}
+		if (window.getUnbbayesFrame() != null) { // else the window is a part of a plug-in's own, and a copy would have no place
+			openCopy.refresh();
+			menu.add(new JMenuItem(openCopy)).setName("moreOpenCopy");
+		}
 		menu.addSeparator();
 		boolean canPrint = PrintChoice.canPrint(window);
 		item(menu, "filePrint", words, Shortcuts.menuKey(KeyEvent.VK_P),
 				() -> PrintChoice.ask(SwingUtilities.getWindowAncestor(this), window, false, words)).setEnabled(canPrint);
 		item(menu, "filePicture", words, null,
 				() -> PrintChoice.ask(SwingUtilities.getWindowAncestor(this), window, true, words)).setEnabled(canPrint);
-		if (pane.getBtnGlobalOption().isVisible()) {
+		if (pane.getBtnGlobalOption().isVisible()) { // a plug-in can hide it
 			menu.addSeparator();
+			item(menu, "moreOptions", words, null, window::showOptions)
+					.setEnabled(pane.getBtnGlobalOption().isEnabled() && OptionsDialog.canOpen(window));
 		}
-		press(menu, "moreOptions", pane.getBtnGlobalOption(), words);
 		return menu;
 	}
 

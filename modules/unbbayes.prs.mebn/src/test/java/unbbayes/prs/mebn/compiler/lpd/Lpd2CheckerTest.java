@@ -325,6 +325,14 @@ public class Lpd2CheckerTest {
 		error("categorical([.5, .1, .1])", "WRONG_SUM [.5, .1, .1]");
 	}
 
+	/** The states are entities, and the model has none of the type yet: the rest is all of those that come with the evidence. */
+	@Test
+	public void theRestCountsBeforeThereAreEntities() {
+		fine(model(ValueType.entity("Starship")), "{ rest }", "normalize { rest }", "case { any { st : Harm(st, t) } -> { rest }; else -> { rest } }");
+		fine(model(SHIP), "{ rest }", "{ ST0: .5, rest }");
+		errors(model(SHIP), false, "{ ST0: .4, ST1: .5, rest }", "WRONG_SUM { ST0: .4, ST1: .5, rest }");
+	}
+
 	private static void error(String body, String first, String[] others) {
 		List<String> all = new ArrayList<String>(Arrays.asList(others));
 		all.add(first);

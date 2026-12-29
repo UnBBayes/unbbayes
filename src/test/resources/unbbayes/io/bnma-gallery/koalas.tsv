@@ -1,0 +1,85 @@
+# https://bnma.co/bn/126, calculated by tools/gallery/netica_answers.py from the file with SHA-256 450c50cfdad1bc2bfc2c95d178ef4b6364247cf05a9ad537dd0e3370bfe7baee
+Q
+P	KoalaPopulation	0.527777778	0.358888889	0.113333333
+P	NveSocialImplications	0.365555556	0.168888889	0.465555556
+P	TreeSpecies	0.343722222	0.656277778
+P	Tourists	0.594	0.406
+U	Cull	-38.92	20.2	-10.2
+U	Relocate	20.2	-19.8	-15
+Q	Tourists=0
+P	KoalaPopulation	0.7996633	0.181257015	0.0190796857
+P	NveSocialImplications	0.259352787	0.185465769	0.555181444
+P	TreeSpecies	0.165909091	0.834090909
+P	Tourists	1	0
+U	Cull	-30.1875	43.3898305	7.18309859
+U	Relocate	43.3898305	3.38983051	5.92307692
+Q	KoalaPopulation=0	TreeSpecies=0
+P	KoalaPopulation	1	0	0
+P	NveSocialImplications	0.192421053	0.194421053	0.613157895
+P	TreeSpecies	1	0
+P	Tourists	0.9	0.1
+U	Cull	-208	-108	-158
+U	Relocate	-118	-108	-113
+Q	KoalaPopulation=0	Tourists=1	TreeSpecies=0
+P	KoalaPopulation	1	0	0
+P	NveSocialImplications	0.192421053	0.194421053	0.613157895
+P	TreeSpecies	1	0
+P	Tourists	0	1
+U	Cull	-190	-90	-140
+U	Relocate	-100	-90	-95
+Q	Tourists=1
+P	KoalaPopulation	0.129994527	0.618773946	0.251231527
+P	NveSocialImplications	0.520935961	0.144636015	0.334428024
+P	TreeSpecies	0.603872469	0.396127531
+P	Tourists	0	1
+U	Cull	-66.2195122	-13.1707317	-52.7586207
+U	Relocate	-13.1707317	-38.4722222	-36.5714286
+Q	Tourists=1	TreeSpecies=1
+P	KoalaPopulation	0.311755156	0.624822965	0.0634218799
+P	NveSocialImplications	0.421883312	0.163793223	0.414323465
+P	TreeSpecies	0	1
+P	Tourists	0	1
+U	Cull	10	110	60
+U	Relocate	100	110	105
+Q	NveSocialImplications=2	KoalaPopulation=0	TreeSpecies=1
+P	KoalaPopulation	1	0	0
+P	NveSocialImplications	0	0	1
+P	TreeSpecies	0	1
+P	Tourists	0.9	0.1
+U	Cull	-8	-	42
+U	Relocate	32	42	37
+Q	TreeSpecies=0	NveSocialImplications=0
+P	KoalaPopulation	0.0269672204	0.577641401	0.395391379
+P	NveSocialImplications	1	0	0
+P	TreeSpecies	1	0
+P	Tourists	0.237102056	0.762897944
+U	Cull	-	-93.924812	-146.352941
+U	Relocate	-106.352941	-93.924812	-99.3937008
+Q	NveSocialImplications=2	TreeSpecies=0	KoalaPopulation=2
+P	KoalaPopulation	0	0	1
+P	NveSocialImplications	0	0	1
+P	TreeSpecies	1	0
+P	Tourists	0.1	0.9
+U	Cull	-192	-	-142
+U	Relocate	-152	-142	-147
+Q	TreeSpecies=0
+P	KoalaPopulation	0.0767738807	0.626474867	0.296751253
+P	NveSocialImplications	0.547809924	0.139639567	0.312550509
+P	TreeSpecies	1	0
+P	Tourists	0.286714078	0.713285922
+U	Cull	-196.352941	-93.924812	-146.352941
+U	Relocate	-106.352941	-93.924812	-99.3937008
+Q	NveSocialImplications=0	KoalaPopulation=1
+P	KoalaPopulation	0	1	0
+P	NveSocialImplications	1	0	0
+P	TreeSpecies	0.6	0.4
+P	Tourists	0.3	0.7
+U	Cull	-	-16	-66
+U	Relocate	-26	-16	-21
+Q	KoalaPopulation=1	Tourists=1	NveSocialImplications=2
+P	KoalaPopulation	0	1	0
+P	NveSocialImplications	0	0	1
+P	TreeSpecies	0.6	0.4
+P	Tourists	0	1
+U	Cull	-110	-	-60
+U	Relocate	-70	-60	-65

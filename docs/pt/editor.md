@@ -139,6 +139,15 @@ cabeçalho da tabela. Cada coluna deve somar 1. A coluna que não soma 1 fica ma
 
 Para mudar um valor, dê um duplo clique na célula, digite o número e tecle **Enter**.
 
+**Como os números são lidos.** A vírgula e o ponto servem como sinal decimal. A partir do UnBBayes 5.0:
+
+- Um número grande aparece sem separador de milhar, por exemplo 250000 em uma utilidade. Você pode copiá-lo e colá-lo de volta.
+- Os separadores de milhar de uma planilha funcionam quando só há uma leitura possível: *1.234,50* é 1234,5, e *1.250.000* é
+  1250000.
+- Com o português como idioma, *250.000* pode significar 250000 ou 250. O UnBBayes não usa esse texto: digite 250000. Se houver um
+  número assim no que você cola, nada é colado.
+- Uma célula mostra quatro casas decimais. Ao copiá-la, você leva todas.
+
 A lista à esquerda da tabela aplica uma função à tabela inteira quando você clica em **Aplicar**:
 
 - **Criar distribuição uniforme**: todos os estados ficam com a mesma probabilidade.
@@ -168,7 +177,7 @@ devolve a rede como estava, com todas as tabelas.
 
 **Opções Globais** abre uma janela com duas abas e os botões **Confirmar**, **Repor** e **Cancelar**:
 
-- **Algoritmo de Inferência**: a lista **Algoritmos disponíveis** tem **Árvore de Junção**, e mais opções se você
+- **Algoritmo de Inferência**: a lista **Algoritmos disponíveis** tem **Árvore de junção**, e mais opções se você
   instalar plug-ins (veja [Algoritmos de inferência e de aprendizagem](algoritmos.md)).
 - **Diversos**: **Gerar Log**, agrupar os cabeçalhos das tabelas, manter a primeira coluna visível, usar a descrição
   como rótulo dos nós e dividir as tabelas em páginas.

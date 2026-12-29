@@ -252,6 +252,11 @@ public class MEBNEditor extends JPanel {
 	private QueryPanel queryPanel;
 	/** Whether that panel has the inspector's place, and whether the inspector was open before. */
 	private boolean asking, openBeforeAsking;
+	/**
+	 * The node that the <i>Ask</i> panel has opened the table of, until {@link #inspect} hears that it is selected, which is after the
+	 * click: the question isn't about that node. Else null.
+	 */
+	private ResidentNode openedFromAsk;
 	/** The question that is being answered; null for none. The model must stay as it is until the engine ends. */
 	private transient QueryRun run;
 	/** Moves the panel's seconds on. */
@@ -316,7 +321,7 @@ public class MEBNEditor extends JPanel {
 		nodeEdits = new NodeEdits(controller.getModelController(), entities, words);
 		entityTree = new EntityTree(words, entities, new EntityCommands());
 		evidence = new Evidence(controller.getModelController(), entities, words);
-		evidenceTree = new EvidenceTree(words, evidence, new EvidenceCommands());
+		evidenceTree = new EvidenceTree(words, evidence, evidenceCommands);
 		knowledgeBase = new KnowledgeBaseMenu(words, controller.getModelController(), entities, evidence, this, new KnowledgeBaseHost());
 		sideBar = new TextTabs(words.get("sideBar"));
 		addTab("tabModel", tree);
@@ -955,7 +960,7 @@ public class MEBNEditor extends JPanel {
 		pluginContent = null;
 		pluginAppearance = null;
 		tabPanel = element instanceof Entity ? new EntityPanel((Entity) element, words, entities, new EntityCommands())
-				: new EvidencePanel((ResidentNode) element, words, evidence, new EvidenceCommands());
+				: new EvidencePanel((ResidentNode) element, words, evidence, evidenceCommands);
 		shownContent = tabPanel;
 		nameTabPanel(element);
 		inspector.setContent(tabPanel);
@@ -988,7 +993,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** What the <i>Evidence</i> tab and its inspector ask for. */
-	private class EvidenceCommands implements EvidenceTree.Commands, EvidencePanel.Commands {
+	class EvidenceCommands implements EvidenceTree.Commands, EvidencePanel.Commands {
 
 		@Override
 		public boolean loadsEvidence() {
@@ -1020,13 +1025,19 @@ public class MEBNEditor extends JPanel {
 			if (isPaused()) {
 				return words.get("editingPaused");
 			}
-			String problem = evidence.add(node, arguments, value);
-			if (problem == null) {
-				controller.editedElsewhere();
-				status.setText(evidence.say(node.getRandomVariableFindingList()
-						.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded"));
+			String[] problem = {null};
+			Supplier<String> said = () -> problem[0] != null ? null : evidence.say(node.getRandomVariableFindingList()
+					.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded");
+			if (NodeEdits.isNumber(node)) {
+				changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
+			} else {
+				problem[0] = evidence.add(node, arguments, value);
+				if (problem[0] == null) {
+					controller.editedElsewhere();
+					status.setText(said.get());
+				}
 			}
-			return problem;
+			return problem[0];
 		}
 
 		@Override
@@ -1034,9 +1045,15 @@ public class MEBNEditor extends JPanel {
 			if (waits()) {
 				return;
 			}
-			evidence.remove(observation);
-			controller.editedElsewhere();
-			status.setText(evidence.say(observation, "uncertainRemoved", "observationRemoved"));
+			ResidentNode node = observation.getNode();
+			String said = evidence.say(observation, "uncertainRemoved", "observationRemoved");
+			if (NodeEdits.isNumber(node)) {
+				changeNode(node, words.get("stepObservation", node.getName()), () -> evidence.remove(observation), () -> said);
+			} else {
+				evidence.remove(observation);
+				controller.editedElsewhere();
+				status.setText(said);
+			}
 			SwingUtilities.invokeLater(() -> {
 				if (tabPanel != null) {
 					focus(PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
@@ -1341,8 +1358,10 @@ public class MEBNEditor extends JPanel {
 	/** Brings the title, the side bar and the inspector in line with the canvas and the model. */
 	private void selectionChanged() {
 		boolean edited = controller.takeEdited();
+		if (controller.takeEditedForGood()) {
+			canvas.forgetSteps();
+		}
 		if (edited) {
-			canvas.forgetArranging();
 			readModel();
 			forgetFailedAnswer();
 			beliefsStale = true;
@@ -1450,11 +1469,7 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public boolean edit(String question, String action, Runnable change, String said) {
-			if (context.isEditingPaused()) {
-				status.setText(words.get("editingPaused"));
-				return false;
-			}
-			if (question != null && !(confirm == null ? askUser(question, action) : confirm.test(question))) {
+			if (!mayEdit(question, action)) {
 				return false;
 			}
 			change.run();
@@ -1462,6 +1477,23 @@ public class MEBNEditor extends JPanel {
 			if (said != null) {
 				status.setText(said);
 			}
+			return true;
+		}
+
+		private boolean mayEdit(String question, String action) {
+			if (context.isEditingPaused()) {
+				status.setText(words.get("editingPaused"));
+				return false;
+			}
+			return question == null || (confirm == null ? askUser(question, action) : confirm.test(question));
+		}
+
+		@Override
+		public boolean editNode(ResidentNode node, String step, String question, String action, Runnable change, String said) {
+			if (!mayEdit(question, action)) {
+				return false;
+			}
+			changeNode(node, step, change, () -> said);
 			return true;
 		}
 
@@ -1508,6 +1540,65 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private final transient PartHost partHost = new PartCommands();
+	private final transient EvidenceCommands evidenceCommands = new EvidenceCommands();
+
+	PartHost getPartHost() {
+		return partHost;
+	}
+
+	EvidenceCommands getEvidenceCommands() {
+		return evidenceCommands;
+	}
+
+	/** Changes a resident node as one step of <i>Undo</i>. @param toSay gives what the status line says, after the change; or null for nothing */
+	private void changeNode(ResidentNode node, String step, Runnable change, Supplier<String> toSay) {
+		NodeState before = new NodeState(node);
+		String typed = nodeSteps.typedIn(node);
+		change.run();
+		NodeState after = new NodeState(node);
+		String said = toSay.get();
+		if (!after.isSameAs(before)) {
+			TablePanel table = dock.getTable();
+			boolean tableGone = !after.hasTableOf(before) && typed != null && typed.equals(nodeSteps.typedIn(node));
+			if (tableGone) { // the change wrote another table; Apply made the typed text the model's, so there it isn't lost
+				table.showAnother(null);
+			}
+			canvas.addStep(new NodeStep(node, before, after, step, said, tableGone ? typed : null, nodeSteps));
+			controller.editedByStep();
+		}
+		if (said != null && after.isSameAs(before)) {
+			status.setText(said);
+		} else if (said != null) {
+			canvas.offerUndo(said);
+		}
+	}
+
+	/** Shows a node that <i>Undo</i> or <i>Redo</i> changed. */
+	private final transient NodeStep.Host nodeSteps = new NodeStep.Host() {
+
+		@Override
+		public String typedIn(ResidentNode node) {
+			TablePanel table = dock.getTable();
+			return table == null || table.getNode() != node ? null : table.getTyped();
+		}
+
+		@Override
+		public void restored(NodeStep step, boolean undone, boolean tableChanged, String typed) {
+			ResidentNode node = step.getNode();
+			if (node.getMFrag() != controller.getCurrentMFrag()) {
+				canvas.quietly(() -> open(node)); // else nobody would see what changed
+			}
+			if (tableChanged && (typed == null ? dock.getTable() != null && dock.getTable().getNode() == node : dock.open(node))) {
+				dock.getTable().showAnother(typed);
+			}
+			controller.editedByStep();
+			if (undone) {
+				status.setText(words.get("undone", step.getPresentationName()));
+			} else if (step.getSaid() != null) {
+				canvas.offerUndo(step.getSaid());
+			}
+		}
+	};
 	/** What the inspector shows about the selected node, MFrag or model; null when it shows something else. */
 	private PartPages parts;
 	/** What it shows about several nodes; else null. */
@@ -1542,8 +1633,12 @@ public class MEBNEditor extends JPanel {
 
 	private void inspect(Object selection) {
 		if (asking) {
-			if (selection instanceof ResidentNode) {
-				queryPanel.setNode((ResidentNode) selection);
+			// every edit comes here too, with the selection as it was: that isn't a choice of another node
+			if (selection instanceof ResidentNode && !same(selection, shownSelection)) {
+				if (selection != openedFromAsk) {
+					queryPanel.setNode((ResidentNode) selection);
+				}
+				openedFromAsk = null;
 			}
 			return;
 		}
@@ -1735,6 +1830,15 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void openTable(ResidentNode node) {
+			openedFromAsk = node;
+			MEBNEditor.this.openTable(node);
+			if (controller.getSelection() != node || same(node, shownSelection)) {
+				openedFromAsk = null; // another table stayed open, or the node was selected before
+			}
+		}
+
+		@Override
 		public String busy() {
 			QueryRun other = QueryRun.getCurrent();
 			if (other != null) {
@@ -1815,6 +1919,7 @@ public class MEBNEditor extends JPanel {
 		setEditingPaused(false);
 		queryPanel.showEnded();
 		String title = null, text = "", log = null;
+		ResidentNode table = null;
 		if (result.stopped) {
 			status.setText(words.get("askStopped"));
 		} else if (result.problem != null) {
@@ -1822,6 +1927,7 @@ public class MEBNEditor extends JPanel {
 			title = where == null ? words.get("askFailed") : words.get("askFailedIn", where.getName());
 			text = QueryProblem.reason(result.problem, getModel(), words);
 			log = QueryProblem.log(result.problem);
+			table = QueryProblem.tableOf(result.problem, getModel(), words);
 		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
@@ -1829,7 +1935,7 @@ public class MEBNEditor extends JPanel {
 			showAnswer(question, query, observations, result.answer);
 		}
 		if (title != null) {
-			queryPanel.showFailure(title, text, log);
+			queryPanel.showFailure(title, text, log, table);
 			String said = title + " " + text;
 			if (asking) {
 				status.setText(said);
@@ -2576,7 +2682,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public boolean edit(Runnable change, String said) {
-			return partHost.edit(null, null, change, said);
+			ResidentNode node = dock.getTable().getNode();
+			return NodeEdits.isNumber(node) ? partHost.editNode(node, words.get("stepTable", node.getName()), null, null, change, said)
+					: partHost.edit(null, null, change, said);
 		}
 
 		@Override
@@ -3063,7 +3171,7 @@ public class MEBNEditor extends JPanel {
 			}
 			if (mfrag != opened) {
 				opened = mfrag;
-				forgetArranging(); // it was about the other one
+				forgetArranging(); // it was about the other one; the steps of nodes know their MFrag
 				showNodes();
 			}
 		}
@@ -3350,7 +3458,8 @@ public class MEBNEditor extends JPanel {
 				return;
 			}
 			forgetArranging();
-			getUndoManager().addEdit(new Arranging(before, after));
+			arranging = new Arranging(before, after);
+			getUndoManager().addEdit(arranging);
 			move(after);
 			sayArranged();
 		}
@@ -3381,15 +3490,49 @@ public class MEBNEditor extends JPanel {
 			showNodes();
 		}
 
-		/** Something else changed: going back to the places before would mix the two. The offer in the status line goes too. */
+		/** The last step that placed nodes, as long as it can be taken back. */
+		private transient Arranging arranging;
+
+		/**
+		 * The nodes got other places, or another MFrag is shown: going back to the places before would mix the two. The offer in the status
+		 * line goes too. The changes of nodes stay in the list, because they don't depend on places.
+		 */
 		private void forgetArranging() {
-			if (words == null || !getUndoManager().canUndoOrRedo()) {
+			if (words == null || arranging == null) {
 				return; // null while the constructor above this one runs
 			}
-			getUndoManager().discardAllEdits();
+			arranging.gone = true;
+			arranging = null;
+			forgetOffer();
+		}
+
+		/** Something changed that isn't a step: the steps before it would bring back a model that never was. */
+		private void forgetSteps() {
+			forgetArranging();
+			if (getUndoManager().canUndoOrRedo()) {
+				getUndoManager().discardAllEdits();
+				if (status.getText().equals(stepSaid)) {
+					status.setText(stepSaid); // without the offer
+				}
+			}
+		}
+
+		private void forgetOffer() {
 			if (status.getText().equals(words.get("nodesArranged"))) {
 				status.setText(words.get("ready"));
 			}
+		}
+
+		/** What the status line said with the last offer to undo the change of a node. */
+		private String stepSaid;
+
+		void addStep(NodeStep step) {
+			getUndoManager().addEdit(step);
+		}
+
+		void offerUndo(String said) {
+			stepSaid = said;
+			status.setText(said, words.get("undo"), this::undo);
 		}
 
 		@Override
@@ -3420,6 +3563,8 @@ public class MEBNEditor extends JPanel {
 			private static final long serialVersionUID = 1L;
 
 			private final transient Map<Node, Spot> before, after;
+			/** The nodes were placed in another way since then. Undo and Redo go past it to the next step. */
+			private boolean gone;
 
 			Arranging(Map<Node, Spot> before, Map<Node, Spot> after) {
 				this.before = before;
@@ -3432,8 +3577,16 @@ public class MEBNEditor extends JPanel {
 			}
 
 			@Override
+			public boolean isSignificant() {
+				return !gone;
+			}
+
+			@Override
 			public void undo() {
 				super.undo();
+				if (gone) {
+					return;
+				}
 				move(before);
 				status.setText(words.get("ready"));
 			}
@@ -3441,6 +3594,9 @@ public class MEBNEditor extends JPanel {
 			@Override
 			public void redo() {
 				super.redo();
+				if (gone) {
+					return;
+				}
 				move(after);
 				sayArranged();
 			}

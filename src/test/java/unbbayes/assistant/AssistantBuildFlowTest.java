@@ -116,7 +116,8 @@ public class AssistantBuildFlowTest {
 				"{'from': 'Rain', 'to': 'WetGrass'}")
 				.calls("Now my estimates for the tables, then the result.", "set_cpt",
 						"{'node': 'Rain', 'probabilities': [0.2, 0.8], 'source': 'llm'}", "set_cpt",
-						"{'node': 'WetGrass', 'probabilities': [[0.9, 0.1], [0.1, 0.9]], 'source': 'llm'}",
+						"{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes'}, 'probabilities': [0.9, 0.1]}, "
+						+ "{'given': {'Rain': 'no'}, 'probabilities': [0.1, 0.9]}], 'source': 'llm'}",
 						"show_in_window", "{}")
 				.text("I built \"Sprinkler\" with 2 nodes and compiled it. The bars in the window are the beliefs "
 						+ "with no evidence.\n\nWhat I filled in (my estimates, not data; change any of them):\n"

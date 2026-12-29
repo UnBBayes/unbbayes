@@ -112,6 +112,22 @@ class SetVersionsTest(unittest.TestCase):
         self.assertEqual("name=UnBBayes\r\nversion=4.37.52-SNAPSHOT\r\n",
                          self.read("src/main/resources/application.properties"))
 
+    def test_the_core_that_a_module_is_built_with_follows_the_core(self):
+        """The module is released on another core (#1438): that number stays, and so do the release profile's and one in a comment."""
+        pom = ("<project><artifactId>unbbayes.prs.msbn</artifactId><version>1.0.0</version><properties>\r\n"
+               "<!-- once <unbbayes.core.version>4.1.0-SNAPSHOT</unbbayes.core.version> -->\r\n"
+               "<unbbayes.core.release>4.53.0</unbbayes.core.release>\r\n"
+               "<unbbayes.core.version>%s</unbbayes.core.version></properties>\r\n<profiles><profile><id>release</id><properties>"
+               "<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version></properties></profile></profiles></project>\r\n")
+        self.root.joinpath("modules/msbn").mkdir()
+        path = self.root / "modules/msbn/pom.xml"
+        path.write_bytes((pom % "4.55.0-SNAPSHOT").encode())
+        self.run_apply({"unbbayes": "5.0.0-rc1"})
+        self.assertEqual(pom % "5.0.0-rc1", self.read("modules/msbn/pom.xml"))
+        self.assertEqual([], self.run_apply({"unbbayes": "5.0.0-rc1"}), "a second run changes nothing")
+        self.run_apply({"unbbayes.prs.mebn": "1.20.18"})
+        self.assertEqual(pom % "5.0.0-rc1", self.read("modules/msbn/pom.xml"), "only with the core's version")
+
     def test_own_plugin_version_follows_the_module_but_a_copy_does_not(self):
         """The version attribute of a module's own plug-in changes with its pom (#332); a
         development copy of another plug-in in the same module, and the plug-in's imports, do not."""

@@ -42,6 +42,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.util.Debug;
 
 /**
@@ -191,44 +192,61 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * 
 	 * @param n
 	 *            : node to look for
-	 * @return an instance of UShape representing the parameter n.
+	 * @return the shape of this very node; if it has none here, of a node with its name, because after a network is read or
+	 *         copied again the caller can still have the node of before; if there is none either, null
 	 */
 	public UShape getNodeUShape(Node n) {
+		UShape own = findNodeUShape(n, false);
+		return own != null ? own : findNodeUShape(n, true);
+	}
+
+	/** The search of {@link #getNodeUShape(Node)}: for the node itself, or for a node with its name. */
+	private UShape findNodeUShape(Node n, boolean byName) {
 		int size = this.getComponentCount();
 		for (int i = 0; i < size; i++) {
-			UShape shapeResult = null;
 			UShape shape = (UShape) this.getComponent(i);
 			if (shape == null) {
 				continue;
 			}
-
-			shapeResult = getNodeUShape(shape, n);
-			if (shapeResult != null)
-				return shapeResult;
-
-			if (shape.getNode() != null
-					&& (shape.getNode() == n || shape.getNode().equals(n)))
+			UShape inside = findNodeUShape(shape, n, byName);
+			if (inside != null) {
+				return inside;
+			}
+			if (isShapeOf(shape, n, byName)) {
 				return shape;
+			}
 		}
-
 		return null;
 	}
 
+	/**
+	 * The same as {@link #getNodeUShape(Node)}, among the shapes inside another one.
+	 * @param parent the shape to look into, or null
+	 * @param n the node to look for
+	 * @return its shape, or null
+	 */
 	public UShape getNodeUShape(UShape parent, Node n) {
-		if (parent == null)
-			return null;
+		UShape own = findNodeUShape(parent, n, false);
+		return own != null ? own : findNodeUShape(parent, n, true);
+	}
 
+	private static UShape findNodeUShape(UShape parent, Node n, boolean byName) {
+		if (parent == null) {
+			return null;
+		}
 		int size = parent.getComponentCount();
 		for (int i = 0; i < size; i++) {
 			UShape shape = (UShape) parent.getComponent(i);
-
-			if (shape != null)
-				if (shape.getNode() != null
-						&& (shape.getNode() == n || shape.getNode().equals(n)))
-					return shape;
+			if (shape != null && isShapeOf(shape, n, byName)) {
+				return shape;
+			}
 		}
-
 		return null;
+	}
+
+	private static boolean isShapeOf(UShape shape, Node n, boolean byName) {
+		Node own = shape.getNode();
+		return own != null && (own == n || (byName && SameName.same(own, n)));
 	}
 
 	/**
@@ -804,7 +822,13 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			draggingHandle = true;
 		} else if (e.getID() == MouseEvent.MOUSE_RELEASED && draggingHandle) {
 			draggingHandle = false;
-			return; // the handle has moved, so the event doesn't say where the mouse is; the next one does
+			// the handle has moved, so only the place on the screen says where the mouse is
+			Point at = e.getLocationOnScreen();
+			SwingUtilities.convertPointFromScreen(at, this);
+			if (getVisibleRect().contains(at)) {
+				return; // the next event says over which node
+			}
+			shape = null; // beyond the edge, no next event comes
 		}
 		if (draggingHandle) {
 			return;

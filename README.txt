@@ -67,8 +67,8 @@ from main, when a Core release was tagged after the cut (#3170).
 That check reads each plug-in's released number from its pom at the tag, so the poms must say what versions.txt
 says, -SNAPSHOT or -rc1 aside. CI checks this on every change (#2874):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
-On a release of the core, set <unbbayes.core.version> by hand to that core in each module that has it: set_versions.py
-doesn't write it, and Maven doesn't notice a wrong one, because the release profile replaces it. CI checks it (#4169):
+On a release of the core, <unbbayes.core.version> must be that core in each module that has it. set_versions.py writes it (#1438),
+and Maven doesn't notice a wrong one, because the release profile replaces it. CI checks it (#4169):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-core-version --target release/<version>
 2d. Every module version this release ships, and every version an earlier release shipped, has a RELEASE.txt
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
@@ -131,6 +131,9 @@ src/changes/changes.xml (and a section at the top of RELEASE.txt), and set the d
 its GitHub release was published). Otherwise every PR merged after the tag adds its entry to the released section
 (#2666, #2658). The released section stays as it is in the tag; check with
 "git diff v<released> main -- src/changes/changes.xml" that only the new section gained lines.
+12c. In the same PR, compare the plug-in API with the release you just published: in tools/checks/plugin_api.toml set
+"baseline" to it and "sha256" to the line of its unbbayes-<version>.zip in SHA256SUMS.txt. After a new major release, also set
+"next" to the major after it and empty "accepted" (#1048).
 
 -> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
 13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release

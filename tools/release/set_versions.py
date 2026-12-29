@@ -9,6 +9,7 @@ reads a versions file and updates, for every artifact it lists:
 * the artifact's own ``<version>`` in its ``pom.xml``;
 * every ``<dependency>`` and ``<parent>`` on that artifact in any ``pom.xml``;
 * every ``<artifactId>-<old version>.jar`` path in a ``plugin.xml``;
+* ``<unbbayes.core.version>``, the core that a module is built with, where the pom writes the number (#1438);
 * for the core (artifact ``unbbayes``) also ``src/main/resources/application.properties``
   and the ``version`` attribute of ``plugins/unbbayes.core/plugin.xml``;
 * for a module, the ``version`` attribute (numeric part only) of its own plug-in's
@@ -134,6 +135,10 @@ def update_pom(text, versions):
             found.setdefault(CORE, set()).add(match.group(2))
             return match.group(1) + versions[CORE] + match.group(3)
         text = _CORE_PROPERTY.sub(prop, text)
+        # and the modules that are released on another core than they are built with, through <unbbayes.core.version>. A number in a comment
+        # is history and stays; so does the release profile's ${unbbayes.core.release}
+        text = re.sub(r"<!--.*?-->|" + _BUILD_CORE.pattern,
+                      lambda m: m.group(0) if m.group(1) is None else m.group(0).replace(m.group(1), versions[CORE]), text, flags=re.S)
     # and the MCP module through <unbbayes.mcp.version>, read as ${unbbayes.mcp.version} (#851)
     if _MCP in versions:
         def mcp_prop(match):
