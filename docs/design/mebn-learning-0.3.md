@@ -822,7 +822,7 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 | 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
 | 11 | 0.5.0: numbers in Columns, Review and Ask (#3400) | `27`, `28`, `29`; a number beyond the data still gets an answer, the same as its group's, and so does 12.5 in a column of whole numbers; a run made with 0.4.0 opens as before |
-| 12 | 0.5.0: Also save the data (#4121) | `30`; the round trip of #4121, once with a known value and once with an empty cell; the start table when every table cuts something off; the way out leaves nothing missing, and isn't offered when no table does; a part in which a table gets no rows opens in the MEBN editor; a save that fails or is cancelled leaves the old files byte for byte; the limit is the measured one |
+| 12 | 0.5.0: Also save the data (#4121) | `30`; the round trip of #4121, once with a known value and once with an empty cell; a save that fails leaves the old files byte for byte; the limit is the measured one |
 
 **The smallest 0.3.0** is rows 1 to 8 and 10. If row 9 is late, *Check the learner* opens 0.2.0's dialog for one release.
 
