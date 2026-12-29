@@ -146,8 +146,8 @@ public class CPTMutualInformationAlgorithm
 		// return the mutual information:
 		// expected log(P(X,Y) / P(X)P(Y)).
 		return jointTable.getMutualInformation(
-				jointTable.getVariableIndex((Node) x),
-				jointTable.getVariableIndex((Node) y));
+				jointTable.requireVariableIndex((Node) x),
+				jointTable.requireVariableIndex((Node) y));
 	}
 
 	/**

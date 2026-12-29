@@ -1098,7 +1098,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		sizeAssociados = clique.getAssociatedUtilityNodes().size();
 		for (int i = 0; i < sizeAssociados; i++) {
 			utilNode = (UtilityNode) clique.getAssociatedUtilityNodes().get(i);
-			auxUtilTab.opTab(utilNode.getProbabilityFunction(), PotentialTable.PLUS_OPERATOR);
+			auxUtilTab.opTab(utilNode.getProbabilityFunction(), PotentialTable.PLUS_OPERATOR, utilNode); // the node itself is only in its own table
 		}
 	}
 
@@ -1654,8 +1654,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		// TODO find if there is a more efficient way
 		for (Clique clique : this.getCliques()) {
 			// extract intersection between argument and the nodes in current clique
-			List<INode> intersection = new ArrayList<INode>(nodes);
-			intersection.retainAll(clique.getNodesList());
+			List<INode> intersection = SameName.intersection(nodes, clique.getNodesList()); // the nodes can be of another network
 			
 			// check whether this has maximum size
 			if (intersection.size() >= sizeOfIntersection) {
@@ -2192,7 +2191,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			// don't use TreeVariable#getAssociatedClique, because we don't know if this node is associated with a clique in this junction tree
 			// #getCliquesContainingAllNodes(nodes, maxCount) uses TreeVariable#getAssociatedClique internally, so I don't want to use it.
 			for (Clique clique : getCliques()) {
-				if (clique.getNodesList().contains(node)) {
+				if (SameName.contains(clique.getNodesList(), node)) { // it can be of another network
 					pivot = clique;
 					break;
 				}
@@ -2291,6 +2290,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 * then this method will immediately return the list <code> [from,to] </code>.
 	 * @param nodesInPath : all the separators between the two cliques must contain these nodes.
 	 * If null or empty, then the separators can be arbitrary.
+	 * They can be of another network: their names count.
 	 * @return The path if it exists. Empty otherwise.
 	 */
 	public List<Clique> getPathContainingNodes(Clique from, Clique to, Collection<INode> nodesInPath) {
@@ -2339,7 +2339,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		// call recursive for parents
 		for (Clique parent : this.getParents(from)) {
 			Separator separator = this.getSeparator(parent, from);
-			if (separator == null || !separator.getNodesList().containsAll(nodesInPath)) {
+			if (separator == null || !SameName.containsAll(separator.getNodesList(), nodesInPath)) {
 				continue;	// ignore path not containing nodes
 			}
 			if (currentPath.contains(parent)) {
@@ -2358,7 +2358,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		List<Clique> newPath = new ArrayList<Clique>();
 		for (Clique child : from.getChildren()) {
 			Separator separator = this.getSeparator(from, child);
-			if (separator == null || !separator.getNodesList().containsAll(nodesInPath)) {
+			if (separator == null || !SameName.containsAll(separator.getNodesList(), nodesInPath)) {
 				continue;	// ignore path not containing nodes
 			}
 			if (currentPath.contains(child)) {

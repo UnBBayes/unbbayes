@@ -216,7 +216,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     if (before && now && now !== before) {
       const { nowViewer, nowWatching, editsAgain, nowEditor } = messages.account;
       if (now === 'edit') {
-        notify({ text: before === 'watch' ? editsAgain : nowEditor, window: 'after' });
+        notify({ text: before === 'watch' ? editsAgain : nowEditor });
       } else if (now === 'view' || before === 'edit') {
         notify({ text: now === 'view' ? nowViewer : nowWatching, window: 'now' });
       }

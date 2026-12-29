@@ -357,6 +357,22 @@ describe('with a window open', () => {
     expect(toast()).toBe('');
   });
 
+  it('says so too when the owner gives another role, view and then edit (#4039)', async () => {
+    const { ready, dialog, field, apply } = await weights();
+    ready({ shared: VIEWER });
+    expect(within(dialog).getByText('You can now only view this network.')).toBeTruthy();
+    expect(apply.getAttribute('aria-disabled')).toBe('true');
+    ready({ shared: EDITOR });
+    expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+    expect(field.value).toBe('0.4');
+    expect(apply.getAttribute('aria-disabled')).toBe('false');
+    expect(document.body.textContent).not.toMatch(/You can now/);
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toast()).toContain('You can now edit this network.');
+    expect(toast()).not.toContain('only view');
+  });
+
   it('goes on below when the window is closed first, and leaves the focus in the window when it is dismissed', async () => {
     const { editing, dialog } = await weights();
     editing(true, 'viewer');

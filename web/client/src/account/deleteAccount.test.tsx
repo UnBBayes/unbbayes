@@ -130,7 +130,7 @@ describe('the dialog that deletes the account', () => {
 
     cleanup();
     page(NOTHING);
-    expect((await screen.findByText('Your account was deleted.')).closest('[role="status"]')).toBeTruthy();
+    await waitFor(() => expect(sessionStorage.getItem('unbbayes.notice')).toBeNull()); // the start page shows it, see notices.test.tsx
   });
 
   it('stays open and says so when it fails', async () => {

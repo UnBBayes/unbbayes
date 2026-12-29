@@ -41,13 +41,13 @@ public class SetToolkit {
     /**
      *@param  listA  
      *@param  listB 
-     *@return the union between two lists
+     *@return the nodes of listA and those of listB that listA has not, by their names: the lists can come from two networks
      */
     public static ArrayList<Node> union(ArrayList<Node> listA, ArrayList<Node> listB) {
     	ArrayList<Node> result = new ArrayList<Node>(listA.size() + listB.size());
         result.addAll(listA);
         for (int c1 = 0; c1 < listB.size(); c1++) {
-            if (! listA.contains(listB.get(c1))) {
+            if (! SameName.contains(listA, listB.get(c1))) {
                 result.add(listB.get(c1));
             }
         }
