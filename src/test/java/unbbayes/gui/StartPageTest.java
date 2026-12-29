@@ -242,7 +242,7 @@ public class StartPageTest {
 		show(examples(1));
 		PartButton row = part(page, "gone.net");
 		assertFalse(row.isEnabled());
-		assertEquals(folder.getRoot().getPath(), row.getToolTipText());
+		assertEquals(gone.getPath(), row.getToolTipText());
 		assertEquals("gone.net, no longer there", row.getAccessibleContext().getAccessibleName());
 		assertTrue(part(page, "here.net").isEnabled());
 		assertEquals("here.net, Today", part(page, "here.net").getAccessibleContext().getAccessibleName());

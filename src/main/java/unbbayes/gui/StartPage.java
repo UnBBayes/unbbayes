@@ -682,7 +682,7 @@ class StartPage extends JPanel {
 			super(recent.getFile().getName(), SvgIcons.lucide("folder"), 12.5f, ROW_SIDE, 5, AccessibleRole.PUSH_BUTTON);
 			file = recent.getFile();
 			day = day(recent.getOpenedAt(), LocalDate.now(), ZoneId.systemDefault(), words, locale);
-			setToolTipText(file.getAbsoluteFile().getParent());
+			setToolTipText(file.getAbsolutePath()); // all of it, because a long name is cut in the middle
 			addActionListener(e -> actions.openRecent(file));
 			remove = new Link(words.getString("startRemove"), AccessibleRole.PUSH_BUTTON, () -> {
 				actions.removeRecent(file);
