@@ -366,12 +366,12 @@ execução** (Cancel run) interrompe e volta para a janela, sem nada aprendido. 
 linha tantas vezes quanto diz sua coluna de contagem, então dá a mesma rede que os mesmos dados escritos por
 extenso. A média bootstrap precisa de dados completos: com valores ausentes (`?`), desmarque-a.
 
-No benchmark de aprendizagem de 12 de dezembro de 2026
-([resultados](../developer/learning-benchmark-results.md), em inglês;
-[#1080](https://github.com/UnBBayes/unbbayes/issues/1080)), a busca tabu com BIC e média bootstrap sobre 50
-reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verdadeira na Insurance, uma rede de
-27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
-com BIC (cada um, média de 3 sementes). Levou 23 segundos em vez de meio segundo.
+No [benchmark de aprendizagem](../developer/learning-benchmark.md) de 28 de dezembro de 2026 (em inglês), com 10.000 casos, a busca tabu
+com BIC e média bootstrap sobre 50 reamostras (limiar 0,5, os padrões daqui) chegou um pouco mais perto da rede verdadeira do que a
+busca tabu rodada uma vez na maior rede, a Alarm (37 variáveis): a 20,7 mudanças de arco, contra 23,0. Na Insurance (27 variáveis) as
+duas ficaram iguais (28,3 e 28,7), e na Sachs (11 variáveis) a média ficou mais longe (17,3 contra 6,3). O GES com BIC, o algoritmo
+padrão, ficou mais perto do que as duas na Alarm (9,0) e na Insurance (27,3). Cada número é a média de 3 sementes
+([resultados](../developer/learning-benchmark-results.md), em inglês). Na Alarm, a média levou 6,5 segundos em vez de 0,1.
 
 ## Treinar uma rede com pistas incertas
 

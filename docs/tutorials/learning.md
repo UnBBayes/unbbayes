@@ -324,12 +324,12 @@ the run and leaves you in the dialog, with nothing learned. A compacted file cou
 its count column says, so it gives the same network as the same data written out in full. Bootstrap
 averaging needs complete data: with missing values (`?`), untick it.
 
-On the learning benchmark of 12 December 2026
-([results](../developer/learning-benchmark-results.md), [#1080](https://github.com/UnBBayes/unbbayes/issues/1080)),
-tabu search with BIC and bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) learned the
-network closest to the true one on Insurance, a 27-variable network, among the learners not given the true
-variable order: 22.7 arc changes away on 10,000 cases,
-against 28.7 for tabu search run once and 27.3 for GES with BIC (each a mean over 3 seeds). It took 23 seconds instead of half a second.
+On the [learning benchmark](../developer/learning-benchmark.md) of 28 December 2026, with 10,000 cases, tabu search with BIC and
+bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) came a little closer to the true network than tabu search run
+once on the largest network, Alarm (37 variables): 20.7 arc changes away against 23.0. On Insurance (27 variables) the two were level
+(28.3 and 28.7), and on Sachs (11 variables) averaging was further away (17.3 against 6.3). GES with BIC, the default learner, was closer than both on
+Alarm (9.0) and Insurance (27.3). Each number is a mean over 3 seeds
+([results](../developer/learning-benchmark-results.md)). On Alarm, averaging took 6.5 seconds instead of 0.1.
 
 The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the same networks (the window runs
 `BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
