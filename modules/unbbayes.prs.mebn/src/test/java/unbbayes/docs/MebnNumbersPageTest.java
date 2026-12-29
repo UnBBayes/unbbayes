@@ -240,24 +240,16 @@ public class MebnNumbersPageTest extends NumberTestModel {
 		}
 	}
 
-	/** S3 shows 31 and there is no alarm: only a question that depends on both findings sees that they contradict each other. */
+	/** S3 shows 31 and there is no alarm, which can't both be true: every question says so, also one that doesn't depend on both (#4652). */
 	@Test
 	public void findingsThatContradictEachOther() throws Exception {
 		HeadlessMebn.Model model = example();
-		mebn = model.getMebn();
-		MFragOf both = mfrag("Both_MFrag", "r:Room", "s:Sensor");
-		both.link("r", "Location", "s");
-		both.bool("Both", "r").setTableFunction("lpd2 case { Alarm(r) = true and any { s : Reading(s) > 30 } -> true; else -> false }");
-		both.input("Reading", "s");
-		both.input("Alarm", "r");
 		Finding reading = new Finding("Reading", new String[] { "S3" }, "31"), noAlarm = new Finding("Alarm", new String[] { "R1" }, "false");
-		assertEquals("the alarm adds nothing", answer(model, Collections.singletonList(reading), "Cooling", "R1").getMarginal("broken"),
-				answer(model, Arrays.asList(reading, noAlarm), "Cooling", "R1").getMarginal("broken"), 1e-6);
 		try {
-			answer(model, Arrays.asList(reading, noAlarm), "Both", "R1");
-			fail("it depends on both");
+			answer(model, Arrays.asList(reading, noAlarm), "Cooling", "R1");
+			fail("the findings can't both be true");
 		} catch (HeadlessMebnException expected) {
-			assertTrue(expected.getMessage(), expected.getMessage().contains("can't all be true"));
+			assertTrue(expected.getMessage(), expected.getMessage().contains("has no posterior"));
 		}
 	}
 

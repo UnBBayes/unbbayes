@@ -138,12 +138,12 @@ Em um arquivo de base de conhecimento (`.plm`), é um número comum:
 | Um número fora do tipo, como 200 para `Reading` | É recusado. Em um arquivo, a linha fica de fora e aparece em uma lista com o motivo |
 | **Um intervalo**, como *de 28 a 30* | **Ainda não é possível** ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)). Crie um nó que compare o número com os limites e informe a evidência nele |
 | Probabilidades em vez de um valor | É recusado para um número. Use um nó para a medição, como `Reading` aqui |
-| Evidências que não podem ser verdade juntas | A pergunta para com uma mensagem, se depender delas (veja abaixo) |
+| Evidências que não podem ser verdade juntas | A pergunta para com uma mensagem, qualquer que seja ela (veja abaixo) |
 
-**Uma resposta não prova que as suas evidências combinam.** O MEBN só olha as evidências que importam para a sua pergunta. Se duas evidências
-se contradizem, você vê isso quando pergunta por algo que depende das duas. Por exemplo, S3 mostra 31 °C, e você também informa que
-`Alarm(R1)` é falso. Uma pergunta por `Cooling(R1)` ainda recebe uma resposta: o alarme só depende das leituras e, quando elas são conhecidas,
-não diz mais nada sobre o ar-condicionado. Um nó cuja tabela lê o alarme e as leituras pararia com a mensagem.
+**Todas as suas evidências são conferidas em conjunto.** Se elas não podem ser todas verdadeiras, toda pergunta para com uma
+mensagem, também uma que não depende delas. Por exemplo, S3 mostra 31 °C, e você também informa que `Alarm(R1)` é falso. O alarme só depende
+das leituras, então as duas não podem ser verdade, e uma pergunta por `Cooling(R1)` também para com a mensagem. Se conferir todas as evidências
+for um cálculo grande demais, a pergunta é respondida e um aviso diz que elas não foram conferidas em conjunto.
 
 Só a base de conhecimento PowerLoom, a usual, guarda números. As dos plug-ins de PR-OWL 2 e a de triplas ainda não guardam.
 

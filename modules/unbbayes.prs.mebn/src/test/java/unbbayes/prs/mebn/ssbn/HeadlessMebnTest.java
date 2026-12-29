@@ -424,8 +424,11 @@ public class HeadlessMebnTest {
 		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "the model rules out these findings, alone or together: OperatorSpecies(ST4) = Romulan; "
 				+ "OperatorSpecies(ST3) = Friend; OperatorSpecies(ST2) = Cardassian; OperatorSpecies(ST1) = Friend", laxmi, none(),
 				new Question("DangerToSelf", "ST0", "T0"));
-		Answer harm = ask(laxmi, none(), new Question("HarmPotential", "ST0", "T0")).getAnswers().get(0);
-		assertEquals(1.0, harm.getMarginals()[0], 0);
+		// also a question that depends on none of them (#4652)
+		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "HarmPotential(ST0,T0) has no posterior: the model rules out these findings", laxmi, none(),
+				new Question("HarmPotential", "ST0", "T0"));
+		// the next call, on another model, still answers
+		check(ask(starTrek, none(), new Question("OperatorSpecies", "ST1")).getAnswers().get(0), "OperatorSpecies__ST1", SPECIES, SPECIES_ST1);
 	}
 
 	/**

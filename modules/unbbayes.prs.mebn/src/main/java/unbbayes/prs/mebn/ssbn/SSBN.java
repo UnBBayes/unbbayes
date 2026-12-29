@@ -76,6 +76,8 @@ public class SSBN {
 	
 	private List<SSBNWarning> warningList; 
 	
+	private boolean findingsImpossible;
+	
 	//Parameters for the SSBN generation
 	private Parameters parameters; 
 	
@@ -585,6 +587,18 @@ public class SSBN {
 	
 	//INFORMATIONS ABOUT THE GENERATION OF THE SSBN 
 	
+	/**
+	 * @return whether the findings of the model can't all be true together, although the network of this answer may show numbers (#4652).
+	 *         Only the Default Algorithm's answers are checked
+	 */
+	public boolean isFindingsImpossible() {
+		return findingsImpossible;
+	}
+
+	void setFindingsImpossible(boolean findingsImpossible) {
+		this.findingsImpossible = findingsImpossible;
+	}
+
 	public List<SSBNWarning> getWarningList() {
 		return warningList;
 	}

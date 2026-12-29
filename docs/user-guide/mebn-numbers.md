@@ -137,12 +137,12 @@ In a knowledge base file (`.plm`), it is a plain number:
 | A number outside the type, such as 200 for `Reading` | It is refused. In a file, the line is left out and listed with its reason |
 | **A range**, such as *from 28 to 30* | **It isn't possible yet** ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)). Add a node that compares the number with the limits, and enter a finding for that node |
 | Probabilities instead of a value | It is refused for a number. Use a node for the measurement, as `Reading` is here |
-| Findings that can't be true together | The question stops with a message, if it depends on them (see below) |
+| Findings that can't be true together | The question stops with a message, whatever it asks (see below) |
 
-**An answer doesn't prove that your findings agree.** MEBN looks only at the findings that matter for your question. If two findings
-contradict each other, you see it when you ask about something that depends on both. For example, S3 shows 31 °C, and you also enter that
-`Alarm(R1)` is false. A question about `Cooling(R1)` still gets an answer: the alarm depends only on the readings, so once they are known, it
-says nothing more about the cooling. A node whose table reads both the alarm and the readings would stop with the message.
+**All your findings are checked together.** If they can't all be true, every question stops with a message, also one that
+doesn't depend on them. For example, S3 shows 31 °C, and you also enter that `Alarm(R1)` is false. The alarm depends only on the readings,
+so these two can't both be true, and a question about `Cooling(R1)` stops with the message too. If checking all the findings is too large to
+compute, the question is answered and a warning says that they weren't checked together.
 
 Only the PowerLoom knowledge base, the usual one, stores numbers. Those of the PR-OWL 2 plug-ins and the triplestore can't yet.
 

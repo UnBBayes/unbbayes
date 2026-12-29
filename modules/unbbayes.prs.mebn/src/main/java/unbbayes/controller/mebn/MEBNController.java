@@ -1947,6 +1947,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			// before the network is shown, so that its zeros never are
 			String noAnswer = ssbn != null && ssbn.getNetwork() instanceof ProbabilisticNetwork
 					? noAnswerText(ssbn.getAlgorithm(), (ProbabilisticNetwork) ssbn.getNetwork(), null) : null;
+			if (noAnswer == null && ssbn != null && ssbn.isFindingsImpossible()) {
+				noAnswer = resourcePN.getString("impossibleFindings"); // findings that the network doesn't have (#4652)
+			}
 			clearNoAnswerStatus();
 
 			// show on display

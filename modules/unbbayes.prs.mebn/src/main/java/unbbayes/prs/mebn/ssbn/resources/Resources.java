@@ -75,6 +75,8 @@ public class Resources extends ListResourceBundle {
 		{"linksLeftOut", "MEBN left {1} entities out ({2}), because nobody knows {0} for them."},
 		{"bayesBall", "The Bayes-Ball Algorithm can miss a finding, so this answer can be wrong."},
 		{"bayesBallAdvice", "Choose the Default Algorithm in MEBN Options."},
+		{"findingsNotChecked", "The findings weren't checked together: that was too large to compute."},
+		{"findingsNotCheckedAdvice", "Findings that this question doesn't depend on may contradict each other."},
 		{"linkLeftOutAdvice", "The answer can be wrong."},
 		{"tableOfNode", "Table of {0} in {1}"},
 		

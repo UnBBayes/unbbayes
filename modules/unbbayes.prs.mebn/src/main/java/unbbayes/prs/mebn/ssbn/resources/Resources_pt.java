@@ -75,6 +75,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"linksLeftOut", "O MEBN deixou {1} entidades de fora ({2}), porque ninguém sabe {0} para elas."},
 		{"bayesBall", "O Bayes-Ball Algorithm pode deixar uma evidência de fora, então esta resposta pode estar errada."},
 		{"bayesBallAdvice", "Escolha o Algoritmo Padrão em Opções para MEBN."},
+		{"findingsNotChecked", "As evidências não foram conferidas em conjunto: o cálculo era grande demais."},
+		{"findingsNotCheckedAdvice", "Evidências das quais esta pergunta não depende podem se contradizer."},
 		{"linkLeftOutAdvice", "A resposta pode estar errada."},
 		{"tableOfNode", "Tabela de {0} em {1}"},
 		

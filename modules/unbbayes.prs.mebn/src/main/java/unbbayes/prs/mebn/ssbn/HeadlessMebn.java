@@ -134,6 +134,8 @@ public final class HeadlessMebn {
 		private final File knowledgeBaseFile;
 		private final String modelSha256;
 		private final String knowledgeBaseSha256;
+		/** The hashes of the findings of calls that can be true together, so that they are checked once. */
+		private final java.util.Set<String> findingsTrueTogether = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 		Model(MultiEntityBayesianNetwork mebn, File knowledgeBaseFile, String modelSha256, String knowledgeBaseSha256) {
 			this.mebn = mebn;
@@ -611,8 +613,9 @@ public final class HeadlessMebn {
 		/** the SSBN could not be built or has no node for a question (context nodes failed, contradicting finding, engine error) */
 		SSBN_FAILED,
 		/**
-		 * the findings of a question's SSBN have probability zero under the model: the model rules out the values they give,
-		 * alone or together, so no posterior exists. The message names the question and the SSBN's findings (#2731). Checked
+		 * findings have probability zero under the model: the model rules out the values they give, alone or together, so no
+		 * posterior exists. All the findings are checked, also those that don't bear on the question (#4652); when that check is
+		 * too large to compute, the question is answered with a warning. The message names the question and the findings (#2731). Checked
 		 * in double precision, in logarithms, so a probability that is only too small for floats, or for doubles, is not
 		 * reported as zero.
 		 */
@@ -1107,8 +1110,17 @@ public final class HeadlessMebn {
 				if (opt.whenReady != null) {
 					opt.whenReady.run();
 				}
-				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune, opt.maxCells));
+				LaskeySSBNGenerator generator = newGenerator(opt.prune, opt.maxCells);
+				SSBN ssbn = service.generateSSBN(queries, kb, generator);
+				// a call that changes the model before it asks (whenReady) can't use what another one found
+				if (opt.whenReady != null || !model.findingsTrueTogether.contains(findingsHash)) {
+					service.checkFindingsTogether(ssbn, kb, generator, null); // before the answers, which take its warning
+					if (opt.whenReady == null && ssbn != null && !ssbn.isFindingsImpossible() && !isNotChecked(ssbn)) {
+						model.findingsTrueTogether.add(findingsHash);
+					}
+				}
 				Result result = answers(ssbn, questions, opt, model, findingsHash);
+				refuseContradictions(ssbn, mebn, questions.get(0)); // after the answers, whose own message is closer to the question
 				result.knowledgeBaseProblems = Collections.unmodifiableList(problems);
 				return result;
 			} catch (HeadlessMebnException e) {
@@ -1158,6 +1170,29 @@ public final class HeadlessMebn {
 				snapshot.restore();
 			}
 		}
+	}
+
+	/** Fails when the model's findings can't all be true, also those that the SSBN of the question lacks (#4652). */
+	private static void refuseContradictions(SSBN ssbn, MultiEntityBayesianNetwork mebn, Question q) throws HeadlessMebnException {
+		if (ssbn == null || !ssbn.isFindingsImpossible()) {
+			return;
+		}
+		List<String> findings = new ArrayList<String>();
+		for (RandomVariableFinding f : FindingsTogether.findings(mebn)) {
+			List<String> arguments = new ArrayList<String>();
+			for (unbbayes.prs.mebn.entity.ObjectEntityInstance entity : f.getArguments()) {
+				arguments.add(entity.getName());
+			}
+			findings.add(f.getNode().getName() + "(" + String.join(",", arguments) + ") = " + f.getState().getName());
+		}
+		throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, "The findings have probability zero under the model, so "
+				+ q.node + "(" + String.join(",", q.arguments) + ") has no posterior: the model rules out "
+				+ (findings.size() == 1 ? "the finding " : "these findings, alone or together: ") + String.join("; ", findings));
+	}
+
+	private static boolean isNotChecked(SSBN ssbn) {
+		return ssbn != null && ssbn.getWarningList() != null
+				&& ssbn.getWarningList().stream().anyMatch(w -> w.getCode() == SSBNWarning.FINDINGS_NOT_CHECKED);
 	}
 
 	/**
