@@ -6,7 +6,7 @@
 	<name>UnBBayes Learning</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.18.0</version>
+	<version>1.18.1</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	
 	<licenses>
@@ -157,7 +157,7 @@
 		<!-- The released core this Learning release is pinned to (versioning.md section 8, #1503), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version. -->
-		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<unbbayes.core.release>4.54.2</unbbayes.core.release>
 		<!-- The core the module is built and tested on (#1088, as #2130/#2133 for MEBN learning): the reactor's
 		     4.49.0-SNAPSHOT, which "mvn install" of the repository root puts in the local repository, so the plug-in
 		     can use core API that is on main but not yet released (DataLearner, #2152). Install the root core from
@@ -166,12 +166,11 @@
 		     raised to it, and until then its release build fails on the missing class. Move it with the core's version. -->
 		<unbbayes.core.version>4.54.2</unbbayes.core.version>
 		<!-- Whether the core under test has DataLearner.Request.getSearchSeconds (#2481, core 4.51.0). True on main, so
-		     EngineDataLearnerTest fails if the core lacks it; the release profile, built on core 4.50.0, sets it false and
-		     the three time-limit tests are skipped there (#2811, Uber TL ruling). Remove with #2650's bridge when
-		     unbbayes.core.release reaches 4.51.0. -->
+		     EngineDataLearnerTest fails if the core lacks it; the release builds on core 4.54.2, which has it, so it is true there too. Remove with
+		     #2650's bridge. -->
 		<unbbayes.core.expectSearchSeconds>true</unbbayes.core.expectSearchSeconds>
 		<!-- The same for the class unbbayes.prs.LearnedFromFile (#3408, core 4.53.0), with which a network keeps the note
-		     of #3409 when it is saved. Remove when unbbayes.core.release reaches 4.53.0. -->
+		     of #3409 when it is saved. The release core, 4.54.2, has it too. -->
 		<unbbayes.core.expectLearnedFromFile>true</unbbayes.core.expectLearnedFromFile>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
@@ -330,10 +329,6 @@
 				<release.allowSnapshots>false</release.allowSnapshots>
 				<!-- a release builds on the released core only (see unbbayes.core.version above) -->
 				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
-				<!-- core 4.50.0 has no search time limit (#2811) -->
-				<unbbayes.core.expectSearchSeconds>false</unbbayes.core.expectSearchSeconds>
-				<!-- and doesn't save the note "learned from a file" (#3408) -->
-				<unbbayes.core.expectLearnedFromFile>false</unbbayes.core.expectLearnedFromFile>
 			</properties>
 			<build>
 				<plugins>

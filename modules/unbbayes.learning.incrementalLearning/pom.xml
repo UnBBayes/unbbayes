@@ -149,7 +149,7 @@
 	<properties>
 		<!-- The released core the plug-in compiles and runs on (#1482); the test-jar below stays the reactor's
 		     SNAPSHOT, at test scope, as in unbbayes.learning (#1642). -->
-		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<unbbayes.core.release>4.54.2</unbbayes.core.release>
 		<!-- The core the module is built and tested on, as in unbbayes.learning: the reactor's SNAPSHOT, so main builds
 		     before the released core is on Central (4.50.0's upload is held to 2027-01-01 UTC, #1038). The "release"
 		     profile sets it to unbbayes.core.release, so a release is built on the released core only. -->
@@ -216,7 +216,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.18.0</version>
+				<version>1.18.1</version>
 			</dependency>
 			
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
