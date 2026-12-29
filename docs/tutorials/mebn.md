@@ -99,6 +99,9 @@ An MFrag has three kinds of nodes:
 The MTheory knows no starship yet. The first button right of **KB: Default** is **Load Knowledge Base**: click
 it, open `KnowledgeBase_Situation1.plm`, and UnBBayes says it loaded.
 
+A message also names each entity of your own file whose name can't be used. The knowledge base keeps some words for itself, such as
+`type`, so those aren't loaded. `true`, `false` and names with `#` are loaded, but a question that reaches one of them fails.
+
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/light/02-kb-loaded.png#only-light)
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/dark/02-kb-loaded.png#only-dark)
 

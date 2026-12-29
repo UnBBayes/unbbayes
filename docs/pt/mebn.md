@@ -104,6 +104,10 @@ A MTheory ainda não conhece nenhuma nave. O primeiro botão à direita de **KB:
 Conhecimento** (*Load Knowledge Base*): clique nele, abra `KnowledgeBase_Situation1.plm`, e o UnBBayes avisa
 que carregou.
 
+Uma mensagem também diz quais entidades do seu próprio arquivo têm um nome que não pode ser usado. A base de conhecimento guarda
+algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `#` são carregados, mas uma consulta que
+chega a um deles falha.
+
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/light/02-kb-loaded.png#only-light)
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/dark/02-kb-loaded.png#only-dark)
 
