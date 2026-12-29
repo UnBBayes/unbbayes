@@ -1066,7 +1066,7 @@ keyboard. *View › Keys* hides it.
 | Tab | Next control inside a part. On the canvas and in the lists, Tab leaves them |
 | ↑ ↓ on a card | Next state, previous state. A screen reader says its name and its probability |
 | ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction. On a card, ← and → do it without ⌥ too |
-| Space | Observes the state, or takes it back, when the key is let go. Held while dragging, it moves the canvas, as today, and changes no evidence |
+| Space | Observes the state, or takes it back, when the key is let go. A press of the mouse on the canvas takes the focus off the state, and Space does nothing then. Held while dragging, it moves the canvas, as today, and changes no evidence |
 | Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
 | Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
 

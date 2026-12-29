@@ -1297,6 +1297,30 @@ public class NetworkBeliefsTest {
 		assertEquals("no state of it has the focus", 1, observed().size());
 	}
 
+	/** Space moves the canvas too, so it must not observe a state that nothing shows. */
+	@Test
+	public void aClickTakesTheFocusOffTheState() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		BeliefCanvas canvas = beliefs().getCanvas();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(node("S"));
+			key(canvas, KeyEvent.VK_DOWN, 0);
+			assertTrue(canvas.getAccessibleContext().getAccessibleDescription().contains(": "));
+		});
+		click("S", -1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertSame(node("S"), canvas.getSelectedNode());
+			assertFalse("a screen reader hears the node only", canvas.getAccessibleContext().getAccessibleDescription().contains(": "));
+			key(canvas, KeyEvent.VK_SPACE, 0, true);
+			assertTrue("nothing showed what Space would observe", observed().isEmpty());
+			key(canvas, KeyEvent.VK_DOWN, 0);
+			key(canvas, KeyEvent.VK_SPACE, 0, true);
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals("the arrows begin at the first state again", Observation.is(0), observed().get(node("S")));
+	}
+
 	private static void key(JComponent on, int key, int modifiers, boolean released) {
 		Object name = on.getInputMap().get(javax.swing.KeyStroke.getKeyStroke(key, modifiers, released));
 		assertNotNull("the key does something", name);

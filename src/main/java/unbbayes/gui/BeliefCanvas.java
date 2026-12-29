@@ -269,11 +269,10 @@ public class BeliefCanvas extends UCanvas {
 		repaint();
 	}
 
-	/** Space observes the state that has the focus, or takes it back. The focus stays there. */
+	/** Space observes the state that has the focus, or takes it back. The focus stays there. What doesn't show isn't observed. */
 	@Override
 	protected void spaceTapped() {
-		if (words != null && observer != null && selected != null && focusedState >= 0 && beliefs.isObservable(selected)) {
-			focusShown = true;
+		if (words != null && observer != null && selected != null && focusShown && focusedState >= 0 && beliefs.isObservable(selected)) {
 			observer.stateClicked(selected, focusedState);
 			describe();
 		}
@@ -726,6 +725,8 @@ public class BeliefCanvas extends UCanvas {
 	public void mousePressed(MouseEvent e) { // in the canvas's own coordinates, whatever the zoom
 		clicking = true; // until the button is let go, because the focus comes later
 		focusShown = false;
+		focusedState = -1; // whoever goes on with the mouse has left it
+		describe();
 		repaint();
 		requestFocusInWindow(FocusEvent.Cause.MOUSE_EVENT);
 		boolean moved = dragging;
