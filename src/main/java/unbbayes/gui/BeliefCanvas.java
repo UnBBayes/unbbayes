@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.function.Function;
 
 import javax.swing.AbstractAction;
@@ -86,8 +87,13 @@ public class BeliefCanvas extends UCanvas {
 
 	/** @param percent writes the numbers */
 	public BeliefCanvas(NodeBeliefs beliefs, PercentText percent) {
+		this(beliefs, percent, null);
+	}
+
+	/** @param words the texts of <code>GuiResources</code>, for the cards of <i>Beliefs</i> in Core 5.0; null for cards that show every state */
+	BeliefCanvas(NodeBeliefs beliefs, PercentText percent, ResourceBundle words) {
 		this.beliefs = beliefs;
-		card = new BeliefCard(beliefs, percent);
+		card = new BeliefCard(beliefs, percent, words);
 		layout = new BeliefLayout(nodes, parents, card::getLargestSize);
 		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
 		addFocusListener(new FocusListener() {
