@@ -106,6 +106,7 @@ test('nodes pasted into an empty network are brought on screen (#3783)', async (
   await page.getByRole('button', { name: 'New network', exact: true }).click();
   await page.waitForURL(/\?network=/);
   await waitForEditor(page);
+  await page.waitForTimeout(1000); // the opening is over: a paste right away could still be caught by its fits
   await page.evaluate(() => {
     const nodes = Array.from({ length: 12 }, (_, i) => ({ name: `N${i}`, states: ['yes', 'no'], x: (i % 4) * 900, y: Math.floor(i / 4) * 700 }));
     const data = new DataTransfer();
