@@ -316,6 +316,17 @@ public class PluginFailuresTest {
 		assertEquals(start.getFolder(), host.opened);
 	}
 
+	/** The next start can't finish either while another one is open. */
+	@Test
+	public void theUnfinishedStartWaitsForTheOther() throws Exception {
+		show(start("base 1.0.0").add("base 2.0.0").start(2).open(RELEASES));
+		assertTrue(find("noticeButton").isEnabled());
+		shelf.setAround(Blocked.UNFINISHED, true);
+		shelf.await(shelf.shelf::isAnotherOpen);
+		assertFalse(find("noticeButton").isEnabled());
+		assertEquals("Close the other UnBBayes first.", ((JButton) find("noticeButton")).getToolTipText());
+	}
+
 	/** @return the texts of the box, and then its buttons */
 	private String inOrder() {
 		Container box = (Container) ((Container) find("pluginList")).getComponent(0);
@@ -392,6 +403,19 @@ public class PluginFailuresTest {
 		shelf.repair();
 		click("noticeButton");
 		assertEquals(State.UPDATED, shelf.get("alone").getState());
+	}
+
+	/** One that only needs the wrong file isn't in the issue: its own file may be right. */
+	@Test
+	public void tellUsNamesOnlyTheWrongFiles() throws Exception {
+		show(start("user 1.0.0").open(RELEASES));
+		shelf.corrupt("base-2.0.0");
+		click("button.user");
+		assertEquals(State.FAILED, shelf.get("user").getState());
+		click("noticeSecond");
+		String address = URLDecoder.decode(host.browsed.toString(), "UTF-8");
+		assertTrue(address, address.contains("- `base` 2.0.0"));
+		assertFalse(address, address.contains("`user`"));
 	}
 
 	@Test
@@ -509,6 +533,7 @@ public class PluginFailuresTest {
 		SwingUtilities.invokeAndWait(() -> {
 			panel = new PluginManagerPanel(shelf.shelf, Locale.ENGLISH, host);
 			panel.setSize(960, 500);
+			panel.addNotify(); // as in a window; without it, nothing is laid out before the place is measured
 		});
 		layOut();
 		PluginListPanel list = (PluginListPanel) find("pluginList");
@@ -517,6 +542,7 @@ public class PluginFailuresTest {
 		int before = row.getY() + list.getY();
 		shelf.check();
 		assertNotNull("the box is there", box());
+		assertTrue("the box moved the row down in the list", row.getY() > before);
 		SwingUtilities.invokeAndWait(() -> assertEquals(before, row.getY() + list.getY()));
 	}
 }
