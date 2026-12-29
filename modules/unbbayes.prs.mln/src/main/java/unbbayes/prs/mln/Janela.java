@@ -1288,7 +1288,9 @@ public class Janela extends JPanel implements KeyListener{
 										if(option.name().equals(param.getLabel())){
 											if(param.getVariableType().equals(Parameter.VariableType.String)){
 												try {
-													field.set(options, value.getText());
+													// Tuffy's value for "nothing given" is null; an empty text would be a predicate without a name
+													String given = value.getText().trim();
+													field.set(options, given.isEmpty() ? null : given);
 												} catch (IllegalArgumentException e1) {
 													e1.printStackTrace();
 												} catch (IllegalAccessException e1) {
