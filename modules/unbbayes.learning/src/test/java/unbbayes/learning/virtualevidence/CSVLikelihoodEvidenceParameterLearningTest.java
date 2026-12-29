@@ -535,6 +535,9 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 	@Test
 	public final void theSureTrueState() {
 		for (String name : CSVLikelihoodEvidenceParameterLearning.TRUE_STATE_NAMES) {
+			if (name.equals("1") || name.equals("t")) {
+				continue;
+			}
 			assertEquals(name, 0, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue(name, "other")));
 			assertEquals(name, 1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("other", " " + name.toUpperCase() + " ")));
 		}
@@ -543,6 +546,22 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		assertEquals(-1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("yes", "true")));
 		assertEquals(-1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("low", "high")));
 		assertEquals(-1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("absent", "trueish")));
+	}
+
+	/** 1 and t are sure only beside 0 and f: elsewhere they can be a level or a letter. */
+	@Test
+	public final void oneAndTNeedTheirOpposite() {
+		assertEquals(1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("0", "1")));
+		assertEquals(0, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("1", "0")));
+		assertEquals(0, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("T", "F")));
+		assertEquals(1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(clue("f", "t")));
+		String[][] unsure = { { "0", "1", "2" }, { "1", "2" }, { "A", "C", "G", "T" } };
+		int[] suggested = { 2, 1, 3 };
+		for (int i = 0; i < unsure.length; i++) {
+			ProbabilisticNode node = clue(unsure[i]);
+			assertEquals(-1, CSVLikelihoodEvidenceParameterLearning.getSureTrueState(node));
+			assertEquals(suggested[i], new CSVLikelihoodEvidenceParameterLearning().getTrueState(node));
+		}
 	}
 
 	/** present/absent and sim/nao count for the first state, which the last-state rule got wrong (#4532). */

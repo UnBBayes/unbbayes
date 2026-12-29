@@ -98,7 +98,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"skippedCellsMessage","{0} célula(s) dos dados de treinamento foram ignoradas:\n"},
 		{"skippedCellsAndMore","... e mais {0}."},
 		{"guessedStatesTitle","Qual estado \u00e9 o verdadeiro?"},
-		{"guessedStatesMessage","Os n\u00fameros do arquivo s\u00e3o a chance de uma pista ser verdadeira. Nenhum estado destas pistas quer dizer claramente verdadeiro, ent\u00e3o os n\u00fameros v\u00e3o contar para o estado mostrado:\n{0}\n\nSe esse n\u00e3o for o estado certo, escolha Cancelar e mude o nome do estado certo para \"true\"."},
+		{"guessedStatesMessage","Os n\u00fameros do arquivo s\u00e3o a chance de uma pista ser verdadeira. Nenhum estado destas pistas quer dizer claramente verdadeiro, ent\u00e3o os n\u00fameros v\u00e3o contar para o estado mostrado. Se esse n\u00e3o for o estado certo, escolha Cancelar e mude o nome do estado certo para \"true\".\n{0}"},
 		{"guessedStatesContinue","Continuar"},
 		{"guessedStatesCancel","Cancelar"},
 		{"skippedCell","linha {0}, coluna {1}{2}: \"{3}\": {4}"},

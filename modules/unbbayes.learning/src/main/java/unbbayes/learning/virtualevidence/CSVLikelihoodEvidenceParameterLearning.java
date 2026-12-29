@@ -65,7 +65,8 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * 
  * <p>
  * The state of Var_N that counts as true (#4532): the one that {@link #setTrueState(String, String)} named; else the
- * only state whose whole name is one of {@link #TRUE_STATE_NAMES} (capitals and spaces around it don't matter).
+ * only state whose whole name is one of {@link #TRUE_STATE_NAMES} (capitals and spaces around it don't matter);
+ * <i>1</i> counts only beside <i>0</i>, and <i>t</i> only beside <i>f</i>, as the node's only two states.
  * Otherwise it is a guess, the first state with <i>true</i> in its name, or <i>T</i> or <i>yes</i>, or else the last
  * state: {@link #getGuessedTrueStates()} names these clues.
  * </p>
@@ -112,7 +113,11 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			// parse empty cells as null
 			.withNullString("");
 
-	/** A state with one of these names, and no other state of its node with one, is surely the true state. */
+	/**
+	 * A state with one of these names, and no other state of its node with one, is surely the true state.
+	 * <i>1</i> is such a name only if the node's two states are <i>1</i> and <i>0</i>, and <i>t</i> only if they are
+	 * <i>t</i> and <i>f</i>: elsewhere they can be a level or a letter.
+	 */
 	public static final List<String> TRUE_STATE_NAMES = Collections.unmodifiableList(
 			Arrays.asList("true", "t", "yes", "1", "verdadeiro", "sim", "present", "presente"));
 
@@ -694,12 +699,13 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	/**
 	 * @param node : a clue
 	 * @return the index of the only state whose whole name is one of {@link #TRUE_STATE_NAMES}, or -1 if no state or
-	 *         more than one has such a name
+	 *         more than one has such a name. <i>1</i> and <i>t</i> count only in a node with the two states
+	 *         <i>1</i> and <i>0</i>, or <i>t</i> and <i>f</i>.
 	 */
 	public static int getSureTrueState(ProbabilisticNode node) {
 		int found = -1;
 		for (int state = 0; state < node.getStatesSize(); state++) {
-			if (TRUE_STATE_NAMES.contains(node.getStateAt(state).trim().toLowerCase(Locale.ROOT))) {
+			if (isTrueName(node, state)) {
 				if (found >= 0) {
 					return -1;
 				}
@@ -707,6 +713,17 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			}
 		}
 		return found;
+	}
+
+	/** @return whether the whole name of this state says that it is the true one */
+	private static boolean isTrueName(ProbabilisticNode node, int state) {
+		String name = node.getStateAt(state).trim().toLowerCase(Locale.ROOT);
+		if (!TRUE_STATE_NAMES.contains(name)) {
+			return false;
+		}
+		String opposite = name.equals("1") ? "0" : name.equals("t") ? "f" : null;
+		return opposite == null || node.getStatesSize() == 2
+				&& node.getStateAt(1 - state).trim().equalsIgnoreCase(opposite);
 	}
 
 	/**

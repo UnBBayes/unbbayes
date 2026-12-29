@@ -98,7 +98,7 @@ public class Resources extends ListResourceBundle {
 		{"skippedCellsMessage","{0} cell(s) of the training data were skipped:\n"},
 		{"skippedCellsAndMore","... and {0} more."},
 		{"guessedStatesTitle","Which state is true?"},
-		{"guessedStatesMessage","The numbers in the file are the chance that a clue is true. No state of these clues clearly means true, so the numbers will count for the state shown:\n{0}\n\nIf that is the wrong state, choose Cancel and rename the right state to \"true\"."},
+		{"guessedStatesMessage","The numbers in the file are the chance that a clue is true. No state of these clues clearly means true, so the numbers will count for the state shown. If that is the wrong state, choose Cancel and rename the right state to \"true\".\n{0}"},
 		{"guessedStatesContinue","Continue"},
 		{"guessedStatesCancel","Cancel"},
 		{"skippedCell","row {0}, column {1}{2}: \"{3}\": {4}"},
