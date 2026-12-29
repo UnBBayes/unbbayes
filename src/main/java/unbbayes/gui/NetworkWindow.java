@@ -1460,11 +1460,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void showProbabilityDistributionPanel(
 			IProbabilityFunctionPanelBuilder builder) {
 		
+		// the owner first: the window titles the panel with its node
+		this.setTableOwner(builder.getProbabilityFunctionOwner());
+		
 		// building the panel using associated node
 		this.setDistributionPane(builder.buildProbabilityFunctionEditionPanel());
-		
-		// the below line is a requisite from inherited code, so, it is not very important for plugin context
-		this.setTableOwner(builder.getProbabilityFunctionOwner());
 		
 		// update the name/description text fields at tool box
 		this.getTxtDescription().setText(builder.getProbabilityFunctionOwner().getDescription());

@@ -23,6 +23,7 @@ import javax.swing.JToolBar;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.table.DefaultTableModel;
 
+import unbbayes.gui.WindowStyle;
 import unbbayes.controller.IconController;
 import unbbayes.gui.StepNames;
 import unbbayes.prs.Node;
@@ -566,7 +567,13 @@ public class PagedGUIPotentialTableFactoryImpl
 			topComponent.setViewport(null);
 			
 			JScrollPane tablePane = new JScrollPane(table);
-			tablePane.setPreferredSize(table.getSize());
+			if (WindowStyle.current() == WindowStyle.NEW) {
+				// the new window takes its height from the rows; a table that was just built has no size yet
+				table.setPreferredScrollableViewportSize(new Dimension(table.getPreferredScrollableViewportSize().width,
+						table.getPreferredSize().height));
+			} else {
+				tablePane.setPreferredSize(table.getSize());
+			}
 			// force the frozen table and the corner table to "disappear",
 			// or else the ones form previously selected node may be shown
 			tablePane.setAlignmentX(Component.LEFT_ALIGNMENT);

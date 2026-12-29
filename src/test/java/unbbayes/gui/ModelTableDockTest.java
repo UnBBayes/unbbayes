@@ -33,7 +33,9 @@ import unbbayes.draw.NamesPreference;
 import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -374,6 +376,45 @@ public class ModelTableDockTest {
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> assertEquals(0.25f, tableOf("D").getValue(0), 1e-6f));
+	}
+
+	@Test
+	public void aContinuousNodeHasItsOwnTitle() throws Throwable {
+		ProbabilisticNetwork network = asia();
+		ContinuousNode continuous = new ContinuousNode();
+		continuous.setName("W");
+		continuous.setDescription("Weight");
+		network.addNode(continuous);
+		open("new", new FlatLightLaf(), network);
+		settle();
+		for (boolean after : new boolean[] { false, true }) {
+			EdtTestSupport.runOnEdt(() -> {
+				dock().close();
+				if (after) {
+					assertTrue(window.openTable(node("D")));
+				}
+				window.getController().createTable(continuous);
+				assertTrue("opens", dock().isOpen() || window.getNetWindowEdition().openTable());
+				assertTrue(title(), title().contains(NamesPreference.fullNameOf(continuous).toString()));
+			});
+			settle();
+		}
+	}
+
+	@Test
+	public void aPagedTableOpensWithItsRowsInSight() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setGUIPotentialTableFactory(new PagedGUIPotentialTableFactoryImpl());
+			window.getController().createTable(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertTrue("rows in sight: " + table.getVisibleRect(), table.getVisibleRect().height >= table.getPreferredSize().height);
+		});
 	}
 
 	/** Leaves the first number of the table being typed. */
