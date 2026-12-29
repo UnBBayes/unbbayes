@@ -2,6 +2,7 @@
 // /api/info has no `signIn`, nothing else is asked for and nothing here shows.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
 import { forgetOtherAccounts } from '../home/recent';
@@ -25,6 +26,11 @@ export interface Notice {
   share?: boolean;
   /** The text is that one has to wait this long, counted down (#1348). */
   seconds?: number;
+  /**
+   * Is about editing, which a window that is open may be for (#3888): shown in that window (`now`), or once it is closed
+   * (`after`). Without a window it is a toast like any other.
+   */
+  window?: 'now' | 'after';
 }
 
 export interface AccountContextValue {
@@ -34,6 +40,8 @@ export interface AccountContextValue {
   refresh: () => Promise<Account | null>;
   openSignIn: (reason?: DialogReason) => void;
   notify: (notice: Notice) => void;
+  /** A window opened that can show messages here; answers what to call when it closes. Only for `WindowNotices`. */
+  openWindow: (place: HTMLElement) => () => void;
   /** What to do about a failed account call: sign in (again), or say that it failed. */
   explain: (error: unknown) => void;
   /** Offers signing in for a limit it lifts (#1348). False, and nothing shown, if there is none. */
@@ -70,6 +78,7 @@ const nothing: AccountContextValue = {
   refresh: () => Promise.resolve(null),
   openSignIn: () => undefined,
   notify: () => undefined,
+  openWindow: () => () => undefined,
   explain: () => undefined,
   metLimit: () => false,
   refused: () => false,
@@ -157,6 +166,14 @@ export function AccountProvider({
   const [account, setAccount] = useState<Account | null>(null);
   const [dialog, setDialog] = useState<DialogReason | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  /** The places for messages in the open windows, the topmost window's last. */
+  const [windows, setWindows] = useState<HTMLElement[]>([]);
+  const openWindow = useCallback((place: HTMLElement) => {
+    setWindows((all) => [...all, place]);
+    return () => setWindows((all) => all.filter((w) => w !== place));
+  }, []);
+  /** The window this message is for or waits for. */
+  const over = notice?.window ? windows.at(-1) : undefined;
   const [claimable, setClaimable] = useState<Claimable[]>([]);
   /** The networks the dialog that offers to keep them is open for. */
   const [keeping, setKeeping] = useState<Claimable[] | null>(null);
@@ -269,12 +286,13 @@ export function AccountProvider({
   }, [fetcher, outcome, refresh, words, wantShare]);
 
   useEffect(() => {
-    if (!notice || notice.problem || notice.seconds || notice.share) {
+    // over a window it stays, or waits; its time begins when the window is closed
+    if (!notice || notice.problem || notice.seconds || notice.share || over) {
       return;
     }
     const timer = setTimeout(() => setNotice(null), NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [notice, over]);
 
   const metLimit = useCallback(
     (limit: GuestLimit | null | undefined) => {
@@ -307,6 +325,7 @@ export function AccountProvider({
       refresh,
       openSignIn: (reason = { kind: 'start' }) => setDialog(reason),
       notify: setNotice,
+      openWindow,
       metLimit,
       refused,
       // after a sign-out in this page they are a guest's again
@@ -344,7 +363,7 @@ export function AccountProvider({
     }),
     // go and reload are new functions on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
+    [state, account, refresh, words, openWindow, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
   );
 
   const closeKeep = () => {
@@ -399,12 +418,13 @@ export function AccountProvider({
           onClose={closeKeep}
         />
       )}
+      {over && notice?.window === 'now' && createPortal(<InWindow notice={notice} label={words.close} onClose={() => setNotice(null)} />, over)}
       {/* the region is there before its text, so a screen reader reads the text when it comes */}
       <div className="ub-toasts">
         <div role="status">{notice?.seconds ? (
             <Countdown notice={notice} messages={messages} onClose={() => setNotice(null)} />
           ) : (
-            notice && !notice.problem && (
+            notice && !notice.problem && !over && (
               <Toast
                 notice={notice}
                 label={words.close}
@@ -431,6 +451,26 @@ export function AccountProvider({
         )}
       </div>
     </AccountContext.Provider>
+  );
+}
+
+/** A toast in an open window. It is brought into view, and closing it leaves the focus in the window. */
+function InWindow({ notice, label, onClose }: { notice: Notice; label: string; onClose: () => void }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => place.current?.scrollIntoView?.({ block: 'nearest' }), [notice]);
+  const close = () => {
+    const dialog = place.current?.closest<HTMLElement>('[aria-modal]');
+    if (dialog && !dialog.hasAttribute('tabindex')) {
+      dialog.tabIndex = -1;
+    }
+    // in Search, only its field has the keys
+    (dialog?.querySelector<HTMLElement>('[role=combobox]') ?? dialog)?.focus();
+    onClose();
+  };
+  return (
+    <div ref={place}>
+      <Toast notice={notice} label={label} onClose={close} />
+    </div>
   );
 }
 

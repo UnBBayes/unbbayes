@@ -27,6 +27,8 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
   If you used such numbers from 1.2.0 or earlier, open the network again and check them.
 - **You can rule out one option of a decision** (#3675), and the others stay open.
 - **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
+- **Show a network to a class** (#3888): the owner can let everybody else only watch, and later let them work in the same network.
+  [With a class](#with-a-class) has the steps.
 - **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
@@ -408,6 +410,26 @@ network's row on the start page.
   the earlier versions, [export the network](#copy-paste-export-and-print), open the file as a new network, and share that one.
 
 Everyone who has the network open sees each change at once, evidence included.
+
+#### With a class
+
+Since 1.3.0 you can show a network first and let the class work in it later (#3888). One link is enough:
+
+1. Click **Share** and switch on **Everybody else only watches**. Now only you can change the network.
+2. Make a link with **Can edit** that ends after the class, and send it to everybody. They see what you do at once, evidence included, and don't need an account.
+3. When it is their turn, click **Others only watch** beside the network's name, and then **Switch off**. Everybody works in the same network.
+   To go on showing, switch it on again.
+4. After the class, **Revoke** the link, unless it has ended by itself.
+
+Good to know:
+
+- **It only takes away.** Links and roles stay as they are. When you switch it off, everybody can do what they could before, and no more.
+- **It stays on until you switch it off,** also when you close the browser. **Find** (⌘K / Ctrl+K) has it too: **Let everybody else only watch** and **Let people edit again**.
+- **What somebody was just doing** isn't saved over your work. A change that the server didn't have yet is listed on their page. What they typed in the node panel stays there,
+  and they can apply it when they may edit again.
+- **To try something alone,** a student clicks **View only** and **Open a copy**. The copy is theirs.
+- **A large class behind one internet connection:** at most 60 editors can be open there at once, and people without an account can together make 100 edits a second.
+  Whoever runs the server can [change these limits](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).
 
 ### Your account
 

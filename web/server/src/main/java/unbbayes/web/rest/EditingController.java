@@ -66,9 +66,9 @@ public class EditingController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "404", description = "No network with this id that you can open (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	public Editing change(@PathVariable String id, @RequestBody Editing request, HttpServletRequest http) {
+	public Editing switchEditing(@PathVariable String id, @RequestBody Editing request, HttpServletRequest http) {
 		try {
-			authorizer.requireSharer(Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE)), id,
+			authorizer.requireSwitcher(Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE)), id,
 					http.getHeader(NetworkController.OWNER_TOKEN));
 		} catch (RuntimeException e) {
 			throw NetworkController.translate(e);
