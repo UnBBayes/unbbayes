@@ -1755,6 +1755,18 @@ public class AssistantPanelTest {
 		}
 	}
 
+	/** Uncertain evidence is in words on the card, and not in the form that the model gets (#4361). */
+	@Test
+	public void shownCardSaysUncertainEvidence() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': {'likelihood': [0.9, 0.2]}}}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Flu: uncertain evidence"));
+		assertFalse(html, html.contains("likelihood"));
+	}
+
 	/**
 	 * The same walkthrough on a real editor window (its show compiles on the Swing thread): the
 	 * card still comes before the answer.

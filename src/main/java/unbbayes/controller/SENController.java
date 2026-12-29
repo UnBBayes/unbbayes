@@ -129,7 +129,7 @@ public class SENController {
 
 	private void compileWith(IInferenceAlgorithm wanted) {
 		long start = System.currentTimeMillis();
-		EnteredEvidence evidence = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+		EnteredEvidence evidence = getEvidence();
 		List<Node> takenBack = tookNewProbabilities == wanted.takesNewProbabilities() ? Collections.<Node>emptyList() : evidence.getUncertain();
 		EnteredEvidence kept = takenBack.isEmpty() ? evidence : evidence.withoutUncertain();
 		String reason = wanted.takesNewProbabilities() ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack";
@@ -666,52 +666,87 @@ public class SENController {
 		}
 	}
 
-	/**
-	 * Puts this evidence in the place of all other, and shows the beliefs that follow from it. If there is no answer, the
-	 * window has no evidence after it.
-	 * @param states the index of the observed state of each of these nodes
-	 * @param numbers what is observed of numbers
-	 * @throws RuntimeException if there is no answer; {@link NumericModelException} if a finding can't be used, and then the evidence of
-	 *             the last answer is there again
-	 */
-	public void showOnly(Map<? extends Node, Integer> states, Map<ProbabilisticNode, NumericFinding> numbers) {
-		Map<Node, Observation> observed = new LinkedHashMap<Node, Observation>();
-		states.forEach((node, state) -> observed.put(node, Observation.is(state)));
-		showObserved(observed, numbers);
+	/** @return all evidence in the window, also what waits to be propagated (#4361) */
+	public EnteredEvidence getEvidence() {
+		return EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+	}
+
+	/** @return the nodes of the network without those that the algorithm added for uncertain evidence, which users don't see (#4361) */
+	public List<Node> getOwnNodes() {
+		List<Node> own = new ArrayList<Node>(singleEntityNetwork.getNodes());
+		own.removeAll(EnteredEvidence.addedNodes(singleEntityNetwork));
+		return own;
 	}
 
 	/**
-	 * Like {@link #showOnly}, and a node can also be observed <b>not</b> to be in a state (#3775).
-	 * @param states what is observed of each of these nodes
+	 * Like {@link #showOnly(EnteredEvidence)}, for evidence without "not this state" and uncertain evidence.
+	 * @param states the index of the observed state of each of these nodes
 	 * @param numbers what is observed of numbers
 	 */
-	public void showObserved(Map<? extends Node, Observation> states, Map<ProbabilisticNode, NumericFinding> numbers) {
-		getInferenceAlgorithm().reset();
-		states.forEach((node, observation) -> observation.enterInto((TreeVariable) node));
-		answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+	public void showOnly(Map<? extends Node, Integer> states, Map<ProbabilisticNode, NumericFinding> numbers) {
+		EnteredEvidence wanted = getEvidence();
+		for (Node node : wanted.getNodes()) {
+			wanted = wanted.without(node);
+		}
+		for (Map.Entry<? extends Node, Integer> each : states.entrySet()) {
+			wanted = wanted.with((TreeVariable) each.getKey(), Observation.is(each.getValue()));
+		}
+		for (Map.Entry<ProbabilisticNode, NumericFinding> each : numbers.entrySet()) {
+			wanted = wanted.with(each.getKey(), each.getValue());
+		}
+		showOnly(wanted);
+	}
+
+	/**
+	 * Puts this evidence in the place of all other, and shows the beliefs that follow from it. If there is no answer, the window
+	 * keeps the evidence that it had (#4361).
+	 * @param wanted {@link #getEvidence()}, or made from it
+	 * @throws RuntimeException if there is no answer; {@link NumericModelException} if a finding can't be used
+	 */
+	public void showOnly(EnteredEvidence wanted) {
+		EnteredEvidence before = getEvidence();
 		try {
-			numbers.forEach((number, finding) -> {
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+			wanted.enter(getInferenceAlgorithm());
+			wanted.getNumbers().forEach((number, finding) -> {
 				String refusal = NumberRefusals.check(number, finding, answer);
 				if (refusal != null) {
 					throw new NumericModelException(refusal);
 				}
 			});
-			answer.observe(numbers);
+			answer.observe(wanted.getNumbers());
 			calculate();
 		} catch (RuntimeException e) {
-			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
-			getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
-			if (e instanceof NumericModelException && !steps.isEmpty()) {
-				go(step); // a finding that can't be used changes nothing
-				throw e;
-			}
-			showFindings(false);
-			remember();
-			screen.getEvidenceTree().updateTree(true);
+			showAgain(before);
 			throw e;
 		}
 		showFindings(true);
 		remember();
+		screen.getEvidenceTree().updateTree(false);
+	}
+
+	/** After other evidence had no answer. If this has none either, the window goes back to the last answer, or to no evidence. */
+	private void showAgain(EnteredEvidence before) {
+		if (!steps.isEmpty() && steps.get(step).equals(before)) {
+			go(step);
+			return;
+		}
+		try {
+			before.enter(getInferenceAlgorithm()); // some of it waited to be propagated, or a sampler has no steps
+			answer.observe(before.getNumbers());
+			calculate();
+			showFindings(!before.isEmpty());
+			remember();
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "The evidence from before has no answer", e);
+			if (!steps.isEmpty()) {
+				go(step);
+				return;
+			}
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+			getInferenceAlgorithm().reset();
+			showFindings(false);
+		}
 		screen.getEvidenceTree().updateTree(false);
 	}
 
