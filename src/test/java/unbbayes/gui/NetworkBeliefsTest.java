@@ -1479,6 +1479,32 @@ public class NetworkBeliefsTest {
 		assertEquals("once for each network", "before", window.getStatus().getText());
 	}
 
+	/** Another button ends the drag. The card stays where it is, so this was a move too. */
+	@Test
+	public void theRightButtonDuringTheFirstDragLeavesTheExplanation() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Rectangle expected = new Rectangle(cards().get("X"));
+		EdtTestSupport.runOnEdt(() -> {
+			window.setStatus("before");
+			BeliefCanvas canvas = beliefs().getCanvas();
+			Rectangle box = canvas.boxOf(node("X"));
+			Point2D place = canvas.toView(new Point2D.Double(box.x + 30, box.y + 5));
+			Point from = new Point((int) place.getX(), (int) place.getY());
+			Point to = new Point(from.x + 40, from.y + 30);
+			mouse(canvas, MouseEvent.MOUSE_PRESSED, from, 1, InputEvent.BUTTON1_DOWN_MASK, false);
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
+					to.x, to.y, 0, false, MouseEvent.NOBUTTON));
+			assertEquals("not while the card is dragged", "before", window.getStatus().getText());
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+					InputEvent.BUTTON1_DOWN_MASK | InputEvent.BUTTON3_DOWN_MASK, to.x, to.y, 1, false, MouseEvent.BUTTON3));
+		});
+		EdtTestSupport.settle();
+		expected.translate(40, 30);
+		assertEquals(expected, cards().get("X"));
+		assertEquals(GuiWords.of("cardsMoved"), window.getStatus().getText());
+	}
+
 	@Test
 	public void escAndAnObservationTakeTheExplanationAway() throws Throwable {
 		for (boolean esc : new boolean[] {true, false}) {

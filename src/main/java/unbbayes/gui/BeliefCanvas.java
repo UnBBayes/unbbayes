@@ -600,8 +600,12 @@ public class BeliefCanvas extends UCanvas {
 		focusShown = false;
 		repaint();
 		requestFocusInWindow(FocusEvent.Cause.MOUSE_EVENT);
+		boolean moved = dragging;
 		stopDragging();
 		pressed = null;
+		if (moved) { // another button ends the drag, and the card stays where it is
+			moveListener.run();
+		}
 		if (opensMenu(e)) {
 			return;
 		}
