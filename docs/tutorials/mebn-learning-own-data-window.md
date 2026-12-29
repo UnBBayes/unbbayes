@@ -264,7 +264,7 @@ card at the top repeats what Quality said about `late`.
 ![Ask: a temperature of 120, more than any the model learned from, counts as over 66.92](../assets/tutorials/mebn-learning-own-data/light/13-ask-number.png#only-light)
 ![Ask: a temperature of 120, more than any the model learned from, counts as over 66.92](../assets/tutorials/mebn-learning-own-data/dark/13-ask-number.png#only-dark)
 
-The window says that 120 is more than any temperature the model learned from (10.94 to 100.04), and counts it as *over 66.92*. **Use my tables again** takes back what you changed.
+The window says that 120 is more than any temperature the model learned from (10.94 to 100.04), and counts it as *over 66.92*. **Use my tables again** takes back what you changed. The answer stays at 86.1% here: the value of `temp` is in grey, so this column can't change this answer.
 
 ## 7. When most of the rows matter
 

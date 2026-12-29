@@ -1,8 +1,21 @@
 UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.5.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Needs core 4.50.0 or later and the MEBN plug-in 1.25.0 or later. A preview asset of the mebn-learning 0.5.0 GitHub release; not on Maven Central.
+Needs UnBBayes 4.53.0 or later (but not 5.0) and the MEBN plug-in 1.26.0 or later. A preview asset of the mebn-learning 0.5.0 GitHub release; not on Maven Central. For an older UnBBayes, use MEBN Learning 0.4.0.
 Base: 0.4.0 (cut, release/mebn-learning-0.4.0).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	3399		Learning settings… has a new choice, Prior: how the learner treats small counts. BDeu1 (usual) is what it always used, and stays the usual one. CELL1 often accepts a link with fewer rows. That can find more of the real links when you have little data, but it can also accept a link that isn't there. With several rows for each person, customer or patient, keep BDeu1. The start page and Quality name CELL1 when a run used it, and removing an arc from such a run keeps it. CELL1 needs mebn-learning 0.5.0 or later.
+2	3398		A learned model now knows that a column of numbers is a number. Open it in UnBBayes and enter the number itself, such as 149 seats, instead of choosing its group. The answers are the same as with the group. If you know only the group, a second node takes it. A column with empty cells keeps only its groups. This needs version 0.5.0 of the mebn-learning program, which the window offers to install.
+3	4121		You can take your own rows along into the MEBN editor: tick Also save the data under Save as…. Open the model there, load the second file with Load Knowledge Base, and ask about your rows. It works for up to 10,000 rows. The new command mebn-learning save-data does the same without a window. Both need version 0.5.0 of the mebn-learning program, and the MEBN editor needs version 1.26.0 of the MEBN plug-in for most tables.
+4	3400		The window now shows that a number stays a number. Columns gives the smallest and the largest value of the column, and says that you can give the model any number. Review shows the range that each number was learned from. In Ask, a number beyond everything the model learned from gets a note with the range and the group it counts as, and you still get the answer. A column with missing values stays a category in the model, and Columns says so. A run from an earlier version looks as before. Needs version 0.5.0 of the mebn-learning program.
+
+BUG LIST
+Number	Request ID	Summary
+1	4288		For programs that call ForwardSampler with their own network: evidence that says "not this state", or gives a number for each state, is refused with a message. It was taken for one observed state. The window and the mebn-learning program never enter such evidence, so their results don't change.
+2	4178		Checking the learner on a known model gives the right answers when your population leaves out a link, such as where each object is. The answer of the original model could be wrong, and nothing said so. If you saved such answers, ask again. In a model that you learned, too, a row without a link now means that nobody knows the link, so every row that it could lead to counts. If UnBBayes can't count them all, the window says that the answer can be wrong. This needs version 0.5.0 of the mebn-learning program, which the window offers to install.
+3	4392		The limits of the groups of numbers are rounded, and the same everywhere. The report could have the exact number of one of your rows as a limit, although the guide said that it has none. The learning program 0.5.0 rounds the limits up to six digits, or to more if two values are very close. Columns, Quality, Review and Ask show the same limits, and Ask compares a new number with the limit that you see. If you gave a report.json or a report.md of an earlier version to others, check its limits against your table.
 
 NOTES
 - No changes yet.
