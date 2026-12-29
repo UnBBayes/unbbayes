@@ -1298,7 +1298,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			observations = updates.getObservations();
 			// the plan reads the network, so it is as of the last update too: while the network lacks what was taken back and still counts, it stays
 			Map<TreeVariable, Observation> counted = updates.getCounted();
-			if (true) {
+			if (planned == null || !counted.equals(planned) && updates.getHeld().equals(counted)) {
 				readPlan();
 				planned = counted;
 			}
