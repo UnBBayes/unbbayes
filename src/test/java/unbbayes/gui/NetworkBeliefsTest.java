@@ -318,6 +318,19 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** An update that fails says why. */
+	@Test
+	public void aFailedUpdateSaysWhy() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		List<String> messages = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(title + ": " + message));
+			beliefs().failed(new IllegalStateException("too large"));
+		});
+		assertEquals(Arrays.asList((isPortuguese() ? "Erro" : "Error") + ": too large"), messages);
+	}
+
 	/** Another algorithm compiles on a thread of its own. What was counted counts again, and what waited waits. */
 	@Test
 	public void anotherAlgorithmFromBeliefs() throws Throwable {

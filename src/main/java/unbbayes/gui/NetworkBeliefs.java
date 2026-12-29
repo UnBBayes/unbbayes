@@ -738,7 +738,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void failed(Throwable why) {
-		window.getController().getSENController().getErrorReporter().showError(words.getString("statusError"),
+		window.getController().getSENController().getErrorReporter().showError(words.getString("error"),
 				why.getMessage() == null ? why.toString() : why.getMessage());
 	}
 
