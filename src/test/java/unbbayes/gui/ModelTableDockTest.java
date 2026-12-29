@@ -198,7 +198,7 @@ public class ModelTableDockTest {
 	}
 
 	@Test
-	public void theCanvasKeepsTheFocusAndEscWorksFromIt() throws Throwable {
+	public void openingPutsTheFocusOnTheFirstNumberAndEscGivesItBack() throws Throwable {
 		open("new", new FlatLightLaf(), asia());
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
@@ -213,11 +213,58 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
-			assertTrue("the focus stays on the canvas", window.getGraphPane().isFocusOwner());
-			window.getGraphPane().dispatchEvent(new KeyEvent(window.getGraphPane(), KeyEvent.KEY_PRESSED,
-					System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
+			JTable table = window.getTable().getTable();
+			assertTrue("the focus is in the table", table.isFocusOwner());
+			assertEquals(0, table.getSelectedRow());
+			assertEquals(1, table.getSelectedColumn());
+			pressEscape(table);
 			assertFalse(dock().isOpen());
 		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("back where it was", window.getGraphPane().isFocusOwner());
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().requestFocusInWindow());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			pressEscape(window.getGraphPane());
+			assertFalse(dock().isOpen());
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("Esc on the canvas keeps the focus there", window.getGraphPane().isFocusOwner()));
+	}
+
+	private static void pressEscape(Component on) {
+		on.dispatchEvent(new KeyEvent(on, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE,
+				KeyEvent.CHAR_UNDEFINED));
+	}
+
+	@Test
+	public void aTallerWindowDoesNotMakeTheTableHigher() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		int[] height = new int[1];
+		EdtTestSupport.runOnEdt(() -> height[0] = dock().getPlace().getHeight());
+		for (int change : new int[] { 150, -250, 100 }) {
+			EdtTestSupport.runOnEdt(() -> {
+				dock().setSize(dock().getWidth(), dock().getHeight() + change);
+				layOut(dock());
+				assertEquals("after " + change, height[0], dock().getPlace().getHeight());
+			});
+		}
+	}
+
+	private static void layOut(Component in) {
+		in.doLayout();
+		if (in instanceof java.awt.Container) {
+			for (Component child : ((java.awt.Container) in).getComponents()) {
+				layOut(child);
+			}
+		}
 	}
 
 	@Test

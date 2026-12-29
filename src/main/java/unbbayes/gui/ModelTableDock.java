@@ -50,6 +50,10 @@ class ModelTableDock extends JPanel {
 	private int chosen = -1;
 	/** The height that this class gave the table last: another one was dragged. */
 	private int given = -1;
+	/** The height of the whole when the table was given its own, to tell a drag from a window that changed. */
+	private int of = -1;
+	/** What had the focus before the table opened, which gets it back. */
+	private Component before;
 	/** Where the focus goes when the table closes. */
 	private Runnable whenClosed = () -> { };
 
@@ -147,11 +151,14 @@ class ModelTableDock extends JPanel {
 	}
 
 	/** A table asks for 400 pixels of height unless it is told otherwise. Here it asks for what its rows need. */
-	private static void askForItsRows(Component in) {
+	private void askForItsRows(Component in) {
 		if (in instanceof JTable) {
 			JTable table = (JTable) in;
 			table.setPreferredScrollableViewportSize(new Dimension(table.getPreferredScrollableViewportSize().width,
 					table.getPreferredSize().height));
+			// a table takes a key that it has no use for as the start of typing, Esc too: here Esc closes it
+			table.getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeTable");
+			table.getActionMap().put("closeTable", getActionMap().get("closeTable"));
 		}
 		if (in instanceof Container) {
 			for (Component child : ((Container) in).getComponents()) {
@@ -174,7 +181,6 @@ class ModelTableDock extends JPanel {
 		if (!open) {
 			open = true;
 			given = -1;
-			// the canvas moves into the split, and would lose the focus on the way
 			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 			remove(canvas);
 			split.setTopComponent(canvas);
@@ -182,10 +188,19 @@ class ModelTableDock extends JPanel {
 			add(split, BorderLayout.CENTER);
 			revalidate();
 			repaint();
-			if (focused != null && SwingUtilities.isDescendingFrom(focused, canvas)) {
-				focused.requestFocusInWindow();
+			before = focused;
+		} else {
+			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			if (focused != null && !SwingUtilities.isDescendingFrom(focused, place)) {
+				before = focused;
 			}
 		}
+		// whoever opens a table wants to type; later, because a double-click on a node still gives the canvas the focus
+		SwingUtilities.invokeLater(() -> {
+			if (open) {
+				focusFirstNumber(content);
+			}
+		});
 		return true;
 	}
 
@@ -196,6 +211,9 @@ class ModelTableDock extends JPanel {
 		}
 		endEditing(content); // a number that was typed counts: it must not stay in an editor that nobody sees
 		noticeDrag();
+		Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		// the canvas moves out of the split, and would lose the focus on the way
+		Component back = focused != null && SwingUtilities.isDescendingFrom(focused, canvas) ? focused : before;
 		open = false;
 		remove(split);
 		split.setTopComponent(null);
@@ -203,7 +221,9 @@ class ModelTableDock extends JPanel {
 		add(canvas, BorderLayout.CENTER);
 		revalidate();
 		repaint();
-		whenClosed.run();
+		if (back == null || !back.isShowing() || !back.requestFocusInWindow()) {
+			whenClosed.run();
+		}
 	}
 
 	/** Ends the editing of a cell in there, as Enter would; what can't be taken is dropped. */
@@ -218,8 +238,30 @@ class ModelTableDock extends JPanel {
 		}
 	}
 
+	/** Puts the focus on the first number of the table in there. @return whether there is a table */
+	private static boolean focusFirstNumber(Component in) {
+		if (in instanceof JTable) {
+			JTable table = (JTable) in;
+			if (table.getRowCount() > 0 && table.getColumnCount() > 0) {
+				table.changeSelection(0, table.getColumnCount() > 1 ? 1 : 0, false, false);
+				table.requestFocusInWindow();
+				return true;
+			}
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				if (focusFirstNumber(child)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Takes a line that isn't where this class put it for one that the user dragged. */
 	private void noticeDrag() {
-		if (given >= 0 && split.getHeight() > 0 && place.getHeight() > 0) {
+		// after the height of the whole changed, the split has not moved its line yet, and it is no drag
+		if (given >= 0 && split.getHeight() == of && place.getHeight() > 0) {
 			int now = split.getHeight() - split.getDividerLocation() - split.getDividerSize();
 			if (now != given) {
 				chosen = now;
@@ -237,6 +279,7 @@ class ModelTableDock extends JPanel {
 		wanted = Math.max(place.getMinimumSize().height, Math.min(wanted, height - split.getDividerSize()));
 		split.setDividerLocation(height - split.getDividerSize() - wanted);
 		given = wanted;
+		of = height;
 	}
 
 	/** @return where the table and its title line are, for tests */

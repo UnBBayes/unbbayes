@@ -293,6 +293,7 @@ view as long as one of its columns is.
 | Tab, ⇧Tab | Counts, and goes to the next or the previous cell. After the last cell, Tab leaves the table. F6 leaves it from any cell |
 | Esc | While typing, the old number is back. Otherwise it closes the table |
 | Leaves the cell empty | The old number is back |
+| Closes the table with ×, or clicks another node, while typing | The number counts, as with Tab. Text that can't be used is dropped, and the old number stays. Only Esc takes a typed number back |
 | A comma or a point as the decimal sign | Both work, in every language. The table shows the one of the language. For 1,000 and more, see [Large numbers](#large-numbers) |
 | Text that isn't a number, also *50%* | Not used: *“50%” isn't a number. The cell keeps 0.8.* |
 | A probability below 0 | Not used: *A probability can't be below 0. The cell keeps 0.8.* Such a number can still come from a file, and [it is marked](#the-probability-table) |
@@ -1073,6 +1074,15 @@ keyboard. *View › Keys* hides it.
 | Space | Observes the state, or takes it back, when the key is let go. A press of the mouse on the canvas takes the focus off the state, and Space does nothing then. Held while dragging, it moves the canvas, as today, and changes no evidence |
 | Enter | Opens the table in *Model*. With a node's tool chosen, it places the node |
 | Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
+
+**Where the focus goes with the table:**
+
+| What the user does | Focus afterwards |
+|---|---|
+| Enter on the canvas, a double-click on a node, or *Edit table* | In the table, on its first number, also when the table is open already. In a table without numbers, on its first cell |
+| One click, or an arrow, to the next node on the canvas | Stays on the canvas. The table changes with the node |
+| Esc in the table, or × | Back where it was before the table opened: the canvas, or *Edit table* |
+| Esc on the canvas while the table is open | Closes the table, and the focus stays on the canvas. A tool that is chosen, or an arc that is being drawn, takes Esc first |
 
 **Focus** is an outline 2 px wide in the text colour, 3 px outside the part, so it is never mistaken for the blue of
 *selected* or the green of *observed*. After an observation, the focus stays on the state.
