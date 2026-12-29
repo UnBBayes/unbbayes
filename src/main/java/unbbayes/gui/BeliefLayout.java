@@ -3,7 +3,9 @@ package unbbayes.gui;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -17,26 +19,63 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 
 /**
- * Where the cards of a {@link BeliefCanvas} stand, and the way of the arcs between them.
+ * Where the cards of a {@link BeliefCanvas} stand, and the way of the arcs between them. There are two ways, and in neither does a card
+ * cover another one.
  * <p>
- * Causes are above effects, each node just above the first thing it affects. A row that would be too wide becomes
+ * <b>As drawn.</b> The cards stand where the network has its nodes, all moved apart by the same factor, because a card is larger than a
+ * node. The arcs are straight. See {@link #of} for when this isn't used (#2989, <i>Where the cards stand</i> in
+ * <code>docs/design/core-5.md</code>).
+ * <p>
+ * <b>In rows.</b> Causes are above effects, each node just above the first thing it affects. A row that would be too wide becomes
  * several, so that a node with many parents can still be read. An arc that passes a row goes through a gap between its
- * cards, so that it never seems to come from a card that it only passes.
+ * cards, so that it never seems to come from a card that it only passes. A gap that many arcs go through is wider.
  */
 final class BeliefLayout {
 
-	/** An arc, drawn down to the top of the child's card. */
+	/** An arc. In rows, it is drawn down to the top of the child's card. */
 	static final class Arc {
 		final Node parent, child;
 		final Path2D path;
 		final double tipX, tipY;
+		/** A place that the arrowhead points away from. */
+		final double fromX, fromY;
+		final boolean straight;
 
 		Arc(Node parent, Node child, Path2D path, double tipX, double tipY) {
+			this(parent, child, path, tipX, tipY, tipX, tipY - 20, false);
+		}
+
+		private Arc(Node parent, Node child, Path2D path, double tipX, double tipY, double fromX, double fromY, boolean straight) {
 			this.parent = parent;
 			this.child = child;
 			this.path = path;
 			this.tipX = tipX;
 			this.tipY = tipY;
+			this.fromX = fromX;
+			this.fromY = fromY;
+			this.straight = straight;
+		}
+
+		/**
+		 * @param from the parent's card as it is now, which can be lower than its room
+		 * @param to   the child's card as it is now
+		 * @return the straight line between the middles of the cards, as far as it is outside of them
+		 */
+		static Arc straight(Node parent, Node child, Rectangle from, Rectangle to) {
+			double x = from.getCenterX(), y = from.getCenterY(), dx = to.getCenterX() - x, dy = to.getCenterY() - y;
+			double length = Math.hypot(dx, dy);
+			double start = partInside(from, dx, dy), end = 1 - partInside(to, dx, dy);
+			double tipX = x + dx * end, tipY = y + dy * end;
+			Path2D path = new Path2D.Double();
+			path.moveTo(x + dx * start, y + dy * start);
+			double line = Math.max(start, end - (length == 0 ? 0 : 7 / length)); // it ends inside the arrowhead
+			path.lineTo(x + dx * line, y + dy * line);
+			return new Arc(parent, child, path, tipX, tipY, x, y, true);
+		}
+
+		/** @return which part of a line from the middle of the card, so far to the side and so far down, is on the card */
+		private static double partInside(Rectangle card, double dx, double dy) {
+			return Math.min(1, Math.min(dx == 0 ? 1 : card.width / 2.0 / Math.abs(dx), dy == 0 ? 1 : card.height / 2.0 / Math.abs(dy)));
 		}
 	}
 
@@ -45,8 +84,21 @@ final class BeliefLayout {
 	private static final int BELOW = 64;
 	private static final int FEWEST_IN_A_ROW = 4;
 	private static final int SWEEPS = 4;
-	/** Arcs that go through the same gap keep this distance, or less when they are many. */
+	/** Arcs that go through the same gap keep this distance. */
 	private static final int APART = 4;
+	/** So much of a gap stays free beside its arcs. */
+	private static final int BESIDE_ARCS = 8;
+	/** How often the gaps can get wider for their arcs. A wider gap moves the cards, and then an arc can take another gap. */
+	private static final int TRIES = 8;
+
+	/** What stays free between two cards that were moved apart. */
+	static final int BETWEEN_CARDS = 12;
+	/** Moved apart by more than this, the network isn't what was drawn any more. */
+	private static final double MOST_APART = 3;
+	/** What the choice counts with, whatever the size of the window is, so that the cards never jump when it changes. */
+	private static final Dimension WINDOW = new Dimension(900, 600);
+	/** Below this zoom, a card can't be read. */
+	private static final double READABLE = 0.4;
 
 	final Map<Node, Rectangle> boxes = new IdentityHashMap<Node, Rectangle>();
 	final List<Arc> arcs = new ArrayList<Arc>();
@@ -55,14 +107,116 @@ final class BeliefLayout {
 	private final Map<Node, List<Node>> parents = new IdentityHashMap<Node, List<Node>>();
 	private final Map<Node, List<Node>> children = new IdentityHashMap<Node, List<Node>>();
 	private final List<List<Node>> rows = new ArrayList<List<Node>>();
+	/** The width of each row's gaps: before its first card, between its cards, and after its last one. */
+	private final List<int[]> gaps = new ArrayList<int[]>();
+	/** By how much the cards were moved apart; 0 when they stand in rows. */
+	final double factor;
 
 	/**
+	 * Decides how the cards stand. They stand as drawn, moved apart by the smallest factor that leaves them free of each other, unless
+	 * <ul>
+	 * <li>the factor is more than 3, or
+	 * <li>it would make a network too small to read that could be read as it is drawn, and that can be read in rows.
+	 * </ul>
+	 *
+	 * @param nodes   the nodes, in the order they have when nothing else decides
+	 * @param parents a node's parents; one that isn't among the nodes is left out
+	 * @param sizes   the largest size that a node's card can have, so that evidence never moves a card
+	 * @param middles where the middle of each node is in the drawing
+	 */
+	static BeliefLayout of(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents,
+			Function<Node, Dimension> sizes, Function<Node, ? extends Point2D> middles) {
+		double factor = getFactor(new ArrayList<Node>(nodes), sizes, middles);
+		if (factor > MOST_APART) {
+			return new BeliefLayout(nodes, parents, sizes);
+		}
+		BeliefLayout apart = new BeliefLayout(nodes, parents, sizes, middles, factor);
+		if (factor > 1 && getFit(apart.size) < READABLE
+				&& getFit(new BeliefLayout(nodes, parents, sizes, middles, 1).size) >= READABLE) {
+			BeliefLayout inRows = new BeliefLayout(nodes, parents, sizes);
+			if (getFit(inRows.size) >= READABLE) {
+				return inRows;
+			}
+		}
+		return apart;
+	}
+
+	/** @return the smallest factor, from 1 on, that leaves room between any two cards; infinite if two nodes have the same place */
+	private static double getFactor(List<Node> nodes, Function<Node, Dimension> sizes, Function<Node, ? extends Point2D> middles) {
+		double factor = 1;
+		for (int i = 0; i < nodes.size(); i++) {
+			Dimension size = sizes.apply(nodes.get(i));
+			Point2D middle = middles.apply(nodes.get(i));
+			for (int j = 0; j < i; j++) {
+				Dimension other = sizes.apply(nodes.get(j));
+				Point2D otherMiddle = middles.apply(nodes.get(j));
+				// they are free of each other as soon as they are beside each other, or one is above the other
+				double beside = ((size.width + other.width) / 2.0 + BETWEEN_CARDS) / Math.abs(middle.getX() - otherMiddle.getX());
+				double above = ((size.height + other.height) / 2.0 + BETWEEN_CARDS) / Math.abs(middle.getY() - otherMiddle.getY());
+				factor = Math.max(factor, Math.min(beside, above));
+			}
+		}
+		return factor;
+	}
+
+	/** @return the zoom that shows all of it, at most 1 */
+	private static double getFit(Dimension size) {
+		return Math.min(1, Math.min((double) WINDOW.width / size.width, (double) WINDOW.height / size.height));
+	}
+
+	/** As drawn, moved apart. */
+	private BeliefLayout(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents,
+			Function<Node, Dimension> sizes, Function<Node, ? extends Point2D> middles, double factor) {
+		this.factor = factor;
+		join(nodes, parents);
+		double left = Double.MAX_VALUE, top = Double.MAX_VALUE;
+		for (Node node : nodes) {
+			left = Math.min(left, middles.apply(node).getX() * factor - sizes.apply(node).width / 2.0);
+			top = Math.min(top, middles.apply(node).getY() * factor - sizes.apply(node).height / 2.0);
+		}
+		Dimension all = new Dimension(2 * MARGIN, 2 * MARGIN);
+		for (Node node : nodes) {
+			Dimension card = sizes.apply(node);
+			Point2D middle = middles.apply(node);
+			Rectangle box = new Rectangle((int) Math.round(middle.getX() * factor - card.width / 2.0 - left) + MARGIN,
+					(int) Math.round(middle.getY() * factor - card.height / 2.0 - top) + MARGIN, card.width, card.height);
+			boxes.put(node, box);
+			all.width = Math.max(all.width, box.x + box.width + MARGIN);
+			all.height = Math.max(all.height, box.y + box.height + MARGIN);
+		}
+		size = all;
+		for (Node child : nodes) {
+			for (Node parent : this.parents.get(child)) {
+				arcs.add(Arc.straight(parent, child, boxes.get(parent), boxes.get(child)));
+			}
+		}
+	}
+
+	/**
+	 * In rows.
+	 *
 	 * @param nodes   the nodes, in the order they have when nothing else decides
 	 * @param parents a node's parents; one that isn't among the nodes is left out
 	 * @param sizes   how large a node's card is
 	 */
 	BeliefLayout(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents,
 			Function<Node, Dimension> sizes) {
+		factor = 0;
+		join(nodes, parents);
+		makeRows(new ArrayList<Node>(nodes));
+		for (List<Node> row : rows) {
+			int[] widths = new int[row.size() + 1];
+			Arrays.fill(widths, BESIDE);
+			gaps.add(widths);
+		}
+		Dimension all = place(sizes);
+		for (int i = 0; drawArcs() && i < TRIES; i++) {
+			all = place(sizes);
+		}
+		size = all;
+	}
+
+	private void join(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents) {
 		for (Node node : nodes) {
 			this.parents.put(node, new ArrayList<Node>());
 			children.put(node, new ArrayList<Node>());
@@ -75,9 +229,6 @@ final class BeliefLayout {
 				}
 			}
 		}
-		makeRows(new ArrayList<Node>(nodes));
-		size = place(sizes);
-		drawArcs();
 	}
 
 	private void makeRows(List<Node> nodes) {
@@ -166,22 +317,24 @@ final class BeliefLayout {
 	private Dimension place(Function<Node, Dimension> sizes) {
 		int widest = 0;
 		int top = MARGIN;
-		for (List<Node> row : rows) {
-			int left = MARGIN, height = 0;
-			for (Node node : row) {
+		int[] ends = new int[rows.size()];
+		for (int row = 0; row < rows.size(); row++) {
+			int[] widths = gaps.get(row);
+			int left = Math.max(MARGIN, widths[0]), height = 0;
+			for (int i = 0; i < rows.get(row).size(); i++) {
+				Node node = rows.get(row).get(i);
 				Dimension size = sizes.apply(node);
 				boxes.put(node, new Rectangle(left, top, size.width, size.height));
-				left += size.width + BESIDE;
+				left += size.width + (i + 1 < rows.get(row).size() ? widths[i + 1] : Math.max(MARGIN, widths[i + 1]));
 				height = Math.max(height, size.height);
 			}
-			widest = Math.max(widest, left - BESIDE + MARGIN);
+			ends[row] = left;
+			widest = Math.max(widest, left);
 			top += height + BELOW;
 		}
-		for (List<Node> row : rows) {
-			Rectangle last = boxes.get(row.get(row.size() - 1));
-			int shift = (widest - (last.x + last.width + MARGIN)) / 2;
-			for (Node node : row) {
-				boxes.get(node).x += shift;
+		for (int row = 0; row < rows.size(); row++) {
+			for (Node node : rows.get(row)) {
+				boxes.get(node).x += (widest - ends[row]) / 2;
 			}
 		}
 		return new Dimension(Math.max(widest, 2 * MARGIN), Math.max(top - BELOW + MARGIN, 2 * MARGIN));
@@ -206,7 +359,10 @@ final class BeliefLayout {
 		}
 	}
 
-	private void drawArcs() {
+	/** @return whether a gap got wider for its arcs, so that the cards have to be placed again */
+	private boolean drawArcs() {
+		boolean wider = false;
+		arcs.clear();
 		List<Route> routes = new ArrayList<Route>();
 		Map<Node, Integer> rowOf = new IdentityHashMap<Node, Integer>();
 		for (int row = 0; row < rows.size(); row++) {
@@ -241,40 +397,54 @@ final class BeliefLayout {
 					passing.add(route);
 				}
 			}
-			pass(rows.get(row), passing);
+			wider |= pass(rows.get(row), gaps.get(row), passing);
 		}
 		for (Route route : routes) {
 			double tipY = boxes.get(route.child).y;
 			curve(route.path, route.x, route.y, route.tipX, tipY - 7); // the line ends inside the arrowhead
 			arcs.add(new Arc(route.parent, route.child, route.path, route.tipX, tipY));
 		}
+		return wider;
 	}
 
-	/** Leads arcs through the gaps of a row. In a gap, they stand from left to right as they come in, so that they don't cross there. */
-	private void pass(List<Node> row, List<Route> passing) {
+	/**
+	 * Leads arcs through the gaps of a row. In a gap, they stand from left to right as they come in, so that they don't cross there.
+	 *
+	 * @param widths the widths of the gaps; one that is too narrow for its arcs gets wider for the next time
+	 * @return whether one got wider
+	 */
+	private boolean pass(List<Node> row, int[] widths, List<Route> passing) {
+		boolean wider = false;
 		double top = boxes.get(row.get(0)).y, bottom = top;
 		for (Node node : row) {
 			bottom = Math.max(bottom, boxes.get(node).getMaxY());
 		}
-		Map<Integer, List<Route>> gaps = new HashMap<Integer, List<Route>>();
+		Map<Integer, List<Route>> used = new HashMap<Integer, List<Route>>();
 		for (Route route : passing) {
 			double tipY = boxes.get(route.child).y;
 			double wanted = route.x + (route.tipX - route.x) * (top - route.y) / Math.max(1, tipY - route.y);
-			gaps.computeIfAbsent(nearestGap(row, wanted), gap -> new ArrayList<Route>()).add(route);
+			used.computeIfAbsent(nearestGap(row, widths, wanted), gap -> new ArrayList<Route>()).add(route);
 		}
-		for (Map.Entry<Integer, List<Route>> gap : gaps.entrySet()) {
+		for (Map.Entry<Integer, List<Route>> gap : used.entrySet()) {
 			List<Route> through = gap.getValue();
 			through.sort(Comparator.<Route>comparingDouble(route -> route.x).thenComparingDouble(route -> route.tipX));
-			double apart = Math.min(APART, (BESIDE - 8.0) / Math.max(1, through.size() - 1));
+			int width = widths[gap.getKey()], needed = (through.size() - 1) * APART + BESIDE_ARCS;
+			double middle = middleOfGap(row, widths, gap.getKey());
+			double apart = Math.min(APART, (width - (double) BESIDE_ARCS) / Math.max(1, through.size() - 1));
+			if (needed > width) {
+				widths[gap.getKey()] = needed;
+				wider = true;
+			}
 			for (int i = 0; i < through.size(); i++) {
 				Route route = through.get(i);
-				double x = gap.getKey() + (i - (through.size() - 1) / 2.0) * apart;
+				double x = middle + (i - (through.size() - 1) / 2.0) * apart;
 				curve(route.path, route.x, route.y, x, top);
 				route.path.lineTo(x, bottom);
 				route.x = x;
 				route.y = bottom;
 			}
 		}
+		return wider;
 	}
 
 	private static void curve(Path2D path, double x, double y, double toX, double toY) {
@@ -282,15 +452,18 @@ final class BeliefLayout {
 		path.curveTo(x, middle, toX, middle, toX, toY);
 	}
 
-	/** @return the middle of the gap between two cards of a row, or of the space beside it, that is nearest to x */
-	private int nearestGap(List<Node> row, double x) {
-		int best = boxes.get(row.get(0)).x - BESIDE / 2;
-		for (Node node : row) {
-			int gap = (int) boxes.get(node).getMaxX() + BESIDE / 2;
-			if (Math.abs(gap - x) < Math.abs(best - x)) {
-				best = gap;
+	/** @return which gap between two cards of a row, or space beside it, has its middle nearest to x: 0 is before the first card */
+	private int nearestGap(List<Node> row, int[] widths, double x) {
+		int best = 0;
+		for (int i = 1; i <= row.size(); i++) {
+			if (Math.abs(middleOfGap(row, widths, i) - x) < Math.abs(middleOfGap(row, widths, best) - x)) {
+				best = i;
 			}
 		}
 		return best;
+	}
+
+	private double middleOfGap(List<Node> row, int[] widths, int gap) {
+		return gap == 0 ? boxes.get(row.get(0)).x - widths[0] / 2 : boxes.get(row.get(gap - 1)).getMaxX() + widths[gap] / 2;
 	}
 }

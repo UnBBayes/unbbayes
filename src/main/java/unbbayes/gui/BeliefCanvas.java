@@ -67,6 +67,8 @@ public class BeliefCanvas extends UCanvas {
 	private final transient BeliefCard card;
 	private transient List<Node> nodes = Collections.emptyList();
 	private transient Function<Node, ? extends Collection<? extends INode>> parents = node -> Collections.<Node>emptyList();
+	/** Where the middle of each node is in the drawing; null if the cards always stand in rows. */
+	private transient Function<Node, ? extends Point2D> middles;
 	private transient BeliefLayout layout;
 	/** How high each card is now. The layout has room for the most that it can be. */
 	private transient Map<Node, Integer> heights = new IdentityHashMap<Node, Integer>();
@@ -142,6 +144,18 @@ public class BeliefCanvas extends UCanvas {
 	 * @param parents where the arcs come from; a parent that isn't among the nodes is left out
 	 */
 	public void setNodes(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents) {
+		setNodes(nodes, parents, null);
+	}
+
+	/**
+	 * Shows these nodes as they are drawn, moved apart so that no card covers another one, or in rows where that is better to read.
+	 *
+	 * @param middles where the middle of each node is in the drawing; null for rows in any case
+	 * @see #setNodes(Collection, Function)
+	 */
+	void setNodes(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents,
+			Function<Node, ? extends Point2D> middles) {
+		this.middles = middles;
 		this.nodes = new ArrayList<Node>(nodes);
 		this.parents = parents;
 		if (!shows(selected)) {
@@ -168,7 +182,11 @@ public class BeliefCanvas extends UCanvas {
 	}
 
 	private void arrange() {
-		layout = new BeliefLayout(nodes, parents, card::getLargestSize);
+		Map<Node, Dimension> sizes = new IdentityHashMap<Node, Dimension>(); // measured once: the layout asks for each often
+		for (Node node : nodes) {
+			sizes.put(node, card.getLargestSize(node));
+		}
+		layout = middles == null ? new BeliefLayout(nodes, parents, sizes::get) : BeliefLayout.of(nodes, parents, sizes::get, middles);
 		measure();
 		setModelPreferredSize(layout.size);
 		revalidate();
@@ -393,6 +411,13 @@ public class BeliefCanvas extends UCanvas {
 		// nothing can be deleted here
 	}
 
+	/** @return the card as it is now, in the layout's coordinates */
+	private Rectangle getCard(Node node) {
+		Rectangle box = new Rectangle(layout.boxes.get(node));
+		box.height = heights.get(node);
+		return box;
+	}
+
 	@Override
 	public void paintComponent(Graphics g0) {
 		super.paintComponent(g0);
@@ -403,23 +428,24 @@ public class BeliefCanvas extends UCanvas {
 			Point shift = shift();
 			g.translate(shift.x, shift.y);
 			for (int pass = 0; pass < 2; pass++) { // those of the selected node last, so that no other arc covers them
-				for (BeliefLayout.Arc arc : layout.arcs) {
+				for (BeliefLayout.Arc each : layout.arcs) {
+					BeliefLayout.Arc arc = each.straight // to the cards as they are now, which can be lower than their room
+							? BeliefLayout.Arc.straight(each.parent, each.child, getCard(each.parent), getCard(each.child)) : each;
 					boolean marked = arc.child == selected || arc.parent == selected;
 					if (marked == (pass == 1)) {
 						g.setColor(marked ? palette.accent() : palette.arc());
 						g.setStroke(NodeStyle.ARC_STROKE);
 						g.draw(arc.path);
 						Rectangle from = layout.boxes.get(arc.parent);
-						if (heights.get(arc.parent) < from.height) { // the path begins below the room of the card
+						if (!arc.straight && heights.get(arc.parent) < from.height) { // the path begins below the room of the card
 							g.draw(new Line2D.Double(from.getCenterX(), from.y + heights.get(arc.parent) - 1, from.getCenterX(), from.getMaxY()));
 						}
-						g.fill(NodeStyle.arrowHead(arc.tipX, arc.tipY - 20, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+						g.fill(NodeStyle.arrowHead(arc.fromX, arc.fromY, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
 					}
 				}
 			}
 			for (Node node : nodes) {
-				Rectangle box = new Rectangle(layout.boxes.get(node));
-				box.height = heights.get(node);
+				Rectangle box = getCard(node);
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
 					card.paint(g, node, box, node == selected, node == hovered ? hoveredState : -1);
 					if (focusShown && node == selected) {
