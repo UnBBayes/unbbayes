@@ -53,6 +53,8 @@ public class TriangularDistributionSampler extends UniformDistributionSampler {
   			}
   			
   			float mode = lowerUpperBin.getKey() + (lowerUpperBin.getValue() - lowerUpperBin.getKey())*getModeRatio();
+  			// rounding (or a ratio outside 0 to 1) may leave the interval, which TriangularDistribution refuses
+  			mode = Math.max(lowerUpperBin.getKey(), Math.min(mode, lowerUpperBin.getValue()));
   			
   			// use triangular distribution if lower/upper bins are consistent
   			getLogger().debug("Sampling from triangular distribution. Lower = " 
@@ -63,8 +65,8 @@ public class TriangularDistributionSampler extends UniformDistributionSampler {
   			TriangularDistribution distribution = new TriangularDistribution (
   					random,
   					lowerUpperBin.getKey(), 	// lower bound
-  					lowerUpperBin.getValue(), 	// upper bound
-  					lowerUpperBin.getValue() 	// mode
+  					mode, 					// commons-math takes the mode second
+  					lowerUpperBin.getValue() 	// upper bound
 					);
   			
   			return (float)distribution.sample();
