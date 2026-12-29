@@ -438,16 +438,35 @@ public class ModelToolsTest {
 
 	@Test
 	public void theyComeBackFromTheBeliefs() throws Throwable {
+		comeBackFromTheBeliefs(false);
+	}
+
+	/** With the cards of #2989, the canvas of <i>Model</i> stays where it is. */
+	@Test
+	public void theyComeBackFromTheCards() throws Throwable {
+		comeBackFromTheBeliefs(true);
+	}
+
+	/** @param cards false for a plug-in's algorithm, whose compiled network shows on the canvas of <i>Model</i> */
+	private void comeBackFromTheBeliefs(boolean cards) throws Throwable {
 		open("new", new FlatLightLaf(),
 				(ProbabilisticNetwork) new NetIO().load(new File(getClass().getResource("/testCases/asia.net").toURI())));
 		EdtTestSupport.runOnEdt(() -> {
 			press(GraphAction.CREATE_PROBABILISTIC_NODE, 2);
+			if (!cards) {
+				window.getController().setInferenceAlgorithm(new unbbayes.prs.bn.JunctionTreeAlgorithm() { });
+			}
 			assertTrue(window.getController().compileNetwork());
 			window.changeToPNCompilationPane();
 		});
 		check(GraphAction.NONE, 8);
 		EdtTestSupport.runOnEdt(() -> {
-			assertFalse(window.getNetWindowEdition().hasCanvas(window.getJspGraph()));
+			assertEquals(cards, window.getBeliefs().isOpen());
+			if (cards) {
+				assertTrue(window.getNetWindowEdition().hasCanvas(window.getJspGraph()));
+			} else {
+				assertFalse(window.getNetWindowEdition().hasCanvas(window.getJspGraph()));
+			}
 			window.changeToPNEditionPane();
 			assertTrue(window.getNetWindowEdition().hasCanvas(window.getJspGraph()));
 		});

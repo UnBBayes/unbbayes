@@ -544,7 +544,7 @@ public class NetworkBeliefsTest {
 			assertTrue(observed().isEmpty());
 			assertTrue("made here, so it stays here", window.isCompiled());
 			String tip = menu.nameNow(EditMenu.Command.UNDO);
-			assertTrue(tip, tip.startsWith(isPortuguese() ? "Desfazer em Modelo: " : "Undo in Model: "));
+			assertTrue(tip, tip.startsWith(isPortuguese() ? "Desfazer no Modelo: " : "Undo in Model: "));
 			window.getGraphPane().undo();
 			assertFalse("the edit was made in Model", window.isCompiled());
 			assertEquals(nodes, window.getSingleEntityNetwork().getNodeCount());
