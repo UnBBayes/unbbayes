@@ -370,6 +370,7 @@ public class GuiResources extends ListResourceBundle {
         {"viewBeliefs","Beliefs"},
         {"modelMore","More"},
         {"seeBeliefs","See beliefs"},
+        {"seeBeliefsEmpty","Add a node first."},
         {"seeBeliefsHint","Compile the network and show its beliefs"},
         {"moreAccuracy","Test its accuracy\u2026"},
         {"moreGroups","Groups of nodes\u2026"},

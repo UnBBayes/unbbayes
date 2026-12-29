@@ -168,12 +168,64 @@ public class ModelHeaderTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(find(header(), "seeBeliefs", JButton.class).isEnabled());
 			assertFalse(find(header(), "viewBeliefs", javax.swing.AbstractButton.class).isEnabled());
+			String why = isPortuguese() ? "Adicione um nó antes." : "Add a node first.";
+			assertEquals(why, find(header(), "seeBeliefs", JButton.class).getToolTipText());
+			assertEquals(why, find(header(), "viewBeliefs", javax.swing.AbstractButton.class).getToolTipText());
 			window.getNetWindowEdition().setEditingEnabled(false);
 			assertFalse(find(header(), "modelMore", JButton.class).isEnabled());
 			window.getNetWindowEdition().setEditingEnabled(true);
 			assertTrue(find(header(), "modelMore", JButton.class).isEnabled());
 			assertFalse("still none", find(header(), "seeBeliefs", JButton.class).isEnabled());
 		});
+	}
+
+	@Test
+	public void theHintSaysWhatSeeBeliefsDoesOnceThereIsANode() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		EdtTestSupport.runOnEdt(() -> {
+			find(window.getNetWindowEdition(), GraphAction.CREATE_PROBABILISTIC_NODE.name(), WordTool.class).doClick(0);
+			click(window.getGraphPane(), 200, 100);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JButton see = find(header(), "seeBeliefs", JButton.class);
+			assertTrue(see.isEnabled());
+			assertEquals(isPortuguese() ? "Compilar a rede e mostrar suas crenças" : "Compile the network and show its beliefs",
+					see.getToolTipText());
+		});
+	}
+
+	/** Swing closes the menu at the press; the release of the same click must not open it again. */
+	@Test
+	public void aSecondClickClosesTheMenu() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		java.awt.Point[] place = {null, frame.getLocationOnScreen()};
+		for (int i = 0; i < 50 && !place[1].equals(place[0]); i++) { // a window that still moves closes its menus
+			Thread.sleep(100);
+			place[0] = place[1];
+			place[1] = frame.getLocationOnScreen();
+		}
+		for (String name : new String[] {"modelMore", GraphAction.ADD_PLUGIN_NODE.name()}) {
+			javax.swing.AbstractButton button = find(window.getNetWindowEdition(), name, javax.swing.AbstractButton.class);
+			for (int click = 1; click <= 4; click++) {
+				boolean open = click % 2 == 1;
+				long when = 1000 * click;
+				for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED}) {
+					// through the queue, as real ones, because Swing's menus ask it for the event
+					java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new MouseEvent(button, id, when,
+							id == MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0, 5, 5, 1, false,
+							MouseEvent.BUTTON1));
+				}
+				EdtTestSupport.settle();
+				EdtTestSupport.runOnEdt(() -> {
+					assertEquals(name + ", " + when, open, javax.swing.MenuSelectionManager.defaultManager().getSelectedPath().length > 0);
+					if (name.equals("modelMore")) {
+						assertEquals("outlined while the menu is open", open, button.getClientProperty("FlatLaf.style") != null);
+					}
+				});
+			}
+		}
 	}
 
 	@Test
@@ -248,6 +300,8 @@ public class ModelHeaderTest {
 			pane.getTbEdition().getBtnAddDecisionNode().setVisible(false);
 			pane.getBtnCompile().setVisible(false);
 			own.addActionListener(e -> pressed[0]++);
+			own.setText(null);
+			own.setToolTipText("Type of the node");
 			pane.getTbEdition().add(own);
 			pane.getCenterPanel().setBottomComponent(window.getJspGraph());
 			window.getContentPane().add(pane, "plug-in");
@@ -264,6 +318,7 @@ public class ModelHeaderTest {
 			assertEquals("the canvas is under them", tools.getY() + tools.getHeight(), window.getJspGraph().getY());
 			assertTrue("its button", own.isShowing() && own.getWidth() > 0);
 			assertTrue("before Delete", own.getLocationOnScreen().x < find(tools, "toolDelete", WordTool.class).getLocationOnScreen().x);
+			assertEquals("for screen readers", "Type of the node", own.getAccessibleContext().getAccessibleName());
 			assertEquals("OOBN's menu opens at its button", 0, own.getX());
 			own.doClick(0);
 			assertEquals(1, pressed[0]);
@@ -319,10 +374,10 @@ public class ModelHeaderTest {
 				BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = image.createGraphics();
 		g.scale(2, 2);
-		frame.getContentPane().printAll(g);
 		JButton button = find(header(), "modelMore", JButton.class);
-		javax.swing.JPopupMenu menu = more();
-		menu.show(button, button.getWidth() - menu.getPreferredSize().width, button.getHeight());
+		button.doClick(0);
+		javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) javax.swing.MenuSelectionManager.defaultManager().getSelectedPath()[0];
+		frame.getContentPane().printAll(g);
 		java.awt.Point corner = javax.swing.SwingUtilities.convertPoint(button, button.getWidth() - menu.getWidth(), button.getHeight(),
 				frame.getContentPane());
 		g.translate(corner.x, corner.y);
