@@ -16,6 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.function.BooleanSupplier;
 
+import org.java.plugin.registry.Version;
 import org.json.JSONObject;
 
 import com.sun.net.httpserver.HttpServer;
@@ -156,10 +157,147 @@ public final class Shelf {
 		return new Shelf(folder, null, false, null, java.awt.EventQueue::invokeLater, releases);
 	}
 
+	/** What the next window finds after a start that didn't make every change. */
+	public static final class Start {
+
+		private final Folder folder;
+		private final PluginList before;
+
+		/** @param installed those that the user has, from these releases */
+		public Start(File root, String[] installed, String... releases) throws IOException {
+			folder = new Folder(root);
+			before = Folder.list(releases);
+			if (installed.length > 0) {
+				folder.install(before, installed);
+			}
+		}
+
+		/** Something is updated or installed at the next start. */
+		public Start add(String... wanted) throws IOException {
+			folder.add(before, wanted);
+			return this;
+		}
+
+		public Start remove(String name) throws IOException {
+			WaitingChanges waiting = folder.waiting();
+			waiting.remove(waiting.getSet().getCopy(name));
+			waiting.save();
+			return this;
+		}
+
+		/** Somebody deletes what was downloaded. */
+		public Start delete(String nameAndVersion) {
+			PluginInstaller.deleteQuietly(getArriving("ready/" + nameAndVersion.replace(' ', '-')));
+			return this;
+		}
+
+		/** Writes down why changes weren't made, as the start does. @param names all that weren't made */
+		public Start fail(WaitingChange.Failure why, String... names) throws IOException {
+			List<WaitingChange> all = new ArrayList<WaitingChange>();
+			for (WaitingChange each : WaitingChanges.read(getArriving(""))) {
+				all.add(Arrays.asList(names).contains(each.getName()) ? each.withFailure(why) : each);
+			}
+			WaitingChanges.write(new Disk(), getArriving(""), all);
+			return this;
+		}
+
+		/** Starts UnBBayes. */
+		public Start start() throws IOException {
+			folder.restart();
+			return this;
+		}
+
+		/** Starts it, and no folder can be moved from this move on. */
+		public Start start(int from) throws IOException {
+			int[] count = { 0 };
+			folder.restart(new Disk() {
+				@Override
+				void move(java.nio.file.Path source, java.nio.file.Path to) throws IOException {
+					if (++count[0] >= from) {
+						throw new java.nio.file.FileSystemException(source.toString());
+					}
+					super.move(source, to);
+				}
+			});
+			return this;
+		}
+
+		/** Starts one of another version. */
+		public Start start(String unbbayes) throws IOException {
+			PluginExchange.run(folder.plugins, folder.others(), Version.parse(unbbayes), true, new Disk());
+			return this;
+		}
+
+		/** Damages a file in <code>.arriving</code>, or makes it. */
+		public Start damage(String file) throws IOException {
+			java.nio.file.Files.write(getArriving(file), "{".getBytes());
+			return this;
+		}
+
+		/** Puts a folder beside the installed ones. */
+		public Start unzip(String id, String version, String core, String... needs) throws IOException {
+			Folder.unzip(folder.plugins, id + "-" + version, Folder.manifest(id, version, core, needs));
+			return this;
+		}
+
+		private java.nio.file.Path getArriving(String name) {
+			return folder.plugins.toPath().resolve(PluginInstaller.ARRIVING).resolve(name);
+		}
+
+		public File getFolder() {
+			return folder.plugins;
+		}
+
+		/** Opens the window. @param texts for some plug-ins, as they are in <code>page.json</code>; mostly empty */
+		public Shelf open(Map<String, String> texts, boolean offline, String... releases) throws IOException {
+			Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
+			texts.forEach((name, text) -> pages.put(name, PluginPage.read(new JSONObject(text))));
+			return new Shelf(folder, null, offline, pages, java.awt.EventQueue::invokeLater, releases);
+		}
+
+		public Shelf open(String... releases) throws IOException {
+			return open(new HashMap<String, String>(), false, releases);
+		}
+
+		public Shelf open(Blocked blocked, String... releases) throws IOException {
+			return new Shelf(folder, blocked, false, null, java.awt.EventQueue::invokeLater, releases);
+		}
+
+		/** Adds one change to those that wait, although it doesn't fit. */
+		public Start addAnyway(String nameAndVersion) throws IOException {
+			PluginRelease release = Folder.release(before, nameAndVersion);
+			folder.prepare(release);
+			List<WaitingChange> all = new ArrayList<WaitingChange>(WaitingChanges.read(getArriving("")));
+			PluginCopy old = folder.waiting().getSet().getCopy(release.getName());
+			all.add(new WaitingChange(release.getName(), release.getName(), old == null ? null : old.getVersion(), release, true, new ArrayList<String>(),
+					new ArrayList<String>(), null));
+			WaitingChanges.write(new Disk(), getArriving(""), all);
+			return this;
+		}
+
+		public Start write(String file, String text) throws IOException {
+			java.nio.file.Files.createDirectories(getArriving(""));
+			PluginInstaller.deleteQuietly(getArriving(file));
+			java.nio.file.Files.write(getArriving(file), text.getBytes());
+			return this;
+		}
+	}
+
 	/** Makes it one without versions that work together, although not every way was tried. */
 	public void findNoWay(String id) {
 		get(id).state = PluginEntry.State.NO_WAY;
 		get(id).everyWayTried = false;
+	}
+
+	/** Makes it one whose installation of an older version failed. */
+	public void failWith(String id, String version) {
+		PluginEntry entry = get(id);
+		entry.failure = PluginInstallException.Kind.DOWNLOAD_STOPPED;
+		entry.failed = shelf.getRelease(id, version);
+	}
+
+	public void setConnection(Connection connection) {
+		shelf.setConnection(connection);
 	}
 
 	private static final List<String> UPDATED = Arrays.asList("unbbayes.learning", "unbbayes.prs.mebn", "unbbayes.model.umpst");

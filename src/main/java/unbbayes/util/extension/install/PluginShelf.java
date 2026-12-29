@@ -907,7 +907,9 @@ public final class PluginShelf {
 		if (wasWaiting) {
 			save();
 		}
-		get(again.stream().filter(each -> each.failure != null).collect(Collectors.toList()));
+		List<PluginEntry> failed = again.stream().filter(each -> each.failure != null).collect(Collectors.toList());
+		failed.forEach(each -> each.failed = asPublishedNow(each));
+		get(failed);
 		if (wasWaiting) {
 			refresh();
 		}
@@ -1045,6 +1047,18 @@ public final class PluginShelf {
 		batch.remove(change.getKey());
 	}
 
+	/**
+	 * What waited was written down at an earlier time. Since then the address or the check sum can have been corrected.
+	 * @return the version that failed as the list has it now; the newest one if the list no longer has it
+	 */
+	private PluginRelease asPublishedNow(PluginEntry entry) {
+		if (entry.failed == null) {
+			return null;
+		}
+		return list.getReleases(entry.failed.getName()).stream().filter(each -> each.getVersion().equals(entry.failed.getVersion())).findFirst()
+				.orElse(entry.newest != null ? entry.newest : entry.failed);
+	}
+
 	private void save() {
 		try {
 			unsaved = true;
@@ -1110,6 +1124,16 @@ public final class PluginShelf {
 		entry.failure = null;
 		save();
 		refresh();
+	}
+
+	/** For tests: a list that can't be used. */
+	void setConnection(Connection connection) {
+		this.connection = connection;
+	}
+
+	/** For tests: one of the published versions. */
+	PluginRelease getRelease(String name, String version) {
+		return list.getReleases(name).stream().filter(each -> each.getVersion().equals(version)).findFirst().get();
 	}
 
 	/** For tests: waits after {@link #close()} until the last download has ended. */
