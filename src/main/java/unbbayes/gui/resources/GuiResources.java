@@ -627,6 +627,7 @@ public class GuiResources extends ListResourceBundle {
         {"updateWrites","With this algorithm, an update writes your evidence into the network. Undo can't take that back."},
         {"updateChanges","An update with this algorithm changes the network. Undo can't take that back."},
         {"updateHere","Update here"},
+        {"updateNow","Update"},
         {"updateRemoved","Removed: {0}. Their effect is in the tables and arcs."},
         {"updateRemovedOne","Removed: {0}. Its effect is in the tables and arcs."},
         {"updateChanged","The update changed the network."},

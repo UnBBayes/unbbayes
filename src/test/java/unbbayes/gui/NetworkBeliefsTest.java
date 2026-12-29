@@ -56,6 +56,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
@@ -1528,6 +1529,34 @@ public class NetworkBeliefsTest {
 	}
 
 	/** Another algorithm compiles on a thread of its own. What was counted counts again, and what waited waits. */
+	/** With <i>Update while I work</i> off, a line with <i>Update</i> stands above the cards, which are faded (#3001). */
+	@Test
+	public void oldBeliefsSayItFadeAndUpdate() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		int[] fresh = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(find(window, "updateLine").isVisible());
+			fresh[0] = lookOf(window.getBeliefs().getCanvas());
+		});
+		click("S", 0);
+		click("S", 0); // taken back: nothing waits
+		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+		click("S", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(find(window, "updateLine").isVisible());
+			assertEquals(word("detailsOld"), updateLine());
+			JButton update = (JButton) find(window, "updateHere");
+			assertEquals(word("updateNow"), update.getText());
+			assertTrue(find(window, "updateKeys").isVisible());
+			assertTrue("faded", lookOf(window.getBeliefs().getCanvas()) != fresh[0]);
+			update.doClick(0);
+		});
+		await(() -> !beliefs().getUpdates().isOutOfDate());
+		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+	}
+
 	@Test
 	public void anotherAlgorithmFromBeliefs() throws Throwable {
 		open(load(ASIA));
@@ -3243,6 +3272,25 @@ public class NetworkBeliefsTest {
 	}
 
 	/** Shapes beside cards, one of them observed and one with uncertain evidence, for the pull request. */
+	@Test
+	public void picturesOfOldBeliefs() throws Throwable {
+		for (FlatLaf look : looks()) {
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			click("A", 0);
+			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+			click("X", 0);
+			click("L", -1);
+			picture(look, "old-");
+			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(true));
+			await(() -> !beliefs().getUpdates().isOutOfDate());
+		}
+	}
+
 	@Test
 	public void picturesOfShapes() throws Throwable {
 		for (FlatLaf look : looks()) {

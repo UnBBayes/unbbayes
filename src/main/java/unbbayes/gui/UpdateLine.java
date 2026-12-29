@@ -4,15 +4,20 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.GridBagConstraints;
 import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+
+import unbbayes.gui.util.Shortcuts;
 
 /**
  * The line above the cards of <i>Beliefs</i> that says what an update does, when it changes the network for good, with <i>Update here</i>
@@ -24,7 +29,10 @@ final class UpdateLine extends JPanel {
 
 	private final WrappedText text = new WrappedText(false);
 
-	/** @param update what <i>Update here</i> does */
+	private final JButton button = new JButton();
+	private final JLabel keys = new JLabel(Shortcuts.isMac() ? "\u2318\u21a9" : "Ctrl+Enter");
+
+	/** @param update what the button does */
 	UpdateLine(ResourceBundle words, Runnable update) {
 		super(new BorderLayout(UIScale.scale(12), 0));
 		setName("updateLine");
@@ -33,21 +41,32 @@ final class UpdateLine extends JPanel {
 		place.setOpaque(false);
 		text.setName("updateLineText");
 		place.add(text);
-		JButton here = new JButton(words.getString("updateHere"));
-		here.setName("updateHere");
-		here.addActionListener(e -> update.run());
+		button.setName("updateHere");
+		button.addActionListener(e -> update.run());
+		keys.setName("updateKeys");
 		JPanel middle = new JPanel(new GridBagLayout()); // the button keeps its height beside a text of three lines
 		middle.setOpaque(false);
-		middle.add(here);
+		GridBagConstraints beside = new GridBagConstraints();
+		beside.insets = new Insets(0, 0, 0, UIScale.scale(12));
+		middle.add(keys, beside);
+		middle.add(button);
 		add(place, BorderLayout.CENTER);
 		add(middle, BorderLayout.EAST);
 		setVisible(false);
 	}
 
-	/** @param what in bold, what is the case now. @param then what an update does */
-	void setText(String what, String then) {
-		text.setWords("", what, " " + then);
-		getAccessibleContext().setAccessibleName(what + " " + then);
+	/**
+	 * @param what  in bold, what is the case now
+	 * @param then  what an update does, or an empty text
+	 * @param name  what the button says
+	 * @param byKey whether the key of <i>Update now</i> does what the button does
+	 */
+	void setText(String what, String then, String name, boolean byKey) {
+		String rest = then.isEmpty() ? "" : " " + then;
+		text.setWords("", what, rest);
+		getAccessibleContext().setAccessibleName(what + rest);
+		button.setText(name);
+		keys.setVisible(byKey);
 	}
 
 	/** Follows the theme. */

@@ -625,6 +625,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"updateWrites","Com este algoritmo, a atualização grava suas evidências na rede. Não dá para desfazer."},
         {"updateChanges","A atualização com este algoritmo muda a rede. Não dá para desfazer."},
         {"updateHere","Atualizar aqui"},
+        {"updateNow","Atualizar"},
         {"updateRemoved","Removidos: {0}. O efeito deles está nas tabelas e nos arcos."},
         {"updateRemovedOne","Removido: {0}. O efeito dele está nas tabelas e nos arcos."},
         {"updateChanged","A atualização mudou a rede."},

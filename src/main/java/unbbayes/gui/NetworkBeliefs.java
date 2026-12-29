@@ -181,7 +181,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		panel = new SidePanel(words);
 		panel.setContent(details);
 		list = new BeliefsList(this, shown, observer, this::openMenu, words);
-		updateLine = new UpdateLine(words, this::updateHere);
+		updateLine = new UpdateLine(words, () -> {
+			if (updates.isNetworkChanging()) {
+				updateHere();
+			} else {
+				updates.update();
+			}
+		});
 		columns = new EditorColumns(list, updateLine.above(scroll), panel, words);
 		panel.addCloseListener(e -> {
 			canvas.setSelectedNode(null);
@@ -557,14 +563,21 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 	}
 
-	/** The line above the cards that says what an update does to the network, while evidence waits for it. */
+	/**
+	 * The line above the cards while the beliefs are from before the last change, and the cards faded. For an algorithm whose update changes the
+	 * network, it says what the update does.
+	 */
 	private void showUpdateLine() {
-		boolean waits = open && updates.isNetworkChanging() && updates.isOutOfDate();
-		if (waits) {
+		boolean waits = open && updates.isOutOfDate() && !updates.isRunning(); // while it runs, the wait shows
+		canvas.setOutOfDate(waits);
+		if (waits && !updates.isNetworkChanging()) {
+			updateLine.setText(words.getString("detailsOld"), "", words.getString("updateNow"), true);
+		} else if (waits) {
 			List<INode> gone = updates.getNodesToBeRemoved();
 			updateLine.setText(words.getString("beliefsNotCounted"), gone == null ? words.getString("updateChanges")
 					: gone.isEmpty() ? words.getString("updateWrites")
-					: gone.size() == 1 ? words.getString("updateRemovesOne") : MessageFormat.format(words.getString("updateRemoves"), gone.size()));
+					: gone.size() == 1 ? words.getString("updateRemovesOne") : MessageFormat.format(words.getString("updateRemoves"), gone.size()),
+					words.getString("updateHere"), false);
 		}
 		updateLine.setVisible(waits);
 	}
