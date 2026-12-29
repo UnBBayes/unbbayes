@@ -4,6 +4,7 @@ import java.util.List;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.util.FloatCollection;
 
@@ -66,7 +67,7 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	 */
 	public void removeVariable(unbbayes.prs.INode variavel) {
 		computeFactors();
-		int index = variableList.indexOf(variavel);
+		int index = SameName.indexOf(variableList, variavel);
 		if (variavel.getType() == Node.DECISION_NODE_TYPE) {
 			DecisionNode decision = (DecisionNode) variavel;
 			int statesSize = keepOpenOptions(decision, index);
@@ -114,7 +115,7 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	 * @param normalize True if is to normalize the cpt after the node remotion
 	 */	
 	public void removeVariable(unbbayes.prs.INode variable, boolean normalize){
-		int index = variableList.indexOf(variable);
+		int index = SameName.indexOf(variableList, variable);
 		if (index < 0) {
 			// variable not found. Ignore it.
 			return;

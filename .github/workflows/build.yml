@@ -274,7 +274,14 @@ jobs:
         if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         env:
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
+          # notes every place that compares two different nodes by their name (#37); the next step reads it
+          UNBBAYES_EQUAL_BY_NAME: ${{ runner.temp }}/equal-by-name
         run: xvfb-run -a mvn -B test
+
+      # In Core 5.0 a node is to be equal only to itself. Until then, nothing in the core may rely on the name (#37).
+      - name: No place in the core compares nodes by name through equals
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
+        run: python3 tools/checks/equal_by_name.py "$RUNNER_TEMP/equal-by-name"
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}

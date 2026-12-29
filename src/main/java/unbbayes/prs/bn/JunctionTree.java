@@ -11,6 +11,7 @@ import java.util.Set;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
@@ -1451,8 +1452,8 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		
 		// get the intersection between the nodes in pivot and nodesToContain
-		List<INode> intersection = new ArrayList<INode>(nodesToContain);
-		intersection.retainAll(pivot.getNodes());
+		// by name, here and below: the nodes can be of another network, such as a copy of this one
+		List<INode> intersection = SameName.intersection(nodesToContain, pivot.getNodes());
 		
 		// if pivot contains nothing about nodesToContain, then no separators and adjacent nodes can contain all nodesToContain
 		if (intersection.isEmpty()) {
@@ -1465,7 +1466,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 				Separator separator = getSeparator(pivot, pivot.getParent());
 				// do not re-visit it if it's in output already
 				if (separator!= null && !SetToolkit.containsExact(output, separator)) {
-					if (separator.getNodes().containsAll(nodesToContain)) {
+					if (SameName.containsAll(separator.getNodes(), nodesToContain)) {
 						output.add(separator);
 						addedQuantity++;
 						// do not visit other cliques if we reached maxCount
@@ -1493,7 +1494,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 					Separator separator = getSeparator(pivot, child);
 					// visit child if its not null and not visited yet
 					if (separator!= null && !SetToolkit.containsExact(output, separator)) {
-						if (separator.getNodes().containsAll(nodesToContain)) {
+						if (SameName.containsAll(separator.getNodes(), nodesToContain)) {
 							output.add(separator);
 							addedQuantity++;
 							// do not visit other cliques if we reached maxCount
@@ -1514,7 +1515,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			}
 		} else { // we are only considering cliques
 			// check pivot
-			if (pivot.getNodes() != null && pivot.getNodes().containsAll(nodesToContain)) {
+			if (pivot.getNodes() != null && SameName.containsAll(pivot.getNodes(), nodesToContain)) {
 				// add pivot to output
 				output.add(pivot);
 				addedQuantity++;
