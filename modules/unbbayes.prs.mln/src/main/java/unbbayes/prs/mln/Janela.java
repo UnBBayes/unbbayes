@@ -139,8 +139,6 @@ public class Janela extends JPanel implements KeyListener{
 	private JButton evdLoadButton = null;
 	private JButton qryLoadButton = null;
 	private JButton mlnSaveButton = null;
-	private JButton EvdSaveButton = null;
-	private JButton QrySaveButton = null;
 	private JButton sendQryButton = null;
 	private JButton paramApplyButton = null;
 	private JButton paramSaveButton = null;
@@ -279,6 +277,11 @@ public class Janela extends JPanel implements KeyListener{
 		try {
 			parametersFile = DatabaseConfiguration.findPluginFile(ParametersFile.NAME);
 			parameters.addAll(ParametersFile.read(parametersFile));
+			if (parameters.isEmpty()) {
+				// as a missing file: with nowhere to write, Apply and Save leave it as it is (#3096)
+				parametersProblem = Texts.get("parametersMissing", parametersFile.getPath());
+				parametersFile = null;
+			}
 		} catch (IOException ex) {
 			ex.printStackTrace();
 			parametersFile = null;
@@ -496,14 +499,6 @@ public class Janela extends JPanel implements KeyListener{
 		c.gridx = 6; c.gridy = 0;
 		mlnSaveButton = getJButton(Texts.get("save"));
 		loadPanel.add(mlnSaveButton, c);
-		
-		c.gridx = 6; c.gridy = 1;
-		EvdSaveButton = getJButton(Texts.get("save"));
-		loadPanel.add(EvdSaveButton, c);
-		
-		c.gridx = 6; c.gridy = 2;
-		QrySaveButton = getJButton(Texts.get("save"));
-		loadPanel.add(QrySaveButton, c);
 		
 		addPredButton = getJButton(Texts.get("addPredicate"));
 		addPredButton.setEnabled(false);
