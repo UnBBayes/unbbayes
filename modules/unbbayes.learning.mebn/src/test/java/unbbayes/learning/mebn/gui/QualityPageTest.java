@@ -328,7 +328,6 @@ public class QualityPageTest {
 	}
 
 
-	/** The limits are copies of the program's: this keeps them together. Only where its sources are beside this module. */
 	/** Quality names the prior when it isn't the usual one (#3399). A report from before the choice names none. */
 	@Test
 	public void cell1IsSaid() throws Exception {
@@ -339,6 +338,7 @@ public class QualityPageTest {
 		assertTrue(words(report.put("prior", "CELL1")).notes().toString(), words(report).notes().contains(note));
 	}
 
+	/** The limits are copies of the program's: this keeps them together. Only where its sources are beside this module. */
 	@Test
 	public void theLimitsAreTheProgramsOwn() throws Exception {
 		File program = new File("../../python/mebn-learning/src/mebn_learning");

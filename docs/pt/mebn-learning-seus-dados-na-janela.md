@@ -19,16 +19,16 @@ O botão **Ajuda** trouxe você aqui a partir de *Testar o aprendiz*? Essa parte
 
 ## O que você precisa
 
-1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
-   `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.24.0`, descompacte o novo nela e apague a pasta do antigo.
-2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.4.0-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
-   Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se você tem a 0.2.0, apague antes a pasta `unbbayes.learning.mebn-0.2.0` que está nela.
+1. **O UnBBayes** 4.53.0 ou mais novo (mas não 5.0), com o plug-in MEBN [1.26.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.26.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
+   `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.25.0`, descompacte o novo nela e apague a pasta do antigo.
+2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.5.0-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.5.0).
+   Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se ela já tem uma pasta `unbbayes.learning.mebn-…` de uma versão mais antiga, apague-a antes.
 3. **O [uv](https://docs.astral.sh/uv/getting-started/installation/),** um instalador gratuito de programas em Python. Quem aprende é um pequeno
    programa separado, que o UnBBayes instala com ele.
 4. **As tabelas do exemplo.** Crie uma pasta chamada `flights` e salve nela estes três arquivos:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/planes.csv) e
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/planes.csv) e
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/flights/weather.csv).
    Se o navegador mostrar o texto em vez de salvar, use *Salvar página como* e mantenha o nome.
 
 Os dados são reais: voos que saíram dos três aeroportos de Nova York em 2013.
@@ -56,7 +56,7 @@ Escolha **Ferramentas > Aprendizado MEBN...**.
 ![A página inicial: Aprender dos seus dados e Testar o aprendiz](../assets/tutorials/mebn-learning-own-data-pt/dark/01-start.png#only-dark)
 
 Na primeira vez, um cartão diz que falta o programa que aprende. Clique em **Instalar** e espere o cartão sumir.
-Se você tem um programa mais antigo, como o 0.3.1, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.4.0**.
+Se você tem um programa mais antigo, como o 0.3.1, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.5.0**.
 
 **Só quer dar uma olhada?** Clique em **Experimentar tabelas de exemplo**. Ele copia um conjunto pequeno de tabelas para a pasta
 `.unbbayes/mebn-learning-examples/vehicles`, na sua pasta pessoal, e as abre: 400 objetos, com as regiões onde estão e os laudos sobre eles. Um programa as
@@ -274,8 +274,8 @@ A janela diz que 120 é mais que qualquer temperatura com que o modelo aprendeu 
 
 Um avião tem um fabricante só. Mas uma cidade tem muitas casas, e então "a cor das casas" não é um valor só. O aprendiz tem dois modos de olhar para elas: se **ao menos uma**
 casa é azul, e qual é a cor **mais comum**. Um exemplo pequeno mostra a diferença. Crie uma pasta chamada `towns` e salve nela estes dois arquivos:
-[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/town.csv) (as cidades) e
-[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/house.csv) (as casas). Eles foram inventados, por isso conhecemos a regra: no clima frio (`cold`), o estilo da cidade
+[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/towns/town.csv) (as cidades) e
+[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.5.0/python/mebn-learning/examples/towns/house.csv) (as casas). Eles foram inventados, por isso conhecemos a regra: no clima frio (`cold`), o estilo da cidade
 (`style`) é a cor (`paint`) que a maioria das casas tem. No quente (`hot`), é branco (`white`).
 
 1. Clique em **Página inicial** e abra a pasta `towns` em **Aprender dos seus dados**. Duas tabelas precisam de uma chave. Clique em **Usar esta chave** nas duas: `id` está certo, e a ligação de `house` para `town` também.
