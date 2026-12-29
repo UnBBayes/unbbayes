@@ -199,4 +199,9 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 //	}
 
 	
+
+	@Override
+	public boolean isLeastProbableExplanation() {
+		return true;
+	}
 }
