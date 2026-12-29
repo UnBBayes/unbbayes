@@ -111,8 +111,8 @@ e inicie o UnBBayes por um terminal.
 
 ## O que mudou no núcleo
 
-**A 5.0 retira os caminhos pelos quais o modelo e os algoritmos chegavam à janela**, listados [abaixo](#retirados-na-50).
-Fora isso, até agora nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura. Comparamos todos os públicos e
+**A 5.0 retira os caminhos pelos quais o modelo e os algoritmos chegavam à janela, e alguns nomes antigos que tinham
+substituto,** todos listados [abaixo](#retirados-na-50). Fora isso, até agora nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura. Comparamos todos os públicos e
 protegidos com o núcleo da `main` em 29 de dezembro de 2026. Estes funcionam de outro modo, e um plug-in que os usa talvez
 precise mudar:
 
@@ -172,6 +172,25 @@ public void setMediator(INetworkMediator mediator) {
 ```
 
 (`setStatusListener` representa um método do seu próprio algoritmo.)
+
+Nomes antigos que tinham substituto também saem. Nenhum plug-in daqui os usava; a última versão com eles é a 4.54.1:
+
+| Retirado | No lugar |
+|---|---|
+| `NodeList` | `java.util.List<Node>` |
+| `unbbayes.gui.undo.NodeEdit`, `NodeGroupEdit` | as classes de mesmo nome em `unbbayes.prs.undo` |
+| `UShapeState.getStandardDeviation`, `setStandardDeviation` (deixaram de ser públicos) | `getStateStatistics()` e `setStateStatistics(..)` |
+| `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, o campo `strTextOutputMode` e os dois `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
+| `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` e `update()` |
+| `GraphPane.updateAllNodesName` | `setLabelUpdaterChain(..)` |
+| o campo `GraphPane.net` (deixou de ser público) | `getGraph()` |
+| `GlobalOptionsDialog.getPluginManager`, `getPluginDirectory`, `setPluginDirectory`, `getPluginCoreID`, `setPluginCoreID`, `getAlgorithmExtensionPoint`, `setAlgorithmExtensionPoint` | `getAlgorithmOptionPanelPluginManager()` |
+| `GlobalOptionsDialog.getDefaultAlgorithms` | nada: os algoritmos padrão são carregados como plug-ins |
+| `HierarchicDefinitionPane.release` | nada a chamar |
+| `UnBBayesFrame.showPluginDependencyError` | `PluginProblemsNotice` diz o nome dos plug-ins |
+| `JunctionTree.distributeEvidences(Clique)` | `distributeEvidences(Clique, boolean)` com `true` |
+| `JunctionTreeAlgorithm.isDecisionLinksLeftOut` | nada: nenhum arco é deixado de fora |
+| `DebuggingObjectOutputStream` | sem substituto: não carregava no Java 17 ou mais novo |
 
 **Se a sua classe estende `LikelihoodWeightingSampling`** e tem o seu próprio `simulate(int)`: chame `sampleWithEvidence` para
 um nó com evidência incerta ou com o achado *não é este estado*, e `weighDependentEvidence` no fim de cada tentativa

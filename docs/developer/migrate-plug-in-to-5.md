@@ -109,8 +109,8 @@ UnBBayes 5 and start UnBBayes from a terminal.
 
 ## What changed in the core
 
-**5.0 takes away the ways by which the model and the algorithms reached the window**, listed [below](#gone-in-50).
-Otherwise no public class or method of 4.54.0 is gone or has another signature so far. We compared every public and protected one
+**5.0 takes away the ways by which the model and the algorithms reached the window, and some old names that had a
+replacement,** all listed [below](#gone-in-50). Otherwise no public class or method of 4.54.0 is gone or has another signature so far. We compared every public and protected one
 with the core on `main` on 29 December 2026. These work differently, and a plug-in that uses them may have to change:
 
 | What | Until 4.54 | In 5.0 | What to do |
@@ -169,6 +169,25 @@ public void setMediator(INetworkMediator mediator) {
 ```
 
 (`setStatusListener` stands for a method of your own algorithm.)
+
+Old names that had a replacement also go. None of the plug-ins here used them; the last version with them is 4.54.1:
+
+| Gone | Instead |
+|---|---|
+| `NodeList` | `java.util.List<Node>` |
+| `unbbayes.gui.undo.NodeEdit`, `NodeGroupEdit` | the classes of the same name in `unbbayes.prs.undo` |
+| `UShapeState.getStandardDeviation`, `setStandardDeviation` (no longer public) | `getStateStatistics()` and `setStateStatistics(..)` |
+| `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, the field `strTextOutputMode` and the two `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
+| `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` and `update()` |
+| `GraphPane.updateAllNodesName` | `setLabelUpdaterChain(..)` |
+| the field `GraphPane.net` (no longer public) | `getGraph()` |
+| `GlobalOptionsDialog.getPluginManager`, `getPluginDirectory`, `setPluginDirectory`, `getPluginCoreID`, `setPluginCoreID`, `getAlgorithmExtensionPoint`, `setAlgorithmExtensionPoint` | `getAlgorithmOptionPanelPluginManager()` |
+| `GlobalOptionsDialog.getDefaultAlgorithms` | nothing: the default algorithms load as plug-ins |
+| `HierarchicDefinitionPane.release` | nothing to call |
+| `UnBBayesFrame.showPluginDependencyError` | `PluginProblemsNotice` names the plug-ins |
+| `JunctionTree.distributeEvidences(Clique)` | `distributeEvidences(Clique, boolean)` with `true` |
+| `JunctionTreeAlgorithm.isDecisionLinksLeftOut` | nothing: no link is left out |
+| `DebuggingObjectOutputStream` | no replacement: it could not load on Java 17 or newer |
 
 **If your class extends `LikelihoodWeightingSampling`** and has its own `simulate(int)`: call `sampleWithEvidence` for a node
 with uncertain evidence or a finding *not this state*, and `weighDependentEvidence` at the end of each trial

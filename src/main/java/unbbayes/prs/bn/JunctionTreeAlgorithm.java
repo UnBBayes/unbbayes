@@ -2148,16 +2148,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		return order;
 	}
 
-	/**
-	 * Core 4.52 left out links of influence diagrams that made the junction tree too large. The tree doesn't need that any more (#3531).
-	 * @return false
-	 * @deprecated nothing is left out
-	 */
-	@Deprecated
-	public boolean isDecisionLinksLeftOut() {
-		return false;
-	}
-
 	/** Removes the arcs that a triangulation added to {@link ProbabilisticNetwork#getMarkovArcs()} after the first <code>size</code> ones, and rebuilds the adjacents. */
 	private void removeMarkovArcsFrom(ProbabilisticNetwork net, int size) {
 		List<Edge> arcs = net.getMarkovArcs();
