@@ -119,6 +119,20 @@ public class StartMemoryTest {
 		assertTrue(memory.isNews(memory.named(shelf.shelf)));
 	}
 
+	/** After one of the things that the message told is resolved, the others aren't news again (#4558). */
+	@Test
+	public void aResolvedPluginIsNotNews() throws Exception {
+		old("x", "org.x", "1.0.0");
+		old("y", "org.y", "1.0.0");
+		named();
+		List<PluginEntry> both = memory.named(shelf.shelf);
+		memory.tell(both);
+		assertFalse(memory.isNews(both.subList(0, 1)));
+		assertFalse("nothing left", memory.isNews(both.subList(0, 0)));
+		memory.tell(both.subList(0, 1));
+		assertTrue("back after it was resolved", memory.isNews(both));
+	}
+
 	/** <i>Update all</i> and the restart write only in UnBBayes 5's folder, so UnBBayes 4 keeps every plug-in (#4072). */
 	@Test
 	public void updateAllLeavesTheFolderOfUnBBayes4AsItIs() throws Exception {

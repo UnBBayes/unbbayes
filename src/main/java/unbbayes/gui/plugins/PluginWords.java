@@ -434,6 +434,8 @@ final class PluginWords {
 		String needed = other == null ? entry.getProblemName() : name(other);
 		String major = shelf.getUnBBayes().substring(0, shelf.getUnBBayes().indexOf('.'));
 		switch (entry.getProblem()) {
+		case DIDNT_START:
+			return get("didntStart");
 		case MADE_FOR_OLDER:
 			if (entry.getNewVersion() != null) {
 				return get("cardOldReady", entry.getProblemVersion(), major);

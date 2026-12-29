@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -184,6 +185,9 @@ public final class PluginShelf {
 	private boolean anotherOpen;
 	/** whether there are changes that couldn't be written down */
 	private boolean unsaved;
+	/** the ids of the plug-ins that the loader couldn't start */
+	private Set<String> notStarted = Collections.emptySet();
+
 	/** how many changes the last start made */
 	private int made;
 	private final Map<String, PluginEntry> entries = new TreeMap<String, PluginEntry>();
@@ -450,6 +454,10 @@ public final class PluginShelf {
 			return;
 		}
 		if (entry.used != null) {
+			if (!Collections.disjoint(notStarted, entry.used.getContains().keySet())) {
+				entry.problem = Problem.DIDNT_START;
+				return;
+			}
 			explainNewer(entry, used);
 			return;
 		}
@@ -526,6 +534,16 @@ public final class PluginShelf {
 	/** @return whether another UnBBayes is open. A restart changes nothing until it is closed */
 	public boolean isAnotherOpen() {
 		return anotherOpen;
+	}
+
+	/**
+	 * Says which plug-ins the loader couldn't start, so that they need attention (#4558). Entries are explained again at once.
+	 * @param ids ids of plug-ins, not names of ZIPs
+	 */
+	public void setNotStarted(Set<String> ids) {
+		notStarted = new HashSet<String>(ids);
+		addCopies();
+		refresh();
 	}
 
 	/** @param made how many changes the last start made, if this window opens because of it */
