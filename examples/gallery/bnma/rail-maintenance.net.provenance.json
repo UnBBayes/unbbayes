@@ -1,0 +1,247 @@
+{
+  "nodes": {
+    "Maintained": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.05,
+          0.95
+        ],
+        [
+          0.6,
+          0.4
+        ],
+        [
+          0.4,
+          0.6
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    "PressureMaps": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.4,
+        0.6
+      ]]
+    },
+    "Replaced": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.01,
+        0.99
+      ]]
+    },
+    "TonnageMaintenance": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.5,
+        0.5
+      ]]
+    },
+    "AssetFailure": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.1,
+          0.9
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.9,
+          0.1
+        ]
+      ]
+    },
+    "TestResult": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.99,
+          0.01
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.05,
+          0.95
+        ]
+      ]
+    },
+    "RailTraffic": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.2,
+        0.8
+      ]]
+    },
+    "AssetState": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.004999991,
+          0.005,
+          0.99
+        ],
+        [
+          0.1,
+          0.1,
+          0.8
+        ],
+        [
+          0.03,
+          0.07,
+          0.9
+        ],
+        [
+          0.1,
+          0.4,
+          0.5
+        ],
+        [
+          0.1,
+          0.2,
+          0.7
+        ],
+        [
+          0.65,
+          0.3,
+          0.05
+        ],
+        [
+          0.7,
+          0.2,
+          0.1
+        ],
+        [
+          0.94,
+          0.05,
+          0.01
+        ]
+      ]
+    },
+    "Damage": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.99,
+          0.00999999
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.9,
+          0.1
+        ],
+        [
+          0.45,
+          0.55
+        ],
+        [
+          0.85,
+          0.15
+        ],
+        [
+          0.4,
+          0.6
+        ],
+        [
+          0.9,
+          0.1
+        ],
+        [
+          0.55,
+          0.45
+        ],
+        [
+          0.85,
+          0.15
+        ],
+        [
+          0.35,
+          0.65
+        ],
+        [
+          0.7,
+          0.3
+        ],
+        [
+          0.25,
+          0.75
+        ]
+      ]
+    },
+    "PeriodicMaintenance": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.3,
+        0.7
+      ]]
+    },
+    "WeatherMaps": {
+      "provenance": {
+        "reference": "Rail Maintenance Modelling, by Dhananjay Thiruvady: https://bnma.co/bn/130 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.5,
+        0.4,
+        0.1
+      ]]
+    }
+  },
+  "format": "unbbayes-provenance",
+  "version": 1,
+  "network": "RailMaintenanceModelling_3"
+}

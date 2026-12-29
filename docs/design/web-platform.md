@@ -93,10 +93,21 @@ sequenceDiagram
   each accepted op gets the next version number.
 - **Durability.** An op is acknowledged only after it is committed.
 - **Idempotency.** The server keeps recent `clientOpId`s per author and network. A resent
-  op returns its original result instead of being applied twice.
+  op returns its original result instead of being applied twice. Over the WebSocket an op with a known `clientOpId`, action
+  and arguments is the same edit whoever sends it, and the log keeps its first author: a page that was left may have kept an
+  edit that a new page, or the same person after signing in, sends again (#3809).
+- **Which edits are there.** If `ready` has `logged: true`, a page may send `{type: "logged", clientOpId, ids}`. The answer is
+  `accepted`, with those of the ids that are in the log in `result.data.logged`. It comes in order with the network's edits.
+  Whoever may read the network may ask (#3809).
 - **The largest message.** `ready` has `maxMessage`: the most characters the server takes in one message
   (`unbbayes.web.ws-max-message-size`, 1,048,576 by default). The page doesn't send a larger one. A client that does
   has its connection closed with 1009, and must not send that message again (#3670).
+- **Long messages from the server come in pieces** (#3809), so that a large network also opens over a slow connection. A page
+  asks for it with `pieces=1` in the connection's address. A message of more than 64 kB (65,536 bytes) then comes as several
+  text messages: each starts with `+`, the last one with `.`, and what follows is the next part of the message. A whole message
+  starts with `{`. The page answers every piece with `{type: "piece"}`, which is not an edit and counts towards no limit. The
+  server has at most 8 pieces on their way, and closes the connection if none is confirmed for 60 seconds
+  (`unbbayes.web.ws-confirm-limit-ms`). Without `pieces=1` everything comes whole, as from an older server.
 - **Renaming with sign-in on.** `ready` may say `renameNeedsToken: true`: the network was made before accounts, and a
   rename op must then carry `ownerToken` (#2972).
 - **The end of a link.** For a network made before accounts, `ready` has `legacy: true` while its link opens it, and
@@ -107,6 +118,13 @@ sequenceDiagram
   they sign in with, because anyone can choose any name. Somebody without an account gets neither of the last two: a link may
   be passed on to anyone (#3434). A viewer's edits are rejected with
   `forbidden_role`. When the role changes, the socket closes with 1013 and the next `ready` has the new one (#1349).
+- **Class mode** (#3888). While the owner has switched editing off for everybody else, `ready` has `onlyOwnerEdits: true` for the
+  owner, and for whoever could edit without that; for them `shared.role` is `viewer`. When the owner switches it, the same people
+  get `{type: "editing", onlyOwnerEdits, role}`, without `role` for the owner, and **stay connected**: a class behind one address
+  must not come back all at once. The message says how it is now. It is sent on the network's executor, so it stands between the
+  ops accepted before the switch and those after it, and an edit that arrived before the switch but runs after it is refused.
+  Whoever may only view is told nothing. A page that doesn't know the message goes on, and its edits are rejected with
+  `forbidden_role`.
 - **Conflicts** are ordinary validation failures. For example, an edit to a node someone
   else just deleted fails with a hint.
 - **Kept out of the log.** Dragging is sent as presence, and a single `move_node` op is
@@ -126,7 +144,9 @@ sequenceDiagram
     - **Two instances own one network.** The unique `(network, version)` key makes one
       insert fail, and that instance steps down.
     - **A slow client.** Its outbound buffer is bounded, so presence is dropped first,
-      then the client is disconnected and catches up on reconnect.
+      then the client is disconnected and catches up on reconnect. The network itself isn't counted, everybody who opens it
+      at one version shares its text, and of the beliefs only the newest wait. Only a ping overtakes what waits. Whoever comes
+      back and has missed so many edits that they would fill half the buffer gets the whole network instead (#3809).
     - **A full executor queue.** Ops are rejected with `busy` rather than letting latency
       grow.
 

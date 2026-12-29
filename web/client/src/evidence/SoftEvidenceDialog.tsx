@@ -6,6 +6,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { VIEW_ONLY_WHY } from '../account/ViewOnly';
+import { WindowNotices } from '../account/WindowNotices';
 import type { Messages } from '../i18n';
 import type { Finding } from '../protocol/types';
 import { modeOf, saveMode, shares, softEvidenceOp, weightsOf, weightsProblem, type SoftMode } from './softEvidence';
@@ -20,10 +22,12 @@ export interface SoftEvidenceDialogProps {
   messages: Messages;
   /** Sends an op (the dialog closes after it). */
   onSend: (op: Op) => void;
+  /** This person may not edit now (#3888): what they typed stays, and can be applied when they may again. */
+  locked?: boolean;
   onClose: () => void;
 }
 
-export function SoftEvidenceDialog({ node, states, finding, messages, onSend, onClose }: SoftEvidenceDialogProps) {
+export function SoftEvidenceDialog({ node, states, finding, messages, onSend, locked = false, onClose }: SoftEvidenceDialogProps) {
   const [weights, setWeights] = useState(() => weightsOf(states, finding));
   const [mode, setMode] = useState<SoftMode>(() => modeOf(finding));
   const first = useRef<HTMLInputElement>(null);
@@ -57,7 +61,7 @@ export function SoftEvidenceDialog({ node, states, finding, messages, onSend, on
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (op) {
+            if (op && !locked) {
               saveMode(mode);
               onSend(op);
               onClose();
@@ -114,12 +118,18 @@ export function SoftEvidenceDialog({ node, states, finding, messages, onSend, on
               {problem === 'invalid' ? messages.weightsInvalid : messages.weightsAllZero}
             </p>
           )}
+          <WindowNotices />
           <div className="ub-dialog-buttons">
             <button
               type="button"
               className="ub-button"
               disabled={finding === null}
+              aria-disabled={locked}
+              aria-describedby={locked ? VIEW_ONLY_WHY : undefined}
               onClick={() => {
+                if (locked) {
+                  return;
+                }
                 onSend({ action: 'clear_evidence', args: { nodes: [node] } });
                 onClose();
               }}
@@ -130,7 +140,7 @@ export function SoftEvidenceDialog({ node, states, finding, messages, onSend, on
             <button type="button" className="ub-button" onClick={onClose}>
               {messages.cancel}
             </button>
-            <button type="submit" className="ub-button primary" disabled={!op}>
+            <button type="submit" className="ub-button primary" disabled={!op} aria-disabled={locked} aria-describedby={locked ? VIEW_ONLY_WHY : undefined}>
               {messages.applyEvidence}
             </button>
           </div>

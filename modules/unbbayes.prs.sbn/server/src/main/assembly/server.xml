@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The server in one jar with all its libraries, as Maven's own "jar-with-dependencies" makes it, with one difference:
+	files that several libraries have under the same name are merged. Spring Boot finds its parts through
+	META-INF/spring.factories. Without the merge the jar keeps the file of only one library, and the server ends at once,
+	without a message (#3120). -->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.1.1"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.1.1 http://maven.apache.org/xsd/assembly-2.1.1.xsd">
+	<!-- the end of the jar's name, unchanged -->
+	<id>jar-with-dependencies</id>
+	<formats>
+		<format>jar</format>
+	</formats>
+	<includeBaseDirectory>false</includeBaseDirectory>
+	<containerDescriptorHandlers>
+		<!-- META-INF/spring.factories, spring.handlers, spring.schemas and spring.tooling -->
+		<containerDescriptorHandler>
+			<handlerName>metaInf-spring</handlerName>
+		</containerDescriptorHandler>
+		<!-- META-INF/services -->
+		<containerDescriptorHandler>
+			<handlerName>metaInf-services</handlerName>
+		</containerDescriptorHandler>
+	</containerDescriptorHandlers>
+	<dependencySets>
+		<dependencySet>
+			<outputDirectory>/</outputDirectory>
+			<useProjectArtifact>true</useProjectArtifact>
+			<unpack>true</unpack>
+			<scope>runtime</scope>
+		</dependencySet>
+	</dependencySets>
+</assembly>

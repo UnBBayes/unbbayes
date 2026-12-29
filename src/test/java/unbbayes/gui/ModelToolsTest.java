@@ -94,7 +94,7 @@ public class ModelToolsTest {
 	}
 
 	private static ProbabilisticNetwork empty() {
-		return new ProbabilisticNetwork("New");
+		return new ProbabilisticNetwork(Locale.getDefault().getLanguage().equals("pt") ? "Nova rede" : "New network");
 	}
 
 	private void click(Component to, int x, int y) {
@@ -175,6 +175,83 @@ public class ModelToolsTest {
 		check(GraphAction.CREATE_PROBABILISTIC_NODE, 3);
 		EdtTestSupport.runOnEdt(() -> press(GraphAction.NONE, 1));
 		check(GraphAction.NONE, 3);
+	}
+
+	private void enter(Component to) {
+		to.dispatchEvent(new java.awt.event.KeyEvent(to, java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
+				java.awt.event.KeyEvent.VK_ENTER, '\n'));
+	}
+
+	/** Design review of #4395. */
+	@Test
+	public void enterOnTheCanvasAddsANodeInTheMiddle() throws Throwable {
+		open("new", new FlatLightLaf(), empty());
+		EdtTestSupport.runOnEdt(() -> enter(window.getGraphPane()));
+		check(GraphAction.NONE, 0);
+		double[] zooms = {1, 2};
+		for (int i = 0; i < zooms.length; i++) {
+			double zoom = zooms[i];
+			int before = i;
+			EdtTestSupport.runOnEdt(() -> {
+				window.getGraphPane().setZoom(zoom);
+				press(GraphAction.CREATE_DECISION_NODE, 1);
+				java.awt.Rectangle seen = window.getGraphPane().getVisibleRect();
+				enter(window.getGraphPane());
+				java.awt.geom.Point2D at = window.getSingleEntityNetwork().getNodeAt(before).getPosition();
+				assertEquals("at zoom " + zoom, seen.getCenterX() / zoom, at.getX(), 1);
+				assertEquals("at zoom " + zoom, seen.getCenterY() / zoom, at.getY(), 1);
+			});
+			check(GraphAction.NONE, i + 1);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			press(GraphAction.CREATE_UTILITY_NODE, 2);
+			enter(window.getGraphPane());
+			enter(window.getGraphPane());
+			java.awt.geom.Point2D one = window.getSingleEntityNetwork().getNodeAt(2).getPosition();
+			java.awt.geom.Point2D other = window.getSingleEntityNetwork().getNodeAt(3).getPosition();
+			assertFalse("not on top of each other", one.equals(other));
+			window.getGraphPane().getUndoManager().undo();
+			assertEquals("one step each", 3, window.getSingleEntityNetwork().getNodeCount());
+		});
+	}
+
+	/** Design review of #4395: as chance nodes. */
+	@Test
+	public void decisionsAndUtilitiesTakeAFullNameToo() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		GraphAction[] all = {GraphAction.CREATE_DECISION_NODE, GraphAction.CREATE_UTILITY_NODE};
+		String[][] names = {{"Drill?", "Drill"}, {"Profit, in dollars", "Profit_in_dollars"}};
+		for (int i = 0; i < all.length; i++) {
+			int which = i;
+			EdtTestSupport.runOnEdt(() -> {
+				press(all[which], 1);
+				click(window.getGraphPane(), 100 + 200 * which, 100);
+			});
+			check(GraphAction.NONE, i + 1);
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals("ready to type", network.getNodeAt(which).getName(), window.getTxtName().getSelectedText());
+				window.getTxtName().setText(names[which][0]);
+				enter(window.getTxtName());
+				assertEquals(names[which][1], network.getNodeAt(which).getName());
+				assertEquals(names[which][0], network.getNodeAt(which).getDescription());
+				assertFalse("now it has a name of its own", window.getController().nameNewNode(network.getNodeAt(which), "Other?"));
+			});
+		}
+	}
+
+	@Test
+	public void aNewNetworkIsCalledSo() throws Throwable {
+		for (String style : new String[] {"new", "classic"}) {
+			open(style, new FlatLightLaf(), empty());
+			EdtTestSupport.runOnEdt(() -> frame.getController().newPN());
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> {
+				String name = ((NetworkWindow) frame.getSelectedWindow()).getSingleEntityNetwork().getName();
+				assertEquals(style.equals("new") ? isPortuguese() ? "Nova rede" : "New network" : isPortuguese() ? "Nova BN" : "New BN", name);
+			});
+			close();
+		}
 	}
 
 	@Test

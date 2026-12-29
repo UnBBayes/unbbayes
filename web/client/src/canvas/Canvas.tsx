@@ -18,7 +18,6 @@ import {
   type NodeChangeset,
   type OnBeforeDelete,
   type OnDelete,
-  type OnNodeDrag,
   type Viewport,
 } from '@xyflow/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -45,7 +44,10 @@ import { GuestBanner } from '../account/GuestBanner';
 import { ShareDialog } from '../account/ShareDialog';
 import { ShareNote } from '../account/ShareNote';
 import { SharedStrip } from '../account/SharedStrip';
-import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
+import { OnlyWatchChip, OnlyWatchNote, ViewOnlyChip, ViewOnlyNote, onlyExplains, whyViewOnly } from '../account/ViewOnly';
+import { AccountError } from '../account/account';
+import type { May } from '../account/messages';
+import { someoneCanEdit, switchEditing } from '../account/sharing';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
 import { Ask } from '../account/Ask';
 import { changeName } from '../account/messages';
@@ -77,6 +79,7 @@ import {
   type BeliefFlowNode,
   type CanvasOp,
 } from './graph';
+import { useScrollEnds } from './useScrollEnds';
 import { useNetwork } from './useNetwork';
 import { useExpectedUtilities } from './useExpectedUtilities';
 import { copyNodes, isOversizedClip, parseClip, pasteOps } from './clipboard';
@@ -161,14 +164,21 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, signInEnded, dropped, notMade } = useNetwork(store);
-  const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
+  const { state: signIn, account, metLimit, refused, refresh, notify, explain: explainFailure, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
     if (accountId) {
       store.signedInAs(accountId);
+    } else if (signIn === 'off' || (signIn === 'on' && account)) {
+      store.signedInAs(null);
     }
-  }, [store, accountId]);
+  }, [store, accountId, signIn, account]);
+  useEffect(() => {
+    if (keptMade > 0) {
+      notify({ text: messages.account.keptMade });
+    }
+  }, [keptMade, notify, messages]);
   useEffect(() => {
     if (ended || signInEnded) {
       void refresh(); // the top bar still shows who was signed in
@@ -182,23 +192,66 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [explained, setExplained] = useState<HTMLElement | null>(null);
   const explain = viewOnly && status !== 'closed' ? setExplained : undefined;
   const blocked = explain && onlyExplains(explain);
-  // the owner gave this person another role: the server ends the connection, and the next one says which
-  const role = useRef<string | null>(null);
+  // the owner gave this person another role: the server ends the connection, and the next one says which. Or the owner
+  // switched editing off or on for everybody (#3888), which somebody with `Can view` doesn't notice
+  const role = useRef<May | null>(null);
   useEffect(() => {
     if (status !== 'ready') {
       return;
     }
-    if (role.current && shared && shared.role !== role.current) {
-      notify({ text: viewOnly ? messages.account.nowViewer : messages.account.nowEditor });
+    const before = role.current;
+    const now = !shared ? null : watching ? 'watch' : viewOnly ? 'view' : 'edit';
+    role.current = now;
+    if (before && now && now !== before) {
+      const { nowViewer, nowWatching, editsAgain, nowEditor } = messages.account;
+      if (now === 'edit') {
+        notify({ text: before === 'watch' ? editsAgain : nowEditor, window: 'after' });
+      } else if (now === 'view' || before === 'edit') {
+        notify({ text: now === 'view' ? nowViewer : nowWatching, window: 'now' });
+      }
       setExplained(null);
     }
-    role.current = shared?.role ?? null;
-  }, [status, shared, viewOnly, notify, messages]);
+  }, [status, shared, viewOnly, watching, notify, messages]);
   // `Share` (#1349): the owner's dialog, signing in first for a guest, or why this person can't, beside the button
   const [sharing, setSharing] = useState(false);
   const [noShare, setNoShare] = useState<HTMLElement | null>(null);
   const [claiming, setClaiming] = useState(false);
   const own = !shared && !legacy && !guest && !!account?.signedIn;
+  const { fetcher: startFetcher = fetch } = start ?? {};
+  /** Class mode (#3888): lets nobody but the owner edit, or everybody again who could before. */
+  const switchTo = useCallback(
+    async (onlyOwner: boolean) => {
+      const heard = store.editingHeard;
+      await switchEditing(store.networkId, onlyOwner, startFetcher);
+      store.editingSwitched(onlyOwner, heard);
+    },
+    [store, startFetcher],
+  );
+  /** The same from the chip and from Search, which say below what came of it. */
+  const switchAndSay = useCallback(
+    async (onlyOwner: boolean) => {
+      const words = messages.account;
+      try {
+        await switchTo(onlyOwner);
+      } catch (error) {
+        if (error instanceof AccountError) {
+          explainFailure(error);
+        } else {
+          notify({ text: words.unreachable, problem: true });
+        }
+        return;
+      }
+      notify({ text: onlyOwner ? words.nowOnlyWatch : (await someoneCanEdit(store.networkId, startFetcher)) ? words.nowEditAgain : words.nowNobodyEdits });
+    },
+    [messages, switchTo, explainFailure, notify, store, startFetcher],
+  );
+  /** The owner's chip, while its text is open. */
+  const [chipOpen, setChipOpen] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!onlyOwnerEdits) {
+      setChipOpen(null); // the chip is gone, perhaps because of another window
+    }
+  }, [onlyOwnerEdits]);
   const share = useCallback(
     (button: HTMLElement) => {
       if (shared || legacy) {
@@ -225,6 +278,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const utilitiesText = doc && expected.utilities ? utilitiesNote(doc, expected.utilities, messages) : null;
   const flow = useReactFlow();
+  useScrollEnds();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -350,7 +404,70 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     [store],
   );
 
-  const onNodesChange = useCallback((changes: NodeChangeset<BeliefFlowNode>) => setNodes((n) => changes.applyTo(n)), []);
+  /** The nodes that the pointer is dragging now. */
+  const draggedNow = useRef(new Set<string>());
+  /** Those it was dragging when the owner switched editing off, until the pointer lets go: they don't move any more (#3888). */
+  const stopped = useRef(new Set<string>());
+  const latest = useRef({ doc, beliefs, stale, utilities: expected.utilities, spread });
+  latest.current = { doc, beliefs, stale, utilities: expected.utilities, spread };
+  useEffect(() => {
+    if (!viewOnly) {
+      return;
+    }
+    const moving = draggedNow.current.size > 0 || document.querySelector('.react-flow__connection') !== null;
+    draggedNow.current.forEach((id) => stopped.current.add(id));
+    draggedNow.current.clear();
+    // the next touch is a new move, even if the end of this one was never heard
+    window.addEventListener('pointerdown', () => stopped.current.clear(), { capture: true, once: true });
+    // React Flow ends an arc that is being drawn, and a drag with the mouse, only when the button goes up
+    if (moving) {
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, view: window }));
+    }
+    // the network looks as it is on the server
+    const now = latest.current;
+    if (now.doc && now.spread !== undefined) {
+      const { doc: shownDoc, spread: shownSpread } = now;
+      setNodes((all) => toFlowNodes(shownDoc, now.beliefs, now.stale, all.map((n) => (n.dragging ? { ...n, dragging: false } : n)), now.utilities, shownSpread));
+    }
+  }, [viewOnly]);
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<BeliefFlowNode>) => {
+      for (const change of [...changes.getByType('position')]) {
+        if (store.viewOnly || stopped.current.has(change.id)) {
+          changes.remove(change);
+          if (change.dragging === false) {
+            stopped.current.delete(change.id);
+          }
+        }
+      }
+      setNodes((n) => changes.applyTo(n));
+      // Every move that ends says so here, with `dragging: false`: a drag, one that a second finger cut short, for which
+      // onNodeDragStop isn't called, and each press of an arrow key, which has no other event (#4038).
+      const ended: { id: string; position: { x: number; y: number } }[] = [];
+      let byKey = true;
+      for (const change of changes.getByType('position')) {
+        if (change.dragging) {
+          draggedNow.current.add(change.id);
+        } else if (change.dragging === false && change.position) {
+          byKey = !draggedNow.current.delete(change.id) && byKey;
+          ended.push({ id: change.id, position: change.position });
+        }
+      }
+      const now = ended.length > 0 ? store.view() : null;
+      if (now) {
+        // the canvas shows the spread positions: the file keeps the unspread ones (#1257)
+        const inFile = ended.map((d) => ({ id: d.id, position: spread ? fromView(spread, d.position) : d.position }));
+        const move = asOne(moveOps(now, inFile), messages.moveStep);
+        if (move && byKey) {
+          setNotice(null);
+          store.nudge(move.action, move.args);
+        } else {
+          send(move);
+        }
+      }
+    },
+    [store, spread, messages, send],
+  );
   const onEdgesChange = useCallback((changes: EdgeChangeset<FlowEdge>) => setEdges((e) => changes.applyTo(e)), []);
 
   const isValidConnection = useCallback(
@@ -447,17 +564,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       deleteNow(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })), messages.deleteStep);
     },
     [messages, deleteNow],
-  );
-
-  const onNodeDragStop: OnNodeDrag<BeliefFlowNode> = useCallback(
-    (_event, _node, dropped) => {
-      if (doc) {
-        // the canvas shows the spread positions: the file keeps the unspread ones (#1257)
-        const inFile = dropped.map((d) => ({ id: d.id, position: spread ? fromView(spread, d.position) : d.position }));
-        send(asOne(moveOps(doc, inFile), messages.moveStep));
-      }
-    },
-    [doc, messages, send, spread],
   );
 
   const addNodeAt = useCallback(
@@ -796,8 +902,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, []);
 
   const evidence: EvidenceHandler = useMemo(
-    () => ({ onState, onSoft: explain ? undefined : setSoftNode, explain, enabled: status !== 'closed', messages }),
-    [onState, explain, status, messages],
+    () => ({ onState, onSoft: explain ? undefined : setSoftNode, explain, why: whyViewOnly(messages, watching), enabled: status !== 'closed', messages }),
+    [onState, explain, watching, status, messages],
   );
 
   const clearAll = doc ? clearAllOp(doc) : null;
@@ -1001,6 +1107,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
     };
     add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', canRename);
+    add('only-watch', onlyOwnerEdits ? messages.account.letEditAgain : messages.account.letOnlyWatch, () => void switchAndSay(!onlyOwnerEdits), undefined, own && status !== 'closed');
     add('new-network', messages.newNetwork, newNetwork);
     add('open-file', messages.openFile, () => filePicker.current?.click());
     add('open-gallery', messages.gallery.open, () => setGallery(true));
@@ -1045,9 +1152,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, fit, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
+  }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, fit, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status]);
 
-  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : messages.statusConnecting;
+  const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
+    : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
@@ -1111,7 +1219,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         ]}
         onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}
-        badge={doc && explain && <ViewOnlyChip messages={messages} explain={explain} />}
+        badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
         onShare={canAskToShare ? share : undefined}
         exports={
@@ -1251,7 +1359,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
       ) : shared && !deleted ? (
-        <SharedStrip messages={messages} networkId={store.networkId} shared={shared} onJoined={() => store.reconnect()} />
+        <SharedStrip messages={messages} networkId={store.networkId} shared={shared} watching={watching} onJoined={() => store.reconnect()} />
       ) : (
         guest && <GuestBanner messages={messages} />
       )}
@@ -1284,7 +1392,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               isValidConnection={isValidConnection}
               onBeforeDelete={onBeforeDelete}
               onDelete={onDelete}
-              onNodeDragStop={onNodeDragStop}
               onPaneClick={onPaneClick}
               deleteKeyCode={viewOnly ? null : deleteKeys}
               nodesDraggable={!viewOnly}
@@ -1391,7 +1498,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         )}
         {palette && <CommandPalette commands={commands} messages={messages} onClose={() => setPalette(false)} />}
         {shortcuts && <ShortcutsDialog messages={messages} onClose={() => setShortcuts(false)} />}
-        {softTarget && doc && canEdit && (
+        {/* an open one stays while this person may not edit, with what they typed (#3888) */}
+        {softTarget && doc && status !== 'closed' && (
           <SoftEvidenceDialog
             key={softTarget.name}
             node={softTarget.name}
@@ -1399,16 +1507,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             finding={doc.evidence[softTarget.name] ?? null}
             messages={messages}
             onSend={send}
+            locked={!canEdit}
             onClose={() => setSoftNode(null)}
           />
         )}
-        {conditionalTarget && doc && canEdit && (
+        {conditionalTarget && doc && status !== 'closed' && (
           <ConditionalLikelihoodDialog
             key={conditionalTarget.name}
             doc={doc}
             node={conditionalTarget}
             messages={messages}
             onSend={send}
+            locked={!canEdit}
             onClose={() => setConditionalNode(null)}
           />
         )}
@@ -1423,19 +1533,24 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         />
       )}
       {sharing && account && !ended && !deleted && (
-        <ShareDialog messages={messages} networkId={store.networkId} name={doc?.name ?? null} account={account} onClose={() => setSharing(false)} fetcher={startDeps.fetcher} />
+        <ShareDialog messages={messages} networkId={store.networkId} name={doc?.name ?? null} account={account} onlyOwnerEdits={onlyOwnerEdits} onSwitch={switchTo} onClose={() => setSharing(false)} fetcher={startDeps.fetcher} />
       )}
       {noShare && (shared || legacy) && (
         <ShareNote messages={messages} networkId={store.networkId} shared={shared} linkEnds={linkEnds} beside={noShare} onClaim={() => setClaiming(true)} onClose={() => setNoShare(null)} />
       )}
-      {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {chipOpen && own && onlyOwnerEdits && <OnlyWatchNote messages={messages} beside={chipOpen} onSwitchOff={() => {
+        // the chip goes away, so the focus goes to what stands for the same dialog
+        document.querySelector<HTMLElement>('.share-open')?.focus();
+        void switchAndSay(false);
+      }} onClose={() => setChipOpen(null)} />}
       <StatusBar
         connection={statusText}
-        connected={connected}
+        connected={connected && !late}
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          stale && doc && connected ? <span className="editor-updating">{messages.updating}</span> : null,
+          stale && doc && connected && !late ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
         // the beliefs' notice already says why the network doesn't compile
         note={expected.error ? !beliefsError && messages.noExpectedUtilities(expected.error) : utilitiesText}

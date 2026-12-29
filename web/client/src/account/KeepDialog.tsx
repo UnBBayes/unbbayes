@@ -8,6 +8,7 @@ import { Icon } from '../shell/Icon';
 import { useAccount } from './AccountProvider';
 import { claimFailure, claimNetwork, tickedAtFirst, type Claimable } from './claim';
 import { useDialogKeys } from './useDialogKeys';
+import { WindowNotices } from './WindowNotices';
 
 export interface KeepDialogProps {
   messages: Messages;
@@ -94,6 +95,7 @@ export function KeepDialog({ messages, networks: offered, openNow, fetcher, onKe
           {networks.some((n) => !n.openByLink) && <p>{words.notKept}</p>}
           <p>{words.onlyYours}</p>
         </div>
+        <WindowNotices />
         <div className="keep-actions">
           <button type="button" className="ub-button" disabled={busy} onClick={onClose}>
             {words.notNow}

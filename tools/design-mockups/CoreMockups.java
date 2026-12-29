@@ -36,10 +36,10 @@ public final class CoreMockups {
 			s.put("01-start", () -> app(0, start(), t("Ready.", "Pronto."), null));
 			s.put("02-model", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", null), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
 			s.put("03-table", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", tablePanel()), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
-			s.put("04-beliefs", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), evidenceInspector()), t("Dyspnoea? observed as yes · junction tree, 0.02 s", "Dispneia? observada como sim · árvore de junção, 0,02 s"), "100%"));
-			s.put("05-decisions", () -> app(2, noEvidence(document(1, null, oilSide(), new Oil(), decisionInspector())), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%"));
+			s.put("04-beliefs", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), evidenceInspector()), t("Observed: Dyspnoea? = “yes” · junction tree, 0.02 s", "Observado: Dispneia? = “sim” · árvore de junção, 0,02 s"), "100%"));
+			s.put("05-decisions", () -> app(2, noEvidence(document(1, "none", oilSide(), new Oil(), decisionInspector())), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%"));
 			s.put("06-states", () -> app(1, document(0, null, nodesSide("X"), modelCanvas("X", null), statesInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
-			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Dyspnoea? observed as yes · junction tree, 0.02 s", "Dispneia? observada como sim · árvore de junção, 0,02 s"), "100%"));
+			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Observed: Dyspnoea? = “yes” · junction tree, 0.02 s", "Observado: Dispneia? = “sim” · árvore de junção, 0,02 s"), "100%"));
 			s.put("08-options", CoreMockups::options);
 			s.put("09-large-model", CoreLargeMockups::model);
 			s.put("10-large-beliefs", CoreLargeMockups::farBeliefs);
@@ -49,6 +49,7 @@ public final class CoreMockups {
 			s.put("14-beliefs-menus", CoreLargeMockups::menus);
 			s.put("15-model-menus", CoreLargeMockups::fileMenu);
 			CoreStatesMockups.add(s);
+			CoreTableMockups.add(s);
 			s.put("27-bars-or-shape", CoreLargeMockups::nodeMenu);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
@@ -97,7 +98,7 @@ public final class CoreMockups {
 		for (String s : new String[] { t("File", "Arquivo"), t("Edit", "Editar"), t("View", "Exibir"), t("Window", "Janela"), "Plugins", t("Help", "Ajuda") }) {
 			bar.add(new JMenu(s));
 		}
-		JComponent tools = DesignKit.row(2, act("file-plus", t("New", "Novo"), true), act("folder-open", t("Open…", "Abrir…"), true), act("save", t("Save", "Salvar"), tab > 0), DesignKit.bar(),
+		JComponent tools = DesignKit.row(2, act("file-plus", t("New", "Novo"), true), act("folder-open", t("Open…", "Abrir…"), true), act("save", t("Save", "Salvar"), tab > 0 && save), DesignKit.bar(),
 				act("undo-2", t("Undo", "Desfazer"), undo), redo(), DesignKit.push(), act("search", t("Search commands…", "Buscar comandos…"), true), DesignKit.bar(), act("sun", "", true), act("circle-question-mark", "", true));
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.edge(bar, 0, 0, 1, 0), BorderLayout.NORTH);
@@ -305,6 +306,9 @@ public final class CoreMockups {
 	/** Observing is undoable: the last document asked for shows evidence. */
 	static boolean undo;
 
+	/** False in a tab that has nothing to save, such as a learning tab. */
+	static boolean save = true;
+
 	/** Nothing observed yet, so there is nothing to undo. */
 	static JComponent noEvidence(JComponent c) {
 		undo = false;
@@ -314,7 +318,7 @@ public final class CoreMockups {
 	static JComponent document(int mode, String note, JComponent side, JComponent centre, JComponent right) {
 		undo = mode == 1;
 		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Beliefs", "Crenças")), DesignKit.push(), DesignKit.menu(t("More", "Mais")),
-				note != null ? disabled(DesignKit.primary(t("See beliefs", "Ver crenças"))) : mode == 0 ? DesignKit.primary(t("See beliefs", "Ver crenças")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
+				note != null ? disabled(mode == 1 ? DesignKit.button(t("Clear evidence", "Limpar evidências")) : DesignKit.primary(t("See beliefs", "Ver crenças"))) : mode == 0 ? CoreStatesMockups.plain ? DesignKit.button(t("See beliefs", "Ver crenças")) : DesignKit.primary(t("See beliefs", "Ver crenças")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.pad(r, 8, 12, 8, 12));
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
@@ -341,9 +345,18 @@ public final class CoreMockups {
 	}
 
 	static JComponent nodesSide(String sel) {
+		return nodesSide(sel, List.of());
+	}
+
+	/** @param wrong the nodes whose table keeps the network from compiling: "!" stands in the place of the short name */
+	static JComponent nodesSide(String sel, List<String> wrong) {
 		List<JComponent> c = new ArrayList<>(List.of(DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8)));
 		for (N n : ASIA) {
-			c.add(DesignKit.item(0, DesignKit.glyph(CH), n.label(), n.id, n.id.equals(sel)));
+			JComponent row = DesignKit.item(0, DesignKit.glyph(CH), n.label(), wrong.contains(n.id) ? null : n.id, n.id.equals(sel));
+			if (wrong.contains(n.id)) {
+				row.add(DesignKit.text("!", Font.BOLD, 13f, DesignKit.p.warning()), BorderLayout.EAST);
+			}
+			c.add(row);
 		}
 		return top(DesignKit.column(c.toArray(new JComponent[0])));
 	}
@@ -366,6 +379,15 @@ public final class CoreMockups {
 
 	static Icon seenIcon() {
 		return DesignKit.icon(18, 14, g -> check(g, 9, 7));
+	}
+
+	/** Evidence that the beliefs don't count yet: the same circle, empty. */
+	static Icon waitingIcon() {
+		return DesignKit.icon(18, 14, g -> {
+			g.setColor(DesignKit.p.mutedText());
+			g.setStroke(new BasicStroke(1.5f));
+			g.draw(new Ellipse2D.Double(3.25, 1.25, 11.5, 11.5));
+		});
 	}
 
 	static void check(Graphics2D g, double x, double y) {
@@ -427,6 +449,11 @@ public final class CoreMockups {
 	}
 
 	static JComponent modelCanvas(String sel, JComponent table) {
+		return modelCanvas(sel, table, null);
+	}
+
+	/** @param line what stands above the canvas, below the tools; null for nothing */
+	static JComponent modelCanvas(String sel, JComponent table, JComponent line) {
 		Net c = new Net() {
 			@Override
 			Rectangle2D box(N n) {
@@ -459,7 +486,7 @@ public final class CoreMockups {
 			}
 		};
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
-		x.add(modelTools(), BorderLayout.NORTH);
+		x.add(line == null ? modelTools() : DesignKit.column(modelTools(), line), BorderLayout.NORTH);
 		x.add(c);
 		if (table != null) {
 			x.add(table, BorderLayout.SOUTH);

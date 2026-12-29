@@ -187,7 +187,7 @@ class NodePanel extends PartPanel {
 
 		addTo(facts, 18, title(words.get("probabilityTable"), null));
 		int cases = NodeEdits.casesOf(node);
-		addTo(facts, 2, note("tableFacts", cases == 0 ? words.get("tableNone") : TableCheck.isRefused(node, words) ? words.get("tableWithError")
+		addTo(facts, 2, note("tableFacts", cases == 0 ? words.get(NodeEdits.isNumber(node) ? "tableNoneNumber" : "tableNone") : TableCheck.isRefused(node, words) ? words.get("tableWithError")
 				: cases < 0 ? words.get("tableByPlugin") // another language
 				: words.count("tableCases", cases)));
 		JButton table = Look.button("editTable", words.get("editTable"), null);

@@ -3,6 +3,7 @@ package unbbayes.util.extension.install;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,9 +40,11 @@ public final class PluginList {
 	private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
 
 	private final Map<String, List<PluginRelease>> plugins;
+	private final Map<String, PluginPage> pages;
 
-	private PluginList(Map<String, List<PluginRelease>> plugins) {
+	private PluginList(Map<String, List<PluginRelease>> plugins, Map<String, PluginPage> pages) {
 		this.plugins = plugins;
+		this.pages = pages;
 	}
 
 	/**
@@ -61,7 +64,12 @@ public final class PluginList {
 				throw new JSONException("format " + format + " with " + plugins.length() + " plug-ins");
 			}
 			Map<String, List<PluginRelease>> all = new TreeMap<String, List<PluginRelease>>();
+			Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
 			for (String name : plugins.keySet()) {
+				PluginPage page = plugins.getJSONObject(name).has("format") ? PluginPage.read(plugins.getJSONObject(name)) : null;
+				if (page != null) { // texts that can't be read never keep anybody from an update
+					pages.put(name, page);
+				}
 				List<PluginRelease> releases = new ArrayList<PluginRelease>();
 				JSONArray versions = plugins.getJSONObject(name).getJSONArray("versions");
 				for (int i = 0; i < versions.length(); i++) {
@@ -70,7 +78,7 @@ public final class PluginList {
 				releases.sort((a, b) -> Version.parse(b.getVersion()).compareTo(Version.parse(a.getVersion())));
 				all.put(name, Collections.unmodifiableList(releases));
 			}
-			return new PluginList(all);
+			return new PluginList(all, pages);
 		} catch (JSONException e) {
 			throw new PluginInstallException(Kind.LIST_UNREADABLE, "The list of plug-ins can't be read: " + e.getMessage(), e);
 		}
@@ -111,9 +119,37 @@ public final class PluginList {
 		return text;
 	}
 
+	/** Writes some releases in the form that {@link #read} reads. They have to come from a list, and there has to be one at least. */
+	static JSONObject write(Collection<PluginRelease> releases) {
+		JSONObject plugins = new JSONObject();
+		for (PluginRelease each : releases) {
+			if (!plugins.has(each.getName())) {
+				plugins.put(each.getName(), new JSONObject().put("versions", new JSONArray()));
+			}
+			JSONObject contains = new JSONObject();
+			each.getContains().forEach((id, version) -> contains.put(id, version.toString()));
+			JSONObject needs = new JSONObject();
+			each.getNeeds().forEach((id, need) -> needs.put(id, write(need)));
+			plugins.getJSONObject(each.getName()).getJSONArray("versions").put(new JSONObject().put("version", each.getVersion())
+					.put("unbbayes", write(each.getUnBBayes())).put("contains", contains).put("needs", needs).put("file", each.getFile())
+					.put("size", each.getSize()).put("sha256", each.getSha256()));
+		}
+		return new JSONObject().put("format", FORMAT).put("plugins", plugins);
+	}
+
+	private static JSONObject write(PluginNeed need) {
+		JSONObject text = new JSONObject();
+		return need.getFrom() == null ? text : text.put("from", need.getFrom().toString()).put("sameMajor", need.isSameMajor());
+	}
+
 	/** @return the names of all plug-ins in the list, also of those without a version for UnBBayes 5 */
 	public Collection<String> getNames() {
 		return Collections.unmodifiableSet(plugins.keySet());
+	}
+
+	/** @return the newest texts of a plug-in; null if there are none that this UnBBayes can read */
+	PluginPage getPage(String name) {
+		return pages.get(name);
 	}
 
 	/** @return all versions of a plug-in, newest first; empty if there is none for UnBBayes 5 or newer, or no such plug-in */

@@ -83,8 +83,8 @@ describe('Canvas', () => {
     ['pt', 4403, 'Você não tem mais acesso a esta rede.', null, ''],
   ] as const)('says in %s why it stopped after a %i, and lists the edits that were lost (#3075)', (locale, code, text, signIn, line) => {
     const messages = messagesFor(locale);
+    store.signedInAs('ana');
     render(<Canvas store={store} messages={messages} fitView={false} />);
-    act(() => store.signedInAs('ana'));
     act(join);
     act(() => socket.onclose?.({ code }));
     act(() => socket.onclose?.({ code }));
@@ -143,8 +143,8 @@ describe('Canvas', () => {
     ['pt', 1, 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'],
     ['pt', 2, 'Sua sessão terminou. 2 alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las.'],
   ] as const)('says in %s that %i edits wait for the account (#3376)', (locale, count, text) => {
+    store.signedInAs('ana');
     render(<Canvas store={store} messages={messagesFor(locale)} fitView={false} />);
-    act(() => store.signedInAs('ana'));
     act(join);
     act(() => {
       for (let i = 1; i <= count; i++) {
@@ -158,8 +158,8 @@ describe('Canvas', () => {
   });
 
   it('does not promise to keep edits that the browser does not store (#3376)', () => {
+    store.signedInAs('ana');
     render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
-    act(() => store.signedInAs('ana'));
     act(join);
     act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
     const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -191,6 +191,50 @@ describe('Canvas', () => {
   });
 
   it.each([
+    ['en', 'Saving changes…', 'Connecting… changes not saved yet', 'Connected'],
+    ['pt', 'Salvando alterações…', 'Conectando… alterações ainda não salvas', 'Conectado'],
+  ] as const)('says in %s in the status line that an edit waits (#3809)', (locale, saving, notSaved, connected) => {
+    vi.useFakeTimers();
+    try {
+      const messages = messagesFor(locale);
+      render(<Canvas store={store} messages={messages} fitView={false} />);
+      act(join);
+      const line = () => document.querySelector('.ub-connection')!;
+      act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
+      expect(line().textContent).toBe(connected);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(line().querySelector('[role="status"]')!.textContent).toBe(saving);
+      expect(line().classList.contains('ok')).toBe(false);
+      expect(screen.queryByText(messages.updating)).toBeNull();
+      act(() => socket.onclose?.({ code: 1006 }));
+      expect(line().textContent).toBe(notSaved);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['en', "Your last changes here hadn't been saved. They are now.", "2 changes kept in this browser couldn't be made."],
+    ['pt', 'Suas últimas alterações aqui não tinham sido salvas. Agora estão.', '2 alterações guardadas neste navegador não puderam ser feitas.'],
+  ] as const)('says in %s, also with sign-in off, that edits from an earlier visit are made or not (#3809)', async (locale, made, notMade) => {
+    const messages = messagesFor(locale);
+    const fetcher = (() => Promise.resolve(Response.json({ service: 's', actions: [] }))) as typeof fetch;
+    render(
+      <AccountProvider messages={messages} fetcher={fetcher}>
+        <Canvas store={store} messages={messages} fitView={false} />
+      </AccountProvider>,
+    );
+    await act(async () => join());
+    act(() => {
+      store.keptMade = 1;
+      store.dropped = ['x', 'y'].map((clientOpId) => ({ clientOpId, action: 'move_node', args: { name: 'Rain' }, baseVersion: 1 }));
+      socket.push({ type: 'pong' });
+    });
+    expect(screen.getByText(made).closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText(notMade).closest('[role="alert"]')).toBeTruthy();
+  });
+
+  it.each([
     ['en', '1 change may not have been saved.'],
     ['pt', '1 alteração pode não ter sido salva.'],
   ] as const)('says in %s that an edit without an answer may be lost when the access ends (#3075)', (locale, text) => {
@@ -208,13 +252,13 @@ describe('Canvas', () => {
       asked += path === '/api/account' ? 1 : 0;
       return Promise.resolve(Response.json(path === '/api/info' ? { service: 's', actions: [], signIn: true } : { signedIn: false, providers: [] }));
     }) as typeof fetch;
+    store.signedInAs('ana');
     render(
       <AccountProvider messages={messagesFor('en')} fetcher={fetcher}>
         <Canvas store={store} messages={messagesFor('en')} fitView={false} />
       </AccountProvider>,
     );
     await screen.findByRole('button', { name: 'Sign in' });
-    act(() => store.signedInAs('ana'));
     act(join);
     const before = asked;
     act(() => socket.onclose?.({ code: 4401 }));
@@ -865,8 +909,12 @@ describe('Canvas', () => {
     });
 
     it('sends the centre where a dragged node is dropped, and draws it centred there', async () => {
-      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      const { container } = render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
       join();
+      // Without a size every point is at the canvas's edge, where React Flow pans. As the events below come in one go, that
+      // panning would go on after the drop and move the node 15 px further in every frame (#3899).
+      vi.spyOn(container.querySelector('.react-flow')!, 'getBoundingClientRect')
+        .mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 1000, bottom: 800, width: 1000, height: 800 } as DOMRect);
       const rain = screen.getByTestId('node-Rain').closest('.react-flow__node') as HTMLElement;
       // d3-drag reads event.view, which jsdom will not take in the MouseEvent constructor here
       const mouse = (type: string, target: Element, x: number, y: number) => {

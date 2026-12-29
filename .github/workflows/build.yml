@@ -249,6 +249,13 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
 
+      # The core that was just built against the last release: a change that breaks plug-ins fails here, before the tests, unless
+      # tools/checks/plugin_api.toml accepts it with its issue (#1048). About 5 s, drafts included.
+      - name: Plug-in API against the last release
+        run: |
+          jar=$(ls target/unbbayes-*.jar | grep -v -e '-tests.jar$')
+          python3 tools/checks/plugin_api.py compare --jar "$jar" --summary "$GITHUB_STEP_SUMMARY"
+
       # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
       # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
       - name: Build the coverage-map agent (nightly)
@@ -1315,6 +1322,16 @@ jobs:
             grep -qxF "$line" "$GITHUB_WORKSPACE/docs/get-started/first-network.md" \
               || { echo "::error::$line is not the output on the tutorial page"; exit 1; }
           done
+
+      # Windows can't move a folder while a file in it is open, and its locks between two programs are its own (#4067).
+      # The step before compiled the tests already; one of these runs only here.
+      - name: Test the exchange of plug-ins on Windows
+        if: runner.os == 'Windows'
+        run: |
+          mvn -B surefire:test -Dtest='unbbayes.util.extension.install.*Test' | tee "$RUNNER_TEMP/plugins.log"
+          test "${PIPESTATUS[0]}" -eq 0
+          grep -q 'Tests run: [1-9][0-9]*, .*Skipped: 0, .*PluginExchangeTest' "$RUNNER_TEMP/plugins.log" \
+            || { echo "::error::the test with an open file did not run"; exit 1; }
 
       - name: Save the Maven cache (main only)
         if: always()

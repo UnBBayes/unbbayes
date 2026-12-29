@@ -115,6 +115,32 @@ def test_ask_both_gives_the_reports_answer_and_one_with_the_drawn_values(run_dir
     assert max(abs(a - b) for a, b in zip(known["original"], alone["original"], strict=True)) > 0.01  # the values count
 
 
+def test_a_link_that_the_population_leaves_out_has_the_right_answer(tmp_path):
+    """#4178: nobody says where the objects are. The original's answer then uses what is known of each region: 0.4.0 said 0.1."""
+    doc = json.loads(POPULATION.with_name("vehicle-identification-60.population.json").read_text())
+    doc["relations"] = [r for r in doc["relations"] if r["node"] != "Location"]
+    p, run = tmp_path / "p.json", tmp_path / "run"
+    p.write_text(json.dumps(doc))
+    assert e2e.run(VI, p, 1, run, queries_off=True) == e2e.EXIT_OK
+    assert _report(run)["structure"]["not_given"] == ["Location"]
+    both = askboth.ask_file(run, "Location", "o1", tmp_path / "both.json")
+    assert {f["node"]: f["state"] for f in both["values"]} == {
+        "GISReport": "VeryRough",
+        "ImageTypeReport": "Tracked",
+        "ObjectType": "Wheeled",
+    }
+    # the model's own tables, for Road, OffRoad and VeryRough; the report is about r1, and nothing is known of the other 9 regions
+    terrain, rough, wheeled = (0.5, 0.3, 0.2), (0.05, 0.1, 0.85), (0.8, 0.1, 0.1)
+    here = sum(t * r * w for t, r, w in zip(terrain, rough, wheeled, strict=True))
+    here /= sum(t * r for t, r in zip(terrain, rough, strict=True))
+    elsewhere = sum(t * w for t, w in zip(terrain, wheeled, strict=True))
+    right = here / (here + 9 * elsewhere)
+    assert right == pytest.approx(0.0420, abs=5e-5)
+    known = both["values_known"]
+    assert known["original"][known["states"].index("r1")] == pytest.approx(right, abs=1e-6)
+    assert "left_out" not in known
+
+
 def test_a_plm_beside_the_mtheory_does_not_change_the_answers(run_dir, tmp_path):
     """#2886: the data are sampled without the facts of the MTheory's own ``.plm``, so both models answer without them.
 

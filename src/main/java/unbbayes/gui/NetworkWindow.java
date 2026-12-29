@@ -65,6 +65,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
+import unbbayes.util.PercentText;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -103,6 +104,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** What the last save could not write of the user's changes; see {@link NetworkContent#lost}. */
 	private Set<String> notKept = Collections.emptySet();
+
+	/** Whether this is a copy that was never saved (#2991): it counts as unsaved, also without a change. */
+	private boolean unsavedCopy;
 
 	/** The network when its compilation started, or null while it does not compile or if it could not be taken. */
 	private NetworkContent contentBeforeCompiling = null;
@@ -849,7 +853,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** Shows a card on the canvas while the network has no nodes; until then there are no beliefs to see either (#2985). */
 	private void sayHowToStart(CanvasScrollPane pane) {
 		EmptyNetworkCard start = new EmptyNetworkCard(graphPane, resource,
-				() -> pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick(), () -> {
+				() -> {
+					pnEditionPane.getTbEdition().getBtnAddProbabilisticNode().doClick();
+					graphPane.requestFocusInWindow(); // so that Enter adds the node, for who has no mouse
+				}, () -> {
 					java.awt.Window frame = javax.swing.SwingUtilities.getWindowAncestor(this);
 					if (frame instanceof UnBBayesFrame) {
 						((UnBBayesFrame) frame).showExamples();
@@ -857,6 +864,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 				});
 		Runnable look = () -> {
 			boolean empty = controller.getNetwork().getNodeCount() == 0;
+			if (empty && pane.getMiddle() == null) {
+				graphPane.zoomToFit(1); // forgets the room of the nodes that were there, so no scroll bar comes for it
+			}
 			pane.setMiddle(empty ? start : null);
 			pnEditionPane.getBtnCompile().setEnabled(!empty);
 		};
@@ -916,6 +926,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** For how long after its last change of size a window that opens still fits its network. In milliseconds. */
 	private static final int FITS_FOR = 300;
 
+	/** Makes this window count as unsaved until it is saved: it is a copy of another one (#2991). */
+	void markUnsavedCopy() {
+		unsavedCopy = true;
+	}
+
 	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
 	void markUnchanged() {
 		savedContent = content();
@@ -929,6 +944,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 * @param written the file
 	 */
 	void markSaved(BaseIO io, File written) {
+		unsavedCopy = false;
 		NetworkContent now = content();
 		if (now == null || savedContent == null || now.equals(savedContent)) {
 			savedContent = now;
@@ -968,7 +984,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			return false;
 		}
 		NetworkContent now = content();
-		return now == null || !now.equals(savedContent); // not known: ask, never lose something silently
+		return unsavedCopy || now == null || !now.equals(savedContent); // not known: ask, never lose something silently
 	}
 
 	/** @return what the network holds now, or null if that cannot be told */
@@ -1388,7 +1404,44 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		this.status = status;
 	}
 
-	
-	
-	
+	/** What this window keeps for {@link OptionsDialog}; null until it is asked for. */
+	private transient NetworkOptions options;
+
+	private NetworkOptions getOptions() {
+		if (options == null) {
+			options = new NetworkOptions(controller);
+		}
+		return options;
+	}
+
+	/**
+	 * Opens the options of Core 5.0 (#3000) and waits until they are closed. It does nothing while the window calculates, see
+	 * {@link OptionsDialog#canOpen(Component)}.
+	 */
+	void showOptions() {
+		if (OptionsDialog.canOpen(this)) {
+			new OptionsDialog(SwingUtilities.getWindowAncestor(this), this, getOptions()).setVisible(true);
+		}
+	}
+
+	/** The property that changes when the user chooses other decimals, see {@link #getPercentText()}. */
+	static final String PERCENT_TEXT = "percentText";
+
+	/** @return how this window writes percentages, with the decimals of <i>Options &rsaquo; Nodes and names</i> (#3000) */
+	PercentText getPercentText() {
+		return options == null ? new PercentText() : options.getPercentText();
+	}
+
+	int getDecimals() {
+		return getOptions().getDecimals();
+	}
+
+	/** Chooses the decimals, from 0 to 4, and tells the listeners of {@link #PERCENT_TEXT}. */
+	void setDecimals(int decimals) {
+		PercentText old = getPercentText();
+		if (decimals != getOptions().getDecimals()) {
+			getOptions().setDecimals(decimals);
+			firePropertyChange(PERCENT_TEXT, old, getPercentText());
+		}
+	}
 }

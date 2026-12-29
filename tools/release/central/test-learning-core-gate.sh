@@ -47,4 +47,19 @@ tag 1 "--learning-tag: a web tag is not" GITHUB_REF_TYPE=tag GITHUB_REF=refs/tag
 tag 1 "--learning-tag: a core tag is not" GITHUB_REF=refs/tags/v4.50.0
 tag 1 "--learning-tag: a branch is not" GITHUB_REF_TYPE=branch GITHUB_REF=refs/heads/main GITHUB_REF_NAME=main
 tag 1 "--learning-tag: outside CI is not"
+# --pin (#1438): a SNAPSHOT pin skips, but never on a Learning tag
+expect_pin() { # expected exit code, expected text, label, version, env...
+  local want=$1 text=$2 label=$3 v=$4 got out
+  shift 4
+  set +e; out=$(env -u GITHUB_REF_TYPE -u GITHUB_REF -u GITHUB_REF_NAME "$@" "$here/learning-core-gate.sh" --pin "$v" 2>&1); got=$?; set -e
+  if [ "$got" = "$want" ] && grep -qF -- "$text" <<<"$out"; then echo "ok   $label"
+  else echo "FAIL $label (exit $got, wanted $want; output: $out)"; fails=1; fi
+}
+expect_pin 0 "" "--pin: a released core, on a branch" 4.50.0 GITHUB_REF=refs/heads/main
+expect_pin 0 "" "--pin: a released core, on a Learning tag" 5.0.0 GITHUB_REF=refs/tags/learning-v1.18.1
+expect_pin 0 "" "--pin: a release candidate counts as released" 5.0.0-rc1 GITHUB_REF=refs/heads/main
+expect_pin 3 "::warning::Learning dry run skipped: it pins core 5.0.0-SNAPSHOT" "--pin: a SNAPSHOT on a pull request: skip" 5.0.0-SNAPSHOT GITHUB_REF=refs/pull/4243/merge
+expect_pin 3 "::warning::" "--pin: a SNAPSHOT on a core tag: skip" 5.0.0-SNAPSHOT GITHUB_REF=refs/tags/v5.0.0-rc1
+expect_pin 1 "::error::unbbayes.core.release is 5.0.0-SNAPSHOT" "--pin: a SNAPSHOT on a Learning tag: fail" 5.0.0-SNAPSHOT GITHUB_REF=refs/tags/learning-v1.18.1
+expect_pin 1 "::error::" "--pin: no version: fail" "" GITHUB_REF=refs/heads/main
 exit $fails

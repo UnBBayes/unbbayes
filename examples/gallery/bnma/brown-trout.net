@@ -1,0 +1,210 @@
+net
+{
+     UnBBayes_gallery_title = "BrownTroutBDN_v250804";
+     UnBBayes_gallery_model_by = "C.J. Kotalik, F.E. Rowland, B.G. Marcot";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/2892";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. 6 text boxes are left out. The comments of 9 nodes are left out. The short names of the states of 1 node are left out; the long names are kept. The number ranges of 5 nodes are left out; the names of the states are kept. The numbers behind the states of 1 node are left out; the names are kept. The findings saved in the file are left out. The decisions that Netica had worked out are left out; UnBBayes works them out itself. Nodes without a table in the file have a table with equal probabilities, as in Netica.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "ms2_BN_v230727b";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+decision InHabRest
+{
+     label = "Instream Habitat Restoration";
+     position = (40 40);
+     UNBBAYES_NODE_COLOR = "-14336";
+     states = ("Not implement" "Implement");
+}
+
+decision BankStab
+{
+     label = "Bank Stabilization";
+     position = (40 254);
+     UNBBAYES_NODE_COLOR = "-14336";
+     states = ("Not implement" "Implement");
+}
+
+node WtdUseArea
+{
+     label = "Weighted Usable Area m2/m";
+     position = (330 428);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("0 to <1" "1 to <2" ">= 2");
+}
+
+node BrnTroutForag
+{
+     label = "Brown Trout Foraging Position n/m";
+     position = (330 254);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("0 to <0.5" "0.5  to <1" ">=1");
+}
+
+node AvgHabHetero
+{
+     label = "Avg Habitat Heterog. (depth, velocity)";
+     position = (40 428);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("0 to <0.5" "0.5 to <0.75" ">= 0.75");
+}
+
+node PhyStrmHabQual
+{
+     label = "Stream Habitat Quality for Trout";
+     position = (185 602);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Low" "Medium" "High");
+}
+
+node BenMacroinv
+{
+     label = "Benthic Macroinvert biomass mg/0.1m2";
+     position = (185 776);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("2000 to <4000" "4000 to <6000" "6000 to 8000");
+}
+
+node time
+{
+     label = "Time";
+     position = (330 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Year 0" "Year 5" "Year 10" "Year 20 " "Year 30");
+}
+
+node BrnTroutBio
+{
+     label = "Brown Trout biomass kg/ha";
+     position = (185 950);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("50 to <100" "100 to <150" "150 to 300");
+}
+
+potential (InHabRest)
+{
+}
+
+potential (BankStab | InHabRest)
+{
+}
+
+potential (WtdUseArea | InHabRest BankStab)
+{
+ data = ((( 0.2 0.8 0.0 )
+( 0.15 0.75 0.1 ))
+(( 0.15 0.75 0.1 )
+( 0.1 0.7 0.2 )));
+}
+
+potential (BrnTroutForag | InHabRest)
+{
+ data = (( 0.5 0.4 0.1 )
+( 0.25 0.5 0.25 ));
+}
+
+potential (AvgHabHetero | InHabRest BankStab)
+{
+ data = ((( 0.3 0.65 0.05 )
+( 0.1 0.7 0.2 ))
+(( 0.1 0.8 0.1 )
+( 0.05 0.7 0.25 )));
+}
+
+potential (PhyStrmHabQual | WtdUseArea AvgHabHetero BrnTroutForag)
+{
+ data = (((( 0.7 0.3 0.0 )
+( 0.65 0.35 0.0 )
+( 0.6 0.4 0.0 ))
+(( 0.65 0.35 0.0 )
+( 0.6 0.4 0.0 )
+( 0.55 0.45 0.0 ))
+(( 0.6 0.35 0.05 )
+( 0.55 0.35 0.1 )
+( 0.45 0.4 0.15 )))
+((( 0.5 0.5 0.0 )
+( 0.4 0.6 0.0 )
+( 0.5 0.5 0.0 ))
+(( 0.4 0.6 0.0 )
+( 0.5 0.5 0.0 )
+( 0.3 0.6 0.1 ))
+(( 0.5 0.5 0.0 )
+( 0.3 0.6 0.1 )
+( 0.0 0.8 0.2 )))
+((( 0.1 0.2 0.7 )
+( 0.05 0.25 0.7 )
+( 0.0 0.15 0.85 ))
+(( 0.05 0.25 0.7 )
+( 0.0 0.2 0.8 )
+( 0.0 0.1 0.9 ))
+(( 0.0 0.15 0.85 )
+( 0.0 0.1 0.9 )
+( 0.0 0.05 0.95 ))));
+}
+
+potential (BenMacroinv | PhyStrmHabQual)
+{
+ data = (( 0.3 0.6 0.1 )
+( 0.25 0.5 0.25 )
+( 0.1 0.3 0.6 ));
+}
+
+potential (time)
+{
+ data = ( 0.2 0.2 0.2 0.2 0.2 );
+}
+
+potential (BrnTroutBio | PhyStrmHabQual BenMacroinv time)
+{
+ data = (((( 0.45 0.55 0.0 )
+( 0.35 0.65 0.0 )
+( 0.25 0.75 0.0 )
+( 0.2 0.8 0.0 )
+( 0.175 0.825 0.0 ))
+(( 0.4 0.6 0.0 )
+( 0.3 0.7 0.0 )
+( 0.2 0.8 0.0 )
+( 0.1 0.85 0.05 )
+( 0.05 0.9 0.05 ))
+(( 0.3 0.7 0.0 )
+( 0.2 0.8 0.0 )
+( 0.1 0.85 0.05 )
+( 0.05 0.85 0.1 )
+( 0.025 0.875 0.1 )))
+((( 0.4 0.6 0.0 )
+( 0.3 0.65 0.05 )
+( 0.2 0.7 0.1 )
+( 0.15 0.7 0.15 )
+( 0.1 0.75 0.15 ))
+(( 0.3 0.7 0.0 )
+( 0.2 0.7 0.1 )
+( 0.1 0.75 0.15 )
+( 0.05 0.75 0.2 )
+( 0.025 0.75 0.225 ))
+(( 0.2 0.8 0.0 )
+( 0.1 0.8 0.1 )
+( 0.0 0.8 0.2 )
+( 0.0 0.75 0.25 )
+( 0.0 0.725 0.275 )))
+((( 0.3 0.7 0.0 )
+( 0.2 0.75 0.05 )
+( 0.1 0.75 0.15 )
+( 0.05 0.75 0.2 )
+( 0.025 0.75 0.225 ))
+(( 0.2 0.7 0.1 )
+( 0.1 0.7 0.2 )
+( 0.05 0.7 0.25 )
+( 0.0 0.7 0.3 )
+( 0.0 0.675 0.325 ))
+(( 0.0 0.8 0.2 )
+( 0.0 0.7 0.3 )
+( 0.0 0.6 0.4 )
+( 0.0 0.55 0.45 )
+( 0.0 0.575 0.425 ))));
+}
+

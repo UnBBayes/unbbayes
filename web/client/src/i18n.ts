@@ -33,6 +33,9 @@ export interface Messages {
   newNodeStates: string[];
   statusConnecting: string;
   statusReady: string;
+  /** An edit has waited for the server for a while (#3809). */
+  statusSaving: string;
+  statusNotSaved: string;
   statusClosed: string;
   cycle: (from: string, to: string) => string;
   rejected: (action: string, message: string) => string;
@@ -236,6 +239,8 @@ export interface Messages {
   shortcutFilter: string;
   shortcutSelectAll: string;
   shortcutDelete: string;
+  shortcutMove: string;
+  shortcutMoveFar: string;
   shortcutEscape: string;
   shortcutRuleOut: string;
   close: string;
@@ -502,6 +507,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['yes', 'no'],
     statusConnecting: 'Connecting…',
     statusReady: 'Connected',
+    statusSaving: 'Saving changes…',
+    statusNotSaved: 'Connecting… changes not saved yet',
     statusClosed: 'Disconnected',
     cycle: (from: string, to: string) => `An arc from ${from} to ${to} would make a cycle.`,
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
@@ -691,6 +698,8 @@ const messages: Record<Locale, Messages> = {
     shortcutFilter: 'Filter the nodes in the evidence panel',
     shortcutSelectAll: 'Select all nodes',
     shortcutDelete: 'Delete the selection',
+    shortcutMove: 'Move the selected nodes',
+    shortcutMoveFar: 'Move them further',
     shortcutEscape: 'Back to the select tool; close a dialog',
     shortcutRuleOut: 'Rule a state out',
     close: 'Close',
@@ -947,6 +956,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['sim', 'não'],
     statusConnecting: 'Conectando…',
     statusReady: 'Conectado',
+    statusSaving: 'Salvando alterações…',
+    statusNotSaved: 'Conectando… alterações ainda não salvas',
     statusClosed: 'Desconectado',
     cycle: (from: string, to: string) => `Um arco de ${from} para ${to} criaria um ciclo.`,
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
@@ -1136,6 +1147,8 @@ const messages: Record<Locale, Messages> = {
     shortcutFilter: 'Filtrar os nós no painel de evidências',
     shortcutSelectAll: 'Selecionar todos os nós',
     shortcutDelete: 'Remover a seleção',
+    shortcutMove: 'Mover os nós selecionados',
+    shortcutMoveFar: 'Movê-los mais longe',
     shortcutEscape: 'Voltar à ferramenta de seleção; fechar um diálogo',
     shortcutRuleOut: 'Descartar um estado',
     close: 'Fechar',
