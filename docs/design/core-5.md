@@ -434,6 +434,7 @@ This is the first thing that people see after **See beliefs**. The list and the 
 ![After: the network is compiling for some seconds, and Model stays until it is done](../assets/design/core-5/dark/36-compiling.png#only-dark)
 
 - ***Model* stays, faded, until the beliefs are there.** So a network that can't be compiled never shows an empty *Beliefs*, and the [line above the canvas](#the-probability-table) comes where the user already is.
+- **What is faded:** the canvas from the moment the status line says *Compiling…*, and in *Beliefs* also the list and the panel, because they have numbers too.
 - The seconds count from 1 on. How long it will take isn't known, so the bar never shows a share.
 - **When it compiles for another algorithm,** or for an edit made while *Beliefs* was open, *Beliefs* stays in the place of *Model*, faded in the same way.
 - An update after an observation looks the same, with *Updating…*. The old numbers are faded, so nobody reads them as new.
@@ -1022,7 +1023,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | 3 nodes selected | 3 nós selecionados |
 | Align: Left · Right · Top · Bottom | Alinhar: À esquerda · À direita · Em cima · Embaixo |
 | Distribute: Horizontally · Vertically | Distribuir: Na horizontal · Na vertical |
-| Compiling… · Updating… · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 8 segundos até agora. Crenças abre quando terminar. |
+| Compiling… · Updating… · 1 second so far. · 8 seconds so far. Beliefs opens when it's done. | Compilando… · Atualizando… · 1 segundo até agora. · 8 segundos até agora. Crenças abre quando terminar. |
 | The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |

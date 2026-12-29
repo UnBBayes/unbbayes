@@ -643,7 +643,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void showWait(BeliefUpdates.Wait wait) {
-		// the window has the wait cursor; the words come with a later part of #2989
+		window.showWait(wait);
 	}
 
 	@Override

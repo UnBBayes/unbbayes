@@ -82,7 +82,7 @@ public class BeliefUpdates {
 	/** The longest time of compiling, in milliseconds, after which beliefs update at once. */
 	static final long AT_ONCE_UP_TO = 2000;
 	/** When the wait state shows in the status line, and when also on the canvas, in milliseconds. */
-	static final int STATUS_LINE_AFTER = 200, CANVAS_AFTER = 1000;
+	public static final int STATUS_LINE_AFTER = 200, CANVAS_AFTER = 1000;
 
 	private final SingleEntityNetwork network;
 	private final Supplier<? extends IInferenceAlgorithm> algorithm;
