@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.kb.powerloom;
 
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -12,10 +13,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.TreeSet;
 
 import org.junit.After;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.ssbn.EngineLock;
 import static org.junit.Assert.fail;
 import org.junit.Rule;
 import org.junit.Test;
@@ -283,6 +286,43 @@ public class FindingsNamesTest {
 		assertTrue(said, said.contains("type: the knowledge base can't store this name"));
 		assertFalse(said, said.contains("P1"));
 		assertEquals(3, said.split("\n").length);
+	}
+
+	/** A question of another window has the engine: entities are still added and renamed, and what needs no engine is still refused. */
+	@Test(timeout = 60000)
+	public void entitiesAreTypedWhileTheEngineIsBusy() throws Exception {
+		final MultiEntityBayesianNetwork mebn = model("P1");
+		final ModelController controller = control(mebn);
+		ObjectEntity place = mebn.getObjectEntityContainer().getListEntity().get(0);
+		final CountDownLatch taken = new CountDownLatch(1);
+		final CountDownLatch done = new CountDownLatch(1);
+		Thread question = new Thread() {
+			@Override
+			public void run() {
+				try (EngineLock.Hold hold = EngineLock.getInstance().acquireNow("a question")) {
+					taken.countDown();
+					done.await();
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+		};
+		question.start();
+		try {
+			taken.await();
+			controller.createEntityInstance(place, "St5");
+			controller.renameEntityInstance(mebn.getObjectEntityContainer().getEntityInstanceByName("St5"), "St6");
+			assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("St6"));
+			try {
+				controller.createEntityInstance(place, "a#7");
+				fail("added a#7");
+			} catch (ReservedWordException expected) {
+				// refused
+			}
+		} finally {
+			done.countDown();
+			question.join();
+		}
 	}
 
 	@Test

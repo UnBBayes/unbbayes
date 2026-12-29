@@ -1272,13 +1272,9 @@ public class ModelController {
 	/** A name for an entity: reserved words, and names that the knowledge base or a question can't use (#4424). */
 	private void checkEntityName(String name) throws ReservedWordException {
 		checkReservedWord(name);
-		if (!FindingsLoad.canBeAsked(name)) {
+		// adding or renaming an entity doesn't wait for the engine: while it is busy, a load names the name later
+		if (!FindingsLoad.canBeAsked(name) || refuses(name)) {
 			throw new ReservedWordException(name);
-		}
-		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
-			if (getKnowledgeBase().refuses(name)) {
-				throw new ReservedWordException(name);
-			}
 		}
 	}
 
