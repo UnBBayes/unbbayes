@@ -10,8 +10,13 @@ import json
 import os
 import pathlib
 import re
+import subprocess
+import sys
 import tempfile
+import threading
+import time
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -444,7 +449,13 @@ class Newest(unittest.TestCase):
     def test_the_newest_that_ended_before_the_build_started_oldest_first(self):
         got, asked = self.pick([(1, "11:10", ["rest"]), (4, "12:30", ["rest"]), (2, "11:20", ["rest"]), (3, "11:30", ["rest"])], ["rest"])
         self.assertEqual([2, 3], got)
-        self.assertEqual([3, 2], asked, "no call for a Build that isn't needed")
+        self.assertNotIn(4, asked)
+
+    def test_it_asks_for_one_block_of_builds_when_that_is_enough(self):
+        runs = [(i, f"11:{i + 10}", ["rest"]) for i in range(1, 40)]
+        got, asked = self.pick(runs, ["rest"])
+        self.assertEqual([38, 39], got)
+        self.assertEqual(sorted(range(40 - cb.AT_A_TIME, 40)), sorted(asked), "the newest block, and no Build further back")
 
     def test_it_goes_further_back_for_a_shard_that_the_newest_did_not_run(self):
         runs = [(1, "11:10", ["protege"]), (2, "11:20", ["rest"]), (3, "11:30", ["protege"]), (4, "11:40", ["rest"]), (5, "11:50", ["rest"])]
@@ -455,6 +466,114 @@ class Newest(unittest.TestCase):
         runs = [(1, "11:10", ["rest"]), (2, "11:20", []), (3, "11:30", ["rest"], "gh-readonly-queue/release/pr-1")]
         self.assertEqual([1], self.pick(runs, ["rest"])[0])
         self.assertEqual([], self.pick([], ["rest"])[0])
+
+    def logs(self, save, builds=4):
+        """newest() with `save` in the place of save_logs, for that many Builds."""
+        rows = [{"id": i, "event": "merge_group", "conclusion": "success", "updated_at": f"2026-12-24T11:{i + 10}:00Z",
+                 "head_branch": "gh-readonly-queue/main/pr-1"} for i in range(builds)]
+        jobs = [{"id": 1, "name": "build", "created_at": "2026-12-24T11:00:00Z", "started_at": "2026-12-24T11:00:05Z",
+                 "completed_at": "2026-12-24T11:01:00Z", "conclusion": "success", "status": "completed"}]
+        real = cb.gh_json, cb.save_logs
+        cb.gh_json = lambda path: {"jobs": jobs, "total_count": 1} if "/jobs?" in path else {"workflow_runs": rows}
+        cb.save_logs = save
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "jobs.json"), "w", encoding="utf-8") as f:
+                    json.dump({"run": {"created_at": "2026-12-24T12:00:00Z"}, "jobs": []}, f)
+                return cb.newest(d, ["build"], os.path.join(d, "main"), builds)
+        finally:
+            cb.gh_json, cb.save_logs = real
+
+    def test_the_logs_come_side_by_side(self):
+        # each waits until all four are being fetched: one after the other, the barrier breaks
+        together = threading.Barrier(4, timeout=10)
+        self.assertEqual(4, len(self.logs(lambda *a: together.wait())))
+
+    def test_a_log_that_can_t_be_read_is_an_error_and_not_a_missing_build(self):
+        def save(run_id, *_):
+            if run_id == 2:
+                raise subprocess.CalledProcessError(1, "gh")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.logs(save)
+
+
+class TheTimeLimitEndsTheProgram(unittest.TestCase):
+    """The guard's time limit is an exception in the main thread. Threads that still wait for GitHub must not keep the program alive, so this
+    measures a real program until it has ended, with a `gh` that answers the lists and then hangs on every log."""
+
+    GH = """#!/usr/bin/env python3
+import json, sys, time
+path = sys.argv[2]
+if "/jobs?" in path:
+    print(json.dumps({"total_count": 1, "jobs": [{"id": 1, "name": "build", "conclusion": "success", "steps": [],
+                      "started_at": "2026-12-01T10:00:00Z", "completed_at": "2026-12-01T10:05:00Z"}]}))
+elif "/runs?" in path or path.endswith("/runs"):
+    print(json.dumps({"workflow_runs": [{"id": i, "event": "merge_group", "conclusion": "success", "updated_at": "2026-12-01T10:%02d:00Z" % i,
+                      "created_at": "2026-12-01T09:00:00Z", "head_branch": "gh-readonly-queue/main/pr-1-a"} for i in range(1, 13)]}))
+else:
+    open(sys.argv[0] + ".asked", "a").write("x")
+    time.sleep(60)
+"""
+    PROGRAM = """
+import signal, sys
+sys.path.insert(0, sys.argv[1])
+import ci_baseline as cb
+class Late(Exception): pass
+def late(*_): raise Late()
+signal.signal(signal.SIGALRM, late)
+signal.setitimer(signal.ITIMER_REAL, 4)
+try:
+    cb.newest(sys.argv[2], ["build"], sys.argv[3])
+except Late:
+    print("late", len(cb.CALLS.running), cb.CALLS.stopped)
+"""
+
+    def test_it_ends_with_calls_that_hang(self):
+        with tempfile.TemporaryDirectory() as d:
+            gh, run, cache = os.path.join(d, "gh"), os.path.join(d, "run"), os.path.join(d, "cache")
+            with open(gh, "w", encoding="utf-8") as f:
+                f.write(self.GH)
+            os.chmod(gh, 0o755)
+            os.makedirs(run)
+            with open(os.path.join(run, "jobs.json"), "w", encoding="utf-8") as f:
+                json.dump({"run": {"id": 99, "created_at": "2026-12-02T10:00:00Z"}, "jobs": []}, f)
+            start = time.monotonic()
+            r = subprocess.run([sys.executable, "-c", self.PROGRAM, os.path.dirname(os.path.abspath(cb.__file__)), run, cache], capture_output=True,
+                               text=True, timeout=50, env={**os.environ, "PATH": d + os.pathsep + os.environ["PATH"]})
+            took = time.monotonic() - start
+            self.assertEqual("late 0 False\n", r.stdout, r.stderr)
+            self.assertTrue(os.path.exists(gh + ".asked"), "the logs were on their way")
+            self.assertLess(took, 20, "the calls hang for 60 s")
+
+
+class GhFile(unittest.TestCase):
+    """A download that GitHub cuts off is tried once more."""
+
+    def save(self, fails):
+        calls = []
+
+        def run(args, stdout):
+            calls.append(args)
+            stdout.write(b"half" if len(calls) <= fails else b"all of it")
+            if len(calls) <= fails:
+                raise subprocess.CalledProcessError(1, args)
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(cb.CALLS, "run", run):
+            target = os.path.join(d, "logs.zip")
+            try:
+                cb.gh_file("x", target)
+            finally:
+                self.calls = len(calls)
+            with open(target, "rb") as f:
+                return f.read()
+
+    def test_the_second_try_replaces_the_half_file(self):
+        self.assertEqual(b"all of it", self.save(1))
+        self.assertEqual(2, self.calls)
+
+    def test_after_two_it_is_an_error(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.save(2)
+        self.assertEqual(2, self.calls)
 
 
 if __name__ == "__main__":

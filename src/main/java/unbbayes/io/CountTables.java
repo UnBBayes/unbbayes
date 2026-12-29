@@ -55,6 +55,34 @@ final class CountTables {
 		}
 	}
 
+	/**
+	 * Gives a copy of a network the counts of the original (#2991), for formats that don't keep them.
+	 * @param copy has nodes with the same names, states and parents; a node whose table is made in another way is left out
+	 */
+	static void copy(SingleEntityNetwork original, SingleEntityNetwork copy) {
+		List<Node> named = namedInFile(original);
+		for (Node node : original.getNodes()) {
+			PotentialTable counts = of(node, original);
+			Node there = copy.getNode(node.getName());
+			if (counts == null || !(there instanceof ProbabilisticNode)) {
+				continue;
+			}
+			PotentialTable copied = (PotentialTable) ((ProbabilisticNode) there).getProbabilityFunction().clone();
+			if (copied.tableSize() != counts.tableSize() || !haveSameVariables(counts, copied)) {
+				continue;
+			}
+			for (int i = 0; i < counts.tableSize(); i++) {
+				copied.setValue(i, counts.getValue(i));
+			}
+			copy.addProperty(key(there), copied);
+			if (named.stream().anyMatch(each -> each == node)) {
+				List<Node> namedThere = new ArrayList<Node>(namedInFile(copy));
+				namedThere.add(there);
+				copy.addProperty(NAMED_IN_FILE, namedThere);
+			}
+		}
+	}
+
 	/** @return the counts of the node, also if it was renamed since they were read; null if there are none, or its table is calculated (#2803) */
 	static PotentialTable of(Node node, SingleEntityNetwork net) {
 		if (isCalculated(node)) {

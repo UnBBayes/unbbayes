@@ -22,6 +22,7 @@ import org.junit.Test;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -90,7 +91,9 @@ public class EditorWorkspaceTest {
 		assertTrue(described.toString(), described.getData().getJSONArray("defaultTables").toString().contains("Fever"));
 
 		ActionResult set = workspace.apply(new JSONArray().put(json("{'action': 'set_cpt', 'args': {'node': 'Fever', "
-				+ "'probabilities': [[0.6, 0.4], [0.3, 0.7], [0.1, 0.9]]}}")), null);
+				+ "'rows': [{'given': {'Bronchitis': 'no'}, 'probabilities': [0.6, 0.4]}, "
+						+ "{'given': {'Bronchitis': 'light'}, 'probabilities': [0.3, 0.7]}, "
+						+ "{'given': {'Bronchitis': 'heavy'}, 'probabilities': [0.1, 0.9]}]}}")), null);
 		assertTrue(set.toString(), set.isOk());
 		assertFalse(problemsOf("Fever").toString(), problemsOf("Fever").contains("default_table"));
 
@@ -127,8 +130,8 @@ public class EditorWorkspaceTest {
 	}
 
 	/**
-	 * Once it is propagated, likelihood evidence lives in a node of its own. The copy that evidence_impact reads has it, so its
-	 * posterior is the one that the window shows (#3972).
+	 * Once it is propagated, likelihood evidence lives in a node of its own. evidence_impact gets it as a likelihood all the same,
+	 * so its posterior is the one that the window shows (#3972, #4361).
 	 */
 	@Test
 	public void propagatedLikelihoodReachesEvidenceImpact() throws Exception {
@@ -194,6 +197,274 @@ public class EditorWorkspaceTest {
 		assertEquals(first(prior, a), first(cleared, a), 1e-4);
 	}
 
+	/** Enters "not the first state" as the window's Ctrl or Command + double-click does, and propagates. */
+	private void ruleOutFirstState(String node) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			((TreeVariable) net.getNode(node)).addFinding(0, true);
+			window.getController().propagate();
+		});
+	}
+
+	/** "Not this state" in the window is told as "not", and stays one when the assistant enters or clears something else (#3775). */
+	@Test
+	public void notThisStateStaysNot() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		String ruledOut = net.getNode("Smoker").getStateAt(0);
+		String seen = net.getNode("Dyspnoea").getStateAt(0);
+		ruleOutFirstState("Smoker");
+		assertEquals(ruledOut, workspace.windowState().getJSONObject("evidence").getJSONObject("Smoker").getString("not"));
+
+		ActionResult shown = workspace.show(new JSONObject().put("evidence", new JSONObject().put("Dyspnoea", seen)));
+		assertTrue(shown.toString(), shown.isOk());
+		assertTrue(((TreeVariable) net.getNode("Smoker")).isNegativeFinding());
+		assertEquals(0, first(shown, "Smoker"), 0);
+		assertEquals(ruledOut, shown.getData().getJSONObject("evidence").getJSONObject("Smoker").getString("not"));
+		assertTrue(shown.getSummary(), shown.getSummary().contains("Smoker is not " + ruledOut));
+		JSONObject both = new JSONObject().put("Dyspnoea", seen).put("Smoker", new JSONObject().put("not", ruledOut));
+		ActionResult expected = workspace.read("query", new JSONObject().put("targets", new JSONArray().put("LungCancer")).put("evidence", both));
+		assertEquals(first(expected, "LungCancer"), first(shown, "LungCancer"), 1e-4);
+
+		ActionResult cleared = workspace.show(json("{'clear': ['Dyspnoea']}"));
+		assertTrue(((TreeVariable) net.getNode("Smoker")).isNegativeFinding());
+		assertEquals(0, first(cleared, "Smoker"), 0);
+	}
+
+	/** The explanation is about "not this state" too, with the numbers of the window (#3775). */
+	@Test
+	public void evidenceImpactGetsNotThisState() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		ruleOutFirstState("Smoker");
+		ActionResult impact = workspace.read("evidence_impact", json("{'target': 'LungCancer'}"));
+		assertTrue(impact.toString(), impact.isOk());
+		TreeVariable target = (TreeVariable) net.getNode("LungCancer");
+		int state = NetworkSession.states(target).indexOf(impact.getData().getString("state"));
+		assertEquals(impact.toString(), target.getMarginalAt(state), impact.getData().getDouble("with"), 1e-4);
+	}
+
+	/** The assistant can enter "not this state" itself, in any case, as it is told about it (#3775). */
+	@Test
+	public void showEntersNotThisState() throws Exception {
+		String state = net.getNode("Smoker").getStateAt(0);
+		ActionResult shown = workspace.show(new JSONObject().put("evidence",
+				new JSONObject().put("Smoker", new JSONObject().put("not", state.toUpperCase()))));
+		assertTrue(shown.toString(), shown.isOk());
+		assertTrue(((TreeVariable) net.getNode("Smoker")).isNegativeFinding());
+		assertEquals(0, first(shown, "Smoker"), 0);
+	}
+
+	/** The card in the chat needs the unit of an observed number, also when the node is gone later (#3775). */
+	@Test
+	public void showGivesTheUnitOfANumber() throws Exception {
+		assertTrue(workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Heat', 'states': ['low', 'high']}}"))
+				.put(json("{'action': 'set_distribution', 'args': {'node': 'Heat', 'distribution': 'uniform(0, 100)', "
+						+ "'type': 'Real[0..100]', 'unit': 'F'}}")), null).isOk());
+		ActionResult shown = workspace.show(json("{'evidence': {'Heat': {'range': [80, null]}}}"));
+		assertTrue(shown.toString(), shown.isOk());
+		assertEquals("F", shown.getData().getJSONObject("units").getString("Heat"));
+		assertFalse(workspace.show(json("{'clear_all': true}")).getData().has("units"));
+	}
+
+	/** A step of a number can be ruled out too, and the assistant can send back what it was told (#3775). */
+	@Test
+	public void ruledOutStepOfANumberCanBeSentBack() throws Exception {
+		assertTrue(workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Heat', 'states': ['low', 'high']}}"))
+				.put(json("{'action': 'set_distribution', 'args': {'node': 'Heat', 'distribution': 'uniform(0, 100)', 'type': 'Real[0..100]'}}")),
+				null).isOk());
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		ruleOutFirstState("Heat");
+		JSONObject told = workspace.windowState().getJSONObject("evidence");
+		assertEquals(net.getNode("Heat").getStateAt(0), told.getJSONObject("Heat").getString("not"));
+		ActionResult again = workspace.show(new JSONObject().put("clear_all", true).put("evidence", told));
+		assertTrue(again.toString(), again.isOk());
+		assertTrue(((TreeVariable) net.getNode("Heat")).isNegativeFinding());
+		assertEquals(0, first(again, "Heat"), 0);
+	}
+
+	/** Ruling out one option of a decision leaves the others open, also after the assistant enters a finding (#3775). */
+	@Test
+	public void ruledOutOptionOfADecisionStaysRuledOut() throws Exception {
+		assertTrue(workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'D', 'type': 'decision', 'states': ['a', 'b', 'c']}}"))
+				.put(json("{'action': 'add_node', 'args': {'name': 'U', 'type': 'utility'}}"))
+				.put(json("{'action': 'add_edge', 'args': {'from': 'D', 'to': 'U'}}")), null).isOk());
+		ActionResult compiled = workspace.show(new JSONObject());
+		assertTrue(compiled.toString(), compiled.isOk());
+		ruleOutFirstState("D");
+		assertEquals("a", workspace.windowState().getJSONObject("evidence").getJSONObject("D").getString("not"));
+		ActionResult shown = workspace.show(new JSONObject().put("evidence",
+				new JSONObject().put("Smoker", net.getNode("Smoker").getStateAt(0))));
+		assertTrue(shown.toString(), shown.isOk());
+		assertTrue(((TreeVariable) net.getNode("D")).isNegativeFinding());
+		assertEquals("a", shown.getData().getJSONObject("evidence").getJSONObject("D").getString("not"));
+	}
+
+	/** Enters uncertain evidence as the window's dialog does. */
+	private void enterUncertain(String node, float[] numbers, String... conditions) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			java.util.List<unbbayes.prs.INode> others = new java.util.ArrayList<unbbayes.prs.INode>();
+			for (String name : conditions) {
+				others.add(net.getNode(name));
+			}
+			((TreeVariable) net.getNode(node)).addLikeliHood(numbers, others);
+		});
+	}
+
+	private void propagate() throws Exception {
+		SwingUtilities.invokeAndWait(() -> window.getController().propagate());
+	}
+
+	private double belief(String node) {
+		return ((TreeVariable) net.getNode(node)).getMarginalAt(0);
+	}
+
+	private JSONObject dyspnoea() {
+		return new JSONObject().put("evidence", new JSONObject().put("Dyspnoea", net.getNode("Dyspnoea").getStateAt(0)));
+	}
+
+	/** Uncertain evidence that the user entered stays when the assistant enters or clears something else (#4361). */
+	@Test
+	public void uncertainEvidenceStays() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		enterUncertain("Smoker", new float[] { .9f, .1f, .1f });
+		propagate();
+		double before = belief("Smoker");
+		assertEquals(.818, before, .001);
+
+		ActionResult shown = workspace.show(dyspnoea());
+		assertTrue(shown.toString(), shown.isOk());
+		ActionResult expected = workspace.read("query", new JSONObject().put("targets", new JSONArray().put("LungCancer").put("Smoker"))
+				.put("evidence", dyspnoea().getJSONObject("evidence").put("Smoker", json("{'likelihood': [0.9, 0.1, 0.1]}"))));
+		assertEquals(first(expected, "Smoker"), first(shown, "Smoker"), 1e-4);
+		assertEquals(first(expected, "LungCancer"), first(shown, "LungCancer"), 1e-4);
+
+		assertTrue(workspace.show(json("{'clear': ['Dyspnoea']}")).isOk());
+		assertEquals(before, belief("Smoker"), 1e-6);
+	}
+
+	/** Also with several nodes, and when the numbers depend on another node (#4361). */
+	@Test
+	public void severalAndConditionalUncertainEvidenceStay() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		enterUncertain("Smoker", new float[] { .9f, .1f, .1f });
+		enterUncertain("Bronchitis", new float[] { .8f, .3f, .2f });
+		enterUncertain("LungCancer", new float[] { .9f, .2f, .3f, .5f, .5f, .1f, .1f, .6f, .8f }, "Smoker");
+		propagate();
+		double[] before = { belief("Smoker"), belief("Bronchitis"), belief("LungCancer") };
+		ActionResult shown = workspace.show(dyspnoea());
+		assertTrue(shown.toString(), shown.isOk());
+		JSONObject told = shown.getData().getJSONObject("evidence");
+		assertEquals(told.toString(), 3, told.getJSONObject("LungCancer").getJSONArray("conditional").length());
+		assertTrue(Math.abs(before[1] - belief("Bronchitis")) > .01);
+		assertTrue(workspace.show(json("{'clear': ['Dyspnoea']}")).isOk());
+		assertEquals(before[0], belief("Smoker"), 1e-6);
+		assertEquals(before[1], belief("Bronchitis"), 1e-6);
+		assertEquals(before[2], belief("LungCancer"), 1e-6);
+	}
+
+	/** The assistant is told about uncertain evidence by the node's own name; the node that the algorithm added is never named (#4361). */
+	@Test
+	public void uncertainEvidenceIsToldByTheNodesName() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		enterUncertain("Smoker", new float[] { .9f, .1f, .1f });
+		propagate();
+		JSONObject told = workspace.windowState().getJSONObject("evidence");
+		assertEquals(told.toString(), Collections.singleton("Smoker"), told.keySet());
+		assertEquals(.9, told.getJSONObject("Smoker").getJSONArray("likelihood").getDouble(0), 0);
+		ActionResult shown = workspace.show(dyspnoea());
+		assertTrue(shown.getSummary(), shown.getSummary().contains("uncertain evidence on Smoker"));
+		for (ActionResult each : new ActionResult[] { shown, workspace.read("describe_network", null), workspace.read("check_network", null),
+				workspace.read("evidence_impact", json("{'target': 'LungCancer'}")) }) {
+			assertTrue(each.toString(), each.isOk());
+			assertFalse(each.toString(), each.toJSON().toString().contains("V_"));
+			assertFalse(each.toString(), each.toJSON().toString().contains("VirtualEvidence"));
+		}
+	}
+
+	/** What the assistant was told can be sent back, and changes nothing (#4361). */
+	@Test
+	public void uncertainEvidenceCanBeSentBack() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		enterUncertain("Smoker", new float[] { .9f, .1f, .1f });
+		enterUncertain("LungCancer", new float[] { .9f, .2f, .3f, .5f, .5f, .1f, .1f, .6f, .8f }, "Smoker");
+		propagate();
+		double[] before = { belief("Smoker"), belief("LungCancer") };
+		JSONObject told = workspace.windowState().getJSONObject("evidence");
+		ActionResult again = workspace.show(new JSONObject().put("clear_all", true).put("evidence", new JSONObject(told.toString())));
+		assertTrue(again.toString(), again.isOk());
+		assertEquals(before[0], belief("Smoker"), 1e-6);
+		assertEquals(before[1], belief("LungCancer"), 1e-6);
+
+		ActionResult other = workspace.show(json("{'evidence': {'Smoker': {'likelihood': [0.1, 0.9, 0.9]}}}"));
+		assertFalse(other.isOk());
+		assertTrue(other.toString(), other.toString().contains("uncertain evidence"));
+		assertEquals(before[0], belief("Smoker"), 1e-6);
+	}
+
+	/** Clearing the node, or everything, removes it (#4361). */
+	@Test
+	public void uncertainEvidenceCanBeCleared() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		double prior = belief("Smoker");
+		for (String clear : new String[] { "{'clear': ['Smoker']}", "{'clear_all': true}" }) {
+			enterUncertain("Smoker", new float[] { .9f, .1f, .1f });
+			propagate();
+			ActionResult cleared = workspace.show(json(clear));
+			assertTrue(cleared.toString(), cleared.isOk());
+			assertEquals(clear, prior, belief("Smoker"), 1e-6);
+			assertEquals("[\"Smoker\"]", cleared.getData().getJSONArray("cleared").toString());
+			assertEquals(0, workspace.windowState().getJSONObject("evidence").length());
+		}
+	}
+
+	/** Uncertain evidence that waits for Propagate counts, as other waiting evidence does (#4361). */
+	@Test
+	public void waitingUncertainEvidenceCounts() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		enterUncertain("Smoker", new float[] { .9f, .1f, .1f });
+		ActionResult shown = workspace.show(new JSONObject());
+		assertTrue(shown.toString(), shown.isOk());
+		assertEquals(.818, belief("Smoker"), .001);
+	}
+
+	/** With the option for soft evidence, the numbers are new probabilities, and stay what they are (#4361). */
+	@Test
+	public void newProbabilitiesStay() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		unbbayes.prs.bn.JunctionTreeAlgorithm algorithm = (unbbayes.prs.bn.JunctionTreeAlgorithm) window.getController().getInferenceAlgorithm();
+		algorithm.setLikelihoodExtractor(unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor.newInstance());
+		SwingUtilities.invokeAndWait(() -> window.getController().setInferenceAlgorithm(algorithm));
+		enterUncertain("Smoker", new float[] { .7f, .2f, .1f });
+		propagate();
+		assertEquals(.7, belief("Smoker"), 1e-4);
+		ActionResult shown = workspace.show(dyspnoea());
+		assertTrue(shown.toString(), shown.isOk());
+		assertEquals(.7, first(shown, "Smoker"), 1e-4);
+		assertEquals(.7, shown.getData().getJSONObject("evidence").getJSONObject("Smoker").getJSONArray("soft").getDouble(0), 0);
+		assertTrue(workspace.show(json("{'clear': ['Dyspnoea']}")).isOk());
+		assertEquals(.7, belief("Smoker"), 1e-4);
+	}
+
+	/** If the findings can't all be true, the window keeps what it had, and the assistant says so (#4361). */
+	@Test
+	public void impossibleEvidenceChangesNothing() throws Exception {
+		assertTrue(workspace.apply(new JSONArray().put(json("{'action': 'add_node', 'args': {'name': 'Never', 'states': ['y', 'n']}}"))
+				.put(json("{'action': 'set_cpt', 'args': {'node': 'Never', 'probabilities': [0, 1]}}")), null).isOk());
+		assertTrue(workspace.show(dyspnoea()).isOk());
+		enterUncertain("Smoker", new float[] { .9f, .1f, .1f });
+		propagate();
+		double[] before = { belief("Smoker"), belief("LungCancer"), belief("Dyspnoea") };
+		String told = workspace.windowState().toString();
+		ActionResult refused = workspace.show(json("{'evidence': {'Never': 'y'}, 'clear': ['Dyspnoea']}"));
+		assertFalse(refused.isOk());
+		assertTrue(refused.toString(), refused.getError().getHint().contains("The window shows the evidence from before"));
+		assertEquals(before[0], belief("Smoker"), 1e-6);
+		assertEquals(before[1], belief("LungCancer"), 1e-6);
+		assertEquals(before[2], belief("Dyspnoea"), 1e-6);
+		assertEquals(told, workspace.windowState().toString());
+	}
+
 	/** An unknown state is refused with the node's states; the window keeps its evidence. */
 	@Test
 	public void showRefusesAnUnknownState() throws Exception {
@@ -210,10 +481,11 @@ public class EditorWorkspaceTest {
 				.put(json("{'action': 'set_cpt', 'args': {'node': 'T', 'probabilities': [0.5, 0.5]}}"));
 		JSONObject improbable = new JSONObject();
 		for (int i = 0; i < 8; i++) {
-			String rows = i < 4 ? "[[0.98, 0.02], [1e-12, 1]]" : "[[1e-12, 1], [0.98, 0.02]]";
+			String[] p = i < 4 ? new String[] { "[0.98, 0.02]", "[1e-12, 1]" } : new String[] { "[1e-12, 1]", "[0.98, 0.02]" };
+			String rows = "[{'given': {'T': 'a'}, 'probabilities': " + p[0] + "}, {'given': {'T': 'b'}, 'probabilities': " + p[1] + "}]";
 			actions.put(json("{'action': 'add_node', 'args': {'name': 'R" + i + "', 'states': ['y', 'n']}}"))
 					.put(json("{'action': 'add_edge', 'args': {'from': 'T', 'to': 'R" + i + "'}}"))
-					.put(json("{'action': 'set_cpt', 'args': {'node': 'R" + i + "', 'probabilities': " + rows + "}}"));
+					.put(json("{'action': 'set_cpt', 'args': {'node': 'R" + i + "', 'rows': " + rows + "}}"));
 			improbable.put("R" + i, "y");
 		}
 		actions.put(json("{'action': 'add_node', 'args': {'name': 'Never', 'states': ['y', 'n']}}"))

@@ -155,6 +155,26 @@ public class BeliefPartsTest {
 		return canvas;
 	}
 
+	/** The MEBN editor doesn't ask for moves (#2989). */
+	@Test
+	public void theCardsStayUnlessAWindowLetsThemMove() {
+		BeliefCanvas canvas = canvas();
+		Node node = net.getNodes().get(0);
+		Rectangle before = canvas.boxOf(node);
+		Point from = new Point(before.x + 10, before.y + 5);
+		for (Runnable listener : new Runnable[] {null, () -> clicked.add("moved")}) {
+			canvas.setMoveListener(listener);
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, MouseEvent.BUTTON1_DOWN_MASK, from.x, from.y, 1, false,
+					MouseEvent.BUTTON1));
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_DRAGGED, 0, MouseEvent.BUTTON1_DOWN_MASK, from.x - 9, from.y, 0, false,
+					MouseEvent.NOBUTTON));
+			canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED, 0, 0, from.x - 9, from.y, 1, false, MouseEvent.BUTTON1));
+			assertEquals(listener != null, canvas.hasMovedCards());
+			assertEquals(before.x - (listener == null ? 0 : 9), canvas.boxOf(node).x);
+		}
+		assertEquals(Arrays.asList("moved"), clicked);
+	}
+
 	private Rectangle boxOf(BeliefCanvas canvas, String name) {
 		return canvas.boxOf(net.getNode(name));
 	}
@@ -884,6 +904,49 @@ public class BeliefPartsTest {
 		for (FocusListener listener : c.getFocusListeners()) {
 			listener.focusGained(new FocusEvent(c, FocusEvent.FOCUS_GAINED));
 		}
+	}
+
+	/** On Linux, a screen at 150% or 200% had letters wider than Swing had measured, and the bold part covered the space before it. */
+	@Test
+	public void theSpaceBeforeABoldNameStaysAtEveryScale() {
+		for (String words : new String[] {"The observation lowered ", "A observa\u00e7\u00e3o reduziu "}) {
+			WrappedText whole = new WrappedText(false), start = new WrappedText(false);
+			whole.setWords(words, "s1", " from 10.0%");
+			start.setWords(words);
+			for (WrappedText each : new WrappedText[] {whole, start}) {
+				each.setSize(600, 40);
+			}
+			double bold;
+			try {
+				bold = whole.modelToView2D(words.length()).getX();
+			} catch (javax.swing.text.BadLocationException e) {
+				throw new AssertionError(e);
+			}
+			for (double scale : new double[] {1, 1.25, 1.5, 2}) {
+				double gap = bold - inkEnd(start, scale);
+				assertTrue(words + "at " + scale + ": " + gap, gap > 2.5 && gap < 9);
+			}
+		}
+	}
+
+	/** @return where the last letter ends, in the part's own pixels */
+	private static double inkEnd(JComponent part, double scale) {
+		BufferedImage image = new BufferedImage((int) (part.getWidth() * scale), (int) (part.getHeight() * scale), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		g.setColor(CanvasPalette.current().nodeFill());
+		g.fillRect(0, 0, image.getWidth(), image.getHeight());
+		g.scale(scale, scale);
+		part.printAll(g);
+		g.dispose();
+		int empty = image.getRGB(image.getWidth() - 1, image.getHeight() - 1);
+		for (int x = image.getWidth() - 1; x >= 0; x--) {
+			for (int y = 0; y < image.getHeight(); y++) {
+				if (image.getRGB(x, y) != empty) {
+					return (x + 1) / scale;
+				}
+			}
+		}
+		return 0;
 	}
 
 	/** Puts a picture of a part, as it is now, under its caption. */

@@ -47,6 +47,7 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.learning.mebn.gui.AskModel.Doing;
 import unbbayes.learning.mebn.gui.AskProgram.Question;
 import unbbayes.learning.mebn.gui.AskProgram.Reply;
+import unbbayes.learning.mebn.gui.AskResult.Cases;
 import unbbayes.learning.mebn.gui.AskResult.Value;
 import unbbayes.learning.mebn.gui.resources.Resources;
 
@@ -99,6 +100,21 @@ public class AskPageTest {
 		} finally {
 			in.close();
 		}
+	}
+
+	/** A new number between the cut and the limit that the page shows is in the group that the words say (#4392). */
+	@Test
+	public void aNewNumberIsComparedWithTheLimitThatIsShown() throws Exception {
+		JSONObject known = json("known");
+		JSONArray limits = known.getJSONObject("columns").getJSONObject("Reading.Temp").getJSONArray("limits");
+		limits.getJSONObject(0).put("up_to", 64.4554);
+		limits.getJSONObject(1).put("over", 64.4554);
+		AskModel m = answered(known, json("answer"));
+		assertEquals("up to 64.4554", words(m, Locale.US).stateNames("Reading.Temp").get(0));
+		AskResult.States temp = m.getKnown().states.get("Reading.Temp");
+		assertEquals("the cut is 64.45538", 0, temp.of(64.45539));
+		assertEquals(0, temp.of(64.4554));
+		assertEquals(1, temp.of(64.45541));
 	}
 
 	private static JSONObject json(String name) throws Exception {
@@ -503,6 +519,91 @@ public class AskPageTest {
 		assertTrue(pt, pt.contains("- Kind, quando o valor mais comum de Part é b: 90\n- Kind, quando não há linha de Reading: 40\n"));
 	}
 
+	/** A run of 0.5.0 says from which numbers it learned. */
+	private void ranges() throws Exception {
+		File file = new File(dir, "check/data/groups.json");
+		JSONObject groups = AskTables.read(file);
+		groups.getJSONObject("Reading.Temp").put("smallest", 41.5).put("largest", 1099.7);
+		Files.write(file.toPath(), groups.toString().getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** The question about Stopped, with Temp of the same row among the known values, and the cases that hang on it. */
+	private AskModel aboutStopped(String cell, int state, String group) throws Exception {
+		JSONObject list = json("known"), answer = json("answer");
+		known(list, PART).put("node", "Reading.Temp").put("state_number", state).put("cell", cell).put("used", true);
+		list.put("node", "Reading.Stopped").put("in_tables", new JSONObject().put("state_number", 1));
+		AskModel m = model();
+		m.setColumn("Reading.Stopped");
+		m.choose(7);
+		program.says(list);
+		answer.put("node", "Reading.Stopped").put("states", new JSONArray("[\"no\", \"yes\"]")).put("probabilities", new JSONArray("[0.25, 0.75]")).put("before", JSONObject.NULL).remove("limits");
+		answer.put("cases", new JSONArray().put(new JSONObject().put("node", "Reading.Stopped").put("when", new JSONArray().put(new JSONObject().put("node", "Reading.Temp").put("is", "is").put("state", group))).put("cases", 303).put("low", false)));
+		m.ask();
+		program.says(answer);
+		return m;
+	}
+
+	/** #3400: a number beyond the data is information, and the answer comes all the same. */
+	@Test
+	public void aNumberBeyondTheDataSaysSo() throws Exception {
+		ranges();
+		AskModel m = aboutStopped("1200", 2, "over 74.4433");
+		AskWords say = words(m, Locale.US), diga = words(m, PT);
+		assertEquals(Arrays.asList("1,200 is more than any Temp the model learned from (41.5 to 1,099.7). It counts as over 74.4433."), say.beyondData());
+		assertEquals(Arrays.asList("1.200 é mais do que qualquer Temp com que o modelo aprendeu (41,5 a 1.099,7). Conta como acima de 74,4433."), diga.beyondData());
+		Cases c = m.getAnswer().cases.get(0);
+		assertEquals("None of them has Temp over 1,099.7.", say.noCaseLikeIt(c));
+		assertEquals("Nenhum deles tem Temp acima de 1.099,7.", diga.noCaseLikeIt(c));
+		assertEquals("the answer comes all the same", "yes, 75.0%", say.headline());
+		String copy = say.copy("x");
+		assertTrue(copy, copy.contains("1,200 is more than any Temp the model learned from. It counts as over 74.4433.\n"));
+		assertFalse("the largest and the smallest are numbers of other rows: " + copy, copy.contains("1,099.7") || copy.contains("41.5"));
+
+		m = aboutStopped("-3", 0, "up to 64.4554");
+		say = words(m, Locale.US);
+		assertEquals(Arrays.asList("-3 is less than any Temp the model learned from (41.5 to 1,099.7). It counts as up to 64.4554."), say.beyondData());
+		assertEquals("None of them has Temp under 41.5.", say.noCaseLikeIt(m.getAnswer().cases.get(0)));
+	}
+
+	@Test
+	public void onlyAKnownNumberCanBeBeyondTheData() throws Exception {
+		assertEquals("a run of 0.4.0 doesn't say from which numbers it learned", 0, words(aboutStopped("1200", 2, "over 74.4433"), Locale.US).beyondData().size());
+		ranges();
+		for (String cell : new String[] { "1099.7", "80" }) { // the largest itself is in the data
+			AskModel m = aboutStopped(cell, 2, "over 74.4433");
+			assertEquals(cell, 0, words(m, Locale.US).beyondData().size());
+			assertNull(cell, words(m, Locale.US).noCaseLikeIt(m.getAnswer().cases.get(0)));
+		}
+		AskModel m = aboutStopped("80", 2, "over 74.4433");
+		Value temp = value(m, "Reading.Temp#7");
+		m.set(temp, 2, 1200.0);
+		assertEquals("typed", 1, words(m, Locale.US).beyondData().size());
+		m.use(temp, false);
+		assertEquals("left out", 0, words(m, Locale.US).beyondData().size());
+		m.use(temp, true);
+		m.set(temp, 0, null);
+		assertEquals("a group that is picked has no number", 0, words(m, Locale.US).beyondData().size());
+	}
+
+	/** The cases hang on a number that can be another row's: then nothing is said of them. */
+	@Test
+	public void theCasesAreOnlyToldApartByTheNumberTheyHangOn() throws Exception {
+		ranges();
+		AskModel m = aboutStopped("1200", 2, "over 74.4433");
+		AskWords say = words(m, Locale.US);
+		assertNull("other numbers were found", say.noCaseLikeIt(cases("Reading.Stopped", "is", "up to 64.4554", 9)));
+		assertNull("about many rows", say.noCaseLikeIt(cases("Reading.Stopped", "some", "over 74.4433", 9)));
+		assertNull("about another column", say.noCaseLikeIt(cases("Reading.Part", "is", "over 74.4433", 9)));
+		assertNull("no cases at all", say.noCaseLikeIt(cases("Reading.Stopped", "is", "over 74.4433", 0)));
+		assertNotNull(say.noCaseLikeIt(cases("Reading.Stopped", "is", "over 74.4433", 9)));
+	}
+
+	private Cases cases(String column, String how, String state, int n) throws Exception {
+		JSONObject answer = json("answer");
+		answer.put("cases", new JSONArray().put(new JSONObject().put("node", column).put("when", new JSONArray().put(new JSONObject().put("node", "Reading.Temp").put("is", how).put("state", state))).put("cases", n)));
+		return new AskResult(answer).cases.get(0);
+	}
+
 	@Test
 	public void numbersAreReadAsTheyAreWrittenInEachLanguage() throws Exception {
 		AskModel m = listed(json("known"));
@@ -741,15 +842,51 @@ public class AskPageTest {
 		assertFalse(AskCommand.isAnyGoing());
 	}
 
-	/** Asks the fake program as the page does, and waits for what it says. */
+	/** <i>Also save the data</i> (#4121) runs the same way. */
+	@Test
+	public void theRowsAreSavedByTheProgramToo() throws Exception {
+		RunFolder folder = new RunFolder(dir);
+		Reply r = run(folder, "saves", new Asking() {
+			public void ask(AskCommand command, AskProgram.Asker asker) {
+				command.facts(asker);
+			}
+		});
+		List<String> args = AskTables.strings(r.written.getJSONArray("arguments"));
+		assertEquals(Arrays.asList("save-data", dir.getPath(), "--facts"), args.subList(0, 3));
+		r = run(folder, "saves", new Asking() {
+			public void ask(AskCommand command, AskProgram.Asker asker) {
+				command.write("Fábrica 1.plm", "Fábrica 1.ubf", asker);
+			}
+		});
+		assertNull(r.error, r.error);
+		args = AskTables.strings(new JSONObject(new String(r.file, StandardCharsets.UTF_8)).getJSONArray("arguments"));
+		File made = new File(args.get(2));
+		assertEquals("Fábrica 1.plm", made.getName());
+		assertEquals(Arrays.asList("--model-name", "Fábrica 1.ubf"), args.subList(3, 5));
+		assertFalse("it had the user's rows", made.getParentFile().exists());
+	}
+
+	private interface Asking {
+		void ask(AskCommand command, AskProgram.Asker asker);
+	}
+
 	private Reply run(RunFolder folder, String mode, final Question question) throws Exception {
+		return run(folder, mode, new Asking() {
+			public void ask(AskCommand command, AskProgram.Asker asker) {
+				command.ask(question, asker);
+			}
+		});
+	}
+
+	/** Asks the fake program as the page does, and waits for what it says. */
+	private Reply run(RunFolder folder, String mode, final Asking question) throws Exception {
 		LearnRun run = new LearnRun(null, null, null, null, null);
 		run.fake = LearnMTheoryTest.fake(mode);
 		final AskCommand command = new AskCommand(folder, locator(), run, new File(tmp.getRoot(), "questions"));
 		final Reply[] said = new Reply[1];
 		onSwing(new Callable<Void>() {
 			public Void call() {
-				command.ask(question, new AskProgram.Asker() {
+				question.ask(command, new AskProgram.Asker() {
 					public void answered(Reply reply) {
 						assertTrue(SwingUtilities.isEventDispatchThread());
 						said[0] = reply;
@@ -911,6 +1048,7 @@ public class AskPageTest {
 	/** For a number the user types another one, or picks a group. */
 	@Test
 	public void aNumberIsChangedByTyping() throws Exception {
+		ranges();
 		final LearningWindow w = open();
 		onSwing(new Callable<Void>() {
 			public Void call() throws Exception {
@@ -930,6 +1068,14 @@ public class AskPageTest {
 				edit(known, 0, "up to 64.4554");
 				program.says(list);
 				assertEquals("up to 64.4554, instead of 72.87328", known.getValueAt(0, 1));
+				assertFalse("a group that is picked has no number", Ui.named(w, "askBeyond").isVisible());
+				edit(known, 0, "1200.5");
+				program.says(list);
+				assertTrue(Ui.named(w, "askBeyond").isVisible());
+				assertTrue(all(Ui.named(w, "askBeyond")), all(Ui.named(w, "askBeyond")).contains("1,200.5 is more than any Temp the model learned from (41.5 to 1,099.7). It counts as over 74.4433."));
+				edit(known, 0, "up to 64.4554");
+				program.says(list);
+				assertFalse(Ui.named(w, "askBeyond").isVisible());
 				int asked = program.asked.size();
 				edit(known, 0, "warm");
 				assertEquals("nothing to ask", asked, program.asked.size());
@@ -1297,6 +1443,15 @@ public class AskPageTest {
 
 	private static String said(LearningWindow w, String name) {
 		return Ui.named(w, name).getAccessibleContext().getAccessibleName();
+	}
+
+	/** All that the labels of a part of the page say. */
+	private static String all(Component c) {
+		StringBuilder said = new StringBuilder(c instanceof JLabel && ((JLabel) c).getText() != null ? ((JLabel) c).getAccessibleContext().getAccessibleName() : "");
+		for (Component x : c instanceof JComponent ? ((JComponent) c).getComponents() : new Component[0]) {
+			said.append(all(x));
+		}
+		return said.toString();
 	}
 
 	private static void type(LearningWindow w, String text) {

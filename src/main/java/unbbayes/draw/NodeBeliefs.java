@@ -1,8 +1,13 @@
 package unbbayes.draw;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.IntToDoubleFunction;
 
+import unbbayes.actions.NumberAnswer;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericFinding;
 
 /**
  * What the belief parts show of a node (Core 5.0, #2989; MEBN editor 2.0, #2881): the {@linkplain BeliefCard card} on
@@ -25,6 +30,16 @@ public interface NodeBeliefs {
 	/** @return whether this state was observed */
 	boolean isObserved(Node node, int state);
 
+	/** @return whether something was learned about the node that doesn't settle its state: uncertain evidence */
+	default boolean isUncertain(Node node) {
+		return false;
+	}
+
+	/** @return whether the user said that the node isn't in this state */
+	default boolean isRuledOut(Node node, int state) {
+		return false;
+	}
+
 	/** @return whether a click on a state means anything; without, the numbers can only be read */
 	default boolean isObservable(Node node) {
 		return true;
@@ -38,6 +53,26 @@ public interface NodeBeliefs {
 	/** @return the probability to compare with, for the mark on a bar; NaN for none */
 	default double getBeliefBefore(Node node, int state) {
 		return Double.NaN;
+	}
+
+	/** @return whether the node is a number: then {@link #getNumber} says what is believed about it, and it has no states to show */
+	default boolean isNumber(Node node) {
+		return false;
+	}
+
+	/** @return what the card of a number shows, for an observed one what was believed before any evidence; null while it is calculated */
+	default NumberAnswer getNumber(Node node) {
+		return null;
+	}
+
+	/** @return the value or the range that was observed of a number; null if nothing was */
+	default NumericFinding getObservedNumber(Node node) {
+		return null;
+	}
+
+	/** @return whether the probabilities or the average are close and not exact, because a formula uses the value of a number */
+	default boolean isApproximate(Node node) {
+		return false;
 	}
 
 	/** @return more about the node, for its tooltip; null for none */
@@ -54,6 +89,31 @@ public interface NodeBeliefs {
 			}
 		}
 		return best;
+	}
+
+	/**
+	 * @param rows how many states the card has a row for
+	 * @return the states, in the order that decides which ones have a row on a card that can't show all: the most likely first
+	 */
+	default List<Integer> getRanking(Node node, int rows) {
+		return rank(getStates(node), state -> getBelief(node, state));
+	}
+
+	/** @return the states, the most likely first; those that are equally likely but for rounding stay in their order */
+	static List<Integer> rank(List<Integer> states, IntToDoubleFunction belief) {
+		List<Integer> ranked = new ArrayList<Integer>(states);
+		ranked.sort(Comparator.comparingDouble(state -> -Math.rint(belief.applyAsDouble(state) * 1e6)));
+		return ranked;
+	}
+
+	/** @return whether one of the node's states was ruled out */
+	default boolean isRuledOut(Node node) {
+		for (int state : getStates(node)) {
+			if (isRuledOut(node, state)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** @return whether one of the node's states was observed */

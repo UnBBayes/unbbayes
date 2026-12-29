@@ -201,7 +201,7 @@ final class OptionValues {
 	}
 
 	private static void settle(PotentialTable probabilities, DecisionNode decision, int option) {
-		int index = probabilities.indexOfVariable(decision);
+		int index = probabilities.requireVariableIndex(decision);
 		for (int i = 0; i < probabilities.tableSize(); i++) {
 			if (probabilities.getMultidimensionalCoord(i)[index] != option) {
 				probabilities.setValue(i, 0);

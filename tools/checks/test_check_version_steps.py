@@ -281,6 +281,31 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(["unbbayes.learning.mebn", "unbbayes.prs.mebn"],
                          [n for n in ("unbbayes", "unbbayes.learning.mebn", "unbbayes.prs.mebn", "unbbayes.prs.msbn") if cvs.released_elsewhere(n)])
 
+    def test_a_plugins_release_may_carry_an_older_plugin_that_it_does_not_ship(self):
+        # #4274: plugins-4.54.1-p6 ships two samplers; MLN 1.0.9 was cut on plugins-4.54.0-p7 before p6 was merged
+        self.carry("1.23.1")
+        lines = "unbbayes 4.51.0\nunbbayes.prs.mebn 1.23.1\nunbbayes.prs.mln 1.0.8\nunbbayes.prs.msbn {}\n"
+        self.commit({cvs.VERSIONS: lines.format("1.2.1")}, "v4.51.0", "2026-12-17T12:00:00Z")
+        self.run_git("checkout", "-q", "-b", "release/plugins-4.50.0-p7")
+        self.commit({"modules/mln/pom.xml": _pom("unbbayes.prs.mln", "1.0.9")}, None, "2026-12-17T13:00:00Z")
+        self.run_git("checkout", "-q", "main")
+        self.commit({cvs.VERSIONS: lines.format("1.2.2")}, None, "2026-12-17T14:00:00Z")
+        for target in self.PLUGINS_TARGETS:
+            code, out = self.run_main("--branch", target)
+            self.assertEqual(0, code, out)
+            self.assertIn("note: unbbayes.prs.mln: this plug-ins release carries 1.0.8; 1.0.9 is newer (#4274)", out)
+        # main, and a plug-ins release of another core, whose tag has no such line
+        for target in ("main", "release/plugins-4.50.0-p8"):
+            code, out = self.run_main("--branch", target)
+            self.assertEqual(1, code, out)
+            self.assertIn("unbbayes.prs.mln: next 1.0.8, but it last shipped 1.0.9", out)
+        # a plug-in that this release raises, to a number that another one has passed already
+        self.commit({"modules/msbn/pom.xml": _pom("unbbayes.prs.msbn", "1.2.2")}, "plugins-v4.50.0-p1", "2026-12-17T15:00:00Z")
+        self.commit({"modules/msbn/pom.xml": _pom("unbbayes.prs.msbn", "1.2.3")}, "plugins-v4.50.0-p2", "2026-12-17T16:00:00Z")
+        code, out = self.run_main("--branch", "release/plugins-4.51.0-p1")
+        self.assertEqual(1, code, out)
+        self.assertIn("unbbayes.prs.msbn: next 1.2.2, but it last shipped 1.2.3", out)
+
     def test_a_mebn_patch_branch_checks_the_mebn_plugin_and_not_the_core(self):
         # MEBN 1.23.2 is cut from 1.23.1 (#3242): the core there is older than the newest one
         self.carry("1.23.0", core="4.49.0")
@@ -299,6 +324,20 @@ class TagsTest(unittest.TestCase):
         self.commit({cvs.VERSIONS: "unbbayes 4.49.0\nunbbayes.prs.mebn 1.23.2\n"}, None, "2026-12-16T13:00:00Z")
         code, out = self.run_main("--branch", "release/mebn-1.23.2")
         self.assertEqual(0, code, out)
+
+    def test_a_number_that_was_wrong_before_only_warns(self):
+        # #4110: MLN 1.0.9's release branch made the number on main a step back, and the whole merge queue stopped
+        self.carry("1.23.0")
+        base = cvs.git("rev-parse", "HEAD").strip()
+        self.commit({"other.txt": "a change that has nothing to do with it"}, None, "2026-12-17T12:00:00Z")
+        code, out = self.run_main("--branch", "main", "--base", base)
+        self.assertEqual(0, code, out)
+        self.assertIn("::warning file=tools/release/versions.txt::unbbayes.prs.mebn: next 1.23.0", out)
+        self.assertIn("0 wrong, 1 wrong on the base already", out)
+        self.assertEqual(1, self.run_main("--branch", "main")[0])  # the run on main itself, which has no base
+        # who changes the number answers for it
+        self.commit({cvs.VERSIONS: "unbbayes 4.51.0\nunbbayes.prs.mebn 1.22.9\n"}, None, "2026-12-18T12:00:00Z")
+        self.assertEqual(1, self.run_main("--branch", "main", "--base", base)[0])
 
     def test_the_same_older_plugin_fails_anywhere_else(self):
         self.carry("1.23.0")

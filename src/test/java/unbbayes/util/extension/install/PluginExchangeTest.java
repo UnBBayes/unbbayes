@@ -11,7 +11,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.channels.FileChannel;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,7 +21,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.java.plugin.registry.Version;
@@ -33,6 +34,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.util.extension.install.Folder.QuickDisk;
 import unbbayes.util.extension.install.PluginExchange.Result;
 import unbbayes.util.extension.install.WaitingChange.Failure;
 
@@ -97,7 +99,7 @@ public class PluginExchangeTest {
 		assertEquals(AFTER, folder.installed());
 	}
 
-	/** The user can have saved a file in a folder that goes. Part 3b keeps it; until then, everything stays. */
+	/** The user can have saved a file in a folder that goes. {@link KeptFiles} looks for it later; until then, everything stays. */
 	@Test
 	public void nothingThatIsTakenOutIsDeleted() throws Exception {
 		folder.install(list(), "user 1.0.0");
@@ -131,15 +133,6 @@ public class PluginExchangeTest {
 	private static final class Stopped extends Error {
 
 		private static final long serialVersionUID = 1L;
-	}
-
-	/** Doesn't force files to the disk, which is slow. The power doesn't fail in these tests. */
-	private static class QuickDisk extends Disk {
-
-		@Override
-		void flush(FileChannel file) {
-			// the power doesn't fail here
-		}
 	}
 
 	/** Stops the program before a step. That is the same as after the one before it. */
@@ -212,8 +205,8 @@ public class PluginExchangeTest {
 		Map<String, String> now = byPlugin(finished.files());
 		assertTrue("a move for each folder and note, and what is written for each group: " + counter.steps, counter.steps > 30);
 
-		int nextStarts = 0;
-		for (int step = 1; step <= counter.steps; step++) {
+		AtomicInteger nextStarts = new AtomicInteger();
+		eachInParallel(1, counter.steps, step -> {
 			Folder stopped = new Folder(new File(root.getRoot(), "stopped-" + step));
 			copyTo(original, stopped);
 			stop(stopped, new StoppingDisk(step));
@@ -221,7 +214,7 @@ public class PluginExchangeTest {
 			Folder twice = new Folder(new File(root.getRoot(), "twice-" + step));
 			copyTo(stopped.plugins.getParentFile().toPath(), twice);
 			if (stop(twice, new StoppingDisk(1 + step % 7))) {
-				nextStarts++;
+				nextStarts.incrementAndGet();
 			}
 			for (Folder each : new Folder[] { stopped, twice }) {
 				String where = "stopped before step " + step;
@@ -250,8 +243,63 @@ public class PluginExchangeTest {
 				assertEquals(where, "", Folder.names(each.waiting().getChanges()));
 				assertFalse(where, new File(each.plugins, ".arriving/exchange.json").exists());
 			}
-		}
-		assertTrue("the next start was stopped too", nextStarts > counter.steps / 2);
+		});
+		assertTrue("the next start was stopped too", nextStarts.get() > counter.steps / 2);
+	}
+
+	/**
+	 * The program is stopped before each step, and then somebody deletes the downloads. The new files have no folder to go back to, but the
+	 * next start has to come to the old version all the same (review of #4468).
+	 */
+	@Test
+	public void theDownloadsAreDeletedAfterAStop() throws Exception {
+		prepareAll();
+		Path original = root.getRoot().toPath().resolve("5");
+		Map<String, String> old = byPlugin(folder.files());
+		Folder finished = new Folder(new File(root.getRoot(), "finished"));
+		copyTo(original, finished);
+		StoppingDisk counter = new StoppingDisk(0);
+		finished.restart(counter);
+		Map<String, String> now = byPlugin(finished.files());
+		AtomicInteger begun = new AtomicInteger();
+		eachInParallel(1, counter.steps, step -> {
+			String where = "stopped before step " + step;
+			Folder one = new Folder(new File(root.getRoot(), "deleted-" + step));
+			copyTo(original, one);
+			stop(one, new StoppingDisk(step));
+			if (new File(one.plugins, ".arriving/exchange.json").exists()) {
+				begun.incrementAndGet();
+			}
+			PluginInstaller.deleteQuietly(one.plugins.toPath().resolve(PluginInstaller.ARRIVING).resolve(PluginInstaller.READY));
+			if (step % 2 == 0) { // the next start is stopped too, at a step that moves on
+				stop(one, new StoppingDisk(1 + step % 7));
+			}
+
+			one.restart(new QuickDisk());
+			assertNull(where, PluginExchange.getTrouble(one.plugins));
+			byPlugin(one.files()).forEach((name, files) -> assertTrue(where + ": " + name + " is half of one:\n" + files,
+					files.equals(old.get(name)) || files.equals(now.get(name))));
+			for (String name : new String[] { "alone", "base", "user" }) {
+				assertTrue(where + ": " + name + " is gone from " + one.installed(), one.installed().contains(name + " "));
+			}
+			assertEquals(where + ": base and user belong together", one.installed().contains("base 1.0.0"), one.installed().contains("user 1.0.0"));
+		});
+		assertTrue("stopped in the middle " + begun + " times", begun.get() > 10);
+	}
+
+	private interface Case {
+		void run(int number) throws Exception;
+	}
+
+	/** Runs cases that have folders of their own at the same time: most of their time is spent on the disk. */
+	private static void eachInParallel(int first, int last, Case each) {
+		IntStream.rangeClosed(first, last).parallel().forEach(number -> {
+			try {
+				each.run(number);
+			} catch (Exception e) {
+				throw new AssertionError("case " + number, e);
+			}
+		});
 	}
 
 	private static void copyTo(Path from, Folder to) throws IOException {
@@ -490,8 +538,8 @@ public class PluginExchangeTest {
 	public void nothingStopsWithoutAWord() throws Exception {
 		Random random = new Random(Integer.getInteger("exchange.seed", 4067));
 		String[] names = { "aa", "bb", "cc", "dd", "ee" };
-		int starts = 0;
-		int stopping = 0;
+		AtomicInteger starts = new AtomicInteger();
+		AtomicInteger stopping = new AtomicInteger();
 		int rounds = Integer.getInteger("exchange.rounds", 12);
 		for (int round = 0; round < rounds; round++) {
 			List<String> releases = new ArrayList<String>();
@@ -526,23 +574,25 @@ public class PluginExchangeTest {
 			Folder finished = new Folder(new File(root.getRoot(), "finished-" + round));
 			copyTo(original, finished);
 			finished.restart(new StoppingDisk(0));
-			for (String busy : folders) {
-				Folder one = new Folder(new File(root.getRoot(), "busy-" + round + "-" + busy));
+			int number = round;
+			eachInParallel(0, folders.size() - 1, index -> {
+				String busy = folders.get(index);
+				Folder one = new Folder(new File(root.getRoot(), "busy-" + number + "-" + busy));
 				copyTo(original, one);
 				Result result = one.restart(inUse("/plugins/" + busy));
 				Map<String, String> now = working(one);
 				Set<String> known = result.getDone().stream().flatMap(each -> each.getStops().stream()).collect(Collectors.toSet());
 				for (String id : before.keySet()) {
-					assertTrue("round " + round + ", " + busy + " is in use: " + id + " stopped. " + releases + "; before " + before + "; now " + now
+					assertTrue("round " + number + ", " + busy + " is in use: " + id + " stopped. " + releases + "; before " + before + "; now " + now
 							+ "; done " + result.getDone() + "; not done " + result.getNotDone(), now.containsKey(id) || known.contains(id));
 				}
 				one.restart(new StoppingDisk(0));
-				assertEquals("round " + round + ", " + busy, working(finished), working(one));
-				starts++;
-				stopping += known.isEmpty() ? 0 : 1;
-			}
+				assertEquals("round " + number + ", " + busy, working(finished), working(one));
+				starts.incrementAndGet();
+				stopping.addAndGet(known.isEmpty() ? 0 : 1);
+			});
 		}
-		assertTrue(starts + " starts, " + stopping + " with one that stops", starts > rounds && stopping > rounds / 10);
+		assertTrue(starts + " starts, " + stopping + " with one that stops", starts.get() > rounds && stopping.get() > rounds / 10);
 	}
 
 	/** Windows itself refuses to move a folder with an open file. */
@@ -715,12 +765,8 @@ public class PluginExchangeTest {
 		prepareAll();
 		Path file = folder.plugins.toPath().resolve(".arriving/changes.json");
 		Files.write(file, "{\"format\": 2}".getBytes());
-		try {
-			folder.restart();
-			fail("read");
-		} catch (IOException e) {
-			assertEquals(BEFORE, folder.installed());
-			assertTrue("it is left for the UnBBayes that wrote it", Files.exists(file));
-		}
+		assertFalse(folder.restart().getTrouble().isReadable());
+		assertEquals(BEFORE, folder.installed());
+		assertTrue("it is left for the UnBBayes that wrote it", Files.exists(file));
 	}
 }

@@ -247,20 +247,21 @@ class Tables:
         return found
 
     def names(self, attr: str) -> tuple[list, list[dict | None] | None]:
-        """What the states of a column are called, state k first, or their numbers when nothing says it; and the exact limits of each
+        """What the states of a column are called, state k first, or their numbers when nothing says it; and the limits of each
         when it has numbers in groups."""
         if attr not in self.labels:
             return list(range(self.near.states[attr])), None
         names = [str(x) for x in self.labels[attr]]
         if attr not in self.groups:
             return names, None
-        cuts = self.groups[attr]["cuts"]
-        limits = group_limits(cuts)
-        names[: len(limits)] = group_names(cuts, self.groups[attr].get("years", False))
+        # rounded, as in the report (#4392); a folder of an older version has the cuts only
+        shown = self.groups[attr].get("limits", self.groups[attr]["cuts"])
+        limits = group_limits(shown)
+        names[: len(limits)] = group_names(shown, self.groups[attr].get("years", False))
         return names, [*limits, *[None] * (len(names) - len(limits))]  # the state "missing" has none
 
     def said(self, node: Node, state: int) -> dict:
-        """One value in words, with the exact limits of its group."""
+        """One value in words, with the limits of its group."""
         names, limits = self.names(node[0])
         return {
             "state": names[state],

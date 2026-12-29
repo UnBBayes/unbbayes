@@ -1,7 +1,7 @@
 # mebn-learning
 
 Reference learner and generator for MEBN / PR-OWL learning: the Python package of the UnBBayes project
-`mebn-learning` (release mebn-learning-0.4.0, issue #3994; releases are tagged `mebn-learning-v<version>`). Research code with unit tests; it is not
+`mebn-learning` (release mebn-learning-0.5.0, issue #4510; releases are tagged `mebn-learning-v<version>`). Research code with unit tests; it is not
 published to PyPI. Licence: LGPL-3.0-or-later.
 
 It is its own [uv](https://docs.astral.sh/uv/) project, apart from the client package in `../`.
@@ -66,6 +66,7 @@ uv run pytest
 `mebn-learning learn-data` (0.3.0) learns from your own tables in one command: it checks them, tests on hidden rows how well each column is
 predicted, learns the model and exports it for UnBBayes. See [docs/learn-data.md](docs/learn-data.md).
 
+`mebn-learning save-data` (0.5.0) saves the rows of a `learn-data` run for the MEBN editor: see [docs/save-data.md](docs/save-data.md).
 `mebn-learning ask` (0.3.0) asks about one row of your own tables, with its links and the rows that can change the answer filled in: see
 [docs/ask.md](docs/ask.md). `mebn-learning ask-both` (0.3.0) asks the original and the learned model of an `e2e` run the same question: see
 [docs/ask-both.md](docs/ask-both.md).

@@ -158,6 +158,9 @@
   bottom: calc(40px + var(--ub-cookie-bar, 0px));
   left: 50%;
   z-index: 60;
+  /* from the middle of the window there would be only half of it: a message on a phone may use the whole width */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   transform: translateX(-50%);
 }
 
@@ -175,6 +178,21 @@
 
 .ub-toast.problem {
   border-color: var(--ub-warning);
+}
+
+/* a message in an open window, above its buttons (#3888) */
+.window-notices .ub-toast {
+  max-width: none;
+  margin: 12px 0;
+  box-shadow: none;
+}
+
+.window-notices .ub-toast > span {
+  flex: 1;
+}
+
+.palette > .window-notices .ub-toast {
+  margin: 8px 12px;
 }
 
 /* the account page */
@@ -262,6 +280,12 @@
 .guest-banner .ub-icon:first-child {
   flex: none;
   color: var(--ub-accent);
+}
+
+.guest-banner.account-deleted {
+  padding-block: 12px;
+  border-color: var(--ub-accent);
+  background: var(--ub-selection);
 }
 
 .guest-banner p {
@@ -432,6 +456,59 @@
   background: var(--ub-hover);
 }
 
+/* the owner's, while nobody else may edit (#3888) */
+.only-watch-eye {
+  display: flex;
+}
+
+.only-watch-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* beside the chip, the network's name needs the room that UnBBayes, the account's name and Find's shortcut have in the
+   editor's whole bar */
+@media (max-width: 1760px) {
+  .ub-topbar:has(.only-watch-chip):has(.palette-open) .ub-brand-name,
+  .ub-topbar:has(.only-watch-chip) .palette-open > kbd,
+  .ub-topbar:has(.only-watch-chip):has(.palette-open) .account-name {
+    display: none;
+  }
+
+  .ub-topbar:has(.only-watch-chip):has(.palette-open) .ub-brand {
+    flex: none;
+  }
+
+  .ub-topbar:has(.only-watch-chip) > .ub-title {
+    min-width: 0;
+  }
+}
+
+/* in a small window only the eye; the words stay for a screen reader */
+@media (max-width: 1399px) {
+  .only-watch-chip {
+    padding: 4px 8px;
+  }
+
+  /* the tooltip opens anywhere on the chip */
+  .only-watch-eye::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .only-watch-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .note-beside {
   position: fixed;
   z-index: 40;
@@ -483,6 +560,82 @@
   font-size: 13px;
 }
 
+/* the switch that lets everybody else only watch (#3888) */
+.share-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.share-switch-track {
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid var(--ub-muted);
+  border-radius: 999px;
+}
+
+.share-switch-track::before {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ub-muted);
+  content: '';
+  transition: transform 0.12s;
+}
+
+.share-switch[aria-checked='true'] .share-switch-track {
+  border-color: var(--ub-accent);
+  background: var(--ub-accent);
+}
+
+.share-switch[aria-checked='true'] .share-switch-track::before {
+  background: var(--ub-on-accent);
+  transform: translateX(16px);
+}
+
+.share-switch + .account-hint {
+  margin: 2px 0 0;
+}
+
+/* Windows' high contrast leaves out backgrounds */
+@media (forced-colors: active) {
+  .share-switch-track::before {
+    border: 7px solid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-switch-track::before {
+    transition: none;
+  }
+}
+
+.share-switched {
+  margin: 6px 0 0;
+}
+
+.share-rule {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--ub-divider);
+}
+
 .share-make {
   display: flex;
   flex-wrap: wrap;
@@ -499,6 +652,10 @@
 
 .share-once p {
   margin: 0 0 8px;
+}
+
+.share-once [role] p {
+  margin: 8px 0 0;
 }
 
 .share-once > div {
@@ -589,4 +746,9 @@
 
 .delete-account label {
   margin-bottom: 6px;
+}
+
+/* who signed in, right below the title (#4039) */
+.sign-in > .keep-who {
+  margin: 0 0 12px;
 }

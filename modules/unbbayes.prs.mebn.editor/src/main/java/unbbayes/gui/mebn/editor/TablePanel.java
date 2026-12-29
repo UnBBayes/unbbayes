@@ -7,6 +7,8 @@ import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -17,6 +19,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -25,6 +28,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.TextTabs;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
@@ -38,6 +42,8 @@ class TablePanel extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** What a table without a script shows: the new language, and the cursor on the next line. */
+	private static final String NEW = Lpd2Parser.MARKER + "\n";
 	/** So many milliseconds without a key is a pause. Each check asks for the plug-ins' functions again, so not after every key. */
 	private static final int PAUSE = 400;
 
@@ -59,6 +65,8 @@ class TablePanel extends JPanel {
 	private final JPanel side = new JPanel(new BorderLayout());
 	private final Timer pause = new Timer(PAUSE, e -> check());
 	private transient ScriptParts parts;
+	/** The same in LPD 2; null while the script is in today's language. */
+	private transient Lpd2Parts lpd2;
 	private transient TableCheck checked;
 	/** The model's script as it was read last. */
 	private String known = "";
@@ -177,21 +185,54 @@ class TablePanel extends JPanel {
 		String now = inModel();
 		if (offered == null || !now.equals(known) && same(script.getScript(), known)) {
 			quiet = true;
-			script.setScript(now);
+			boolean isNew = now.trim().isEmpty() && Lpd2Parts.isFor(node);
+			script.setScript(isNew ? NEW : now);
+			script.setCaretPosition(isNew ? NEW.length() : 0); // what is typed or put in first goes after the marker
 			quiet = false;
 		}
 		known = now;
 		parts = new ScriptParts(node);
-		String names = parts.getParents() + "\n" + parts.getStates() + "\n" + parts.getFunctions();
-		if (!names.equals(offered)) { // else a chip with the focus would be made again
-			offered = names;
-			script.setNames(parts.getParents(), parts.getStates(), parts.getFunctions());
-			fillInsert();
-		}
+		readLanguage();
 		if (paused == null) {
 			pause.restart(); // a parent or a state may be another one now
 		}
 		showButtons();
+	}
+
+	/**
+	 * The model has another script now, through <i>Undo</i> or because the node has other values.
+	 *
+	 * @param typed the text to show that isn't in the model, or null to show the model's
+	 */
+	void showAnother(String typed) {
+		known = script.getScript(); // so that nothing counts as typed
+		refresh();
+		if (typed != null) {
+			script.setScript(typed);
+			check();
+		}
+	}
+
+	/** @return the text that isn't in the model, or null if there is none */
+	String getTyped() {
+		return hasTyped() ? script.getScript() : null;
+	}
+
+	/** <i>Insert</i> and the colours follow the language of the script that is shown, which its first word says (#3805). */
+	private void readLanguage() {
+		lpd2 = Lpd2Parser.isLpd2(script.getScript()) ? new Lpd2Parts(node) : null;
+		String names = lpd2 != null ? lpd2.toString()
+				: parts.getParents() + "\n" + parts.getStates() + "\n" + parts.getFunctions() + "\n" + parts.hasConditions();
+		if (names.equals(offered)) {
+			return; // else a chip with the focus would be made again
+		}
+		offered = names;
+		if (lpd2 != null) {
+			script.setNames(true, lpd2.getParentNames(), lpd2.getStateNames(), Lpd2Parts.getFunctionNames());
+		} else {
+			script.setNames(false, parts.getParents(), parts.getStates(), parts.getFunctions());
+		}
+		fillInsert();
 	}
 
 	/** @param away whether another node or MFrag is selected, so that the name in the title goes back to this one */
@@ -215,7 +256,12 @@ class TablePanel extends JPanel {
 	}
 
 	private static boolean same(String one, String other) {
-		return one.replace("\r\n", "\n").trim().equals(other.replace("\r\n", "\n").trim());
+		return bare(one).equals(bare(other));
+	}
+
+	/** @return the text to compare; only the marker of a new table is no script */
+	private static String bare(String script) {
+		return Lpd2Parts.isOnlyMarker(script) ? "" : script.replace("\r\n", "\n").trim();
 	}
 
 	/** Puts the script in the model, unless it has a problem. @return whether the model has it */
@@ -241,7 +287,7 @@ class TablePanel extends JPanel {
 	}
 
 	private boolean put(String said) {
-		String text = script.getScript();
+		String text = Lpd2Parts.isOnlyMarker(script.getScript()) ? "" : script.getScript(); // still without a script
 		return host.edit(() -> {
 			node.setTableFunction(text);
 			known = text;
@@ -254,12 +300,22 @@ class TablePanel extends JPanel {
 		if (!quiet) {
 			pause.restart();
 			showButtons();
+			if (Lpd2Parser.isLpd2(script.getScript()) != (lpd2 != null)) {
+				SwingUtilities.invokeLater(this::followLanguage); // a whole new text comes in two steps, and is empty between them
+			}
+		}
+	}
+
+	private void followLanguage() {
+		if (Lpd2Parser.isLpd2(script.getScript()) != (lpd2 != null)) {
+			readLanguage();
 		}
 	}
 
 	/** Checks now what is typed. */
 	final void check() {
 		pause.stop();
+		followLanguage();
 		if (paused == null) {
 			show(TableCheck.of(node, script.getScript(), words));
 		}
@@ -357,36 +413,76 @@ class TablePanel extends JPanel {
 	private void fillInsert() {
 		insert.removeAll();
 		PartPanel.addTo(insert, 0, PartPanel.note(null, words.get("tableParents")));
-		if (parts.getParents().isEmpty()) {
+		Collection<String> parents = lpd2 != null ? lpd2.getParents() : parts.getParents();
+		if (parents.isEmpty()) {
 			PartPanel.addTo(insert, 2, PartPanel.note("tableNoParents", words.get("tableNoParents")));
 		}
-		for (String parent : parts.getParents()) {
-			JButton row = Look.row("insertParent", new PartIcon(Part.of(parts.nodeOf(parent))), parent);
-			row.setToolTipText(Part.label((Node) parts.nodeOf(parent), words)); // with its arguments
+		for (String parent : parents) {
+			INode drawn = lpd2 != null ? lpd2.nodeOf(parent) : parts.nodeOf(parent);
+			JButton row = Look.row("insertParent", new PartIcon(Part.of(drawn)), parent);
+			row.setToolTipText(lpd2 != null ? parent : Part.label((Node) drawn, words)); // with its arguments
 			row.addActionListener(e -> insert(ScriptParts::name, parent));
 			PartPanel.addTo(insert, 2, row);
 		}
 		offeredParent = null;
 		parentStates.removeAll();
 		PartPanel.addTo(insert, 0, parentStates);
-		if (!parts.getStates().isEmpty()) {
+		List<String> states = lpd2 != null ? lpd2.getStates() : parts.getStates();
+		if (!states.isEmpty()) {
 			PartPanel.addTo(insert, 14, PartPanel.note(null, words.get("tableStates")));
-			PartPanel.addTo(insert, 6, chips("insertState", parts.getStates(), state -> insert(ScriptParts::name, state)));
+			PartPanel.addTo(insert, 6, chips("insertState", states, state -> insert(ScriptParts::name, state)));
 		}
-		PartPanel.addTo(insert, 14, PartPanel.note(null, words.get("tableConditions")));
-		WrapRow conditions = new WrapRow();
-		conditions.add(chip("insertAny", "if any", () -> insert(parts.condition(true, script.getScript(), script.getSelectionStart()))));
-		conditions.add(chip("insertAll", "if all", () -> insert(parts.condition(false, script.getScript(), script.getSelectionStart()))));
-		conditions.add(chip("insertElse", "else", () -> insert(parts.otherwise(script.getScript(), script.getSelectionStart()))));
-		PartPanel.addTo(insert, 6, conditions);
-		PartPanel.addTo(insert, 14, PartPanel.note(null, words.get("tableFunctions")));
-		PartPanel.addTo(insert, 6, chips("insertFunction", parts.getFunctions(), name -> insert(ScriptParts::function, name)));
+		if (lpd2 != null) {
+			addParts("tableProbabilities", "insertRow", lpd2.getDistributions());
+			addParts("tableConditions", "insertCondition", lpd2.getConditions());
+			addParts("tableFunctions", "insertFunction", lpd2.getFunctions());
+		} else {
+			fillConditions();
+		}
 		offerParentStates();
 		if (paused != null) {
 			Pause.apply(insert, paused);
 		}
 		insert.revalidate();
 		insert.repaint();
+		SwingUtilities.invokeLater(() -> insert.scrollRectToVisible(new Rectangle(0, 0, 1, 1))); // a wrapped text scrolls to itself
+	}
+
+	/** Adds what LPD 2 has under one title. */
+	private void addParts(String title, String name, List<Lpd2Parts.Part> all) {
+		if (all.isEmpty()) {
+			return;
+		}
+		PartPanel.addTo(insert, 14, PartPanel.note(null, words.get(title)));
+		WrapRow row = new WrapRow();
+		for (Lpd2Parts.Part part : all) {
+			JButton chip = chip(name, part.label,
+					() -> insert(part.maker.make(script.getScript(), script.getSelectionStart(), script.getSelectionEnd())));
+			if (part.hint != null) {
+				chip.setToolTipText(words.get(part.hint));
+				chip.getAccessibleContext().setAccessibleDescription(words.get(part.hint));
+			}
+			row.add(chip);
+		}
+		PartPanel.addTo(insert, 6, row);
+	}
+
+	/** The conditions and functions of today's language. A node without parents has no condition. */
+	private void fillConditions() {
+		if (parts.hasConditions()) {
+			PartPanel.addTo(insert, 14, PartPanel.note(null, words.get("tableConditions")));
+			PartPanel.addTo(insert, 6, conditions());
+		}
+		PartPanel.addTo(insert, 14, PartPanel.note(null, words.get("tableFunctions")));
+		PartPanel.addTo(insert, 6, chips("insertFunction", parts.getFunctions(), name -> insert(ScriptParts::function, name)));
+	}
+
+	private WrapRow conditions() {
+		WrapRow conditions = new WrapRow();
+		conditions.add(chip("insertAny", "if any", () -> insert(parts.condition(true, script.getScript(), script.getSelectionStart()))));
+		conditions.add(chip("insertAll", "if all", () -> insert(parts.condition(false, script.getScript(), script.getSelectionStart()))));
+		conditions.add(chip("insertElse", "else", () -> insert(parts.otherwise(script.getScript(), script.getSelectionStart()))));
+		return conditions;
 	}
 
 	/** Offers the states of the last parent before the cursor, which a comparison needs. */
@@ -395,16 +491,19 @@ class TablePanel extends JPanel {
 			return;
 		}
 		String text = script.getScript();
-		String parent = parts.parentBefore(text, Math.min(script.getSelectionStart(), text.length()));
+		int at = Math.min(script.getSelectionStart(), text.length());
+		String parent = lpd2 != null ? lpd2.parentBefore(text, at) : parts.parentBefore(text, at);
 		if (parent == null ? offeredParent == null : parent.equals(offeredParent)) {
 			return;
 		}
 		offeredParent = parent;
 		parentStates.removeAll();
-		if (parent != null && !parts.statesOfParent(parent).isEmpty()) {
+		List<String> states = parent == null ? Collections.<String>emptyList()
+				: lpd2 != null ? lpd2.statesOfParent(parent) : parts.statesOfParent(parent);
+		if (!states.isEmpty()) {
 			PartPanel.addTo(parentStates, 14, PartPanel.note(null, words.get("tableStatesOf", parent)));
 			PartPanel.addTo(parentStates, 6,
-					chips("insertParentState", parts.statesOfParent(parent), state -> insert(ScriptParts::name, state)));
+					chips("insertParentState", states, state -> insert(ScriptParts::name, state)));
 		}
 		insert.revalidate();
 		insert.repaint();

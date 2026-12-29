@@ -174,9 +174,9 @@ What the current windows show, and the dialog must not repeat:
 - **D2. The default learner is GES with BIC.** It is the best single learner in the plug-in (finding 1
   of `docs/developer/learning-benchmark.md`). At 10,000 cases it is the only learner within 1 of the
   true-order upper bound on four of the five networks (Asia 0.7, Sachs 0.0, Child 0.0, Alarm 5.0), and it
-  beats both pgmpy baselines on every network. Insurance is hard for every learner: there the
-  bootstrap-averaged tabu search does better (25.3 against GES's 29.3, finding 2), but it runs 50
-  searches and belongs to 1.22's review work. GES runs in under 1 s on Alarm. #1083 makes the change and
+  beats both pgmpy baselines on every network. Insurance is hard for every learner: in the
+  benchmark of 12 December the bootstrap-averaged tabu search did better there (25.3 against GES's 29.3), in that of
+  28 December it didn't (34.3, finding 2); it runs 50 searches and belongs to 1.22's review work. GES runs in under 1 s on Alarm. #1083 makes the change and
   pins it with a test. If a later benchmark picks another learner, only the default constant and that
   test change.
 - **D3. Show the orientation GES could not decide.** GES learns an equivalence class: some arcs have no

@@ -8,6 +8,9 @@ import { galleryMessages, type GalleryMessages } from './gallery/messages';
 
 export type Locale = 'en' | 'pt';
 
+/** What the reader of a file says about it, as the server sends it. */
+export type FileWarning = { message: string; messagePt?: string };
+
 /** Every text the UI shows; each locale must have all of them. */
 export interface Messages {
   /** The sign-in screens and the account page (#1347). */
@@ -33,6 +36,9 @@ export interface Messages {
   newNodeStates: string[];
   statusConnecting: string;
   statusReady: string;
+  /** An edit has waited for the server for a while (#3809). */
+  statusSaving: string;
+  statusNotSaved: string;
   statusClosed: string;
   cycle: (from: string, to: string) => string;
   rejected: (action: string, message: string) => string;
@@ -236,6 +242,8 @@ export interface Messages {
   shortcutFilter: string;
   shortcutSelectAll: string;
   shortcutDelete: string;
+  shortcutMove: string;
+  shortcutMoveFar: string;
   shortcutEscape: string;
   shortcutRuleOut: string;
   close: string;
@@ -356,6 +364,12 @@ export interface Messages {
   undoChanged: (node: string) => string;
   /** The last edit can't be taken back, so undo starts again after it. */
   undoReset: string;
+  /** What a continuous node forbids, said before anything is sent (#3742). */
+  keptContinuous: (node: string) => string;
+  keptParent: (node: string, child: string) => string;
+  keptArc: (from: string, to: string) => string;
+  noArcContinuous: (node: string) => string;
+  statesContinuousChild: (node: string, child: string) => string;
   /** Before a delete or a cut that can't be undone, because the undo would be too large to send (#3670). */
   deleteForGood: string;
   cutForGood: string;
@@ -383,6 +397,7 @@ export interface Messages {
   creatingTooFast: (seconds: number | null) => string;
   serviceRefused: (message: string, hint: string | null) => string;
   importWarnings: (fileName: string) => string;
+  fileWarning: (warning: FileWarning) => string;
   openNetwork: string;
   /** The home page (#904). */
   homeHeading: string;
@@ -502,6 +517,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['yes', 'no'],
     statusConnecting: 'Connecting…',
     statusReady: 'Connected',
+    statusSaving: 'Saving changes…',
+    statusNotSaved: 'Connecting… changes not saved yet',
     statusClosed: 'Disconnected',
     cycle: (from: string, to: string) => `An arc from ${from} to ${to} would make a cycle.`,
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
@@ -691,6 +708,8 @@ const messages: Record<Locale, Messages> = {
     shortcutFilter: 'Filter the nodes in the evidence panel',
     shortcutSelectAll: 'Select all nodes',
     shortcutDelete: 'Delete the selection',
+    shortcutMove: 'Move the selected nodes',
+    shortcutMoveFar: 'Move them further',
     shortcutEscape: 'Back to the select tool; close a dialog',
     shortcutRuleOut: 'Rule a state out',
     close: 'Close',
@@ -827,6 +846,11 @@ const messages: Record<Locale, Messages> = {
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
     redoHint: 'Redo (⇧⌘Z / Ctrl+Y)',
     undoReset: "That edit can't be undone here, so undo starts again after it.",
+    keptContinuous: (node: string) => `Nothing was deleted: ${node} is a continuous node, and this page only shows those. You can delete it in the UnBBayes desktop app.`,
+    keptParent: (node: string, child: string) => `Nothing was deleted: ${node} is a parent of ${child}, a continuous node, and this page only shows those. You can delete it in the UnBBayes desktop app.`,
+    keptArc: (from: string, to: string) => `Nothing was deleted: the arc from ${from} to ${to} belongs to a continuous node, and this page only shows those. You can delete it in the UnBBayes desktop app.`,
+    noArcContinuous: (node: string) => `No arc was added: ${node} is a continuous node, and this page only shows those. You can add it in the UnBBayes desktop app.`,
+    statesContinuousChild: (node: string, child: string) => `The states weren't changed: ${node} is a parent of ${child}, a continuous node, and this page only shows those. You can change them in the UnBBayes desktop app.`,
     deleteForGood: "Delete the selection? There is too much here to undo in one step, so this can't be undone. To keep a copy, cancel and export the network first.",
     cutForGood: 'Cut the selection? There is too much here to undo in one step, and it may also be too much to paste back, so you could lose it. To keep a copy, cancel and export the network first.',
     notMade: (kind, count, change, needed) => {
@@ -857,6 +881,7 @@ const messages: Record<Locale, Messages> = {
       `Too many networks started from here in the last minute. Try again ${seconds ? `in ${seconds} s` : 'in a moment'}.`,
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
+    fileWarning: (warning) => warning.message,
     openNetwork: 'Open the network',
     homeHeading: 'Bayesian networks, in the browser',
     homeLead: 'Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.',
@@ -947,6 +972,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['sim', 'não'],
     statusConnecting: 'Conectando…',
     statusReady: 'Conectado',
+    statusSaving: 'Salvando alterações…',
+    statusNotSaved: 'Conectando… alterações ainda não salvas',
     statusClosed: 'Desconectado',
     cycle: (from: string, to: string) => `Um arco de ${from} para ${to} criaria um ciclo.`,
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
@@ -1136,6 +1163,8 @@ const messages: Record<Locale, Messages> = {
     shortcutFilter: 'Filtrar os nós no painel de evidências',
     shortcutSelectAll: 'Selecionar todos os nós',
     shortcutDelete: 'Remover a seleção',
+    shortcutMove: 'Mover os nós selecionados',
+    shortcutMoveFar: 'Movê-los mais longe',
     shortcutEscape: 'Voltar à ferramenta de seleção; fechar um diálogo',
     shortcutRuleOut: 'Descartar um estado',
     close: 'Fechar',
@@ -1272,6 +1301,11 @@ const messages: Record<Locale, Messages> = {
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
     redoHint: 'Refazer (⇧⌘Z / Ctrl+Y)',
     undoReset: 'Essa edição não pode ser desfeita aqui; o desfazer recomeça a partir dela.',
+    keptContinuous: (node: string) => `Nada foi removido: ${node} é um nó contínuo, e esta página só mostra esses nós. Você pode removê-lo no aplicativo UnBBayes para computador.`,
+    keptParent: (node: string, child: string) => `Nada foi removido: ${node} é pai de ${child}, um nó contínuo, e esta página só mostra esses nós. Você pode removê-lo no aplicativo UnBBayes para computador.`,
+    keptArc: (from: string, to: string) => `Nada foi removido: o arco de ${from} para ${to} pertence a um nó contínuo, e esta página só mostra esses nós. Você pode removê-lo no aplicativo UnBBayes para computador.`,
+    noArcContinuous: (node: string) => `Nenhum arco foi criado: ${node} é um nó contínuo, e esta página só mostra esses nós. Você pode criá-lo no aplicativo UnBBayes para computador.`,
+    statesContinuousChild: (node: string, child: string) => `Os estados não foram alterados: ${node} é pai de ${child}, um nó contínuo, e esta página só mostra esses nós. Você pode alterá-los no aplicativo UnBBayes para computador.`,
     deleteForGood: 'Remover a seleção? Há coisas demais aqui para desfazer de uma vez, então não será possível desfazer. Para guardar uma cópia, cancele e exporte a rede antes.',
     cutForGood: 'Recortar a seleção? Há coisas demais aqui para desfazer de uma vez, e talvez também para colar de volta, então você pode perder tudo isso. Para guardar uma cópia, cancele e exporte a rede antes.',
     notMade: (kind, count, change, needed) => {
@@ -1303,6 +1337,7 @@ const messages: Record<Locale, Messages> = {
       `Muitas redes iniciadas daqui no último minuto. Tente de novo ${seconds ? `em ${seconds} s` : 'daqui a pouco'}.`,
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
+    fileWarning: (warning) => warning.messagePt ?? warning.message,
     openNetwork: 'Abrir a rede',
     homeHeading: 'Redes bayesianas, no navegador',
     homeLead: 'Monte uma rede, informe evidências e leia as crenças. O mesmo motor e os mesmos arquivos do UnBBayes para desktop.',

@@ -64,7 +64,7 @@ class PluginListTest(unittest.TestCase):
         self.assertEqual(made["plugins"]["b.zip"], {"format": 1, "name": {"en": "b.zip", "pt": "b.zip"}, "versions": [{
             "version": "2.0.0", "unbbayes": {"from": "5.0.0", "sameMajor": True},
             "contains": {"b.id": "2.0.0", "b.part": "0.1"},
-            "needs": {"a.id": {"from": "1.9.0", "sameMajor": False}, "unbbayes.io.NetIO": {}},
+            "needs": {"a.id": {"from": "1.9.0", "sameMajor": False}, "b.part": {}, "unbbayes.io.NetIO": {}},
             "file": "https://github.com/UnBBayes/unbbayes/releases/download/t1/b.zip-2.0.0-dist.zip",
             "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "whatsNew": {"en": ["New."], "pt": ["Novo."]}}]})
 
@@ -86,6 +86,24 @@ class PluginListTest(unittest.TestCase):
         self.assertEqual(self.make()["plugins"]["b.zip"]["versions"][0]["needs"],
                          {"a.id": {"from": "1.10.0", "sameMajor": True}})
 
+    def test_a_need_that_is_met_inside_the_zip(self):
+        """Another ZIP brings a newer a.id, and that one is loaded. Only with this need does UnBBayes know that b.id would stop."""
+        self.publish("a.zip", "4.0.0", dist(("a.id", "4.0.0", CORE5)))
+        self.publish("b.zip", "3.0.0", dist(("b.id", "3.0.0", CORE5 + '<import plugin-id="a.id" plugin-version="3.0.0"/>'),
+                                            ("a.id", "3.0.0", CORE5)))
+        self.assertEqual(self.make()["plugins"]["b.zip"]["versions"][0]["needs"], {"a.id": {"from": "3.0.0", "sameMajor": True}})
+
+    def test_a_zip_whose_own_plug_ins_do_not_fit(self):
+        """The version that fits is in another ZIP. That doesn't help: whoever installs only this one has a plug-in that can't start."""
+        for least, has in (("3.0.0", "4.0.0"), ("3.1.0", "3.0.0")):
+            with self.subTest(has):
+                self.files, self.found = {}, {}
+                self.publish("a.zip", "3.2.0", dist(("a.id", "3.2.0", CORE5)))
+                self.publish("b.zip", "3.0.0", dist(("b.id", "3.0.0", CORE5 + f'<import plugin-id="a.id" plugin-version="{least}"/>'),
+                                                    ("a.id", has, CORE5)))
+                self.assertStops(f"b.zip 3.0.0: a plug-in in the ZIP needs a.id {least} or newer with the same first number, "
+                                 f"but the ZIP itself has {has}")
+
     def test_plug_ins_of_one_zip_for_different_unbbayes_versions(self):
         none = '<import plugin-id="unbbayes.util.extension.core"/>'
         for other, named in ((CORE4, "4"), (none, "none"), ("", "none"), (CORE5.replace("5.0.0", "6.0.0"), "6")):
@@ -99,6 +117,19 @@ class PluginListTest(unittest.TestCase):
         self.found.clear()
         self.publish("a.zip", "1.0.0", dist(("a.id", "1.0.0", CORE4), ("a.part", "1.0", none)))
         self.assertEqual(self.make()["plugins"]["a.zip"]["versions"], [])  # all for UnBBayes 4: as before
+
+    def test_a_screenshot_is_named_by_what_the_file_is(self):
+        data = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + (8).to_bytes(4, "big") + (5).to_bytes(4, "big")
+        path = self.root / "plugin-pages/a.zip/screenshots/one.png"
+        path.parent.mkdir()
+        path.write_bytes(data)
+        page = {"format": 1, "screenshots": [{"caption": {"en": "One", "pt": "Um"}, "file": {"en": "screenshots/one.png"}}]}
+        self.write("plugin-pages/a.zip/page.json", json.dumps(page))
+        self.assertEqual(self.make()["plugins"]["a.zip"]["screenshots"], [{"caption": {"en": "One", "pt": "Um"}, "file": {"en": {
+            "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "width": 8, "height": 5}}}])
+        page["screenshots"][0]["caption"]["pt"] = "x" * 61
+        self.write("plugin-pages/a.zip/page.json", json.dumps(page))
+        self.assertStops("caption.pt")
 
     def test_the_texts_keep_their_own_format(self):
         self.write("plugin-pages/a.zip/page.json", '{"format": 2, "name": {"en": "A", "pt": "A"}}')

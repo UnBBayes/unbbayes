@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27",
+  "updated": "2026-12-29",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -57,6 +57,18 @@
       "column": "Now"
     },
     {
+      "id": "learning-1.18.1",
+      "project": "learning",
+      "name": "Learning 1.18.1 · Virtual Evidence Learning works again",
+      "column": "Now"
+    },
+    {
+      "id": "web-1.3.0",
+      "project": "web",
+      "name": "Web 1.3.0 · Model gallery",
+      "column": "Now"
+    },
+    {
       "id": "ci-10x",
       "project": "core",
       "name": "CI 10x · Build time",
@@ -105,8 +117,14 @@
     {
       "id": "mebn-1.27.0",
       "project": "mebn",
-      "name": "MEBN 1.27.0 · One PR-OWL reader, and models as text",
+      "name": "MEBN 1.27.0 · Repairs of wrong and missing answers",
       "column": "Next"
+    },
+    {
+      "id": "mebn-2.1.0",
+      "project": "mebn",
+      "name": "MEBN 2.1 · One PR-OWL reader, and models as text",
+      "column": "Later"
     },
     {
       "id": "core-5.1",
@@ -139,16 +157,10 @@
       "column": "Later"
     },
     {
-      "id": "web-1.3.0",
-      "project": "web",
-      "name": "Web 1.3.0 · Model gallery",
-      "column": "Next"
-    },
-    {
       "id": "web-1.4.0",
       "project": "web",
       "name": "Web 1.4.0 · Homework for a class",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "assistant-beta2",
@@ -163,16 +175,10 @@
       "column": "Next"
     },
     {
-      "id": "learning-1.18.1",
-      "project": "learning",
-      "name": "Learning 1.18.1, Incremental Learning 1.3.3 and Monte Carlo 1.2.2 · Built on Core 4.53.0",
-      "column": "Next"
-    },
-    {
       "id": "learning-2.0.0",
       "project": "learning",
       "name": "Learning 2.0.0 · Learning as a page with steps",
-      "column": "Later",
+      "column": "Next",
       "tracking": 1160
     },
     {
@@ -194,16 +200,10 @@
       "column": "Later"
     },
     {
-      "id": "mebn-learning-0.5.0",
-      "project": "mebn-learning",
-      "name": "MEBN Learning 0.5.0 · Numeric columns",
-      "column": "Next"
-    },
-    {
       "id": "mebn-learning-0.6.0",
       "project": "mebn-learning",
       "name": "MEBN Learning 0.6.0 · Inside the MEBN 2.0 editor",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "mebn-learning-more-learner",
@@ -236,10 +236,45 @@
       "column": "Later"
     },
     {
+      "id": "libraries-central",
+      "project": "learning",
+      "name": "Libraries on Maven Central · Core, Learning and Monte Carlo",
+      "column": "Later"
+    },
+    {
       "id": "mebn-learning-research",
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.5.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.5.0 · Numeric columns",
+      "column": "Shipped",
+      "tracking": 4510,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-4.54.2",
+      "project": "core",
+      "name": "Core 4.54.2 · Two repairs for Java programs",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-4.54.1",
+      "project": "core",
+      "name": "Core 4.54.1 · Likelihood weighting gives the right answers",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "docs-4.54.0.1",
+      "project": "docs-infra",
+      "name": "Docs 4.54.0.1 · The guide of MEBN 1.26.0, corrected",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "mebn-1.26.0",

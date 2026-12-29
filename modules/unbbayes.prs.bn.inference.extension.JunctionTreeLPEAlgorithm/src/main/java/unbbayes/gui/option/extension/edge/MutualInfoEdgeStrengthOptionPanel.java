@@ -70,6 +70,23 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 		this.inferenceAlgorithm = algorithm;
 	}
 
+	/** As the superclass does, and the network is drawn again when the algorithm gives it its arcs back (#54). */
+	@Override
+	public void setMediator(INetworkMediator mediator) {
+		super.setMediator(mediator);
+		if (getInferenceAlgorithm() instanceof AbstractEdgeStrengthAlgorithm) {
+			((AbstractEdgeStrengthAlgorithm) getInferenceAlgorithm()).setNetworkRestoredAction(
+					mediator == null ? null : () -> redraw(mediator.getScreen()));
+		}
+	}
+
+	private static void redraw(NetworkWindow window) {
+		window.getGraphPane().resetGraph();
+		window.getGraphPane().update();
+		window.getGraphPane().repaint();
+		window.getGraphPane().resizeAllToFitText();
+	}
+
 	@Override
 	public void revertChanges() {
 	}

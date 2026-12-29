@@ -2,9 +2,11 @@
 
 import type { Messages } from '../i18n';
 import { AcceptTerms } from '../privacy/AcceptTerms';
+import { isOwn } from '../privacy/notice';
 import { START_PAGE, waysIn, type Account, type GuestLimit } from './account';
 import { ProviderForm, useLeaving } from './ProviderForm';
 import { useDialogKeys } from './useDialogKeys';
+import { WindowNotices } from './WindowNotices';
 
 /** Why it opened: the person asked, a sign-in did not work, a change needs a fresh sign-in (deleting the account has its own words, #3824), a guest met a limit (#1348), or wants to share (#1349). */
 export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again'; deleting?: boolean } | { kind: 'limit'; limit: GuestLimit } | { kind: 'share' };
@@ -32,9 +34,11 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
   const providers = (account?.providers ?? []).filter((p) => !again || waysIn(account!).includes(p.id));
   const problem = reason.kind === 'problem' ? reason.text : account ? null : words.problem.error(null);
   const met = reason.kind === 'limit' && account?.guest ? words.limit[reason.limit](account.guest) : null;
+  // the age is a rule of the public copy, in its own terms; whoever runs another server decides about ages there (#3892)
+  const age = !account?.signedIn && termsOfUse !== null && isOwn(termsOfUse);
   return (
     <div className="ub-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="sign-in-title" aria-describedby="sign-in-lead" onKeyDown={onKeyDown}>
+      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="sign-in-title" aria-describedby={age ? 'sign-in-lead sign-in-age' : 'sign-in-lead'} onKeyDown={onKeyDown}>
         <div className="sign-in-head">
           <h2 id="sign-in-title">{words.dialogTitle}</h2>
           <button type="button" className="ub-icon-button" aria-label={words.close} onClick={onClose}>
@@ -47,6 +51,7 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
           </p>
         )}
         <p id="sign-in-lead">{met ?? (reason.kind === 'share' ? words.shareSignIn : again ? (reason.kind === 'again' && reason.deleting ? words.signInToDelete : words.signInAgainLead) : words.dialogLead)}</p>
+        {age && <p id="sign-in-age">{messages.privacy.minimumAge}</p>}
         {account ? (
           providers.map((p) => (
             <ProviderForm key={p.id} action="/auth/login/" provider={p} className="sign-in-provider" leaving={leaving} onLeave={leave}>
@@ -75,6 +80,7 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
             {words.openMyNetworks}
           </a>
         )}
+        <WindowNotices />
         <button type="button" className="sign-in-skip" onClick={onClose}>
           {account?.signedIn || reason.kind === 'limit' || reason.kind === 'share' ? words.notNow : words.keepAsGuest}
         </button>

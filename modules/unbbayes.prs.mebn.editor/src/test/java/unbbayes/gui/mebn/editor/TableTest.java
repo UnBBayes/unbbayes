@@ -625,6 +625,76 @@ public class TableTest {
 		assertFalse(TableCheck.isRefused(danger, words));
 	}
 
+	/** What the first word says decides, also while it is typed (#3805). */
+	@Test
+	public void insertAndColoursFollowTheLanguage() throws Exception {
+		open("DangerToSelf");
+		on(() -> {
+			assertNotNull(find(table(), "insertAny"));
+			script().setText("lpd2\n// case\n");
+			script().setCaretPosition(script().getDocument().getLength());
+			return null;
+		});
+		on(() -> {
+			assertNull("today's conditions are gone", find(table(), "insertAny"));
+			press("insertCondition", "case");
+			press("insertCondition", "any");
+			press("insertParent", "OperatorSpecies(st)");
+			script().replaceSelection(" = ");
+			press("insertParentState", "Romulan");
+			table().check();
+			assertTrue(script().getScript(), script().getScript().contains("any { st : OperatorSpecies(st) = Romulan } -> { Hi: 0.25,"));
+			assertEquals(script().getScript(), "New language \u00b7 \u2713 No problems", answered());
+			for (String keyword : unbbayes.prs.mebn.compiler.lpd.Lpd2Parser.getKeywords()) {
+				assertEquals(keyword, ScriptText.Kind.KEYWORD, script().kindOf(keyword));
+			}
+			assertEquals(ScriptText.Kind.KEYWORD, script().kindOf("lpd2"));
+			assertEquals(ScriptText.Kind.FUNCTION, script().kindOf("count"));
+			assertEquals(ScriptText.Kind.PARENT, script().kindOf("OperatorSpecies"));
+			assertEquals(ScriptText.Kind.STATE, script().kindOf("`Un`"));
+			assertNull("a name in back-quotes is no keyword", script().kindOf("`case`"));
+			assertNull("case matters", script().kindOf("Case"));
+			return null;
+		});
+		on(() -> {
+			assertFalse("a comment has no colours", isColoured("lpd2\n// ".length()));
+			assertTrue(isColoured(script().getScript().indexOf("case {")));
+			script().setText("if any");
+			return null;
+		});
+		on(() -> {
+			assertNotNull(find(table(), "insertAny"));
+			assertEquals(ScriptText.Kind.KEYWORD, script().kindOf("IF"));
+			assertNull(script().kindOf("case"));
+			return null;
+		});
+	}
+
+	/** The marker alone is no script yet: nothing to apply, nothing to ask, and nothing in the file (#3805). */
+	@Test
+	public void aNodeWithoutAScriptStartsInTheNewLanguage() throws Exception {
+		node("DangerToSelf").setTableFunction("");
+		open("DangerToSelf");
+		on(() -> {
+			assertEquals("lpd2\n", script().getScript());
+			assertEquals("the first word comes after the marker", 5, script().getCaretPosition());
+			assertEquals("New language \u00b7 \u2713 No problems", answered());
+			assertFalse(find(table(), "applyTable").isEnabled());
+			assertFalse(editor.hasTypedInTables());
+			editor.applyTables(); // as saving does
+			assertEquals("", node("DangerToSelf").getTableFunction());
+			press("insertRow", "{ \u2026 }");
+			table().check();
+			press("applyTable");
+			assertEquals("lpd2\n{ Hi: 0.25, Low: 0.25, Medium: 0.25, Un: 0.25 }", node("DangerToSelf").getTableFunction());
+			press("cancelTable");
+			assertEquals(Collections.emptyList(), asked);
+			editor.openTable(node("HarmPotential"));
+			assertFalse("an existing script keeps its language", script().getScript().startsWith("lpd2"));
+			return null;
+		});
+	}
+
 	@Test
 	public void theTitleGoesBackToTheNode() throws Exception {
 		open("DangerToSelf");

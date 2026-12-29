@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -19,9 +20,12 @@ import java.text.MessageFormat;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -47,11 +51,17 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import com.formdev.flatlaf.icons.FlatSearchIcon;
+import com.formdev.flatlaf.ui.FlatUIUtils;
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.draw.BeliefCard;
+import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NamesPreference;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.Node;
+import unbbayes.util.PercentText;
 
 /**
  * The list of a network's nodes, at the left of the canvas, with a field that filters it (Core 5.0, #2981). A row shows
@@ -96,6 +106,18 @@ public class NodeListPanel extends JPanel {
 	private transient Predicate<Node> observed = node -> false;
 	private boolean kindShown = true;
 	private final String observedWord;
+	private final JPanel head = new JPanel(new BorderLayout());
+	private final JPanel titleLine = new JPanel(new BorderLayout());
+	/** What the open nodes show; null for a list whose nodes can't be opened. */
+	private transient NodeBeliefs beliefs;
+	private transient PercentText percent;
+	private transient BeliefCanvas.ExcludingObserver observer;
+	private transient BeliefCanvas.StateMenu menu;
+	/** The nodes that show their states. */
+	private final transient Set<Node> open = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** The nodes that stand in another list, so that this one has them only while somebody looks for a name. */
+	private transient Predicate<Node> elsewhere = node -> false;
+	private String allElsewhere = "";
 	/** While this class changes the rows or the selection itself, which is no choice of the user. */
 	private boolean changing;
 
@@ -121,9 +143,10 @@ public class NodeListPanel extends JPanel {
 		list.getAccessibleContext().setAccessibleName(title.getText());
 		title.setLabelFor(list);
 
-		JPanel head = new JPanel(new BorderLayout());
 		head.setOpaque(false);
-		head.add(title, BorderLayout.NORTH);
+		titleLine.setOpaque(false);
+		titleLine.add(title, BorderLayout.CENTER);
+		head.add(titleLine, BorderLayout.NORTH);
 		head.add(filter, BorderLayout.CENTER);
 		head.add(nothing, BorderLayout.SOUTH);
 		nothing.setVisible(false);
@@ -151,6 +174,7 @@ public class NodeListPanel extends JPanel {
 		filter.addActionListener(e -> {
 			if (!shown.isEmpty()) {
 				choose(shown.get(0));
+				whenDone.run();
 			}
 		});
 		onKey(filter, KeyEvent.VK_DOWN, new AbstractAction() {
@@ -187,6 +211,16 @@ public class NodeListPanel extends JPanel {
 			public void actionPerformed(ActionEvent e) {
 				if (!shown.isEmpty()) {
 					choose(shown.get(list.rowWithFocus()));
+					whenDone.run();
+				}
+			}
+		});
+		list.addMouseListener(new java.awt.event.MouseAdapter() {
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				int row = list.locationToIndex(e.getPoint());
+				if (SwingUtilities.isLeftMouseButton(e) && row >= 0 && list.getCellBounds(row, row).contains(e.getPoint())) {
+					SwingUtilities.invokeLater(() -> whenDone.run()); // later, because the row may be chosen after this
 				}
 			}
 		});
@@ -200,6 +234,13 @@ public class NodeListPanel extends JPanel {
 		look();
 	}
 
+	private Runnable whenDone = () -> { };
+
+	/** @param whenDone runs after a click on a row and after Enter, but not after the arrow keys: with them, somebody still looks */
+	void setWhenDone(Runnable whenDone) {
+		this.whenDone = whenDone;
+	}
+
 	private static void onKey(JComponent c, int key, AbstractAction action) {
 		c.getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(key, 0), "nodeList" + key);
 		c.getActionMap().put("nodeList" + key, action);
@@ -211,14 +252,106 @@ public class NodeListPanel extends JPanel {
 	 * @param nodes the nodes; the list keeps a copy
 	 */
 	public void setNodes(Collection<? extends Node> nodes) {
-		this.nodes = new ArrayList<Node>(nodes);
-		if (!containsSame(this.nodes, selected)) {
-			selected = null;
-		}
+		keep(nodes);
 		if (this.nodes.isEmpty()) {
 			filter.setText(""); // it is hidden now, and must not hide the first new node
 		}
 		showNodes();
+	}
+
+	private void keep(Collection<? extends Node> nodes) {
+		this.nodes = new ArrayList<Node>(nodes);
+		if (!containsSame(this.nodes, selected)) {
+			selected = null;
+		}
+		open.removeIf(node -> !containsSame(this.nodes, node));
+	}
+
+	/** Shows these nodes and their new numbers. The rows stay where they are, as far as they can: nothing scrolls. */
+	void update(Collection<? extends Node> nodes) {
+		keep(nodes);
+		List<Node> found = find();
+		boolean same = found.size() == shown.size();
+		for (int i = 0; same && i < found.size(); i++) {
+			same = found.get(i) == shown.get(i);
+		}
+		if (same) {
+			list.repaint();
+		} else {
+			fill(found);
+			select(false);
+		}
+	}
+
+	/**
+	 * Lets the user open a node and see its states, each with its number and its bar, and observe them there.
+	 * A double-click on a name, or the right and left arrows, open and close it.
+	 */
+	void setBeliefs(NodeBeliefs beliefs, PercentText percent, BeliefCanvas.ExcludingObserver observer, BeliefCanvas.StateMenu menu) {
+		this.beliefs = beliefs;
+		this.percent = percent;
+		this.observer = observer;
+		this.menu = menu;
+		onKey(list, KeyEvent.VK_RIGHT, openWithKey(true));
+		onKey(list, KeyEvent.VK_LEFT, openWithKey(false));
+		BeliefCanvas.StateMenu.onKeys(list, () -> {
+			if (!shown.isEmpty()) {
+				Rectangle row = list.getCellBounds(list.rowWithFocus(), list.rowWithFocus());
+				menu.open(list, new Point(UIScale.scale(20), row.y + UIScale.scale(ROW_HEIGHT)), shown.get(list.rowWithFocus()), -1);
+			}
+		});
+	}
+
+	private AbstractAction openWithKey(boolean opens) {
+		return new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				if (!shown.isEmpty()) {
+					setOpen(shown.get(list.rowWithFocus()), opens);
+				}
+			}
+		};
+	}
+
+	void setPercentText(PercentText percent) {
+		this.percent = percent;
+		list.repaint();
+	}
+
+	/** @return whether this node shows its states */
+	boolean isOpen(Node node) {
+		return open.contains(node) && (beliefs == null || !beliefs.isNumber(node)); // a number has no states to show
+	}
+
+	void setOpen(Node node, boolean opens) {
+		if (opens ? open.add(node) : open.remove(node)) {
+			list.measure();
+		}
+	}
+
+	void setAllOpen(boolean opens) {
+		open.clear();
+		if (opens) {
+			open.addAll(nodes);
+		}
+		list.measure();
+	}
+
+	/**
+	 * @param elsewhere the nodes that the window shows in another list. This one has them only while the filter looks for something
+	 * @param all       what it says when no other node is left. Call {@link #update} after it
+	 */
+	void setElsewhere(Predicate<Node> elsewhere, String all) {
+		this.elsewhere = elsewhere;
+		this.allElsewhere = all;
+	}
+
+	/** @param button stands at the right of the title */
+	void setTitleButton(JComponent button) {
+		titleLine.add(button, BorderLayout.EAST);
+		look();
 	}
 
 	/**
@@ -295,6 +428,10 @@ public class NodeListPanel extends JPanel {
 
 	/** Shows which row is selected, and brings it into view. */
 	private void select() {
+		select(true);
+	}
+
+	private void select(boolean show) {
 		changing = true;
 		try {
 			int at = -1;
@@ -307,7 +444,9 @@ public class NodeListPanel extends JPanel {
 				list.clearSelection();
 			} else {
 				list.setSelectedIndex(at);
-				list.ensureIndexIsVisible(at);
+				if (show) {
+					list.ensureIndexIsVisible(at);
+				}
 			}
 		} finally {
 			changing = false;
@@ -315,13 +454,25 @@ public class NodeListPanel extends JPanel {
 	}
 
 	private void showNodes() {
+		fill(find());
+		select();
+	}
+
+	private List<Node> find() {
 		String wanted = simple(filter.getText().trim());
 		List<Node> found = new ArrayList<Node>();
 		for (Node node : nodes) {
+			if (wanted.isEmpty() && elsewhere.test(node)) {
+				continue;
+			}
 			if (simple(nameOf(node)).contains(wanted) || simple(String.valueOf(node.getName())).contains(wanted)) {
 				found.add(node);
 			}
 		}
+		return found;
+	}
+
+	private void fill(List<Node> found) {
 		changing = true;
 		try {
 			shown.clear();
@@ -333,11 +484,10 @@ public class NodeListPanel extends JPanel {
 		}
 		filter.setVisible(!nodes.isEmpty());
 		nothing.setVisible(found.isEmpty());
-		nothing.setText(nodes.isEmpty() ? empty : MessageFormat.format(noMatch, filter.getText().trim()));
+		nothing.setText(nodes.isEmpty() ? empty : filter.getText().trim().isEmpty() ? allElsewhere : MessageFormat.format(noMatch, filter.getText().trim()));
 		nothing.setBorder(BorderFactory.createEmptyBorder(nodes.isEmpty() ? 0 : UIScale.scale(12), 0, 0, 0));
 		filter.getAccessibleContext().setAccessibleDescription(found.isEmpty() ? nothing.getText() : null);
 		list.setFocusable(!found.isEmpty()); // without a row nothing could show the focus
-		select();
 	}
 
 	/** By identity: two nodes with the same name are equal, and only one of them is meant. */
@@ -355,13 +505,17 @@ public class NodeListPanel extends JPanel {
 		return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
 	}
 
+	/** @return the name that the list shows, for tests */
+	String getNameOf(Node node) {
+		return nameOf(node);
+	}
+
 	/** @return the name to show: the node's name from the file, or its short name when it has none, unless the window has another */
 	private String nameOf(Node node) {
 		if (names != null) {
 			return names.apply(node);
 		}
-		String name = node.getDescription();
-		return name == null || name.trim().isEmpty() ? String.valueOf(node.getName()) : name;
+		return String.valueOf(NamesPreference.fullNameOf(node));
 	}
 
 	@Override
@@ -374,10 +528,10 @@ public class NodeListPanel extends JPanel {
 
 	private void look() {
 		title.setFont(PartButton.font(Font.BOLD, 13));
-		title.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(11), 0));
+		titleLine.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(titleLine.getComponentCount() > 1 ? 8 : 11), 0));
 		nothing.setFont(PartButton.font(Font.PLAIN, 12.5f));
 		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(15), 0, 0, 0));
-		((JComponent) title.getParent()).setBorder(
+		head.setBorder(
 				BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(10), UIScale.scale(12)));
 		filter.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon()); // it keeps the colours it is made with
 		scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -401,6 +555,10 @@ public class NodeListPanel extends JPanel {
 
 		private final Row row = new Row();
 		private boolean focused;
+		/** Whether the last click began on a state, or opened a menu. Then its other clicks mean nothing to the rows, wherever they are by then. */
+		private boolean onState;
+		private transient Node pressedNode, hoveredNode;
+		private int pressedState = -1, hoveredState = -1;
 
 		Rows(DefaultListModel<Node> model) {
 			super(model);
@@ -431,10 +589,93 @@ public class NodeListPanel extends JPanel {
 		void look() {
 			SwingUtilities.updateComponentTreeUI(row);
 			row.look();
-			setFixedCellHeight(UIScale.scale(ROW_HEIGHT)); // fixed sizes, so that no row of a large network is measured
+			measure();
 			setFixedCellWidth(UIScale.scale(100));
 			setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(8), 0));
 			setOpaque(false);
+		}
+
+		/** The rows get their heights again. They have a fixed one until a node is open, so that no row of a large network is measured. */
+		void measure() {
+			setFixedCellHeight(UIScale.scale(ROW_HEIGHT));
+			if (!open.isEmpty()) {
+				setFixedCellHeight(-1);
+			}
+			revalidate();
+			repaint();
+		}
+
+		/** @return the state at this place of an open node, or -1 */
+		private int stateAt(Point point) {
+			Node node = nodeAt(point);
+			if (node == null || !isOpen(node)) {
+				return -1;
+			}
+			int at = locationToIndex(point), row = (point.y - getCellBounds(at, at).y) / UIScale.scale(ROW_HEIGHT) - 1;
+			List<Integer> states = beliefs.getStates(node);
+			return row >= 0 && row < states.size() ? states.get(row) : -1;
+		}
+
+		/** @return whether the event was about a state or asked for a menu, so that the row isn't selected */
+		private boolean isDone(MouseEvent e) {
+			Node node = nodeAt(e.getPoint());
+			int state = stateAt(e.getPoint());
+			if (e.isPopupTrigger()) {
+				onState = true;
+				pressedState = -1;
+				if (node != null) {
+					menu.open(this, e.getPoint(), node, state);
+				}
+				return true;
+			}
+			if (!SwingUtilities.isLeftMouseButton(e)) {
+				return false;
+			}
+			boolean withKey = Shortcuts.isMenuShortcutDown(e);
+			if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+				if (e.getClickCount() == 1) {
+					onState = state >= 0;
+					pressedNode = node;
+					pressedState = withKey ? -1 : state;
+				} else if (onState) {
+					pressedState = -1;
+					if (withKey && state >= 0 && e.getClickCount() == 2) {
+						observer.stateExcluded(node, state);
+					}
+				} else if (state < 0 && node != null && e.getClickCount() == 2) {
+					setOpen(node, !isOpen(node));
+				}
+				if (onState) {
+					requestFocusInWindow();
+				}
+			} else if (e.getID() == MouseEvent.MOUSE_RELEASED && onState && pressedState >= 0) {
+				int before = pressedState;
+				pressedState = -1;
+				if (node == pressedNode && state == before) {
+					observer.stateClicked(node, state);
+				}
+			}
+			return onState;
+		}
+
+		@Override
+		protected void processMouseMotionEvent(MouseEvent e) {
+			if (beliefs != null) {
+				hover(nodeAt(e.getPoint()), stateAt(e.getPoint()));
+				if (e.getID() == MouseEvent.MOUSE_DRAGGED && onState) {
+					return; // it would select rows
+				}
+			}
+			super.processMouseMotionEvent(e);
+		}
+
+		private void hover(Node node, int state) {
+			if (node != hoveredNode || state != hoveredState) {
+				hoveredNode = node;
+				hoveredState = state;
+				setCursor(state >= 0 ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : null);
+				repaint();
+			}
 		}
 
 		@Override
@@ -445,6 +686,13 @@ public class NodeListPanel extends JPanel {
 		/** A click on the node that is selected already chooses it again: it may have been scrolled out of view. */
 		@Override
 		protected void processMouseEvent(MouseEvent e) {
+			if (beliefs != null) {
+				if (e.getID() == MouseEvent.MOUSE_EXITED) {
+					hover(null, -1);
+				} else if (e.getID() != MouseEvent.MOUSE_ENTERED && isDone(e)) {
+					return;
+				}
+			}
 			Node before = selected;
 			super.processMouseEvent(e);
 			if (e.getID() == MouseEvent.MOUSE_RELEASED && SwingUtilities.isLeftMouseButton(e) && before != null
@@ -466,6 +714,10 @@ public class NodeListPanel extends JPanel {
 				return null;
 			}
 			getCellRenderer().getListCellRendererComponent(this, node, 0, node == selected, false);
+			int state = stateAt(event.getPoint());
+			if (state >= 0) {
+				return row.isCut(node, state, getWidth()) ? textOf(node, state) : null;
+			}
 			return row.isCut(getWidth()) || observed.test(node) ? row.getAccessibleContext().getAccessibleName() : null;
 		}
 
@@ -482,13 +734,18 @@ public class NodeListPanel extends JPanel {
 			super.paintComponent(g);
 			if (focused && getModel().getSize() > 0) {
 				Rectangle bounds = getCellBounds(rowWithFocus(), rowWithFocus());
+				bounds.height = UIScale.scale(ROW_HEIGHT); // the name, without the states
 				bounds.grow(-UIScale.scale(12), 0);
 				PartRow.paintOutline(g, bounds, -UIScale.scale(1f)); // inside, because the next row begins below it
 			}
 		}
 	}
 
-	/** One row: the kind, the name, and the short name at the right. */
+	private String textOf(Node node, int state) {
+		return node.getStateAt(state) + " " + percent.format(beliefs.getBelief(node, state));
+	}
+
+	/** One row: the kind, the name, and the short name at the right. Below them, the states of an open node. */
 	private class Row extends JPanel implements ListCellRenderer<Node> {
 
 		private static final long serialVersionUID = 1L;
@@ -498,6 +755,7 @@ public class NodeListPanel extends JPanel {
 		private Font plain, bold;
 		private boolean chosen;
 		private String wholeName = "";
+		private transient Node node;
 
 		Row() {
 			super(new BorderLayout());
@@ -524,20 +782,34 @@ public class NodeListPanel extends JPanel {
 		public Component getListCellRendererComponent(JList<? extends Node> list, Node node, int index,
 				boolean isSelected, boolean cellHasFocus) {
 			CanvasPalette palette = CanvasPalette.current();
+			this.node = node;
+			boolean opened = isOpen(node);
+			setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(20),
+					opened ? beliefs.getStates(node).size() * UIScale.scale(ROW_HEIGHT) : 0, UIScale.scale(22)));
 			chosen = isSelected;
 			wholeName = nameOf(node);
 			name.setText(wholeName);
 			name.setIcon(kindShown ? NodeShape.of(node) : null);
 			name.setFont(isSelected ? bold : plain);
 			name.setForeground(palette.text());
-			String second = values != null ? values.apply(node) : String.valueOf(node.getName());
+			String second = opened ? "" : values != null ? values.apply(node) : String.valueOf(node.getName());
 			shortName.setText(second.equals(wholeName) ? "" : second); // once is enough
 			boolean marked = observed.test(node);
 			shortName.setIcon(marked ? new Tick(null) : null);
 			shortName.setForeground(palette.mutedText());
-			getAccessibleContext().setAccessibleName(
-					(shortName.getText().isEmpty() ? wholeName : wholeName + ", " + second) + (marked ? ", " + observedWord : ""));
+			StringBuilder spoken = new StringBuilder(shortName.getText().isEmpty() ? wholeName : wholeName + ", " + second);
+			if (opened) {
+				for (int state : beliefs.getStates(node)) {
+					spoken.append(", ").append(textOf(node, state));
+				}
+			}
+			getAccessibleContext().setAccessibleName(spoken + (marked ? ", " + observedWord : ""));
 			return this;
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			return new Dimension(UIScale.scale(100), UIScale.scale(ROW_HEIGHT) + getInsets().bottom);
 		}
 
 		/** A long text at the right gives way too: the name keeps at least half of the row. */
@@ -565,7 +837,7 @@ public class NodeListPanel extends JPanel {
 
 		/** @return whether the name or the short name doesn't fit in a row of this width */
 		boolean isCut(int width) {
-			setSize(width, UIScale.scale(ROW_HEIGHT));
+			setSize(width, getPreferredSize().height);
 			doLayout();
 			FontMetrics metrics = name.getFontMetrics(name.getFont());
 			return metrics.stringWidth(wholeName) > roomForName()
@@ -581,9 +853,58 @@ public class NodeListPanel extends JPanel {
 				g2.setColor(CanvasPalette.current().selectionFill());
 				int side = UIScale.scale(12);
 				int arc = UIScale.scale(12);
-				g2.fillRoundRect(side, 0, getWidth() - 2 * side, getHeight(), arc, arc);
+				g2.fillRoundRect(side, 0, getWidth() - 2 * side, UIScale.scale(ROW_HEIGHT), arc, arc);
 				g2.dispose();
 			}
+			if (isOpen(node)) {
+				paintStates((Graphics2D) g.create());
+			}
+		}
+
+		private int stateLeft() {
+			return UIScale.scale(20 + (kindShown ? 28 : 12));
+		}
+
+		private int barLeft(int width) {
+			return width - UIScale.scale(22 + 56);
+		}
+
+		private Font fontOf(Node node, int state) {
+			return PartButton.font(beliefs.isObserved(node, state) ? Font.BOLD : Font.PLAIN, 12.5f);
+		}
+
+		/** @return how much room a state's name has */
+		private int roomForState(Node node, int state, FontMetrics metrics, int width) {
+			return barLeft(width) - UIScale.scale(11 + 8) - metrics.stringWidth(percent.format(beliefs.getBelief(node, state))) - stateLeft();
+		}
+
+		boolean isCut(Node node, int state, int width) {
+			FontMetrics metrics = getFontMetrics(fontOf(node, state));
+			return metrics.stringWidth(node.getStateAt(state)) > roomForState(node, state, metrics, width);
+		}
+
+		private void paintStates(Graphics2D g) {
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			CanvasPalette palette = CanvasPalette.current();
+			int high = UIScale.scale(ROW_HEIGHT), top = high, bar = UIScale.scale(6), arc = UIScale.scale(12);
+			for (int state : beliefs.getStates(node)) {
+				if (node == list.hoveredNode && state == list.hoveredState) { // as on a card, because a click observes it
+					g.setColor(NodeStyle.withAlpha(palette.accent(), palette.isDarkPalette() ? 40 : 30));
+					g.fillRoundRect(stateLeft() - UIScale.scale(8), top, getWidth() - stateLeft() - UIScale.scale(12 - 8), high, arc, arc);
+				}
+				g.setFont(fontOf(node, state));
+				g.setColor(BeliefCard.textColor(palette, beliefs, node, state));
+				FontMetrics metrics = g.getFontMetrics();
+				int base = top + (high - metrics.getHeight()) / 2 + metrics.getAscent();
+				String number = percent.format(beliefs.getBelief(node, state));
+				FlatUIUtils.drawString(this, g, NodeStyle.fitInTheMiddle(metrics, node.getStateAt(state),
+						roomForState(node, state, metrics, getWidth())), stateLeft(), base);
+				FlatUIUtils.drawString(this, g, number, barLeft(getWidth()) - UIScale.scale(11) - metrics.stringWidth(number), base);
+				BeliefCard.paintBar(g, palette, barLeft(getWidth()), top + (high - bar) / 2, UIScale.scale(56), bar, beliefs.getBelief(node, state),
+						BeliefCard.barColor(palette, beliefs.isObserved(node, state), BeliefCard.isMostLikely(beliefs, node, state)));
+				top += high;
+			}
+			g.dispose();
 		}
 
 		@Override

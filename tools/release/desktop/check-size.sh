@@ -16,7 +16,8 @@
 # Called from desktop-packages.yml (#1783), in the package job right after the app is built, on all four
 # runners. The size needs only sh and wc -c, so it runs in Git Bash on Windows too (no stat -c). The part
 # split lists the zip with unzip, or 7z where there is no unzip (the Windows images, #1279), and is skipped
-# with a note if there is neither.
+# with a note if there is neither. The Mac's disk image (.dmg, #3903) has the same limit; its parts are those of
+# the zip of the same app.
 #
 # Exit status: 0 all archives within the limit; 1 one or more over it; 2 a usage error or a missing archive.
 set -eu

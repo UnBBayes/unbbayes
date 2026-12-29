@@ -135,7 +135,8 @@ Import the core with a version and `match="compatible"`:
 
 This means version 4.49.0 or any later 4.x. UnBBayes 5.0 may change or remove what your plug-in calls, so it doesn't load
 a plug-in made for 4.x. At the start it names the plug-in and says that it needs a newer version. For a plug-in made for
-UnBBayes 5, write `plugin-version="5.0.0" match="compatible"`.
+UnBBayes 5, write `plugin-version="5.0.0" match="compatible"`. [Move your plug-in from UnBBayes 4 to 5](migrate-plug-in-to-5.md)
+has all the steps.
 
 - **Which version to write:** the core you build and test with, or an older one that you have tested too. Don't write the
   newest one by habit: people with an older 4.x could then not use your plug-in.

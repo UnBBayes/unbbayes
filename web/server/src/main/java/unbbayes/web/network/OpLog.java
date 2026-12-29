@@ -1,6 +1,7 @@
 package unbbayes.web.network;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +48,12 @@ public interface OpLog {
 
 	/** The logged op with this author and client op id, if any. */
 	Optional<OpRecord> find(String networkId, String author, String clientOpId);
+
+	/**
+	 * The logged ops with one of these client op ids, whoever their authors are, in version order (#3809). Two authors can
+	 * have used the same id, so there can be more than one for an id.
+	 */
+	List<OpRecord> findByIds(String networkId, Collection<String> clientOpIds);
 
 	/** The latest version; 0 for a new or unknown network. */
 	long latestVersion(String networkId);

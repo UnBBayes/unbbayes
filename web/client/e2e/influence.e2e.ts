@@ -33,6 +33,37 @@ test('once a decision is made, the other option shows a dash and says why (#3521
   await expect(row(second).locator('.belief-value')).toHaveText(/\d/);
 });
 
+test('the option chosen is not marked as the best one, on the card and in the panel (#3609)', async ({ page }) => {
+  await openFile(page, 'oil-wildcatter.net');
+  const card = page.getByTestId('node-Test');
+  const cardRow = (state: string) => card.locator('.belief-bar').filter({ has: page.locator('.belief-state', { hasText: new RegExp(`^${state}$`) }) });
+  const node = page.locator('.evidence-node').filter({ has: page.locator('.evidence-node-name', { hasText: /^Test/ }) });
+  const panelRow = (state: string) => node.locator('.evidence-row').filter({ has: page.locator('.evidence-state', { hasText: new RegExp(`^${state}$`) }) });
+  // both options are open: yes has 22.5 and no has 20
+  const open = async () => {
+    await expect(cardRow('yes')).toHaveAttribute('title', 'Expected utility of Test = yes: 22.5 (best)');
+    await expect(card.locator('.best .belief-state')).toHaveText('yes');
+    await expect(node.locator('.best')).toHaveText('22.5');
+  };
+  await open();
+  for (const [chosen, other, utility] of [['no', 'yes', '20'], ['yes', 'no', '22.5']]) {
+    await cardRow(chosen).getByRole('button').click();
+    await expect(cardRow(other).locator('.belief-value')).toHaveText('–');
+    await expect(panelRow(other).locator('.evidence-value')).toHaveText('–');
+    await expect(card.locator('.best')).toHaveCount(0);
+    await expect(node.locator('.best')).toHaveCount(0);
+    await expect(cardRow(chosen)).toHaveAttribute('title', `Expected utility of Test = ${chosen}: ${utility}`);
+    for (const [row, value] of [[cardRow(chosen), '.belief-value'], [panelRow(chosen), '.evidence-value']] as const) {
+      await expect(row).toHaveClass(/\bobserved\b/);
+      await expect(row.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+      await expect(row.locator(value)).toHaveText(utility);
+    }
+    // taking the choice back brings the mark back
+    await cardRow(chosen).getByRole('button').click();
+    await open();
+  }
+});
+
 test('a result of the test, entered before the test is decided, leaves the test without a best option (#3528)', async ({ page }) => {
   await openFile(page, 'oil-wildcatter.net');
   const card = page.getByTestId('node-Test');

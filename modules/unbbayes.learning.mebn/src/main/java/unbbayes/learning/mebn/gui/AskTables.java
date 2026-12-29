@@ -127,6 +127,8 @@ final class AskTables {
 	final int minSupport;
 	/** The columns of years, whose numbers have no separator. */
 	private final Set<String> years = new HashSet<String>();
+	/** The smallest and the largest number that each column of numbers was learned from. A run made with an older program doesn't have them. */
+	private final Map<String, double[]> ranges = new HashMap<String, double[]>();
 	/** The learned columns that are part of a key or a link: the links stay as they are in the tables when such a value changes (#3315). */
 	private final Set<String> parts = new HashSet<String>();
 	/** The rows that check-data left out, by their table and their key. */
@@ -155,6 +157,10 @@ final class AskTables {
 				if (cuts.getJSONObject(column).optBoolean("years")) {
 					years.add(column);
 				}
+				JSONObject of = cuts.getJSONObject(column);
+				if (of.has("smallest") && of.has("largest")) {
+					ranges.put(column, new double[] { of.getDouble("smallest"), of.getDouble("largest") });
+				}
 			}
 		}
 		File check = new File(folder.data().getParentFile(), "check.json");
@@ -178,6 +184,11 @@ final class AskTables {
 
 	boolean isYears(String column) {
 		return years.contains(column);
+	}
+
+	/** @return the smallest and the largest number that the model learned from, or null when the run doesn't say */
+	double[] rangeOf(String column) {
+		return ranges.get(column);
 	}
 
 	/** @return whether a column is part of a key or a link */

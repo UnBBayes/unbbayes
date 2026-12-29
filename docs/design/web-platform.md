@@ -93,10 +93,32 @@ sequenceDiagram
   each accepted op gets the next version number.
 - **Durability.** An op is acknowledged only after it is committed.
 - **Idempotency.** The server keeps recent `clientOpId`s per author and network. A resent
-  op returns its original result instead of being applied twice.
+  op returns its original result instead of being applied twice. Over the WebSocket an op with a known `clientOpId`, action
+  and arguments is the same edit whoever sends it, and the log keeps its first author: a page that was left may have kept an
+  edit that a new page, or the same person after signing in, sends again (#3809).
+- **Which edits are there.** If `ready` has `logged: true`, a page may send `{type: "logged", clientOpId, ids}`. The answer is
+  `accepted`, with those of the ids that are in the log in `result.data.logged`. It comes in order with the network's edits.
+  Whoever may read the network may ask (#3809).
 - **The largest message.** `ready` has `maxMessage`: the most characters the server takes in one message
   (`unbbayes.web.ws-max-message-size`, 1,048,576 by default). The page doesn't send a larger one. A client that does
   has its connection closed with 1009, and must not send that message again (#3670).
+- **Long messages from the server come in pieces** (#3809), so that a large network also opens over a slow connection. A page
+  asks for it with `pieces=1` in the connection's address. A message of more than 64 kB (65,536 bytes) then comes as several
+  text messages: each starts with `+`, the last one with `.`, and what follows is the next part of the message. A whole message
+  starts with `{`. The page answers every piece with `{type: "piece"}`, which is not an edit and counts towards no limit. The
+  server has at most 8 pieces on their way, and closes the connection if none is confirmed for 60 seconds
+  (`unbbayes.web.ws-confirm-limit-ms`). Without `pieces=1` everything comes whole, as from an older server.
+- **A connection that went silent** (#3809). A page can't see a WebSocket ping, so it names itself with `page=<random id>` (16 to
+  64 letters, digits or `-`) in the connection's address. The server then sends `{type: "alive"}` as soon as the connection is
+  open and every 20 seconds (`unbbayes.web.ws-ping-ms`), before everything that waits and from a timer that never asks the
+  database. `ready` has `alive: true`. After 45 seconds without any message, and a random 0 to 5 more, the page opens a new
+  connection from its last version. Before the first message it waits 90 seconds, and after a `ready` without `alive` it
+  doesn't count. It also connects again when the browser says that the computer is online, unless a network is loading.
+- **A page has one place.** If the server still has a connection of the same page id, person and network, the new one takes
+  over its place among the open editors in one step, and the old one is closed: nothing more is taken from it. From another
+  address the place counts there, if there is room. The id lives only in the page's memory and is new at every load, so a
+  duplicated tab has its own. For somebody without an account it decides alone; whoever knew it could end that page's
+  connection, and the page would come back by itself.
 - **Renaming with sign-in on.** `ready` may say `renameNeedsToken: true`: the network was made before accounts, and a
   rename op must then carry `ownerToken` (#2972).
 - **The end of a link.** For a network made before accounts, `ready` has `legacy: true` while its link opens it, and
@@ -133,7 +155,9 @@ sequenceDiagram
     - **Two instances own one network.** The unique `(network, version)` key makes one
       insert fail, and that instance steps down.
     - **A slow client.** Its outbound buffer is bounded, so presence is dropped first,
-      then the client is disconnected and catches up on reconnect.
+      then the client is disconnected and catches up on reconnect. The network itself isn't counted, everybody who opens it
+      at one version shares its text, and of the beliefs only the newest wait. Only a ping and `alive` overtake what waits. Whoever comes
+      back and has missed so many edits that they would fill half the buffer gets the whole network instead (#3809).
     - **A full executor queue.** Ops are rejected with `busy` rather than letting latency
       grow.
 

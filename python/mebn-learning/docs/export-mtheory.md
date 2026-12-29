@@ -59,8 +59,8 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.25.0's zip from
-the release mebn-v1.25.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+Or build the bridge jar the release ships, from the same released assets (the core 4.53.0's zip from the release v4.53.0 and the MEBN plug-in 1.26.0's zip from
+the release mebn-v1.26.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
 uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
@@ -149,12 +149,39 @@ Two columns can share a state name. No value gets into a table script in any oth
 - **The answers are the same** as with the numbered states.
 - **`e2e` and the evaluation** keep the numbered states.
 
+### Columns of numbers
+
+A column of numbers is learned as [up to three groups](own-data.md#how-columns-are-treated-and-their-order). With the data folder of
+`check-data`, and so in `learn-data`, the model has two nodes for it:
+
+- **The number,** such as `planes__seats`, with the table that was learned. Its groups are the ranges of that table:
+  `bins { -inf..141: 0.31, 141..180: 0.36, 180..inf: 0.33 }`. In UnBBayes you can enter the number itself, such as 149.
+- **Its group,** `planes__seats_group`, with the states `up_to_140`, `above_140_up_to_179` and `above_179`. It follows from the number. All
+  other tables read it, so they stay as they were learned. If you know the group and not the number, enter it here.
+
+What to know:
+
+- **The answers are those of the groups.** Where a number lies in its group changes nothing, because the learner looked only at groups. So the model
+  gives no mean of the number: its outer ranges are open, and a number beyond everything in your data is in the last group.
+- **A group begins just above its limit.** A number that is exactly on a limit is in the lower group, so whole numbers up to 140 give a range that
+  begins at 141. For other numbers it is the limit rounded up to six digits (more if one of your numbers lies in between), because the exact limit
+  can be a number of your tables, and `learned/` has none. The editor and [`ask`](ask.md) give the same
+  answers, except for a new number in that small gap: `ask` knows the exact limit and puts it into the upper group.
+- **A column with empty cells keeps only its groups,** as states: *missing* is a state there, and no number stands for it. The export report names these columns.
+- **With a data folder of `import`,** all columns of numbers keep only their groups, as before 0.5.0.
+- **In `mapping.json`** such a column has `number`: its `group` node, and whether its numbers are `whole`. The export report has both nodes in `numbers`.
+
+For the Java command, `--numbers` gives the file with the limits, `groups.json`.
+
 ## The findings file
 
 `findings.json` is what `python -m mebn_learning.roundtrip DATA THEORY OUT.json` writes: `entities` (type to names), `relations`
 (foreign key to pairs), `subclasses` (flag per entity) and `states` (the observed state of every attribute and entity). `query` puts in
 the entities, relations and subclass flags, and the states of the attributes named in `--observe`; the others are what the
 theory infers. A state that is `null` isn't known: that entity gets no finding (#3015).
+
+For a [column of numbers](#columns-of-numbers), the file can give the numbers themselves in `numbers`: the column, and a number or `null` for each entity.
+They then count, and not the states of that column. `query` answers with the groups.
 
 To ask about one row of your own tables you need no findings file: `mebn-learning ask` writes it, with only the rows that matter.
 See [ask.md](ask.md).
@@ -215,17 +242,16 @@ and the error says why and what to do.
   UnBBayes' CPT compiler gives a wrong row when both reach the same unobserved parent instance (engine bug, filed on the MEBN team: the
   exported script is right, the compiled table has `[0.5, 0.5]` where the learner has `[0.9, 0.1]`). The copy is listed in the export
   report as "added by the exporter, deterministic, not learned" and adds one node per entity. Cost, measured on the h9-01 case with the structure (`SameParentCaseTest`): the one affected query went from 9 to 11 SSBN nodes and 4 to 6 cliques, the largest clique stayed at 729 cells. It is the default export, behind no option (the plain export gives a wrong answer without saying so). Why: UnBBayes issue [#2086](https://github.com/UnBBayes/unbbayes/issues/2086); the copy comes out once the engine is fixed and released.
-* **A missing relation counts as "no related rows" only for the aggregators** (#4050, since 0.4.0). `ANY` and `MODE` over the rows of a hub then have
-  their value for no related row, in the count form as in the direct one. `MODE` has a node of its own that
-  already does this. For `ANY` in the count form, the feature's MFrag has the condition that gives the hub twice: with one alone,
-  UnBBayes averages over every hub; with two, it uses the default distribution when the relation has no finding. With a finding, both name the same hub.
-  A file exported by 0.3 or earlier averages until it is exported again. A value of the hub itself is still an average (next point), and a value two relations away
-  gives a fixed answer, the last row of its table.
-* **For a value of the linked entity, a missing relation is read as unknown, not as none** (#2118). The learner never has a null foreign key (a data set with one is rejected by
-  the loader, and the relational importer skips such a relation), so every family stays `exact`. But UnBBayes reads a relation that has no
-  finding for an entity as *unknown* and sums over every entity it could point to, so a query whose findings leave a relation out gets the open-world
-  answer, not the learner's (on the `same-parent` case: a different posterior). `query` warns about each relation of an entity that has no finding.
-  Give every relation finding, as `roundtrip` does. The closed-world reading (a "none" finding the engine understands) is the open part of #2118.
+* **A missing relation means that nobody knows the link** (#2118, #4173). UnBBayes then counts every entity that it could be, each as much as it explains the
+  other findings. This is so for a value of the linked entity, for one two relations away, and for `ANY` and `MODE` over its rows. `query` warns about each
+  relation of an entity that has no finding. If you know the link, add its finding, as `roundtrip` does.
+  * **It doesn't mean that there is no link.** The learner never saw an entity without one: a data set with a null foreign key is rejected by the loader, and the
+    relational importer skips such a relation. So the model has no answer for such an entity.
+  * **The entities count with the same chance,** apart from the findings. The learner doesn't learn how likely each one is.
+  * **With many entities or many unknown links,** the network can get too large. MEBN then stops and says so, or it leaves the unknown links out, and `query`
+    says that the answer can be wrong.
+  * **A file from an earlier version** gives the same answers when it is asked with MEBN 1.26.0 or later. Version 0.4.0 wrote the condition of an `ANY` twice (#4050), so
+    that a missing relation counted as no related rows in earlier versions of MEBN. Now it is written once.
 * The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.
 * **A variable that depends on the step before** isn't exported. Which ways of writing one UnBBayes answers correctly was tested by hand: see
   [step-before.md](step-before.md).

@@ -5,7 +5,12 @@ export interface GalleryMessages {
   /** For credit(): the word between the last two authors. */
   and: string;
   open: string;
-  openHint: string;
+  /** Under *Browse the gallery* on the start page (#4042). */
+  browseHint: string;
+  /** Opens the same window as `open`, from the line about files. */
+  fromUrl: string;
+  /** Below the start page's models: how many more the window has. */
+  more: (count: number) => string;
   close: string;
   cancel: string;
   back: string;
@@ -66,7 +71,9 @@ export interface GalleryMessages {
 const en: GalleryMessages = {
   and: 'and',
   open: 'From the gallery or a URL…',
-  openHint: 'Classic models, or a file on the web',
+  browseHint: 'Ready-made networks to look at and copy',
+  fromUrl: 'From a URL…',
+  more: (count) => `There are ${count} more models, and you can open a file from any address.`,
   close: 'Close',
   cancel: 'Cancel',
   back: 'Back to the list',
@@ -131,7 +138,9 @@ const en: GalleryMessages = {
 const pt: GalleryMessages = {
   and: 'e',
   open: 'Da galeria ou de uma URL…',
-  openHint: 'Modelos clássicos, ou um arquivo na web',
+  browseHint: 'Redes prontas para ver e copiar',
+  fromUrl: 'De uma URL…',
+  more: (count) => `Há mais ${count} modelos, e você pode abrir um arquivo de qualquer endereço.`,
   close: 'Fechar',
   cancel: 'Cancelar',
   back: 'Voltar à lista',

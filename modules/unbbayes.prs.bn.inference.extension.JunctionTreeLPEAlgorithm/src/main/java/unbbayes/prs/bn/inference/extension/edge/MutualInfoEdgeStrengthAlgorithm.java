@@ -8,7 +8,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -341,7 +340,6 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	};
 
-	private INetworkMediator mediator;
 
 	/**
 	 * Default constructor initializing fields.
@@ -542,6 +540,14 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	}
 
+	/** Passes it on to the wrapped algorithm: that one may have changed the network when it compiled. */
+	@Override
+	public void returnToEditing() {
+		if (wrappedObject != null) {
+			wrappedObject.returnToEditing();
+		}
+	}
+
 	/**
 	 * The arcs between parents, which the listeners add for the strengths, change the tables of their children. The check
 	 * reads these tables to tell "impossible" from "too improbable", so this asks again on a copy without the arcs (#4239).
@@ -565,15 +571,6 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		onCopy.propagate();
 		JunctionTreeAlgorithm.checkEvidence(onCopy);
 	}
-
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	public INetworkMediator getMediator() {
-		return this.mediator;
-	}
-
 
 	/**
 	 * This method will return an empty map because mutual information is
@@ -608,5 +605,17 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	@Override
 	public boolean propagationChangesNetwork() {
 		return wrappedObject.propagationChangesNetwork();
+	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4599) */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		return wrappedObject.getNodesToBeRemoved();
+	}
+
+	/** Passes it on to the algorithm that gets the evidence (#4294). */
+	@Override
+	public void evidenceRemoved(INode node) {
+		wrappedObject.evidenceRemoved(node);
 	}
 }

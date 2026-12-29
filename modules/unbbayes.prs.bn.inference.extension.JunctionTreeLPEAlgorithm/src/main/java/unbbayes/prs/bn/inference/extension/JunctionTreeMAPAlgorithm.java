@@ -3,11 +3,15 @@
  */
 package unbbayes.prs.bn.inference.extension;
 
+import unbbayes.controller.resources.ControllerResources;
+import unbbayes.util.ResourceController;
+
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.Map.Entry;
 
 import unbbayes.prs.Graph;
@@ -83,6 +87,22 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		}
 
 		copyMarginals(getNet());
+	}
+
+	/** Where the text of the window's status line goes, or null without a window. */
+	private transient Consumer<String> statusLine;
+
+	/**
+	 * The option panel has the window: it takes the text which a propagation writes to the status line (#54).
+	 * @param statusLine : takes the probability of the evidence or the explanation. Null: nobody shows it.
+	 */
+	public void setStatusLine(Consumer<String> statusLine) {
+		this.statusLine = statusLine;
+	}
+
+	/** @return what {@link #setStatusLine(Consumer)} was given */
+	protected Consumer<String> getStatusLine() {
+		return statusLine;
 	}
 
 	/* (non-Javadoc)
@@ -277,6 +297,11 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		Map<String, Integer> evidenceMap = new HashMap<>();
 		// Mapping likelihood also to fix bug #3316285
 		Map<String, float[]> likelihoodMap = new HashMap<>();
+		// the best state of each node by itself could be of another combination that ties (#4429)
+		Map<INode, Integer> explanation = Collections.emptyMap();
+		if (!isToCalculateRelativeProb && getJunctionTree() instanceof IExplanationJunctionTree) {
+			explanation = ((IExplanationJunctionTree) getJunctionTree()).calculateExplanation(network, this).get(0);
+		}
 		
 		for (Node node : network.getNodes()) {
 			// only consider nodes with a value in the JTree at the left side of BN compilation pane
@@ -324,7 +349,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 						nodeWithMarginal.setMarginalAt(i, nodeWithMarginal.getMarginalAt(i)/greatestMarginal);
 					}
 				}
-				evidenceMap.put(nodeWithMarginal.getName(), index);
+				evidenceMap.put(nodeWithMarginal.getName(), explanation.getOrDefault(node, index));
 			}
 		}
 		// recalculate joint probability
@@ -335,7 +360,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				this.reset();
 				// Enter the list of evidence again
 				for (Entry<String, Integer> entry : evidenceMap.entrySet()) {
-					((TreeVariable) singleEntityNetwork.getNode(entry.getKey())).addFinding(entry.getValue());
+					TreeVariable node = (TreeVariable) singleEntityNetwork.getNode(entry.getKey());
+					if (node != null) { // the reset removes the node of an uncertain finding (#4429)
+						node.addFinding(entry.getValue());
+					}
 				}
 				// Enter the likelihood 
 				for (String name : likelihoodMap.keySet()) {
@@ -345,10 +373,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				// Finally propagate evidence
 				singleEntityNetwork.updateEvidences();
 				// update status
-				if (this.getMediator() != null) {
-					// if we have access to the controller, update status label
+				if (getStatusLine() != null) {
+					// if there is a window, update status label
 					float totalEstimateProb = this.getNet().PET();
-					this.getMediator().getScreen().setStatus(getResource()
+					getStatusLine().accept(ResourceController.newInstance().getBundle(ControllerResources.class.getName())
 							.getString("statusEvidenceProbabilistic")
 							+ (totalEstimateProb * 100.0) + "%");
 				}

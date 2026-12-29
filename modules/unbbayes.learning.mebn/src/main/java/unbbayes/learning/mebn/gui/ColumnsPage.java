@@ -589,7 +589,14 @@ final class ColumnsPage extends JPanel {
 		limits.removeAll();
 		JPanel two = Ui.panel(new GridLayout(1, 2, 24, 0));
 		String parents = tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3";
-		two.add(tables.getSettings().isMostCommon() ? limit(parents, "limitLinks") : limit(parents, "limitLinks", "limitNoMost"));
+		List<String> left = new ArrayList<String>(Arrays.asList(parents, "limitLinks"));
+		if (!tables.getSettings().isMostCommon()) {
+			left.add("limitNoMost");
+		}
+		if (LearnSettings.CELL1.equals(tables.getSettings().getPrior())) {
+			left.add("limitCell1");
+		}
+		two.add(limit(left.toArray(new String[0])));
 		two.add(limit("limitSelf", "limitSupport"));
 		limits.add(Ui.card(false, Ui.text(say.get("limitsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(8), two));
 		dates.revalidate();
@@ -683,13 +690,20 @@ final class ColumnsPage extends JPanel {
 			final JSONObject c = rows.get(row);
 			JLabel title = Ui.text(c.getString("column"), Font.BOLD, Ui.SECTION, p.text());
 			title.setName("inspected");
-			parts.addAll(Arrays.<JComponent>asList(title, Ui.gap(2), Ui.caption(c.getString("table") + " \u00b7 " + say.rows(c.getInt("rows"))), Ui.gap(8)));
+			parts.addAll(Arrays.<JComponent>asList(title, Ui.gap(2), caption(c), Ui.gap(8)));
 			if (c.has("states")) {
 				parts.add(bars(c));
 				parts.add(Ui.gap(6));
 			}
-			String note = note(c), merged = words.merged(c);
-			if (note != null) {
+			String note = note(c), merged = words.merged(c), category = words.staysCategory(c);
+			if (ColumnWords.isNumberInModel(c)) { // the bars above have its groups, and the list says them too
+				JLabel any = Ui.text(say.get("anyNumberTitle"), Font.BOLD, Ui.BODY, p.text());
+				any.setName("anyNumber");
+				parts.addAll(Arrays.<JComponent>asList(Ui.gap(8), any, Ui.gap(3), text("anyNumberText", Ui.escape(say.get("anyNumberText")), p.mutedText()), Ui.gap(10)));
+			} else if (category != null) {
+				parts.add(text("staysCategory", Ui.escape(category), p.mutedText()));
+				parts.add(Ui.gap(8));
+			} else if (note != null) {
 				parts.add(text("note", Ui.escape(note), p.mutedText()));
 				parts.add(Ui.gap(8));
 			}
@@ -723,6 +737,12 @@ final class ColumnsPage extends JPanel {
 		side.revalidate();
 		side.repaint();
 		refocus(side, focused);
+	}
+
+	/** The table, its rows and, of a number, the smallest and the largest. */
+	private JLabel caption(JSONObject c) {
+		String range = words.range(c), text = c.getString("table") + " \u00b7 " + say.rows(c.getInt("rows"));
+		return text("inspectedLine", Ui.escape(range == null ? text : text + " \u00b7 " + range), Ui.palette().mutedText());
 	}
 
 	private static JLabel text(String name, String html, java.awt.Color color) {

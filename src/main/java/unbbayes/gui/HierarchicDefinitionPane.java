@@ -271,20 +271,6 @@ public class HierarchicDefinitionPane extends JPanel
     centerPanel.setDividerLocation(0.5);
   }
 
-  /**
-   * Does nothing since #66.
-   * <br/>
-   * Before #66 the network owned the Swing tree shown by this pane, so this method detached the
-   * pane from it when the window was disposed, otherwise the network kept the closed window in
-   * memory (#53). The pane now shows its own view of the network's
-   * {@link unbbayes.prs.NodeHierarchy}, and the network keeps no reference to it.
-   * @deprecated not needed any more; kept for plug-ins that call it.
-   */
-  @Deprecated
-  public void release()
-  {
-  }
-
   private void deleteButton_actionPerformed(ActionEvent e)
   {
     selectedNode = (DefaultMutableTreeNode)hierarchicTree.getLastSelectedPathComponent();

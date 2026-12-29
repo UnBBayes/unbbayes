@@ -137,7 +137,8 @@ public class GalleryGetAllDialog extends JDialog {
 		case SAVED: return resource.getString("galleryAllSaved");
 		case UP_TO_DATE: return resource.getString("galleryAllUpToDate");
 		case NOT_STARTED: return resource.getString("galleryAllNotStarted");
-		default: return MessageFormat.format(resource.getString("galleryAllSkipped"), r.getReason());
+		default: return MessageFormat.format(resource.getString("galleryAllSkipped"),
+				r.getKind() == unbbayes.gallery.GalleryException.Kind.GONE ? resource.getString("galleryErrGone") : r.getReason());
 		}
 	}
 

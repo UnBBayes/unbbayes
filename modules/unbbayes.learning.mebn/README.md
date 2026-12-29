@@ -93,8 +93,8 @@ The editor case (`theFiveWorldsOpenInTheMebnEditor`) needs a display: it runs on
 ## The GUI path: Tools > MEBN Learning...
 
 A **preview** plug-in (#2582, #3017): `plugins/unbbayes.learning.mebn/plugin.xml` adds Tools > "MEBN Learning..." (PT: "Aprendizado MEBN...").
-Its zip ships only as an asset of the mebn-learning GitHub release, never on Maven Central. It needs core 4.50.0 or later and the
-MEBN plug-in 1.25.0 or later.
+Its zip ships only as an asset of the mebn-learning GitHub release, never on Maven Central. It needs core 4.53.0 or later (but not 5.0) and the
+MEBN plug-in 1.26.0 or later.
 
 - `LearningModule` is the inner window of UnBBayes. It proposes the `.ubf` of the topmost MEBN window to a check of the learner. `LearningWindow` has the
   steps and their pages.

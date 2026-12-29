@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.awt.geom.Point2D;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -100,6 +101,12 @@ public enum EvidenceTreeOrder {
 	 * node in the editor.
 	 */
 	public static final double ROW_TOLERANCE = 20;
+
+	/**
+	 * Preference key of <i>Observed nodes on top</i>, which the window of Core 5.0 has beside the order (#2989). Today's window has
+	 * {@link #EVIDENCE_FIRST} instead, and doesn't read it.
+	 */
+	static final String ON_TOP_KEY = "evidenceTreeObservedOnTop";
 
 	/** Suffix of the resource key of a constant's mnemonic, after {@link #getTextKey()}. */
 	public static final String MNEMONIC_SUFFIX = "Mn";
@@ -282,6 +289,51 @@ public enum EvidenceTreeOrder {
 			}
 		}
 		return DEFAULT;
+	}
+
+	// ------------------------------------------------------------------ the window of Core 5.0
+
+	/** @return the orders to choose from in the window of Core 5.0, where {@link #EVIDENCE_FIRST} goes together with each of them */
+	static List<EvidenceTreeOrder> inList() {
+		return Arrays.asList(GRAPH_POSITION, ALPHABETICAL, FILE_ORDER);
+	}
+
+	/** @return the key of this order's name in the window of Core 5.0 */
+	String getListTextKey() {
+		return this == GRAPH_POSITION ? "listOrderCanvas" : this == FILE_ORDER ? "listOrderFile" : textKey;
+	}
+
+	/** @return the user's choice among {@link #inList()} */
+	static EvidenceTreeOrder getListOrder() {
+		EvidenceTreeOrder order = getPreferred();
+		return order == EVIDENCE_FIRST ? GRAPH_POSITION : order;
+	}
+
+	/** @param order one of {@link #inList()} */
+	static void setListOrder(EvidenceTreeOrder order) {
+		setObservedOnTop(isObservedOnTop()); // also if today's window said it with the order
+		setPreferred(order);
+	}
+
+	/** @return whether the observed nodes come first in the window of Core 5.0, as they do until the user says no */
+	static boolean isObservedOnTop() {
+		return getPreferred() == EVIDENCE_FIRST || preferences().getBoolean(ON_TOP_KEY, true);
+	}
+
+	static void setObservedOnTop(boolean onTop) {
+		preferences().putBoolean(ON_TOP_KEY, onTop);
+		if (!onTop && getPreferred() == EVIDENCE_FIRST) {
+			setPreferred(GRAPH_POSITION);
+		}
+	}
+
+	/** Sorts as the user chose in the window of Core 5.0. @param nodes in file order */
+	static List<Node> sortForList(List<? extends Node> nodes, Predicate<Node> observed) {
+		List<Node> sorted = getListOrder().sort(nodes, observed);
+		if (isObservedOnTop()) {
+			sorted.sort(Comparator.comparing(node -> !observed.test(node))); // it is stable
+		}
+		return sorted;
 	}
 
 	/** The preference node, created on first use. */

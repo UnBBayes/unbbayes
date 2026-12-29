@@ -29,6 +29,8 @@ public class LPEResources_pt extends ListResourceBundle {
 		{"mapIgnoreEvidence", "Ignorar a evidência nos nós não selecionados."},
 		{"lpeLabel", "LPE"},
 		{"absorptionJunctionTreeName", "Árvore de Junção com absorção"},
+		{"absorptionJunctionTreeDescription", "Ao propagar, a evidência passa a fazer parte da rede: uma evidência posterior pode afastar um nó das novas probabilidades informadas antes."},
+		{"absorptionTableTooLarge", "O UnBBayes não consegue absorver esta evidência: a tabela de {0} ficaria grande demais, com {1} pais. Nada foi alterado. Escolha o algoritmo Árvore de Junção, que não altera as tabelas."},
 		{"markovNetAlgorithmName", "Rede de Markov (alfa)"}
 	};
 }

@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -32,7 +31,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 	private Graph net;
 	private List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
-	private INetworkMediator mediator;
+	private Runnable networkRestoredAction;
 	private Map<INode, Integer> mainStates;
 	private ProbabilisticNetwork netBackup = null;
 	
@@ -86,12 +85,12 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		this.inferenceAlgorithmListeners = inferenceAlgorithmListeners;
 	}
 
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	public INetworkMediator getMediator() {
-		return mediator;
+	/**
+	 * @param action what to run after {@link #restoreNetBackup(boolean)} gave the network its arcs and tables back, such as
+	 * drawing it again; null for nothing
+	 */
+	public void setNetworkRestoredAction(Runnable action) {
+		this.networkRestoredAction = action;
 	}
 
 	/**
@@ -353,24 +352,6 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		// algorithm shall still use the original
 		this.setNetwork(original);
 
-		// mediator shall also use the clone
-//		INetworkMediator mediator = getMediator();
-//		if (mediator != null) {
-//
-//			Debug.println(getClass(), "Using a cloned network in mediator. Hash = " + clonedNet.hashCode());
-//			if (mediator instanceof NetworkController) {
-//				((NetworkController) mediator).setNetwork(clonedNet);
-//			}
-//
-//			// also make sure the GUI starts using the clone
-//			mediator.getScreen().getGraphPane().setGraph(clonedNet);
-//
-//			// repaint GUI
-//			mediator.getScreen().getGraphPane().resetGraph();
-//			mediator.getScreen().getGraphPane().update();
-//			mediator.getScreen().getGraphPane().repaint();
-//			mediator.getScreen().getGraphPane().resizeAllToFitText();
-//		}
 	}
 
 	/**
@@ -390,59 +371,10 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 		Debug.println(getClass(), "Restoring to backup.");
 
-		// read the arcs in the backup and restore the structure of current net
-		// clean the arcs
-		for (Edge edge : new ArrayList<Edge>(currentNet.getEdges())) {
-			currentNet.removeEdge(edge);
-		}
-		// restore arcs from backup
-		for (Edge edge : backup.getEdges()) {
-			// extract the nodes from current net
-			Node origin = currentNet.getNode(edge.getOriginNode().getName());
-			Node destination = currentNet.getNode(edge.getDestinationNode().getName());
-			// add edge to current net
-			try {
-				currentNet.addEdge(new Edge(origin, destination));
-			} catch (InvalidParentException e) {
-				throw new RuntimeException("Could not restore backup edge " + edge, e);
-			}
-		}
+		restoreInto(currentNet, backup);
 
-		// restore CPT from backup
-		for (Node node : currentNet.getNodes()) {
-			if (node instanceof ProbabilisticNode) {
-				// extract the cpt
-				PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
-				// get the cpt in the backup
-				PotentialTable backupTable = ((ProbabilisticNode) backup.getNode(node.getName()))
-						.getProbabilityFunction();
-				// fill the cpt with values from backup
-				for (int cell = 0; cell < backupTable.tableSize(); cell++) {
-					table.setValue(
-							// indexes may have changed due to different insertion order of arcs
-							table.translateTableIndex(backupTable, cell), backupTable.getValue(cell));
-				}
-			}
-		}
-
-		// update mediator & notify GUI
-		INetworkMediator mediator = getMediator();
-		if (mediator != null) {
-
-			Debug.println(getClass(), "Restoring mediator's net to backup.");
-
-//			if (mediator instanceof NetworkController) {
-//				((NetworkController) mediator).setNetwork(backup);
-//			}
-//
-//			// also make sure the net in GUI is restored to backup
-//			mediator.getScreen().getGraphPane().setGraph(backup);
-
-			// repaint GUI
-			mediator.getScreen().getGraphPane().resetGraph();
-			mediator.getScreen().getGraphPane().update();
-			mediator.getScreen().getGraphPane().repaint();
-			mediator.getScreen().getGraphPane().resizeAllToFitText();
+		if (networkRestoredAction != null) {
+			networkRestoredAction.run();
 		}
 
 		// clear caches and mappings
@@ -452,6 +384,45 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		// clear backup
 		if (delete) {
 			setNetBackup(null);
+		}
+	}
+
+	/**
+	 * Gives a copy of the network the arcs and tables from before this algorithm changed them (#2991). Nothing else changes,
+	 * neither in the copy nor here. Does nothing if there is no backup.
+	 * @param copy with nodes of the same names and states
+	 */
+	public synchronized void restoreCopy(Network copy) {
+		if (getNetBackup() != null) {
+			restoreInto(copy, getNetBackup());
+		}
+	}
+
+	private static void restoreInto(Network network, ProbabilisticNetwork backup) {
+		for (Edge edge : new ArrayList<Edge>(network.getEdges())) {
+			network.removeEdge(edge);
+		}
+		for (Edge edge : backup.getEdges()) {
+			Node origin = network.getNode(edge.getOriginNode().getName());
+			Node destination = network.getNode(edge.getDestinationNode().getName());
+			if (origin == null || destination == null) {
+				continue; // a node that was added for uncertain evidence and is gone
+			}
+			try {
+				network.addEdge(new Edge(origin, destination));
+			} catch (InvalidParentException e) {
+				throw new RuntimeException("Could not restore backup edge " + edge, e);
+			}
+		}
+		for (Node node : network.getNodes()) {
+			if (node instanceof ProbabilisticNode && backup.getNode(node.getName()) != null) {
+				PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+				PotentialTable backupTable = ((ProbabilisticNode) backup.getNode(node.getName())).getProbabilityFunction();
+				for (int cell = 0; cell < backupTable.tableSize(); cell++) {
+					// the arcs may have been added in another order
+					table.setValue(table.translateTableIndex(backupTable, cell), backupTable.getValue(cell));
+				}
+			}
 		}
 	}
 

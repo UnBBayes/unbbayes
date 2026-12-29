@@ -349,6 +349,22 @@ public final class TableActions {
 		return ret.append(". See get_cpt for the order.").toString();
 	}
 
+	/** Most rows that a refusal names; the others are in get_cpt. */
+	private static final int MAX_NAMED_ROWS = 8;
+
+	/** The refusal of a table whose rows have no names, with the names to give (#4387). */
+	private static ActionException unnamedRows(CptLayout layout) {
+		StringBuilder names = new StringBuilder();
+		for (int r = 0; r < Math.min(layout.getRowCount(), MAX_NAMED_ROWS); r++) {
+			names.append(r > 0 ? ", " : "").append(layout.configuration(r));
+		}
+		return new ActionException(ActionException.INVALID_TABLE,
+				"'probabilities' doesn't say which row of " + layout.getNode().getName() + " is which, so the numbers could land in the "
+						+ "wrong rows",
+				"Give 'rows' instead, each with 'given' and 'probabilities'. The table has " + layout.getRowCount()
+						+ " rows; their 'given': " + names + (layout.getRowCount() > MAX_NAMED_ROWS ? ", ... (get_cpt lists all)" : "") + ".");
+	}
+
 	/** {@code set_cpt}. */
 	static final class SetCpt extends AbstractAction {
 		SetCpt() {
@@ -396,7 +412,7 @@ public final class TableActions {
 						"Give the rows to change as 'rows', each with 'given' and 'probabilities'.");
 			}
 			JSONObject[] objects = new JSONObject[layout.getRowCount()];
-			double[][] values = probabilities != null ? fromProbabilities(layout, probabilities)
+			double[][] values = probabilities != null ? fromProbabilities(session, layout, probabilities)
 					: fromRows(layout, rows, partial, objects);
 			boolean wasDefault = session.hasDefaultTable(node);
 			boolean[] given = new boolean[values.length];
@@ -486,6 +502,26 @@ public final class TableActions {
 		}
 
 		/** Reads the 'probabilities' form into one array per row. */
+		/** The table given as 'probabilities'; refused if its rows need names (#4387), unless all of them are the same. */
+		private static double[][] fromProbabilities(NetworkSession session, CptLayout layout, JSONArray probabilities)
+				throws ActionException {
+			if (!session.isNamedRowsOnly() || layout.getRowCount() == 1) {
+				return fromProbabilities(layout, probabilities);
+			}
+			double[][] values;
+			try {
+				values = fromProbabilities(layout, probabilities);
+			} catch (ActionException e) {
+				throw unnamedRows(layout); // the usual hint asks for lists again
+			}
+			for (double[] row : values) {
+				if (!java.util.Arrays.equals(row, values[0])) {
+					throw unnamedRows(layout);
+				}
+			}
+			return values;
+		}
+
 		private static double[][] fromProbabilities(CptLayout layout, JSONArray probabilities) throws ActionException {
 			int rows = layout.getRowCount();
 			// a utility table may be one flat list, one utility per row
@@ -762,7 +798,7 @@ public final class TableActions {
 						"Give the table once: 'probabilities', one list of numbers per row in get_cpt's order, "
 								+ "or 'rows', each with 'given' and 'probabilities'; not both.");
 			}
-			double[][] values = probabilities != null ? SetCpt.fromProbabilities(layout, probabilities)
+			double[][] values = probabilities != null ? SetCpt.fromProbabilities(session, layout, probabilities)
 					: SetCpt.fromRows(layout, rows, false);
 			SetCpt.checkAndNormalize(layout, values, normalize);
 			JSONObject table = tableJSON(session, layout, values);

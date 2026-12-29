@@ -266,7 +266,10 @@ public class Edge implements java.io.Serializable {
 	}
 
 
-	/* (non-Javadoc)
+	/**
+	 * Two edges are equal if they connect the same two nodes: from the same origin to the same destination, or in either
+	 * direction if neither edge has one. To look for an edge of another network, such as a copy, use
+	 * {@link SameName#sameEdge(Edge, Edge)} (issue #37).
 	 * @see java.lang.Object#equals(java.lang.Object)
 	 */
 	public boolean equals(Object obj) {

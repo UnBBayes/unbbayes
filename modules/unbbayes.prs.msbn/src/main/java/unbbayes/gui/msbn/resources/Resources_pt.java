@@ -44,6 +44,7 @@ public class Resources_pt extends GuiResources_pt {
 		{"shiftAttentionQuestion", "Mudar a atenção para esta seção?"},
 		{"compilationErrorTitle", "Erro de compilação"},
 		{"decisionInSection", "O nó {0} da seção {1} é uma decisão ou uma utilidade. Uma MSBN só pode ter nós de probabilidade."},
+		{"sectionsInCircle", "Não compilada: as seções compartilham os nós em círculo.\nO nó {0} está nas seções {1} e {2},\nmas falta no caminho entre elas, em: {3}.\nAdicione {0} ali ou junte seções."},
 		{"findingsErrorTitle", "Sem resposta para as evidências"},
 		{"numberInSection", "Não é possível observar um número em uma MSBN, porque as outras seções não ficariam sabendo. Em vez disso, escolha um dos passos dele."},
 		{"impossibleFindings", "As evidências de todas as seções juntas não podem ser todas verdadeiras, ou são tão improváveis que o UnBBayes não consegue calcular uma resposta. Remova ou mude uma delas."},

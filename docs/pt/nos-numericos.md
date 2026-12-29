@@ -270,7 +270,7 @@ nenhum valor é provável perto dele: então uma diferença mínima o leva para 
 
 O assistente do UnBBayes e qualquer programa conectado ao [servidor MCP](guia-mcp.md) (1.4.0 ou mais novo) podem fazer de um nó um
 número, mudá-lo e perguntar sobre ele. Diga o que você sabe com as suas palavras, como *um forno bom fica em torno de 60 °C, 5 para mais
-ou para menos*. O [tutorial do MCP](tutorial-mcp.md#12-um-número-o-forno-está-com-defeito) monta este forno.
+ou para menos*. A partir do MCP 1.4.0, o [tutorial do MCP](tutorial-mcp.md) monta este forno.
 
 | Ferramenta | O que faz aqui |
 |---|---|
@@ -299,14 +299,14 @@ estados e a tabela do arquivo, e um aviso diz isso. Se você salvar o arquivo de
 
 ## Quais algoritmos calculam um número
 
-**Só *Árvore de Junção* calcula.** É o que o UnBBayes usa quando você não escolheu outro. Os outros tomariam os passos de um número por
+**Só *Árvore de junção* calcula.** É o que o UnBBayes usa quando você não escolheu outro. Os outros tomariam os passos de um número por
 estados comuns, e por isso recusam qualquer rede com uma tabela que vem de uma distribuição. Isso inclui os algoritmos dos plug-ins, como
 *Máximo a Posteriori*, *Ponderação pela verossimilhança* e *Gibbs*. Nada muda na sua rede, e a mensagem diz o algoritmo e um nó:
 
-> "Máximo a Posteriori" não consegue calcular esta rede, porque a tabela de Temperatura vem de uma distribuição. Só "Árvore de Junção"
+> "Máximo a Posteriori" não consegue calcular esta rede, porque a tabela de Temperatura vem de uma distribuição. Só "Árvore de junção"
 > consegue fazer isso.
 >
-> Abra Opções Globais (a engrenagem na barra de ferramentas), escolha "Árvore de Junção" em Algoritmo de Inferência e clique em
+> Abra Opções Globais (a engrenagem na barra de ferramentas), escolha "Árvore de junção" em Algoritmo de Inferência e clique em
 > Confirmar. Depois compile a rede de novo.
 
 Um programa que chama ele mesmo o `run()` de um algoritmo não recebe essa mensagem. Ele pode chamar antes

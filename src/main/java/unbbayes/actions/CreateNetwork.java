@@ -117,6 +117,7 @@ final class CreateNetwork extends AbstractAction {
 
 		// 1. build in a scratch session: any error stops here, with the session untouched
 		NetworkSession scratch = new NetworkSession();
+		scratch.setNamedRowsOnly(session.isNamedRowsOnly());
 		scratch.setMaxNodes(session.getMaxNodes());
 		scratch.setMaxStates(session.getMaxStates());
 		scratch.setMaxCliqueEntries(session.getMaxCliqueEntries());

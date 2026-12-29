@@ -305,88 +305,6 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	}
 
 	/**
-	 * @return the standard deviation of this marginal probability
-	 * @deprecated use {@link #getStateStatistics()} 
-	 * and then {@link SummaryStatistics#getStandardDeviation()}
-	 * instead.
-	 */
-	@Deprecated
-	public float getStandardDeviation() {
-		StatisticalSummary stat = getStateStatistics();
-		if (stat == null) {
-			return 0f;
-		}
-		return (float) stat.getStandardDeviation();
-	}
-
-	/**
-	 * @param standardDeviation :
-	 * the standard deviation of this marginal probability
-	 * @deprecated use {@link #getStateStatistics()} 
-	 * and then {@link SummaryStatistics#getStandardDeviation()}
-	 * instead.
-	 */
-	@Deprecated
-	public void setStandardDeviation(final float standardDeviation) {
-		
-		if (standardDeviation <= 0f) {
-			// disable statistics if standard deviation is zero (single point)
-			Debug.println(getClass(), "Disabling statistics, because standard deviation was set to " + standardDeviation);
-			setStateStatistics(null);
-			return;
-		}
-		
-		StatisticalSummary stat = getStateStatistics();
-		if (stat != null) {
-			Debug.println(getClass(), "Partially reusing existing statistics: " + stat);
-			if (stat instanceof DescriptiveStatistics) {
-				// create a in-deep copy, but override standard deviation (and variance)
-				DescriptiveStatistics orig = (DescriptiveStatistics) stat;
-				stat = new DescriptiveStatistics(orig) {
-					private static final long serialVersionUID = -4979963207194280229L;
-					@Override
-					public double getVariance() {
-						return getStandardDeviation() * getStandardDeviation();
-					}
-					@Override
-					public double getStandardDeviation() {
-						return standardDeviation;
-					}
-				};
-			// uncomment code below to support apache commons math3 SummaryStatistics
-//			} else if (stat instanceof SummaryStatistics) {
-//				// create a in-deep copy, but override standard deviation (and variance)
-//				SummaryStatistics orig = (SummaryStatistics) stat;
-//				stat = new SummaryStatistics(orig) {
-//					@Override
-//					public double getVariance() {
-//						return getStandardDeviation() * getStandardDeviation();
-//					}
-//					@Override
-//					public double getStandardDeviation() {
-//						return standardDeviation;
-//					}
-//				};
-			} else {
-				// use a simple minimal copy by default
-				stat = new StatisticalSummaryValues(stat.getMean(),
-						standardDeviation * standardDeviation, stat.getN(),
-						stat.getMax(), stat.getMin(), stat.getSum());
-			}
-		} else {
-			// a stub statistics containing only the standard deviation (the rest are default values)
-			stat = new StatisticalSummaryValues(marginal,
-					standardDeviation * standardDeviation, 
-					0,
-					Math.min(1d, marginal + getStdevConfidenceIntervalMultiplier() * standardDeviation),
-					Math.max(0d, marginal - getStdevConfidenceIntervalMultiplier() * standardDeviation), 
-					marginal);
-		}
-		Debug.println(getClass(), "Called setStandardDeviation(" + standardDeviation + "). Changing statistics of marginal to " + stat);
-		this.setStateStatistics(stat);
-	}
-
-	/**
 	 * @return statistics object to be used to access miscellaneous information
 	 *         about the marginal probability of this node, besides the
 	 *         {@link #marginal}.
@@ -486,7 +404,74 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 		this.labelColor = labelColor;
 	}
 
+	/** @return the standard deviation of the state's statistics; 0 if there are none */
+	private float getStandardDeviation() {
+		StatisticalSummary stat = getStateStatistics();
+		if (stat == null) {
+			return 0f;
+		}
+		return (float) stat.getStandardDeviation();
+	}
 
- 
+	/** Fills the statistics from a node that has only standard deviations. */
+	void setStandardDeviation(final float standardDeviation) {
+		
+		if (standardDeviation <= 0f) {
+			// disable statistics if standard deviation is zero (single point)
+			Debug.println(getClass(), "Disabling statistics, because standard deviation was set to " + standardDeviation);
+			setStateStatistics(null);
+			return;
+		}
+		
+		StatisticalSummary stat = getStateStatistics();
+		if (stat != null) {
+			Debug.println(getClass(), "Partially reusing existing statistics: " + stat);
+			if (stat instanceof DescriptiveStatistics) {
+				// create a in-deep copy, but override standard deviation (and variance)
+				DescriptiveStatistics orig = (DescriptiveStatistics) stat;
+				stat = new DescriptiveStatistics(orig) {
+					private static final long serialVersionUID = -4979963207194280229L;
+					@Override
+					public double getVariance() {
+						return getStandardDeviation() * getStandardDeviation();
+					}
+					@Override
+					public double getStandardDeviation() {
+						return standardDeviation;
+					}
+				};
+			// uncomment code below to support apache commons math3 SummaryStatistics
+//			} else if (stat instanceof SummaryStatistics) {
+//				// create a in-deep copy, but override standard deviation (and variance)
+//				SummaryStatistics orig = (SummaryStatistics) stat;
+//				stat = new SummaryStatistics(orig) {
+//					@Override
+//					public double getVariance() {
+//						return getStandardDeviation() * getStandardDeviation();
+//					}
+//					@Override
+//					public double getStandardDeviation() {
+//						return standardDeviation;
+//					}
+//				};
+			} else {
+				// use a simple minimal copy by default
+				stat = new StatisticalSummaryValues(stat.getMean(),
+						standardDeviation * standardDeviation, stat.getN(),
+						stat.getMax(), stat.getMin(), stat.getSum());
+			}
+		} else {
+			// a stub statistics containing only the standard deviation (the rest are default values)
+			stat = new StatisticalSummaryValues(marginal,
+					standardDeviation * standardDeviation, 
+					0,
+					Math.min(1d, marginal + getStdevConfidenceIntervalMultiplier() * standardDeviation),
+					Math.max(0d, marginal - getStdevConfidenceIntervalMultiplier() * standardDeviation), 
+					marginal);
+		}
+		Debug.println(getClass(), "Called setStandardDeviation(" + standardDeviation + "). Changing statistics of marginal to " + stat);
+		this.setStateStatistics(stat);
+	}
+
 }
 

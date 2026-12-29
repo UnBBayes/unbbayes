@@ -67,13 +67,46 @@ final class ColumnWords {
 		}
 		if (column.has("cuts")) {
 			List<String> groups = groups(column);
-			boolean missing = false;
-			for (JSONObject s : TablesCheck.objects(column.optJSONArray("states"))) {
-				missing |= "missing".equals(s.optString("is"));
-			}
-			return say.format(missing ? "groupsAndMissing" : "groupsAre", groups.size(), DataWords.join(groups, ", "));
+			return say.format(hasMissing(column) ? "groupsAndMissing" : "groupsAre", groups.size(), DataWords.join(groups, ", "));
 		}
 		return "few-numbers".equals(column.optString("reason")) ? say.get("fewNumbers") : null;
+	}
+
+	/** @return the smallest and the largest number in the rows, for example <i>32 to 99.7</i>, or null when it isn't learned as a number or an older program doesn't say */
+	String range(JSONObject column) {
+		if (!column.optBoolean("learn") || !column.has("cuts") || !column.has("smallest") || !column.has("largest")) {
+			return null;
+		}
+		boolean years = column.optBoolean("years");
+		return say.format("numberRange", PageWords.exact(column.getDouble("smallest"), years, locale), PageWords.exact(column.getDouble("largest"), years, locale));
+	}
+
+	/** @return whether the model will have the number itself, and not only its groups (TheoryExporter.cutsOf) */
+	static boolean isNumberInModel(JSONObject column) {
+		JSONArray edges = column.optJSONArray("edges");
+		if (!column.optBoolean("learn") || !column.has("cuts") || edges == null || hasMissing(column)) {
+			return false;
+		}
+		for (int i = 0; i < edges.length(); i++) {
+			if (edges.isNull(i)) {
+				return false; // a limit that is infinite
+			}
+		}
+		return true;
+	}
+
+	/** @return why a column of numbers is a category in the model, or null when it isn't, or when an older program made the check */
+	String staysCategory(JSONObject column) {
+		return column.optBoolean("learn") && column.has("cuts") && column.has("edges") && hasMissing(column) ? say.get("staysCategory") : null;
+	}
+
+	private static boolean hasMissing(JSONObject column) {
+		for (JSONObject s : TablesCheck.objects(column.optJSONArray("states"))) {
+			if ("missing".equals(s.optString("is"))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Of a part of a key or a link that isn't learned: what it is, and what a tick does (#3315). */
@@ -130,13 +163,17 @@ final class ColumnWords {
 
 	/** As the program names them (owndata.group_names), in the user's language. */
 	private List<String> groups(JSONObject column) {
-		JSONArray cuts = column.getJSONArray("cuts");
+		JSONArray cuts = column.getJSONArray(column.has("limits") ? "limits" : "cuts"); // rounded as in the report, or an older program's
 		List<String> groups = new ArrayList<String>(), edges = new ArrayList<String>();
 		if (cuts.length() == 0) {
 			groups.add(say.get("groupAny"));
 			return groups;
 		}
-		for (int digits = 6; digits < 18; digits++) { // as many as it takes to tell two limits apart
+		List<Double> limits = new ArrayList<Double>();
+		for (int i = 0; i < cuts.length(); i++) {
+			limits.add(cuts.isNull(i) ? null : cuts.getDouble(i));
+		}
+		for (int digits = PageWords.digits(limits); digits < 18; digits++) { // as many as it takes to tell two limits apart
 			edges.clear();
 			for (int i = 0; i < cuts.length(); i++) {
 				edges.add(cuts.isNull(i) ? "\u221e" : limit(cuts.getDouble(i), column.optBoolean("years"), digits));

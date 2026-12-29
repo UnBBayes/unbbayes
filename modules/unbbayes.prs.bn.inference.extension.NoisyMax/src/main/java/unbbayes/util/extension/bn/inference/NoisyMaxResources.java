@@ -28,11 +28,15 @@ public class NoisyMaxResources extends ListResourceBundle {
 		{ "distribution.NOISY_MIN", "Noisy-MIN" },
 		{ "distribution.NOISY_XOR", "Noisy-XOR" },
 		{ "distribution.NOISY_ADD", "Noisy-ADD" },
+		{ "cellKeeps", "The value stays" },
 		{ "weightLabel", "Weight of nodes with positive influence: " },
 		{ "weightToolTip", "The weight of nodes with positive influence compared to those with negative influence." },
 		{ "negativeInfluenceButton", "Specify nodes with negative influence " },
 		{ "negativeInfluenceToolTip", "Open a form to select the parents with negative influence." },
 		{ "iciJunctionTreeName", "Junction Tree with ICI" },
 		{ "iciJunctionTreeDescription", "Junction tree algorithm optimized for ICI nodes." },
+		{ "errorMarginLabel", "Largest difference from Noisy-MAX (\u03b5): " },
+		{ "errorMarginToolTip", "<html>A table counts as Noisy-MAX if no number in it differs from Noisy-MAX by more than this.<br>"
+			+ "With a larger value, more tables count, but the probabilities can then be wrong, above all for rare events.</html>" },
 	};
 }

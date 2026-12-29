@@ -37,6 +37,8 @@ import unbbayes.io.exception.UBIOException;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
+import unbbayes.util.extension.install.PluginInstaller;
+import unbbayes.util.extension.install.PluginStart;
 
 
 /**
@@ -164,19 +166,22 @@ public class UnBBayesPluginContextHolder {
 			}
 		}
 
-		// plug-ins the user added to the per-user folder (the app folder may be read-only, #1782)
+		// publish (load) plugins
+		Set<PluginLocation> locations = new LinkedHashSet<PluginLocation>();
+		PluginCopies copies = new PluginCopies(getPluginCoreID());
+		if (plugins != null) {
+			Arrays.sort(plugins); // same order on every machine, so which of two copies of the same version loads is stable
+			addPlugins(plugins, copies, locations, false);
+		}
+		// plug-ins that the user added: to UnBBayes' own folder (#4072), and to the per-user one that UnBBayes 4 uses too (#1782)
+		File[] ownPlugins = listOwnPlugins(copies.versionOf(getPluginCoreID()), pluginsDir);
 		File[] userPlugins = listUserPlugins();
 
-		// publish (load) plugins
-		if (plugins != null || userPlugins.length > 0) {
+		if (plugins != null || ownPlugins.length > 0 || userPlugins.length > 0) {
 			try {
-				Set<PluginLocation> locations = new LinkedHashSet<PluginLocation>();
-				PluginCopies copies = new PluginCopies(getPluginCoreID());
-				if (plugins != null) {
-					Arrays.sort(plugins); // same order on every machine, so which of two copies of the same version loads is stable
-					addPlugins(plugins, copies, locations, false);
-				}
-				addPlugins(userPlugins, copies, locations, copies.has(getPluginCoreID())); // after the installed ones, which win if the version is the same
+				boolean hasCore = copies.has(getPluginCoreID());
+				addPlugins(ownPlugins, copies, locations, hasCore); // after the installed ones, which win if the version is the same
+				addPlugins(userPlugins, copies, locations, hasCore);
 				Supplier<PluginRegistry> registries = () -> ObjectFactory.newInstance().createRegistry();
 				List<PluginDescriptor> running = new ArrayList<PluginDescriptor>(getPluginManager().getRegistry().getPluginDescriptors());
 				Map<String, PluginCopies.Chosen> atNextStart = copies.choose(registries, !running.isEmpty());
@@ -385,10 +390,37 @@ public class UnBBayesPluginContextHolder {
 			failed.removeAll(findUnsatisfiedPlugins().keySet()); // already named, with what they need
 			for (String id : failed) {
 				String needed = findNeeded(getPluginManager().getRegistry().getPluginDescriptor(id), failed);
+				if (needed == null) {
+					notStarted.add(id);
+				} else {
+					notStartedNeeding.put(id, needed);
+				}
 				reportPluginProblem((needed != null) ? needsUnusable(id, needed) : cannotBeUsed(id)
 						+ "it is installed but did not start. Check that its ZIP was unzipped completely and is for this version of UnBBayes.");
 			}
 		}
+	}
+
+	/** The plug-ins that are installed, have what they need and still didn't start. */
+	private final Set<String> notStarted = new java.util.TreeSet<String>();
+
+	/**
+	 * @return the ids of the plug-ins that {@link #activateConnectedPlugins()} couldn't start, for a reason of their own: not those that are only
+	 *         missing another plug-in. The plug-in manager says it in the user's language (#4558)
+	 */
+	public synchronized Set<String> getNotStarted() {
+		return new java.util.TreeSet<String>(notStarted);
+	}
+
+	/** The plug-ins that didn't start because one that they need didn't, each with that one. */
+	private final java.util.Map<String, String> notStartedNeeding = new java.util.TreeMap<String, String>();
+
+	/**
+	 * @return the ids of the plug-ins that {@link #activateConnectedPlugins()} couldn't start because one that they need can't be used, each with
+	 *         the id of that one (#4558)
+	 */
+	public synchronized java.util.Map<String, String> getNotStartedNeeding() {
+		return new java.util.TreeMap<String, String>(notStartedNeeding);
 	}
 
 	/** How every problem starts: which plug-in, and what the user will notice. */
@@ -596,6 +628,58 @@ public class UnBBayesPluginContextHolder {
 		this.userPluginsDirectory = dir;
 	}
 
+	private File ownPluginsDirectory = null;
+
+	/** @param dir UnBBayes' own folder for plug-ins to use instead of the default, see {@link #getOwnPluginsDirectory(Version)}; null restores it */
+	public void setOwnPluginsDirectory(File dir) {
+		this.ownPluginsDirectory = dir;
+	}
+
+	/**
+	 * UnBBayes' own folder for plug-ins, which the plug-in manager changes (#4072): <code>~/.unbbayes/5/plugins</code> for UnBBayes 5. A folder chosen
+	 * with {@link #setUserPluginsDirectory(File)} or {@value #USER_PLUGINS_PROPERTY} takes the place of both folders.
+	 * @param core the version of the UnBBayes that is running
+	 * @return the folder; it may not exist yet. Null only if the home folder is unknown
+	 */
+	public File getOwnPluginsDirectory(Version core) {
+		if (ownPluginsDirectory != null) {
+			return ownPluginsDirectory;
+		}
+		String configured = System.getProperty(USER_PLUGINS_PROPERTY);
+		if (userPluginsDirectory != null || configured != null && configured.trim().length() > 0) {
+			return getUserPluginsDirectory();
+		}
+		return PluginInstaller.getFolder(core.getMajor());
+	}
+
+	/**
+	 * At the first publication, makes what waits for the restart (#4067), and then lists what UnBBayes' own folder holds. Empty if it is the same as the
+	 * per-user folder, which is listed for it, or if this program runs without plug-ins on purpose.
+	 */
+	private File[] listOwnPlugins(Version core, File program) {
+		if (core == null || Boolean.getBoolean(PLUGINS_OPTIONAL_PROPERTY)) {
+			return new File[0];
+		}
+		File own = getOwnPluginsDirectory(core);
+		if (own == null) {
+			return new File[0];
+		}
+		File shared = getUserPluginsDirectory();
+		if (!initialized) {
+			PluginStart.run(own, program, shared, core);
+		}
+		return shared != null && own.getAbsoluteFile().equals(shared.getAbsoluteFile()) ? new File[0] : list(own);
+	}
+
+	private static File[] list(File dir) {
+		File[] found = dir.isDirectory() ? dir.listFiles(file -> !file.getName().startsWith(".")) : null;
+		if (found == null) {
+			return new File[0];
+		}
+		Arrays.sort(found); // same order on every machine, so which of two copies of the same version loads is stable
+		return found;
+	}
+
 	/** Creates the per-user folder if needed and lists what it holds; empty (never null) if there is none or it cannot be made. */
 	private File[] listUserPlugins() {
 		File dir = getUserPluginsDirectory();
@@ -605,12 +689,7 @@ public class UnBBayesPluginContextHolder {
 		if (!dir.exists() && !dir.mkdirs()) {
 			Debug.println(getClass(), "Could not create the user plug-in folder " + dir);
 		}
-		File[] found = dir.isDirectory() ? dir.listFiles() : null;
-		if (found == null) {
-			return new File[0];
-		}
-		Arrays.sort(found); // same order on every machine, so which of two copies of the same version loads is stable
-		return found;
+		return list(dir);
 	}
 
 	/** What a location says about its plug-in, or null if it cannot be read. */

@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import unbbayes.gui.HierarchicTree;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.io.NetworkCompilationLogManager;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -35,7 +35,6 @@ public class ProbabilisticNetworkFilter extends ProbabilisticNetwork {
 		this.adaptedNetwork = adaptedNetwork;
 		this.filteredNodes = filteredNodes;
 		setLogManager(null);
-		setHierarchicTree(null);
 	}
 
 	/**
@@ -426,19 +425,21 @@ public class ProbabilisticNetworkFilter extends ProbabilisticNetwork {
 	}
 
 	/**
-	 * @return
-	 * @see unbbayes.prs.bn.SingleEntityNetwork#getHierarchicTree()
+	 * @return the folders of the adapted network
+	 * @see unbbayes.prs.bn.SingleEntityNetwork#getNodeHierarchy()
 	 */
-	public HierarchicTree getHierarchicTree() {
-		return adaptedNetwork.getHierarchicTree();
+	@Override
+	public NodeHierarchy getNodeHierarchy() {
+		return adaptedNetwork.getNodeHierarchy();
 	}
 
 	/**
-	 * @param hierarchicTree
-	 * @see unbbayes.prs.bn.SingleEntityNetwork#setHierarchicTree(unbbayes.gui.HierarchicTree)
+	 * @param nodeHierarchy : the folders of the adapted network
+	 * @see unbbayes.prs.bn.SingleEntityNetwork#setNodeHierarchy(NodeHierarchy)
 	 */
-	public void setHierarchicTree(HierarchicTree hierarchicTree) {
-		adaptedNetwork.setHierarchicTree(hierarchicTree);
+	@Override
+	public void setNodeHierarchy(NodeHierarchy nodeHierarchy) {
+		adaptedNetwork.setNodeHierarchy(nodeHierarchy);
 	}
 
 	/**

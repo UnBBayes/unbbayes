@@ -34,10 +34,17 @@ interface AskProgram {
 		final JSONObject written;
 		/** Why there is no answer, in the program's words. */
 		final String error;
+		/** The file it made, for a question that asks for one, or null (#4121). */
+		final byte[] file;
 
 		Reply(JSONObject written, String error) {
+			this(written, error, null);
+		}
+
+		Reply(JSONObject written, String error, byte[] file) {
 			this.written = written;
 			this.error = error;
+			this.file = file;
 		}
 	}
 

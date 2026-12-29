@@ -59,7 +59,7 @@ export async function startFromFile(file: File, messages: Messages, deps: StartD
   }
   try {
     const network = await importNetwork(file, deps.fetcher);
-    const warnings = importWarnings(network);
+    const warnings = importWarnings(network, messages);
     if (warnings.length > 0) {
       deps.warn(`${messages.importWarnings(file.name)}\n\n${warnings.join('\n')}`);
     }

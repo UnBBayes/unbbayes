@@ -26,8 +26,9 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(Path(__file__).resolve().parent / "announce"))
+sys.path[:0] = [str(Path(__file__).resolve().parent / "announce"), str(Path(__file__).resolve().parent)]
 import check_published  # noqa: E402
+import plugin_pictures  # noqa: E402
 import render  # noqa: E402
 
 FORMAT = 1
@@ -44,7 +45,8 @@ class Problem(Exception):
 
 
 def read_zip(name: str, version: str, data: bytes, first_core: str = FIRST_CORE) -> dict | None:
-    """What a plug-in's ZIP says about itself: the plug-ins in it, the UnBBayes it asks for, and what else it needs.
+    """What a plug-in's ZIP says about itself: the plug-ins in it, the UnBBayes it asks for, and what they need, also what
+    comes in the same ZIP: when another ZIP brings a newer version of that, UnBBayes loads the newer one, and this one can stop.
     None if it isn't made for first_core or newer; old ones name no UnBBayes at all."""
     where = f"{name} {version}"
     contains, imports = {}, []
@@ -74,8 +76,6 @@ def read_zip(name: str, version: str, data: bytes, first_core: str = FIRST_CORE)
     needs: dict[str, dict] = {}
     for needed in imports:
         plugin, least = needed.get("plugin-id"), needed.get("plugin-version")
-        if plugin in contains:
-            continue
         if needed.get("optional", "false") not in ("false", "no"):
             raise Problem(f"{where}: {plugin} is optional, which the list can't say")
         match = needed.get("match", "compatible")
@@ -84,6 +84,9 @@ def read_zip(name: str, version: str, data: bytes, first_core: str = FIRST_CORE)
         need = {"from": least, "sameMajor": SAME_MAJOR[match]} if least else {}
         needs[plugin] = stricter(needs.get(plugin, {}), need)
     core = needs.pop(CORE)
+    for plugin, need in needs.items():  # another ZIP can have a version that fits, but this one has to work without it
+        if plugin in contains and not fits(contains[plugin], need):
+            raise Problem(f"{where}: a plug-in in the ZIP needs {asks(plugin, need)}, but the ZIP itself has {contains[plugin]}")
     return {"unbbayes": core, "contains": contains, "needs": dict(sorted(needs.items()))}
 
 
@@ -101,6 +104,11 @@ def fits(version: str, need: dict) -> bool:
         return True
     has, least = check_published.number(version), check_published.number(need["from"])
     return has >= least and (has[0] == least[0] or not need["sameMajor"])
+
+
+def asks(plugin: str, need: dict) -> str:
+    """The need in words; it names a version."""
+    return f"{plugin} {need['from']} or newer{' with the same first number' if need['sameMajor'] else ''}"
 
 
 def download(url: str) -> bytes:
@@ -144,6 +152,11 @@ def make(root: Path, found: dict, first_core: str = FIRST_CORE, get=download, co
         if not (folder / "page.json").is_file():
             raise Problem(f"plugin-pages/{name}/page.json isn't there: every plug-in needs its texts first")
         page = json.loads((folder / "page.json").read_text(encoding="utf-8"))  # with its own format: that of its texts
+        if "screenshots" in page:  # UnBBayes finds a picture by its SHA-256, so its path stays here
+            try:
+                page["screenshots"] = plugin_pictures.read(folder, page["screenshots"])
+            except plugin_pictures.Wrong as wrong:
+                raise Problem(f"plugin-pages/{name}: {wrong}") from wrong
         entry = {**page, "versions": versions(name, found.get(name, {}), first_core, get)}
         for version in entry["versions"]:
             news = folder / "whats-new" / f"{version['version']}.json"
@@ -164,8 +177,7 @@ def make(root: Path, found: dict, first_core: str = FIRST_CORE, get=download, co
                 if needed not in listed:
                     raise Problem(f"{name} {version['version']} needs {needed}, which is neither in the list nor in UnBBayes")
                 if not any(fits(number, need) for number in listed[needed]):
-                    raise Problem(f"{name} {version['version']} needs {needed} {need['from']} or newer"
-                                  f"{' with the same first number' if need['sameMajor'] else ''}, but the list has only "
+                    raise Problem(f"{name} {version['version']} needs {asks(needed, need)}, but the list has only "
                                   f"{', '.join(sorted(listed[needed], key=check_published.number))}")
     return {"format": FORMAT, "plugins": plugins}
 
@@ -191,11 +203,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=render.REPO)
     args = parser.parse_args(argv)
     try:
-        new = text(make(ROOT, check_published.zips(recent(check_published.fetch(args.repo)))))
+        made = make(ROOT, check_published.zips(recent(check_published.fetch(args.repo))))
     except Problem as problem:
         print(f"::error::{problem}")
         return 1
-    count = new.count('"sha256"')
+    new = text(made)
+    count = sum(len(plugin["versions"]) for plugin in made["plugins"].values())
     if args.what == "make":
         FILE.write_text(new, encoding="utf-8")
         print(f"{FILE.relative_to(ROOT)}: {count} versions")

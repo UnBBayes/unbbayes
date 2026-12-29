@@ -139,14 +139,20 @@ describe('the owner\'s Share dialog (#1349)', () => {
     expect(role).toBe('editor');
     expect(Math.round((Date.parse(expiresAt) - Date.now()) / 86_400_000)).toBe(7);
     fireEvent.click(copy);
-    expect(await screen.findByText('Link copied. Anyone with it can edit the network.')).toBeTruthy();
+    // in the window, below the button, until the next action there (#4039)
+    expect((await inside.findByText('Link copied. Anyone with it can edit the network.')).closest('.share-once [role=status]')).toBeTruthy();
+    expect(document.querySelector('.ub-toasts')!.textContent).toBe('');
     expect(copied).toHaveBeenCalledWith(field.value);
     expect(inside.queryByText(/Lost a link/)).toBeNull(); // the only link is the one shown
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('tok-1_');
     copied.mockRejectedValue(new Error('denied'));
     fireEvent.click(copy);
-    expect(await screen.findByText("The browser didn't allow copying. Select the link and copy it yourself.")).toBeTruthy();
+    expect(inside.queryByText(/^Link copied/)).toBeNull(); // gone at once, so that the same answer is read again
+    expect((await inside.findByText("The browser didn't allow copying. Select the link and copy it yourself.")).closest('.share-once [role=alert]')).toBeTruthy();
+    expect(inside.queryByText(/^Link copied/)).toBeNull();
     expect(field.selectionEnd).toBe(field.value.length);
+    fireEvent.click(inside.getByRole('switch'));
+    expect(inside.queryByText(/allow copying/)).toBeNull();
   });
 
   it('asks for the day before it makes a link that ends on one', async () => {
@@ -185,7 +191,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
     fireEvent.click(inside.getByRole('button', { name: 'Revoke' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
     await waitFor(() => expect(rows(dialog)).toEqual(['Rita (you)']));
-    expect(inside.getByRole('alert').textContent).toBe('');
+    expect(inside.getAllByRole('alert').map((a) => a.textContent).join('')).toBe('');
   });
 
   it('takes the new link away once it is revoked', async () => {
@@ -202,7 +208,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
     const { dialog, inside } = await share({ members: [ANA], instead: { 'PATCH /api/networks/n1/members/ana': no(404, 'unknown_member') } });
     fireEvent.change(inside.getByRole('combobox', { name: /^Ana/ }), { target: { value: 'viewer' } });
     await waitFor(() => expect(rows(dialog)).toEqual(['Rita (you)']));
-    expect(inside.getByRole('alert').textContent).toBe(''); // the owner did not lose the network
+    expect(inside.getAllByRole('alert').map((a) => a.textContent).join('')).toBe(''); // the owner did not lose the network
     await waitFor(() => expect(document.activeElement).toBe(inside.getByRole('heading', { name: 'People' })));
   });
 

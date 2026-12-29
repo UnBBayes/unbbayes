@@ -145,12 +145,75 @@ public class ParametersTabTest {
 			assertEquals(button, "a;b", text(next, "-cw"));
 			assertTrue(button, ((JCheckBox) next.parameterGuiMap.get("-learnwt")).isSelected());
 			assertEquals("Tries", next.parameterMap.get("-maxTries").getDescription());
-			if (button.equals("paramSaveButton")) { // Save also sets the values for this window's Infer, as before
-				CommandOptions options = (CommandOptions) get(window, "options");
-				assertEquals(value, options.maxTries);
-			}
+			// both also set the values for this window's Infer (#4411)
+			CommandOptions options = (CommandOptions) get(window, "options");
+			assertEquals(button, value, options.maxTries);
+			assertEquals(button, "a;b", options.cwaPreds);
 		}
 		assertEquals(messages.toString(), 0, messages.size());
+	}
+
+	/** An empty field gives Tuffy nothing: with an empty text it looked for a predicate without a name in every run (#3096). */
+	@Test
+	public void saveWithAnEmptyFieldGivesNothing() throws Exception {
+		for (String empty : new String[] {"", "  "}) {
+			Janela window = window();
+			CommandOptions options = (CommandOptions) get(window, "options");
+			options.cwaPreds = "Smokes";
+			((JTextField) window.parameterGuiMap.get("-cw")).setText(empty);
+			AbstractButton save = (AbstractButton) get(window, "paramSaveButton");
+			save.setEnabled(true);
+			save.doClick();
+			assertEquals(null, options.cwaPreds);
+		}
+		assertEquals(messages.toString(), 0, messages.size());
+	}
+
+	/**
+	 * Infer takes what the tab shows, also when nothing was clicked in the tab, as after a restart (#4411). The second
+	 * field has a wrong value, so Infer stops there and needs no database.
+	 */
+	@Test
+	public void inferTakesTheValuesOfTheTab() throws Exception {
+		write("-mcsatSamples;a;Samples;Integer;3000\n-maxTries;options.maxTries;Tries;Integer;many\n");
+		Janela window = window();
+		AbstractButton infer = (AbstractButton) get(window, "inferButton");
+		infer.setEnabled(true);
+		infer.doClick();
+		assertEquals(3000, ((CommandOptions) get(window, "options")).mcsatSamples);
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).contains("-maxTries"));
+	}
+
+	/** What the file that ships gives Tuffy. Its -maxFlips of 100 stays out: with it, MAP answers got much worse. */
+	@Test
+	public void theShippedFile() throws Exception {
+		CommandOptions options = new CommandOptions();
+		assertEquals(Collections.emptyList(), ParametersFile.apply(
+				ParametersFile.read(new File("plugins/unbbayes.prs.mln", ParametersFile.NAME)), options));
+		assertEquals(new CommandOptions().maxFlips, options.maxFlips);
+		assertEquals(100, options.maxTries);
+		assertEquals(20, options.mcsatSamples);
+		assertEquals(null, options.cwaPreds);
+	}
+
+	/** A value that isn't a number is a message, and nothing is written. Empty gives Tuffy its own value. */
+	@Test
+	public void aValueThatIsNotANumberIsSaid() throws Exception {
+		Janela window = window();
+		JTextField tries = (JTextField) window.parameterGuiMap.get("-maxTries");
+		tries.setText("many");
+		AbstractButton save = (AbstractButton) get(window, "paramSaveButton");
+		save.setEnabled(true);
+		save.doClick();
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).contains("-maxTries"));
+		assertEquals("7", text(window(), "-maxTries"));
+
+		tries.setText("");
+		save.doClick();
+		assertEquals(messages.toString(), 1, messages.size());
+		assertEquals(new CommandOptions().maxTries, ((CommandOptions) get(window, "options")).maxTries);
 	}
 
 	/** A file that an older version damaged no longer stops the window; what can be read is there. */

@@ -5,14 +5,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import javax.swing.event.AncestorEvent;
-import javax.swing.event.AncestorListener;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -32,7 +29,6 @@ import unbbayes.prs.sbn.IMarginalOpinionEstimator.IOpinionDTO;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
-import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 
 /**
  * <p>
@@ -86,7 +82,8 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 	private String uncertaintyStateName = "uncertainty";
 
-	private AncestorListener returnToEditModeListener;
+	/** The network whose nodes have the uncertainty state now, or null. */
+	private Graph netWithUncertaintyStates;
 
 	private IMarginalOpinionEstimator marginalOpinionEstimator = IMarginalOpinionEstimator.getInstance();
 
@@ -145,26 +142,6 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 			// append the new "uncertainty" states to the original network
 			algorithm.addUncertaintyStates(originalNet);
-
-			// Add JFrame's ancestor listener so that the above uncertainty states
-			// are removed when the GUI returns to BN edit mode.
-			if (algorithm.getMediator() != null) {
-				try {
-
-					// remove first to avoid double insertion
-					algorithm.getMediator().getScreen().getNetWindowEdition()
-							.removeAncestorListener(algorithm.getReturnToEditModeListener());
-
-					// add the listener to be triggered when returning to edit mode
-					algorithm.getMediator().getScreen().getNetWindowEdition()
-							.addAncestorListener(algorithm.getReturnToEditModeListener());
-
-					logger.debug(
-							"Included ancestor listener to screen so that it resets the network when exiting compilation mode");
-				} catch (Exception e) {
-					logger.warn("Could not add GUI listener to undo factorization when returning to edit mode.", e);
-				}
-			}
 		}
 
 		/**
@@ -440,41 +417,15 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	}
 
 	/**
-	 * @return a listener that will be executed when the GUI returns from compile
-	 *         mode to edit mode. This should reset all changes we made to the
-	 *         {@link #getNet()}. For instance, the additional uncertainty states
-	 *         must be removed.
+	 * Takes the uncertainty state off the nodes again, also after a compile that failed. Does nothing if they don't have it
+	 * now (#54).
 	 */
-	public AncestorListener getReturnToEditModeListener() {
-		if (returnToEditModeListener == null) {
-			returnToEditModeListener = new AncestorListener() {
-				@Override
-				public void ancestorRemoved(AncestorEvent event) {
-					// Nothing to perform
-					logger.debug("ancestorRemoved: {}", event);
-				}
-
-				@Override
-				public void ancestorMoved(AncestorEvent event) {
-					// Nothing to perform
-					logger.debug("ancestorMoved: {}", event);
-				}
-
-				/**
-				 * This is called when the card layout sets the edit mode pane visible. So, it
-				 * is being used to undo factorization when user goes from compiled mode to edit
-				 * mode
-				 */
-				@Override
-				public void ancestorAdded(AncestorEvent event) {
-					logger.debug("ancestorAdded: {}", event);
-					removeUncertaintyStates(getNet());
-				}
-			};
-
-			logger.debug("Created new ancestor listener that removes the uncertainty states from the nodes.");
+	@Override
+	public void returnToEditing() {
+		if (netWithUncertaintyStates != null) {
+			removeUncertaintyStates(netWithUncertaintyStates);
 		}
-		return returnToEditModeListener;
+		delegate.returnToEditing();
 	}
 
 	/**
@@ -500,6 +451,8 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 				((ProbabilisticNode) node).getProbabilityFunction().copyData();
 			}
 		}
+
+		netWithUncertaintyStates = graph; // before the first change, so that a failure halfway is undone too
 
 		// Append as the last state of all nodes
 		for (Node node : graph.getNodes()) {
@@ -561,6 +514,10 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 				logger.warn("The last state of the node '{}' was expected to be '{}', but was '{}'.", node,
 						stateToRemove, node.getStateAt(node.getStatesSize() - 1));
 			}
+		}
+
+		if (graph == netWithUncertaintyStates) {
+			netWithUncertaintyStates = null;
 		}
 
 		// Clean the statistics of the marginals
@@ -1062,33 +1019,6 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	}
 
 	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getOptionPanel()
-	 * @see #getDelegate()
-	 */
-	@Override
-	public InferenceAlgorithmOptionPanel getOptionPanel() {
-		return delegate.getOptionPanel();
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setOptionPanel(unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel)
-	 * @see #getDelegate()
-	 */
-	@Override
-	public void setOptionPanel(InferenceAlgorithmOptionPanel optionPanel) {
-		delegate.setOptionPanel(optionPanel);
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getMediator()
-	 * @see #getDelegate()
-	 */
-	@Override
-	public INetworkMediator getMediator() {
-		return delegate.getMediator();
-	}
-
-	/**
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getJunctionTree()
 	 * @see #getDelegate()
 	 */
@@ -1153,15 +1083,6 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	@Override
 	public void setSortedDecisionNodes(List<INode> orderedDecisionNodes) {
 		delegate.setSortedDecisionNodes(orderedDecisionNodes);
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 * @see #getDelegate()
-	 */
-	@Override
-	public void setMediator(INetworkMediator mediator) {
-		delegate.setMediator(mediator);
 	}
 
 	/**

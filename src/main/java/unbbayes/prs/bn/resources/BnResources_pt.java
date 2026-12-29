@@ -86,6 +86,13 @@ public class BnResources_pt extends ListResourceBundle {
 		{"mandatoryNodeName","O nome é obrigatório"},
 		{"duplicateNodeName","Esse nome já existe"},
 		
+		// the algorithm's own, so that it loads no text of the window (#54)
+		{"dummyState","EstadoFicticio"},
+		{"expectedSize","Tamanho esperado: "},
+		{"noCliqueForNodes","Nenhum clique foi encontrado para os seguintes nós: "},
+		{"sizeOfLikelihoodException","O tamanho do vetor de likelihood deve ser suficiente para preencher o potencial de um dos estados no nó virtual. "},
+		{"softEvidenceState","EvidenciaVirtual"},
+
 		{"absurdStateName","absurdo"},
 	};
 }

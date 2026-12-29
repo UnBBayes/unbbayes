@@ -116,12 +116,25 @@ public class GalleryBulkDownloader {
 		if (e.getModelBy() != null) {
 			s.append("Model by: ").append(e.getModelBy()).append('\n');
 		}
-		s.append("Citation: ").append(e.getCitation());
-		if (e.getDoi() != null) {
-			s.append(" doi:").append(e.getDoi());
+		if (e.getOriginalTitle() != null) {
+			s.append("Original title: ").append(e.getOriginalTitle()).append('\n');
 		}
-		s.append('\n');
-		s.append("Source: ").append(e.getSource()).append(", ").append(e.getUrl()).append('\n');
+		if (e.getCitation() != null || e.getDoi() != null) {
+			s.append("Citation:");
+			if (e.getCitation() != null) {
+				s.append(' ').append(e.getCitation());
+			}
+			if (e.getDoi() != null) {
+				s.append(" doi:").append(e.getDoi());
+			}
+			s.append('\n');
+		}
+		if (e.getChanges() != null) {
+			s.append("Source: ").append(e.getSource()).append(", ").append(e.getSourcePage()).append('\n');
+			s.append("File: a copy converted by UnBBayes, ").append(e.getUrl()).append('\n');
+		} else {
+			s.append("Source: ").append(e.getSource()).append(", ").append(e.getUrl()).append('\n');
+		}
 		s.append("Licence of the file: ").append(e.getLicence());
 		if (e.getLicenceEvidence() != null) {
 			s.append(" (").append(e.getLicenceEvidence()).append(')');
@@ -130,11 +143,17 @@ public class GalleryBulkDownloader {
 		if (e.getLicencePages() != null) {
 			s.append("Licence of the source's pages: ").append(e.getLicencePages()).append('\n');
 		}
+		if (e.getChanges() != null) {
+			s.append("What UnBBayes changed: ").append(e.getChanges()).append('\n');
+		}
+		if (e.getTerms() != null) {
+			s.append(e.getTerms()).append('\n');
+		}
 		if (e.getNote() != null) {
 			s.append("Note: ").append(e.getNote()).append('\n');
 		}
 		s.append("SHA-256 of the download: ").append(e.getSha256()).append('\n');
-		s.append("Downloaded from the source by UnBBayes on this computer and checked against that SHA-256.\n");
+		s.append("Downloaded ").append(e.getChanges() == null ? "from the source " : "").append("by UnBBayes on this computer and checked against that SHA-256.\n");
 		return s.toString();
 	}
 }

@@ -17,8 +17,10 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ## What's new in 1.3.0
 
-Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120), except the last two.
+Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
+- **Netica files:** evidence saved in the file counts in the answers, and the page shows what the reader says about a file, for example
+  that a node has no probability table. Up to 1.2.0 it opened such files without a word (#4185).
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
   decisions each one shows the best expected utility you can still reach (#3531).
   A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
@@ -27,7 +29,15 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
   If you used such numbers from 1.2.0 or earlier, open the network again and check them.
 - **You can rule out one option of a decision** (#3675), and the others stay open.
 - **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
+- **Show a network to a class** (#3888): the owner can let everybody else only watch, and later let them work in the same network.
+  [With a class](#with-a-class) has the steps.
+- **Browse the gallery** (#4042) on the start page is always there, also when you have networks of your own. **From a URL…**, below the cards, opens a file from any address.
+- **On a phone, the network comes first** (#3658): the evidence panel starts closed. **Show the evidence panel**, a button on the left, opens it.
+- **On a phone or a tablet, choosing a node keeps the network in sight** (#3745): [one panel at a time](#on-a-phone-or-a-tablet) opens under the network or beside it.
+- **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
+- **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
+  [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
 
 ## What's new in 1.2.0
 
@@ -56,7 +66,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
 
 ### Known limits of 1.2.0
 
-Web 1.1.0 has these limits too. Version 1.3.0 repairs them, except the last two.
+Web 1.1.0 has these limits too. Version 1.3.0 repairs them.
 
 - **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
 - **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
@@ -148,9 +158,14 @@ may have, 1000 by default).
 
 - **New network** starts an empty network.
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
-  `.xml` file.
-- **From the gallery or a URL…** opens one of 11 classic models, with its authors, licence and source, or a file at any `https` address. Your browser
-  downloads it, never the server. The **File** menu of the editor has it too.
+  `.xml` file. If a Netica file was saved with evidence, it is entered and the answers count it. A message names the
+  nodes, and **Clear evidence** takes it out.
+
+  ![The message after opening a Netica file that has evidence](../assets/user-guide/web/netica-evidence.png)
+
+- **Browse the gallery** shows ready-made networks: a click opens a copy of your own. Below them, **From the gallery or a URL…** opens one of 11 classic
+  models, with its authors, licence and source, or a file at any `https` address. Your browser downloads it, never the server. **From a URL…**, below the
+  cards, and the **File** menu of the editor open the same window. Up to 1.2.0, the card itself is called **From the gallery or a URL…**.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
   Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
   who opens the same example. Opening it again in this browser reopens your copy as long as you have not
@@ -182,7 +197,11 @@ may have, 1000 by default).
   (**More**) has the other commands. On a phone, **Undo** and **Redo** are in there too.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
-- **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
+  The browser remembers whether the evidence panel was open. On a phone it always starts closed, so that you see all of
+  the network first, and what you do there doesn't change what you find on a wide screen.
+- **Canvas:** each node is a card with its states and belief bars, in the desktop's colours. The bars have one
+  colour, with the most likely state in blue. Green only means that you observed something, and uncertain evidence
+  has a dashed green outline and *≈ soft evidence*. (Up to 1.2.0 the bars go from blue to green.)
   **Beliefs** and **Compact** switch between full cards and names only.
 - **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
 
@@ -194,13 +213,42 @@ To build a network, pick a node tool and click the canvas, or double-click the c
 bottom of one node to the top of another to add an arc. Select a node or an arc and press Delete to
 remove it. **Auto layout** (L) arranges the network.
 
+Drag a node to move it. The arrow keys move the selected nodes too, in small steps, or in larger ones with Shift. Presses
+in a row are one step for **Undo**.
+
 Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
 the same network in two tabs, both see every change.
+
+A large network can take a few minutes to open over a slow connection. What others change meanwhile is there once it is open.
 
 In a very large network, an edit can be too large to undo in one step. Before you delete or cut that much, the
 editor asks, and you can cancel and export the network first. After any other edit like that, it says that undo
 starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use
 the desktop app. The changes after it are saved as usual.
+
+If the server refuses an edit, only that edit goes: **Undo** still takes back the ones before it.
+
+### On a phone or a tablet
+
+In a window narrower than 960 pixels the evidence panel, the analysis and the panel of the chosen node show one at a time, so that the
+network keeps its room: beside it, or below it in a window narrower than 600 pixels.
+
+- **Choose a node** by its name on the canvas, in the evidence panel or with **Find**: its panel opens, and the node stays in sight.
+  On the canvas, zoom in with two fingers until you can read the names before you tap one.
+- **The panel that you opened last is in sight.** The others wait: **Close**, or a tap on the empty canvas, brings back the evidence panel as you left it,
+  with the same tab, the same place in the list and what you typed.
+- **The buttons in the tool rail** bring a panel into sight, or hide the one that is.
+
+### When a change isn't saved yet
+
+Every change is saved on the server at once, and the status bar says **Connected**. If that takes longer than 2 seconds, it says
+**Saving changes…**, or **Connecting… changes not saved yet** while the connection is lost. Until then nobody else sees the change.
+
+- **You can reload or leave the page.** Changes that aren't saved yet stay in this browser and are made when you open the network here again.
+  If one has waited longer than 2 seconds, the browser asks first whether you want to leave.
+- **A change is made only if what it touches still looks as it did.** Otherwise a list says which changes couldn't be made, and why.
+- **Whose changes they are:** those you made signed in wait for your account. Those made without an account wait for this browser.
+- **After 30 days** they are deleted. If the browser can't store anything, it asks before you leave, because the changes would be lost.
 
 ## Evidence
 
@@ -251,6 +299,7 @@ in their order, and each one shows what to choose then.
 
 An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 Once you have observed one of its options, the others show **–**: nothing is computed for an option that wasn't chosen.
+The option you chose is then marked as observed, like a state of any other node. It is no longer marked as the best one, because nothing is compared any more.
 Options that show **?** have no number yet, because some of the evidence depends on another decision that is still open. The
 status bar says what to do.
 
@@ -323,6 +372,7 @@ Nodes that a result is about are ringed on the canvas.
 This part is about servers where you can sign in: their top bar has a **Sign in** button at the right end. The step-by-step way in is
 [step 11 of the tutorial](../tutorials/web.md#11-sign-in-and-share-your-network). A server you run yourself has no sign-in unless you
 [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server).
+On web.unbbayes.org, you must be at least 17 to make an account.
 
 ### Working as a guest
 
@@ -353,7 +403,7 @@ page asks again.
 
 The button with your name opens the account menu, with **Sign out** at its end. You stay signed in for up to 90 days, or until you haven't used the editor
 for 14 days. If your sign-in ends while you edit, the editor says so. Changes that weren't saved yet stay in that browser for 30 days,
-and are saved when you sign in with the same account.
+and are saved when you sign in with the same account and open the network. [When a change isn't saved yet](#when-a-change-isnt-saved-yet) has the rest.
 
 ### Your networks
 
@@ -390,6 +440,27 @@ network's row on the start page.
 
 Everyone who has the network open sees each change at once, evidence included.
 
+#### With a class
+
+Since 1.3.0 you can show a network first and let the class work in it later (#3888). The tutorial
+[Show a network to your class](../tutorials/web-class.md) goes through it with pictures. One link is enough:
+
+1. Click **Share** and switch on **Everybody else only watches**. Now only you can change the network.
+2. Make a link with **Can edit** that ends after the class, and send it to everybody. They see what you do at once, evidence included, and don't need an account.
+3. When it is their turn, click **Others only watch** beside the network's name, and then **Switch off**. Everybody works in the same network.
+   To go on showing, switch it on again.
+4. After the class, **Revoke** the link, unless it has ended by itself.
+
+Good to know:
+
+- **It only takes away.** Links and roles stay as they are. When you switch it off, everybody can do what they could before, and no more.
+- **It stays on until you switch it off,** also when you close the browser. **Find** (⌘K / Ctrl+K) has it too: **Let everybody else only watch** and **Let people edit again**.
+- **What somebody was just doing** isn't saved over your work. A change that the server didn't have yet is listed on their page. What they typed in the node panel stays there,
+  and they can apply it when they may edit again.
+- **To try something alone,** a student clicks **View only** and **Open a copy**. The copy is theirs.
+- **A large class behind one internet connection:** at most 60 editors can be open there at once, and people without an account can together make 100 edits a second.
+  Whoever runs the server can [change these limits](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).
+
 ### Your account
 
 **Account and sign-in** in the account menu has four parts:
@@ -414,6 +485,8 @@ it asks you to sign in again.
   what you changed there stays.
 - **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
 - **You can sign in again** later with the same Google or GitHub account. You then get a new, empty account.
+- **Another browser** that had no connection at that moment can still have changes that weren't saved. They can't be saved any more, and that browser forgets them
+  after 30 days, when UnBBayes is next opened there. To remove them at once, delete this site's data in that browser.
 
 
 ### API tokens
@@ -443,14 +516,16 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
 - **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
-- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples and your display settings (theme, panels) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else.
+- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples, your display settings (theme, panels) and changes that weren't saved when you left the page (for 30 days at most) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else; the changes go to the server when you open the network again.
 - **Where you can sign in,** the server also sets the cookies it needs to keep you signed in, to open your networks as a guest and to protect forms. What an account keeps, and for how
   long, is in the site's **Privacy notice**. The sign-in dialog and the account menu link to it.
 
 ## Known limits
 
 - **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
-  the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
+  the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program. You also
+  can't delete a parent of a continuous node or change its states, or add or delete an arc of a continuous node: the
+  editor says why, and nothing changes. (Up to 1.2.0, the message is in English and **Undo** can lose the earlier changes.)
 - **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.

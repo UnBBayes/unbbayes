@@ -112,6 +112,7 @@ export interface AccountMessages {
   /** `days` until the networks are deleted for good; null if the account has none. */
   deletedWhen: (days: number | null) => string;
   accountDeleted: string;
+  accountDeletedMore: string;
   notSaved: (n: number) => string;
   signedOutElsewhere: string;
   failed: string;
@@ -162,10 +163,10 @@ export interface AccountMessages {
   cancel: string;
   claimedNow: (name: string) => string;
   copyMade: string;
-  /** Networks shared by a link (#1349). `edits` says whether the link lets one edit; the button stands between the two parts. */
+  /** Networks shared by a link (#1349). `may` says what one may do there now; the button stands between the two parts. */
   sharedLabel: string;
-  sharedBy: (owner: string, ownersProviders: string, edits: boolean, myProviders: string) => { before: string; after: string };
-  sharedWithYou: (edits: boolean) => { before: string; after: string };
+  sharedBy: (owner: string, ownersProviders: string, may: May, myProviders: string) => { before: string; after: string };
+  sharedWithYou: (may: May) => { before: string; after: string };
   join: string;
   joined: string;
   /** Sharing one's own network. The dates are given as they are, and written in the page's language. */
@@ -185,6 +186,8 @@ export interface AccountMessages {
   copyNow: string;
   copy: string;
   linkCopied: (edits: boolean) => string;
+  /** For an edit link while only the owner may edit (#3888). */
+  linkCopiedForLater: string;
   copyRefused: string;
   madeOn: (at: Date) => string;
   noEnd: string;
@@ -235,6 +238,23 @@ export interface AccountMessages {
   openCopy: string;
   nowEditor: string;
   nowViewer: string;
+  /** Class mode (#3888). For the owner: the switch, what it means while it is off and on, and what it did. */
+  onlyWatch: string;
+  onlyWatchOff: string;
+  onlyWatchOn: string;
+  onlyWatchChip: string;
+  onlyWatchWhy: string;
+  switchOff: string;
+  nowOnlyWatch: string;
+  nowEditAgain: string;
+  nowNobodyEdits: string;
+  letOnlyWatch: string;
+  letEditAgain: string;
+  onlyWatchRow: string;
+  /** For everybody who could edit otherwise. */
+  watchOnlyWhy: string;
+  nowWatching: string;
+  editsAgain: string;
   membersFull: string;
   linkBroken: string;
   linkBrokenWhy: string;
@@ -242,6 +262,8 @@ export interface AccountMessages {
   goToStart: string;
   unreachable: string;
   droppedEdits: (n: number) => string;
+  /** The edits kept from an earlier visit are made (#3809). */
+  keptMade: string;
   lostEdits: (n: number) => string;
   signedOutKept: (n: number) => string;
   /** Why a kept edit was not made (#3376, #3670). */
@@ -253,6 +275,9 @@ export interface AccountMessages {
   tooFast: (seconds: number) => string;
   guestNetworksHeading: string;
 }
+
+/** What somebody may do in a shared network: `watch` if they could edit, but the owner has switched that off (#3888). */
+export type May = 'edit' | 'view' | 'watch';
 
 const en: AccountMessages = {
   signIn: 'Sign in',
@@ -324,6 +349,7 @@ const en: AccountMessages = {
         ? 'Your name, your networks and the IDs from your sign-in providers are deleted now.'
         : `Your name and the IDs from your sign-in providers are deleted now, and your networks after ${days === 1 ? '1 day' : `${days} days`}.`,
   accountDeleted: 'Your account was deleted.',
+  accountDeletedMore: 'Your share links and API tokens no longer work.',
   notSaved: (n) => (n === 1 ? "1 change wasn't saved." : `${n} changes weren't saved.`),
   signedOutElsewhere: "You've been signed out. Sign in again to go on.",
   failed: "That didn't work. Try again in a minute.",
@@ -387,12 +413,12 @@ const en: AccountMessages = {
   claimedNow: (name) => `"${name}" is yours now. Only you can open it.`,
   copyMade: "This is your copy, without the evidence. The original hasn't changed.",
   sharedLabel: 'Shared with you',
-  sharedBy: (owner, theirs, edits, mine) => ({
-    before: `${owner}${theirs && ` (${theirs})`} shared this network. You can ${edits ? 'edit' : 'view'} it.`,
+  sharedBy: (owner, theirs, may, mine) => ({
+    before: `${owner}${theirs && ` (${theirs})`} shared this network. You can ${{ edit: 'edit it', view: 'view it', watch: 'only watch for now' }[may]}.`,
     after: `to find it in Shared with me. ${owner} will see your name${mine && ` and that you sign in with ${mine}`}.`,
   }),
-  sharedWithYou: (edits) => ({
-    before: `Someone shared this network with you. You can ${edits ? 'edit' : 'view'} it without signing in.`,
+  sharedWithYou: (may) => ({
+    before: `Someone shared this network with you. You can ${{ edit: 'edit it without signing in', view: 'view it without signing in', watch: 'only watch for now' }[may]}.`,
     after: 'to add it to your account.',
   }),
   join: 'Join',
@@ -413,6 +439,7 @@ const en: AccountMessages = {
   copyNow: "Copy this link now. You won't see it again.",
   copy: 'Copy',
   linkCopied: (edits) => `Link copied. Anyone with it can ${edits ? 'edit' : 'view'} the network.`,
+  linkCopiedForLater: 'Link copied. Anyone with it can edit the network once you switch editing back on.',
   copyRefused: "The browser didn't allow copying. Select the link and copy it yourself.",
   madeOn: (at) => `made ${dayOf(at, 'en')}, ${timeOf(at, 'en')}`,
   noEnd: 'no end date',
@@ -469,6 +496,21 @@ const en: AccountMessages = {
   openCopy: 'Open a copy',
   nowEditor: 'You can now edit this network.',
   nowViewer: 'You can now only view this network.',
+  onlyWatch: 'Everybody else only watches',
+  onlyWatchOff: 'People can view or edit, as their link or role says.',
+  onlyWatchOn: 'Nobody but you can change this network now, not even with a link or a role that says Can edit. When you switch this off, everybody can do again what they could before.',
+  onlyWatchChip: 'Others only watch',
+  onlyWatchWhy: 'Nobody else can change this network now.',
+  switchOff: 'Switch off',
+  nowOnlyWatch: 'Everybody else only watches now.',
+  nowEditAgain: 'People can edit again, as their link or role says.',
+  nowNobodyEdits: 'Switched off. Nobody else can edit yet: your links and people only have Can view.',
+  letOnlyWatch: 'Let everybody else only watch',
+  letEditAgain: 'Let people edit again',
+  onlyWatchRow: 'others only watch',
+  watchOnlyWhy: 'You can only watch for now. You can edit when the owner switches editing on. To try evidence, open a copy.',
+  nowWatching: 'You can only watch for now. The owner switched editing off for everybody.',
+  editsAgain: 'You can edit this network again.',
   membersFull: 'This network has 200 members, the most it can have. The link still opens it.',
   linkBroken: "This link doesn't work",
   linkBrokenWhy: 'It may have been revoked, or its end date has passed. Ask the person who sent it for a new one.',
@@ -476,7 +518,8 @@ const en: AccountMessages = {
   goToStart: 'Go to the start page',
   unreachable: "We couldn't reach the server. Check your connection and try again.",
   droppedEdits: (n) =>
-    n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
+    n === 1 ? "1 change kept in this browser couldn't be made." : `${n} changes kept in this browser couldn't be made.`,
+  keptMade: "Your last changes here hadn't been saved. They are now.",
   signedOutKept: (n) =>
     `You've been signed out. ${n === 1 ? '1 change is' : `${n} changes are`} kept in this browser for 30 days. Sign in with the same account to save ${n === 1 ? 'it' : 'them'}.`,
   whyNot: { changed: 'someone changed it since', 'too-large': 'too large to make here in one step', needed: "it needed a change that wasn't made" },
@@ -574,6 +617,7 @@ const pt: AccountMessages = {
         ? 'Seu nome, suas redes e os IDs dos provedores com que você entra são excluídos agora.'
         : `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e suas redes, depois de ${days === 1 ? '1 dia' : `${days} dias`}.`,
   accountDeleted: 'Sua conta foi excluída.',
+  accountDeletedMore: 'Seus links de compartilhamento e tokens de API não funcionam mais.',
   notSaved: (n) => (n === 1 ? '1 alteração não foi salva.' : `${n} alterações não foram salvas.`),
   signedOutElsewhere: 'Sua sessão terminou. Entre de novo para continuar.',
   failed: 'Não funcionou. Tente de novo em um minuto.',
@@ -638,12 +682,12 @@ const pt: AccountMessages = {
   claimedNow: (name) => `"${name}" agora é sua. Só você pode abri-la.`,
   copyMade: 'Esta é a sua cópia, sem as evidências. A original não mudou.',
   sharedLabel: 'Compartilhada com você',
-  sharedBy: (owner, theirs, edits, mine) => ({
-    before: `${owner}${theirs && ` (${theirs})`} compartilhou esta rede. Você pode ${edits ? 'editá-la' : 'vê-la'}.`,
+  sharedBy: (owner, theirs, may, mine) => ({
+    before: `${owner}${theirs && ` (${theirs})`} compartilhou esta rede. ${{ edit: 'Você pode editá-la', view: 'Você pode vê-la', watch: 'Por enquanto você só pode assistir' }[may]}.`,
     after: `para encontrá-la em Compartilhadas comigo. ${owner} vai ver seu nome${mine && ` e que você entra com ${mine}`}.`,
   }),
-  sharedWithYou: (edits) => ({
-    before: `Alguém compartilhou esta rede com você. Você pode ${edits ? 'editá-la' : 'vê-la'} sem entrar em uma conta.`,
+  sharedWithYou: (may) => ({
+    before: `Alguém compartilhou esta rede com você. ${{ edit: 'Você pode editá-la sem entrar em uma conta', view: 'Você pode vê-la sem entrar em uma conta', watch: 'Por enquanto você só pode assistir' }[may]}.`,
     after: 'para adicioná-la à sua conta.',
   }),
   join: 'Participar',
@@ -664,6 +708,7 @@ const pt: AccountMessages = {
   copyNow: 'Copie este link agora. Você não o verá de novo.',
   copy: 'Copiar',
   linkCopied: (edits) => `Link copiado. Quem o tiver pode ${edits ? 'editar' : 'ver'} a rede.`,
+  linkCopiedForLater: 'Link copiado. Quem o tiver poderá editar a rede quando você liberar a edição.',
   copyRefused: 'O navegador não permitiu copiar. Selecione o link e copie você mesmo.',
   madeOn: (at) => `criado em ${dayOf(at, 'pt-BR')}, ${timeOf(at, 'pt-BR')}`,
   noEnd: 'sem data de fim',
@@ -720,6 +765,21 @@ const pt: AccountMessages = {
   openCopy: 'Abrir uma cópia',
   nowEditor: 'Agora você pode editar esta rede.',
   nowViewer: 'Agora você só pode ver esta rede.',
+  onlyWatch: 'Os outros só assistem',
+  onlyWatchOff: 'Cada pessoa pode ver ou editar, conforme o link ou o papel dela.',
+  onlyWatchOn: 'Agora só você pode mudar esta rede, mesmo que o link ou o papel de alguém diga Pode editar. Quando você desligar, cada pessoa volta a poder o que podia antes.',
+  onlyWatchChip: 'Os outros só assistem',
+  onlyWatchWhy: 'Ninguém mais pode mudar esta rede agora.',
+  switchOff: 'Desligar',
+  nowOnlyWatch: 'Agora os outros só assistem.',
+  nowEditAgain: 'As pessoas podem editar de novo, conforme o link ou o papel delas.',
+  nowNobodyEdits: 'Desligado. Ninguém mais pode editar ainda: seus links e pessoas só têm Pode ver.',
+  letOnlyWatch: 'Deixar os outros só assistirem',
+  letEditAgain: 'Liberar a edição',
+  onlyWatchRow: 'os outros só assistem',
+  watchOnlyWhy: 'Por enquanto você só pode assistir. Você poderá editar quando o dono da rede liberar a edição. Para testar evidências, abra uma cópia.',
+  nowWatching: 'Por enquanto você só pode assistir. O dono da rede desligou a edição para todos.',
+  editsAgain: 'Você pode editar esta rede de novo.',
   membersFull: 'Esta rede tem 200 participantes, o máximo possível. O link continua abrindo a rede.',
   linkBroken: 'Este link não funciona',
   linkBrokenWhy: 'Ele pode ter sido revogado, ou a data de fim já passou. Peça um novo a quem o enviou.',
@@ -727,7 +787,8 @@ const pt: AccountMessages = {
   goToStart: 'Ir para a página inicial',
   unreachable: 'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.',
   droppedEdits: (n) =>
-    n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
+    n === 1 ? '1 alteração guardada neste navegador não pôde ser feita.' : `${n} alterações guardadas neste navegador não puderam ser feitas.`,
+  keptMade: 'Suas últimas alterações aqui não tinham sido salvas. Agora estão.',
   signedOutKept: (n) =>
     n === 1
       ? 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'

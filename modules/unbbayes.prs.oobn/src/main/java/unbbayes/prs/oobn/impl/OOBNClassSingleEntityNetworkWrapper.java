@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import unbbayes.gui.HierarchicTree;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -155,11 +155,11 @@ public class OOBNClassSingleEntityNetworkWrapper extends DefaultOOBNClass {
 	}
 
 	/**
-	 * @return
-	 * @see unbbayes.prs.bn.SingleEntityNetwork#getHierarchicTree()
+	 * @return the folders of the wrapped network
 	 */
-	public HierarchicTree getHierarchicTree() {
-		return wrapped.getHierarchicTree();
+	@Override
+	public NodeHierarchy getNodeHierarchy() {
+		return wrapped.getNodeHierarchy();
 	}
 
 	/**
@@ -336,11 +336,19 @@ public class OOBNClassSingleEntityNetworkWrapper extends DefaultOOBNClass {
 	}
 
 	/**
-	 * @param hierarchicTree
-	 * @see unbbayes.prs.bn.SingleEntityNetwork#setHierarchicTree(unbbayes.gui.HierarchicTree)
+	 * @param nodeHierarchy the new folders of the wrapped network
 	 */
-	public void setHierarchicTree(HierarchicTree hierarchicTree) {
-		wrapped.setHierarchicTree(hierarchicTree);
+	@Override
+	public void setNodeHierarchy(NodeHierarchy nodeHierarchy) {
+		wrapped.setNodeHierarchy(nodeHierarchy);
+	}
+
+	/**
+	 * Links the folders of the wrapped network to its description nodes.
+	 */
+	@Override
+	public void updateNodeHierarchy() {
+		wrapped.updateNodeHierarchy();
 	}
 
 	/**

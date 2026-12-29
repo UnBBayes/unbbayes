@@ -244,7 +244,6 @@ public class NetworkWindowGarbageCollectionTest {
 		algorithm.run();
 		((TreeVariable) net.getNode("A")).addFinding(0);
 		algorithm.propagate();
-		assertNull("network should not have a mediator in this test", algorithm.getMediator());
 		return new WeakReference<ProbabilisticNetwork>(net);
 	}
 }

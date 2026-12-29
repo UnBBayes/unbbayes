@@ -63,7 +63,8 @@ public class GalleryFetcher {
 	 * @return {@code target}
 	 */
 	public File fetch(GalleryEntry entry, File target, Progress progress) throws IOException {
-		byte[] downloaded = download(entry.getUrl(), progress);
+		// one of our own copies that is no longer there was taken out; at another source the page may only be broken
+		byte[] downloaded = download(entry.getUrl(), progress, entry.getChanges() == null ? Kind.SOURCE_DOWN : Kind.GONE);
 		if (entry.getSha256() != null) {
 			String actual = sha256(downloaded);
 			if (!actual.equals(entry.getSha256())) {
@@ -86,6 +87,10 @@ public class GalleryFetcher {
 
 	/** Fetches the bytes of an address, with the limits above. */
 	byte[] download(String address, Progress progress) throws IOException {
+		return download(address, progress, Kind.SOURCE_DOWN);
+	}
+
+	private byte[] download(String address, Progress progress, Kind notThere) throws IOException {
 		URL url = new URL(address);
 		boolean https = "https".equalsIgnoreCase(url.getProtocol());
 		if (!https && !(allowPlainHttp && "http".equalsIgnoreCase(url.getProtocol()))) {
@@ -99,7 +104,7 @@ public class GalleryFetcher {
 			c.setInstanceFollowRedirects(true);
 			int status = c.getResponseCode();
 			if (status != 200) {
-				throw new GalleryException(Kind.SOURCE_DOWN, "The source answered " + status + ": " + address);
+				throw new GalleryException(status == 404 || status == 410 ? notThere : Kind.SOURCE_DOWN, "The source answered " + status + ": " + address);
 			}
 		} catch (UnknownHostException e) {
 			throw new GalleryException(Kind.OFFLINE, "No network connection (" + e.getMessage() + ")", e);

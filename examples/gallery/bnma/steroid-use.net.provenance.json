@@ -1,0 +1,35 @@
+{
+  "nodes": {
+    "SteroidUser": {
+      "provenance": {
+        "reference": "Steroid Use Check, by Bayesian Intelligence: https://bnma.co/bn/112 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.01,
+        0.99
+      ]]
+    },
+    "TestResult": {
+      "provenance": {
+        "reference": "Steroid Use Check, by Bayesian Intelligence: https://bnma.co/bn/112 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.95,
+          0.05
+        ],
+        [
+          0.02,
+          0.98
+        ]
+      ]
+    }
+  },
+  "format": "unbbayes-provenance",
+  "version": 1,
+  "network": "SteroidUse"
+}

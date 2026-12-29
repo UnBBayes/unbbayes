@@ -126,10 +126,133 @@ public class GalleryOpenDialogTest {
 	@Test
 	public void filterMatchesNameOrIdIgnoringCase() throws Exception {
 		List<GalleryEntry> all = catalogue("a".repeat(64)).getEntries();
-		assertEquals(2, GalleryOpenDialog.filter(all, "").size());
-		assertEquals(1, GalleryOpenDialog.filter(all, "MODEL").size());
-		assertEquals(1, GalleryOpenDialog.filter(all, " other ").size());
-		assertEquals(0, GalleryOpenDialog.filter(all, "zzz").size());
+		assertEquals(2, GalleryOpenDialog.filter(all, "", bundle("en")).size());
+		assertEquals(1, GalleryOpenDialog.filter(all, "MODEL", bundle("en")).size());
+		assertEquals(1, GalleryOpenDialog.filter(all, " other ", bundle("en")).size());
+		assertEquals(0, GalleryOpenDialog.filter(all, "zzz", bundle("en")).size());
+	}
+
+	private static ResourceBundle bundle(String language) {
+		return "pt".equals(language) ? new unbbayes.gui.resources.GuiResources_pt() {
+			@Override
+			public Locale getLocale() {
+				return new Locale("pt");
+			}
+		} : new unbbayes.gui.resources.GuiResources() {
+			@Override
+			public Locale getLocale() {
+				return Locale.ENGLISH;
+			}
+		};
+	}
+
+	private static String found(String query, String language) throws IOException {
+		StringBuilder s = new StringBuilder();
+		for (GalleryEntry e : GalleryOpenDialog.filter(GalleryCatalogue.load().getEntries(), query, bundle(language))) {
+			s.append(s.length() == 0 ? "" : " ").append(e.getId());
+		}
+		return s.toString();
+	}
+
+	/** #4141: the search also looks at the authors, the line on what a model is about and its decisions. */
+	@Test
+	public void searchLooksAtAuthorsAndWhatTheModelIsAbout() throws Exception {
+		assertEquals("cancer", found("nicholson", "en"));
+		assertEquals("asia", found("Lauritzen", "en"));
+		assertEquals("brown-trout koalas native-fish phytophthora waterhole-fence", found("ECOLOGY", "en"));
+		assertEquals(found("ecology", "en"), found("ecologia", "pt"));
+		assertEquals("brown-trout go-surfing koalas monty-hall waterhole-fence", found("decisions", "en"));
+		assertEquals(found("decisões", "pt"), found("DECISOES", "pt"));
+		assertEquals("brown-trout go-surfing koalas monty-hall waterhole-fence", found("decisoes", "pt"));
+		assertEquals("brown-trout", found("BrownTroutBDN", "en"));
+		assertEquals("", found("null", "en"));
+	}
+
+	/** #4141: one list by name, and the BNMA models open our checked copy, never the Netica file at the source. */
+	@Test
+	public void bnmaModelsOpenOurCopyAndShowTheirNotice() throws Exception {
+		List<GalleryEntry> all = GalleryCatalogue.load().getEntries();
+		assertEquals(27, all.size());
+		int copies = 0;
+		for (int i = 0; i < all.size(); i++) {
+			GalleryEntry e = all.get(i);
+			assertTrue(e.getTitle(), i == 0 || all.get(i - 1).getTitle().compareToIgnoreCase(e.getTitle()) < 0);
+			if (e.getAbout("en") == null) {
+				continue;
+			}
+			copies++;
+			assertTrue(e.getUrl(), e.getUrl().matches("https://raw\\.githubusercontent\\.com/UnBBayes/unbbayes/main/examples/gallery/bnma/"
+					+ e.getId() + "\\.net"));
+			assertEquals(e.getSha256(), GalleryFetcher.sha256(java.nio.file.Files.readAllBytes(
+					java.nio.file.Paths.get("examples/gallery/bnma", e.getId() + ".net"))));
+			for (String l : new String[] { "en", "pt" }) {
+				String html = GalleryOpenDialog.detailsHtml(e, bundle(l)).replace("&amp;", "&");
+				for (String part : new String[] { e.getTitle(), e.getAbout(l), e.getModelBy(), e.getSourcePage(), "github.com/UnBBayes", "CC BY 3.0",
+						"creativecommons.org/licenses/by/3.0/", e.getChanges(), e.getTerms() }) {
+					assertTrue(l + " " + part + " in " + html, html.contains(part));
+				}
+				assertFalse(html, html.contains("null"));
+			}
+		}
+		assertEquals(16, copies);
+		String trout = GalleryOpenDialog.detailsHtml(GalleryCatalogue.load().find("brown-trout"), bundle("pt"));
+		assertTrue(trout, trout.contains("9 nós - 13 arcos - 2 decisões"));
+		assertTrue(trout, trout.contains("BrownTroutBDN_v250804"));
+		assertTrue(trout, trout.contains("nenhum valor para elas"));
+	}
+
+	/** #4141: a message about one of our copies never sends people to the source, whose file nobody checked in UnBBayes. */
+	@Test
+	public void messagesAboutOurCopiesDontNameTheSource() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(GalleryCatalogue::load), new GalleryFetcher(true, 3000), f -> fail()));
+		GalleryCatalogue c = GalleryCatalogue.load();
+		for (unbbayes.gallery.GalleryException.Kind kind : new unbbayes.gallery.GalleryException.Kind[] {
+				unbbayes.gallery.GalleryException.Kind.SOURCE_DOWN, unbbayes.gallery.GalleryException.Kind.CHECKSUM_MISMATCH }) {
+			IOException e = new unbbayes.gallery.GalleryException(kind, "x");
+			String ours = d[0].messageFor(e, c.find("koalas"));
+			String theirs = d[0].messageFor(e, c.find("alarm"));
+			assertTrue(d[0].messageFor(new unbbayes.gallery.GalleryException(unbbayes.gallery.GalleryException.Kind.GONE, "x"),
+					c.find("koalas")).matches("This model is no longer offered\\.|Este modelo não é mais oferecido\\."));
+			assertFalse(ours, ours.contains("source") || ours.contains("fonte"));
+			assertTrue(theirs, theirs.contains("source") || theirs.contains("fonte"));
+		}
+		edt(d[0]::dispose);
+	}
+
+	/** #4141: no scroll bar under the list; every row keeps its number of nodes and its licence. */
+	@Test
+	public void longNamesAreShortenedAndKeepTheirLicence() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		List<String> rows = new java.util.ArrayList<String>();
+		edt(() -> {
+			d[0] = new GalleryOpenDialog(null, uncheck(GalleryCatalogue::load), new GalleryFetcher(true, 3000), f -> fail());
+			d[0].addNotify();
+			d[0].validate();
+			rows.addAll(d[0].rows());
+			d[0].dispose();
+		});
+		List<GalleryEntry> all = GalleryCatalogue.load().getEntries();
+		assertEquals(all.size(), rows.size());
+		for (int i = 0; i < rows.size(); i++) {
+			assertTrue(rows.get(i), rows.get(i).matches(".+   " + all.get(i).getNodes() + "   (LGPL|CC BY|✓|—)"));
+		}
+	}
+
+	@Test
+	public void aSearchThatFindsNothingSaysSo() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> catalogue("a".repeat(64))), new GalleryFetcher(true, 3000), f -> fail()));
+		edt(() -> d[0].searchFor("<zzz>"));
+		assertEquals(null, d[0].selected());
+		assertTrue(d[0].noModelText(), d[0].noModelText().contains("\"&lt;zzz&gt;\""));
+		edt(() -> d[0].searchFor("other"));
+		assertEquals("n", d[0].selected().getId());
+		assertEquals("", d[0].noModelText());
+		edt(d[0]::dispose);
 	}
 
 	@Test
@@ -138,8 +261,9 @@ public class GalleryOpenDialogTest {
 			ResourceBundle b = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", l);
 			for (String key : new String[] { "galleryOpenItem", "galleryTitle", "gallerySearch", "galleryAModel", "galleryAUrl",
 					"galleryUrlWarning", "galleryDownloadNote", "galleryOpen", "galleryCancel", "galleryTryAgain", "galleryErrOffline",
-					"galleryErrSourceDown", "galleryErrChecksum", "galleryErrTooLarge", "galleryErrBadAddress", "galleryErrUnreadable",
-					"galleryErrOther", "galleryDownloading", "galleryOpened" }) {
+					"galleryErrSourceDown", "galleryErrChecksum", "galleryErrCopyDown", "galleryErrCopyChecksum", "galleryErrGone", "galleryErrTooLarge", "galleryErrBadAddress", "galleryErrUnreadable",
+					"galleryErrOther", "galleryDownloading", "galleryOpened", "galleryOneDecision", "galleryDecisions",
+					"galleryOriginalTitle", "galleryConverted", "galleryChanges", "galleryNoModel" }) {
 				assertNotNull(l + " " + key, b.getString(key));
 			}
 		}
