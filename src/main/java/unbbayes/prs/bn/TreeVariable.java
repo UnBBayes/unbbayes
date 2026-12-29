@@ -58,6 +58,28 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
 
     /**
+     * Removes any state or option, but never the only one. The columns of the other states keep their numbers, here and in
+     * the tables of the children; in a chance node's own table the row of the state goes, so a column may no longer add up
+     * to 1 (#2986). {@link #removeStateAt(int)} is something else: it removes every state from that one on.
+     *
+     * @param index the state, from 0
+     */
+    public void removeState(int index) {
+    	if (index < 0 || index >= getStatesSize()) {
+    		throw new IndexOutOfBoundsException(getName() + " has no state " + index);
+    	}
+    	if (getStatesSize() > 1) {
+    		changeStates(getStatesSize() - 1, index, () -> dropState(index));
+    	}
+    }
+
+    /** Takes one state out of this node alone. A chance node takes its row out of its own table too. */
+    protected void dropState(int index) {
+    	states.remove(index);
+    	atualizatamanhoinfoestados();
+    }
+
+    /**
      * Adds a state or option at the end, or removes the last one, and brings the tables of the children along (#4015):
      * <ul>
      * <li>a column that still exists keeps its numbers exactly, wherever this node stands among the parents;</li>
@@ -70,6 +92,11 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
      * @throws TableTooLargeException if a table would get too large. Nothing has changed then.
      */
     protected void changeStates(int newSize, Runnable change) {
+    	changeStates(newSize, -1, change);
+    }
+
+    /** As {@link #changeStates(int, Runnable)}. {@code dropped} is the state that goes, or -1 for the last one or none. */
+    private void changeStates(int newSize, int dropped, Runnable change) {
     	int oldSize = getStatesSize();
     	List<PotentialTable> tables = new ArrayList<PotentialTable>();
     	List<float[]> numbers = new ArrayList<float[]>();
@@ -104,12 +131,12 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		for (Node variable : removed.get(i)) {
     			tables.get(i).addVariable(variable);
     		}
-    		writeBack(tables.get(i), numbers.get(i), oldSize);
+    		writeBack(tables.get(i), numbers.get(i), oldSize, dropped);
     	}
     }
 
     /** Writes the numbers that the table had when this node had that many states. See {@link #changeStates(int, Runnable)}. */
-    private void writeBack(PotentialTable table, float[] old, int oldSize) {
+    private void writeBack(PotentialTable table, float[] old, int oldSize, int dropped) {
     	int step = 1; // so many cells lie between a state of this node and the next one
     	for (int i = 0; i < table.requireVariableIndex(this); i++) {
     		step *= table.getVariableAt(i).getStatesSize();
@@ -121,7 +148,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		int first = cell / step / size * oldSize * step + cell % step; // the same place, in the first state of this node
     		double value = 0;
     		if (state < oldSize) {
-    			value = old[first + state * step];
+    			value = old[first + (dropped >= 0 && state >= dropped ? state + 1 : state) * step];
     		} else if (oldSize > 0) {
     			for (int other = 0; other < oldSize; other++) {
     				value += old[first + other * step];

@@ -1,0 +1,67 @@
+package unbbayes.prs.bn;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+import unbbayes.prs.Edge;
+
+/** Removing a state that isn't the last one (#2986): the other states keep their numbers. */
+public class RemoveAnyStateTest {
+
+	private static ProbabilisticNode node(ProbabilisticNetwork net, String name, String... states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		for (String state : states) {
+			node.appendState(state);
+		}
+		node.getProbabilityFunction().addVariable(node);
+		net.addNode(node);
+		return node;
+	}
+
+	private static void set(ProbabilisticNode node, float... values) {
+		PotentialTable table = node.getProbabilityFunction();
+		assertEquals(values.length, table.tableSize());
+		for (int i = 0; i < values.length; i++) {
+			table.setValue(i, values[i]);
+		}
+	}
+
+	private static void assertValues(ProbabilisticNode node, float... values) {
+		PotentialTable table = node.getProbabilityFunction();
+		assertEquals(values.length, table.tableSize());
+		for (int i = 0; i < values.length; i++) {
+			assertEquals("cell " + i, values[i], table.getValue(i), 0f);
+		}
+	}
+
+	@Test
+	public void theOtherStatesKeepTheirNumbersHereAndInTheChildren() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		ProbabilisticNode other = node(net, "Other", "a", "b");
+		ProbabilisticNode parent = node(net, "Parent", "low", "middle", "high");
+		ProbabilisticNode child = node(net, "Child", "yes", "no");
+		net.addEdge(new Edge(other, child));
+		net.addEdge(new Edge(parent, child));
+		set(parent, 0.2f, 0.3f, 0.5f);
+		// the child's own state runs fastest, then Other, then Parent
+		set(child, 0.01f, 0.99f, 0.02f, 0.98f, 0.11f, 0.89f, 0.12f, 0.88f, 0.21f, 0.79f, 0.22f, 0.78f);
+
+		parent.removeState(1);
+
+		assertEquals("high", parent.getStateAt(1));
+		assertValues(parent, 0.2f, 0.5f);
+		assertValues(child, 0.01f, 0.99f, 0.02f, 0.98f, 0.21f, 0.79f, 0.22f, 0.78f);
+
+		child.removeState(0);
+		assertValues(child, 0.99f, 0.98f, 0.79f, 0.78f);
+	}
+
+	@Test
+	public void theOnlyStateStays() {
+		ProbabilisticNode node = node(new ProbabilisticNetwork("net"), "One", "only");
+		node.removeState(0);
+		assertEquals(1, node.getStatesSize());
+	}
+}

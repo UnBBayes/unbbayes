@@ -478,6 +478,21 @@ public class SENController {
 	}
 	
 	/**
+	 * Removes one state or option of a node, any of them (#2986).
+	 *
+	 * @param index the state, from 0
+	 */
+	public void removeState(Node node, int index) {
+		((TreeVariable) node).removeState(index);
+		for (Node child : node.getChildren()) {
+			if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
+				((ContinuousNode) child).getCnNormalDistribution().refreshParents();
+			}
+		}
+		screen.setTable(makeTable(node), node);
+	}
+
+	/**
 	 * Reset the beliefs for the prior probabilities.
 	 */
 	public void initialize() {

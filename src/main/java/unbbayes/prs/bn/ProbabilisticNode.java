@@ -318,6 +318,15 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		}
 	}
 
+	@Override
+	protected void dropState(int index) {
+		int size = getStatesSize();
+		for (int cell = tabelaPot.tableSize() - size + index; cell >= 0; cell -= size) {
+			tabelaPot.removeValueAt(cell); // from the end, so that the cells before keep their places
+		}
+		super.dropState(index);
+	}
+
 	/** The description colour, or for an explanation node the explanation colour (issue #964). */
 	@Override
 	public int getDefaultColorRGB() {
