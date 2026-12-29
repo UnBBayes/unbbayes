@@ -915,7 +915,12 @@ public class PNEditionPane extends JPanel {
 			}
 			frozenModel.addTableModelListener(new TableModelListener(){
 				public void tableChanged(TableModelEvent e) {
-					table.getTable().setValueAt(frozenModel.getValueAt(e.getLastRow(), e.getColumn()), e.getFirstRow(), e.getColumn());
+					Object typed = frozenModel.getValueAt(e.getLastRow(), e.getColumn());
+					table.getTable().setValueAt(typed, e.getFirstRow(), e.getColumn());
+					Object kept = table.getTable().getValueAt(e.getFirstRow(), e.getColumn());
+					if (kept != null && !kept.equals(typed)) { // a name that was refused, such as one that is taken
+						frozenModel.setValueAt(kept, e.getFirstRow(), e.getColumn());
+					}
 				}
 			});
 			JTable frozenTable = new JTable(frozenModel);

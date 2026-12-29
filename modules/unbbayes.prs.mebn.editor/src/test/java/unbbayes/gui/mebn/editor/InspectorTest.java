@@ -430,7 +430,7 @@ public class InspectorTest {
 		on(() -> assertEquals(Arrays.asList("Uma lista de estados"), texts("valuesLIST")));
 	}
 
-	/** A node that stands for a number (#2595): this editor shows it and doesn't offer states. */
+	/** A node that stands for a number (#2595) has its values and its distribution in the place of states, and no list of them (#4151). */
 	@Test
 	public void aNumberIsShownAndNotOfferedStates() throws Exception {
 		danger.removeAllPossibleValues();
@@ -439,27 +439,33 @@ public class InspectorTest {
 		select(mfrag);
 		select(danger);
 		on(() -> {
-			assertEquals(Arrays.asList("Number: Real[-50..150], \u00b0C"), texts("statesNumber"));
+			assertEquals(Arrays.asList("A number, -50 to 150 \u00b0C"), texts("statesNumber"));
 			assertTrue(all("statesNone").isEmpty());
 			assertEquals("a number has no states", Arrays.asList("No script yet."), texts("tableFacts"));
 			editor.getCanvas().resetGraph();
-			assertEquals("Number: Real[-50..150], \u00b0C", ((MFragNodeShape) editor.getCanvas().getNodeUShape(danger)).getDetail());
+			assertEquals("-50 to 150 \u00b0C", ((MFragNodeShape) editor.getCanvas().getNodeUShape(danger)).getDetail());
 		});
 		click("editStates");
 		on(() -> {
-			assertEquals(1, texts("statesNumber").size());
-			assertEquals(1, texts("numberLine").size());
-			for (String name : new String[] {"valuesLIST", "valuesTRUE_FALSE", "valuesENTITIES", "valuesType", "newState", "addState",
-					"chooseExisting", "existingState"}) {
+			for (String name : new String[] {"valuesLIST", "valuesTRUE_FALSE", "valuesENTITIES", "valuesNUMBER", "lowest", "highest", "unit", "whole"}) {
+				assertFalse(name, isHidden(find(name)));
+			}
+			assertTrue(((AbstractButton) find("valuesNUMBER")).isSelected());
+			assertTrue(all("statesNone").isEmpty());
+			for (String name : new String[] {"valuesType", "newState", "addState", "chooseExisting", "existingState", "useThese", "numberMissing"}) {
 				for (Component one : all(name)) {
-					boolean hidden = false;
-					for (Component up = one; up != null && !"statesPage".equals(up.getName()); up = up.getParent()) {
-						hidden |= !up.isVisible();
-					}
-					assertTrue(name, hidden);
+					assertTrue(name, isHidden(one));
 				}
 			}
 		});
+	}
+
+	private static boolean isHidden(Component one) {
+		boolean hidden = false;
+		for (Component up = one; up != null && !"statesPage".equals(up.getName()); up = up.getParent()) {
+			hidden |= !up.isVisible();
+		}
+		return hidden;
 	}
 
 	// ---- conditions ----
