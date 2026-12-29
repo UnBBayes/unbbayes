@@ -4,7 +4,7 @@
 // (the node's finding) or Cancel. Opened from the inspector, the evidence panel or a card's soft
 // evidence badge.
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { VIEW_ONLY_WHY } from '../account/ViewOnly';
 import { WindowNotices } from '../account/WindowNotices';
@@ -105,7 +105,7 @@ export function SoftEvidenceDialog({ node, states, finding, messages, onSend, lo
                   </td>
                   <td className="soft-evidence-share">
                     <span className="belief-track">
-                      <span className="belief-fill" style={{ width: `${share[i] * 100}%`, '--p': share[i] } as CSSProperties} />
+                      <span className="belief-fill" style={{ width: `${share[i] * 100}%` }} />
                     </span>
                     <span>{`${(share[i] * 100).toFixed(1)}%`}</span>
                   </td>

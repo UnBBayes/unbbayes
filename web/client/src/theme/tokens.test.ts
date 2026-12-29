@@ -32,7 +32,6 @@ const TOKENS: Record<string, string[]> = {
   accent: ['accent'],
   selectionFill: ['selection'],
   shadow: ['shadow-color'],
-  bars: ['bar-low', 'bar-high'],
   divider: ['divider'],
   interval: ['interval'],
   badges: ['badge-chance', 'badge-decision', 'badge-utility'],
@@ -45,6 +44,9 @@ const TOKENS: Record<string, string[]> = {
   context: ['context', 'context-fill'],
   variable: ['variable', 'variable-fill'],
 };
+
+/** Palette colours that the web leaves out: the desktop keeps `bars` for its old look, the web has one bar colour (#3034). */
+const LEFT_OUT = ['bars'];
 
 function number(text: string): number {
   return Number(text.trim());
@@ -129,7 +131,7 @@ describe.each([
   const tokens = block(css, selector);
 
   it('has a token for every palette colour', () => {
-    expect([...calls.keys()].sort()).toEqual(Object.keys(TOKENS).sort());
+    expect([...calls.keys()].sort()).toEqual([...Object.keys(TOKENS), ...LEFT_OUT].sort());
   });
 
   it.each(Object.entries(TOKENS))('%s', (method, names) => {

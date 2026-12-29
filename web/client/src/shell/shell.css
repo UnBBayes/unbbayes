@@ -351,10 +351,6 @@
   background: var(--ub-muted);
 }
 
-.ub-connection.ok .ub-dot {
-  background: var(--ub-evidence);
-}
-
 .ub-hint {
   min-width: 0;
   overflow: hidden;

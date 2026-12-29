@@ -3,6 +3,7 @@ import {
   asOne,
   clearAllOp,
   decisionBars,
+  mostLikely,
   deleteOps,
   edgeId,
   evidenceOp,
@@ -303,5 +304,20 @@ describe('expected utilities on decision cards (#908)', () => {
     expect(note(['D1', eu({ noBest: ['F'] })], ['D2', missing('D1')])).toContain('for D2 yet');
     expect(note(['D2', eu({ noBest: ['F'] })], ['D1', eu({ noBest: ['F'] })])).toContain('No best option for D1');
     expect(note(['D1', eu({ best: 'a' })])).toBeNull();
+  });
+});
+
+describe('the most likely states, drawn in blue (#3034)', () => {
+  const of = (...probabilities: (number | null)[]) => mostLikely(probabilities.map((probability, i) => ({ state: `s${i}`, probability })));
+
+  it('are all those that share the longest bar, compared before rounding', () => {
+    expect(of(0.2, 0.8)).toEqual([false, true]);
+    expect(of(0.50000006, 0.49999994)).toEqual([true, true]);
+    expect(of(0.33334, 0.33333, 0.33333)).toEqual([true, false, false]);
+  });
+
+  it('are none while the numbers are not known', () => {
+    expect(of(null, null)).toEqual([false, false]);
+    expect(of(0, 0)).toEqual([false, false]);
   });
 });

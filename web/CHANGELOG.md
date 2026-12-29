@@ -38,6 +38,7 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 
 | Issue | Summary |
 |---|---|
+| 3034 | The belief bars have one colour, with the most likely state in blue, so that green means only that you observed something. Uncertain evidence has a dashed green outline and *≈ soft evidence*. In *Evidence impact*, rises and falls are both in the normal text colour, told apart by their sign. |
 | 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
 | 4039 | A deleted account is confirmed at the top of the start page, in colour, until you close the message. And no message lies over an open window any more: what went wrong shows in the window, and the rest waits until you close it. After signing in, *Keep the networks you made here?* says who signed in, and *Link copied* stands in the **Share** window. |
 | 4042 | **Browse the gallery** on the start page is always there and opens the *Gallery* tab, which is now the second one and says how many models it has. Below the models, a line leads to nine more. **From a URL…** has a place of its own below the cards. |

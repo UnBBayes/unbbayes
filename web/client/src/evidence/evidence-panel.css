@@ -128,7 +128,8 @@
   font-weight: 600;
 }
 
-.evidence-node.observed > .evidence-node-name {
+.evidence-node-name > svg {
+  flex: none;
   color: var(--ub-evidence);
 }
 

@@ -194,7 +194,9 @@ rede, 1000 por padrão).
   a rede à tela.
   O navegador lembra se o painel de evidências estava aberto. No celular ele sempre começa fechado, para você ver primeiro a
   rede toda, e o que você faz ali não muda o que encontra em uma tela larga.
-- **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
+- **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop. As barras têm uma
+  cor só, com o estado mais provável em azul. Verde quer dizer apenas que você observou algo, e a evidência
+  incerta tem contorno verde tracejado e *≈ evidência suave*. (Até a versão 1.2.0, as barras vão do azul ao verde.)
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
 

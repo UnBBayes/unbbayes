@@ -1126,7 +1126,9 @@ describe('Canvas', () => {
     // shown at once: on the card as a badge with the ratios, and in the inspector
     expect(inspector.getByText('Soft evidence (0.8 : 0.2)')).toBeTruthy();
     const badge = within(screen.getByTestId('node-Rain')).getByLabelText('Soft evidence on Rain…');
-    expect(badge.textContent).toBe('soft evidence');
+    expect(badge.textContent).toBe('≈ soft evidence');
+    // its outline is dashed and its bars stay neutral and blue (#3034)
+    expect(screen.getByTestId('node-Rain').className).toContain('soft');
     expect(badge.title).toContain('0.8 : 0.2');
     fireEvent.click(badge);
     const again = within(screen.getByRole('dialog', { name: 'Soft evidence: Rain' }));
@@ -1804,18 +1806,34 @@ describe('Canvas', () => {
     expect(screen.getByLabelText('Observe Rain = yes')).toBeTruthy();
   });
 
-  it('draws an observed node as the desktop does: green ring and check, bars on the ramp (#899)', () => {
+  it('draws an observed node as the desktop does: green ring and check, one blue bar (#899, #3034)', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
     const rain = screen.getByTestId('node-Rain');
     expect(rain.className).toContain('kind-chance');
     expect(rain.querySelector('.belief-check')).toBeNull();
-    // the fill carries its probability for the azul→verde ramp
-    expect((rain.querySelector('.belief-fill') as HTMLElement).style.getPropertyValue('--p')).toBe('0.2');
+    // only the most likely state is blue, here the second one
+    expect([...rain.querySelectorAll('.belief-bar')].map((row) => row.classList.contains('most'))).toEqual([false, true]);
 
     fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
     expect(screen.getByTestId('node-Rain').className).toContain('observed');
     expect(screen.getByTestId('node-Rain').querySelector('.belief-check')).toBeTruthy();
+  });
+
+  it('marks observed with a green check and uncertain evidence with ≈ beside the names (#3034)', () => {
+    localStorage.removeItem('unbbayes.leftPanel');
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    act(() => socket.push({ type: 'state', ...garden, version: 4, evidence: { Rain: { likelihood: [0.8, 0.2] }, WetGrass: 'yes' } }));
+    const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+    const marks = () => ['Rain', 'WetGrass'].map((name) => {
+      const row = panel().getByText(name, { selector: 'span' }).parentElement!;
+      return [row.querySelector('.finding-soft') !== null, row.querySelector(':scope > svg') !== null];
+    });
+    expect(marks()).toEqual([[true, false], [false, true]]);
+    fireEvent.click(panel().getByRole('tab', { name: 'Nodes' }));
+    expect(marks()).toEqual([[true, false], [false, true]]);
+    localStorage.setItem('unbbayes.leftPanel', 'closed');
   });
 
   it('switches to the compact view without beliefs and keeps the choice (#899)', () => {
