@@ -819,6 +819,8 @@ public class NodeListPanel extends JPanel {
 			Dimension size = shortName.getPreferredSize();
 			shortName.setPreferredSize(new Dimension(Math.min(size.width, values == null ? getWidth() / 3 : getWidth() / 2), size.height));
 			super.doLayout();
+			// bold never costs a name: where only the bold one would be cut, it stays plain (#2989)
+			name.setFont(chosen && name.getFontMetrics(bold).stringWidth(wholeName) <= roomForName() ? bold : plain);
 			if (names != null) { // the label itself cuts a text at its end
 				name.setText(NodeStyle.fitInTheMiddle(name.getFontMetrics(name.getFont()), wholeName, roomForName()));
 			}
