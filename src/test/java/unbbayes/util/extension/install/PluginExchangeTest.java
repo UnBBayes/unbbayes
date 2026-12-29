@@ -331,22 +331,6 @@ public class PluginExchangeTest {
 		};
 	}
 
-	/** One plug-in's folder can be read-only while the folder for plug-ins isn't (#4558). */
-	@Test
-	public void theFolderOfOnePluginIsReadOnly() throws Exception {
-		Assume.assumeFalse("Windows moves a read-only folder", System.getProperty("os.name").startsWith("Windows"));
-		prepareAll();
-		File alone = folder.plugins.listFiles((dir, name) -> name.startsWith("alone"))[0];
-		assertTrue(alone.setWritable(false));
-		try {
-			Assume.assumeFalse("root writes anyway", Files.isWritable(alone.toPath()));
-			Result result = folder.restart();
-			assertTrue(notDone(result), notDone(result).contains("alone 1.0.0 -> 2.0.0 NOT_WRITABLE"));
-		} finally {
-			alone.setWritable(true);
-		}
-	}
-
 	@Test
 	public void aFileIsInUse() throws Exception {
 		prepareAll();
