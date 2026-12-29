@@ -100,6 +100,11 @@ export interface Deletion {
   deletedBefore: boolean;
 }
 
+/** *Download my data* (#3825): a ZIP with what the server keeps about the account and each of its networks. */
+export async function fetchData(fetcher: typeof fetch): Promise<Blob> {
+  return (await call(fetcher, 'GET', '/api/account/data')).blob();
+}
+
 export async function fetchDeletion(fetcher: typeof fetch): Promise<Deletion> {
   return (await (await call(fetcher, 'GET', '/api/account/deletion')).json()) as Deletion;
 }
