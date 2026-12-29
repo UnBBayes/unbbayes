@@ -184,7 +184,7 @@ O [repositório da Bayesian Network Modelling Association](https://bnma.co/bnrep
 - **16 cópias convertidas,** em [`examples/gallery/bnma/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnma). A licença delas é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28 de dezembro de 2026. A [página da pasta](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md) (em inglês) diz quem são os autores de cada modelo e o que mudamos.
 - **5 links,** sem cópia.
 
-As respostas foram conferidas com um cálculo feito a partir dos arquivos originais, sem o UnBBayes. **Se você é autor, ou detém os direitos,** e quer tirar o seu nome ou o seu modelo, abra uma [issue](https://github.com/UnBBayes/unbbayes/issues), e nós tiramos na hora.
+As respostas foram conferidas com um cálculo feito a partir dos arquivos originais, sem o UnBBayes. **Se você é autor, ou detém os direitos,** e quer tirar o seu nome ou o seu modelo, abra uma [issue](https://github.com/UnBBayes/unbbayes/issues), e nós o tiramos desta página e interrompemos o download na hora. As versões do UnBBayes já publicadas mostram o nome na lista até a versão seguinte.
 
 ## Totais
 
