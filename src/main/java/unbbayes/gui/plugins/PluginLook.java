@@ -67,10 +67,22 @@ final class PluginLook {
 
 	static JButton link(String text) {
 		JButton link = new JButton(text);
-		link.putClientProperty("JButton.buttonType", "borderless");
-		link.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:2,0,2,0");
-		link.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+		asLink(link, true);
 		return link;
+	}
+
+	/** Gives a button the look of a link, or the usual look again. */
+	static void asLink(JButton button, boolean isLink) {
+		if (isLink == "borderless".equals(button.getClientProperty("JButton.buttonType"))) {
+			return;
+		}
+		button.putClientProperty("JButton.buttonType", isLink ? "borderless" : null);
+		if (isLink) {
+			button.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:2,0,2,0");
+		} else {
+			plain(button);
+		}
+		button.setCursor(isLink ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR) : null);
 	}
 
 	/** Fills and outlines a box with round corners, over a whole component. */

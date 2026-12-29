@@ -143,6 +143,7 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 		}
 		button.setToolTipText(next.off);
 		button.setText(next.text);
+		PluginLook.asLink(button, next.action == Action.DOWNLOAD_PAGE); // it changes nothing here
 		button.getAccessibleContext().setAccessibleName(next.spoken);
 		if (!canPress) {
 			return;

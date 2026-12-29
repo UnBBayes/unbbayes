@@ -10,7 +10,11 @@ import java.awt.Graphics;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 import javax.swing.AbstractAction;
@@ -33,8 +37,11 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.plugins.PluginListPanel.View;
 import unbbayes.gui.plugins.PluginWords.Action;
 import unbbayes.gui.plugins.PluginWords.Question;
+import unbbayes.util.DocsLinks;
 import unbbayes.util.extension.install.PluginEntry;
+import unbbayes.util.extension.install.PluginEntry.State;
 import unbbayes.util.extension.install.PluginShelf;
+import unbbayes.util.extension.install.WaitingChange;
 
 /**
  * The plug-in manager without its window, so that tests can use all of it: the two views and the search on top, the list, and the foot.
@@ -52,13 +59,25 @@ final class PluginManagerPanel extends JPanel {
 
 		void close();
 
-		/** Closes UnBBayes, after the question about unsaved work, and starts it again if it can. */
-		void restart();
+		/**
+		 * Closes UnBBayes, after the question about unsaved work, and starts it again if it can.
+		 * @param before done after that question; null if there is nothing to do
+		 */
+		void restart(Step before);
 
 		/** @return whether UnBBayes can start itself again */
 		boolean canStartAgain();
 
 		void openFolder(File folder);
+
+		/** Shows a page in the browser. */
+		void browse(URI page);
+	}
+
+	/** Something with files that is done just before the restart. */
+	interface Step {
+
+		void run() throws IOException;
 	}
 
 	private final transient PluginShelf shelf;
@@ -81,12 +100,13 @@ final class PluginManagerPanel extends JPanel {
 		this.shelf = shelf;
 		this.words = new PluginWords(language);
 		this.host = host;
+		words.setCanStartAgain(host.canStartAgain());
 		setOpaque(false);
 		list = new PluginListPanel(shelf, words, this::press, () -> {
 			search.setText("");
 			search.requestFocusInWindow();
 		});
-		list.addPropertyChangeListener(PluginListPanel.FOCUS_LOST, e -> (waits ? last : search).requestFocusInWindow());
+		list.addPropertyChangeListener(PluginListPanel.FOCUS_LOST, e -> (waits && last.isEnabled() ? last : search).requestFocusInWindow());
 		installed = view(View.INSTALLED, "installed");
 		more = view(View.MORE, "more");
 		ButtonGroup views = new ButtonGroup();
@@ -110,7 +130,7 @@ final class PluginManagerPanel extends JPanel {
 		last.setName("last");
 		last.addActionListener(e -> {
 			if (waits) {
-				host.restart();
+				host.restart(null);
 			} else {
 				host.close();
 			}
@@ -238,17 +258,26 @@ final class PluginManagerPanel extends JPanel {
 		waits = waiting != null;
 		said.clear();
 		if (waits) {
-			said.add(waiting + (host.canStartAgain() ? "" : " " + words.get("startAgain")), 13, false, CanvasPalette::text, 0);
+			boolean hasToWait = shelf.isAnotherOpen();
+			said.add(waiting + (hasToWait ? " " + words.get("closeOther") : host.canStartAgain() ? "" : " " + words.get("startAgain")), 13, false,
+					CanvasPalette::text, 0);
+			if (hasToWait && last.isFocusOwner()) {
+				later.requestFocusInWindow();
+			}
+			last.setEnabled(!hasToWait); // the next start couldn't change anything either
+			last.setToolTipText(hasToWait ? words.get("closeOther") : null);
 			last.setText(words.get(host.canStartAgain() ? "restart" : "quit"));
 			PluginLook.main(last);
 		} else {
 			said.add(words.foot(shelf), 12, false, CanvasPalette::mutedText, 0);
 			last.setText(words.get("close"));
+			last.setEnabled(true);
+			last.setToolTipText(null);
 			PluginLook.plain(last);
 		}
 		later.setVisible(waits);
 		if (waits && folder.isFocusOwner()) {
-			last.requestFocusInWindow();
+			(last.isEnabled() ? last : later).requestFocusInWindow();
 		}
 		folder.setVisible(!waits); // the strip needs the room
 		last.getParent().revalidate();
@@ -260,10 +289,15 @@ final class PluginManagerPanel extends JPanel {
 		switch (action) {
 		case UPDATE:
 		case INSTALL:
+		case REPLACE:
 		case TRY_AGAIN: // something that it stops can have come since
 			Question question = words.ask(entry);
 			if (question == null || host.ask(question)) {
-				shelf.get(Collections.singletonList(entry));
+				if (action == Action.TRY_AGAIN) {
+					shelf.getAgain(Collections.singletonList(entry));
+				} else {
+					shelf.get(Collections.singletonList(entry));
+				}
 			}
 			break;
 		case UPDATE_ALL:
@@ -285,7 +319,35 @@ final class PluginManagerPanel extends JPanel {
 			shelf.check();
 			break;
 		case TRY_ALL_AGAIN:
-			shelf.get(shelf.getFailed());
+			List<PluginEntry> again = new ArrayList<PluginEntry>(shelf.getFailed());
+			if (again.isEmpty()) { // then the box is about the last start
+				shelf.in(State.NOT_CHANGED).stream().filter(each -> each.getNotChanged() == WaitingChange.Failure.NOT_READY).forEach(again::add);
+			}
+			shelf.getAgain(again);
+			break;
+		case GIVE_UP:
+			shelf.giveUp(Collections.singletonList(entry));
+			break;
+		case GIVE_UP_ALL:
+			shelf.giveUp(shelf.in(State.NOT_CHANGED));
+			break;
+		case TELL_US:
+			host.browse(PluginReport.getAddress(PluginWords.getWrong(shelf), shelf.getUnBBayes()));
+			break;
+		case RESTART:
+			host.restart(null);
+			break;
+		case PUT_ASIDE:
+			host.restart(shelf::putAside);
+			break;
+		case RETRY:
+			shelf.retry();
+			break;
+		case DOWNLOAD_PAGE:
+			host.browse(DocsLinks.downloads(words.getLanguage()));
+			break;
+		case OPEN_FOLDER:
+			host.openFolder(shelf.getFolder());
 			break;
 		default:
 			throw new IllegalArgumentException(String.valueOf(action));

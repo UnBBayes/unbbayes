@@ -37,6 +37,20 @@ public final class Shelf {
 	private volatile String corrupt = "nothing";
 	private volatile String held = "nothing";
 	private volatile CountDownLatch gate = new CountDownLatch(0);
+	private volatile Blocked blocked;
+	private volatile boolean anotherOpen;
+	/** stands for the other programs and the disk */
+	private final PluginShelf.Around around = new PluginShelf.Around() {
+		@Override
+		public Blocked getBlocked() {
+			return blocked;
+		}
+
+		@Override
+		public boolean isAnotherOpen() {
+			return anotherOpen;
+		}
+	};
 
 	Shelf(Folder folder, String... releases) throws IOException {
 		this(folder, null, false, releases);
@@ -52,6 +66,7 @@ public final class Shelf {
 	Shelf(Folder folder, Blocked blocked, boolean offline, Map<String, PluginPage> texts, Executor ui, String... releases) throws IOException {
 		this.ui = ui;
 		this.folder = folder;
+		setAround(blocked, blocked == Blocked.ANOTHER_OPEN);
 		Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
 		JSONObject list = Folder.listText(releases);
 		list.getJSONObject("plugins").keySet().forEach(name -> pages.put(name, page(name)));
@@ -82,7 +97,7 @@ public final class Shelf {
 		});
 		server.start();
 		String listAddress = offline ? "http://plugins.invalid/plugins.json" : address + "list";
-		shelf = new PluginShelf(folder.plugins, folder.others(), Folder.CORE, new PluginDownload(listAddress, address), pages, blocked, ui);
+		shelf = new PluginShelf(folder.plugins, folder.others(), Folder.CORE, new PluginDownload(listAddress, address), pages, around, ui);
 	}
 
 	private static Executor daemon() {
@@ -193,6 +208,12 @@ public final class Shelf {
 	public String restart() throws IOException {
 		folder.restart();
 		return folder.installed();
+	}
+
+	/** What the other programs and the disk allow from now on. The window looks once a second. */
+	public void setAround(Blocked next, boolean another) {
+		anotherOpen = another;
+		blocked = next;
 	}
 
 	/** From now on, another file arrives. */

@@ -2,6 +2,7 @@ package unbbayes.util.extension.install;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -52,8 +53,22 @@ public final class PluginShelf {
 		ANOTHER_OPEN,
 		/** The folder can't be written. */
 		NOT_WRITABLE,
-		/** What waits for the restart can't be read. */
+		/** The disk of the folder can't tell whether another UnBBayes uses it. */
+		NO_LOCKS,
+		/** The last start couldn't finish its changes, see {@link PluginShelf#getTrouble()}. Only a restart helps. */
+		UNFINISHED,
+		/** What waits for the restart can't be read. {@link PluginShelf#putAside()} is the way out. */
 		UNREADABLE
+	}
+
+	/** What the other programs and the disk allow now. It can take a moment, and it isn't called on the interface thread again. */
+	interface Around {
+
+		/** @return {@link Blocked#ANOTHER_OPEN}, {@link Blocked#NOT_WRITABLE} or {@link Blocked#NO_LOCKS}; null if plug-ins can be changed */
+		Blocked getBlocked();
+
+		/** @return whether another UnBBayes is open, so that a restart changes nothing */
+		boolean isAnotherOpen();
 	}
 
 	/** One removal, before anything is changed. */
@@ -95,6 +110,10 @@ public final class PluginShelf {
 
 	/** After this, the rows say that versions are compared. In milliseconds. */
 	private static final int SLOW = 500;
+	/** How often the window looks whether the other UnBBayes was closed. In milliseconds. */
+	private static final int LOOK = 1000;
+	/** A ZIP and what is in it need this much more room than the ZIP, about. */
+	private static final int UNPACKED = 3;
 
 	/** One lock for each folder, as long as the program runs: the first UnBBayes that shows the window may change plug-ins. */
 	private static final Map<File, PluginFolderLock> LOCKS = new HashMap<File, PluginFolderLock>();
@@ -108,10 +127,19 @@ public final class PluginShelf {
 	private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(work -> daemon(work, "plug-in clock"));
 	private final ScheduledExecutorService downloads = Executors.newSingleThreadScheduledExecutor(work -> daemon(work, "plug-in download"));
 
-	private final PluginSet set;
+	private final Collection<PluginCopy> others;
+	private final Around around;
+	private PluginSet set;
 	/** null if it can't be read */
-	private final WaitingChanges waiting;
-	private Blocked blocked;
+	private WaitingChanges waiting;
+	/** the clock reads it too */
+	private volatile Blocked blocked;
+	private PluginExchange.Trouble trouble;
+	private boolean anotherOpen;
+	/** whether there are changes that couldn't be written down */
+	private boolean unsaved;
+	/** how many changes the last start made */
+	private int made;
 	private final Map<String, PluginEntry> entries = new TreeMap<String, PluginEntry>();
 	private Runnable listener = () -> { };
 
@@ -140,14 +168,30 @@ public final class PluginShelf {
 	 * @param ui runs something on the interface thread, later
 	 */
 	public static PluginShelf open(File folder, Collection<PluginCopy> others, Version core, Executor ui) throws IOException {
-		Blocked blocked = null;
-		try {
-			blocked = lock(folder).mayChange() ? null : Blocked.ANOTHER_OPEN;
-		} catch (IOException e) {
-			Debug.println(PluginShelf.class, "Can't change plug-ins in " + folder, e);
-			blocked = Blocked.NOT_WRITABLE;
-		}
-		return new PluginShelf(folder, others, core, new PluginDownload(), PluginPage.readAll(), blocked, ui);
+		return new PluginShelf(folder, others, core, new PluginDownload(), PluginPage.readAll(), new Around() {
+			@Override
+			public Blocked getBlocked() {
+				try {
+					return lock(folder).mayChange() ? null : Blocked.ANOTHER_OPEN;
+				} catch (PluginFolderLock.NoLocksException e) {
+					Debug.println(PluginShelf.class, "Nobody can tell who uses " + folder, e);
+					return Blocked.NO_LOCKS;
+				} catch (IOException e) {
+					Debug.println(PluginShelf.class, "Can't change plug-ins in " + folder, e);
+					return Blocked.NOT_WRITABLE;
+				}
+			}
+
+			@Override
+			public boolean isAnotherOpen() {
+				try {
+					return lock(folder).isAnotherOpen();
+				} catch (IOException e) { // getBlocked says it
+					Debug.println(PluginShelf.class, "Nobody can tell who uses " + folder, e);
+					return false;
+				}
+			}
+		}, ui);
 	}
 
 	private static synchronized PluginFolderLock lock(File folder) throws IOException {
@@ -161,20 +205,35 @@ public final class PluginShelf {
 	}
 
 	/** For tests: with a server on this computer and other texts. */
-	PluginShelf(File folder, Collection<PluginCopy> others, Version core, PluginDownload download, Map<String, PluginPage> pages, Blocked blocked,
+	PluginShelf(File folder, Collection<PluginCopy> others, Version core, PluginDownload download, Map<String, PluginPage> pages, Around around,
 			Executor ui) throws IOException {
 		this.folder = folder;
+		this.others = new ArrayList<PluginCopy>(others);
+		this.around = around;
 		this.core = core;
 		this.download = download;
 		this.installer = new PluginInstaller(folder, download, new PluginUnpacker(), new Disk());
 		this.ui = ui;
-		this.blocked = blocked;
+		pages.forEach((name, page) -> entry(name).page = page);
+		read(around.getBlocked());
+		anotherOpen = blocked == Blocked.ANOTHER_OPEN || around.isAnotherOpen();
+		refresh();
+		clock.scheduleWithFixedDelay(this::lookAround, LOOK, LOOK, TimeUnit.MILLISECONDS);
+	}
+
+	/** Reads what is on the disk now. @param now what the others and the disk allow */
+	private void read(Blocked now) throws IOException {
+		trouble = PluginExchange.getTrouble(folder);
+		boolean isReadable = trouble == null || trouble.isReadable();
+		blocked = now != null ? now : trouble == null ? null : isReadable ? Blocked.UNFINISHED : Blocked.UNREADABLE;
 		WaitingChanges changes = null;
-		try {
-			changes = new WaitingChanges(folder, others, core);
-		} catch (IOException e) {
-			Debug.println(getClass(), "Can't read what waits for the restart", e);
-			this.blocked = blocked == null ? Blocked.UNREADABLE : blocked;
+		if (isReadable) {
+			try {
+				changes = new WaitingChanges(folder, others, core);
+			} catch (IOException e) { // just now
+				Debug.println(getClass(), "Can't read what waits for the restart", e);
+				blocked = blocked == null || blocked == Blocked.UNFINISHED ? Blocked.UNREADABLE : blocked;
+			}
 		}
 		this.waiting = changes;
 		if (changes != null) {
@@ -184,9 +243,71 @@ public final class PluginShelf {
 			copies.addAll(PluginCopy.readUserFolder(folder));
 			this.set = new PluginSet(copies, core);
 		}
-		pages.forEach((name, page) -> entry(name).page = page);
 		addCopies();
+	}
+
+	/**
+	 * Looks, on the thread of the clock, whether the other UnBBayes was closed. What that one left to do is read then. The installed plug-ins
+	 * are the same, because files are exchanged only while a single UnBBayes is starting.
+	 */
+	private void lookAround() {
+		if (closed) {
+			return;
+		}
+		boolean another = around.isAnotherOpen();
+		Blocked now = blocked == Blocked.ANOTHER_OPEN ? around.getBlocked() : Blocked.ANOTHER_OPEN;
+		ui.execute(() -> {
+			if (closed) {
+				return;
+			}
+			boolean isFree = blocked == Blocked.ANOTHER_OPEN && now != Blocked.ANOTHER_OPEN;
+			boolean isOther = another != anotherOpen;
+			anotherOpen = another;
+			if (isFree) {
+				readAgain(now);
+			} else if (isOther) {
+				listener.run();
+			}
+		});
+	}
+
+	private void readAgain(Blocked now) {
+		try {
+			read(now);
+		} catch (IOException e) {
+			Debug.println(getClass(), "Can't read the plug-ins", e);
+			blocked = Blocked.NOT_WRITABLE;
+		}
 		refresh();
+	}
+
+	/** <i>Try again</i> for {@link Blocked#NOT_WRITABLE}: looks whether the folder can be written now, and saves what couldn't be saved. */
+	public void retry() {
+		if (blocked != Blocked.NOT_WRITABLE) {
+			return;
+		}
+		if (unsaved) {
+			blocked = null;
+			save();
+			refresh();
+		} else {
+			readAgain(around.getBlocked());
+		}
+	}
+
+	/**
+	 * Puts aside what can't be read, for {@link Blocked#UNREADABLE}. <b>Restart then.</b>
+	 * @throws IOException if a file couldn't be moved. It can be done again
+	 */
+	public void putAside() throws IOException {
+		if (blocked != Blocked.UNREADABLE) {
+			return;
+		}
+		File kept = KeptFiles.getFolder();
+		if (kept == null) {
+			throw new IOException("There is no folder of the user");
+		}
+		PutAside.run(folder, others, kept);
 	}
 
 	private static Thread daemon(Runnable work, String name) {
@@ -262,8 +383,13 @@ public final class PluginShelf {
 	/** Says why an installed one isn't in use. */
 	private void explain(PluginEntry entry, Map<String, PluginCopy> used) {
 		entry.problem = null;
+		entry.unused = null;
 		PluginCopy copy = entry.getCopy();
-		if (copy == null || entry.used != null) {
+		if (copy == null) {
+			return;
+		}
+		if (entry.used != null) {
+			explainNewer(entry, used);
 			return;
 		}
 		Version from = copy.getUnBBayes().getFrom();
@@ -283,6 +409,40 @@ public final class PluginShelf {
 		});
 	}
 
+	/** Says why an older copy is in use, if the newest one can't be. */
+	private void explainNewer(PluginEntry entry, Map<String, PluginCopy> used) {
+		Version now = entry.used.getContains().get(entry.getId());
+		if (now == null) { // versions of the ZIP and of its plug-ins can't be compared
+			return;
+		}
+		PluginCopy newest = entry.used;
+		for (PluginCopy each : entry.copies) {
+			Version version = each.getContains().get(entry.getId());
+			if (version != null && version.compareTo(newest.getContains().get(entry.getId())) > 0) {
+				newest = each;
+			}
+		}
+		if (newest == entry.used) {
+			return;
+		}
+		if (!newest.getUnBBayes().allows(core)) {
+			entry.unused = newest;
+			entry.problem = Problem.NEWEST_NEEDS_UNBBAYES;
+			Version from = newest.getUnBBayes().getFrom();
+			entry.problemVersion = from.getMajor() < core.getMajor() ? String.valueOf(from.getMajor()) : text(from);
+			return;
+		}
+		for (Map.Entry<String, PluginNeed> each : newest.getNeeds().entrySet()) {
+			PluginCopy there = used.get(each.getKey());
+			if (!each.getValue().allows(there == null ? null : there.getContains().get(each.getKey()))) {
+				entry.unused = newest;
+				entry.problem = Problem.NEWEST_NEEDS_ANOTHER;
+				entry.problemName = each.getKey();
+				return;
+			}
+		}
+	}
+
 	/** @param listener hears, on the interface thread, that something is different */
 	public void setListener(Runnable listener) {
 		this.listener = listener;
@@ -295,6 +455,26 @@ public final class PluginShelf {
 	/** @return why nothing can be changed; null if it can */
 	public Blocked getBlocked() {
 		return blocked;
+	}
+
+	/** @return why the last start couldn't finish, for {@link Blocked#UNFINISHED}; null if it did */
+	public PluginExchange.Trouble getTrouble() {
+		return trouble;
+	}
+
+	/** @return whether another UnBBayes is open. A restart changes nothing until it is closed */
+	public boolean isAnotherOpen() {
+		return anotherOpen;
+	}
+
+	/** @param made how many changes the last start made, if this window opens because of it */
+	public void setMade(int made) {
+		this.made = made;
+	}
+
+	/** @return how many changes the last start made; 0 if the window wasn't opened by a restart */
+	public int getMade() {
+		return made;
 	}
 
 	/** @return where the user's plug-ins are */
@@ -411,7 +591,7 @@ public final class PluginShelf {
 
 	/** @return the copy that <i>Remove</i> takes: the one that the list shows, or else another one in the user's folder; null if there is none */
 	private static PluginCopy getRemovable(PluginEntry entry) {
-		PluginCopy shown = entry.getCopy();
+		PluginCopy shown = entry.unused != null ? entry.unused : entry.getCopy(); // the one with the problem
 		return shown != null && shown.isChangeable() ? shown : entry.copies.stream().filter(PluginCopy::isChangeable).findFirst().orElse(null);
 	}
 
@@ -423,6 +603,9 @@ public final class PluginShelf {
 			each.takenBackWith.clear();
 			each.removable = null;
 			each.coming = null;
+			each.notChanged = null;
+			each.other = null;
+			each.replacement = null;
 			Offer before = each.offer;
 			each.offer = null;
 			WaitingChange waits = waiting == null ? null : waiting.get(each.getId());
@@ -442,12 +625,25 @@ public final class PluginShelf {
 				each.state = waits.getRelease() == null ? State.REMOVED
 						: downloading != null && queue.get(each.getId()) == downloading ? State.DOWNLOADING
 						: queue.containsKey(each.getId()) ? State.WAITS
+						: waits.getFailure() != null ? State.NOT_CHANGED
 						: each.isInstalled() ? State.UPDATED : State.INSTALLED;
+				if (each.state == State.NOT_CHANGED || waits.getRelease() == null && waits.getFailure() != null) {
+					each.state = State.NOT_CHANGED;
+					each.notChanged = waits.getFailure();
+					blame(each, waits);
+				}
 				String own = key;
 				waiting.getTakenBackWith(key).stream().filter(one -> !one.getKey().equals(own)).map(this::getEntryOf).forEach(each.takenBackWith::add);
 				continue;
 			}
 			each.removable = getRemovable(each);
+			each.replacement = list == null || each.failure != null ? null : getReplacement(each);
+			if (each.replacement != null) {
+				each.state = State.CAN_REPLACE;
+				offered.add(each);
+				each.offer = before;
+				continue;
+			}
 			boolean wanted = each.isInstalled() ? isNewer(each) : each.newest != null;
 			if (wanted && list != null) {
 				offered.add(each);
@@ -460,6 +656,61 @@ public final class PluginShelf {
 		}
 		look(offered);
 		listener.run();
+	}
+
+	/** Looks which other plug-in is to blame for a change that the last start couldn't make. */
+	private void blame(PluginEntry entry, WaitingChange change) {
+		if (change.getFailure() != WaitingChange.Failure.NEEDS_ANOTHER) {
+			return;
+		}
+		Map<String, PluginNeed> needs = change.getRelease() == null ? Collections.<String, PluginNeed>emptyMap() : change.getRelease().getNeeds();
+		for (Map.Entry<String, PluginNeed> need : needs.entrySet()) {
+			for (WaitingChange each : waiting.getChanges()) {
+				Version version = each == change || each.getRelease() == null ? null : each.getRelease().getContains().get(need.getKey());
+				if (version != null && (each.getFailure() != null || !need.getValue().allows(version))) {
+					blame(entry, getEntryOf(each), need.getValue().allows(version) ? PluginEntry.Blame.NEEDED : PluginEntry.Blame.STOPS, each.getTo());
+					return;
+				}
+			}
+			PluginCopy there = set.getUsed().get(need.getKey());
+			if (!need.getValue().allows(there == null ? null : there.getContains().get(need.getKey()))) {
+				PluginEntry other = find(need.getKey());
+				Version from = need.getValue().getFrom();
+				blame(entry, other == null ? new PluginEntry(need.getKey()) : other, PluginEntry.Blame.NEEDED, from == null ? "" : from.toString());
+				return;
+			}
+		}
+		waiting.getChanges().stream().filter(each -> each.getFailure() != null && each.getFailure() != WaitingChange.Failure.NEEDS_ANOTHER).findFirst()
+				.ifPresent(each -> blame(entry, getEntryOf(each), PluginEntry.Blame.TOGETHER, null));
+	}
+
+	private static void blame(PluginEntry entry, PluginEntry other, PluginEntry.Blame why, String version) {
+		entry.other = other;
+		entry.blame = why;
+		entry.otherVersion = version;
+	}
+
+	/** @return the plug-in that this one became part of, if that one can take its place; null otherwise */
+	private PluginEntry getReplacement(PluginEntry entry) {
+		String name = entry.page == null ? null : entry.page.getReplacedBy();
+		PluginEntry next = name == null ? null : entries.get(name);
+		if (next == null || waiting == null || entry.removable == null || !next.isInstalled() && next.newest == null) {
+			return null;
+		}
+		WaitingChange waits = waiting.get(name);
+		if (waits != null && waits.getRelease() == null) {
+			return null; // it goes away
+		}
+		// others may still need the old one, unless the new one has everything that was in it
+		boolean hasAll = next.newest != null && next.newest.getContains().keySet().containsAll(entry.removable.getContains().keySet());
+		WaitingChanges.Removal removal = waiting.getRemovedWith(entry.removable);
+		return hasAll || removal.getRemoved().size() == 1 && removal.getTakenBack().isEmpty() && removal.getStopping().isEmpty() ? next : null;
+	}
+
+	/** @return the version of the one that comes in its place; null if that one is there or comes already */
+	private PluginRelease getReplacing(PluginEntry entry) {
+		PluginEntry next = entry.replacement;
+		return next == null || next.isInstalled() && !isNewer(next) || waiting.get(next.getId()) != null ? null : next.newest;
 	}
 
 	private PluginEntry getEntryOf(WaitingChange waits) {
@@ -482,8 +733,13 @@ public final class PluginShelf {
 		PluginList published = list;
 		List<InstalledPlugin> installed = waiting.getInstalled();
 		Map<PluginEntry, PluginRelease> releases = new LinkedHashMap<PluginEntry, PluginRelease>();
-		offered.forEach(each -> releases.put(each, each.getRelease()));
+		offered.forEach(each -> releases.put(each, each.replacement != null ? getReplacing(each) : each.getRelease()));
+		// one whose replacement is there already needs no plan
+		releases.values().removeIf(each -> each == null);
 		List<PluginEntry> updates = offered.stream().filter(PluginEntry::isInstalled).collect(Collectors.toList());
+		// the version that failed may not fit any more, after something else was changed: then the newest one is tried
+		Map<PluginEntry, PluginRelease> newest = new HashMap<PluginEntry, PluginRelease>();
+		offered.stream().filter(each -> each.failure != null && each.newest != null && each.newest != each.getRelease()).forEach(each -> newest.put(each, each.newest));
 		clock.schedule(() -> ui.execute(() -> {
 			if (now == change && offered.stream().anyMatch(each -> each.state == State.CHECKING)) {
 				slow = true;
@@ -492,15 +748,28 @@ public final class PluginShelf {
 		}), SLOW, TimeUnit.MILLISECONDS);
 		thinking.execute(() -> {
 			Map<PluginEntry, UpdatePlan> plans = new LinkedHashMap<PluginEntry, UpdatePlan>();
-			releases.forEach((entry, release) -> plans.put(entry, UpdatePlan.of(Collections.singleton(release), installed, published, core)));
+			releases.forEach((entry, release) -> {
+				UpdatePlan plan = UpdatePlan.of(Collections.singleton(release), installed, published, core);
+				if (!plan.isPossible() && newest.containsKey(entry)) {
+					UpdatePlan other = UpdatePlan.of(Collections.singleton(newest.get(entry)), installed, published, core);
+					plan = other.isPossible() ? other : plan;
+				}
+				plans.put(entry, plan);
+			});
 			List<PluginRelease> all = new ArrayList<PluginRelease>();
+			Set<PluginEntry> replaced = new LinkedHashSet<PluginEntry>();
 			UpdatePlan together = null;
 			for (PluginEntry each : updates) { // one that stops another is left out, and also one that does so only together with others
-				if (isQuiet(plans.get(each))) {
+				if (!releases.containsKey(each)) {
+					replaced.add(each);
+				} else if (all.contains(releases.get(each))) { // two became part of the same one, or that one is updated itself
+					replaced.add(each);
+				} else if (isQuiet(plans.get(each))) {
 					all.add(releases.get(each));
 					UpdatePlan more = UpdatePlan.of(all, installed, published, core);
 					if (isQuiet(more)) {
 						together = more;
+						replaced.add(each);
 					} else {
 						all.remove(all.size() - 1);
 					}
@@ -509,7 +778,7 @@ public final class PluginShelf {
 			UpdatePlan plan = together;
 			ui.execute(() -> {
 				if (now == change) { // otherwise another answer is on its way
-					offer(plans, plan);
+					offer(plans, plan, replaced);
 				}
 			});
 		});
@@ -519,10 +788,14 @@ public final class PluginShelf {
 		return plan.isPossible() && plan.getStopping().isEmpty();
 	}
 
-	private void offer(Map<PluginEntry, UpdatePlan> plans, UpdatePlan together) {
+	/** @param included the entries that Update all takes, as far as they aren't in the plan themselves */
+	private void offer(Map<PluginEntry, UpdatePlan> plans, UpdatePlan together, Set<PluginEntry> included) {
 		slow = false;
 		plans.forEach((entry, plan) -> {
 			if (plan.isPossible()) {
+				if (entry.failure != null) {
+					entry.failed = plan.getWanted().get(0);
+				}
 				Offer offer = new Offer(plan.getWanted().get(0), plan.isCertain());
 				plan.getAlsoUpdated().forEach(each -> offer.alsoUpdated.add(entry(each.getName())));
 				plan.getAlsoInstalled().forEach(each -> offer.alsoInstalled.add(entry(each.getName())));
@@ -541,6 +814,8 @@ public final class PluginShelf {
 			together.getWanted().forEach(each -> all.add(entry(each.getName())));
 			together.getAlsoUpdated().forEach(each -> all.add(entry(each.getName())));
 		}
+		included.stream().filter(each -> each.replacement != null).forEach(all::add);
+		all.removeIf(each -> !each.isInstalled()); // one that only comes in the place of another
 		updatable = Collections.unmodifiableList(new ArrayList<PluginEntry>(all));
 		listener.run();
 	}
@@ -553,8 +828,16 @@ public final class PluginShelf {
 		if (blocked != null || waiting == null || list == null || wanted.isEmpty()) {
 			return;
 		}
-		UpdatePlan plan = UpdatePlan.of(wanted.stream().map(PluginEntry::getRelease).filter(each -> each != null).collect(Collectors.toList()),
-				waiting.getInstalled(), list, core);
+		List<PluginEntry> old = wanted.stream().filter(each -> each.replacement != null).collect(Collectors.toList());
+		List<PluginRelease> releases = wanted.stream().map(each -> each.replacement == null ? each.getRelease() : getReplacing(each))
+				.filter(each -> each != null).distinct().collect(Collectors.toList());
+		if (releases.isEmpty()) {
+			replace(old);
+			save();
+			refresh();
+			return;
+		}
+		UpdatePlan plan = UpdatePlan.of(releases, waiting.getInstalled(), list, core);
 		if (!plan.isPossible()) {
 			refresh(); // something changed since it was offered
 			return;
@@ -575,10 +858,64 @@ public final class PluginShelf {
 			batch.add(each.getName());
 		}
 		stopped.forEach(this::forget);
+		replace(old);
 		if (idle) {
 			downloadNext();
 		}
 		refresh();
+	}
+
+	/** Removes those that became part of another one, which is there or comes. */
+	private void replace(List<PluginEntry> old) {
+		for (PluginEntry each : old) {
+			if (each.removable != null && waiting.get(each.removable.getKey()) == null) {
+				WaitingChanges.Removal removal = waiting.getRemovedWith(each.removable);
+				if (removal.getRemoved().size() == 1 && removal.getTakenBack().isEmpty() && removal.getStopping().isEmpty()) {
+					waiting.remove(each.removable);
+				}
+			}
+		}
+	}
+
+	/** @return the removals of those that became part of this one, and that stay if it doesn't come */
+	private List<WaitingChange> getReplacedBy(String name) {
+		return waiting.getChanges().stream().filter(each -> each.getRelease() == null).filter(each -> {
+			PluginEntry entry = getEntryOf(each);
+			return entry.page != null && name.equals(entry.page.getReplacedBy());
+		}).collect(Collectors.toList());
+	}
+
+	/**
+	 * <i>Try again</i> for plug-ins that failed, and for changes that the last start couldn't make because their download isn't ready.
+	 * @param again entries in {@link State#FAILED} or {@link State#NOT_CHANGED}
+	 */
+	public void getAgain(Collection<PluginEntry> again) {
+		if (blocked != null || waiting == null || list == null) {
+			return;
+		}
+		boolean wasWaiting = false;
+		for (PluginEntry each : again) {
+			if (each.state == State.NOT_CHANGED && each.coming != null) {
+				WaitingChange waits = waiting.get(each.getId());
+				if (waits != null) {
+					fail(each.getId(), Kind.NOT_READY);
+					wasWaiting = true;
+				}
+				each.coming = null; // the next refresh would do it
+			}
+		}
+		if (wasWaiting) {
+			save();
+		}
+		get(again.stream().filter(each -> each.failure != null).collect(Collectors.toList()));
+		if (wasWaiting) {
+			refresh();
+		}
+	}
+
+	/** <i>Don't update</i>, <i>Don't install</i> and <i>Don't remove</i>: takes back changes that the last start couldn't make. */
+	public void giveUp(Collection<PluginEntry> entries) {
+		entries.forEach(this::undo);
 	}
 
 	private static void drop(Job job) {
@@ -639,7 +976,14 @@ public final class PluginShelf {
 		if (queue.get(job.release.getName()) == job) { // otherwise it was taken back, or asked for again
 			queue.remove(job.release.getName());
 			if (problem != null) {
+				if (problem.getKind() == Kind.NOT_SAVED) {
+					entry(job.release.getName()).notSaved = getReason(job.release, problem);
+				}
 				fail(job.release.getName(), problem.getKind());
+				if (problem.getKind() == Kind.RESTART_FIRST) { // downloading again doesn't help
+					trouble = PluginExchange.getTrouble(folder);
+					blocked = trouble == null ? null : trouble.isReadable() ? Blocked.UNFINISHED : Blocked.UNREADABLE;
+				}
 			}
 		}
 		save();
@@ -647,6 +991,23 @@ public final class PluginShelf {
 			downloadNext();
 		}
 		refresh();
+	}
+
+	/** @return why a file couldn't be saved: the system says it in its own language, if at all, so this looks itself */
+	private PluginEntry.NotSaved getReason(PluginRelease release, PluginInstallException problem) {
+		File there = folder;
+		while (there != null && !there.isDirectory()) {
+			there = there.getParentFile();
+		}
+		if (there != null && there.getUsableSpace() < UNPACKED * release.getSize()) {
+			return PluginEntry.NotSaved.DISK_FULL;
+		}
+		for (Throwable each = problem; each != null; each = each.getCause()) {
+			if (each instanceof AccessDeniedException) {
+				return PluginEntry.NotSaved.NOT_ALLOWED;
+			}
+		}
+		return there == null || !there.canWrite() ? PluginEntry.NotSaved.NOT_ALLOWED : PluginEntry.NotSaved.IN_USE;
 	}
 
 	/** One that failed isn't changed, and neither are those that need it. The others go on. */
@@ -668,8 +1029,12 @@ public final class PluginShelf {
 		if (waiting.get(key) == null) {
 			return;
 		}
+		boolean isRemoval = waiting.get(key).getRelease() == null;
 		waiting.getTakenBackWith(key).forEach(this::forget);
 		waiting.takeBack(key);
+		if (!isRemoval) {
+			getReplacedBy(key).forEach(each -> waiting.takeBack(each.getKey()));
+		}
 	}
 
 	/** Stops the download of a change that isn't made any more. */
@@ -682,10 +1047,17 @@ public final class PluginShelf {
 
 	private void save() {
 		try {
-			waiting.save();
+			unsaved = true;
+			List<WaitingChange> gone = waiting.save().stream().filter(each -> !queue.containsKey(each.getKey()) && each.getFailure() == null)
+					.collect(Collectors.toList());
+			if (!gone.isEmpty()) { // somebody deleted what was ready. Nothing is left out in silence
+				gone.stream().filter(each -> waiting.get(each.getKey()) != null).forEach(each -> fail(each.getKey(), Kind.NOT_READY));
+				waiting.save();
+			}
+			unsaved = false;
 		} catch (IOException e) {
 			Debug.println(getClass(), "Can't write down what waits for the restart", e);
-			blocked = Blocked.NOT_WRITABLE;
+			blocked = blocked == null ? Blocked.NOT_WRITABLE : blocked;
 		}
 	}
 
@@ -751,7 +1123,7 @@ public final class PluginShelf {
 		cancel();
 		listener = () -> { };
 		thinking.shutdown();
-		clock.shutdownNow();
+		clock.shutdown(); // not at once: an interrupted thread would close the file with the locks
 		downloads.shutdown();
 	}
 }

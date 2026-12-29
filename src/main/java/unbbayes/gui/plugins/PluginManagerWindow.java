@@ -13,6 +13,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,7 @@ import javax.swing.JOptionPane;
 import org.java.plugin.registry.PluginDescriptor;
 
 import unbbayes.gui.plugins.PluginWords.Question;
+import unbbayes.gui.util.DocsBrowser;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
@@ -188,13 +190,30 @@ public final class PluginManagerWindow extends JDialog {
 		}
 
 		@Override
-		public void restart() {
+		public void restart(PluginManagerPanel.Step before) {
 			dispose();
 			EventQueue.invokeLater(() -> quit.accept(() -> {
-				if (again != null) {
-					Restarter.start(again);
+				if (before != null) {
+					try {
+						before.run();
+					} catch (IOException e) { // the next start shows the same box again
+						Debug.println(PluginManagerWindow.class, "Can't put aside what waited", e);
+						say(owner, words.get("notWritable", shelf.getFolder()));
+					}
+				}
+				if (again != null && !Restarter.start(again)) { // without a command, the button only said Quit
+					say(owner, words.get("startAgain"));
 				}
 			}));
+		}
+
+		private void say(Component over, String text) {
+			JOptionPane.showMessageDialog(over, text, words.get("title"), JOptionPane.PLAIN_MESSAGE);
+		}
+
+		@Override
+		public void browse(URI page) {
+			DocsBrowser.open(PluginManagerWindow.this, page, DocsBrowser.DESKTOP, DocsBrowser.DIALOG);
 		}
 
 		@Override

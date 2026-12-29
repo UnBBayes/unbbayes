@@ -81,6 +81,16 @@ public final class DocsLinks {
 	}
 
 	/**
+	 * Where a newer UnBBayes can be downloaded, for the plug-in manager (#4070).
+	 *
+	 * @param locale the UI's locale; {@code null} means English
+	 * @return the Portuguese install page, which has the downloads, for Portuguese; the English downloads page otherwise
+	 */
+	public static URI downloads(Locale locale) {
+		return URI.create(base() + (isPortuguese(locale) ? "pt/instalar/" : "get-started/downloads/"));
+	}
+
+	/**
 	 * The page on using the assistant with a hosted model: the key, what is sent, and the
 	 * service's own rules (#1062, #2906).
 	 *

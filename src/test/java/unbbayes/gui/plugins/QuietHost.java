@@ -1,6 +1,7 @@
 package unbbayes.gui.plugins;
 
 import java.io.File;
+import java.net.URI;
 
 import unbbayes.gui.plugins.PluginWords.Question;
 
@@ -12,7 +13,10 @@ class QuietHost implements PluginManagerPanel.Host {
 	boolean canStart = true;
 	int closed;
 	int restarted;
+	/** what has to be done before the restart; null if nothing has */
+	PluginManagerPanel.Step before;
 	File opened;
+	URI browsed;
 
 	@Override
 	public boolean ask(Question question) {
@@ -26,8 +30,14 @@ class QuietHost implements PluginManagerPanel.Host {
 	}
 
 	@Override
-	public void restart() {
+	public void restart(PluginManagerPanel.Step step) {
 		restarted++;
+		before = step;
+	}
+
+	@Override
+	public void browse(URI page) {
+		browsed = page;
 	}
 
 	@Override
