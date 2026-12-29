@@ -62,11 +62,6 @@ final class KeptObservation {
 		return numbers != null || number == null && states.size() > 1;
 	}
 
-	/** @return whether it is entered as numbers, whose meaning depends on the algorithm: likelihoods or new probabilities (#2989) */
-	boolean isWithNumbers() {
-		return numbers != null || states.size() > 1;
-	}
-
 	/** @return the same observation after the node's states got other names, from the old name to the new one (#3814) */
 	KeptObservation renamed(Map<String, String> names) {
 		if (number != null) {
