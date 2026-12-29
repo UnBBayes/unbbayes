@@ -40,7 +40,8 @@ import unbbayes.web.rest.ApiError;
  * <li>{@code GET /api/account}: who is signed in, how, and which providers there are; for a visitor, a guest's limits;</li>
  * <li>{@code PATCH /api/account}: a new display name;</li>
  * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
- * <li>{@code GET /api/account/deletion}: what deleting the account would delete (#3824);</li>
+ * <li>{@code GET /api/account/deletion}: what deleting the account would delete (#3824), and who could take each shared
+ * network over (#3825);</li>
  * <li>{@code DELETE /api/account}: delete it, after a recent sign-in; this cannot be undone;</li>
  * <li>{@code GET /api/account/data}: everything the account has, as a ZIP (#3825);</li>
  * <li>{@code POST /api/account/claimable}: the networks this browser made before, which the account can claim (#1348);</li>
@@ -208,11 +209,20 @@ class AccountController {
 	}
 
 	/**
+	 * The body of {@code DELETE /api/account}, which may be left out.
+	 *
+	 * @param handOver who takes a shared network over, by the network's id (#3825); the others are deleted
+	 */
+	record Deletion(Map<String, UUID> handOver) {
+	}
+
+	/**
 	 * Deletes the account. It does not ask whether this server lets networks be deleted ({@code unbbayes.web.allow-delete}):
-	 * that protects networks from people they don't belong to, and this account is the caller's own.
+	 * that protects networks from people they don't belong to, and this account is the caller's own. If a network can't be
+	 * handed over as asked, the answer is 409 and nothing is deleted.
 	 */
 	@DeleteMapping("/api/account")
-	ResponseEntity<Object> delete(HttpServletRequest request) {
+	ResponseEntity<Object> delete(HttpServletRequest request, @RequestBody(required = false) Deletion body) {
 		Optional<SignedInSession> session = signedIn(request);
 		if (session.isEmpty()) {
 			return signedOut();
@@ -221,10 +231,17 @@ class AccountController {
 			return notRecent();
 		}
 		UUID user = session.get().userId();
-		if (!deletion.delete(user, Instant.now())) {
-			return signedOut(); // another tab was faster
+		Map<String, UUID> handOver = body == null || body.handOver() == null ? Map.of() : body.handOver();
+		try {
+			if (!deletion.delete(user, Instant.now(), handOver)) {
+				return signedOut(); // another tab was faster
+			}
+		} catch (AccountDeletion.Refused refused) {
+			return answer(HttpStatus.CONFLICT, new ApiError(refused.code(), "network " + refused.network() + " can't be handed over",
+					"Load the page again and choose again."));
 		}
 		sessions.accountDeleted(request, user);
+		deletion.handedOver(handOver.keySet());
 		return answer(HttpStatus.NO_CONTENT, null);
 	}
 

@@ -30,8 +30,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.access.ShareLinks;
 import unbbayes.web.auth.MockProvider.Person;
+import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Ownership;
 
@@ -364,10 +366,106 @@ class AccountDeletionTest {
 		assertCleared(user); // with the membership
 	}
 
+	/** Signs in somebody who joins a network by a link with this role. */
+	private static TestBrowser join(TestBrowser owner, Person person, String id, String role) throws Exception {
+		TestBrowser browser = signIn(person);
+		redeem(browser, share(owner, id, role, null));
+		assertEquals(200, status(browser, "POST", "/api/v1/networks/" + id + "/members"));
+		return browser;
+	}
+
+	private static HttpResponse<String> deleteHandingOver(TestBrowser browser, String network, UUID to) throws Exception {
+		return browser.script("DELETE", "/api/account",
+				new JSONObject().put("handOver", new JSONObject().put(network, to.toString())).toString());
+	}
+
+	private UUID ownerOf(String network) {
+		return jdbc.queryForObject("SELECT owner_user_id FROM network WHERE id = ? AND deleted_at IS NULL", UUID.class, network);
+	}
+
+	@Test
+	void aHandedOverNetworkStaysWithItsNewOwnerAndItsLinks() throws Exception {
+		Person ana = person("Ana");
+		Person ben = person("Ben");
+		Person vera = person("Vera");
+		TestBrowser owner = signIn(ana);
+		String kept = create(owner);
+		String deleted = create(owner);
+		TestBrowser editor = join(owner, ben, kept, "editor");
+		join(owner, vera, kept, "viewer");
+		JSONObject link = share(owner, kept, "viewer", null);
+		assertEquals(200, owner.script("PUT", "/api/networks/" + kept + "/editing", "{\"onlyOwner\":true}").statusCode());
+
+		JSONObject preview = new JSONObject(owner.send("GET", "/api/account/deletion", null).body());
+		assertEquals(2, preview.getInt("networks"));
+		JSONArray handOver = preview.getJSONArray("handOver");
+		assertEquals(1, handOver.length(), "only the shared one asks for a choice");
+		assertEquals(kept, handOver.getJSONObject(0).getString("id"));
+		JSONArray editors = handOver.getJSONObject(0).getJSONArray("editors");
+		assertEquals(1, editors.length(), "a viewer can't take it over");
+		assertEquals("Ben", editors.getJSONObject(0).getString("name"));
+
+		TestSocket socket = open(editor, SERVER.base, kept);
+		assertEquals("viewer", socket.next("ready").getJSONObject("shared").getString("role"), "only the owner edits");
+		HttpResponse<String> answer = deleteHandingOver(owner, kept, userOf(ben));
+		assertEquals(204, answer.statusCode(), answer.body());
+
+		assertEquals(userOf(ben), ownerOf(kept));
+		assertNotEquals(200, status(editor, "GET", "/api/v1/networks/" + deleted));
+		assertEquals(1, new JSONArray(editor.send("GET", "/api/v1/networks/" + kept + "/members", null).body()).length(),
+				"Vera stays; Ben owns it now");
+		TestBrowser someone = visitor();
+		assertEquals(200, redeem(someone, link).statusCode(), "the link still works");
+		TestSocket again = open(editor, SERVER.base, kept);
+		assertFalse(again.next("ready").has("shared"), "it is the owner's now");
+		again.op("add_node", "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"]}");
+		again.next("accepted");
+	}
+
+	@Test
+	void nothingIsDeletedIfANetworkCantBeHandedOver() throws Exception {
+		Person ana = person("Ana");
+		Person vera = person("Vera");
+		TestBrowser owner = signIn(ana);
+		String first = create(owner);
+		join(owner, vera, first, "viewer");
+		UUID user = userOf(ana);
+		Person cy = person("Cy");
+		TestBrowser stranger = signIn(cy);
+		String theirs = create(stranger);
+
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, first, userOf(vera))), "a viewer");
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, first, userOf(cy))), "no member");
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, first, UUID.randomUUID())), "nobody");
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, theirs, userOf(vera))), "another's network");
+
+		assertEquals(user, ownerOf(first));
+		assertEquals(1, rows("identities", "user_id", user));
+		assertTrue(owner.account().getBoolean("signedIn"));
+	}
+
+	@Test
+	void somebodyWithAsManyNetworksAsAnAccountKeepsCantTakeAnother() throws Exception {
+		Person ana = person("Ana");
+		Person ben = person("Ben");
+		TestBrowser owner = signIn(ana);
+		String id = create(owner);
+		join(owner, ben, id, "editor");
+		int most = SERVER.context.getBean(AccountLimits.class).userNetworks();
+		for (int i = 0; i < most; i++) {
+			jdbc.update("INSERT INTO network (id, state, owner_user_id) VALUES (?, 'private', ?)", UUID.randomUUID().toString(),
+					userOf(ben));
+		}
+
+		assertEquals("409 recipient_full", code(deleteHandingOver(owner, id, userOf(ben))));
+		assertEquals(userOf(ana), ownerOf(id));
+	}
+
 	/** Another one than the server's, with these settings; it uses the same database, made for the tests. */
 	private AccountDeletion with(String purge, String retention) {
 		return new AccountDeletion(jdbc, SERVER.context.getBean(PlatformTransactionManager.class), networks,
-				SERVER.context.getBean(ShareLinks.class), purge, Duration.parse(retention));
+				SERVER.context.getBean(ShareLinks.class), SERVER.context.getBean(NetworkMembers.class),
+				SERVER.context.getBean(AccountLimits.class), purge, Duration.parse(retention));
 	}
 
 	private UUID deletedDaysAgo(int days) {
