@@ -26,7 +26,9 @@ import org.junit.Test;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.ssbn.FindingsCheck.Outcome;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -272,5 +274,30 @@ public class AnswerTest {
 		file.deleteOnExit();
 		Files.write(file.toPath(), text.toString().getBytes(StandardCharsets.UTF_8));
 		return file;
+	}
+
+	/** The engine takes away the arcs from observed numbers and adds nodes that only compare. The answer has the arcs of the model (#4151). */
+	@Test
+	public void anObservedNumberKeepsItsArcs() throws Exception {
+		commands.clearKnowledgeBase();
+		File folder = new File(FOLDER.getParentFile(), "ServerRoom");
+		model = new UbfIO().loadMebn(new File(folder, "ServerRoom.ubf"));
+		commands = new ModelController(model);
+		commands.loadFindings(new File(folder, "ServerRoom.plm"));
+		List<String> readings = Arrays.asList("Reading(S1)", "Reading(S2)", "Reading(S3)");
+		for (boolean number : new boolean[] {false, true}) {
+			if (number) { // the observed readings are between two numbers now
+				commands.makeNumber(model.getDomainResidentNode("Alarm"), new NodeNumber(NumericType.real(-50, 150)));
+				model.getDomainResidentNode("Alarm").setTableFunction("lpd2 truncate(normal(max { s : Reading(s) }, 1), -50, 150)");
+			}
+			answer = ask("Alarm", "R1");
+			assertEquals(readings, names(answer.parentsOf(node("Alarm(R1)"))));
+			assertEquals(Arrays.asList("Temperature(R1)"), names(answer.parentsOf(node("Reading(S1)"))));
+			assertEquals(Arrays.asList("Alarm(R1)", "Cooling(R1)", "Reading(S1)", "Reading(S2)", "Reading(S3)", "Temperature(R1)"),
+					names(answer.shown(Answer.Scope.DEPENDS)));
+			assertEquals(7, answer.getArcs());
+			assertTrue("the calculated network has fewer", answer.getNetwork().getEdges().stream()
+					.noneMatch(arc -> arc.getOriginNode() == node("Reading(S1)")));
+		}
 	}
 }

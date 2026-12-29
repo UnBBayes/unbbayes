@@ -86,7 +86,7 @@ final class Answer {
 		for (Node node : network.getNodes()) {
 			if (names.containsKey(node)) {
 				nodes.add(node);
-				List<Node> found = parentsBehindHelpers(node);
+				List<Node> found = ssbn.getNumbers() == null ? parentsBehindHelpers(node) : parentsInModel(node);
 				parents.put(node, found);
 				arcs += found.size();
 				first.put(node, beliefs(node));
@@ -190,6 +190,25 @@ final class Answer {
 			names.put(node, resident.getName() + "(" + String.join(", ", entities) + ")");
 			residents.put(node, resident);
 		}
+	}
+
+	/**
+	 * In a network with numbers (#4151), the engine takes away the arc from an observed number to its child, because the value is in the child's
+	 * table already. What was built still has it.
+	 */
+	private List<Node> parentsInModel(Node child) {
+		SSBNNode built = ssbn.getNumbers().getNodeOfModel(child);
+		if (built == null) {
+			return parentsBehindHelpers(child);
+		}
+		List<Node> found = new ArrayList<Node>();
+		for (SSBNNode parent : built.getParents()) {
+			Node node = parent.getProbNode() == null ? null : inNetwork(network, parent.getProbNode());
+			if (node != null && names.containsKey(node) && !found.contains(node)) {
+				found.add(node);
+			}
+		}
+		return found;
 	}
 
 	private List<Node> parentsBehindHelpers(Node child) {
