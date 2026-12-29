@@ -37,16 +37,19 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Function;
 
+import javax.accessibility.Accessible;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
+import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.LayoutFocusTraversalPolicy;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.border.AbstractBorder;
@@ -72,6 +75,9 @@ import unbbayes.util.Debug;
  * <li>The frames can also stand {@linkplain Arrangement#TILE next to each other} or
  * {@linkplain Arrangement#CASCADE one behind the other}. The row of tabs stays.</li>
  * </ul>
+ * The {@linkplain #setStart(JComponent, String) start page} has the first tab, which can't be closed. It is no frame (D2): it
+ * lies over the desktop, and while it shows, no frame is selected.
+ * <p>
  * Only the {@linkplain WindowStyle#NEW new window} makes one. Use it on the interface thread, like every Swing component.
  */
 class WindowTabs extends JPanel {
@@ -125,6 +131,15 @@ class WindowTabs extends JPanel {
 	private boolean syncWaits;
 	private Arrangement arrangement = Arrangement.TABS;
 	private boolean canTile;
+	/** The start page and its tab, or null; see {@link #setStart(JComponent, String)}. */
+	private JComponent startPage;
+	private StartTab startTab;
+	private Sides sides;
+	private boolean startShown;
+	/** The frame that took the start page away in the event of now, or a dialog that did and is still open. */
+	private JInternalFrame leftFor;
+	/** The frames are being moved, which can select one without anybody wanting to see it. */
+	private boolean moving;
 
 	private final FrameListener frameListener = new FrameListener();
 	private final Timer check = new Timer(CHECK_AFTER, e -> checkShown());
@@ -195,8 +210,175 @@ class WindowTabs extends JPanel {
 	@Override
 	public void doLayout() {
 		super.doLayout();
+		if (sides != null) {
+			sides.doLayout();
+		}
 		for (Tab tab : tabs) {
 			place(tab);
+		}
+	}
+
+	// ---- the start page
+
+	/**
+	 * Gives the start page the first tab. It shows whenever no frame is open, and when the user chooses it.
+	 *
+	 * @param page an opaque component; it is told to be visible each time it comes to the front
+	 * @param name the word on its tab
+	 */
+	void setStart(JComponent page, String name) {
+		startPage = page;
+		startTab = new StartTab(name);
+		row.add(startTab, 0);
+		page.setVisible(false);
+		page.addMouseListener(new MouseAdapter() {
+			// a click beside its buttons would go to the frame below it
+		});
+		remove(desktop);
+		sides = new Sides();
+		add(sides, BorderLayout.CENTER);
+		sync();
+	}
+
+	/** @return whether the start page is in front, so that no frame is selected */
+	boolean isStartShown() {
+		return startShown;
+	}
+
+	/** Brings the start page to the front, unless the selected frame refuses to lose the selection. */
+	void showStart() {
+		if (startPage == null || dialogIsOpen() || !deselect()) {
+			return;
+		}
+		startShown = true;
+		startPage.setVisible(true);
+		sides.follow();
+		Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		if (focused == null || SwingUtilities.isDescendingFrom(focused, desktop)) {
+			startPage.requestFocusInWindow(); // or the keys would go to a canvas that nobody sees
+		}
+	}
+
+	private void leaveStart(JInternalFrame frame) {
+		startShown = false;
+		leftFor = frame;
+		startPage.setVisible(false);
+		sides.follow();
+	}
+
+	/** @return whether no frame is selected now */
+	private boolean deselect() {
+		JInternalFrame selected = desktop.getSelectedFrame();
+		if (selected != null) {
+			try {
+				selected.setSelected(false);
+			} catch (PropertyVetoException e) {
+				Debug.println(getClass(), selected.getTitle() + " refused to leave the front", e);
+				return false;
+			}
+			if (desktop.getSelectedFrame() == selected) {
+				desktop.setSelectedFrame(null); // a look and feel whose desktop doesn't follow
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The start page over the desktop. The desktop stays "showing" below it, because Swing ignores the selection of a frame
+	 * that isn't, and a plug-in that selects its frame has to bring it to the front. So the keyboard and screen readers have
+	 * to be told that only the page is there.
+	 */
+	private class Sides extends JPanel {
+
+		private static final long serialVersionUID = 1L;
+
+		Sides() {
+			super(null);
+			add(startPage);
+			add(desktop);
+			startPage.setFocusTraversalPolicyProvider(true);
+			setFocusTraversalPolicy(new OnlyThePage());
+		}
+
+		void follow() {
+			setFocusTraversalPolicyProvider(startShown);
+			repaint();
+		}
+
+		@Override
+		public void doLayout() {
+			startPage.setBounds(0, 0, getWidth(), getHeight());
+			desktop.setBounds(0, 0, getWidth(), getHeight());
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			return desktop.getPreferredSize();
+		}
+
+		@Override
+		public Dimension getMinimumSize() {
+			return desktop.getMinimumSize();
+		}
+
+		@Override
+		public boolean isOptimizedDrawingEnabled() {
+			return false; // they overlap
+		}
+
+		@Override
+		public AccessibleContext getAccessibleContext() {
+			if (accessibleContext == null) {
+				accessibleContext = new AccessibleJPanel() {
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public int getAccessibleChildrenCount() {
+						return 1;
+					}
+
+					@Override
+					public Accessible getAccessibleChild(int i) {
+						return i != 0 ? null : startShown ? (Accessible) startPage : desktop;
+					}
+				};
+			}
+			return accessibleContext;
+		}
+	}
+
+	/** Goes through the start page only, not through the frames below it. In use only while the page shows. */
+	private class OnlyThePage extends LayoutFocusTraversalPolicy {
+
+		private static final long serialVersionUID = 1L;
+
+		private Container of(Container container) {
+			return container == sides ? startPage : container;
+		}
+
+		@Override
+		public Component getComponentAfter(Container container, Component from) {
+			return super.getComponentAfter(of(container), from);
+		}
+
+		@Override
+		public Component getComponentBefore(Container container, Component from) {
+			return super.getComponentBefore(of(container), from);
+		}
+
+		@Override
+		public Component getFirstComponent(Container container) {
+			return super.getFirstComponent(of(container));
+		}
+
+		@Override
+		public Component getLastComponent(Container container) {
+			return super.getLastComponent(of(container));
+		}
+
+		@Override
+		public Component getDefaultComponent(Container container) {
+			return super.getDefaultComponent(of(container));
 		}
 	}
 
@@ -221,6 +403,9 @@ class WindowTabs extends JPanel {
 	 * opens or closes later is part of the arrangement.
 	 */
 	void arrange(Arrangement wanted) {
+		if (startShown && !tabs.isEmpty()) {
+			leaveStart(null);
+		}
 		Tab shown = shown();
 		setArrangement(wanted);
 		if (wanted == Arrangement.CASCADE) {
@@ -397,6 +582,13 @@ class WindowTabs extends JPanel {
 		public void propertyChange(PropertyChangeEvent e) {
 			JInternalFrame frame = (JInternalFrame) e.getSource();
 			String what = e.getPropertyName();
+			if (!moving && JInternalFrame.IS_SELECTED_PROPERTY.equals(what) && Boolean.TRUE.equals(e.getNewValue())) {
+				if (startShown) {
+					leaveStart(frame); // it opened, or somebody wants it to be seen
+				} else if (leftFor != null && leftFor != frame && !isDialog(leftFor)) {
+					leftFor = null; // a plug-in took its new window back and brought its open one to the front
+				}
+			}
 			if ("UI".equals(what) && tabOf(frame) != null) {
 				place(tabOf(frame)); // a change of theme made a new title bar
 			} else if (JInternalFrame.TITLE_PROPERTY.equals(what) || JInternalFrame.IS_SELECTED_PROPERTY.equals(what)
@@ -434,6 +626,7 @@ class WindowTabs extends JPanel {
 				}
 			}
 		}
+		boolean opened = !open.isEmpty();
 		// the desktop lists the frame in front first, so the one opened first is the last
 		for (int i = open.size() - 1; i >= 0; i--) {
 			Tab tab = new Tab(open.get(i));
@@ -447,12 +640,26 @@ class WindowTabs extends JPanel {
 		if (isTiled() && !canTile || arrangement == Arrangement.CASCADE && isOneMaximum()) {
 			setArrangement(Arrangement.TABS); // maximising a window of a cascade is the way back
 		}
+		if (startShown && (opened || dialogIsOpen())) {
+			leaveStart(openDialog());
+		}
 		Tab before = shown();
+		moving = true;
 		for (Tab tab : tabs) {
 			place(tab);
 		}
+		moving = false;
 		keepShown(before);
-		if (shown() == null && !tabs.isEmpty() && !tabOfFrameInFront().frame.isIcon()) {
+		if (startShown) {
+			deselect();
+		} else if (startPage != null && !dialogIsOpen()
+				&& (tabs.isEmpty() || !opened && leftFor != null && tabOf(leftFor) == null)) {
+			showStart(); // also when what took it away was a dialog, or a frame that didn't stay
+		}
+		if (!dialogIsOpen()) {
+			leftFor = null;
+		}
+		if (!startShown && shown() == null && !tabs.isEmpty() && !tabOfFrameInFront().frame.isIcon()) {
 			select(tabOfFrameInFront()); // a plug-in removed its frame without closing it
 		}
 		nameTabs();
@@ -465,7 +672,10 @@ class WindowTabs extends JPanel {
 		if (shown != null) {
 			check.restart();
 		}
-		row.setVisible(!tabs.isEmpty());
+		if (startTab != null) {
+			startTab.setSelected(startShown);
+		}
+		row.setVisible(startTab != null || !tabs.isEmpty());
 		row.revalidate();
 		row.repaint();
 	}
@@ -491,12 +701,16 @@ class WindowTabs extends JPanel {
 
 	/** @return whether a dialog inside the desktop waits for its answer; it keeps the selection and the keys */
 	private boolean dialogIsOpen() {
+		return openDialog() != null;
+	}
+
+	private JInternalFrame openDialog() {
 		for (JInternalFrame frame : desktop.getAllFrames()) {
 			if (isDialog(frame) && frame.isVisible() && !frame.isClosed()) {
-				return true;
+				return frame;
 			}
 		}
-		return false;
+		return null;
 	}
 
 	/** Makes a frame fill the desktop, without a title bar. */
@@ -565,6 +779,11 @@ class WindowTabs extends JPanel {
 			select(tab);
 		}
 		syncLater(); // also when it was refused, so that the row shows the tab that is really in front
+	}
+
+	private void chooseStart() {
+		showStart();
+		syncLater();
 	}
 
 	private void close(Tab tab) {
@@ -686,10 +905,40 @@ class WindowTabs extends JPanel {
 		}
 		if (e.getKeyCode() == KeyEvent.VK_TAB && (modifiers & ~KeyEvent.SHIFT_MASK) == KeyEvent.CTRL_MASK) {
 			int step = (modifiers & KeyEvent.SHIFT_MASK) == 0 ? 1 : -1;
-			show(tabs.get(Math.floorMod(tabs.indexOf(shown) + step, tabs.size())));
+			int first = startTab == null ? 0 : 1; // the start page comes before the frames
+			int next = Math.floorMod((startShown ? 0 : tabs.indexOf(shown) + first) + step, tabs.size() + first);
+			if (next < first) {
+				chooseStart();
+			} else {
+				show(tabs.get(next - first));
+			}
 			return true;
 		}
 		return false;
+	}
+
+	/** The first tab, which has no dot and no ×. */
+	private class StartTab extends PartButton {
+
+		private static final long serialVersionUID = 1L;
+
+		StartTab(String name) {
+			super(name, null, 12.5f, SIDE, 7, AccessibleRole.PAGE_TAB);
+			addActionListener(e -> {
+				setSelected(startShown); // a click never turns the shown tab off
+				chooseStart();
+			});
+		}
+
+		@Override
+		void paintState(Graphics2D g, CanvasPalette palette) {
+			// the row paints the shown tab
+		}
+
+		@Override
+		Color wordColor(CanvasPalette palette) {
+			return isSelected() || isHovered() ? palette.text() : palette.mutedText();
+		}
 	}
 
 	/** One tab: a dot when there are unsaved changes, and the name. Its × is a button of its own, beside it. */
@@ -979,13 +1228,17 @@ class WindowTabs extends JPanel {
 			setLayout(this);
 		}
 
+		private int widthOfStart() {
+			return startTab == null ? 0 : startTab.getPreferredSize().width;
+		}
+
 		private int widthOf(Tab tab) {
 			return tab.getPreferredSize().width + (tab.frame.isClosable() ? tab.close.getPreferredSize().width : 0);
 		}
 
 		@Override
 		public void layoutContainer(Container parent) {
-			int all = 0;
+			int all = widthOfStart();
 			for (Tab tab : tabs) {
 				all += widthOf(tab);
 			}
@@ -993,7 +1246,7 @@ class WindowTabs extends JPanel {
 			if (all > getWidth()) {
 				visible.clear();
 				Tab chosen = shown();
-				int room = getWidth() - more.getPreferredSize().width - (chosen == null ? 0 : widthOf(chosen));
+				int room = getWidth() - widthOfStart() - more.getPreferredSize().width - (chosen == null ? 0 : widthOf(chosen));
 				boolean full = false;
 				for (Tab tab : tabs) {
 					if (tab == chosen) {
@@ -1006,7 +1259,10 @@ class WindowTabs extends JPanel {
 					}
 				}
 			}
-			int x = 0;
+			int x = widthOfStart();
+			if (startTab != null) {
+				startTab.setBounds(0, 0, x, getHeight());
+			}
 			for (Tab tab : tabs) {
 				boolean show = visible.contains(tab);
 				tab.setVisible(show);
@@ -1031,20 +1287,25 @@ class WindowTabs extends JPanel {
 			g.setColor(palette.divider());
 			g.fillRect(0, 0, getWidth(), line);
 			g.fillRect(0, getHeight() - line, getWidth(), line);
-			for (Tab tab : tabs) {
-				if (!tab.isVisible()) {
-					continue;
-				}
-				int width = widthOf(tab);
-				if (tab.isSelected()) { // it joins the window below it
-					g.setColor(palette.nodeFill());
-					g.fillRect(tab.getX(), 0, width, getHeight());
-					g.setColor(palette.accent());
-					g.fillRect(tab.getX(), 0, width, UIScale.scale(2));
-				}
-				g.setColor(palette.divider());
-				g.fillRect(tab.getX() + width - line, 0, line, getHeight());
+			if (startTab != null) {
+				paintTab(g, palette, startTab, widthOfStart(), line);
 			}
+			for (Tab tab : tabs) {
+				if (tab.isVisible()) {
+					paintTab(g, palette, tab, widthOf(tab), line);
+				}
+			}
+		}
+
+		private void paintTab(Graphics g, CanvasPalette palette, PartButton tab, int width, int line) {
+			if (tab.isSelected()) { // it joins the window below it
+				g.setColor(palette.nodeFill());
+				g.fillRect(tab.getX(), 0, width, getHeight());
+				g.setColor(palette.accent());
+				g.fillRect(tab.getX(), 0, width, UIScale.scale(2));
+			}
+			g.setColor(palette.divider());
+			g.fillRect(tab.getX() + width - line, 0, line, getHeight());
 		}
 
 		/** Inside the button, because the row has no room around it. */
@@ -1057,7 +1318,7 @@ class WindowTabs extends JPanel {
 
 		@Override
 		public Dimension preferredLayoutSize(Container parent) {
-			int width = 0, height = more.getPreferredSize().height;
+			int width = widthOfStart(), height = more.getPreferredSize().height;
 			for (Tab tab : tabs) {
 				width += widthOf(tab);
 				height = Math.max(height, tab.getPreferredSize().height);

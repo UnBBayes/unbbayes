@@ -195,27 +195,30 @@ final class PluginWords {
 	/** @return whether the row shows an arrow to a newer version */
 	static boolean hasNewVersion(PluginEntry entry) {
 		return entry.isInstalled() && entry.getNewVersion() != null && entry.getState() != State.NOTHING && entry.getState() != State.REMOVED
-				&& entry.getState() != State.NEEDS_NEWER_UNBBAYES && entry.getState() != State.NO_WAY && entry.getState() != State.CAN_REPLACE;
+				&& entry.getState() != State.NEEDS_NEWER_UNBBAYES && entry.getState() != State.NO_WAY && entry.getReplacement() == null;
 	}
 
 	/** @return what a row says below the name, and its button */
 	Line row(PluginEntry entry, PluginShelf shelf) {
 		String off = blocked(shelf);
 		String does = entry.getProblem() == null ? describe(entry) : problem(entry, shelf);
+		if (shelf.getBlocked() == PluginShelf.Blocked.UNFINISHED && unfinished(entry) != null) {
+			return new Line(null, unfinished(entry), takenBack(entry), undo(entry, off));
+		}
 		switch (entry.getState()) {
 		case CHECKING:
-			return new Line(null, does, shelf.isSlow() ? get("comparing") : null, null);
+			return new Line(null, entry.getReplacement() == null ? does : partOf(entry), shelf.isSlow() ? get("comparing") : null, null);
 		case CAN_UPDATE:
 		case CAN_INSTALL:
 			return new Line(null, does, offer(entry.getOffer(), entry), change(entry, null, shelf));
 		case NO_WAY:
-			return new Line(null, does, get("noWay") + (entry.isEveryWayTried() ? "" : " " + get("notAllTried")), null);
+			return new Line(null, entry.getReplacement() == null ? does : partOf(entry), get("noWay") + (entry.isEveryWayTried() ? "" : " " + get("notAllTried")), null);
 		case NEEDS_NEWER_UNBBAYES:
 			return new Line(null, does, get("needsNewer", entry.getForNewer(), entry.getNewerUnBBayes()), downloadPage(shelf));
 		case CAN_REPLACE:
 			PluginEntry next = entry.getReplacement();
 			String change = off != null ? off : needsList(shelf);
-			return new Line(null, get("partOf", name(entry), name(next)), entry.getOffer() == null ? null : offer(entry.getOffer(), next),
+			return new Line(null, partOf(entry), entry.getOffer() == null ? null : offer(entry.getOffer(), next),
 					new Button(Action.REPLACE, get("replace"), get("hearReplace", name(entry), name(next)), change));
 		case NOT_CHANGED:
 			boolean isReady = entry.getNotChanged() != WaitingChange.Failure.NOT_READY;
@@ -248,6 +251,24 @@ final class PluginWords {
 			}
 			boolean canGo = entry.getProblem() != null && entry.isRemovable();
 			return new Line(null, does, null, canGo ? new Button(Action.REMOVE, get("remove"), get("hearRemove", name(entry)), off) : null);
+		}
+	}
+
+	private String partOf(PluginEntry entry) {
+		return get("partOf", name(entry), name(entry.getReplacement()));
+	}
+
+	/** @return what a row says while the box says that the last start couldn't finish; null if nothing should happen to this one */
+	private String unfinished(PluginEntry entry) {
+		switch (entry.getState()) {
+		case UPDATED:
+			return get("updateUnfinished");
+		case INSTALLED:
+			return get("installationUnfinished");
+		case REMOVED:
+			return get("removalUnfinished");
+		default:
+			return null;
 		}
 	}
 

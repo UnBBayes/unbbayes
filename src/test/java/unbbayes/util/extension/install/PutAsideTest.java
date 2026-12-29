@@ -280,6 +280,24 @@ public class PutAsideTest {
 		assertEquals(before, folder.files());
 	}
 
+	/** The downloads were deleted too, so what had begun has no folder to go back to (review of #4468). */
+	@Test
+	public void theDownloadsAreGoneToo() throws Exception {
+		for (int stuck = 2; stuck <= 6; stuck++) {
+			String where = "stuck at move " + stuck;
+			Folder one = new Folder(new File(root.getRoot(), "stuck-" + stuck));
+			one.install(list(), "base 1.0.0");
+			Map<String, String> before = one.files();
+			one.add(list(), "base 2.0.0");
+			one.restart(inUse(stuck));
+			PluginInstaller.deleteQuietly(arriving(one, "ready"));
+			Files.write(arriving(one, "changes.json"), "{".getBytes(StandardCharsets.UTF_8));
+			PutAside.run(one.plugins, one.others(), new File(root.getRoot(), "kept-" + stuck));
+			assertNull(where, PluginExchange.getTrouble(one.plugins));
+			assertEquals(where, before, one.files());
+		}
+	}
+
 	/** An old copy of one that was removed long ago is still in <code>.replaced</code>. It only comes back if nobody can tell what had begun. */
 	@Test
 	public void aRemovedOneStaysAwayIfTheJournalTellsEnough() throws Exception {

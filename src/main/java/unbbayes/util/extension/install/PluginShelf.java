@@ -193,6 +193,8 @@ public final class PluginShelf {
 	private PluginList list;
 	/** the plug-ins that Update all takes, with those that they bring */
 	private List<PluginEntry> updatable = Collections.emptyList();
+	/** the versions that <i>Update all</i> asks for. The newest one of each isn't always part of a plan that fits */
+	private List<PluginRelease> together = Collections.emptyList();
 	/** counts the changes: an answer for an older one isn't used */
 	private int change;
 	private boolean slow;
@@ -299,7 +301,8 @@ public final class PluginShelf {
 	 * are the same, because files are exchanged only while a single UnBBayes is starting.
 	 */
 	private void lookAround() {
-		if (closed) {
+		Blocked before = blocked;
+		if (closed || before == Blocked.NOT_WRITABLE || before == Blocked.NO_LOCKS) { // Try again looks once. Each look would fail
 			return;
 		}
 		boolean another = around.isAnotherOpen();
@@ -694,9 +697,13 @@ public final class PluginShelf {
 			}
 			PluginCopy removable = getRemovable(each);
 			each.removable = removable != null && waiting != null && waiting.get(removable.getKey()) != null ? null : removable;
+			if (each.failure != null && list != null) {
+				each.failed = asPublishedNow(each); // what Try again would get
+			}
 			each.replacement = list == null || each.failure != null ? null : getReplacement(each);
 			if (each.replacement != null) {
-				each.state = State.CAN_REPLACE;
+				// if the new one has to come first, it isn't known yet whether it can
+				each.state = getReplacing(each) == null ? State.CAN_REPLACE : State.CHECKING;
 				offered.add(each);
 				each.offer = before;
 				continue;
@@ -783,6 +790,7 @@ public final class PluginShelf {
 	private void look(List<PluginEntry> offered) {
 		if (offered.isEmpty() || waiting == null || closed) {
 			updatable = Collections.emptyList();
+			together = Collections.emptyList();
 			slow = false;
 			return;
 		}
@@ -846,30 +854,38 @@ public final class PluginShelf {
 	}
 
 	/** @param included the entries that Update all takes, as far as they aren't in the plan themselves */
-	private void offer(Map<PluginEntry, UpdatePlan> plans, UpdatePlan together, Set<PluginEntry> included) {
+	private void offer(Map<PluginEntry, UpdatePlan> plans, UpdatePlan plan, Set<PluginEntry> included) {
 		slow = false;
-		plans.forEach((entry, plan) -> {
-			if (plan.isPossible()) {
+		together = plan == null ? Collections.<PluginRelease>emptyList() : new ArrayList<PluginRelease>(plan.getWanted());
+		plans.forEach((entry, own) -> {
+			if (own.isPossible()) {
 				if (entry.failure != null) {
-					entry.failed = plan.getWanted().get(0);
+					entry.failed = own.getWanted().get(0);
 				}
-				Offer offer = new Offer(plan.getWanted().get(0), plan.isCertain());
-				plan.getAlsoUpdated().forEach(each -> offer.alsoUpdated.add(entry(each.getName())));
-				plan.getAlsoInstalled().forEach(each -> offer.alsoInstalled.add(entry(each.getName())));
-				plan.getStopping().stream().map(each -> find(each.getId())).filter(each -> each != null && !offer.stopping.contains(each)).forEach(offer.stopping::add);
+				Offer offer = new Offer(own.getWanted().get(0), own.isCertain());
+				own.getAlsoUpdated().forEach(each -> offer.alsoUpdated.add(entry(each.getName())));
+				own.getAlsoInstalled().forEach(each -> offer.alsoInstalled.add(entry(each.getName())));
+				own.getStopping().stream().map(each -> find(each.getId())).filter(each -> each != null && !offer.stopping.contains(each)).forEach(offer.stopping::add);
 				entry.offer = offer;
 			} else {
 				entry.offer = null;
-				entry.everyWayTried = plan.isCertain();
+				entry.everyWayTried = own.isCertain();
+				if (entry.failure != null) { // trying again can't help any more, so the row says that and not why it failed
+					entry.failure = null;
+					entry.failedWith = null;
+					entry.failed = null;
+					entry.state = State.NO_WAY;
+				}
 			}
 			if (entry.state == State.CHECKING) {
-				entry.state = !plan.isPossible() ? State.NO_WAY : entry.isInstalled() ? State.CAN_UPDATE : State.CAN_INSTALL;
+				entry.state = !own.isPossible() ? State.NO_WAY : entry.replacement != null ? State.CAN_REPLACE
+						: entry.isInstalled() ? State.CAN_UPDATE : State.CAN_INSTALL;
 			}
 		});
 		Set<PluginEntry> all = new LinkedHashSet<PluginEntry>();
-		if (together != null) {
-			together.getWanted().forEach(each -> all.add(entry(each.getName())));
-			together.getAlsoUpdated().forEach(each -> all.add(entry(each.getName())));
+		if (plan != null) {
+			plan.getWanted().forEach(each -> all.add(entry(each.getName())));
+			plan.getAlsoUpdated().forEach(each -> all.add(entry(each.getName())));
 		}
 		included.stream().filter(each -> each.replacement != null).forEach(all::add);
 		all.removeIf(each -> !each.isInstalled()); // one that only comes in the place of another
@@ -888,6 +904,19 @@ public final class PluginShelf {
 		List<PluginEntry> old = wanted.stream().filter(each -> each.replacement != null).collect(Collectors.toList());
 		List<PluginRelease> releases = wanted.stream().map(each -> each.replacement == null ? each.getRelease() : getReplacing(each))
 				.filter(each -> each != null).distinct().collect(Collectors.toList());
+		get(releases, old);
+	}
+
+	/** <i>Update all</i>: updates those in {@link #getUpdatable()}, each to the version that was looked for. */
+	public void getAll() {
+		if (blocked != null || waiting == null || list == null || updatable.isEmpty()) {
+			return;
+		}
+		get(together, updatable.stream().filter(each -> each.replacement != null).collect(Collectors.toList()));
+	}
+
+	/** @param old those that go, because they became part of another one */
+	private void get(List<PluginRelease> releases, List<PluginEntry> old) {
 		if (releases.isEmpty()) {
 			replace(old);
 			save();
@@ -966,10 +995,31 @@ public final class PluginShelf {
 		}
 		List<PluginEntry> failed = again.stream().filter(each -> each.failure != null).collect(Collectors.toList());
 		failed.forEach(each -> each.failed = asPublishedNow(each));
-		get(failed);
+		get(getFitting(failed));
 		if (wasWaiting) {
 			refresh();
 		}
+	}
+
+	/**
+	 * Each of them can be tried again alone, but maybe not all at once.
+	 * @return as many as fit together, the first ones first. The others keep their button. All of them if not even one fits
+	 */
+	private List<PluginEntry> getFitting(List<PluginEntry> failed) {
+		List<PluginEntry> fitting = new ArrayList<PluginEntry>();
+		List<PluginRelease> releases = new ArrayList<PluginRelease>();
+		for (PluginEntry each : failed) {
+			if (each.getRelease() == null || releases.contains(each.getRelease())) {
+				continue;
+			}
+			releases.add(each.getRelease());
+			if (UpdatePlan.of(releases, waiting.getInstalled(), list, core).isPossible()) {
+				fitting.add(each);
+			} else {
+				releases.remove(releases.size() - 1);
+			}
+		}
+		return fitting.isEmpty() ? failed : fitting;
 	}
 
 	/** <i>Don't update</i>, <i>Don't install</i> and <i>Don't remove</i>: takes back changes that the last start couldn't make. */

@@ -359,7 +359,7 @@ final class PluginManagerPanel extends JPanel {
 			}
 			break;
 		case UPDATE_ALL:
-			shelf.get(shelf.getUpdatable());
+			shelf.getAll();
 			break;
 		case REMOVE:
 			Question others = words.ask(shelf.getRemovedWith(entry));
