@@ -199,6 +199,25 @@ class TablePanel extends JPanel {
 		showButtons();
 	}
 
+	/**
+	 * The model has another script now, through <i>Undo</i> or because the node has other values.
+	 *
+	 * @param typed the text to show that isn't in the model, or null to show the model's
+	 */
+	void showAnother(String typed) {
+		known = script.getScript(); // so that nothing counts as typed
+		refresh();
+		if (typed != null) {
+			script.setScript(typed);
+			check();
+		}
+	}
+
+	/** @return the text that isn't in the model, or null if there is none */
+	String getTyped() {
+		return hasTyped() ? script.getScript() : null;
+	}
+
 	/** <i>Insert</i> and the colours follow the language of the script that is shown, which its first word says (#3805). */
 	private void readLanguage() {
 		lpd2 = Lpd2Parser.isLpd2(script.getScript()) ? new Lpd2Parts(node) : null;

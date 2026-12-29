@@ -33,6 +33,9 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
  * question for which that pass can't run is an error with the reason, never an answer. HeadlessMebn itself checks only questions with
  * findings, and only from MEBN 1.23.1 on (#2926); an older MEBN is refused, because its pass in doubles can lose a state without a sign.</p>
  *
+ * <p>If MEBN left links that nobody knows out of its search (#4183), the answer can be wrong. The result then has {@code leftOut}, the text of
+ * that warning, apart from the warnings that come with right answers (#4178).</p>
+ *
  * <p>The one difference from {@code HeadlessMebnCli}: before the query, the MTheory's own entity instances and findings are removed,
  * as {@link Grounder} removes them before it grounds a population ({@code Grounder.emptyWorld}). A model file may carry instances of
  * its own (FraudInPublicProcurement-v04 stores a {@code procurement1}); the sampler never sees them, so a query that answers for a
@@ -91,13 +94,15 @@ public final class QueryWorld {
 			}
 			options.doublePosterior(checked);
 			Model model = load(new File(args[0]));
-			String result = HeadlessMebn.query(model, entities(call), findings(call), questions(call), options).toJson();
+			HeadlessMebn.Result answered = HeadlessMebn.query(model, entities(call), findings(call), questions(call), options);
+			String result = answered.toJson();
 			String why = checked ? unchecked(new JSONObject(result)) : null;
 			if (why != null) {
 				out.println(error("NOT_CHECKED", why));
 				return 2;
 			}
-			out.println(result);
+			String leftOut = leftOut(answered.getWarnings());
+			out.println(leftOut == null ? result : new JSONObject(result).put("leftOut", leftOut));
 			return 0;
 		} catch (HeadlessMebn.HeadlessMebnException e) {
 			out.println(error(e.getCode().name(), e.getMessage()));
@@ -106,6 +111,17 @@ public final class QueryWorld {
 			out.println(error("BAD_INPUT", String.valueOf(e.getMessage())));
 			return 2;
 		}
+	}
+
+	/** The warning that links were left out, or null. The result has only the warnings' texts, so it is found by the sentence that only this one ends with. */
+	static String leftOut(List<String> warnings) {
+		String canBeWrong = unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString("linkLeftOutAdvice");
+		for (String warning : warnings) {
+			if (warning.contains(canBeWrong)) {
+				return warning.replaceAll("\\s+", " ").trim();
+			}
+		}
+		return null;
 	}
 
 	/** Whether the MEBN plug-in's double-precision pass works in logarithms: the class came with #2926. */

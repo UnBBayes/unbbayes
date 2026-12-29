@@ -16,6 +16,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
@@ -196,6 +198,27 @@ public class EmptyLinkTest {
 				check(form, w, 0);
 			}
 		}
+	}
+
+	/** 0.4.0 wrote the condition that gives the town twice (#4050). It is there once now, and a file with both answers the same (#4178). */
+	@Test
+	public void theConditionIsWrittenOnceAndAFileWithTwoAnswersTheSame() throws Exception {
+		World w = new World(2, new int[] { -1, 0, 0 }, new Integer[] { null, 1, null }, new int[] { 0, 1 }, new Integer[] { 1, null });
+		check(Form.COUNTS, w, 0);
+		MultiEntityBayesianNetwork mebn = model(Form.COUNTS, w);
+		int hubs = 0;
+		for (MFrag mfrag : mebn.getMFragList()) {
+			if (mfrag.getName().matches("Alarm_any\\d+_MFrag")) {
+				hubs++;
+				assertEquals(mfrag.getName(), 1, mfrag.getContextNodeList().size());
+				ContextNode one = mfrag.getContextNodeList().get(0), two = new ContextNode(one.getName() + "_again", mfrag);
+				two.setFormulaTree(one.getFormulaTree());
+				mfrag.addContextNode(two);
+			}
+		}
+		assertEquals(2, hubs);
+		RoundTrip.Result result = RoundTrip.queryWithEngineBudgets(mebn, RoundTrip.nativeGatesOf(mebn), "Alarm", "h0");
+		assertArrayEquals(byHand(Form.COUNTS, w, 0), result.marginals, TOL);
 	}
 
 	@Test

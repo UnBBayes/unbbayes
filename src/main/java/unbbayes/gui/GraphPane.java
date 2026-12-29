@@ -730,8 +730,8 @@ public class GraphPane extends UCanvas {
 			}
 				break;
 			case CREATE_PROBABILISTIC_NODE: {
-				newNode = controller
-						.insertProbabilisticNode(e.getX(), e.getY());
+				newNode = isNamesPreferred() ? controller.insertChanceNode(e.getX(), e.getY())
+						: controller.insertProbabilisticNode(e.getX(), e.getY());
 				UShapeProbabilisticNode shape = new UShapeProbabilisticNode(
 						this,
 						newNode,
@@ -741,6 +741,13 @@ public class GraphPane extends UCanvas {
 				addShape(shape);
 				showCPT(newNode);
 				shape.setState(UShape.STATE_SELECTED, null);
+				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
+					javax.swing.JTextField name = controller.getScreen().getTxtName();
+					SwingUtilities.invokeLater(() -> {
+						name.requestFocusInWindow();
+						name.selectAll();
+					});
+				}
 
 			}
 				break;
@@ -2777,6 +2784,20 @@ public class GraphPane extends UCanvas {
 		} finally {
 			recordNodeEdit(before, resourceKey, null);
 		}
+	}
+
+	/**
+	 * In the new window, gives a node that was just added the full name that was typed, as one <i>Rename</i> step (#2985).
+	 *
+	 * @return whether it did, see {@link NetworkController#nameNewNode(Node, String)}
+	 */
+	public boolean nameNewNode(Node node, String typed) {
+		if (!isNamesPreferred() || controller == null) {
+			return false;
+		}
+		boolean[] named = new boolean[1];
+		recordingNodeEdit(node, "renameEdit", () -> named[0] = controller.nameNewNode(node, typed));
+		return named[0];
 	}
 
 	/**

@@ -17,7 +17,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ## What's new in 1.3.0
 
-Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120), except the last one.
+Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
   decisions each one shows the best expected utility you can still reach (#3531).
@@ -61,7 +61,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120),
 
 ### Known limits of 1.2.0
 
-Web 1.1.0 has these limits too. Version 1.3.0 repairs them, except the last one.
+Web 1.1.0 has these limits too. Version 1.3.0 repairs them.
 
 - **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
 - **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.

@@ -28,12 +28,21 @@
       ]
     },
     {
+      "name": "mln",
+      "_comment": "MLN 1.0.9 came out alone. Before plugins, and with its whole tag as the prefix: so the check after publishing it looks at this entry. When a later plugins release has MLN's pages, delete this entry and put its two globs back there.",
+      "tag": "plugins-v4.54.0-p7",
+      "tag_prefix": "plugins-v4.54.0-p7",
+      "pages": [
+        "docs/tutorials/mln*.md",
+        "docs/pt/mln*.md"
+      ]
+    },
+    {
       "name": "plugins",
       "tag": "plugins-v4.50.0-p5",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
-        "docs/tutorials/mln*.md",
         "docs/tutorials/sbn*.md",
         "docs/tutorials/metaphor*.md",
         "docs/tutorials/umpst*.md",
@@ -43,7 +52,6 @@
         "docs/tutorials/prowl2.md",
         "docs/tutorials/prowl2-api.md",
         "docs/pt/prm*.md",
-        "docs/pt/mln*.md",
         "docs/pt/sbn*.md",
         "docs/pt/metafora*.md",
         "docs/pt/umpst*.md",

@@ -36,10 +36,10 @@ public final class CoreMockups {
 			s.put("01-start", () -> app(0, start(), t("Ready.", "Pronto."), null));
 			s.put("02-model", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", null), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
 			s.put("03-table", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", tablePanel()), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
-			s.put("04-beliefs", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), evidenceInspector()), t("Dyspnoea? observed as yes · junction tree, 0.02 s", "Dispneia? observada como sim · árvore de junção, 0,02 s"), "100%"));
-			s.put("05-decisions", () -> app(2, noEvidence(document(1, null, oilSide(), new Oil(), decisionInspector())), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%"));
+			s.put("04-beliefs", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), evidenceInspector()), t("Observed: Dyspnoea? = “yes” · junction tree, 0.02 s", "Observado: Dispneia? = “sim” · árvore de junção, 0,02 s"), "100%"));
+			s.put("05-decisions", () -> app(2, noEvidence(document(1, "none", oilSide(), new Oil(), decisionInspector())), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%"));
 			s.put("06-states", () -> app(1, document(0, null, nodesSide("X"), modelCanvas("X", null), statesInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
-			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Dyspnoea? observed as yes · junction tree, 0.02 s", "Dispneia? observada como sim · árvore de junção, 0,02 s"), "100%"));
+			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Observed: Dyspnoea? = “yes” · junction tree, 0.02 s", "Observado: Dispneia? = “sim” · árvore de junção, 0,02 s"), "100%"));
 			s.put("08-options", CoreMockups::options);
 			s.put("09-large-model", CoreLargeMockups::model);
 			s.put("10-large-beliefs", CoreLargeMockups::farBeliefs);
@@ -49,6 +49,7 @@ public final class CoreMockups {
 			s.put("14-beliefs-menus", CoreLargeMockups::menus);
 			s.put("15-model-menus", CoreLargeMockups::fileMenu);
 			CoreStatesMockups.add(s);
+			CoreTableMockups.add(s);
 			s.put("27-bars-or-shape", CoreLargeMockups::nodeMenu);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
@@ -317,7 +318,7 @@ public final class CoreMockups {
 	static JComponent document(int mode, String note, JComponent side, JComponent centre, JComponent right) {
 		undo = mode == 1;
 		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Beliefs", "Crenças")), DesignKit.push(), DesignKit.menu(t("More", "Mais")),
-				note != null ? disabled(DesignKit.primary(t("See beliefs", "Ver crenças"))) : mode == 0 ? CoreStatesMockups.plain ? DesignKit.button(t("See beliefs", "Ver crenças")) : DesignKit.primary(t("See beliefs", "Ver crenças")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
+				note != null ? disabled(mode == 1 ? DesignKit.button(t("Clear evidence", "Limpar evidências")) : DesignKit.primary(t("See beliefs", "Ver crenças"))) : mode == 0 ? CoreStatesMockups.plain ? DesignKit.button(t("See beliefs", "Ver crenças")) : DesignKit.primary(t("See beliefs", "Ver crenças")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.pad(r, 8, 12, 8, 12));
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
