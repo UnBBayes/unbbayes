@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.event.InputEvent;
 import javax.swing.JViewport;
 import javax.swing.JScrollPane;
 import java.awt.event.FocusEvent;
@@ -773,6 +774,33 @@ public class ModelTableDockTest {
 			assertTrue(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_5, '5')));
 			assertEquals("a typed key replaces the number", "", ((JTextField) table.getEditorComponent()).getText());
 			table.getCellEditor().cancelCellEditing();
+		});
+	}
+
+	@Test
+	public void theArrowsStayInANameAndAShortcutOpensNothing() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
+			assertTrue(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_5, '5')));
+			table.getCellEditor().cancelCellEditing(); // the number's arrows are on the field now
+			table.changeSelection(0, 0, false, false);
+			assertTrue(table.editCellAt(0, 0));
+			JTextField name = (JTextField) table.getEditorComponent();
+			for (int key : new int[] { KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT }) {
+				assertFalse(String.valueOf(name.getInputMap().get(KeyStroke.getKeyStroke(key, 0))).startsWith("cell"));
+			}
+			table.getCellEditor().cancelCellEditing();
+			table.changeSelection(0, 1, false, false);
+			assertFalse(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0,
+					InputEvent.META_DOWN_MASK, KeyEvent.VK_S, 's')));
+			assertFalse(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0,
+					InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_P, (char) 16)));
+			assertFalse(table.isEditing());
 		});
 	}
 
