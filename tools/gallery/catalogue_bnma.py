@@ -13,7 +13,7 @@ text of version 3.0. So every entry says "version 3.0 according to the upload fo
 the makers, the page has to name all of them; the paper may have more authors, who measured, planned or wrote. If the
 file names nobody, the page has to name all authors of the model's paper. Otherwise the model is only linked, also if
 something suggests that somebody else uploaded it. If an author, or whoever holds the rights, asks us to take a name
-off, or the model out, we do it at once. We don't repair an author's numbers.
+off, or the model out, we take it off our pages and stop its download at once. We don't repair an author's numbers.
 
 ``sha256`` pins the file as it was downloaded on ``RETRIEVED``. If the repository changes a file, the import stops.
 ``authors`` are written as on the page. ``doi`` is the DOI of the *model*, which the page calls "BN DOI"; ``citation``
@@ -116,6 +116,9 @@ MODELS = {
         "doi": "10.59381/icynivzdkw",
         "sha256": "5b7fd8556140abf1cc44896352d33ce9c24871f6322ab8303e0cb8f7f57c66da",
         "nodes": 17,
+        # the paper says Gang Xie, the page John Xie; the ORCID record that the paper gives has both
+        "names": "The author publishes as Gang Xie and as John Xie.",
+        "names_source": "https://orcid.org/0000-0002-3173-7609",
     },
     "monty-hall": {
         "bnma": 124,

@@ -194,6 +194,8 @@ models:
       retrieved: "2026-12-26"
       page_read: "2026-12-28"
     ship: true
+    names: "The author publishes as Gang Xie and as John Xie."
+    names_source: "https://orcid.org/0000-0002-3173-7609"
   - id: "monty-hall"
     title: "Monty Hall Decision Problem"
     file: "monty-hall.net"

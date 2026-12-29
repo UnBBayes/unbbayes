@@ -300,6 +300,13 @@ class BnmaModelsTest(Built):
                 self.assertEqual(1 if model["doi"] else 0, before.count("10.59381/"))
                 self.assertNotIn("10.59381/", (model["citation"] or "") + paper)
 
+    def test_the_names_of_one_author_are_explained_in_the_credits_only(self):
+        entry = self.manifest["bnma"]["lady-tasting-tea"]
+        credits = downloads.bnma_credits(entry)
+        self.assertIn("publishes as Gang Xie and as John Xie", credits)
+        self.assertIn("https://orcid.org/", credits)
+        self.assertNotIn("orcid.org", downloads.render_bnma_entry("lady-tasting-tea", self.manifest, "", "en"))
+
     def test_why_a_model_is_only_linked_is_not_on_the_page(self):
         page = downloads.render(self.manifest, "downloads/", "en")
         for m, model in bnma.LINKED.items():
