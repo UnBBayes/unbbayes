@@ -53,12 +53,12 @@ const sees = (t) => `<button type="button" class="hw-chip hw-sees" aria-label="$
 const field = (label, inner) => `<label class="hw-field"><span>${label}</span>${inner}</label>`;
 
 const browser = await chromium.launch();
-async function open(theme, { account, lang = 'en', width = 1280, height = 800, path = '/', view, footer = false }) {
+async function open(theme, { account, lang = 'en', width = 1280, height = 800, path = '/', view, footer = false, banner = false, mine = [] }) {
   const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: lang === 'pt' ? 'pt-BR' : 'en-US', colorScheme: theme }), p = await c.newPage();
-  await p.addInitScript(() => { sessionStorage.setItem('unbbayes.guest-banner', '1'); localStorage.setItem('unbbayes.cookie-bar', '1'); });
+  await p.addInitScript((shown) => { if (!shown) sessionStorage.setItem('unbbayes.guest-banner', '1'); localStorage.setItem('unbbayes.cookie-bar', '1'); }, banner);
   await p.route('**/api/info', async (r) => { const j = await (await r.fetch()).json(); await r.fulfill({ json: { ...j, version: '1.4.0', signIn: true, deleteAllowed: true, ...(footer ? { privacyNotice: '/privacy', termsOfUse: '/terms' } : {}) } }); });
   await p.route('**/api/account', (r) => r.fulfill({ json: account }));
-  await p.route('**/api/networks?*', (r) => r.fulfill({ json: { networks: [] } }));
+  await p.route('**/api/networks?*', (r) => r.fulfill({ json: mine }));
   await p.routeWebSocket(/\/ws\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => s.send(m)); s.onMessage((m) => { try { const j = JSON.parse(m); if (j.type === 'ready' && view) { j.shared = { role: view, member: true }; m = JSON.stringify(j); } } catch { /* not ours */ } ws.send(m); }); });
   await p.goto(site + path); await p.addStyleTag({ content: CSS });
   return { c, p, t: say(lang), lang };
@@ -102,7 +102,19 @@ async function page(theme, o) {
 const task = (l) => `<p class="hw-task">${TASK[l]}</p>`;
 const start = (t, l) => `<main class="hw-page"><p class="hw-hint">${t('start.from', V)}</p><h1>${V[l === 'pt' ? 'título' : 'title']}</h1><p class="hw-due">${t('start.due', V)}</p>${task(l)}
   <section class="hw-before"><h2>${t('start.before')}</h2>${[[person, 'start.age'], [eye, 'start.sees'], [group, 'start.mates'], [screen, 'start.browser']].map(([i, k]) => `<p>${i}<span>${t(k, V)}</span></p>`).join('')}</section>
-  ${field(t('start.name', V), '<input type="text" value="Carla">')}${btn(t('start.start'), 1)}</main>`;
+  ${field(t('start.name', V), '<input type="text">')}<p class="hw-accept">${t('start.accept', { terms: link(t('start.terms')), termos: link(t('start.terms')), notice: link(t('start.notice')), aviso: link(t('start.notice')) })}</p>${btn(t('start.start'), 1)}</main>`;
+const link = (q) => `<a href="#">${q}</a>`;
+/** The site's start page for somebody without an account: a network of their own, and below it the copies for homework. */
+async function home(theme, o) {
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString(), pt = o.lang === 'pt';
+  const s = await open(theme, { ...o, account: { ...guest, guest: { ...guest.guest, networksUsed: 1 } }, footer: true, banner: true, path: '/#home-networks', mine: [{ id: ids[o.lang ?? 'en'].teacher, name: pt ? 'Minha primeira rede' : 'My first network', version: 12, created: ago(3000), lastChange: ago(1500) }] }), { p, t } = s;
+  await p.waitForSelector('.home-rows li');
+  const D = { ...V, date2: '25 Feb 2027', data2: '25 de fev. de 2027' }, del = pt ? 'Excluir' : 'Delete';
+  const row = (who, key, more, button) => `<li><span class="home-row-name">${[t(who ? 'home.name' : 'home.noname', { ...D, student: who, aluno: who })].map((n) => (key ? link(n) : n))}</span><span class="home-row-detail">${key ? `${t(key, D)} · ` : ''}${more}</span><span class="home-row-actions">${btn(button)}</span></li>`;
+  await p.evaluate((h) => { const x = document.createElement('template'); x.innerHTML = h; document.querySelector('.home-rows').after(x.content); }, `<section class="home-opened"><div><h3>${t('home.group', { n: 2 })}</h3></div><p class="home-note">${t('home.note')}</p><ul class="home-rows">
+    ${row('Carla', 'home.row', pt ? 'editada há 5 minutos' : 'edited 5 minutes ago', del)}${row('', 'home.untied', pt ? 'editada há 2 dias' : 'edited 2 days ago', del)}${row('Gabi', '', pt ? 'Excluída em 27 de jan. de 2027' : 'Deleted on 27 Jan 2027', pt ? 'Restaurar' : 'Restore')}</ul></section>`);
+  if (o.width) await p.locator('.home-lists').evaluate((e) => e.scrollIntoView()); return s;
+}
 const work = (t, l) => `<aside class="node-panel hw-panel"><div class="panel-head"><span class="panel-title">${t('work.what')}</span><span class="ub-spacer"></span>${x}</div><p><b>${V[l === 'pt' ? 'título' : 'title']}</b></p><p>${TASK[l]}</p><p class="hw-hint">${t('work.saved', V)}</p></aside>`;
 const ask = (t, cls) => dialog(t('done.title', V), `<p>${t('done.still', V)}</p><fieldset><legend>${t('done.show', V)}</legend>${['done.without', 'done.with', 'done.no'].map((k) => `<label><input type="radio" name="show"><span>${t(k)}${k === 'done.without' ? `<small>${t('done.typed')}</small>` : ''}</span></label>`).join('')}</fieldset><p class="hw-hint">${t('done.any')}</p>`, [[t('done.back')], [t('done.go'), 1]], cls);
 // name, state (n: not changed yet, w: working, d: done, s: done and changed since), done on, last change, days ago, nodes; today is 28 January
@@ -125,16 +137,18 @@ const phone = { width: 375, height: 812 };
 
 const scenes = {
   '01-give': (h) => editor(h, { account: lima, net: 'teacher', parts: (t) => ({ dialog: dialog(t('give.title', V), `<p>${t('give.intro')} ${t('give.age')}</p><div class="hw-two">${field(t('give.name'), `<input type="text" value="${V.title}">`)}${field(t('give.ends'), '<input type="text" value="29 Jan 2027">')}</div><p class="hw-hint">${t('give.endshint')}</p>${field(t('give.text'), `<textarea>${TASK.en}</textarea>`)}${field(t('give.you'), '<input type="text" value="Prof. Lima">')}`, [['Cancel'], [t('give.make'), 1]]) }) }),
-  '02-start': (h) => page(h, { account: guest, height: 840, main: start, footer: true }),
+  '02-start': (h) => page(h, { account: guest, height: 890, main: start, footer: true }),
   '03-copy': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en') }) }),
   '04-done': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en'), dialog: ask(t) }) }),
   '05-list': (h) => page(h, { account: lima, height: 860, main: list }),
   '06-look': (h) => editor(h, { account: lima, net: 'student', view: 'viewer', parts: (t) => ({ chips: `<span class="hw-chip">${t('look.hidden', { n: 3 })}</span>`, strips: strip(t('look.now'), [[t('look.stop'), 1]]), bar: `${btn(t('look.all'))}${btn('‹', 0, 'aria-label="Previous"')}<span>${t('look.of', { i: 3, n: 9 })}</span>${btn('›', 0, 'aria-label="Next"')}`, hint: t('class.hint') }) }),
   '07-class': (h) => editor(h, { account: guest, net: 'student', view: 'viewer', parts: (t) => ({ strips: strip(`${t('class.strip', V)} ${t('class.view')}`, [[t('class.back'), 1]]), hint: t('class.hint') }) }),
-  '08-phone-start': (h) => page(h, { account: guest, lang: 'pt', ...phone, height: 1060, main: start, footer: true }),
+  '08-phone-start': (h) => page(h, { account: guest, lang: 'pt', ...phone, height: 1140, main: start, footer: true }),
   '09-phone-copy': (h) => editor(h, { account: guest, lang: 'pt', net: 'student', ...phone, parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.what')], [t('work.done'), 1]]) }) }),
   '12-phone-look': (h) => editor(h, { account: lima, lang: 'pt', net: 'student', view: 'viewer', ...phone, parts: (t) => ({ chips: '<span class="hw-chip">Carla</span>', strips: strip(t('look.may', V), [[t('look.show'), 1]]), bar: `${btn('‹', 0, 'aria-label="Cópia anterior"')}<span>3/9</span>${btn('›', 0, 'aria-label="Próxima cópia"')}`, hint: t('class.hint') }) }),
   '11-strips': (h) => page(h, { account: guest, width: 1100, height: 960, main: board }),
+  '13-home': (h) => home(h, { height: 940 }),
+  '14-phone-home': (h) => home(h, { lang: 'pt', ...phone }),
   '10-phone-list': (h) => page(h, { account: lima, lang: 'pt', ...phone, main: list }),
 };
 for (const t of ['light', 'dark']) mkdirSync(`${OUT}${t}`, { recursive: true });

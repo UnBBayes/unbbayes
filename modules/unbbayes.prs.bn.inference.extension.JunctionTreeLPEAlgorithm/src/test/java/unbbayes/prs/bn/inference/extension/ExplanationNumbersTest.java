@@ -13,6 +13,7 @@ import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -253,6 +254,41 @@ public class ExplanationNumbersTest {
 	@Test
 	public void mostProbableAgainstAllCombinations() throws Exception {
 		compare(false);
+	}
+
+	/** A decision with a chance node under it, compiled with the least probable explanation. */
+	private static void compileAnInfluenceDiagram() throws Exception {
+		Sample sample = new Sample();
+		sample.add(2, new ArrayList<>(), new float[] { .3f, .7f });
+		DecisionNode decision = new DecisionNode();
+		decision.setName("D");
+		decision.appendState("yes");
+		decision.appendState("no");
+		sample.net.addNode(decision);
+		sample.net.addEdge(new Edge(decision, sample.nodes.get(0)));
+		new JunctionTreeLPEAlgorithm(sample.net).run();
+	}
+
+	/** The tree of the influence diagram stayed for every network after it, and propagating failed (#4442). */
+	@Test
+	public void afterAnInfluenceDiagram() throws Exception {
+		compileAnInfluenceDiagram();
+		compare(true);
+	}
+
+	@Test
+	public void aNetworkWhoseDecisionWasDeleted() throws Exception {
+		Sample sample = random(Situation.FINDING, 1);
+		DecisionNode decision = new DecisionNode();
+		decision.setName("D");
+		decision.appendState("yes");
+		sample.net.addNode(decision);
+		sample.net.removeNode(decision);
+		JunctionTreeMAPAlgorithm algorithm = algorithm(sample, true);
+		algorithm.run();
+		find(sample, Situation.FINDING, new Random(1));
+		algorithm.propagate();
+		check(Situation.FINDING, 1, sample, algorithm, true);
 	}
 
 	/** One node without arcs, as in the issue, after both explanations: the least probable first. */

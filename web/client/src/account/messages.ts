@@ -92,6 +92,8 @@ export interface AccountMessages {
   unlinked: (provider: string) => string;
   lastMethod: string;
   sessionsTitle: string;
+  yourData: string;
+  downloadData: string;
   sessionsLead: string;
   sessionsCheck: string;
   /** After sessionsCheck: signing out ends no API token (#3335). `link` goes to the tokens page. */
@@ -327,6 +329,8 @@ const en: AccountMessages = {
   unlinked: (provider) => `${provider} no longer signs you in.`,
   lastMethod: "This is your only way in, so it can't be unlinked. Link another first.",
   sessionsTitle: 'Sessions',
+  yourData: 'Your data',
+  downloadData: 'Download my data',
   sessionsLead: 'Sign out this browser and every other one that is signed in to your account.',
   sessionsCheck: "If you think someone else got in, first check the sign-in methods above and unlink any you don't recognise: a linked method still works after signing out.",
   sessionsTokens: { before: 'API tokens still work too: check your ', link: 'API tokens', after: " and revoke any you don't recognise." },
@@ -595,6 +599,8 @@ const pt: AccountMessages = {
   unlinked: (provider) => `Você não entra mais com ${provider}.`,
   lastMethod: 'É sua única forma de entrar, então não pode ser desvinculada. Vincule outra antes.',
   sessionsTitle: 'Sessões',
+  yourData: 'Seus dados',
+  downloadData: 'Baixar meus dados',
   sessionsLead: 'Sair deste navegador e de todos os outros em que sua conta está aberta.',
   sessionsCheck: 'Se você acha que outra pessoa entrou, confira antes as formas de entrar acima e desvincule as que não reconhece: uma forma vinculada continua funcionando depois de sair.',
   sessionsTokens: { before: 'Os tokens de API também continuam funcionando: confira seus ', link: 'tokens de API', after: ' e revogue os que não reconhece.' },

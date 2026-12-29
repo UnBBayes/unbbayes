@@ -211,6 +211,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		graphPane = new GraphPane(controller, graphViewport);
 		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
 		graphPane.setHandlesUnderMouseOnly(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setSecondLines(WindowStyle.current() == WindowStyle.NEW ? ModelNodeLines::of : null);
 		graphPane.setNamesPreferred(WindowStyle.current() == WindowStyle.NEW);
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
@@ -694,7 +695,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 				getBeliefs().close();
 			}
 			if (controller.getSENController() != null) {
-				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+				controller.getSENController().moveEvidenceToItsNodes(); // edit mode has only the user's nodes (#3972)
 				if (bCompiled) {
 					controller.getSENController().returnToEditing(); // before the editing shows (#54)
 				}

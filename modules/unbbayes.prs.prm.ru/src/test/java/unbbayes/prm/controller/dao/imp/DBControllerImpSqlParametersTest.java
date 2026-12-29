@@ -115,6 +115,13 @@ public class DBControllerImpSqlParametersTest {
 				attribute("ID"), INJECTION));
 	}
 
+	/** With no row of any state, every state is as likely, not impossible. */
+	@Test
+	public void statesThatNoRowHasAreEquallyLikely() {
+		double[] shares = controller.getStateProbability(new AttributeStates(attribute("BLOODTYPE"), new String[] { "X", "Y", "Z", "W" }));
+		assertArrayEquals(new double[] { 0.25, 0.25, 0.25, 0.25 }, shares, 1e-12);
+	}
+
 	/** State counts bind the state: "A'" is one of four rows, "B" three. */
 	@Test
 	public void stateProbabilityWithAQuoteInAState() {

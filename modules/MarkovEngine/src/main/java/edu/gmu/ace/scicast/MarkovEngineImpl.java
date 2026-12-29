@@ -567,7 +567,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		getProbabilisticNetwork().setCreateLog(false);
 		
 		// prepare inference algorithm for the BN
-		IncrementalJunctionTreeAlgorithm junctionTreeAlgorithm = new IncrementalJunctionTreeAlgorithm(getProbabilisticNetwork());
+		IncrementalJunctionTreeAlgorithm junctionTreeAlgorithm = new EngineJunctionTreeAlgorithm(getProbabilisticNetwork());
 		// whether we shall enable dynamic junction tree compilation or not
 		junctionTreeAlgorithm.setDynamicJunctionTreeNetSizeThreshold(getDynamicJunctionTreeNetSizeThreshold());
 		// the cliques hold the trades, not the CPTs: keep reusing them when an arc changes a node's table (issue #578)
@@ -6117,7 +6117,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		
 		// propagate findings only when there are findings to propagate
 		if (!findingNodeIDs.isEmpty() && !findingStates.isEmpty()) {
-			IncrementalJunctionTreeAlgorithm jtAlgorithm = new IncrementalJunctionTreeAlgorithm(pn);
+			IncrementalJunctionTreeAlgorithm jtAlgorithm = new EngineJunctionTreeAlgorithm(pn);
 			jtAlgorithm.setDynamicJunctionTreeNetSizeThreshold(getDynamicJunctionTreeNetSizeThreshold());
 			jtAlgorithm.setToCompileNormallyWhenTablesChange(false);
 			if (jtAlgorithm.getInferenceAlgorithmListeners() != null) {
@@ -16013,5 +16013,24 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //		public ChangeZeroProbabilityStateException(Throwable cause) { super(cause);}
 //		public ChangeZeroProbabilityStateException(String message, Throwable cause) { super(message, cause); }
 //	}
+
+	/**
+	 * The engine's algorithm. Its networks belong to the engine, which also compiles them without the algorithm, so their
+	 * builder is that of the algorithm too. {@link IncrementalJunctionTreeAlgorithm} no longer does that by itself,
+	 * because a network of the window then kept this tree for other algorithms (issue #4434).
+	 */
+	protected static class EngineJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgorithm {
+		public EngineJunctionTreeAlgorithm(ProbabilisticNetwork net) {
+			super(net);
+		}
+
+		@Override
+		public void setNet(ProbabilisticNetwork net) {
+			super.setNet(net);
+			if (net != null) {
+				net.setJunctionTreeBuilder(getJunctionTreeBuilder());
+			}
+		}
+	}
 
 }

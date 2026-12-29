@@ -193,6 +193,30 @@ then ends in "…", with the whole name as tooltip. **Opening a file never moves
 larger box would touch another keeps its old size. *View › Names on nodes* has *Full names* and *Short names*. They replace
 *View Description* and *View Name* of the canvas menu.
 
+**The nodes.** A chance node is a box with rounded corners, a decision a rectangle and a utility node a diamond, each
+with the outline and the light fill of its kind; an explanation node is grey. The name is bold, and under it stands a
+second line in the muted colour:
+
+| Node | Second line |
+|---|---|
+| Chance | Its states in the order of the file: *yes · no* |
+| Decision | Its options, in the same way |
+| Utility | Nothing. The name stands in the middle |
+| A number | Its scale, *0 to 200 °C* |
+
+- **All of the states, their number (*77 states*, *5 options*), or nothing,** the first that fits on one line. The states are never cut.
+- **Names first:** every node gets the box its name needs, and only then do boxes grow for the second line, in the order of
+  the file, up to 190 px, on the screen only and never onto another node. The name may take two lines; then the states are left out if there is no room.
+- **Bold never costs a name:** where only the bold name would be cut, it stays plain.
+- **In a diamond the name stays inside the outline that is drawn:** bold where the box has the room for it, else plain.
+- **Room beside the second line:** boxes grow for 8 px on each side; 4 px only where a neighbour or the 190 px leave no more.
+  All of the states with 4 px go before their number with 8.
+- **With *Full names* off,** the short name has the same second line.
+- **A plug-in's own kind of node** shows its states if it has any, else nothing.
+- **While a node is dragged,** no box changes its size.
+- **A colour that the user chose,** any other than the default of the node's kind, fills the box. The outline keeps the colour of the kind, and both lines take the readable text colour.
+- The selected node has a blue outline and a ring.
+
 **The selected node's arcs are blue,** in *Model* and in *Beliefs*. With several nodes selected, the arcs of all of them are. Only the screen shows it: printed pages and saved
 pictures keep the arcs' own colours, and nothing in the network changes.
 
