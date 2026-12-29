@@ -1,12 +1,15 @@
 package unbbayes.prs.bn.inference.extension;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CancellationException;
 
 import org.junit.Test;
 
@@ -331,6 +334,46 @@ public class MapOverSomeNodesTest {
 			assertEquals("node " + n, before[n], sample.nodes.get(n).getMarginalAt(0), 0);
 		}
 		algorithmReset();
+	}
+
+	/** <i>Cancel</i> (#4649): whenever it comes, the probabilities are as before, and the next propagation is right. */
+	@Test
+	public void aCanceledCalculationLeavesTheProbabilitiesAsTheyWere() throws Exception {
+		Sample sample = manyFeatures(6);
+		JunctionTreeMAPAlgorithm algorithm = compileWithoutTheClass(sample);
+		assertTrue("such a calculation can take long", algorithm.isPropagationLong());
+		float[] before = firstStates(sample);
+		sample.nodes.get(1).addFinding(0);
+		float[] entered = firstStates(sample); // a finding writes 100% into its node
+		int canceled = 0;
+		for (int looks = 0;; looks++) { // Cancel comes at the first look, at the second, and so on
+			int[] left = { looks };
+			algorithm.setFitCanceled(() -> left[0]-- <= 0);
+			try {
+				algorithm.propagate();
+				break; // it was done before the Cancel
+			} catch (CancellationException e) {
+				canceled++;
+			}
+			float[] now = firstStates(sample);
+			for (int n = 0; n < before.length; n++) {
+				assertTrue("node " + n + " after " + looks, now[n] == before[n] || now[n] == entered[n]);
+			}
+		}
+		assertTrue("canceled " + canceled + " times", canceled > 5);
+		algorithm.setFitCanceled(null);
+		double yes = .3 * .9, no = .7 * .2;
+		assertEquals(yes / (yes + no), sample.nodes.get(0).getMarginalAt(0), 1e-4);
+		algorithmReset();
+		assertFalse("nothing is summed out", new JunctionTreeMAPAlgorithm().isPropagationLong());
+	}
+
+	private static float[] firstStates(Sample sample) {
+		float[] ret = new float[sample.nodes.size()];
+		for (int n = 0; n < ret.length; n++) {
+			ret[n] = ((TreeVariable) sample.nodes.get(n)).getMarginalAt(0);
+		}
+		return ret;
 	}
 
 	/** The five sets of the issue on asia.net with X-ray = yes, against a sum over all 256 combinations. */

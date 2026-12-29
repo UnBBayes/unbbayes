@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
@@ -512,7 +513,15 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 
 	/** @return the calculation over some nodes, with the tables as they are */
 	ExactMap exactMap() {
-		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), false, findings());
+		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), false, findings(), canceled);
+	}
+
+	/** True when the user wants to stop the calculation over some nodes. */
+	private transient BooleanSupplier canceled = () -> false;
+
+	/** @param canceled : true when the user wants to stop; null if nobody can */
+	void setCanceled(BooleanSupplier canceled) {
+		this.canceled = canceled != null ? canceled : () -> false;
 	}
 
 	/** @return the states that each node's finding leaves possible; likelihood evidence isn't a finding */
@@ -548,7 +557,7 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 			only[named.getValue()] = 1;
 			known.put(named.getKey(), only);
 		}
-		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), true, known).probability();
+		return new ExactMap(getCliques(), getSeparators(), getNodesToIgnore(), true, known, canceled).probability();
 	}
 
 	/** @return the value, before the findings, of the cell with these states */

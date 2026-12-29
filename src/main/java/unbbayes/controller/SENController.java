@@ -684,7 +684,7 @@ public class SENController {
 	private void calculate() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		answer.getObserved().keySet().forEach(NumberRefusals::checkDecided);
-		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes()) {
+		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isPropagationLong()) {
 			LongPropagation.run((JunctionTreeAlgorithm) algorithm, screen, this::calculate); // can take a while (#3494)
 		} else {
 			calculate(() -> false);
@@ -842,6 +842,8 @@ public class SENController {
 	 */
 	public void showOnly(EnteredEvidence wanted) {
 		EnteredEvidence before = getEvidence();
+		Map<TreeVariable, float[]> beliefs = beliefs();
+		boolean wasFailed = failed;
 		try {
 			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
 			wanted.enter(getInferenceAlgorithm());
@@ -853,6 +855,10 @@ public class SENController {
 			});
 			answer.observe(wanted.getNumbers());
 			calculate();
+		} catch (CancellationException e) {
+			putBack(before, beliefs, wasFailed); // without calculating it, which could be canceled too (#4649)
+			screen.getEvidenceTree().updateTree(false);
+			throw e;
 		} catch (RuntimeException e) {
 			showAgain(before);
 			throw e;
@@ -1109,6 +1115,12 @@ public class SENController {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
 			calculate();
+		} catch (CancellationException e) {
+			// not a failure: the findings stay, and wait for the next propagation (#4649)
+			showFindings(false);
+			screen.setStatus(resource.getString("fitCanceled"));
+			screen.getEvidenceTree().updateTree(false);
+			return null;
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "Error when propagating the evidence of the file", e);
 			getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
@@ -1355,9 +1367,19 @@ public class SENController {
 		}
 		EnteredEvidence there = steps.get(index);
 		List<Node> selected = screen.getGraphPane().getSelectedGroup();
+		EnteredEvidence before = getEvidence();
+		Map<TreeVariable, float[]> beliefs = beliefs();
+		boolean wasFailed = failed;
 		try {
 			changeNetwork(step, index);
 			enter(there);
+		} catch (CancellationException e) {
+			changeNetwork(index, step);
+			putBack(before, beliefs, wasFailed);
+			screen.getEvidenceTree().updateTree(true);
+			screen.getGraphPane().selectAgain(selected);
+			screen.setStatus(resource.getString("fitCanceled"));
+			return;
 		} catch (RuntimeException e) {
 			// back to where it was, without calculating it again: propagating it does that
 			changeNetwork(index, step);
@@ -1365,17 +1387,21 @@ public class SENController {
 			showFindings(false);
 			screen.getEvidenceTree().updateTree(true);
 			screen.getGraphPane().selectAgain(selected);
-			if (!(e instanceof CancellationException)) {
-				throw e;
-			}
-			screen.setStatus(resource.getString("fitCanceled"));
-			return;
+			throw e;
 		}
 		step = index;
 		failed = false;
 		showFindings(!there.isEmpty());
 		screen.getEvidenceTree().updateTree(false); // draws the canvas anew
 		screen.getGraphPane().selectAgain(selected);
+	}
+
+	/** After <i>Cancel</i>: the evidence and the probabilities as they were, without calculating anything (#4649). */
+	private void putBack(EnteredEvidence before, Map<TreeVariable, float[]> beliefs, boolean wasFailed) {
+		enterOnly(before);
+		beliefs.forEach(SENController::setBeliefs);
+		failed = wasFailed;
+		showFindings(!wasFailed && !before.isEmpty());
 	}
 
 	/**
@@ -1544,7 +1570,7 @@ public class SENController {
 	private boolean isShowingWhileItCalculates() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		return !answer.getObserved().isEmpty()
-				|| algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes();
+				|| algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isPropagationLong();
 	}
 
 	private void propagationStarts() {
