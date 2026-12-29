@@ -21,7 +21,7 @@ import unbbayes.prs.exception.InvalidParentException;
 public class EditWithoutTableCheckTest {
 
 	private enum Edit {
-		NEW_ARC, REMOVED_ARC, ONLY_ARC_OF_A_LEAF, REMOVED_NODE, NEW_NODE
+		NEW_ARC, REMOVED_ARC, ONLY_ARC_OF_A_LEAF, REMOVED_NODE, NEW_NODE, NEW_PARENT_NODE
 	}
 
 	@Test
@@ -58,7 +58,13 @@ public class EditWithoutTableCheckTest {
 	private static boolean apply(Edit edit, ProbabilisticNetwork net, Random random) throws Exception {
 		List<Node> nodes = new ArrayList<Node>(net.getNodes());
 		Node node = nodes.get(random.nextInt(nodes.size()));
-		if (edit == Edit.NEW_NODE) {
+		if (edit == Edit.NEW_PARENT_NODE) {
+			ProbabilisticNode added = node("New");
+			net.addNode(added);
+			net.addEdge(new Edge(added, node));
+			fill(added, random);
+			fill((ProbabilisticNode) node, random);
+		} else if (edit == Edit.NEW_NODE) {
 			ProbabilisticNode added = node("New");
 			net.addNode(added);
 			if (random.nextBoolean()) {

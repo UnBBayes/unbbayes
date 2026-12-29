@@ -626,7 +626,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * <li>an arc is gone, its child is still there, and the child's old table depended on that parent. The reused numbers keep
 	 * the probabilities the child had. That is right only if the child now has no parents and no children, and its new table says
 	 * just those probabilities, which is how the Markov Engine removes an arc;</li>
-	 * <li>a new arc between two nodes of the previous run, and the child's table depends on the new parent. A table that repeats
+	 * <li>a new arc into a node of the previous run, also from a new node, and the child's table depends on the new parent. A table that repeats
 	 * itself for each state of the new parent says nothing new: that is how the Markov Engine adds an arc.</li>
 	 * </ul>
 	 * New nodes are left to {@link #runDynamicJunctionTreeCompilation()}.
@@ -659,7 +659,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				}
 			}
 			for (String parent : parents) {
-				if (!oldParents.contains(parent) && previous.getNode(parent) != null && isDependingOn(node, parent)) {
+				if (!oldParents.contains(parent) && isDependingOn(node, parent)) {
 					return true;	// a new arc that changes probabilities
 				}
 			}
