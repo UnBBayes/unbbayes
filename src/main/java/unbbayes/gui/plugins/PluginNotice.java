@@ -145,7 +145,7 @@ final class PluginNotice extends JComponent implements PluginLook.Flowing {
 	}
 
 	/**
-	 * Leaves out folders in the middle of a path, as in <code>/Users/ana/\u2026/5/plugins</code>: the end says which folder it is.
+	 * Leaves out folders in the middle of a path, as in <code>/Users/you/\u2026/5/plugins</code>: the end says which folder it is.
 	 * @param width measures a text
 	 * @return the path if there is room for it
 	 */

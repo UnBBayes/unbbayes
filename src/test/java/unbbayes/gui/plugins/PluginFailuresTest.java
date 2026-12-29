@@ -569,12 +569,12 @@ public class PluginFailuresTest {
 	/** The end of a path says which folder it is. */
 	@Test
 	public void aLongPathLosesItsMiddle() {
-		String path = "/Users/ana/Library/Application Support/UnBBayes/5/plugins";
+		String path = "/Users/you/Library/Application Support/UnBBayes/5/plugins";
 		assertEquals(path, PluginNotice.shorten(path, String::length, path.length()));
-		assertEquals("/Users/ana/\u2026/5/plugins", PluginNotice.shorten(path, String::length, 24));
+		assertEquals("/Users/you/\u2026/5/plugins", PluginNotice.shorten(path, String::length, 24));
 		assertEquals("/\u2026/plugins", PluginNotice.shorten(path, String::length, 10));
 		assertEquals("\u2026/plugins", PluginNotice.shorten(path, String::length, 9));
-		assertEquals("C:\\Users\\\u2026\\5\\plugins", PluginNotice.shorten("C:\\Users\\ana\\AppData\\UnBBayes\\5\\plugins", String::length, 22));
+		assertEquals("C:\\Users\\\u2026\\5\\plugins", PluginNotice.shorten("C:\\Users\\you\\AppData\\UnBBayes\\5\\plugins", String::length, 22));
 	}
 
 	/** Names can be long. The text wraps, so that the question isn't as wide as the screen. */
