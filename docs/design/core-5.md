@@ -207,7 +207,7 @@ second line in the muted colour:
 - **All of the states, their number (*77 states*, *5 options*), or nothing,** the first that fits on one line. The states are never cut.
 - **Names first:** every node gets the box its name needs, and only then do boxes grow for the second line, in the order of
   the file, up to 190 px, on the screen only and never onto another node. The name may take two lines; then the states are left out if there is no room.
-- **Bold never costs a name:** where only the bold name would be cut, it stays plain.
+- **Bold never costs a name:** where only the bold name would be cut, it stays plain. The same in the list of nodes.
 - **In a diamond the name stays inside the outline that is drawn:** bold where the box has the room for it, else plain.
 - **Room beside the second line:** boxes grow for 8 px on each side; 4 px only where a neighbour or the 190 px leave no more.
   All of the states with 4 px go before their number with 8.
