@@ -83,6 +83,7 @@ test('hiding the evidence panel leaves a canvas alone that somebody moved', asyn
 test('the first node of an empty network stays where it was double-clicked, at the same zoom (#3783)', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'New network', exact: true }).click();
+  await page.waitForURL(/\?network=/);
   await waitForEditor(page);
   const view = () => page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
   await page.waitForTimeout(500); // the view stands still
@@ -98,4 +99,19 @@ test('the first node of an empty network stays where it was double-clicked, at t
   const card = (await node.boundingBox())!;
   expect(Math.abs(card.x + card.width / 2 - box.x - at.x)).toBeLessThan(card.width);
   expect(Math.abs(card.y + card.height / 2 - box.y - at.y)).toBeLessThan(card.height);
+});
+
+test('nodes pasted into an empty network are brought on screen (#3783)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New network', exact: true }).click();
+  await page.waitForURL(/\?network=/);
+  await waitForEditor(page);
+  await page.evaluate(() => {
+    const nodes = Array.from({ length: 12 }, (_, i) => ({ name: `N${i}`, states: ['yes', 'no'], x: (i % 4) * 900, y: Math.floor(i / 4) * 700 }));
+    const data = new DataTransfer();
+    data.setData('text/plain', JSON.stringify({ kind: 'unbbayes/nodes', nodes, edges: [] }));
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data }));
+  });
+  await expect(page.locator('.react-flow__node')).toHaveCount(12);
+  await fits(page);
 });

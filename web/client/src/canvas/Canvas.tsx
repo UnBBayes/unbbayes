@@ -11,6 +11,7 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
   type Connection,
   type Edge as FlowEdge,
@@ -728,6 +729,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           : type === 'decision'
             ? { name: freeName(doc, messages.newDecisionBase), type, states: messages.newNodeStates, ...position }
             : { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, ...position };
+      placedHere.current = true;
       send({ action: 'add_node', args });
     },
     [doc, flow, messages, send, spread],
@@ -788,6 +790,13 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const fitted = useRef<Viewport | null>(null);
   const latestDoc = useRef(doc);
   latestDoc.current = doc;
+  /** Whether the network was empty when it opened, until its first nodes have arrived; null before the first document. */
+  const emptyAtOpen = useRef<boolean | null>(null);
+  if (doc && emptyAtOpen.current === null) {
+    emptyAtOpen.current = doc.nodes.length === 0;
+  }
+  /** This person placed a node with a click or a tool: it is where they put it, and the view must not move (#3783). */
+  const placedHere = useRef(false);
   /**
    * Brings the whole network on screen, in the next frame, when the cards are where they belong. A network with no nodes is
    * left alone: React Flow would keep the fit waiting and run it on the first node added, which jumps the view (#3783). That
@@ -885,6 +894,27 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       fit(); // the first fit, once the cards are spread
     }
   }, [doc, view, status, canEdit, fellBack, autoLayout, fit, fitView]);
+
+  // The first nodes of a network that opened empty (#3783): pasted, or added by somebody else or by a script. When some
+  // of them aren't on screen, bring the network into view. Nodes that are all in sight leave the view as it is.
+  const measuredAll = useNodesInitialized();
+  useEffect(() => {
+    if (!emptyAtOpen.current || !measuredAll || !doc?.nodes.length) {
+      return;
+    }
+    emptyAtOpen.current = false;
+    const area = canvasArea.current?.getBoundingClientRect();
+    if (!fitView || placedHere.current || !area) {
+      return;
+    }
+    const { x, y, zoom } = flow.getViewport();
+    const all = flow.getNodesBounds(flow.getNodes());
+    const left = all.x * zoom + x;
+    const top = all.y * zoom + y;
+    if (left < 0 || top < 0 || left + all.width * zoom > area.width || top + all.height * zoom > area.height) {
+      fit(200);
+    }
+  }, [measuredAll, doc, fitView, fit, flow]);
 
   const clearEvidence = useCallback(() => {
     if (doc && canEdit) {
