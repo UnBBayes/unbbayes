@@ -179,8 +179,8 @@ nav:
           - Sua primeira rede no navegador: pt/tutorial-web.md
           - Pergunte mais à sua rede no navegador: pt/tutorial-web-evidencias.md
           - Monte, organize e compartilhe no navegador: pt/tutorial-web-construir.md
-          - Mostre uma rede à sua turma: pt/tutorial-web-turma.md
           - Automatize sua rede com a API REST: pt/tutorial-web-api-rest.md
+          - Mostre uma rede à sua turma: pt/tutorial-web-turma.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
           - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
           - Junte o que um especialista sabe com poucos dados: pt/tutorial-mcp-especialista-dados.md
@@ -274,8 +274,8 @@ nav:
       - Your first network in the browser: tutorials/web.md
       - Ask more of your network in the browser: tutorials/web-evidence.md
       - Build, organise and share in the browser: tutorials/web-build.md
-      - Show a network to your class: tutorials/web-class.md
       - Script your network with the REST API: tutorials/web-rest.md
+      - Show a network to your class: tutorials/web-class.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
       - Combine what an expert knows with a small table of data: tutorials/mcp-expert-data.md
