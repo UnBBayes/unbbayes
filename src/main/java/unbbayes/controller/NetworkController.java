@@ -1058,6 +1058,15 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	}
 
 	/**
+	 * @return whether the node still has the names it was added with (<i>Node 1</i>, or <i>D1</i> for both). A decision or
+	 *         utility node counts only if this controller added it: in a file, a script may use <i>D1</i>
+	 */
+	public boolean isNewNode(Node node) {
+		return SENController.isNameOfNewNode(node.getName(), node.getDescription())
+				|| addedHere.contains(node) && node.getName().equals(node.getDescription()) && node.getName().matches("[DU][0-9]+");
+	}
+
+	/**
 	 * Names a node that still has the names it was added with (<i>Node 1</i>, or <i>D1</i> for both) with a full name, such as <i>Rain?</i>
 	 * (#2985). A decision or utility node counts only if this controller added it: in a file, a script may use <i>D1</i>. The short name is made from it: <i>Rain</i>, or <i>Rain_2</i> if another node has that. A text without a letter
 	 * from A to Z, such as <i>???</i> or a name in Cyrillic, leaves the short name as it is.
@@ -1067,9 +1076,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public boolean nameNewNode(Node node, String typed) {
 		String full = typed.trim();
-		boolean isNew = SENController.isNameOfNewNode(node.getName(), node.getDescription())
-				|| addedHere.contains(node) && node.getName().equals(node.getDescription()) && node.getName().matches("[DU][0-9]+");
-		if (!isNew || Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
+		if (!isNewNode(node) || Node.DEFAULT_NODE_NAME_PATTERN.matcher(full).matches()) {
 			return false;
 		}
 		String latin = full.replace("\u00df", "ss").replace("\u00e6", "ae").replace("\u00c6", "Ae").replace("\u0153", "oe")

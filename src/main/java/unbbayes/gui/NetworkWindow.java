@@ -458,7 +458,16 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	void applyTypedText() {
 		if (pnEditionPane != null) {
 			pnEditionPane.getNumbers().applyTypedText();
+			if (pnEditionPane.getModelColumns() != null) {
+				pnEditionPane.getModelColumns().getNodeFields().applyTypedText(); // the names in the node's panel (#2986)
+			}
 		}
+	}
+
+	/** @return why a name typed in the node's panel can't be taken, or null; first {@link #applyTypedText()} */
+	String getRefusedName() {
+		return pnEditionPane == null || pnEditionPane.getModelColumns() == null ? null
+				: pnEditionPane.getModelColumns().getNodeFields().getRefused();
 	}
 
 	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
