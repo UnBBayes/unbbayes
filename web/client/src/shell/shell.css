@@ -251,7 +251,8 @@
   cursor: pointer;
 }
 
-.ub-tool:hover:not(:disabled, [aria-disabled='true']) {
+/* one that is on keeps its colours under the pointer, and after a tap, which leaves the hover behind (#3745) */
+.ub-tool:hover:not(.active, :disabled, [aria-disabled='true']) {
   background: var(--ub-hover);
   color: var(--ub-text);
 }
@@ -530,4 +531,83 @@ body:has(.ub-toasts .ub-toast) .ub-notices {
 
 .ub-mark-gap {
   stroke: var(--ub-mark-gap, var(--ub-chrome));
+}
+
+/* The side panels where there is room for one at a time (#3745): beside the network below 960 px, under it below 600 px. The two
+   widths are in MoreMenu.tsx (WIDE, ROOMY), which sets the classes. */
+.editor-body.one-panel > aside {
+  box-sizing: border-box;
+  flex: none;
+  max-width: 50%; /* the network keeps at least half */
+}
+
+.editor-body.one-panel.phone {
+  flex-direction: column;
+}
+
+.editor-body.one-panel.phone > .canvas {
+  order: -1;
+  flex: 0 0 45%;
+}
+
+.editor-body.one-panel.phone > aside {
+  flex: 1 1 0;
+  width: auto;
+  max-width: none;
+  border-width: 1px 0 0;
+  border-top: 1px solid var(--ub-divider);
+}
+
+/* A panel that waits is as large as in its place, or its list could not stay scrolled as far as it is. */
+.editor-body > aside[data-waiting] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+}
+
+.editor-body.one-panel.phone > aside[data-waiting] {
+  top: 45%;
+  left: 0;
+}
+
+/* it would cover the node */
+.editor-body.one-panel.phone .react-flow__minimap {
+  display: none;
+}
+
+/* a low window leaves the list no room under the fields: all of the panel scrolls, below its first line */
+.editor-body.one-panel > :is(.evidence-panel, .node-panel) {
+  overflow-y: auto;
+  scroll-padding-top: 52px;
+}
+
+.editor-body.one-panel :is(.evidence-tree, .evidence-outline) {
+  flex: none;
+  overflow: visible;
+}
+
+.editor-body.one-panel :is(.evidence-panel > .evidence-tabs, .panel-head) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ub-surface);
+}
+
+.editor-body.one-panel > .node-panel {
+  padding-top: 0;
+}
+
+.editor-body.one-panel .panel-head {
+  margin: 0 -1rem;
+  padding: 4px 6px 4px 1rem;
+}
+
+.editor-body .panel-close {
+  flex: none;
+}
+
+.editor-body.one-panel.phone .panel-close {
+  width: 40px;
+  height: 40px;
 }

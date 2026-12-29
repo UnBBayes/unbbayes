@@ -158,11 +158,14 @@ Para alterar um nó contínuo, ou calcular crenças para uma rede assim, abra o 
 
 Abra o mesmo endereço no celular, ou deixe a janela do navegador estreita.
 
-1. A rede ocupa a tela. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel, que cobre quase tudo, e **Ocultar o painel de evidências**,
-   o botão no canto dele, fecha o painel. (Até a 1.2.0, o painel começa aberto.)
-2. A barra superior mantém o nome da rede. O botão com três pontos tem o resto: **Buscar**, **Desfazer**, **Refazer**, **Limpar evidências**, **Organizar**,
+1. A rede ocupa a tela. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel embaixo dela, e **Ocultar o painel de evidências**,
+   o botão no canto dele, fecha o painel. (Até a 1.2.0, o painel começa aberto e cobre quase tudo.)
+2. Aproxime com dois dedos até conseguir ler os nomes e toque no nome de um nó: o painel dele abre embaixo da rede, e o nó continua à vista.
+   **Fechar**, na primeira linha do painel, traz de volta o que estava ali antes.
+   (Até a 1.2.0, o painel cobre a rede.)
+3. A barra superior mantém o nome da rede. O botão com três pontos tem o resto: **Buscar**, **Desfazer**, **Refazer**, **Limpar evidências**, **Organizar**,
    **Arquivo**, **Exportar**, o tema e **Ajuda**.
-3. Se você perder a rede de vista, toque em **Ajustar a rede à tela**, o último botão à esquerda. Aproxime um cartão com dois dedos.
+4. Se você perder a rede de vista, toque em **Ajustar a rede à tela**, o último botão à esquerda. Aproxime um cartão com dois dedos.
 
 ![O editor no celular, com o menu aberto](../assets/tutorials/web-build-pt/10-phone.png)
 

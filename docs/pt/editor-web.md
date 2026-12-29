@@ -30,6 +30,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
   [Com uma turma](#com-uma-turma) tem os passos.
 - **Ver a galeria** (#4042), na página inicial, está sempre lá, também quando você já tem redes suas. **De uma URL…**, abaixo dos cartões, abre um arquivo de qualquer endereço.
 - **No celular, a rede vem primeiro** (#3658): o painel de evidências começa fechado. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel.
+- **No celular ou no tablet, escolher um nó não esconde mais a rede** (#3745): [um painel por vez](#no-celular-ou-no-tablet) abre embaixo da rede ou ao lado dela.
 - **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
@@ -191,8 +192,8 @@ rede, 1000 por padrão).
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
-  O navegador lembra se o painel de evidências estava aberto. No celular ele sempre começa fechado, porque cobriria quase toda a
-  rede, e o que você faz ali não muda o que encontra em uma tela larga.
+  O navegador lembra se o painel de evidências estava aberto. No celular ele sempre começa fechado, para você ver primeiro a
+  rede toda, e o que você faz ali não muda o que encontra em uma tela larga.
 - **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
@@ -217,6 +218,17 @@ Em uma rede muito grande, uma edição pode ser grande demais para desfazer de u
 tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
 tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
 faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
+
+### No celular ou no tablet
+
+Em uma janela com menos de 960 pixels de largura, o painel de evidências, a análise e o painel do nó escolhido aparecem um por vez, para a
+rede manter o seu espaço: ao lado dela, ou embaixo dela em uma janela com menos de 600 pixels.
+
+- **Escolha um nó** pelo nome no canvas, no painel de evidências ou com **Buscar**: o painel dele abre, e o nó continua à vista.
+  No canvas, aproxime com dois dedos até conseguir ler os nomes antes de tocar em um.
+- **O último painel que você abriu fica à vista.** Os outros esperam: **Fechar**, ou um toque no canvas vazio, traz de volta o painel de evidências como você o
+  deixou, com a mesma aba, o mesmo lugar na lista e o que você digitou.
+- **Os botões da barra de ferramentas** trazem um painel de volta ou ocultam o que está à vista.
 
 ### Quando uma alteração ainda não foi salva
 

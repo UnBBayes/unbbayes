@@ -38,6 +38,7 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | 4039 | A deleted account is confirmed at the top of the start page, in colour, until you close the message. And no message lies over an open window any more: what went wrong shows in the window, and the rest waits until you close it. After signing in, *Keep the networks you made here?* says who signed in, and *Link copied* stands in the **Share** window. |
 | 4042 | **Browse the gallery** on the start page is always there and opens the *Gallery* tab, which is now the second one and says how many models it has. Below the models, a line leads to nine more. **From a URL…** has a place of its own below the cards. |
 | 3658 | On a phone, or in any window narrower than 600 pixels, the evidence panel starts closed, so you see the network first. Opening or closing it there isn't remembered: your choice on a wide screen stays. |
+| 3745 | On a phone, choosing a node no longer hides the network. The node's panel, the evidence panel and the analysis open under the network, or beside it on a phone held sideways and on a tablet, one at a time, and the chosen node stays in sight. The others wait and come back as you left them, with what you typed. The node's panel has a **Close** button there. In a window of any width, what you typed in a node's panel is still there after a look at the analysis, the analysis panel no longer makes the page wider than the window, and a button of the tool rail that is on stays blue under the pointer. |
 
 ## 1.2.0 (2026-12-25)
 

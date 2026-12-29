@@ -16,6 +16,9 @@ export const NARROW = '(max-width: 1100px)';
 /** From this width on, the short bar has room for Undo and Redo, and the menu for the shortcuts: a tablet, or half a laptop's screen. */
 export const ROOMY = '(min-width: 600px)';
 
+/** From this width on, the editor's side panels are all in sight; below it one at a time (#3745). The widest phones held sideways have about 956. */
+export const WIDE = '(min-width: 960px)';
+
 /**
  * Whether the window is a phone's at this moment, below {@link ROOMY}. Where the browser can't tell, it isn't: what a phone gets
  * is the exception. A component that has to follow the window uses {@link useWindow}.
@@ -52,16 +55,16 @@ export interface BarGroup {
   items: BarCommand[];
 }
 
-/** Whether the window matches a media query; follows it when it is resized or turned. */
-export function useWindow(media: string): boolean {
+/** Whether the window matches a media query; follows it when it is resized or turned. `unknown` is the answer where the browser can't tell. */
+export function useWindow(media: string, unknown = false): boolean {
   return useSyncExternalStore(
     (changed) => {
       const query = typeof window.matchMedia === 'function' ? window.matchMedia(media) : null;
       query?.addEventListener?.('change', changed);
       return () => query?.removeEventListener?.('change', changed);
     },
-    () => typeof window.matchMedia === 'function' && window.matchMedia(media).matches,
-    () => false,
+    () => (typeof window.matchMedia === 'function' ? window.matchMedia(media).matches : unknown),
+    () => unknown,
   );
 }
 
