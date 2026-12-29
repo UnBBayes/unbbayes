@@ -15,7 +15,9 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 
+import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.Graph;
@@ -180,6 +182,15 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	}
 	
 	/**
+	 * The number typed for a state. It is the stored one: the cell's text is in the user's language, and {@link #getNumberFormat()}
+	 * read a Portuguese 0,25 as 25 (issue #4426).
+	 */
+	private float likelihoodAt(JTable cells, int state) throws ParseException {
+		Float stored = cells.getModel() instanceof CptTableModel ? ((CptTableModel) cells.getModel()).numberAt(state, 1) : null;
+		return stored != null ? stored : getNumberFormat().parse((String) cells.getValueAt(state, 1)).floatValue();
+	}
+
+	/**
 	 * Component listener for the dialog generated in {@link LikelihoodEvidenceDialogBuilder#buildDialog(INode, Component)} 
 	 * to commit changes on a table after the component is closed (i.e. hidden)
 	 * @author Shou Matsumoto
@@ -214,8 +225,7 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 				
 				try {
 					for (int i = 0; i < nodeToAddLikelihood.getStatesSize(); i++) {
-						stateProbabilities[i] = 
-							getNumberFormat().parse((String) table.getTable().getValueAt(i, 1)).floatValue();
+						stateProbabilities[i] = likelihoodAt(table.getTable(), i);
 					}
 				} catch (ParseException pe) {
 					Debug.println(getClass(), "Error parsing number", pe);
