@@ -30,6 +30,9 @@ and stores**, to the user guide's Privacy section; a server you run yourself sen
 
 ![The start page: new network, open a file, examples and the networks on this server](../assets/tutorials/web/1-start.png)
 
+Since 1.3.0, **Browse the gallery** is always on this page, also when you have networks of your own, and **From a URL…**,
+below the cards, opens a file from any address.
+
 ## 2. Open the chest clinic
 
 1. Click **Chest clinic (Asia)** under **Examples**. The editor opens a copy of it.
@@ -47,6 +50,8 @@ Opening the same example again later in this browser reopens this copy, as long 
    1.0% to 9.2%. The status bar shows the probability of the evidence, P(evidence) = 0.1103.
 3. Click **yes** again to clear it, or **Clear evidence** in the top bar to clear all of it.
    Alt-click a state to rule it out instead.
+4. Look at the colours: since 1.3.0 every belief bar has one colour, the most likely state is blue, and green
+   means only that you observed something.
 
 ![X observed as yes: the beliefs of every node are updated](../assets/tutorials/web/3-evidence.png)
 
@@ -163,12 +168,13 @@ This step needs a server with sign-in: its top bar has a **Sign in** button. A s
     ![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join.png#only-light)
     ![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join-dark.png#only-dark)
 
+Since 1.3.0, **Link copied** appears in the **Share** window itself, and no message lies over an open window.
 With this link people can look at the network but not change it. To try evidence, they open a copy of their own. If you change
 your mind, open **Share** again and click **Revoke** next to the link. The guide has the rest:
 [Guests and accounts](../user-guide/web-editor.md#guests-and-accounts).
 
 **Was this only a try?** Click your name at the top, then **Account and sign-in**. **Delete account…**, at the end of the page, deletes the account and
-all its networks, and that [can't be undone](../user-guide/web-editor.md#delete-your-account).
+all its networks (since 1.3.0, the start page then confirms it at the top until you close the message), and that [can't be undone](../user-guide/web-editor.md#delete-your-account).
 
 ## What next
 
