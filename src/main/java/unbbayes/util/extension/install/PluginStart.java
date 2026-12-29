@@ -22,15 +22,7 @@ public final class PluginStart {
 	/** How long to wait for the UnBBayes that has just asked for the restart, when something waits for it. */
 	private static final long PATIENCE_MS = 5000;
 
-	/** how many changes this start made */
-	private static volatile int made;
-
 	private PluginStart() {
-	}
-
-	/** @return how many changes the start of this program made; 0 if none, or if none was tried */
-	public static int getMade() {
-		return made;
 	}
 
 	/**
@@ -52,7 +44,6 @@ public final class PluginStart {
 						others.addAll(PluginCopy.readSharedFolder(shared));
 					}
 					List<WaitingChange> done = PluginExchange.run(folder, others, core, lock).getDone();
-					made = done.size();
 					remember(folder, others, done);
 					KeptFiles.keep(folder, KeptFiles.getFolder(), lock);
 				}
@@ -68,14 +59,17 @@ public final class PluginStart {
 	/** A plug-in that the user removed isn't named at the start any more, also if a copy for UnBBayes 4 stays. */
 	private static void remember(File folder, Collection<PluginCopy> others, Collection<WaitingChange> done) {
 		StartMemory memory = StartMemory.read(folder);
+		boolean forgot = !memory.getChanged().isEmpty();
+		memory.getChanged().clear(); // only what this start did is news; what the start before did is over, seen or not (#4558)
 		for (WaitingChange each : done) {
+			memory.getChanged().put(each.getName(), new StartMemory.Change(each.getFrom(), each.getRelease() == null));
 			memory.getRemoved().removeIf(one -> one.startsWith(each.getName() + " ")); // installed again, or removed anew
 			if (each.getRelease() == null) {
 				others.stream().filter(copy -> copy.getName().equals(each.getName()) || copy.getContains().containsKey(each.getName()))
 						.forEach(copy -> memory.getRemoved().add(each.getName() + " " + copy.getVersion()));
 			}
 		}
-		if (!done.isEmpty()) {
+		if (forgot || !done.isEmpty()) {
 			memory.write();
 		}
 	}

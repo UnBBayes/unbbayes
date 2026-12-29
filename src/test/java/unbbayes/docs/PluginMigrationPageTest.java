@@ -119,6 +119,7 @@ public class PluginMigrationPageTest {
 		assertTrue(IInferenceAlgorithm.class.getMethod("takesNewProbabilities").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("getNewProbabilities", INode.class).isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("propagationChangesNetwork").isDefault());
+		assertTrue(IInferenceAlgorithm.class.getMethod("getNodesToBeRemoved").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("getStatusNotice").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("evidenceRemoved", INode.class).isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("returnToEditing").isDefault());

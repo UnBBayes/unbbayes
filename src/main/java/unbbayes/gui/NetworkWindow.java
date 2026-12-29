@@ -44,6 +44,8 @@ import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.JViewport;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
@@ -188,6 +190,14 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		card = new CardLayout();
 		contentPane.setLayout(card);
 		setDefaultCloseOperation(JInternalFrame.DISPOSE_ON_CLOSE);
+		addInternalFrameListener(new InternalFrameAdapter() {
+			@Override
+			public void internalFrameClosed(InternalFrameEvent e) {
+				if (graphPane != null) {
+					graphPane.closeFilter(); // a window of its own would stay (#4580)
+				}
+			}
+		});
 
 		// instancia variaveis de instancia
 		graphViewport = new JViewport();

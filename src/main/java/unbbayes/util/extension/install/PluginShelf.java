@@ -188,8 +188,8 @@ public final class PluginShelf {
 	/** the ids of the plug-ins that the loader couldn't start */
 	private Set<String> notStarted = Collections.emptySet();
 
-	/** how many changes the last start made */
-	private int made;
+	/** what the last start changed, by the name of the plug-in */
+	private Map<String, StartMemory.Change> changed = Collections.emptyMap();
 	private final Map<String, PluginEntry> entries = new TreeMap<String, PluginEntry>();
 	private Runnable listener = () -> { };
 
@@ -546,14 +546,22 @@ public final class PluginShelf {
 		refresh();
 	}
 
-	/** @param made how many changes the last start made, if this window opens because of it */
-	public void setMade(int made) {
-		this.made = made;
+	/**
+	 * @param changed what the last start changed, by the name of the plug-in, so that the window says it (#4558)
+	 */
+	public void setChanged(Map<String, StartMemory.Change> changed) {
+		this.changed = new HashMap<String, StartMemory.Change>(changed);
+		listener.run();
 	}
 
-	/** @return how many changes the last start made; 0 if the window wasn't opened by a restart */
+	/** @return what the last start did to this one; null if nothing, or if it was said already */
+	public StartMemory.Change getLastChange(PluginEntry entry) {
+		return changed.get(entry.getId());
+	}
+
+	/** @return how many changes the last start made; 0 if there is nothing to say about them */
 	public int getMade() {
-		return made;
+		return changed.size();
 	}
 
 	/** @return where the user's plug-ins are */

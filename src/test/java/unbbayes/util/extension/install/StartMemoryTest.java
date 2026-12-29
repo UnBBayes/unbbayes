@@ -133,6 +133,26 @@ public class StartMemoryTest {
 		assertTrue("back after it was resolved", memory.isNews(both));
 	}
 
+	/** What a start changed is kept in the file for the window (#4558). */
+	@Test
+	public void theChangesAreKeptUntilTheyAreSaid() {
+		StartMemory memory = StartMemory.read(folder.plugins);
+		memory.getChanged().put("updated", new StartMemory.Change("1.0.0", false));
+		memory.getChanged().put("installed", new StartMemory.Change(null, false));
+		memory.getChanged().put("removed", new StartMemory.Change("2.0.0", true));
+		memory.write();
+		assertEquals(memory.getChanged(), StartMemory.read(folder.plugins).getChanged());
+	}
+
+	/** A user who never looks isn't told at the next start, in the line, the box or the rows (#4558). */
+	@Test
+	public void theNextStartForgetsWhatTheStartBeforeChanged() {
+		memory.getChanged().put("updated", new StartMemory.Change("1.0.0", false));
+		memory.write();
+		PluginStart.run(folder.plugins, folder.program, null, org.java.plugin.registry.Version.parse("5.0.0"));
+		assertTrue(StartMemory.read(folder.plugins).getChanged().isEmpty());
+	}
+
 	/** <i>Update all</i> and the restart write only in UnBBayes 5's folder, so UnBBayes 4 keeps every plug-in (#4072). */
 	@Test
 	public void updateAllLeavesTheFolderOfUnBBayes4AsItIs() throws Exception {

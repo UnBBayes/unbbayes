@@ -10,7 +10,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
-import java.text.DecimalFormat;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.JButton;
@@ -20,10 +20,10 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JToolBar;
-import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableModel;
 
+import unbbayes.gui.table.TableNumber;
 import unbbayes.controller.IconController;
 import unbbayes.gui.table.ExcelAdapter;
 import unbbayes.gui.table.IGUIPotentialTable;
@@ -121,26 +121,25 @@ public class WeightedAveragePotentialTableGUI extends SimpleICIPotentialTableGUI
 					Map<String, Float> weights = getICICPTConverter().getWeights();
 
 					// formatter of weight
-					final DecimalFormat formatter = new DecimalFormat("##.##");
-
-					// there's 1 row per parent
-					String[][] data = new String[table.variableCount() - 1][columnNames.length];
+										// there's 1 row per parent
+					String[] names = new String[table.variableCount() - 1];
+					float[][] data = new float[names.length][columnNames.length];
 					for (int varIndex = 1; varIndex < table.variableCount(); varIndex++) {
 
 						// 1st column is parent's name
 						String name = table.getVariableAt(varIndex).getName();
-						data[varIndex - 1][0] = name;
+						names[varIndex - 1] = name;
 
 						// 2nd column is the weight
 						Float weight = weights.get(name);
 						if (weight == null || weight.floatValue() < 0f) {
 							weight = 1f;
 						}
-						data[varIndex - 1][1] = formatter.format(weight.floatValue());
+						data[varIndex - 1][1] = weight.floatValue();
 					}
 
 					// set up a customized table model
-					TableModel model = new DefaultTableModel(data, columnNames) {
+					TableModel model = new NumberCellsModel(names, data, columnNames) {
 						private static final long serialVersionUID = 53361375447847778L;
 
 						/** 1st column is not editable */
@@ -151,25 +150,21 @@ public class WeightedAveragePotentialTableGUI extends SimpleICIPotentialTableGUI
 							return super.isCellEditable(row, column);
 						}
 
+						/** A weight isn't negative */
+						@Override
+						protected float accept(float typed) {
+							return Math.max(0f, typed);
+						}
+
 						/** Update weight in cpt converter if values are changed */
+						@Override
 						public void setValueAt(Object aValue, int row, int column) {
-							if (column == 1) {
-								try {
-									// set the weight
-									float weight = parseDecimal(aValue.toString());
-									if (weight < 0) {
-										weight = 0f;
-									}
-									String nodeName = getValueAt(row, 0).toString();
-									aValue = formatter.format(weight);
-									Debug.println(getClass(), "Setting weight of " + nodeName + " to " + aValue);
-									getICICPTConverter().getWeights().put(nodeName, weight);
-								} catch (Exception e) {
-									Debug.println(getClass(), "Failed to change value", e);
-									return;
-								}
-							}
 							super.setValueAt(aValue, row, column);
+							if (column == 1) {
+								String nodeName = getValueAt(row, 0).toString();
+								Debug.println(getClass(), "Setting weight of " + nodeName + " to " + numberAt(row, column));
+								getICICPTConverter().getWeights().put(nodeName, numberAt(row, column));
+							}
 						}
 					};
 
@@ -244,14 +239,18 @@ public class WeightedAveragePotentialTableGUI extends SimpleICIPotentialTableGUI
 	}
 
 	/**
-	 * Parses a decimal number accepting both the decimal point and the decimal comma
-	 * (e.g. "0.5" and "0,5").
+	 * Parses a number as the tables do ({@link TableNumber}): both the decimal point and the decimal comma
+	 * (e.g. "0.5" and "0,5"), but not a text with two readings.
 	 * @param text : the text to be parsed
 	 * @return the parsed value
 	 * @throws NumberFormatException if text is not a number
 	 */
 	public static float parseDecimal(String text) throws NumberFormatException {
-		return Float.parseFloat(text.trim().replace(',', '.'));
+		TableNumber number = TableNumber.read(text, Locale.getDefault());
+		if (!number.isNumber()) {
+			throw new NumberFormatException(number.getProblem());
+		}
+		return number.getValue();
 	}
 
 }

@@ -203,7 +203,8 @@ public class GraphPane extends UCanvas {
 	
 	private List<LabelUpdaterCommand> labelHandlers;
 	
-	private static Boolean filterNodeFunctionality = false;
+	/** Whether the filter is on, and not the search. Each network has its own, like the window below (#4580). */
+	private Boolean filterNodeFunctionality = false;
 
 	/** Is told which nodes the filter shows, for a view that shows the same network in its own way (#2989). */
 	interface FilterListener {
@@ -222,11 +223,14 @@ public class GraphPane extends UCanvas {
 		filterListener = listener;
 	}
 
-	/** Closes the filter's window if it is this network's, and all nodes show again. */
+	/** Closes the filter's window, and all nodes show again. A search's window, which is hidden after use, goes too. */
 	void closeFilter() {
-		if (Boolean.TRUE.equals(filterNodeFunctionality) && searchPopup != null && mainPanel != null
-				&& SwingUtilities.getWindowAncestor(mainPanel) == searchPopup) { // there is one window for all networks
+		if (searchPopup != null) {
 			searchPopup.dispose();
+			if (!filterNodeFunctionality) { // the filter does this when its window has closed
+				searchPopup = null;
+				tableScrollPane = null;
+			}
 		}
 	}
 
@@ -242,7 +246,8 @@ public class GraphPane extends UCanvas {
 		}
 	}
 	
-	private static Window searchPopup = null;
+	/** The window of the filter or of the search. */
+	private transient Window searchPopup = null;
 	
 	private JPanel mainPanel;
 

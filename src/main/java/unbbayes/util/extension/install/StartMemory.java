@@ -7,8 +7,10 @@ import java.nio.file.Files;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -30,6 +32,16 @@ public final class StartMemory {
 	private final File file;
 	private final Set<String> told = new LinkedHashSet<String>();
 	private final Set<String> removed = new LinkedHashSet<String>();
+	private final Map<String, Change> changed = new LinkedHashMap<String, Change>();
+
+	/**
+	 * What a start did to one plug-in.
+	 *
+	 * @param from the version that it had; null if it was installed
+	 * @param isRemoved whether it was removed
+	 */
+	public record Change(String from, boolean isRemoved) {
+	}
 
 	/** whether the plug-in manager asked for the restart that this start is */
 	private boolean restarted;
@@ -47,6 +59,13 @@ public final class StartMemory {
 				add(memory.told, text, "told");
 				add(memory.removed, text, "removed");
 				memory.restarted = text.optBoolean("restarted");
+				JSONObject made = text.optJSONObject("changed");
+				if (made != null) {
+					for (String name : made.keySet()) {
+						JSONObject one = made.getJSONObject(name);
+						memory.changed.put(name, new Change(one.optString("from", null), one.optBoolean("removed")));
+					}
+				}
 			} catch (IOException | JSONException e) {
 				Debug.println(StartMemory.class, "Can't read " + memory.file, e);
 			}
@@ -129,11 +148,22 @@ public final class StartMemory {
 		return removed;
 	}
 
+	/**
+	 * @return what the last start that changed something did, by the name of the plug-in's ZIP; empty once the plug-in manager has shown it and
+	 *         was closed (#4558)
+	 */
+	public Map<String, Change> getChanged() {
+		return changed;
+	}
+
 	/** Writes it. If the folder can't be written, the message comes back at the next start, which does no harm. */
 	public void write() {
+		JSONObject made = new JSONObject();
+		changed.forEach((name, change) -> made.put(name, new JSONObject().put("from", change.from()).put("removed", change.isRemoved())));
 		try {
 			Files.createDirectories(file.getParentFile().toPath());
-			Files.write(file.toPath(), new JSONObject().put("told", told).put("removed", removed).put("restarted", restarted).toString().getBytes(StandardCharsets.UTF_8));
+			Files.write(file.toPath(), new JSONObject().put("told", told).put("removed", removed).put("restarted", restarted).put("changed", made)
+					.toString().getBytes(StandardCharsets.UTF_8));
 		} catch (IOException e) {
 			Debug.println(StartMemory.class, "Can't write " + file, e);
 		}

@@ -27,6 +27,7 @@ public class NoisyMaxResources_pt extends ListResourceBundle {
 		{ "distribution.NOISY_MIN", "Noisy-MIN" },
 		{ "distribution.NOISY_XOR", "Noisy-XOR" },
 		{ "distribution.NOISY_ADD", "Noisy-ADD" },
+		{ "cellKeeps", "O valor continua" },
 		{ "weightLabel", "Peso dos nós com influência positiva: " },
 		{ "weightToolTip", "O peso dos nós com influência positiva em comparação com os de influência negativa." },
 		{ "negativeInfluenceButton", "Especificar nós com influência negativa " },

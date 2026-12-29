@@ -138,6 +138,7 @@ compiles. Check whether the default is true for yours:
 | `returnToEditing()` | does nothing | your algorithm changes the network when it compiles (adds states or nodes, turns arcs): put it back here, also after a compile that failed halfway. Or it hands the work to another algorithm: pass the call on ([#54](https://github.com/UnBBayes/unbbayes/issues/54)) |
 | `getNewProbabilities(INode)` | `null` | you override `takesNewProbabilities()` |
 | `propagationChangesNetwork()` | `false` | propagating deletes nodes or changes the network for good |
+| `getNodesToBeRemoved()` | `null`: it can't say | you override `propagationChangesNetwork()`: return the nodes that the next `propagate()` will delete, or an empty list if none goes. Asking must be quick and change nothing. Or your algorithm hands the evidence to another one: pass on its answer ([#2989](https://github.com/UnBBayes/unbbayes/issues/2989)) |
 | `getStatusNotice()` | `null` | people should know something about the last calculation, for example that it stopped early |
 
 ### Gone in 5.0

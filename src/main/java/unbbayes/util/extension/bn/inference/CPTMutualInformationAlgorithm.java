@@ -656,6 +656,12 @@ public class CPTMutualInformationAlgorithm
 		return getWrappedObject().propagationChangesNetwork();
 	}
 
+	/** @return the answer of the algorithm that gets the evidence (#2989) */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		return getWrappedObject().getNodesToBeRemoved();
+	}
+
 	/** Passes it on to the algorithm that gets the evidence (#4294). */
 	@Override
 	public void evidenceRemoved(INode node) {
