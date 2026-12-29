@@ -82,6 +82,9 @@ class RefusedTables {
 	 * @return false in today's window, which asks
 	 */
 	private boolean openWrongTable(TablesRefusedException refused) {
+		if (window.getNetWindowEdition().getTableDock() == null) {
+			return false; // today's window: nothing is selected before the user answers
+		}
 		window.getGraphPane().selectAndShow(refused.getNamed().getNode());
 		if (!window.openTable(refused.getNamed().getNode())) {
 			return false;

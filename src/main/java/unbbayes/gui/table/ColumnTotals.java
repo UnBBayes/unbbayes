@@ -70,7 +70,9 @@ public class ColumnTotals extends JComponent {
 		g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 		g2.setFont(table.getFont());
 		CanvasPalette palette = CanvasPalette.current();
-		int left = SwingUtilities.convertPoint(viewport, new Point(0, 0), this).x - viewport.getViewPosition().x;
+		int edge = SwingUtilities.convertPoint(viewport, new Point(0, 0), this).x;
+		g2.clipRect(edge, 0, viewport.getWidth(), getHeight()); // nothing beside the table, when it is scrolled sideways
+		int left = edge - viewport.getViewPosition().x;
 		int baseline = (getHeight() + g2.getFontMetrics().getAscent() - g2.getFontMetrics().getDescent()) / 2;
 		for (int column = 0; column < table.getColumnCount(); column++) {
 			Rectangle cell = table.getCellRect(0, column, true);

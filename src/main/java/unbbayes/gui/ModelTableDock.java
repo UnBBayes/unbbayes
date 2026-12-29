@@ -1,10 +1,12 @@
 package unbbayes.gui;
 
+import javax.swing.BoxLayout;
+import javax.swing.Box;
+import java.awt.event.HierarchyEvent;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
@@ -55,7 +57,15 @@ class ModelTableDock extends JPanel {
 
 	private final Component canvas;
 	private final JPanel place = new JPanel(new BorderLayout());
-	private final JLabel title = new JLabel();
+	/** the only part of the title line that gives way in a narrow window, ending in "…" */
+	private final JLabel title = new JLabel() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Dimension getMinimumSize() {
+			return new Dimension(0, super.getMinimumSize().height);
+		}
+	};
 	/** what is wrong with the table, on the title line */
 	private final JLabel problem = new JLabel();
 	/** repairs the columns that can be repaired */
@@ -123,9 +133,13 @@ class ModelTableDock extends JPanel {
 			endEditing(); // a number that is being typed counts first
 			repairing.accept(TableCheck.wrongColumnsOf(numbers));
 		});
-		JPanel line = new JPanel(new FlowLayout(FlowLayout.LEADING, UIScale.scale(12), 0));
+		problem.setFont(problem.getFont().deriveFont(Font.BOLD));
+		JPanel line = new JPanel(); // one line: a FlowLayout would move the button to a second one, out of sight
+		line.setLayout(new BoxLayout(line, BoxLayout.LINE_AXIS));
 		line.add(title);
+		line.add(Box.createHorizontalStrut(UIScale.scale(12)));
 		line.add(problem);
+		line.add(Box.createHorizontalStrut(UIScale.scale(12)));
 		line.add(repair);
 		head.add(line, BorderLayout.CENTER);
 		head.add(close, BorderLayout.EAST);
@@ -200,7 +214,13 @@ class ModelTableDock extends JPanel {
 			table.getModel().addTableModelListener(changed);
 			listened.add(table.getModel());
 			if (numbers != null) {
-				place.add(new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal")), BorderLayout.SOUTH);
+				ColumnTotals totals = new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal"));
+				place.add(totals, BorderLayout.SOUTH);
+				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
+					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+						totals.setVisible(table.isShowing());
+					}
+				});
 			}
 		} else if (in instanceof Container) {
 			for (Component child : ((Container) in).getComponents()) {
@@ -241,6 +261,7 @@ class ModelTableDock extends JPanel {
 		}
 		check();
 		title.setText(owner == null ? "" : titleOf(owner));
+		title.setToolTipText(owner == null ? null : title.getText()); // whole, also when the line cuts it
 		if (content == null || owner == null) {
 			close();
 		} else {

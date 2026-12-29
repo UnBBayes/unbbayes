@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import javax.swing.JComponent;
 import javax.swing.table.JTableHeader;
 import java.awt.FontMetrics;
 import java.awt.Font;
@@ -529,6 +530,34 @@ public class ModelTableDockTest {
 			assertTrue(TableCheck.wrongColumnsOf(table).isEmpty());
 			assertEquals("the column was scaled", 0.625f, table.getValue(4), 1e-6f);
 			assertTrue("nothing is left being typed", !window.getTable().getTable().isEditing());
+		});
+	}
+
+	@Test
+	public void theRepairStaysInSightInANarrowWindow() throws Throwable {
+		ProbabilisticNetwork network = asia();
+		network.getNode("D").setDescription("Shortness of breath when climbing stairs, as the patient reports it at the first visit");
+		open("new", new FlatLightLaf(), network);
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(800, 700);
+			frame.validate();
+			tableOf("D").setValue(4, 0.5f);
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			for (JComponent part : new JComponent[] { problem(), repair() }) {
+				assertEquals(part.getName() + " is whole", part.getPreferredSize().width, part.getVisibleRect().width);
+				assertEquals(part.getName() + " is in sight", part.getHeight(), part.getVisibleRect().height);
+			}
+			JTable table = window.getTable().getTable();
+			Component totals = named(dock().getPlace(), "modelTableTotals");
+			assertTrue(totals.isVisible());
+			table.getParent().getParent().setVisible(false); // as under another tab
+			assertFalse(totals.isVisible());
+			table.getParent().getParent().setVisible(true);
+			assertTrue(totals.isVisible());
 		});
 	}
 

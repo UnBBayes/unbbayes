@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
@@ -172,6 +173,13 @@ public class RefusedTablesTest {
 			}
 			assertArrayEquals(new float[] {0.9f, 0.0995f, 0.5f, 0.5f}, values(wet), 0f);
 		});
+	}
+
+	@Test
+	public void todaysWindowSelectsNothingBeforeAButtonIsPressed() throws Throwable {
+		compile(); // the message is closed without a choice
+		assertEquals(1, messages.size());
+		EdtTestSupport.runOnEdt(() -> assertNull(window.getGraphPane().getSelected()));
 	}
 
 	@Test
