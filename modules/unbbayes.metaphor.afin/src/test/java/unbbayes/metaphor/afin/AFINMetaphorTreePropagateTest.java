@@ -5,7 +5,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 
 import org.junit.Test;
 
@@ -34,9 +33,8 @@ public class AFINMetaphorTreePropagateTest {
 		}
 		node.getProbabilityFunction().addVariable(node);
 		net.addNode(node);
-		// the metaphor tree shows the nodes found in the network's hierarchic tree
-		DefaultTreeModel model = (DefaultTreeModel) net.getHierarchicTree().getModel();
-		((DefaultMutableTreeNode) model.getRoot()).add(new DefaultMutableTreeNode(name));
+		// the metaphor tree shows the nodes found in the network's folders
+		net.getNodeHierarchy().getRoot().add(name);
 		return node;
 	}
 
