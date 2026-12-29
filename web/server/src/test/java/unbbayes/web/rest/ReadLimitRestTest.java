@@ -38,10 +38,7 @@ class ReadLimitRestTest {
 
 	@Test
 	void cachedReadsAreFreeAndOthersSpendTheBucket() throws Exception {
-		String id = new JSONObject(http.send(HttpRequest.newBuilder(URI.create("http://localhost:"
-				+ environment.getRequiredProperty("local.server.port") + "/api/v1/networks"))
-				.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
-				HttpResponse.BodyHandlers.ofString()).body()).getString("id");
+		String id = create();
 		String path = "/api/v1/networks/" + id + "/actions/";
 		HttpResponse<String> first = get(path + "describe_network" + ReadPathRestTest.args("{}"));
 		assertEquals(200, first.statusCode(), first.body());
@@ -55,5 +52,31 @@ class ReadLimitRestTest {
 		assertEquals(429, limited.statusCode(), limited.body());
 		assertEquals("rate_limited", new JSONObject(limited.body()).getString("code"));
 		assertTrue(limited.headers().firstValue("Retry-After").isPresent());
+	}
+
+	/** Opening and exporting take from the same bucket, on both paths; a 304 stays free (#3778). */
+	@Test
+	void openingAndExportingSpendTheBucket() throws Exception {
+		String id = create();
+		Thread.sleep(2100); // the other test leaves the bucket empty; it refills at 1 a second
+		HttpResponse<String> open = get("/api/v1/networks/" + id);
+		assertEquals(200, open.statusCode(), open.body());
+		String etag = open.headers().firstValue("ETag").orElseThrow();
+		assertEquals(200, get("/api/networks/" + id + "/export").statusCode(), "the second token");
+		for (String path : new String[] { "/api/v1/networks/" + id, "/api/networks/" + id,
+				"/api/v1/networks/" + id + "/export", "/api/networks/" + id + "/export" }) {
+			HttpResponse<String> limited = get(path);
+			assertEquals(429, limited.statusCode(), path + ": " + limited.body());
+			assertEquals("rate_limited", new JSONObject(limited.body()).getString("code"));
+			assertTrue(limited.headers().firstValue("Retry-After").isPresent(), path);
+		}
+		assertEquals(304, get("/api/v1/networks/" + id, "If-None-Match", etag).statusCode());
+	}
+
+	private String create() throws Exception {
+		return new JSONObject(http.send(HttpRequest.newBuilder(URI.create("http://localhost:"
+				+ environment.getRequiredProperty("local.server.port") + "/api/v1/networks"))
+				.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
+				HttpResponse.BodyHandlers.ofString()).body()).getString("id");
 	}
 }

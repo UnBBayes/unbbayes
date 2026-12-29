@@ -179,7 +179,7 @@ issue #525). Phase 1, the service, is tracked in #715.
       `If-None-Match` answers 304;
     - a server-side memo answers repeated queries: at most `unbbayes.web.rest.memo-entries` (1000) results
       and `memo-bytes` (16 MiB), and none over 1 MiB;
-    - reads that reach the network spend `unbbayes.web.limits.reads-per-second` / `read-burst` (20 / 50)
+    - reads that reach the network spend `unbbayes.web.limits.reads-per-second` / `read-burst` (20 / 100)
       per account, or per address without one, and a 304 or a memo hit is free;
     - arguments end up in access logs, so send private evidence with POST.
     `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public

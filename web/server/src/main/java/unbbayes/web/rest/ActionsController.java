@@ -54,7 +54,7 @@ import unbbayes.web.access.Authorizer.Need;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.editing.EditRates;
-import unbbayes.web.limits.RateLimiter;
+import unbbayes.web.limits.ReadRates;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
@@ -120,16 +120,15 @@ public class ActionsController {
 	private final String engineTag;
 	/** Results already computed (#1466). */
 	private final ResultMemo memo;
-	/** Reads that reach a network's executor, per client (reads-per-second, read-burst; #1466). */
-	private final RateLimiter reads;
+	/** Reads that reach a network's executor, per client (#1466); shared with {@link NetworkController}. */
+	private final ReadRates reads;
 	/** Everything sent with POST, on a server with sign-in (#3696). */
 	private final EditRates rates;
 
 	public ActionsController(NetworkService networks, Authorizer authorizer,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
 			ObjectProvider<BuildProperties> build,
-			@Value("${unbbayes.web.limits.reads-per-second:20}") int readsPerSecond,
-			@Value("${unbbayes.web.limits.read-burst:50}") int readBurst,
+			ReadRates reads,
 			@Value("${unbbayes.web.rest.memo-entries:1000}") int memoEntries,
 			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes, EditRates rates) {
 		this.rates = rates;
@@ -139,10 +138,24 @@ public class ActionsController {
 		this.engine = engineVersion(build.getIfAvailable());
 		this.engineTag = NetworkController.engineTag(engine);
 		this.memo = new ResultMemo(memoEntries, memoBytes);
-		if (readsPerSecond < 1 || readBurst < 1) {
-			throw new IllegalArgumentException("unbbayes.web.limits.reads-per-second and read-burst must be at least 1");
+		this.reads = reads;
+	}
+
+	/**
+	 * Takes one read from the caller's {@link ReadRates}: an account's own, or else the address's.
+	 *
+	 * @throws ApiException rate_limited, with Retry-After, when there is none left
+	 */
+	static void checkRead(ReadRates reads, NetworkService networks, HttpServletRequest http) {
+		Caller caller = caller(http);
+		boolean user = caller.kind() == Caller.Kind.USER;
+		long wait = reads.tryAcquire(user ? "user:" + caller.principalId()
+				: networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
+		if (wait > 0) {
+			long seconds = (wait + 999) / 1000;
+			throw ApiException.of(NetworkService.RATE_LIMITED, "too many reads from " + (user ? "this account" : "this address"),
+					"Try again in " + seconds + " s.").retryAfter(seconds);
 		}
-		this.reads = new RateLimiter(readsPerSecond, readBurst);
 	}
 
 	/**
@@ -234,14 +247,7 @@ public class ActionsController {
 		}
 		NetworkView remembered = memo.get(etag);
 		if (remembered == null) {
-			Caller caller = caller(http);
-			boolean user = caller.kind() == Caller.Kind.USER;
-			long wait = reads.tryAcquire(user ? "user:" + caller.principalId()
-					: networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
-			if (wait > 0) {
-				throw ApiException.of(NetworkService.RATE_LIMITED, "too many reads from " + (user ? "this account" : "this address"),
-						"Try again in " + ((wait + 999) / 1000) + " s.").retryAfter((wait + 999) / 1000);
-			}
+			checkRead(reads, networks, http);
 			JSONObject parsed = new JSONObject(canonical);
 			OpResult result = version != null ? await(networks.readAt(id, version, action, parsed))
 					: await(networks.submit(id, new Op(AUTHOR, null, 0, action, parsed)));

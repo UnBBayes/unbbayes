@@ -19,6 +19,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -284,6 +285,15 @@ public final class KeptFiles {
 				moves.add(getExample(each, folders));
 			}
 		}
+		// a model of two files directly in examples, such as or.ubf and or.owl, only opens with both (#4072)
+		Set<String> models = moves.stream().filter(KeptFiles::isDirectlyInExamples).map(KeptFiles::withoutSuffix).collect(Collectors.toSet());
+		for (Iterator<String> all = same.iterator(); all.hasNext();) {
+			String each = all.next();
+			if (note.containsKey(each) && isDirectlyInExamples(each) && models.contains(withoutSuffix(each))) {
+				moves.add(each);
+				all.remove();
+			}
+		}
 		if (!moves.isEmpty()) {
 			plan.write(); // before the first move: a file that was moved isn't found again
 		}
@@ -315,6 +325,18 @@ public final class KeptFiles {
 			}
 		}
 		return file;
+	}
+
+	private static boolean isDirectlyInExamples(String file) {
+		List<String> parts = Arrays.asList(file.split("/"));
+		return parts.size() > 1 && parts.get(parts.size() - 2).equals(EXAMPLES);
+	}
+
+	/** @return the folder and the name up to the first dot */
+	private static String withoutSuffix(String file) {
+		int name = file.lastIndexOf('/') + 1;
+		int dot = file.indexOf('.', name);
+		return dot < 0 ? file : file.substring(0, dot);
 	}
 
 	private static boolean isSame(Path file, String published) {

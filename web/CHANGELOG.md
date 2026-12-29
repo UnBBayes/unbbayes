@@ -16,6 +16,7 @@ The next version is planned as Web 1.3.0, on Core 4.54.0 or later. That core rep
 | Issue | Summary |
 |---|---|
 | 3783 | Adding the first node to an empty network no longer makes the view jump: the node stays where you put it, at the same zoom. |
+| 3778 | Opening and exporting a network through the REST API now have a rate limit, the same as the other reads: 20 a second after 100 in a row, per account or else per address. Past it: `429` with `Retry-After`. |
 | 4185 | Netica files: evidence saved in the file is entered when the file is opened, so the answers count it, and a message names its nodes. Evidence that is impossible is left out, with a message. Networks opened before this version stay as they are. Needs Core 4.54.0. |
 | 4185 | What the reader says about a file is shown when it is opened, in English or Portuguese, for example that a node has no probability table. The page used to drop these messages. |
 | 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |

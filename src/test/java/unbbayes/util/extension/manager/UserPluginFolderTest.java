@@ -334,4 +334,26 @@ public class UserPluginFolderTest {
 		assertFalse(configured, new File(configured).getAbsolutePath()
 				.startsWith(new File(System.getProperty("user.home"), ".unbbayes").getAbsolutePath()));
 	}
+
+	/** #4072: UnBBayes' own folder is loaded beside the one that UnBBayes 4 uses, and of the same version it wins over that one. */
+	@Test
+	public void unbbayesOwnFolderLoadsBesideTheSharedOne() throws IOException {
+		File app = tmp.newFolder("app");
+		File user = tmp.newFolder("user");
+		File own = tmp.newFolder("own");
+		plugin(app, "core", CORE, "5.0.0");
+		String core = CORE + " 5.0.0";
+		plugin(own, "mine", "test.own", "1.0.0", core);
+		plugin(user, "theirs", "test.shared", "1.0.0", core);
+		plugin(own, "both-own", "test.both", "1.0.0", core);
+		plugin(user, "both-user", "test.both", "1.0.0", core);
+		UnBBayesPluginContextHolder h = holder(app, user);
+		h.setOwnPluginsDirectory(own);
+		h.setPluginCoreID(CORE);
+		publish(h);
+		assertNotNull(h.getPluginManager().getRegistry().getPluginDescriptor("test.own"));
+		assertNotNull(h.getPluginManager().getRegistry().getPluginDescriptor("test.shared"));
+		assertEquals("1.0.0 both-own", loaded(h, "test.both"));
+		assertTrue("the start takes the lock of the folder", new File(own, ".arriving").isDirectory());
+	}
 }
