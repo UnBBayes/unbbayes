@@ -558,6 +558,11 @@ public class GuiResources extends ListResourceBundle {
         {"nothingChangedTitle","Nothing was changed"},
         {"tableIsCalculated","The table of {0} is calculated from its distribution, so it can''t be changed by hand."},
         {"statesAreSteps","{0} is a number: its states are its calculation steps. They can''t be added, removed or renamed."},
+        // the numbers of a table (#4426)
+        {"tableNumberNone","“{0}” isn''t a number."},
+        {"tableNumberTwoReadings","“{0}” can mean {1} or {2}."},
+        {"tableCellKeeps","{0} The cell keeps {1}."},
+        {"tableNotPasted","Not pasted: {0}"},
         // what is believed about a number, on its card and in the list of nodes (#4031)
         {"numberAverage","average"},
         {"numberNineOfTen","9 of 10 cases"},

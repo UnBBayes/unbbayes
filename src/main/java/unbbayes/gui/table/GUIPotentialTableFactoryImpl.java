@@ -1,25 +1,19 @@
 package unbbayes.gui.table;
 
 import java.awt.Color;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
 import javax.swing.JDialog;
-import javax.swing.JOptionPane;
 import javax.swing.JTable;
-import javax.swing.event.TableModelEvent;
-import javax.swing.event.TableModelListener;
 import javax.swing.table.DefaultTableModel;
 
 import unbbayes.gui.StepNames;
-import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticTable;
-import unbbayes.util.Debug;
 
 public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	
@@ -75,8 +69,6 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		// Number of variables
 		int nVariables = potentialTable.variableCount();
 		Node node = (Node)potentialTable.getVariableAt(0);
-		NumberFormat df = NumberFormat.getInstance(Locale.getDefault());
-		df.setMaximumFractionDigits(4);
 
 		// calculate the number of states by multiplying the number of
 		// states that each parent (variables) has. Where variable 0 is the
@@ -191,7 +183,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		for (int c = 1, n = 0; c < columns; c++, n += rows) {
 			for (int r = 0; r < rows; r++) {
 				// So, data[0][3] = vector[6 + 0] = 1 
-				data[r][c] = "" + "" + df.format(potentialTable.getValue(n + r));
+				data[r][c] = TableNumber.show(potentialTable.getValue(n + r), Locale.getDefault());
 			}
 		}
 		// Now that we filled the values, we are going to put this node's
@@ -378,47 +370,15 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	 * @param table
 	 */
 	public void fillWithDefaultTableChangeListener(final JTable table) {
-		table.getModel().addTableModelListener(new TableModelListener() {
-			public void tableChanged(TableModelEvent e) {
-				if (getPotentialTable() == null || getPotentialTable().getVariablesSize() <= 0) {
-					Debug.println("No probabilistic table found");
-					return;
-				}
-				// extract first 
-				INode node = getPotentialTable().getVariableAt(0);
-				// Change state name or reset to its previous value.
-				if (e.getColumn() == 0) {
-					if (!table.getValueAt(e.getLastRow(), e.getColumn()).toString().trim().equals("")) {
-						node.setStateAt(table.getValueAt(e.getLastRow(),
-								e.getColumn()).toString(), e.getLastRow()
-								- (table.getRowCount() - node.getStatesSize()));
-					} else {
-						table.revalidate();
-						table.setValueAt(node.getStateAt(e.getLastRow()
-								- (table.getRowCount() - node.getStatesSize())), e.getLastRow(),
-								e.getColumn());
-					}
-				// Change the CPT cell or reset to its previous value.
-				} else if (getPotentialTable() != null) {
-					String valueText = table.getValueAt(e.getLastRow(),
-							e.getColumn()).toString().replace(',', '.');
-					try {
-						float value = Float.parseFloat(valueText);
-						getPotentialTable().setValue((e.getColumn() - 1) * node.getStatesSize() + e.getLastRow(), value);
-					} catch (NumberFormatException nfe) {
-						// Just shows the error message if the value is not empty.
-						if (!valueText.trim().equals("")) {
-							JOptionPane.showMessageDialog(null, 
-									getResource().getString("numberFormatError"), 
-									getResource().getString("error"),
-									JOptionPane.ERROR_MESSAGE);
-						}
-						table.revalidate();
-						table.setValueAt(""
-								+ getPotentialTable().getValue((e.getColumn() - 1) * node.getStatesSize() + e.getLastRow()),
-								e.getLastRow(), e.getColumn());
-					}
-				}
+		table.getModel().addTableModelListener(new CptTableListener(table) {
+			@Override
+			PotentialTable potentialTable() {
+				return getPotentialTable();
+			}
+
+			@Override
+			int firstCell() {
+				return 0;
 			}
 		});
 	}

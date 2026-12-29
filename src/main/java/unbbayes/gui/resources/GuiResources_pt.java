@@ -557,6 +557,11 @@ public class GuiResources_pt extends ListResourceBundle {
         {"nothingChangedTitle","Nada foi alterado"},
         {"tableIsCalculated","A tabela de {0} é calculada a partir da distribuição, por isso não pode ser mudada à mão."},
         {"statesAreSteps","{0} é um número: seus estados são os passos de cálculo. Não é possível adicionar, remover nem renomear esses passos."},
+        // os números de uma tabela (#4426)
+        {"tableNumberNone","“{0}” não é um número."},
+        {"tableNumberTwoReadings","“{0}” pode significar {1} ou {2}."},
+        {"tableCellKeeps","{0} A célula mantém {1}."},
+        {"tableNotPasted","Não foi colado: {0}"},
         // o que se acredita sobre um número, no cartão e na lista de nós (#4031)
         {"numberAverage","média"},
         {"numberNineOfTen","9 de 10 casos"},
