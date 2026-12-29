@@ -300,7 +300,7 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
   - japicmp compares the packages that plug-ins use, and a script the core's extension points, with a released core: for 5.0 the
     last 4.x release, after that the last release of the same major. Whoever prepares a release of the core raises `baseline`
     there once it is published;
-  - a binary or source break fails the build, unless the file accepts it with its issue. It can only do that for the next major;
+  - a binary or source break fails the build, unless the file accepts exactly that change, with its issue. It can only do that for the next major;
   - an addition passes;
   - the list of packages is checked in, so a change to it is reviewed (`gate:tl`). A plug-in of ours that uses another package
     fails the check too;

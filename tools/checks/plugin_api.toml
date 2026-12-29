@@ -9,9 +9,10 @@ sha256 = "c65450e7b0053cf7f4a7699a784bc8f3016778dddb226b5180871b000cb5967d"
 # The release that brings the accepted breaks. In the baseline's own major no break can be accepted.
 next = "5.0.0"
 
-# Breaks we accepted, each with its issue: what the check prints as "break", word for word. The migration guide has a row for each.
+# Breaks we accepted. `break` and `why` are what the check prints, word for word: if the change becomes another one, such as a method
+# that is gone and no longer only returns another type, it has to be accepted again. The migration guide has a row for each.
 # Example:
-#   { break = "unbbayes.prs.Node.oldName(java.lang.String)", issue = 1049, instead = "newName(String)" },
+#   { break = "unbbayes.prs.Node.oldName(java.lang.String)", why = "the method is gone", issue = 1049, instead = "newName(String)" },
 accepted = [
 ]
 

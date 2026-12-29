@@ -81,7 +81,7 @@ class ExtensionPointsTest(unittest.TestCase):
 
 
 class VerdictTest(unittest.TestCase):
-    CONFIG = {"baseline": "4.54.0", "next": "5.0.0", "accepted": [{"break": "a.A.go()", "issue": 7, "instead": "run()"}]}
+    CONFIG = {"baseline": "4.54.0", "next": "5.0.0", "accepted": [{"break": "a.A.go()", "why": "gone", "issue": 7, "instead": "run()"}]}
 
     def test_an_accepted_break_passes_and_another_fails(self):
         self.assertEqual(plugin_api.verdict({"a.A.go()": "gone"}, self.CONFIG), [])
@@ -89,7 +89,15 @@ class VerdictTest(unittest.TestCase):
 
     def test_an_accepted_break_needs_an_issue_and_a_break(self):
         self.assertEqual(len(plugin_api.verdict({}, self.CONFIG)), 1)
-        self.assertEqual(plugin_api.verdict({"a.B": "gone"}, self.CONFIG | {"accepted": [{"break": "a.B"}]}), ["accepted without an issue: a.B"])
+        self.assertEqual(plugin_api.verdict({"a.B": "gone"}, self.CONFIG | {"accepted": [{"break": "a.B", "why": "gone"}]}), ["accepted without an issue: a.B"])
+
+    def test_an_accepted_break_doesnt_cover_a_worse_one(self):
+        config = self.CONFIG | {"accepted": [{"break": "a.A.go()", "why": "it returns another type", "issue": 7}]}
+        self.assertEqual(plugin_api.verdict({"a.A.go()": "it returns another type"}, config), [])
+        self.assertEqual(plugin_api.verdict({"a.A.go()": "the method is gone"}, config),
+                         ["accepted for another reason: a.A.go() (accepted: it returns another type; now: the method is gone)"])
+        del config["accepted"][0]["why"]
+        self.assertIn("no `why` given", plugin_api.verdict({"a.A.go()": "the method is gone"}, config)[0])
 
     def test_the_same_major_can_accept_nothing(self):
         self.assertEqual(len(plugin_api.verdict({"a.A.go()": "gone"}, self.CONFIG | {"baseline": "5.0.0", "next": "5.1.0"})), 1)
@@ -125,9 +133,9 @@ class FetchTest(unittest.TestCase):
             good.write_bytes(b"jar")
             bad.write_bytes(b"other")
             sha = hashlib.sha256(b"jar").hexdigest()
-            self.assertEqual(plugin_api.fetch([Path(folder, "none").as_uri(), bad.as_uri(), good.as_uri()], sha), b"jar")
+            self.assertEqual(plugin_api.fetch([Path(folder, "none").as_uri(), bad.as_uri(), good.as_uri()], sha, 0), b"jar")
             with self.assertRaisesRegex(SystemExit, "other content"):
-                plugin_api.fetch([bad.as_uri()], sha)
+                plugin_api.fetch([bad.as_uri()], sha, 0)
 
 
 class WorkflowTest(unittest.TestCase):

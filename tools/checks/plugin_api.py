@@ -10,7 +10,8 @@ in the core's ``plugin.xml``. The packages, the release to compare with and the 
 * ``plugin_api.py packages`` fails when a plug-in in ``modules/`` or ``plugins/`` uses a package of the core that isn't on the list.
   It reads only sources and needs no build.
 
-What it can't see: a method that is still there but now behaves differently.
+What it can't see: a method that is still there but now behaves differently; and a member that a class no longer inherits from a type
+outside the list, when another parent of the class, on the list, has a break of its own (``broken_above`` then takes both for one).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -55,10 +57,13 @@ WORDS = {
 }
 
 
-def fetch(urls: list[str], sha256: str) -> bytes:
-    """The file at the first of ``urls`` that answers with the right content; each one is tried three times."""
+def fetch(urls: list[str], sha256: str, pause: float = 10) -> bytes:
+    """The file at the first of ``urls`` that answers with the right content; each one is tried three times, with ``pause`` seconds
+    before the second round and twice as long before the third."""
     problems = []
-    for url in urls * 3:
+    for attempt, url in enumerate(urls * 3):
+        if attempt and attempt % len(urls) == 0:
+            time.sleep(pause * (attempt // len(urls)))
         try:
             with urllib.request.urlopen(url, timeout=60) as answer:
                 data = answer.read()
@@ -144,7 +149,7 @@ def extension_breaks(old: str, new: str) -> dict[str, str]:
 
 
 def verdict(found: dict[str, str], config: dict) -> list[str]:
-    """The problems: breaks nobody accepted, accepted ones without an issue, and accepted ones that aren't there."""
+    """The problems: breaks nobody accepted, and accepted ones without an issue, with another reason, or that aren't there."""
     problems, accepted = [], {}
     for entry in config.get("accepted", []):
         accepted[entry.get("break")] = entry
@@ -152,6 +157,9 @@ def verdict(found: dict[str, str], config: dict) -> list[str]:
             problems.append(f"accepted without an issue: {entry.get('break')}")
         if entry.get("break") not in found:
             problems.append(f"accepted, but there is no such break: {entry.get('break')}")
+        elif entry.get("why") != found[entry["break"]]:  # what was accepted is this change, not any change of this member
+            problems.append(f"accepted for another reason: {entry['break']} (accepted: {entry.get('why', 'no `why` given')}; "
+                            f"now: {found[entry['break']]})")
     if accepted and config["next"].split(".")[0] == config["baseline"].split(".")[0]:
         problems.append(f"{config['next']} has the major number of {config['baseline']}: it can't break the plug-in API")
     return problems + [f"breaks plug-ins: {what} ({why})" for what, why in sorted(found.items()) if what not in accepted]
@@ -242,7 +250,7 @@ def main() -> int:
         print(f"::error file=tools/checks/plugin_api.toml,title=Plug-in API::{p}")
     if problems:
         print(f"{len(problems)} problem(s). Keep the old class or method beside the new one if you can. A break that Core {config['next']} "
-              "should have goes into `accepted` in tools/checks/plugin_api.toml, with its issue; a missing package goes into `packages`.")
+              "should have goes into `accepted` in tools/checks/plugin_api.toml, with the reason in brackets as `why` and its issue; a missing package goes into `packages`.")
         return 1
     print("plugin_api: OK")
     return 0
