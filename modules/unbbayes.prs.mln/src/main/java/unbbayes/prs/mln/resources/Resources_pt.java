@@ -58,6 +58,7 @@ public class Resources_pt extends ListResourceBundle {
 		{ "modelTab", "Modelo" },
 		{ "modelTabTip", "Os predicados, as fórmulas e as evidências do modelo" },
 		{ "inferenceTab", "Inferência" },
+		{ "estimateNote", "Estes números são estimativas e podem estar longe do correto." },
 		{ "parametersTab", "Parâmetros" },
 		{ "predicates", "Predicados" },
 		{ "formulas", "Fórmulas" },

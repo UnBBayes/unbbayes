@@ -526,6 +526,22 @@ public class Janela extends JPanel implements KeyListener{
 		
 	}
 	
+	/**
+	 * Shows an inference's answer, with a line above it that says how far its numbers can be trusted: Tuffy samples,
+	 * and can be far off (#663).
+	 *
+	 * @param answer the text of the answer, empty to clear it
+	 */
+	void showAnswer(String answer) {
+		jTAInfer.setText(answer);
+		JLabel note = null;
+		if (!answer.isEmpty()) {
+			note = new JLabel(Texts.get("estimateNote"));
+			note.setToolTipText(note.getText());
+		}
+		jSPinfer.setColumnHeaderView(note);
+	}
+
 	private void createTabbedPane(){
 		
 		tabbedPane1.addTab(Texts.get("textTab"), null, jSPMLNTree,	Texts.get("textTabTip"));
@@ -738,7 +754,7 @@ public class Janela extends JPanel implements KeyListener{
 				
 				// Tuffy's errors end this run, not UnBBayes (#654). No earlier answer stays, as it isn't this run's.
 				result = "";
-				jTAInfer.setText(result);
+				showAnswer(result);
 				try {
 				if(!options.isDLearningMode){
 					System.out.println("disablePartition" + options.disablePartition);
@@ -771,7 +787,7 @@ public class Janela extends JPanel implements KeyListener{
 					return;
 				}
 //				janela.criarPopup(container);
-				jTAInfer.setText(result);
+				showAnswer(result);
 			}
 
 			private DatabaseConfiguration getDataBaseConfiguration() throws IOException {
