@@ -3,7 +3,10 @@ package unbbayes.docs;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -26,10 +29,16 @@ import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.SENController;
+import unbbayes.gui.EvidenceTree;
+import unbbayes.gui.LikelihoodEvidenceDialogBuilder;
+import unbbayes.gui.SoftEvidenceDialogBuilder;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
@@ -104,6 +113,43 @@ public class PluginMigrationPageTest {
 		}
 	}
 
+	/** What the rows say about tables: run() and compile() refuse them in different ways, and both accept small rounding. */
+	@Test
+	public void runAndCompileRefuseTablesAsThePageSays() throws Exception {
+		try {
+			new JunctionTreeAlgorithm(network(2, 6)).run();
+			fail("run() should refuse a column that adds up to 8");
+		} catch (TablesRefusedException expected) {
+			// as the page says
+		}
+		try {
+			network(2, 6).compile();
+			fail("compile() should refuse a column that adds up to 8");
+		} catch (Exception e) {
+			assertFalse("not the exception itself", e instanceof TablesRefusedException);
+			assertTrue("but its cause", e.getCause() instanceof TablesRefusedException);
+		}
+		new JunctionTreeAlgorithm(network(0.333f, 0.666f)).run();
+		network(0.333f, 0.666f).compile();
+
+		ProbabilisticNetwork repaired = network(2, 6);
+		new NormalizeTableFunction().applyFunction(((ProbabilisticNode) repaired.getNode("x")).getProbabilityFunction());
+		new JunctionTreeAlgorithm(repaired).run();
+		assertEquals(0.25, ((ProbabilisticNode) repaired.getNode("x")).getMarginalAt(0), 1e-6);
+	}
+
+	/** Without an algorithm that takes new probabilities, setting the window for them changes nothing, as the page warns. */
+	@Test
+	public void theWindowForUncertainEvidenceFollowsTheAlgorithm() {
+		EvidenceTree tree = new EvidenceTree(network(0.5f, 0.5f), null);
+		SoftEvidenceDialogBuilder forNewProbabilities = new SoftEvidenceDialogBuilder();
+		tree.setLikelihoodEvidenceDialogBuilder(forNewProbabilities);
+		assertNotSame(forNewProbabilities, tree.getLikelihoodEvidenceDialogBuilder());
+		LikelihoodEvidenceDialogBuilder forLikelihoods = new LikelihoodEvidenceDialogBuilder();
+		tree.setLikelihoodEvidenceDialogBuilder(forLikelihoods);
+		assertSame(forLikelihoods, tree.getLikelihoodEvidenceDialogBuilder());
+	}
+
 	/** Both pages show the same code and the same rows, and link each other. */
 	@Test
 	public void bothLanguagesSayTheSame() throws Exception {
@@ -134,8 +180,23 @@ public class PluginMigrationPageTest {
 				.map(line -> Pattern.compile("`[^`]+`").matcher(line.split("\\|")[1]).results().map(r -> r.group())
 						.collect(Collectors.joining(" ")))
 				.collect(Collectors.toList());
-		assertTrue(page + ": rows", cells.size() >= 8);
+		assertTrue(page + ": rows", cells.size() >= 11);
 		return cells;
+	}
+
+	/** One node, x, with these numbers in the only column of its table. */
+	private static ProbabilisticNetwork network(float first, float second) {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("test");
+		ProbabilisticNode x = new ProbabilisticNode();
+		x.setName("x");
+		x.appendState("a");
+		x.appendState("b");
+		PotentialTable table = x.getProbabilityFunction();
+		table.addVariable(x);
+		table.setValue(0, first);
+		table.setValue(1, second);
+		network.addNode(x);
+		return network;
 	}
 
 	private static boolean hasMethod(Class<?> type, String name) {

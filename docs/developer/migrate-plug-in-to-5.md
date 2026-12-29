@@ -66,7 +66,7 @@ It means 5.0.0 or any later 5.x. What UnBBayes 5 does with other lines:
 
 | Your `plugin.xml` | UnBBayes 5 |
 |---|---|
-| imports the core with a 5.x version, up to the one that is running | loads it |
+| imports the core with a 5.x version, up to the one that is running, and `match="compatible"` | loads it |
 | imports the core with a 4.x version, with any `match`, also `greater-or-equal` | refuses it |
 | imports the core without a version | refuses it: no version counts as 4 |
 | doesn't import the core, only another plug-in | refuses it: this counts as 4 too |
@@ -114,10 +114,13 @@ with the core on `main` on 28 December 2026. These work differently, and a plug-
 
 | What | Until 4.54 | In 5.0 | What to do |
 |---|---|---|---|
-| `JunctionTreeAlgorithm.run()`, `ProbabilisticNetwork.compile()` | took tables whose columns don't add up to 1 | throw `TablesRefusedException`, which names the column. Small rounding is still accepted ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | If your plug-in makes tables, call `new NormalizeTableFunction().applyFunction(table)` before compiling |
+| `JunctionTreeAlgorithm.run()` | took tables whose columns don't add up to 1 | throws `TablesRefusedException`, which names the column. Small rounding is still accepted ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | If your plug-in makes tables, call `new NormalizeTableFunction().applyFunction(table)` for each probability table first. Not for a utility table: it would change the utilities |
+| `ProbabilisticNetwork.compile()`, tables | refused them already, also rounded ones such as 0.333 and 0.666 | accepts small rounding. For the others it still throws an `Exception`, now with the `TablesRefusedException` as its cause ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | To find out which column it is, look at `getCause()`: a `catch (TablesRefusedException e)` around `compile()` catches nothing |
+| `ProbabilisticNetwork.compile()`, influence diagrams | could give wrong expected utilities with several decisions | gives those of `JunctionTreeAlgorithm.run()` ([#4148](https://github.com/UnBBayes/unbbayes/issues/4148)). 4.54.1 does so too | If you kept results from it, calculate them again |
 | `NetIO`, for a `.net` file with counts | loaded the counts as the table | loads probabilities. The counts are a property of the network, named `CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX` plus the node's name ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | If you need the counts, read that property |
 | `NetworkController.setNodeName(Node, String)` | changed only the name | also changes a description that was the old name ([#2985](https://github.com/UnBBayes/unbbayes/issues/2985)) | Nothing, unless you relied on the old description |
 | `SENController.setInferenceAlgorithm` | kept the earlier algorithm's numbers in a compiled network | compiles again and enters the evidence again ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)) | Remove your own second compilation, if you had one |
+| `EvidenceTree.setLikelihoodEvidenceDialogBuilder` | chose the window for uncertain evidence, and so whether people type likelihoods or new probabilities | the algorithm's `takesNewProbabilities()` chooses. The method only replaces the window of the kind you give it ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)) | If you set a `SoftEvidenceDialogBuilder`, override `takesNewProbabilities()` and `getNewProbabilities(INode)` in your algorithm. Otherwise people are asked for likelihoods, without a message |
 
 **If your plug-in is an inference algorithm,** `IInferenceAlgorithm` has new methods. Each has a default, so your class still
 compiles. Check whether the default is true for yours:

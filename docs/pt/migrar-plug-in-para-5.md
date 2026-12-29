@@ -68,7 +68,7 @@ Ela significa 5.0.0 ou qualquer 5.x posterior. O que o UnBBayes 5 faz com outras
 
 | Seu `plugin.xml` | UnBBayes 5 |
 |---|---|
-| importa o núcleo com uma versão 5.x, até a que está rodando | carrega |
+| importa o núcleo com uma versão 5.x, até a que está rodando, e `match="compatible"` | carrega |
 | importa o núcleo com uma versão 4.x, com qualquer `match`, também `greater-or-equal` | recusa |
 | importa o núcleo sem versão | recusa: sem versão conta como 4 |
 | não importa o núcleo, só outro plug-in | recusa: isso também conta como 4 |
@@ -117,10 +117,13 @@ precise mudar:
 
 | O quê | Até a 4.54 | Na 5.0 | O que fazer |
 |---|---|---|---|
-| `JunctionTreeAlgorithm.run()`, `ProbabilisticNetwork.compile()` | aceitavam tabelas com colunas que não somam 1 | lançam `TablesRefusedException`, que diz qual é a coluna. Um arredondamento pequeno ainda é aceito ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | Se o seu plug-in cria tabelas, chame `new NormalizeTableFunction().applyFunction(table)` antes de compilar |
+| `JunctionTreeAlgorithm.run()` | aceitava tabelas com colunas que não somam 1 | lança `TablesRefusedException`, que diz qual é a coluna. Um arredondamento pequeno ainda é aceito ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | Se o seu plug-in cria tabelas, chame antes `new NormalizeTableFunction().applyFunction(table)` para cada tabela de probabilidades. Não para uma tabela de utilidades: ele mudaria as utilidades |
+| `ProbabilisticNetwork.compile()`, tabelas | já as recusava, também as arredondadas, como 0,333 e 0,666 | aceita um arredondamento pequeno. Para as outras, ainda lança uma `Exception`, agora com a `TablesRefusedException` como causa ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | Para saber qual é a coluna, veja `getCause()`: um `catch (TablesRefusedException e)` em volta de `compile()` não captura nada |
+| `ProbabilisticNetwork.compile()`, diagramas de influência | podia dar utilidades esperadas erradas com várias decisões | dá as de `JunctionTreeAlgorithm.run()` ([#4148](https://github.com/UnBBayes/unbbayes/issues/4148)). A 4.54.1 também | Se você guardou resultados dele, calcule-os de novo |
 | `NetIO`, para um arquivo `.net` com contagens | carregava as contagens como a tabela | carrega probabilidades. As contagens são uma propriedade da rede, com o nome `CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX` mais o nome do nó ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | Se você precisa das contagens, leia essa propriedade |
 | `NetworkController.setNodeName(Node, String)` | mudava só o nome | muda também uma descrição que era o nome antigo ([#2985](https://github.com/UnBBayes/unbbayes/issues/2985)) | Nada, a não ser que você contasse com a descrição antiga |
 | `SENController.setInferenceAlgorithm` | mantinha os números do algoritmo anterior numa rede compilada | compila de novo e informa as evidências de novo ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)) | Retire a sua segunda compilação, se tinha uma |
+| `EvidenceTree.setLikelihoodEvidenceDialogBuilder` | escolhia a janela para evidências incertas e, com isso, se as pessoas digitam verossimilhanças ou novas probabilidades | quem escolhe é o `takesNewProbabilities()` do algoritmo. O método só troca a janela do tipo que você passa ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)) | Se você define um `SoftEvidenceDialogBuilder`, sobrescreva `takesNewProbabilities()` e `getNewProbabilities(INode)` no seu algoritmo. Senão, as pessoas têm de digitar verossimilhanças, sem nenhuma mensagem |
 
 **Se o seu plug-in é um algoritmo de inferência,** `IInferenceAlgorithm` tem métodos novos. Cada um tem um valor padrão, e por
 isso a sua classe ainda compila. Confira se o padrão vale para o seu:
