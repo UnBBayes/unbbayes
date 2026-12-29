@@ -41,6 +41,18 @@ final class AskBothWords extends PageWords {
 		return say("apart", percent(a.apart, 0));
 	}
 
+	/** @return MEBN's words for each model whose answer can be wrong, or null */
+	String leftOut(Answers a) {
+		List<String> said = new ArrayList<String>();
+		if (a.originalLeftOut != null) {
+			said.add(say("reason", say("original"), a.originalLeftOut));
+		}
+		if (a.learnedLeftOut != null) {
+			said.add(say("reason", say("learned"), a.learnedLeftOut));
+		}
+		return said.isEmpty() ? null : String.join("\n", said);
+	}
+
 	/** @return why there are no two answers to compare, or null */
 	String none(Answers a) {
 		return a.originalFailure != null && a.learnedFailure != null ? join(say("none.both"), why(a.originalFailure, a.learnedFailure)).replace(" \n", "\n")
@@ -121,5 +133,8 @@ final class AskBothWords extends PageWords {
 			all.add("- " + say("copy.line", a.states.get(i), percent(a.original.get(i), 1), percent(a.learned.get(i), 1)));
 		}
 		all.add(apart(a));
+		if (leftOut(a) != null) {
+			all.add(leftOut(a));
+		}
 	}
 }

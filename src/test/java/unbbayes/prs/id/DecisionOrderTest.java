@@ -9,14 +9,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.json.JSONObject;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestRule;
+import org.junit.runners.model.Statement;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
@@ -39,6 +44,33 @@ import javax.swing.undo.UndoManager;
 public class DecisionOrderTest {
 
 	private static final double DELTA = .01;
+
+	private static final int SHORT = 4;
+
+	/**
+	 * A Build runs one round in {@value #SHORT}, the nightly Build all of them (#3624): GitHub names the event that started a Build. To run
+	 * them all here: <code>mvn test -Dtest=DecisionOrderTest -Dunbbayes.test.full=true</code>.
+	 */
+	private static final int PART = "schedule".equals(System.getenv("GITHUB_EVENT_NAME")) || Boolean.getBoolean("unbbayes.test.full") ? 1 : SHORT;
+
+	/** the seed of the round that runs, or null */
+	private Integer seed;
+
+	/** A failure names the seed, also when a calculation throws something. */
+	@Rule
+	public final TestRule namesTheSeed = (test, description) -> new Statement() {
+		@Override
+		public void evaluate() throws Throwable {
+			try {
+				test.evaluate();
+			} catch (Throwable failure) {
+				if (seed == null) {
+					throw failure;
+				}
+				throw new AssertionError("new Random(" + seed + "): " + failure, failure);
+			}
+		}
+	};
 
 	// ---- the rule ----
 
@@ -130,7 +162,7 @@ public class DecisionOrderTest {
 		int separate = 0;
 		int passed = 0;
 		int different = 0;
-		for (int run = 0; run < 12000; run++) {
+		for (int run : seeds(12000)) {
 			Diagram diagram = new Diagram(new Random(run));
 			DecisionOrder order = DecisionOrder.of(diagram.build().getNodes());
 			if (order.isFound() && !order.isChosen()) {
@@ -161,7 +193,7 @@ public class DecisionOrderTest {
 			}
 		}
 		assertTrue("passed " + passed + ", with separate parts " + separate + ", failed and different " + different,
-				passed > 3000 && separate > 500 && different > 300);
+				passed > 3000 / PART && separate > 500 / PART && different > 300 / PART);
 	}
 
 	/** Options chosen and evidence entered. With evidence after an open decision, what is shown has the meaning in {@link MissingUtilities}. */
@@ -171,7 +203,7 @@ public class DecisionOrderTest {
 		int late = 0;
 		int lateApart = 0;
 		int hidden = 0;
-		for (int run = 0; run < 20000; run++) {
+		for (int run : seeds(20000)) {
 			Random random = new Random(run);
 			Diagram diagram = new Diagram(random);
 			DecisionOrder order = DecisionOrder.of(diagram.build().getNodes());
@@ -208,7 +240,7 @@ public class DecisionOrderTest {
 			}
 		}
 		assertTrue("before " + before + ", late " + late + ", in separate parts " + lateApart + ", hidden " + hidden,
-				before > 2000 && late > 2000 && lateApart > 100 && hidden > 100);
+				before > 2000 / PART && late > 2000 / PART && lateApart > 100 / PART && hidden > 100 / PART);
 	}
 
 	/** The plan is compared for the chosen order only: it shows a later decision for the best choice at the earlier one. */
@@ -217,7 +249,7 @@ public class DecisionOrderTest {
 		int first = 0;
 		int next = 0;
 		int results = 0;
-		for (int run = 0; run < 12000; run++) {
+		for (int run : seeds(12000)) {
 			Diagram diagram = new Diagram(new Random(run));
 			ProbabilisticNetwork net = diagram.build();
 			DecisionOrder order = DecisionOrder.of(net.getNodes());
@@ -252,7 +284,7 @@ public class DecisionOrderTest {
 				}
 			}
 		}
-		assertTrue("first " + first + ", next " + next + ", results " + results, first > 1000 && next > 1000 && results > 500);
+		assertTrue("first " + first + ", next " + next + ", results " + results, first > 1000 / PART && next > 1000 / PART && results > 500 / PART);
 	}
 
 	/**
@@ -418,7 +450,7 @@ public class DecisionOrderTest {
 	public void theOlderWayToCompile() throws Exception {
 		int ordered = 0;
 		int chosen = 0;
-		for (int run = 0; run < 3000; run++) {
+		for (int run : seeds(3000)) {
 			Random random = new Random(run);
 			Diagram diagram = new Diagram(random);
 			ProbabilisticNetwork net = diagram.build();
@@ -451,7 +483,7 @@ public class DecisionOrderTest {
 			ordered += order.isChosen() ? 0 : 1;
 			chosen += order.isChosen() ? 1 : 0;
 		}
-		assertTrue("ordered " + ordered + ", chosen " + chosen, ordered > 300 && chosen > 300);
+		assertTrue("ordered " + ordered + ", chosen " + chosen, ordered > 300 / PART && chosen > 300 / PART);
 	}
 
 	/** Where the order matters and is missing, the older way refuses with the same text and no name of a Java class before it. */
@@ -487,6 +519,24 @@ public class DecisionOrderTest {
 	private static String describe(DecisionOrder order) {
 		return order.isFound() ? order.isChosen() + " " + order.getDecisions().stream().map(Node::getName).collect(Collectors.toList())
 				: "missing " + order.getFirst().getName() + " " + order.getSecond().getName();
+	}
+
+	/** @return the seeds of the rounds: 0 to rounds - 1 at night, and the first part of them in every other Build */
+	private Iterable<Integer> seeds(int rounds) {
+		Iterator<Integer> seeds = IntStream.range(0, rounds / PART).iterator();
+		return () -> new Iterator<Integer>() {
+			@Override
+			public boolean hasNext() {
+				seed = null; // what fails after the last round has no seed
+				return seeds.hasNext();
+			}
+
+			@Override
+			public Integer next() {
+				seed = seeds.next();
+				return seed;
+			}
+		};
 	}
 
 	private static void assertOrder(Diagram diagram, boolean isChosen, String... names) throws Exception {
@@ -694,10 +744,17 @@ public class DecisionOrderTest {
 			return build(Collections.<String>emptyList());
 		}
 
-		private static int row(List<String> parents, Map<String, Integer> states) {
+		/** @return the nodes' places among all nodes; a node's state is the bit at its place */
+		private int[] places(List<String> nodes) {
+			List<String> all = new ArrayList<String>(parents.keySet());
+			return nodes.stream().mapToInt(all::indexOf).toArray();
+		}
+
+		/** @return the row of a table for the states of its parents, the first of which changes fastest */
+		private static int row(int[] places, int states) {
 			int row = 0;
-			for (int i = 0; i < parents.size(); i++) {
-				row |= states.get(parents.get(i)) << i;
+			for (int i = 0; i < places.length; i++) {
+				row |= (states >> places[i] & 1) << i;
 			}
 			return row;
 		}
@@ -724,34 +781,54 @@ public class DecisionOrderTest {
 			if (bits > 12) {
 				return null;
 			}
-			List<String> chance = chance();
+			// The states of all nodes are the bits of a number, and each combination is calculated once, before the plans. Doing it for each
+			// plan, with a map of states, took most of the time of these tests.
+			int[] chance = places(chance());
+			double[][] tablesOfChance = chance().stream().map(tables::get).toArray(double[][]::new);
+			int[][] parentsOfChance = chance().stream().map(node -> places(parents.get(node))).toArray(int[][]::new);
+			int[][] parentsOfUtilities = utilityParents.stream().map(this::places).toArray(int[][]::new);
+			int enteredNodes = 0;
+			int enteredStates = 0;
+			for (String name : entered.keySet()) {
+				int place = places(Collections.singletonList(name))[0];
+				enteredNodes |= 1 << place;
+				enteredStates |= entered.get(name) << place;
+			}
+			double[] joints = new double[1 << parents.size()];
+			double[] weighted = new double[joints.length];
+			for (int states = 0; states < joints.length; states++) {
+				if ((states & enteredNodes) != enteredStates) {
+					continue; // stays 0
+				}
+				double joint = 1;
+				for (int k = 0; k < chance.length; k++) {
+					double first = tablesOfChance[k][row(parentsOfChance[k], states)];
+					joint *= (states >> chance[k] & 1) == 0 ? first : 1 - first;
+				}
+				joints[states] = joint;
+				for (int k = 0; k < parentsOfUtilities.length; k++) {
+					weighted[states] += joint * utilities.get(k)[row(parentsOfUtilities[k], states)];
+				}
+			}
+			List<String> open = new ArrayList<String>(known.keySet());
+			int[] decided = places(open);
+			int[] decidedBit = open.stream().mapToInt(firstBit::get).toArray();
+			int[][] decidedRow = open.stream().map(decision -> places(known.get(decision))).toArray(int[][]::new);
+			int chanceNodes = Arrays.stream(chance).map(place -> 1 << place).sum();
 			Map<String, Double> best = new HashMap<String, Double>();
 			for (int plan = 0; plan < 1 << bits; plan++) {
 				double probability = 0;
 				double utility = 0;
-				for (int i = 0; i < 1 << chance.size(); i++) {
-					Map<String, Integer> states = new HashMap<String, Integer>(entered);
-					boolean fits = true;
-					for (int k = 0; k < chance.size(); k++) {
-						int state = i >> k & 1;
-						fits &= entered.getOrDefault(chance.get(k), state) == state;
-						states.put(chance.get(k), state);
+				for (int i = 0; i < 1 << chance.length; i++) {
+					int states = enteredStates & ~chanceNodes;
+					for (int k = 0; k < chance.length; k++) {
+						states |= (i >> k & 1) << chance[k];
 					}
-					if (!fits) {
-						continue;
+					for (int k = 0; k < decided.length; k++) {
+						states |= (plan >> decidedBit[k] + row(decidedRow[k], states) & 1) << decided[k];
 					}
-					for (String decision : known.keySet()) {
-						states.put(decision, plan >> firstBit.get(decision) + row(known.get(decision), states) & 1);
-					}
-					double joint = 1;
-					for (String node : chance) {
-						double first = tables.get(node)[row(parents.get(node), states)];
-						joint *= states.get(node) == 0 ? first : 1 - first;
-					}
-					probability += joint;
-					for (int k = 0; k < utilities.size(); k++) {
-						utility += joint * utilities.get(k)[row(utilityParents.get(k), states)];
-					}
+					probability += joints[states];
+					utility += weighted[states];
 				}
 				best.merge("best", utility / probability, Math::max);
 				for (String decision : order) {

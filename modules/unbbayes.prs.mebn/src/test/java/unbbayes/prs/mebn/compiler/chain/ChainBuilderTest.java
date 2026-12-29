@@ -250,8 +250,7 @@ public class ChainBuilderTest {
 		String[][] scripts = { { "no if", "[ yes = 1 ]" }, { "empty", " " },
 				{ "negative", "if any x have ( Pa = a ) [ yes = 1 - .4 * CARDINALITY(x) ] else [ yes = 0 ]" },
 				{ "the function", "if any x have ( Pa = a ) [ yes = UNIFORM() ] else [ yes = 0 ]" },
-				{ "different variables", "if any x have ( Pa = a ) [ yes = 1 ] else if any z have ( Pa = b ) [ yes = 1 ] else [ yes = 0 ]" },
-				{ "over x, not over z", "if any z have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "is over x, not over X", "if any x have ( Pa = a ) [ yes = 1 ] else if any X have ( Pa = b ) [ yes = 1 ] else [ yes = 0 ]" },
 				{ "not a parent", "if any x have ( C = a ) [ yes = 1 ] else [ yes = 0 ]" },
 				{ "not a state", "if any x have ( Pa = d ) [ yes = 1 ] else [ yes = 0 ]" },
 				{ "not a state", "if any x have ( Pa = a | Pa = A1 ) [ yes = 1 ] else [ yes = 0 ]" },
@@ -295,8 +294,10 @@ public class ChainBuilderTest {
 		Map<String, String> two = new LinkedHashMap<String, String>();
 		two.put("x", "x1");
 		two.put("y", "y1");
-		refused("over x.y", script, new ChainInput(Arrays.asList("yes", "no"),
-				Arrays.asList(new Parent("Pa", "Pa", Arrays.asList("a", "b"), two), new Parent("Pb", "Pb", Arrays.asList("a", "b"), two))));
+		refused("parents of different instances: Pa (over x.y) and Pb (over x)", script, new ChainInput(Arrays.asList("yes", "no"),
+				Arrays.asList(new Parent("Pa", "Pa", Arrays.asList("a", "b"), two), parent("Pb", "x1"))));
+		refused("Pa is a parent over x and over x.y", "if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]", new ChainInput(
+				Arrays.asList("yes", "no"), Arrays.asList(parent("Pa", "x1"), new Parent("both", "Pa", Arrays.asList("a", "b"), two))));
 	}
 
 	// ---------------------------------------------------------------- against the compiler

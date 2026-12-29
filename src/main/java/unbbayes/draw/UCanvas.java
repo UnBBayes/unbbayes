@@ -804,7 +804,13 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			draggingHandle = true;
 		} else if (e.getID() == MouseEvent.MOUSE_RELEASED && draggingHandle) {
 			draggingHandle = false;
-			return; // the handle has moved, so the event doesn't say where the mouse is; the next one does
+			// the handle has moved, so only the place on the screen says where the mouse is
+			Point at = e.getLocationOnScreen();
+			SwingUtilities.convertPointFromScreen(at, this);
+			if (getVisibleRect().contains(at)) {
+				return; // the next event says over which node
+			}
+			shape = null; // beyond the edge, no next event comes
 		}
 		if (draggingHandle) {
 			return;
@@ -2163,6 +2169,10 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		JViewport viewport = getScrollViewport();
 		if (content == null) {
 			applyZoom(1.0, null);
+			JScrollPane empty = paneWithBarsAsNeeded();
+			if (empty != null) {
+				coverOnly(new Rectangle(), empty);
+			}
 			return;
 		}
 		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();

@@ -15,8 +15,8 @@ import unbbayes.prs.Edge;
  * The steps of the core's <code>RunAfterLikelihoodEvidenceTest</code> with {@link IncrementalJunctionTreeAlgorithm}, which has
  * a <code>run()</code> of its own (#3967). Only likelihood evidence: compiling again after a state was entered is #3923.
  * <p>
- * The random networks need a core with the repair of #3967: the plug-in is built on core 4.49.0, whose own junction tree gives wrong
- * answers there. They run in the nightly job <code>modules-own-core</code>.
+ * The random networks need a core with the repair of #3967, as <code>main</code>'s is. On an older core, whose own junction tree gives
+ * wrong answers there, they are skipped.
  */
 public class IncrementalRunAfterLikelihoodEvidenceTest {
 
