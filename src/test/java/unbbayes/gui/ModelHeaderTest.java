@@ -235,6 +235,55 @@ public class ModelHeaderTest {
 		});
 	}
 
+	/** As OOBN's window does: a pane of its own, the canvas put there by the window, a button of its own, and no Compile. */
+	@Test
+	public void aPlugInsWindowKeepsTheToolsAndItsButton() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		PNEditionPane[] made = new PNEditionPane[1];
+		JButton own = new JButton("Type");
+		int[] pressed = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			PNEditionPane pane = new PNEditionPane(window, window.getController());
+			made[0] = pane;
+			pane.getTbEdition().getBtnAddDecisionNode().setVisible(false);
+			pane.getBtnCompile().setVisible(false);
+			own.addActionListener(e -> pressed[0]++);
+			pane.getTbEdition().add(own);
+			pane.getCenterPanel().setBottomComponent(window.getJspGraph());
+			window.getContentPane().add(pane, "plug-in");
+			((java.awt.CardLayout) window.getContentPane().getLayout()).show(window.getContentPane(), "plug-in");
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PNEditionPane pane = made[0];
+			ModelTools tools = pane.getModelTools();
+			assertTrue("the tools", tools.isShowing() && tools.getHeight() > 0);
+			assertTrue("the canvas", window.getJspGraph().isShowing() && pane.hasCanvas(window.getJspGraph()));
+			assertEquals("the canvas is under them", tools.getY() + tools.getHeight(), window.getJspGraph().getY());
+			assertTrue("its button", own.isShowing() && own.getWidth() > 0);
+			assertTrue("before Delete", own.getLocationOnScreen().x < find(tools, "toolDelete", WordTool.class).getLocationOnScreen().x);
+			assertEquals("OOBN's menu opens at its button", 0, own.getX());
+			own.doClick(0);
+			assertEquals(1, pressed[0]);
+			assertFalse(find(tools, GraphAction.CREATE_DECISION_NODE.name(), WordTool.class).isVisible());
+			assertFalse("nothing to compile", find(pane.getModelHeader(), "seeBeliefs", JButton.class).isVisible());
+			assertFalse(find(pane.getModelHeader(), "viewBeliefs", javax.swing.AbstractButton.class).isShowing());
+
+			pane.setEditingEnabled(false);
+			assertFalse("off while the network compiles", own.isEnabled());
+			pane.setEditingEnabled(true);
+			assertTrue(own.isEnabled());
+			assertTrue(find(tools, GraphAction.CREATE_EDGE.name(), WordTool.class).isEnabled());
+
+			pane.getCenterPanel().setBottomComponent(window.getJspGraph()); // once more, as data mining does
+			assertTrue(tools.isShowing() && pane.hasCanvas(window.getJspGraph()));
+			pane.getTbEdition().remove(own);
+			assertNull(own.getParent());
+		});
+	}
+
 	@Test
 	public void theClassicWindowDoesNotChange() throws Throwable {
 		open("classic", new FlatLightLaf(), asia());

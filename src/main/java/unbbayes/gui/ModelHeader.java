@@ -6,6 +6,8 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Line2D;
 import java.util.ResourceBundle;
@@ -86,10 +88,24 @@ final class ModelHeader extends JPanel {
 		add(Box.createHorizontalStrut(UIScale.scale(10)));
 		add(seeBeliefs);
 		compile.addPropertyChangeListener("enabled", e -> followCompile(compile));
+		compile.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentShown(ComponentEvent e) {
+				followCompile(compile);
+			}
+
+			@Override
+			public void componentHidden(ComponentEvent e) {
+				followCompile(compile);
+			}
+		});
 		followCompile(compile);
 	}
 
+	/** OOBN and MSBN hide the button in their windows, where a network alone has no beliefs; then nothing here leads to them. */
 	private void followCompile(AbstractButton compile) {
+		seeBeliefs.setVisible(compile.isVisible());
+		views.setVisible(compile.isVisible());
 		seeBeliefs.setEnabled(compile.isEnabled());
 		views.setEnabledAt(BELIEFS, compile.isEnabled(), seeBeliefs.getToolTipText());
 	}
@@ -107,8 +123,10 @@ final class ModelHeader extends JPanel {
 		if (openCopy == null) {
 			openCopy = new OpenCopyAction(window);
 		}
-		openCopy.refresh();
-		menu.add(new JMenuItem(openCopy)).setName("moreOpenCopy");
+		if (window.getUnbbayesFrame() != null) { // else the window is a part of a plug-in's own, and a copy would have no place
+			openCopy.refresh();
+			menu.add(new JMenuItem(openCopy)).setName("moreOpenCopy");
+		}
 		menu.addSeparator();
 		boolean canPrint = PrintChoice.canPrint(window);
 		item(menu, "filePrint", words, Shortcuts.menuKey(KeyEvent.VK_P),
