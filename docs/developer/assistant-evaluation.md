@@ -49,7 +49,9 @@ round limit, and how many model calls the task took.
 An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
 first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
 named nearest to that word is the one the answer says mattered most. A mention just after "not", "than", "instead of", "unlike" or "except" doesn't count ("smoking, not the X-ray, raised it most" names smoking). The node's name also counts when
-written as `(X)` or `X =`.
+written as `(X)` or `X =`. When the task has only two findings, "mattered more", "had more influence" or
+"the bigger mover" counts too, but not in a question (#4386). Results saved before 29 December 2026 were
+graded without this rule, and stay as they were graded.
 
 The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,
 with every table set except the target's. The model gets the question, then each of the task's `replies`

@@ -595,33 +595,56 @@ final class EvalGrader {
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
 	/**
+	 * Words that say one of two findings mattered more (#4386): "mattered much more", "had more influence", "the bigger mover".
+	 * A bare "more" says nothing ("more likely"), and with three findings "more than smoking" doesn't mean the most. The
+	 * Portuguese "pesou mais" is in {@link #MOST}.
+	 */
+	private static final Pattern MORE = Pattern.compile(
+			"(?<!not )(?<!n't )(?<!n\u2019t )\\b(matter(s|ed)?|count(s|ed)?|weigh(s|ed)?)\\s+((much|far|a lot|even|clearly|significantly)\\s+)?more\\b"
+					+ "|\\bmore\\s+(influence|influential|important|impact|weight)\\b"
+					+ "|\\b(bigger|larger|greater|stronger)\\s+(mover|effect|influence|impact|factor|driver|role|weight)\\b",
+			Pattern.CASE_INSENSITIVE);
+
+	/** Where a sentence ends: also when it is in bold, {@code **It raised it most.** Without it} (#4386). */
+	private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?]|[.!?][*_]{1,3})\\s+|\\n+");
+
+	/**
 	 * The finding the answer says mattered most: in the first sentence with a word like "most"
 	 * or "biggest" that names a finding, the finding named nearest to that word. Null if none.
+	 * When there are only two findings, "mattered more" says it too, unless the sentence is a question.
 	 */
 	static String biggestNamed(String text, JSONObject names) {
-		for (String sentence : (text == null ? "" : text).split("(?<=[.!?])\\s+|\\n+")) {
-			Matcher cue = MOST.matcher(sentence);
-			String best = null;
-			int bestDistance = Integer.MAX_VALUE;
-			while (cue.find()) {
-				for (String node : names.keySet()) {
-					for (int at : mentions(sentence, node, names.getJSONArray(node))) {
-						if (negated(sentence, at)) {
-							continue; // "smoking, not the X-ray, raised it most": not the X-ray
-						}
-						int distance = Math.abs(at - cue.start());
-						if (distance < bestDistance) {
-							bestDistance = distance;
-							best = node;
-						}
-					}
-				}
+		for (String sentence : SENTENCE_END.split(text == null ? "" : text)) {
+			String named = nearest(MOST.matcher(sentence), sentence, names);
+			if (named == null && names.length() == 2 && !sentence.contains("?")) {
+				named = nearest(MORE.matcher(sentence), sentence, names);
 			}
-			if (best != null) {
-				return best;
+			if (named != null) {
+				return named;
 			}
 		}
 		return null;
+	}
+
+	/** The finding named nearest to one of the words that {@code cue} finds; null if there is none. */
+	private static String nearest(Matcher cue, String sentence, JSONObject names) {
+		String best = null;
+		int bestDistance = Integer.MAX_VALUE;
+		while (cue.find()) {
+			for (String node : names.keySet()) {
+				for (int at : mentions(sentence, node, names.getJSONArray(node))) {
+					if (negated(sentence, at)) {
+						continue; // "smoking, not the X-ray, raised it most": not the X-ray
+					}
+					int distance = Math.abs(at - cue.start());
+					if (distance < bestDistance) {
+						bestDistance = distance;
+						best = node;
+					}
+				}
+			}
+		}
+		return best;
 	}
 
 	/** "not", "rather than", "instead of", "unlike", "except", with an optional "the", just before a mention. */
