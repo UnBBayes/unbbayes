@@ -294,6 +294,7 @@ view as long as one of its columns is.
 | Esc | While typing, the old number is back. Otherwise it closes the table |
 | Leaves the cell empty | The old number is back |
 | Closes the table with ×, or clicks another node, while typing | The number counts, as with Tab. Text that can't be used is dropped, and the old number stays. Only Esc takes a typed number back |
+| Undo or Redo while typing | The number that is being typed is dropped, and the step is taken |
 | A comma or a point as the decimal sign | Both work, in every language. The table shows the one of the language. For 1,000 and more, see [Large numbers](#large-numbers) |
 | Text that isn't a number, also *50%* | Not used: *“50%” isn't a number. The cell keeps 0.8.* |
 | A probability below 0 | Not used: *A probability can't be below 0. The cell keeps 0.8.* Such a number can still come from a file, and [it is marked](#the-probability-table) |

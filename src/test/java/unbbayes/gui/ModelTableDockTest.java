@@ -321,6 +321,61 @@ public class ModelTableDockTest {
 		});
 	}
 
+	@Test
+	public void removingAStateChangesNoOtherNumberThanTheTypedOne() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().selectNode(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PotentialTable table = tableOf("D");
+			float[] before = new float[table.tableSize()];
+			for (int i = 0; i < before.length; i++) {
+				before[i] = table.getValue(i);
+			}
+			JTable shown = window.getTable().getTable();
+			shown.changeSelection(1, 3, false, false);
+			assertTrue(shown.editCellAt(1, 3));
+			((JTextField) shown.getEditorComponent()).setText("0.35");
+			window.getNetWindowEdition().getBtnRemoveState().doClick(0);
+			assertEquals(1, node("D").getStatesSize());
+			PotentialTable after = tableOf("D");
+			for (int column = 0; column < after.tableSize(); column++) {
+				assertEquals("column " + column, before[2 * column], after.getValue(column), 1e-6f);
+			}
+		});
+	}
+
+	@Test
+	public void undoWhileANumberIsTypedOnlyUndoes() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		float[] before = new float[1];
+		EdtTestSupport.runOnEdt(() -> {
+			before[0] = tableOf("D").getValue(0);
+			type("0.25");
+			window.getTable().getTable().getCellEditor().stopCellEditing();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			type("0.6");
+			window.getGraphPane().undo();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before[0], tableOf("D").getValue(0), 1e-6f);
+			assertTrue("redo is still there", window.getGraphPane().canRedo());
+			window.getGraphPane().redo();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals(0.25f, tableOf("D").getValue(0), 1e-6f));
+	}
+
 	/** Leaves the first number of the table being typed. */
 	private void type(String text) {
 		JTable table = window.getTable().getTable();

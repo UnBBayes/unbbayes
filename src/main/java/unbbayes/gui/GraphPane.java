@@ -966,6 +966,7 @@ public class GraphPane extends UCanvas {
 	}
 
 	public boolean insertEdge(Edge edge) {
+		endTableEditing(); // before the tables change under a number that is being typed
 
 		// Ask the controller to insert the following edge
 		try {
@@ -2113,6 +2114,7 @@ public class GraphPane extends UCanvas {
 	 * nodes had (issue #9).
 	 */
 	public void cutSelection() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2149,6 +2151,7 @@ public class GraphPane extends UCanvas {
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2220,6 +2223,7 @@ public class GraphPane extends UCanvas {
 
 	/** Deletes the selected nodes and arcs; does nothing in compiled mode. */
 	public void deleteSelection() {
+		endTableEditing(); // before the tables change under a number that is being typed
 		if (!isStructureEditable()) {
 			return;
 		}
@@ -2259,11 +2263,24 @@ public class GraphPane extends UCanvas {
 		return isStructureEditable() && undoManager.canRedo();
 	}
 
+	private void endTableEditing() {
+		if (controller != null && controller.getScreen() != null) {
+			controller.getScreen().endTableEditing();
+		}
+	}
+
+	private void dropTableEditing() {
+		if (controller != null && controller.getScreen() != null) {
+			controller.getScreen().dropTableEditing();
+		}
+	}
+
 	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. Does nothing while the network compiles. */
 	public void undo() {
 		if (isCompiling()) {
 			return; // also before the typed text is applied, which changes the network too
 		}
+		dropTableEditing(); // a number that is being typed into the table would otherwise land on top of the step
 		applyTypedText(); // it is the last thing the user did
 		ViewSteps steps = stepsOfBothViews();
 		if (steps != null) {
@@ -2314,6 +2331,7 @@ public class GraphPane extends UCanvas {
 		if (isCompiling()) {
 			return;
 		}
+		dropTableEditing(); // a number that is being typed into the table would otherwise land on top of the step
 		applyTypedText();
 		ViewSteps steps = stepsOfBothViews();
 		if (steps != null) {
@@ -2948,6 +2966,7 @@ public class GraphPane extends UCanvas {
 	 * (part of it may have been done), and the exception then goes on to the caller.
 	 */
 	public void recordingNodeEdit(Node node, String resourceKey, Runnable change) {
+		endTableEditing(); // a number that is being typed counts first, while the table still is the one it was typed into
 		NodeEdit.State before = captureNodeForUndo(node);
 		try {
 			change.run();

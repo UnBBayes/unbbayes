@@ -238,6 +238,24 @@ class ModelTableDock extends JPanel {
 		}
 	}
 
+	/** Ends the editing of a cell of the table that is here, without what was typed. */
+	void dropEditing() {
+		if (content != null) {
+			dropEditing(content);
+		}
+	}
+
+	private static void dropEditing(Component in) {
+		if (in instanceof JTable && ((JTable) in).isEditing()) {
+			((JTable) in).getCellEditor().cancelCellEditing();
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				dropEditing(child);
+			}
+		}
+	}
+
 	/** Ends the editing of a cell in there, as Enter would; what can't be taken is dropped. */
 	private static void endEditing(Component in) {
 		if (in instanceof JTable && ((JTable) in).isEditing() && !((JTable) in).getCellEditor().stopCellEditing()) {

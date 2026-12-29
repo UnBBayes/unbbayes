@@ -637,6 +637,13 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 	}
 
+	/** Ends the editing of a cell of the table under the canvas without what was typed, as before an <i>Undo</i>. */
+	void dropTableEditing() {
+		if (pnEditionPane != null && pnEditionPane.getTableDock() != null) {
+			pnEditionPane.getTableDock().dropEditing();
+		}
+	}
+
 	/** If the small window is open and this is a number, the window shows this one. */
 	void followNumber(Node node) {
 		numberWindow.follow(node);
