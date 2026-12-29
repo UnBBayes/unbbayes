@@ -6,13 +6,10 @@ package unbbayes.util.extension.bn.inference;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.event.AncestorEvent;
-import javax.swing.event.AncestorListener;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
-import unbbayes.util.Debug;
 
 /**
  * This is a junction tree algorithm which uses {@link ICINodeFactorizationHandler} in order
@@ -28,9 +25,6 @@ public class ICIFactorizationJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 	/** @see #getFactorizationHandlerList() */
 	private List<ICINodeFactorizationHandler> factorizationHandlerList = new ArrayList<ICINodeFactorizationHandler>();
 	
-	/** Lazily initialized at {@link #getReturnToEditModeListener()} */
-	private AncestorListener returnToEditModeListener = null;
-
 	private float probErrorMargin = NoisyMaxCPTConverter.DEFAULT_PROBABILITY_ERROR_MARGIN;
 	
 	/**
@@ -53,28 +47,10 @@ public class ICIFactorizationJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 		
 		// include listeners that will be called before compilation
 		algorithmListeners.add(new IInferenceAlgorithmListener() {
-			/**
-			 * This method will be called before {@link ICIFactorizationJunctionTreeAlgorithm#getReturnToEditModeListener()}
-			 * in order to reassemble the network for efficient junction tree propagation when ICI is present.
-			 * This will also include a listener to {@link ICIFactorizationJunctionTreeAlgorithm#getMediator()}
-			 * in order to undo changes in the network when user returns from compilation panel of GUI to edit panel.
-			 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener#onBeforeRun(unbbayes.util.extension.bn.inference.IInferenceAlgorithm)
-			 * @see ICIFactorizationJunctionTreeAlgorithm#factorize()
-			 * @see ICIFactorizationJunctionTreeAlgorithm#getReturnToEditModeListener()
-			 */
+			/** Takes the Noisy-MAX tables apart before the junction tree is built. {@link #returnToEditing()} undoes it. */
 			public void onBeforeRun(IInferenceAlgorithm algorithm) {
 				// reassemble (factorization) network in order to optimize for junction tree propagation
 				factorize();
-				
-				// insert listener that will undo the above factorization if this was called from GUI
-				if (getMediator() != null) {
-					try {
-						getMediator().getScreen().getNetWindowEdition().removeAncestorListener(getReturnToEditModeListener());	// avoid double insertion
-						getMediator().getScreen().getNetWindowEdition().addAncestorListener(getReturnToEditModeListener());		
-					} catch (Exception e) {
-						Debug.println(getClass(), "Could not add GUI listener to undo factorization when returning to edit mode.", e);
-					}
-				}
 			}
 			public void onBeforeReset(IInferenceAlgorithm algorithm) { }
 			public void onBeforePropagate(IInferenceAlgorithm algorithm) { }
@@ -171,51 +147,10 @@ public class ICIFactorizationJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 	
 
 
-	/**
-	 * This listener is used in order to undo all changes in the network made by this algorithm
-	 * when the user returns from compilation mode of GUI to edit mode.
-	 * The listener is actually included to {@link #getMediator()} when {@link #run()} is called.
-	 * This method lazily instantiates a new listener if listener is null.
-	 * @return the returnToEditModeListener
-	 */
-	public AncestorListener getReturnToEditModeListener() {
-		if (returnToEditModeListener == null) {
-			returnToEditModeListener = new AncestorListener() {
-				/** @see javax.swing.event.AncestorListener#ancestorRemoved(javax.swing.event.AncestorEvent) */
-				public void ancestorRemoved(AncestorEvent event) {}
-				/** @see javax.swing.event.AncestorListener#ancestorMoved(javax.swing.event.AncestorEvent) */
-				public void ancestorMoved(AncestorEvent event) {}
-				/**
-				 * This is called when the card layout sets the edit mode pane visible.
-				 * So, it is being used to undo factorization when user goes from compiled mode to edit mode
-				 * @see javax.swing.event.AncestorListener#ancestorAdded(javax.swing.event.AncestorEvent)
-				 */
-				public void ancestorAdded(AncestorEvent event) {
-					defactorize();
-				}
-			};
-		}
-		return returnToEditModeListener;
-	}
-
-
-	/**
-	 * This listener is used in order to undo all changes in the network made by this algorithm
-	 * when the user returns from compilation mode of GUI to edit mode.
-	 * The listener is actually included to {@link #getMediator()} when {@link #run()} is called.
-	 * @param returnToEditModeListener the returnToEditModeListener to set
-	 */
-	public void setReturnToEditModeListener(AncestorListener returnToEditModeListener) {
-		// remove old listener
-		if (this.getMediator() != null) {
-			try {
-				getMediator().getScreen().getNetWindowEdition().removeAncestorListener(this.returnToEditModeListener);
-			} catch (Exception e) {
-				e.printStackTrace();
-				Debug.println(getClass(), "Could not remove old GUI listener to undo factorization when returning to edit mode.", e);
-			}
-		}
-		this.returnToEditModeListener = returnToEditModeListener;
+	/** Puts the tables back as the user entered them, also after a compile that failed halfway (#54). */
+	@Override
+	public void returnToEditing() {
+		defactorize();
 	}
 
 
