@@ -44,6 +44,7 @@ import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
 import { ShareDialog } from '../account/ShareDialog';
 import { ShareNote } from '../account/ShareNote';
+import { GivenStrip } from '../account/GivenStrip';
 import { SharedStrip } from '../account/SharedStrip';
 import { OnlyWatchChip, OnlyWatchNote, ViewOnlyChip, ViewOnlyNote, onlyExplains, whyViewOnly } from '../account/ViewOnly';
 import { AccountError } from '../account/account';
@@ -184,7 +185,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
   const { state: signIn, account, metLimit, refused, refresh, notify, explain: explainFailure, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -1617,6 +1618,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <FullStrip messages={messages} full={full} signedIn={account?.signedIn === true} edits={waiting} />
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
+      ) : given && !deleted ? (
+        <GivenStrip messages={messages} onShare={() => setSharing(true)} onClose={() => store.closeGiven()} />
       ) : shared && !deleted ? (
         <SharedStrip messages={messages} networkId={store.networkId} shared={shared} watching={watching} onJoined={() => store.reconnect()} />
       ) : (

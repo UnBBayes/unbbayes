@@ -33,6 +33,8 @@ export interface Notice {
   window?: 'now';
   /** The account was deleted: the start page says so at the top, for as long as the page is there (#4039). */
   accountDeleted?: boolean;
+  /** How many of its networks somebody else has now (#3825). */
+  gave?: number;
 }
 
 /** The message there is, and what became of it so far. */
@@ -79,6 +81,8 @@ export interface AccountContextValue {
   /** The person has just deleted their account, and hasn't closed the line that says so (#4039). */
   accountDeleted: boolean;
   closeAccountDeleted: () => void;
+  /** How many networks the deleted account gave away (#3825). */
+  accountGave: number;
   /** Goes up each time networks moved to the account, so a list of them can be read again. */
   keptTimes: number;
   /** The address of this server's privacy notice; null if it has none (#3558). */
@@ -108,6 +112,7 @@ const nothing: AccountContextValue = {
   legacyLinks: null,
   accountDeleted: false,
   closeAccountDeleted: () => undefined,
+  accountGave: 0,
   keptTimes: 0,
   privacyNotice: null,
   termsOfUse: null,
@@ -189,6 +194,7 @@ export function AccountProvider({
   const [notice, setShown] = useState<Shown | null>(null);
   const setNotice = useCallback((next: Notice | null) => setShown(next && begin(next)), []);
   const [accountDeleted, setAccountDeleted] = useState(false);
+  const [accountGave, setAccountGave] = useState(0);
   /** The places for messages in the open windows, the topmost window's last. */
   const [windows, setWindows] = useState<HTMLElement[]>([]);
   const openCount = useRef(0);
@@ -276,6 +282,7 @@ export function AccountProvider({
       const left = takeLeftNotice();
       if (left?.accountDeleted) {
         setAccountDeleted(true);
+        setAccountGave(left.gave ?? 0);
       } else if (left) {
         setNotice(left);
       }
@@ -413,6 +420,7 @@ export function AccountProvider({
       },
       legacyLinks,
       accountDeleted,
+      accountGave,
       closeAccountDeleted: () => setAccountDeleted(false),
       keptTimes,
       privacyNotice,
@@ -431,7 +439,7 @@ export function AccountProvider({
     }),
     // go and reload are new functions on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, account, refresh, words, openWindow, setNotice, metLimit, refused, claimable, accountDeleted, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
+    [state, account, refresh, words, openWindow, setNotice, metLimit, refused, claimable, accountDeleted, accountGave, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
   );
 
   const closeKeep = () => {

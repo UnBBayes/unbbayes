@@ -89,6 +89,10 @@ storage:
     kind: session
     purpose: a message for the next page this tab loads, for example that a network was claimed, with its name; deleted as soon as that page shows it (#1349)
     conditional: true
+  - key: "unbbayes.deletion-choices.*"
+    kind: session
+    purpose: what was chosen for each shared network in the dialog that deletes the account (its id, and the random id of who gets it or that it is deleted), kept while the person signs in again; deleted when the dialog is closed or the account is deleted (#3825)
+    conditional: true
   - key: unbbayes.share
     kind: session
     purpose: the id of the network whose Share dialog opens after signing in and keeping the network; deleted when it opens, or when the sign-in or the keeping is called off (#1349)

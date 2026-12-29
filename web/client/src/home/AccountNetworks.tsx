@@ -156,7 +156,8 @@ export function AccountNetworks({ messages, fetcher, gallery, models, browsed, o
     document.getElementById('home-tab-gallery')?.focus({ preventScroll: true });
   }, [browsed]);
 
-  const live = lists?.mine.filter((n) => !n.deletedAt) ?? [];
+  // what somebody gave this account stands at the top until its note is closed (#3825)
+  const live = [...(lists?.mine.filter((n) => !n.deletedAt) ?? [])].sort((a, b) => Number(b.given === true) - Number(a.given === true));
   const deleted = lists?.mine.filter((n) => n.deletedAt) ?? [];
   const known = new Set([...(lists?.mine ?? []), ...(lists?.shared ?? [])].map((n) => n.id));
   const here = (lists?.recent ?? []).filter((n) => !known.has(n.id));
@@ -341,9 +342,9 @@ export function AccountNetworks({ messages, fetcher, gallery, models, browsed, o
                       </Row>
                     );
                   }
-                  const { id, lastChange, version, onlyOwnerEdits } = row.n;
+                  const { id, lastChange, version, onlyOwnerEdits, given } = row.n;
                   return (
-                    <Row key={id} id={id} name={name} opens detail={[words.edited(messages.changedAgo(lastChange)), onlyOwnerEdits && words.onlyWatchRow].filter(Boolean).join(' · ')} title={`${messages.editCount(version)} · ${new Date(lastChange).toLocaleString()}`}>
+                    <Row key={id} id={id} name={name} opens detail={[given && words.givenToYou, words.edited(messages.changedAgo(lastChange)), onlyOwnerEdits && words.onlyWatchRow].filter(Boolean).join(' · ')} title={`${messages.editCount(version)} · ${new Date(lastChange).toLocaleString()}`}>
                       <>
                         {signedIn && (
                           <button type="button" className="ub-button" aria-label={`${words.share}: ${name}`} onClick={() => setOpen({ kind: 'share', id, name })}>

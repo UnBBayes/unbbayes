@@ -18,6 +18,8 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
 
+- **Exclua a sua conta sem tirar dos outros uma rede compartilhada** (#3825): passe a rede para alguém que possa editá-la, ou exclua-a para todos.
+  **Baixar meus dados** salva tudo o que a conta guarda em um arquivo. [Exclua a sua conta](#exclua-a-sua-conta) tem os passos.
 - **Arquivos do Netica:** a evidência salva no arquivo conta nas respostas, e a página mostra os avisos da leitura do arquivo, por exemplo
   que um nó não tem tabela de probabilidades. Até a 1.2.0, ela abria esses arquivos sem dizer nada (#4185).
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
@@ -489,7 +491,9 @@ Bom saber:
   segredos), as suas redes com os links de compartilhamento e as pessoas, as redes excluídas que ainda podem ser restauradas e as redes compartilhadas com
   você. Cada rede sua é um arquivo `.net` em `networks/`, que o UnBBayes abre. O `.net` não guarda evidências nem a origem dos números das tabelas (fonte,
   referência, intervalo, contagens), por isso o `data.json` traz os dois com a rede. As redes que outras pessoas compartilharam com você aparecem
-  na lista, mas não vêm no arquivo.
+  na lista, mas não vêm no arquivo, com a data em que você entrou nelas. O `data.json` também traz as suas sessões abertas (quando você
+  entrou e quando as usou pela última vez). As suas próprias edições ficam em `edits.json`, rede por rede, com os horários. Ele não diz quem mais
+  editou nem o que fez.
 - **Excluir conta** (#3824): veja abaixo.
 
 #### Exclua a sua conta
@@ -497,9 +501,13 @@ Bom saber:
 **Excluir conta…** não pode ser desfeito. Uma janela diz antes o que vai junto com a conta, e você digita o seu nome de exibição para confirmar. Se você
 entrou há mais de 10 minutos, ela pede que você entre de novo.
 
-- **Para guardar uma rede,** [exporte-a](#copiar-colar-exportar-e-imprimir) antes. Excluir a conta exclui todas as suas redes. As pessoas com quem você as compartilhou
-  não conseguem mais abri-las, e a janela diz quais são essas redes.
-- **Na hora,** são excluídos o seu nome, os IDs dos provedores com que você entra, os seus links de compartilhamento e os seus tokens de API. Você sai das redes que
+- **Para guardar uma cópia,** clique antes em **Baixar meus dados** na janela, ou [exporte uma rede](#copiar-colar-exportar-e-imprimir).
+- **Uma rede que você compartilhou** (#3825) tem uma linha na janela. Se alguém **pode editar** essa rede, você escolhe: passar a rede para essa pessoa ou
+  excluí-la para todos. Nada vem escolhido, e o botão só funciona quando todas as linhas têm uma escolha. Se ninguém pode editá-la, ela é excluída. Para
+  passá-la adiante, dê antes **Pode editar** a alguém em **Compartilhar**. A pessoa escolhida não é consultada antes.
+- **Uma rede que você passa adiante** continua como está, com as pessoas, os links de compartilhamento e o histórico. A nova dona vê uma linha que diz isso,
+  e **Passada para você** em **Minhas redes**, até fechar a linha. Quem abre a rede vê o nome da nova dona.
+- **Na hora,** são excluídos o seu nome, os IDs dos provedores com que você entra, os seus links de compartilhamento (exceto os das redes que você passar para alguém) e os seus tokens de API. Você sai das redes que
   outras pessoas compartilharam com você; o que você mudou nelas continua lá.
 - **As suas redes** fecham na hora e não podem ser restauradas. O servidor as exclui de vez depois do número de dias que a janela diz, 7 na cópia pública.
 - **Você pode entrar de novo** depois com a mesma conta do Google ou do GitHub. Aí você recebe uma conta nova, vazia.
@@ -544,7 +552,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
   editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop. Também não dá
   para remover um pai de um nó contínuo nem mudar os estados dele, nem criar ou remover um arco de um nó contínuo: o
   editor diz por quê, e nada muda. (Até a 1.2.0, a mensagem vem em inglês e **Desfazer** pode perder as alterações anteriores.)
-- **Excluir a sua conta exclui também as redes que você compartilhou.** Ainda não dá para passá-las a outra pessoa nem para baixar tudo de uma vez (#3825).
+- **Até a 1.2.0, excluir a sua conta exclui também as redes que você compartilhou.** Nela não dá para passá-las a outra pessoa nem para baixar tudo de uma vez (#3825).
 - **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
   login, todo chamador REST é o mesmo autor anônimo, `rest`.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
