@@ -14,6 +14,20 @@ final class Methods {
 				new SamplerMethods.Logic(false), new SamplerMethods.Logic(true), new SamplerMethods.LikelihoodWeighting(),
 				new SamplerMethods.Gibbs(4), new SamplerMethods.Gibbs(1), new SamplerMethods.SecondOrderWeighting(true), new SamplerMethods.SecondOrderWeighting(false),
 				new SamplerMethods.SecondOrderSampling(true), new SamplerMethods.SecondOrderSampling(false),
-				new BoundsMethod(false, false), new BoundsMethod(true, false), new BoundsMethod(false, true), new BoundsMethod(true, true));
+				new BoundsMethod(false, false), new BoundsMethod(true, false), new BoundsMethod(false, true), new BoundsMethod(true, true),
+				new AbsorptionMethod(),
+				new VirtualEvidenceMethod(),
+				new LearningMethod(LearningMethod.Way.FITTER, false, false),
+				new LearningMethod(LearningMethod.Way.FITTER, false, true),
+				new LearningMethod(LearningMethod.Way.FITTER, true, false),
+				new LearningMethod(LearningMethod.Way.FITTER, true, true),
+				new LearningMethod(LearningMethod.Way.PRIOR, false, false),
+				new LearningMethod(LearningMethod.Way.PRIOR, false, true),
+				new LearningMethod(LearningMethod.Way.PRIOR, true, false),
+				new LearningMethod(LearningMethod.Way.PRIOR, true, true),
+				new LearningMethod(LearningMethod.Way.WINDOW, false, false),
+				new LearningMethod(LearningMethod.Way.WINDOW, false, true),
+				new LearningMethod(LearningMethod.Way.WINDOW, true, false),
+				new LearningMethod(LearningMethod.Way.WINDOW, true, true));
 	}
 }

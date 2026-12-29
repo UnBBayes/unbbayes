@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use), #3892 (minimum age) — **Updated:** 2026-12-29
+claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use), #3892 (minimum age), #3825 (handing networks over) — **Updated:** 2026-12-29
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -134,7 +134,7 @@ Several strips can apply to one network. Only the first of these shows, because 
 2. This network is from before you signed in (§5). It comes before the next one because the server refuses such a network too, and *Keep it to open it* is the way out.
 3. The access has ended (§12).
 4. This network was made before accounts (§7).
-5. Somebody shared it with you (§8).
+5. It was given to you by somebody who deleted their account (§9), or somebody shared it with you (§8). Only one of the two can be true.
 6. The guest strip (above).
 
 The page of a gallery model has a strip of its own, and none of these ([the gallery and its models](web-gallery.md)).
@@ -501,9 +501,10 @@ Sections, top to bottom:
 4. **Your data:** `Download my data` (JSON plus each network as `.net`).
 5. **Delete account,** at the bottom, as a danger button that opens a dialog. Its words are below.
 
-How shared networks are handed over to somebody who can edit them before the account goes is below (#3825).
+**Web 1.4.0** adds `Download my data`, and *Delete account* hands shared networks over to somebody who can edit them (#3825): the changes to the words below, and the steps, are under
+[Handing shared networks over](#handing-shared-networks-over-3825-web-140).
 
-**The words of Delete account** (#3824, [approved on #1341](https://github.com/UnBBayes/unbbayes/issues/1341#issuecomment-8046371448)).
+**The words of Delete account up to Web 1.3.0** (#3824, [approved on #1341](https://github.com/UnBBayes/unbbayes/issues/1341#issuecomment-8046371448)).
 From top to bottom:
 
 | When | English | Português |
@@ -566,7 +567,143 @@ If the network opens without an account as well, it does so, as after any sign-i
   reads them has only been signed out. The server doesn't tell somebody who isn't signed in that an account was deleted. The edits stay in that browser until
   their 30 days are over, and nobody can make them; the user guide says so, under *Delete your account*.
 
-**The words of Sessions** (#3335). Signing out ends no linked sign-in method and no API token, so scripts
+### Handing shared networks over ([#3825](https://github.com/UnBBayes/unbbayes/issues/3825), Web 1.4.0)
+
+Somebody who deletes the account decides what happens to each network that others can open: one of the people who can edit it becomes
+its owner, or it is deleted for everybody. It all happens in the dialog of *Delete account*, in one step.
+
+![The dialog Delete account: a list for each of two shared networks, one still without a choice](../assets/design/web-handover/light/01-choose.png#only-light)
+![The dialog Delete account: a list for each of two shared networks, one still without a choice](../assets/design/web-handover/dark/01-choose.png#only-dark)
+
+*While something is still to be chosen. With every choice made, the dialog says what will happen:*
+
+![The same dialog with every choice made and the name typed](../assets/design/web-handover/light/02-ready.png#only-light)
+![The same dialog with every choice made and the name typed](../assets/design/web-handover/dark/02-ready.png#only-dark)
+
+**The dialog, from top to bottom.** Everything not in this table keeps the words and the place it has above.
+
+| When | English | Português |
+|---|---|---|
+| **A. A shared network has somebody who can edit it:** heading | `The networks you shared` | `As redes que você compartilhou` |
+| Below it | `Give each one to somebody who can edit it, or delete it for everybody. The person you choose isn't asked first.` | `Passe cada uma para alguém que possa editá-la ou exclua-a para todos. A pessoa escolhida não é consultada antes.` |
+| One row for each: the name, and a list that starts with | `Choose…` | `Escolha…` |
+| In the list, one entry for each person who can edit it | `Give to {name} ({Provider})` | `Passar para {nome} ({Provedor})` |
+| Two entries would read the same | `Give to {name} ({Provider}), joined {date}` | `Passar para {nome} ({Provedor}), participa desde {data}` |
+| Last in the list | `Delete for everybody` | `Excluir para todos` |
+| Below the rows, while more than 5 have no choice | `[Delete the other {n} for everybody]` | `[Excluir as outras {n} para todos]` |
+| **B. A shared network has nobody who can edit it:** a row like the others, after them, with the name first and, where the list would be | `Will be deleted for everybody` | `Será excluída para todos` |
+| Once below the rows, 1 such network | `Nobody who joined {name} can edit it, so you can't give it to anybody. To change that, first give somebody "Can edit" under Share.` `[Go to My networks]` | `Ninguém que participa de {nome} pode editá-la, então você não pode passá-la para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.` `[Ir para Minhas redes]` |
+| More | `Nobody who joined the last {n} networks can edit them, so you can't give them to anybody. To change that, first give somebody "Can edit" under Share.` `[Go to My networks]` | `Ninguém que participa das últimas {n} redes pode editá-las, então você não pode passá-las para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.` `[Ir para Minhas redes]` |
+| **C. What will happen,** while something is to be chosen: 1 | `1 network still needs a choice.` | `Falta escolher o que fazer com 1 rede.` |
+| {k} | `{k} networks still need a choice.` | `Falta escolher o que fazer com {k} redes.` |
+| Then, as today | `This deletes your account and {n} networks.` | `Isto exclui sua conta e {n} redes.` |
+| Added, 1 goes to somebody | `1 network goes to the person you chose.` | `1 rede passa para a pessoa que você escolheu.` |
+| Added, {m} go to somebody | `{m} networks go to the people you chose.` | `{m} redes passam para as pessoas que você escolheu.` |
+| Nothing goes to somebody | `Share links and API tokens stop working now. This can't be undone.` (as today) | `Os links de compartilhamento e os tokens de API deixam de funcionar agora. Não é possível desfazer.` |
+| Something goes, something is deleted | `Your API tokens and the share links of the deleted networks stop working now. This can't be undone.` | `Seus tokens de API e os links de compartilhamento das redes excluídas deixam de funcionar agora. Não é possível desfazer.` |
+| Everything goes to somebody | `Your API tokens stop working now. This can't be undone.` | `Seus tokens de API deixam de funcionar agora. Não é possível desfazer.` |
+| **D. Any network,** shared or not | `To keep a copy of your networks, download your data first.` `[Download my data]` | `Para guardar uma cópia das suas redes, baixe seus dados antes.` `[Baixar meus dados]` |
+| Below the field, when part A is there | `Your name and the IDs from your sign-in providers are deleted now, and the deleted networks after {d} days.` | `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e as redes excluídas, depois de {d} dias.` |
+| **Afterwards,** on the start page, 1 went to somebody | `Your account was deleted. 1 network went to the person you chose. Your API tokens and your other share links no longer work.` | `Sua conta foi excluída. 1 rede passou para a pessoa que você escolheu. Seus tokens de API e seus outros links de compartilhamento não funcionam mais.` |
+| {m} went to somebody | `Your account was deleted. {m} networks went to the people you chose. Your API tokens and your other share links no longer work.` | `Sua conta foi excluída. {m} redes passaram para as pessoas que você escolheu. Seus tokens de API e seus outros links de compartilhamento não funcionam mais.` |
+
+- **Four sentences go:** `The people you shared this one with can't open it any more…`, `The people you shared these with…`, `If someone still needs one, ask
+  them to export it first.` and `To keep a network, export it first.` Parts A, B and D say it instead.
+- **{n}** counts what is deleted: the networks that nobody shares, those of part B and those with `Delete for everybody`. With 0 the sentence is `This deletes your account.`
+- **Below the field,** when every network goes to somebody, stands the sentence without networks. So it does with {d} = 0, and part C has said how many are deleted.
+- **Every shared network has a row,** first those of part A, then those of part B, each group in the order of *My networks*. None is left out as *and {m} more*: the dialog scrolls. So nobody loses
+  a network that the dialog didn't name. A network without a name is `Untitled` / `Sem título`. With part B alone the heading is the same, without the sentence below it.
+- **Who is in a list:** everybody whose role is *Can edit*, also while *Everybody else only watches* (§8) is on. The role counts, not whether somebody can edit just now.
+- **With several providers** an entry has all of them, `Ana (Google and GitHub)`, as in *Share*.
+- **Running homework** is named between parts B and C, with the words of the homework design (#3892).
+- **`Delete the other {n} for everybody`** sets the lists that still say `Choose…` and nothing else. Each can still be changed. It is there for a teacher with 30 networks, who would otherwise open 30 lists.
+
+**How it behaves**
+
+- **Nothing is chosen beforehand.** Giving a network away and deleting it for others can't be undone, so neither is a default. The danger button is off until every list has a
+  choice and the name fits, and also while the file of `Download my data` is being made: deleting leaves the page, and the file would be lost.
+- **Part C is one `role="status"` region.** It changes with each choice, and a screen reader reads the new sentence.
+- **The lists are plain `select` elements,** each with the network's name as its label, so that the keyboard, a phone and a screen reader have what they know. The rows are a `fieldset` with the heading as its `legend`.
+- **Where the focus starts:** in the first list; without part A in the field, as today. Enter in a list never deletes the account.
+- **`Download my data`** does the same as the button on the page and leaves the dialog and its choices as they are. While the file is being made it is off, like the danger button.
+- **`Go to My networks`** closes the dialog and leaves the page, as today.
+- **The sign-in must be recent before the dialog opens,** not only when the account is deleted, so that nobody chooses everything and is then sent away to sign in. `Delete account…` shows the dialog that asks to
+  sign in again. If the 10 minutes end while the dialog is open, it asks again. The choices are kept in this tab over the sign-in (`sessionStorage`),
+  and the dialog opens with them; one that no longer fits is `Choose…` again. The name has to be typed again. They are forgotten when the dialog is closed.
+- **At 480 px or less** each list stands below its network's name, over the full width.
+
+![On a phone, in Portuguese, each list below its network's name](../assets/design/web-handover/light/03-phone.png#only-light){ width="320" }
+![On a phone, in Portuguese, each list below its network's name](../assets/design/web-handover/dark/03-phone.png#only-dark){ width="320" }
+
+**A missing choice never means delete.** The request has a choice only for a network with a list: the person, or *delete for everybody*. A row that says
+*Will be deleted for everybody* is not a choice, and the request leaves it out. If a network has somebody who can edit it and the request has no choice for it, the server
+changes nothing and answers `choice_missing`. That happens when somebody got *Can edit* while the dialog was open (in another tab, on another device, or with a link opened before), when a network was shared for the first time, and
+with a page from before Web 1.4.0, which sends no choices. A page that old shows its sentence for a failure, and after a reload the new dialog.
+
+**If the server refuses,** because a choice is missing or a network can't go to the person chosen, nothing at all happens: no network changes hands and the account stays. The dialog stays open with the name typed and the other choices. It
+loads the people again, the list of that network says `Choose…` and has the focus, and the reason stands below it (`role="alert"`) until something else is chosen there:
+
+| The server's answer | English | Português |
+|---|---|---|
+| `recipient_full`: the person has as many networks as an account can have | `{name} has no room for another network. Choose somebody else, or delete it.` | `{nome} não tem espaço para mais uma rede. Escolha outra pessoa ou exclua a rede.` |
+| `choice_missing`: the network has somebody who can edit it, and nothing was chosen | `Somebody can edit this network now. Choose what happens to it.` | `Agora há alguém que pode editar esta rede. Escolha o que fazer com ela.` |
+| `not_an_editor`: the person can't edit it any more, or their account is gone | `The person you chose can't edit this network any more. Choose again.` | `A pessoa que você escolheu não pode mais editar esta rede. Escolha de novo.` |
+
+- **Several networks at once:** each has its reason, and the first has the focus.
+- **Nobody can edit it now:** the row moves to part B, and its sentence below the rows is read out. The focus goes to the first list without a choice, else to the field for the name.
+- **The dialog doesn't say beforehand who is full,** because how many networks somebody has is nobody else's business. It comes out only for the person chosen.
+- **The limit is never passed.** Several networks given to one person at once count together.
+
+![The reason below the list, after the server refused](../assets/design/web-handover/light/04-refused.png#only-light)
+![The reason below the list, after the server refused](../assets/design/web-handover/dark/04-refused.png#only-dark)
+
+**What stays with a network that is handed over**
+
+| What | Then |
+|---|---|
+| Everybody who joined, with their roles | Stay. The new owner is no longer in the list of people but its owner |
+| Share links | Go on working and belong to the new owner, who sees them in *Share* and can revoke them. Whoever opens one while signed in reads the new owner's name |
+| *Everybody else only watches* (§8) | Stays as it was. The switch is the new owner's, so the new owner can edit |
+| Its history, and what the person who left wrote in it | Stay, without the name |
+| Homework given from it (#3892) | Ends, as with a deleted account. The copies stay with their owners |
+| It is a student's homework copy | Its tie ends ([homework design, section 9](web-homework.md)): it leaves the teacher's list at once, with the name that the student typed. The new owner has an ordinary network, without the homework's strip |
+| Networks deleted before | Can't be handed over or restored |
+
+**What the new owner sees.** Nobody asks them first: they aren't there when the account goes, and until they answered the network would have no owner. They were let into this network and joined it themselves, and an owner can always delete it.
+
+- **The network is in *My networks*,** no longer in *Shared with me*. Until its strip (below) is closed, it stands at the top and its line begins with the words of the table.
+- **In the network, a strip** above the canvas with `[Share]` and `✕`. It is there the next time the network is opened, and at once for somebody who has it open. It replaces the toast about a changed role.
+  Edits go on without a break. The `✕` ends both, on every device, so the server keeps that the network was given away until then.
+- **The name of the person who left isn't said.** It is deleted together with the account.
+
+| Where | English | Português |
+|---|---|---|
+| The strip | `This network is yours now. Its owner deleted their account and chose you. Everybody who could open it still can, and those who are signed in see your name.` `[Share]` | `Esta rede agora é sua. O dono dela excluiu a conta e escolheu você. Quem podia abri-la ainda pode, e quem entrou em uma conta vê seu nome.` `[Compartilhar]` |
+| In *My networks*, before *edited…* | `Given to you` | `Passada para você` |
+
+![The new owner's strip in the editor](../assets/design/web-handover/light/05-new-owner.png#only-light)
+![The new owner's strip in the editor](../assets/design/web-handover/dark/05-new-owner.png#only-dark)
+
+![My networks, with the network that was given at the top](../assets/design/web-handover/light/06-my-networks.png#only-light)
+![My networks, with the network that was given at the top](../assets/design/web-handover/dark/06-my-networks.png#only-dark)
+
+**What everybody else sees:** nothing changes in a network that was handed over. The editor may connect again without a word, and *Shared with me* names the new owner. A network that was deleted says `This network was deleted.`, as today.
+
+**What the server has to bring besides the choices:** the date somebody joined, for two entries that read the same; the request for a recent sign-in before the dialog opens; and the mark that a network was given away, which the new owner's `✕` takes off.
+
+**Not in this version:** giving a network away without deleting the account, and choosing one person for several networks in one go.
+
+**Texts of the privacy notice that change with it.** They need Rommel's yes before they go live (`gate:rommel`):
+
+| Where | English | Português |
+|---|---|---|
+| *Take away* | `Download my data, under Account and sign-in, saves everything in one file. You can also export each network from its Export menu.` | `Baixar meus dados, em Conta e formas de entrar, salva tudo em um arquivo. Você também pode exportar cada rede pelo menu Exportar.` |
+| *Delete your account,* instead of `Your networks go too, also for the people you shared them with, and are removed for good after 7 days.` | `You can give a network you shared to somebody who can edit it. That person is then its owner, and everybody who has it can still open it, also with its share links. Your other networks go too, also for the people you shared them with, and are removed for good after 7 days.` | `Você pode passar uma rede que compartilhou para alguém que possa editá-la. Essa pessoa passa a ser a dona, e todos que têm a rede ainda podem abri-la, também pelos links de compartilhamento. As suas outras redes também são excluídas, inclusive para as pessoas com quem você as compartilhou, e são removidas de vez depois de 7 dias.` |
+| *What stays,* its first sentence | `your edits in other people's networks, and in those you gave away, stay there, under a random number and without your name.` | `as suas edições em redes de outras pessoas, e nas que você passou adiante, ficam lá, com um número aleatório e sem o seu nome.` |
+
+### The words of Sessions (#3335)
+
+Signing out ends no linked sign-in method and no API token, so scripts
 don't stop. Someone who presses the button because another person got in must know that, and must read it
 first: the button ends this session too and leaves the page.
 
@@ -847,10 +984,6 @@ For everything on this page that isn't built yet. What is built has its words in
 | Everybody else only watches · Others only watch · You can only watch for now. (#3888) | Os outros só assistem · Os outros só assistem · Por enquanto você só pode assistir. |
 | **Account and tokens (§9, §10)** |  |
 | Your data · Download my data · Delete account | Seus dados · Baixar meus dados · Excluir conta |
-| Download my data first | Baixar meus dados antes |
-| Nobody can take this over: only someone who can edit it can. · Give someone "Can edit" in Share first · Delete it | Ninguém pode assumir esta rede: só alguém que possa editá-la. · Antes, dê "Pode editar" a alguém em Compartilhar · Excluir |
-| {m} networks go to the people you chose. | {m} redes passam para as pessoas que você escolheu. |
-| Type your display name to confirm. · The last copies on our server are removed after 7 days. | Digite seu nome de exibição para confirmar. · As últimas cópias no nosso servidor são removidas depois de 7 dias. |
 | Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |
 | **Terms of use (§11b)** |  |
 | By signing in, you accept the Terms of use. | Ao entrar, você aceita os Termos de uso. |
@@ -951,6 +1084,9 @@ bottom for 6 seconds, and a problem until it is closed. While one is open:
   - shares a link; the link opens for an anonymous browser; the owner revokes it, and the open
     socket gets the 4403 strip.
   - a network from before accounts is unticked in §5, and claiming it asks first;
+  - an account with two shared networks is deleted: one goes to somebody who can edit it, stays open there and has the strip of §9, the other is deleted;
+    with the person chosen at the limit, nothing changes and the reason stands below the list (#3825);
+  - a network that said *Will be deleted for everybody* gets its first editor while the dialog is open, and a request without any choice is sent as from an older page: both times nothing is deleted (#3825);
   - a revoked link shows the page of §8, and someone with `Can view` finds the way to a copy;
   - someone opens a private network by link while signed in and signs out: its name is no longer on the start page, for a guest or for another account;
   - a guest signs in, keeps a network and signs out: its name is no longer on the start page. The same after claiming and after joining;

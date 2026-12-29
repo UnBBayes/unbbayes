@@ -618,6 +618,10 @@ public class UShape extends JComponent implements ActionListener,
 	 * Used by the built-in node shapes in their default (non-bar) form.
 	 */
 	protected void paintNodeCard(Graphics g, NodeStyle.Kind kind) {
+		if (isModelStyle()) {
+			paintModelNode((Graphics2D) g, kind);
+			return;
+		}
 		CanvasPalette p = CanvasPalette.current();
 		Graphics2D g2 = (Graphics2D) g;
 		java.awt.geom.Rectangle2D.Double b = NodeStyle.body(getWidth(), getHeight());
@@ -661,6 +665,220 @@ public class UShape extends JComponent implements ActionListener,
 		rectText = new Rectangle(x, baseline - fm.getAscent(), textWidth, fm.getAscent());
 	}
 
+	/** The least room on each side of the text in a box of <i>Model</i>'s look, which has no badge. */
+	static final int MODEL_INSET = 4;
+
+	/** The room beside the second line that a box grows for, where it can. */
+	static final int ROOMY_INSET = 8;
+
+	private boolean isModelStyle() {
+		return getCanvas() != null && getCanvas().isModelStyle();
+	}
+
+	/** Paints a node as <i>Model</i> shows it (#4514): see {@link UCanvas#setSecondLines}. */
+	private void paintModelNode(Graphics2D g2, NodeStyle.Kind kind) {
+		CanvasPalette p = CanvasPalette.current();
+		java.awt.geom.Rectangle2D.Double b = NodeStyle.body(getWidth(), getHeight());
+		java.awt.Shape outline = kind == NodeStyle.Kind.CHANCE ? NodeStyle.card(b.x, b.y, b.width, b.height)
+				: NodeStyle.outline(kind, b.x, b.y, b.width, b.height);
+		boolean selected = getUseSelection() && isSelectedState();
+		boolean emphasised = selected || isHovered();
+		boolean explanation = node != null && node.getInformationType() == Node.EXPLANATION_TYPE;
+		CanvasPalette.MFragNode pair = explanation ? CanvasPalette.MFragNode.INPUT
+				: kind == NodeStyle.Kind.DECISION ? CanvasPalette.MFragNode.DECISION
+						: kind == NodeStyle.Kind.UTILITY ? CanvasPalette.MFragNode.UTILITY : CanvasPalette.MFragNode.RESIDENT;
+		Color chosen = chosenColor(kind);
+		Color fill = chosen != null ? chosen : p.fill(pair);
+		NodeStyle.paintBody(g2, outline, p, fill,
+				emphasised ? p.accent() : explanation ? p.mutedText() : p.line(pair),
+				emphasised ? NodeStyle.EMPHASIS_WIDTH : NodeStyle.OUTLINE_WIDTH, selected);
+		if (STATE_WAIT_EDIT.equals(getState())) {
+			return; // the in-place editor shows the name
+		}
+		ModelText text = modelText(kind, b);
+		Font bold = text.font;
+		String[] lines = text.name;
+		String second = text.second;
+		FontMetrics nameMetrics = getFontMetrics(bold);
+		FontMetrics lineMetrics = getFontMetrics(getLabelFont());
+		double height = lines.length * nameMetrics.getHeight() + (second == null ? 0 : lineMetrics.getHeight());
+		double top = b.getCenterY() - height / 2;
+		int widest = 0;
+		g2.setFont(bold);
+		g2.setColor(chosen != null ? p.textOn(fill) : p.text());
+		for (int i = 0; i < lines.length; i++) {
+			int width = nameMetrics.stringWidth(lines[i]);
+			widest = Math.max(widest, width);
+			g2.drawString(lines[i], (int) Math.round(b.getCenterX() - width / 2.0),
+					(int) Math.round(top + i * nameMetrics.getHeight() + nameMetrics.getAscent()));
+		}
+		// where the in-place editor goes (see createTextBox)
+		rectText = new Rectangle((int) Math.round(b.getCenterX() - widest / 2.0), (int) Math.round(top), widest, nameMetrics.getAscent());
+		if (second != null) {
+			g2.setFont(getLabelFont());
+			g2.setColor(chosen != null ? p.textOn(fill) : p.mutedText()); // the muted one can be too weak on a chosen colour
+			g2.drawString(second, (int) Math.round(b.getCenterX() - lineMetrics.stringWidth(second) / 2.0),
+					(int) Math.round(top + lines.length * nameMetrics.getHeight() + lineMetrics.getAscent()));
+		}
+	}
+
+	/** What a node of <i>Model</i>'s look says in its box, as it is drawn now. */
+	static final class ModelText {
+		/** The bold font, or the plain one where only bold letters would cut the name. */
+		final Font font;
+		/** One line or two. */
+		final String[] name;
+		/** The line under the name; null if there is none. */
+		final String second;
+
+		private ModelText(Font font, String[] name, String second) {
+			this.font = font;
+			this.name = name;
+			this.second = second;
+		}
+	}
+
+	/** @return what this shape says in a box of its present size */
+	ModelText modelText() {
+		return modelText(kindOfNode(), NodeStyle.body(getWidth(), getHeight()));
+	}
+
+	private ModelText modelText(NodeStyle.Kind kind, java.awt.geom.Rectangle2D.Double body) {
+		String name = getShownName();
+		if (name == null || name.isEmpty()) {
+			name = getName();
+		}
+		if (name == null) {
+			name = "";
+		}
+		Font font = nameFont(name, kind, body);
+		String[] lines = nameLines(getFontMetrics(font), name, kind);
+		return new ModelText(font, lines,
+				secondLine(getFontMetrics(getLabelFont()), getFontMetrics(font), lines.length, kind, body));
+	}
+
+	/** @return the colour that the user gave the node; null if it has the one of its kind, which files store too */
+	private Color chosenColor(NodeStyle.Kind kind) {
+		Color colour = node == null ? null : node.getColor();
+		boolean ofKind = colour == null || CanvasPalette.LEGACY_BACKGROUND.equals(colour)
+				|| (kind == NodeStyle.Kind.DECISION ? CanvasPalette.LEGACY_DECISION.equals(colour)
+						: kind == NodeStyle.Kind.UTILITY ? CanvasPalette.LEGACY_UTILITY.equals(colour)
+								: CanvasPalette.LEGACY_NODE.equals(colour) || CanvasPalette.LEGACY_EXPLANATION.equals(colour));
+		return ofKind ? null : colour;
+	}
+
+	/** @return the bold font for the name, or the plain one if only bold letters would cut it */
+	private Font nameFont(String name, NodeStyle.Kind kind, java.awt.geom.Rectangle2D.Double body) {
+		Font bold = getLabelFont().deriveFont(Font.BOLD);
+		if (kind == NodeStyle.Kind.UTILITY) {
+			return isInDiamond(getFontMetrics(bold), name, body) ? bold : getLabelFont();
+		}
+		return isCut(getFontMetrics(bold), name, kind) && !isCut(getFontMetrics(getLabelFont()), name, kind) ? getLabelFont() : bold;
+	}
+
+	/** @return whether every line of the whole name, in these letters, lies inside the diamond that a body of this size holds */
+	private boolean isInDiamond(FontMetrics fm, String name, java.awt.geom.Rectangle2D.Double body) {
+		String[] lines = NameBox.lines(fm, name, NameBox.lineWidth(NodeStyle.Kind.UTILITY, body.width),
+				NameBox.mostLines(fm, body.height));
+		if (lines[lines.length - 1].endsWith("\u2026") && !name.endsWith(lines[lines.length - 1])) {
+			return false;
+		}
+		// the diamond narrows away from its middle: this is its width at the top and the bottom of the lines
+		double free = body.width * (1 - lines.length * fm.getHeight() / body.height);
+		for (String line : lines) {
+			if (fm.stringWidth(line) > free) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @param narrow as in {@link #getBoundsForName(boolean)}
+	 * @return where a utility node's box of <i>Model</i>'s look has to be for its name in bold letters inside the diamond; null
+	 *         for any other shape, and where no box can do it
+	 */
+	Rectangle getBoundsForBoldName(boolean narrow) {
+		String name = getShownName();
+		if (!isModelStyle() || kindOfNode() != NodeStyle.Kind.UTILITY || UShapeProbabilisticNode.STYPE_BAR.equals(getShapeType())
+				|| name == null || name.isEmpty()) {
+			return null;
+		}
+		Rectangle own = getOwnBounds();
+		if (holdsBoldName(own)) {
+			return own;
+		}
+		Dimension wanted = NameBox.sizeFor(getFontMetrics(getLabelFont().deriveFont(Font.BOLD)), name, NodeStyle.Kind.UTILITY, narrow);
+		int width = Math.max(own.width, wanted.width);
+		int height = Math.max(own.height, wanted.height);
+		Rectangle grown = new Rectangle(Math.max(0, own.x - (width - own.width) / 2), Math.max(0, own.y - (height - own.height) / 2),
+				width, height);
+		return holdsBoldName(grown) ? grown : null;
+	}
+
+	/** @return whether a box of this size has the whole name in bold letters inside its diamond */
+	boolean holdsBoldName(Rectangle box) {
+		return isInDiamond(getFontMetrics(getLabelFont().deriveFont(Font.BOLD)), getShownName(),
+				NodeStyle.body(box.width, box.height));
+	}
+
+	private boolean isCut(FontMetrics fm, String name, NodeStyle.Kind kind) {
+		String[] lines = nameLines(fm, name, kind);
+		return lines[lines.length - 1].endsWith("\u2026") && !name.endsWith(lines[lines.length - 1]);
+	}
+
+	/** @return the first of the node's second lines that fits under a name of this many lines; null if none does */
+	private String secondLine(FontMetrics fm, FontMetrics nameMetrics, int nameLines, NodeStyle.Kind kind,
+			java.awt.geom.Rectangle2D.Double body) {
+		if (nameLines * nameMetrics.getHeight() + fm.getHeight() + NameBox.ROOM / 2 > body.height) {
+			return null;
+		}
+		for (String line : getCanvas().secondLines(node)) {
+			if (fm.stringWidth(line) <= lineWidth(kind, body.width)) {
+				return line;
+			}
+		}
+		return null;
+	}
+
+	private int lineWidth(NodeStyle.Kind kind, double bodyWidth) {
+		return isModelStyle() && kind != NodeStyle.Kind.UTILITY ? (int) bodyWidth - 2 * MODEL_INSET
+				: NameBox.lineWidth(kind, bodyWidth);
+	}
+
+	/**
+	 * @param line    what should stand under the name
+	 * @param current where the box is drawn so far
+	 * @param inset   the room to leave on each side of the line
+	 * @return where it has to be drawn for the line, around the middle of the node, which is {@code current} if the line fits
+	 *         there; null if no box can show it
+	 */
+	Rectangle getBoundsForSecondLine(String line, Rectangle current, int inset) {
+		NodeStyle.Kind kind = kindOfNode();
+		String name = getShownName();
+		if (kind == null || kind == NodeStyle.Kind.UTILITY || UShapeProbabilisticNode.STYPE_BAR.equals(getShapeType())
+				|| name == null) {
+			return null;
+		}
+		FontMetrics fm = getFontMetrics(getLabelFont());
+		FontMetrics bold = getFontMetrics(getLabelFont().deriveFont(Font.BOLD));
+		int margin = 2 * GAP + 1;
+		int width = Math.max(current.width, fm.stringWidth(line) + 2 * inset + margin);
+		if (width > Math.max(current.width, NameBox.LARGEST_WIDTH)) {
+			return null;
+		}
+		java.awt.geom.Rectangle2D.Double body = NodeStyle.body(width, current.height);
+		int most = NameBox.mostLines(bold, body.height);
+		int nameLines = NameBox.lines(bold, name, lineWidth(kind, body.width), Math.max(1, most)).length;
+		int height = Math.max(current.height, nameLines * bold.getHeight() + fm.getHeight() + NameBox.ROOM / 2 + 1 + margin);
+		if (width == current.width && height == current.height) {
+			return current;
+		}
+		Rectangle own = getOwnBounds();
+		return new Rectangle(Math.max(0, own.x - (width - own.width) / 2), Math.max(0, own.y - (height - own.height) / 2), width,
+				height);
+	}
+
 	/** Paints the name on one line or two (#2985). */
 	private void paintName(Graphics g, String name, NodeStyle.Kind kind, java.awt.geom.Rectangle2D.Double body, Color colour) {
 		g.setFont(getLabelFont());
@@ -684,7 +902,7 @@ public class UShape extends JComponent implements ActionListener,
 
 	private String[] nameLines(FontMetrics fm, String name, NodeStyle.Kind kind) {
 		java.awt.geom.Rectangle2D.Double body = NodeStyle.body(getWidth(), getHeight());
-		return NameBox.lines(fm, name, NameBox.lineWidth(kind, body.width), NameBox.mostLines(fm, body.height));
+		return NameBox.lines(fm, name, lineWidth(kind, body.width), NameBox.mostLines(fm, body.height));
 	}
 
 	/** By how much the box is drawn larger than the node, for its name: left, top, width and height; null if it isn't (#2985). */

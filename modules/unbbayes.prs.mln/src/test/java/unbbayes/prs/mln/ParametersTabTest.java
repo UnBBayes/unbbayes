@@ -3,6 +3,8 @@ package unbbayes.prs.mln;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -214,6 +216,50 @@ public class ParametersTabTest {
 		save.doClick();
 		assertEquals(messages.toString(), 1, messages.size());
 		assertEquals(new CommandOptions().maxTries, ((CommandOptions) get(window, "options")).maxTries);
+	}
+
+	/**
+	 * When no line can be read, as after versions up to 1.0.8 saved the file, the window says so and names the ZIP, and
+	 * Apply and Save leave the file as it is; before, the tab was empty without a word, and Apply emptied the file (#3096).
+	 */
+	@Test
+	public void aFileWithNoReadableLineIsSaidAndKept() throws Exception {
+		String damaged = "-maxTries = 7\n-cw = \n";
+		write(damaged);
+		Janela window = window();
+		window.addNotify();
+		SwingUtilities.invokeAndWait(() -> { });
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).contains(file.getPath()));
+		assertTrue(messages.get(0), messages.get(0).contains("ZIP"));
+		for (String button : new String[] {"paramApplyButton", "paramSaveButton"}) {
+			AbstractButton click = (AbstractButton) get(window, button);
+			click.setEnabled(true);
+			click.doClick();
+			assertEquals(button, damaged, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+		}
+		assertEquals(messages.toString(), 3, messages.size());
+	}
+
+	/** The evidence's and the query's Save buttons did nothing, so they are gone: the program's and the tab's stay. */
+	@Test
+	public void everySaveButtonDoesSomething() {
+		List<AbstractButton> saves = new ArrayList<AbstractButton>();
+		findButtons(window(), Texts.get("save"), saves);
+		assertEquals(2, saves.size());
+		for (AbstractButton save : saves) {
+			assertTrue(save.getActionListeners().length > 0);
+		}
+	}
+
+	private static void findButtons(Container container, String text, List<AbstractButton> found) {
+		for (Component child : container.getComponents()) {
+			if (child instanceof AbstractButton && text.equals(((AbstractButton) child).getText())) {
+				found.add((AbstractButton) child);
+			} else if (child instanceof Container) {
+				findButtons((Container) child, text, found);
+			}
+		}
 	}
 
 	/** A file that an older version damaged no longer stops the window; what can be read is there. */

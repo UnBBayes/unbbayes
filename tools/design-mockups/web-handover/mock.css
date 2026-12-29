@@ -1,0 +1,9 @@
+.ho-rows{border:0;margin:0 0 12px;padding:0;min-width:0}.ho-rows legend{padding:0;font-weight:600;font-size:14px}.ho-rows>p{margin:4px 0 8px}
+.ho-row{display:grid;grid-template-columns:minmax(0,1fr) 250px;align-items:center;gap:4px 12px;padding:7px 0;border-top:1px solid var(--ub-divider)}
+.ho-row .ho-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}.ho-row .ho-gone{padding:0 11px;line-height:32px}
+.ho-row label{display:inline!important;margin:0!important;width:auto!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.ho-row select{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--ub-surface);border:1px solid var(--ub-node-border);border-radius:6px;padding:0 6px;height:32px;line-height:normal}
+.ho-row .account-invalid{grid-column:1/-1;margin:2px 0 0}
+.delete-account.ho{width:520px!important}.ho p{margin:10px 0}
+.ho-strip{gap:8px}.ho-strip .ub-button{height:26px}
+@media (max-width:480px){.ho-row .ho-gone{padding:0;line-height:20px}.delete-account.ho{width:calc(100vw - 20px)!important}.ho-row{grid-template-columns:minmax(0,1fr)}.ho-strip{flex-wrap:wrap}}
