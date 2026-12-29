@@ -1732,6 +1732,29 @@ public class AssistantPanelTest {
 		assertFalse("no bar for the evidence", html.contains("Flu = yes</td>"));
 	}
 
+	/** A card says "is not" for a state that is ruled out, and shows what was observed of a number (#3775). */
+	@Test
+	public void shownCardSaysNotAndNumbers() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		run("add_node", "{'name': 'Heat', 'states': ['low', 'high']}");
+		run("set_distribution", "{'node': 'Heat', 'distribution': 'uniform(0, 100)', 'type': 'Real[0..100]', 'unit': '°C'}");
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': {'not': 'yes'}, 'Heat': {'value': 85}}}").text("There.")
+				.calls(null, "show_in_window", "{'evidence': {'Heat': {'range': [80, null]}}}").text("There.")
+				.calls(null, "show_in_window", "{'evidence': {'Heat': {'range': [80, 92]}}}").text("There.")
+				.calls(null, "show_in_window", "{'evidence': {'Heat': {'range': [null, null]}}}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me no flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Flu is not &quot;yes&quot;") || html.contains("Flu is not \"yes\""));
+		assertTrue(html, html.contains("Heat = 85 °C"));
+		for (String words : new String[] { "Heat: 80 °C or more", "Heat: 80 to 92 °C", "Heat: any value" }) {
+			SwingUtilities.invokeAndWait(() -> panel.sendForTest("And now?"));
+			settle(panel);
+			html = panel.getConversationHtml();
+			assertTrue(html, html.contains(words));
+		}
+	}
+
 	/**
 	 * The same walkthrough on a real editor window (its show compiles on the Swing thread): the
 	 * card still comes before the answer.

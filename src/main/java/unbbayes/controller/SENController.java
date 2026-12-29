@@ -675,8 +675,19 @@ public class SENController {
 	 *             the last answer is there again
 	 */
 	public void showOnly(Map<? extends Node, Integer> states, Map<ProbabilisticNode, NumericFinding> numbers) {
+		Map<Node, Observation> observed = new LinkedHashMap<Node, Observation>();
+		states.forEach((node, state) -> observed.put(node, Observation.is(state)));
+		showObserved(observed, numbers);
+	}
+
+	/**
+	 * Like {@link #showOnly}, and a node can also be observed <b>not</b> to be in a state (#3775).
+	 * @param states what is observed of each of these nodes
+	 * @param numbers what is observed of numbers
+	 */
+	public void showObserved(Map<? extends Node, Observation> states, Map<ProbabilisticNode, NumericFinding> numbers) {
 		getInferenceAlgorithm().reset();
-		states.forEach((node, state) -> ((TreeVariable) node).addFinding(state));
+		states.forEach((node, observation) -> observation.enterInto((TreeVariable) node));
 		answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
 		try {
 			numbers.forEach((number, finding) -> {
