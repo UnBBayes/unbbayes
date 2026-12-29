@@ -18,7 +18,7 @@
  "start.before": ["Before you start", "Antes de começar"],
  "start.sees": ["**{teacher} sees** the name you type here, your copy while you work on it, and when you last changed it.", "**{professor} vê** o nome que você digitar aqui, sua cópia enquanto você trabalha nela e quando você a alterou pela última vez."],
  "start.mates": ["**Your classmates** see your work only if you allow it.", "**Seus colegas** só veem seu trabalho se você permitir."],
- "start.age": ["You must be at least 17 to do homework here. If you are under 18, show this page to a parent or guardian first.", "É preciso ter pelo menos 17 anos para fazer tarefas aqui. Se você tem menos de 18 anos, mostre esta página primeiro à sua mãe, ao seu pai ou a outro responsável."],
+ "start.age": ["**You must be at least 17.** If you are under 18, show this page to a parent or guardian first.", "**É preciso ter pelo menos 17 anos.** Se você tem menos de 18 anos, mostre esta página primeiro à sua mãe, ao seu pai ou a outro responsável."],
  "start.name": ["Your first name or a nickname that {teacher} knows", "Seu primeiro nome ou um apelido que {professor} conheça"],
  "start.start": ["Start", "Começar"],
  "start.browser": ["**Without an account, your copy is only in this browser.** On a shared computer, the next person can open it. To go on at another computer, sign in first.", "**Sem conta, sua cópia fica só neste navegador.** Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes."],

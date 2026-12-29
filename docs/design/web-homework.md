@@ -60,14 +60,15 @@ flowchart LR
 ![The page of the link: from whom and until when, the task, what the teacher sees, the field for the name, and Start](../assets/design/web-homework/light/02-start.png#only-light)
 ![The page of the link: from whom and until when, the task, what the teacher sees, the field for the name, and Start](../assets/design/web-homework/dark/02-start.png#only-dark)
 
-- **_Before you start_ is a box between the task and the name field.** It has three lines, each with a picture and its main words in bold: what the teacher sees, what classmates see, and where the copy is. The date is bold under the title. In a first look at the earlier picture (by AI agents who knew nothing about it), *Start* came first, and what stood in grey below it was missed. Nothing stands below *Start* any more.
+- **_Before you start_ is a box between the task and the name field.** It has four lines, each with a picture and its main words in bold: the age, what the teacher sees, what classmates see, and where the copy is. The age comes first, because it is the one line that can stop somebody. The date is bold under the title. In a first look at the earlier picture (by AI agents who knew nothing about it), *Start* came first, and what stood in grey below it was missed. Nothing stands below *Start* any more.
 - **Whoever still doesn't read it** finds both again in the copy: the strip says that the teacher can see the work at any time, and after *I'm done* the strip offers *Take this copy off this browser…* to somebody without an account.
 - **The name** has 1 to 40 characters and is needed. The page asks for a first name or a nickname, never for a full name or an e-mail address. Two students may type the same name; the list then adds the time each one started.
 - **Without an account** the copy is in this browser only. The page says so before the start, also that the next person at a shared computer can open it.
 - **With an account** the copy is under *My networks* on every computer. The teacher still sees only the typed name. Somebody who started without an account and signs in later keeps the copy by the step that exists today (*Keep*), and it stays in the teacher's list.
   The window *Keep* says today that networks nobody keeps are deleted 7 days after their last edit. For a homework copy its row says *This copy is homework. If you don't keep it, it is deleted on 28 Feb 2027.*
   At a shared computer that window could take somebody else's copy. So for homework copies it shows the typed name beside the network's name, and only the copy that is open has its tick set.
-- **Homework is for people of 17 and older,** the same age as accounts (D7, section 14). The page says so in normal text above the name field. For students of 17 it adds *If you are under 18, show this page to a parent or guardian first*, because in Brazil they can't agree to everything alone ([the look-up of the rules](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8168857559)). And the teacher's dialog says it before the link is made. There is no box to tick, and nobody is asked for a date of birth: the server couldn't check either.
+- **Homework is for people of 17 and older,** the same age as accounts (D7, section 14). The page says so in the first line of *Before you start*. For students of 17 it adds *If you are under 18, show this page to a parent or guardian first*, because in Brazil they can't agree to everything alone ([the look-up of the rules](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8168857559)). And the teacher's dialog says it before the link is made. There is no box to tick, and nobody is asked for a date of birth: the server couldn't check either.
+- **The site's footer is on this page too,** with *Privacy* and *Terms of use* ([sign-in design, section 11b](web-sign-in-ux.md)). A parent who is shown the page finds both there, and there is no guest banner here that could carry them.
 - **Opening the link makes nothing.** The copy is made by *Start*.
 
 **When the link is opened again**
@@ -350,9 +351,9 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Homework from {teacher} | Tarefa de {professor} |
 | Due {date} | Prazo: {data} |
 | Before you start | Antes de começar |
+| **You must be at least 17.** If you are under 18, show this page to a parent or guardian first. | **É preciso ter pelo menos 17 anos.** Se você tem menos de 18 anos, mostre esta página primeiro à sua mãe, ao seu pai ou a outro responsável. |
 | **{teacher} sees** the name you type here, your copy while you work on it, and when you last changed it. | **{professor} vê** o nome que você digitar aqui, sua cópia enquanto você trabalha nela e quando você a alterou pela última vez. |
 | **Your classmates** see your work only if you allow it. | **Seus colegas** só veem seu trabalho se você permitir. |
-| You must be at least 17 to do homework here. If you are under 18, show this page to a parent or guardian first. | É preciso ter pelo menos 17 anos para fazer tarefas aqui. Se você tem menos de 18 anos, mostre esta página primeiro à sua mãe, ao seu pai ou a outro responsável. |
 | Your first name or a nickname that {teacher} knows | Seu primeiro nome ou um apelido que {professor} conheça |
 | Start | Começar |
 | **Without an account, your copy is only in this browser.** On a shared computer, the next person can open it. To go on at another computer, sign in first. | **Sem conta, sua cópia fica só neste navegador.** Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes. |

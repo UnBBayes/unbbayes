@@ -14,17 +14,22 @@ The law counts for services made for people under 18, or that they are *likely t
 | It is easy to get to and to use | **Yes.** It is free and opens without an account |
 | It is a significant risk to their privacy, safety or development | We think not: no advertising, no profiles, no recommendations, no feed and no public list of people |
 
-**What speaks against it:** whoever has a share link can open that network, and people who share a network see each other's names. The authority judges the whole service, and our view doesn't bind it (pages 32 and 40).
+**What speaks against it:**
+
+- Whoever has a share link can open that network, and people who share a network see each other's names.
+- The rule of the three things mustn't be used to narrow the law without good reason. What is best for the young person decides how it is read (page 30).
+- The authority judges the whole service, and our view doesn't bind it (pages 32 and 40).
 
 ## What we do in any case
 
-- **An account is for people of 17 and older,** and so is homework when it comes. The words are in [the sign-in design](../design/web-sign-in-ux.md#11c-the-minimum-age-3892). We don't check anybody's age, and guests aren't asked for theirs.
+- **From Web 1.3.0, an account is for people of 17 and older** (until then the site says 16). Homework will have the same age when it comes. The words are in [the sign-in design](../design/web-sign-in-ux.md#11c-the-minimum-age-3892). We don't check anybody's age, and guests aren't asked for theirs.
 - **Little data:** a name and an ID from Google or GitHub, no e-mail address, no date of birth.
-- **Early deletion:** a guest's networks 7 days after the last edit. Everybody can delete their networks and their account.
+- **Early deletion:** a guest's networks are deleted 7 days after the last edit, and are gone for good 7 days later. Everybody can delete their networks and their account.
 - **No advertising, no profiles, and nothing is sold.**
 
 ## When we look at it again
 
+- Homework is about to be turned on.
 - The Assistant comes to the web editor. Services that talk with people in natural language are presumed to be covered (page 31).
 - The site gets advertising, profiles, recommendations or a feed.
 - A school starts to use it with people under 17.
