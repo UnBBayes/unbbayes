@@ -2430,6 +2430,14 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		popup.show(this, (int) Math.round((x + offset.x) * zoom), (int) Math.round((y + offset.y) * zoom));
 	}
 
+	/**
+	 * Space was pressed and let go on the canvas, which has the focus, and it didn't move the canvas in between. The key itself never arrives
+	 * here while the pointer is over the canvas. Does nothing; a canvas with something to choose can use it.
+	 */
+	protected void spaceTapped() {
+		// nothing to choose
+	}
+
 	/** Pan gestures first, then the event in model coordinates. */
 	@Override
 	protected void processMouseEvent(MouseEvent e) {

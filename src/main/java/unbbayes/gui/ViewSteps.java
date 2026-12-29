@@ -190,6 +190,13 @@ final class ViewSteps extends UndoManager {
 		if (observation.getLikelihood() != null) {
 			return text("stepObserveUncertain", title);
 		}
+		List<Integer> not = observation.getExcluded();
+		if (not.size() == 2) {
+			return text("stepObserveNotTwo", title, node.getStateAt(not.get(0)), node.getStateAt(not.get(1)));
+		}
+		if (not.size() > 2) {
+			return text("stepRuleOut", title, not.size());
+		}
 		return text(observation.isNot() ? "stepObserveNot" : "stepObserve", title, node.getStateAt(observation.getState()));
 	}
 
