@@ -109,9 +109,14 @@ final class BeliefsHeader extends JPanel {
 		JCheckBoxMenuItem atOnce = new JCheckBoxMenuItem(words.getString("moreAtOnce"), beliefs.getUpdates().isAtOnce());
 		atOnce.setName("moreAtOnce");
 		atOnce.addActionListener(e -> beliefs.getUpdates().setAtOnce(atOnce.isSelected()));
+		boolean changing = beliefs.getUpdates().isNetworkChanging();
+		if (changing) {
+			atOnce.setEnabled(false);
+			atOnce.setToolTipText(words.getString("moreAtOnceNot"));
+		}
 		menu.add(atOnce);
 		ModelHeader.item(menu, "moreUpdateNow", words, Shortcuts.menuKey(KeyEvent.VK_ENTER), () -> pane.getPropagate().doClick(0))
-				.setEnabled(beliefs.getUpdates().isOutOfDate());
+				.setEnabled(beliefs.getUpdates().isOutOfDate() && !changing); // then the line above the cards has the button, and no key
 		menu.addSeparator();
 		ModelHeader.item(menu, "morePutCardsBack", words, null, beliefs::putCardsBack).setEnabled(beliefs.getCanvas().hasMovedCards());
 		ModelHeader.item(menu, "moreFilter", words, Shortcuts.menuKey(KeyEvent.VK_L), beliefs::showFilter);
