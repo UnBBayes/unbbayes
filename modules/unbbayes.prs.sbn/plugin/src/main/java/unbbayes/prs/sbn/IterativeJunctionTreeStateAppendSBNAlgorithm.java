@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
-import javax.swing.event.AncestorEvent;
-import javax.swing.event.AncestorListener;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.slf4j.Logger;
@@ -28,7 +26,6 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.sbn.IMarginalOpinionEstimator.IOpinionDTO;
-import unbbayes.util.Debug;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -89,7 +86,8 @@ public class IterativeJunctionTreeStateAppendSBNAlgorithm extends IterativeSecon
 
 	private String uncertaintyStateName = "uncertainty";
 
-	private AncestorListener returnToEditModeListener;
+	/** The network whose nodes have the uncertainty state now, or null. */
+	private Graph netWithUncertaintyStates;
 
 	private IMarginalOpinionEstimator marginalOpinionEstimator = IMarginalOpinionEstimator.getInstance();
 
@@ -180,24 +178,6 @@ public class IterativeJunctionTreeStateAppendSBNAlgorithm extends IterativeSecon
 			}
 			IterativeJunctionTreeStateAppendSBNAlgorithm sbnAlgorithm = (IterativeJunctionTreeStateAppendSBNAlgorithm) algorithm;
 
-			if (sbnAlgorithm.getMediator() != null) {
-				try {
-
-					// remove first to avoid double insertion
-					sbnAlgorithm.getMediator().getScreen().getNetWindowEdition()
-							.removeAncestorListener(sbnAlgorithm.getReturnToEditModeListener());
-
-					// add the listener to be triggered when returning to edit mode
-					sbnAlgorithm.getMediator().getScreen().getNetWindowEdition()
-							.addAncestorListener(sbnAlgorithm.getReturnToEditModeListener());
-
-					logger.debug(
-							"Included ancestor listener to screen so that it resets the network when exiting compilation mode");
-				} catch (Exception e) {
-					Debug.println(getClass(),
-							"Could not add GUI listener to undo factorization when returning to edit mode.", e);
-				}
-			}
 
 		}
 
@@ -285,36 +265,16 @@ public class IterativeJunctionTreeStateAppendSBNAlgorithm extends IterativeSecon
 		logger.debug("Initiated algorithm {}", this);
 	}
 
-	public AncestorListener getReturnToEditModeListener() {
-		if (returnToEditModeListener == null) {
-			returnToEditModeListener = new AncestorListener() {
-				@Override
-				public void ancestorRemoved(AncestorEvent event) {
-					// Nothing to perform
-					logger.debug("ancestorRemoved: {}", event);
-				}
-
-				@Override
-				public void ancestorMoved(AncestorEvent event) {
-					// Nothing to perform
-					logger.debug("ancestorMoved: {}", event);
-				}
-
-				/**
-				 * This is called when the card layout sets the edit mode pane visible. So, it
-				 * is being used to undo factorization when user goes from compiled mode to edit
-				 * mode
-				 */
-				@Override
-				public void ancestorAdded(AncestorEvent event) {
-					logger.debug("ancestorAdded: {}", event);
-					removeUncertaintyStates(getNet());
-				}
-			};
-
-			logger.debug("Created new ancestor listener that removes the uncertainty states from the nodes.");
+	/**
+	 * Takes the uncertainty state off the nodes again, also after a compile that failed. Does nothing if they don't have it
+	 * now (#54).
+	 */
+	@Override
+	public void returnToEditing() {
+		if (netWithUncertaintyStates != null) {
+			removeUncertaintyStates(netWithUncertaintyStates);
 		}
-		return returnToEditModeListener;
+		delegate.returnToEditing();
 	}
 
 	/**
@@ -329,6 +289,8 @@ public class IterativeJunctionTreeStateAppendSBNAlgorithm extends IterativeSecon
 
 		// extract the name of the state to append: "uncertainty"
 		String stateToAppend = getUncertaintyStateName();
+
+		netWithUncertaintyStates = graph; // before the first change, so that a failure halfway is undone too
 
 		// Append as the last state of all nodes
 		for (Node node : graph.getNodes()) {
@@ -385,6 +347,10 @@ public class IterativeJunctionTreeStateAppendSBNAlgorithm extends IterativeSecon
 				logger.warn("The last state of the node '{}' was expected to be '{}', but was '{}'.", node,
 						stateToRemove, node.getStateAt(node.getStatesSize() - 1));
 			}
+		}
+
+		if (graph == netWithUncertaintyStates) {
+			netWithUncertaintyStates = null;
 		}
 
 		// Clean the statistics of the marginals
