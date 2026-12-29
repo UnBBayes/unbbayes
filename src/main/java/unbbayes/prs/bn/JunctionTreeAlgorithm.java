@@ -72,12 +72,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		IInfluenceDiagramInferenceAlgorithm, IAlgorithmChainEntry,
 		IMutualInformationAlgorithm {
 
-	private static ResourceBundle generalResource = unbbayes.util.ResourceController
-			.newInstance().getBundle(
-					unbbayes.controller.resources.ControllerResources.class
-							.getName(),
-					Locale.getDefault(),
-					JunctionTreeAlgorithm.class.getClassLoader());
+	/** What {@link #getResource()} gives; loaded when it is first asked for, so that the model loads no text of the window. */
+	private static ResourceBundle generalResource;
 
 	private ProbabilisticNetwork net;
 
@@ -3985,8 +3981,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// we need to add only 2 states (one will be set as a finding)
 		// TODO change the names of default states
 		virtualNode
-				.appendState(this.getResource().getString("softEvidenceState"));
-		virtualNode.appendState(this.getResource().getString("dummyState"));
+				.appendState(resource.getString("softEvidenceState"));
+		virtualNode.appendState(resource.getString("dummyState"));
 
 		addToNetwork(virtualNode, parentNodes, likelihood);
 		return virtualNode;
@@ -4031,8 +4027,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		} catch (ArrayIndexOutOfBoundsException e) {
 			throw new IllegalArgumentException(
-					this.getResource().getString("sizeOfLikelihoodException")
-							+ this.getResource().getString("expectedSize")
+					resource.getString("sizeOfLikelihoodException")
+							+ resource.getString("expectedSize")
 							+ virtualNodeCPT.tableSize() / 2,
 					e);
 		}
@@ -4115,7 +4111,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// if could not find smallest clique, the arguments are inconsistent
 		if (smallestCliqueContainingAllParents == null) {
 			throw new IllegalArgumentException(
-					getResource().getString("noCliqueForNodes") + parentNodes);
+					resource.getString("noCliqueForNodes") + parentNodes);
 		}
 
 		// reorder parent nodes, so that the order matches the nodes in clique
@@ -5147,27 +5143,27 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * This is the option panel related to this algorithm
-	 * 
-	 * @return the optionPanel
+	 * @return the option panel of this algorithm, or null
+	 * @deprecated goes in 5.0 (#54): the panel knows its algorithm, not the other way round.
 	 */
+	@Deprecated
 	public InferenceAlgorithmOptionPanel getOptionPanel() {
 		return optionPanel;
 	}
 
 	/**
-	 * This is the option panel related to this algorithm
-	 * 
-	 * @param optionPanel
-	 *            the optionPanel to set
+	 * @param optionPanel the option panel of this algorithm
+	 * @deprecated goes in 5.0 (#54), like {@link #getOptionPanel()}.
 	 */
+	@Deprecated
 	public void setOptionPanel(InferenceAlgorithmOptionPanel optionPanel) {
 		this.optionPanel = optionPanel;
 	}
 
 	/**
-	 * @return the mediator
+	 * @deprecated goes in 5.0 (#54), like {@link IInferenceAlgorithm#getMediator()}.
 	 */
+	@Deprecated
 	public INetworkMediator getMediator() {
 		if (this.getOptionPanel() != null) {
 			return this.getOptionPanel().getMediator();
@@ -5176,16 +5172,24 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * @return the resource
+	 * @return the texts of the window ({@code ControllerResources}); the algorithm's own are in {@code BnResources}
+	 * @deprecated goes in 5.0 (#54): a program that shows texts has its own.
 	 */
-	public static ResourceBundle getResource() {
+	@Deprecated
+	public static synchronized ResourceBundle getResource() {
+		if (generalResource == null) {
+			generalResource = unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.controller.resources.ControllerResources.class.getName(), Locale.getDefault(),
+					JunctionTreeAlgorithm.class.getClassLoader());
+		}
 		return generalResource;
 	}
 
 	/**
-	 * @param resource
-	 *            the resource to set
+	 * @param resource what {@link #getResource()} gives from now on
+	 * @deprecated goes in 5.0 (#54). The algorithm's own texts are in {@code BnResources}.
 	 */
+	@Deprecated
 	public static void setResource(ResourceBundle resource) {
 		JunctionTreeAlgorithm.generalResource = resource;
 	}

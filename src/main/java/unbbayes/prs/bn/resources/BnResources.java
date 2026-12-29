@@ -87,6 +87,13 @@ public class BnResources extends ListResourceBundle {
 		{"mandatoryNodeName","Name is mandatory"},
 		{"duplicateNodeName","This name is already present"},
 		
+		// the algorithm's own, so that it loads no text of the window (#54)
+		{"dummyState","DummyState"},
+		{"expectedSize","Expected size: "},
+		{"noCliqueForNodes","No clique was found for the following nodes: "},
+		{"sizeOfLikelihoodException","The size of likelihood must be sufficient for filling the potentials of one of the states of the virtual evidence. "},
+		{"softEvidenceState","VirtualEvidence"},
+
 		{"absurdStateName","absurd"},
 	};
 }

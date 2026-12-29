@@ -682,6 +682,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			}
 			if (controller.getSENController() != null) {
 				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+				if (bCompiled) {
+					controller.getSENController().returnToEditing(); // before the editing shows (#54)
+				}
 			}
 			graphPane.addKeyListener(controller);
 

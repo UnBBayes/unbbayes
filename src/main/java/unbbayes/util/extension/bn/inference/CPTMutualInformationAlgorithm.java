@@ -127,6 +127,11 @@ public class CPTMutualInformationAlgorithm
 	 * @see PotentialTable#getMutualInformation(int, int)
 	 */
 	@Override
+	public void returnToEditing() {
+		getWrappedObject().returnToEditing();
+	}
+
+	@Override
 	public double getMutualInformation(INode x, INode y) {
 
 		// basic assertions
