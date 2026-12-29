@@ -7,10 +7,8 @@ import java.awt.print.PageFormat;
 import java.awt.print.PrinterException;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.ResourceBundle;
 
@@ -130,20 +128,12 @@ public class NeuralModelController {
       if (!fileName.regionMatches(true,fileName.length() - 4,".cnm",0,4)){
         selectedFile = new File(selectedFile.getAbsolutePath()+".cnm");
       }
-      modelPrunnig();
-      ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(selectedFile));
-      out.writeObject(cnm);
+      cnm.savePruned(selectedFile, mainScreen.rulesPanel.getSupport(), mainScreen.rulesPanel.getConfidence());
       FileController.getInstance().setCurrentDirectory(fileChooser.getCurrentDirectory());
       success = true;
     }
     mainScreen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
     return success;
-  }
-
-  private void modelPrunnig(){
-    int minSupport = mainScreen.rulesPanel.getSupport();
-    int minConfidence = mainScreen.rulesPanel.getConfidence();
-    cnm.prunning(minSupport, minConfidence);
   }
 
   /**
