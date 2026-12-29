@@ -83,7 +83,10 @@ test('a person deletes the account: its networks close, its unsent edits go, and
   await page.getByRole('button', { name: 'Delete account…' }).click();
   await expect(dialog).toContainText('This deletes your account and 6 networks.');
   await expect(dialog).toContainText("Networks you deleted before can't be restored any more.");
-  await expect(dialog).toContainText('and 1 more. If someone still needs one');
+  // each shared network has a row; nobody can edit these, so there is nothing to choose
+  await expect(dialog).toContainText('Will be deleted for everybody');
+  await expect(dialog).toContainText('Nobody who joined the last 6 networks can edit them');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
   const confirm = dialog.getByRole('button', { name: 'Delete account' });
   await dialog.getByRole('textbox').fill('Carla');
   await page.keyboard.press('Enter');
@@ -208,6 +211,49 @@ test('the same tab, once the person has signed in again with a new account witho
   await tab.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(tab.locator('.dropped-edits li')).toHaveCount(1);
   expect(await kept(tab)).toEqual([]);
+  await ana.context().close();
+});
+
+test('shared networks: one goes to somebody who can edit it, who is told, and the other is deleted (#3825)', async ({ page, browser }) => {
+  const ana = await (await browser.newContext()).newPage();
+  await signIn(ana, 'Ana Souza');
+  await signIn(page, 'Carla Dias');
+  const [kept, gone] = [await create(page, 'Sprinkler'), await create(page, 'Weather')];
+  for (const id of [kept, gone]) {
+    await ana.goto(await share(page, id, 'editor'));
+    await ana.getByRole('button', { name: 'Join' }).click();
+    await expect(ana.getByRole('button', { name: 'Join' })).toHaveCount(0);
+  }
+  await ana.goto(`/?network=${kept}`);
+  await expect(ana.getByRole('contentinfo')).toContainText('0 nodes');
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Delete account…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete account' });
+  await expect(dialog.getByRole('combobox', { name: 'Sprinkler' })).toBeVisible();
+  await dialog.getByRole('textbox').fill('Carla Dias');
+  const confirm = dialog.getByRole('button', { name: 'Delete account' });
+  await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+  await shot(page, '66-delete-choose');
+  await dialog.getByRole('combobox', { name: 'Sprinkler' }).selectOption({ label: 'Give to Ana Souza (Test University)' });
+  await dialog.getByRole('combobox', { name: 'Weather' }).selectOption({ label: 'Delete for everybody' });
+  await expect(dialog).toContainText('This deletes your account and 1 network. 1 network goes to the person you chose.');
+  await shot(page, '67-delete-chosen');
+  await confirm.click();
+  await expect(page.locator('main.home > :first-child')).toContainText('1 network went to the person you chose.');
+
+  // Ana, who had it open, is told there and in My networks, until the line is closed
+  const note = ana.getByRole('complementary', { name: 'Given to you' });
+  await expect(note).toContainText('This network is yours now.');
+  await shot(ana, '68-given-strip');
+  await ana.goto('/');
+  await expect(ana.getByRole('main')).toContainText('Given to you');
+  await ana.goto(`/?network=${kept}`);
+  await note.getByRole('button', { name: 'Close' }).click();
+  await expect(note).toHaveCount(0);
+  await ana.reload();
+  await expect(ana.getByRole('contentinfo')).toContainText('0 nodes');
+  await expect(note).toHaveCount(0);
   await ana.context().close();
 });
 

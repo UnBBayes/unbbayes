@@ -797,6 +797,8 @@ public class NetworkService {
 	 * @param deletedAt  when it was deleted, for one that can still be restored (#3434); else null, and left out
 	 * @param restorableUntil until when it can be restored; null and left out together with {@code deletedAt}
 	 * @param onlyOwnerEdits true while nobody but the caller, its owner, may edit it (#3888); else null, and left out
+	 * @param given true while the caller, its owner, has not yet seen that it was handed over to them (#3825); else null,
+	 *              and left out
 	 */
 	public record Listed(String id, String name, long version, Instant created, Instant lastChange,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String role,
@@ -804,18 +806,25 @@ public class NetworkService {
 			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> byProviders,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Instant deletedAt,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean onlyOwnerEdits) {
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean onlyOwnerEdits,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean given) {
+	}
+
+	/** The network as its new owner's list has it while the handover is new to them (#3825). */
+	public static Listed given(Listed network) {
+		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), network.role(),
+				network.by(), network.byProviders(), network.deletedAt(), network.restorableUntil(), network.onlyOwnerEdits(), true);
 	}
 
 	/** This network, which the caller joined, with their role there and who owns it. */
 	public static Listed joined(Listed network, String role, String by, List<String> byProviders) {
 		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role, by, byProviders,
-				network.deletedAt(), network.restorableUntil(), null); // the role is what the owner gave, as in the Share dialog
+				network.deletedAt(), network.restorableUntil(), null, network.given()); // the role is what the owner gave, as in the Share dialog
 	}
 
 	private Listed listed(OpLog.Entry e) {
 		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null, null, null, e.deletedAt(),
-				e.deletedAt() == null ? null : e.deletedAt().plus(retention), e.onlyOwnerEdits() ? true : null);
+				e.deletedAt() == null ? null : e.deletedAt().plus(retention), e.onlyOwnerEdits() ? true : null, null);
 	}
 
 	/**

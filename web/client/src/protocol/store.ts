@@ -286,6 +286,8 @@ export class NetworkStore {
 
   /** Set if it is somebody else's private network, by a share link or joined (#1349). */
   shared: Shared | null = null;
+  /** A deleted account gave this network to the one signed in, which has not closed the note about it yet (#3825). */
+  given = false;
 
   /** True if this browser may look at the network but not change it (#1349). */
   get viewOnly(): boolean {
@@ -1505,6 +1507,7 @@ export class NetworkStore {
         this.legacy = message.legacy === true;
         this.linkEnds = message.linkEnds ?? null;
         this.shared = message.shared ?? null;
+        this.given = message.given === true;
         this.onlyOwnerEdits = message.onlyOwnerEdits === true;
         this.editingHeard++;
         this.maxMessage = message.maxMessage ?? DEFAULT_MAX_MESSAGE;
@@ -1547,6 +1550,14 @@ export class NetworkStore {
         break;
     }
     this.notify();
+  }
+
+  /** The new owner closed the note about the network that was given to them (#3825): off here, and on the server for every device. */
+  closeGiven(fetcher: typeof fetch = fetch): void {
+    this.given = false;
+    this.notify();
+    // if this fails the note comes back with the next connection
+    void fetcher(`/api/networks/${encodeURIComponent(this.networkId)}/given`, { method: 'DELETE' }).catch(() => undefined);
   }
 
   /**

@@ -30,8 +30,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.access.ShareLinks;
 import unbbayes.web.auth.MockProvider.Person;
+import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Ownership;
 
@@ -135,6 +137,7 @@ class AccountDeletionTest {
 		UUID user = userOf(ana);
 		AccountTest.age(SERVER.context.getBean(JdbcIndexedSessionRepository.class), browser, Duration.ofMinutes(11));
 		assertEquals("403 recent_sign_in_required", code(browser.script("DELETE", "/api/account", null)));
+		assertEquals("403 recent_sign_in_required", code(browser.send("GET", "/api/account/deletion", null)));
 		assertEquals(1, rows("identities", "user_id", user));
 		assertTrue(browser.account().getBoolean("signedIn"));
 	}
@@ -228,7 +231,8 @@ class AccountDeletionTest {
 		TestBrowser script = new TestBrowser();
 		script.headers.put("Authorization", "Bearer " + pat);
 		assertEquals(200, status(script, "GET", "/api/v1/networks/" + live));
-		deleteAccount(ana);
+		assertEquals(204, ana.script("DELETE", "/api/account", new JSONObject().put("delete", List.of(live)).toString())
+				.statusCode());
 
 		assertEquals(401, status(script, "GET", "/api/v1/networks/" + live));
 		List<String> ids = List.of(live, deletedBefore);
@@ -364,10 +368,179 @@ class AccountDeletionTest {
 		assertCleared(user); // with the membership
 	}
 
+	/** Signs in somebody who joins a network by a link with this role. */
+	private static TestBrowser join(TestBrowser owner, Person person, String id, String role) throws Exception {
+		TestBrowser browser = signIn(person);
+		redeem(browser, share(owner, id, role, null));
+		assertEquals(200, status(browser, "POST", "/api/v1/networks/" + id + "/members"));
+		return browser;
+	}
+
+	private static HttpResponse<String> deleteHandingOver(TestBrowser browser, String network, UUID to) throws Exception {
+		return browser.script("DELETE", "/api/account",
+				new JSONObject().put("handOver", new JSONObject().put(network, to.toString())).toString());
+	}
+
+	private UUID ownerOf(String network) {
+		return jdbc.queryForObject("SELECT owner_user_id FROM network WHERE id = ? AND deleted_at IS NULL", UUID.class, network);
+	}
+
+	@Test
+	void aHandedOverNetworkStaysWithItsNewOwnerAndItsLinks() throws Exception {
+		Person ana = person("Ana");
+		Person ben = person("Ben");
+		Person vera = person("Vera");
+		TestBrowser owner = signIn(ana);
+		String kept = create(owner);
+		String deleted = create(owner);
+		TestBrowser editor = join(owner, ben, kept, "editor");
+		join(owner, vera, kept, "viewer");
+		JSONObject link = share(owner, kept, "viewer", null);
+		assertEquals(200, owner.script("PUT", "/api/networks/" + kept + "/editing", "{\"onlyOwner\":true}").statusCode());
+
+		JSONObject preview = new JSONObject(owner.send("GET", "/api/account/deletion", null).body());
+		assertEquals(2, preview.getInt("networks"));
+		JSONArray handOver = preview.getJSONArray("handOver");
+		assertEquals(1, handOver.length(), "only the shared one asks for a choice");
+		assertEquals(kept, handOver.getJSONObject(0).getString("id"));
+		JSONArray editors = handOver.getJSONObject(0).getJSONArray("editors");
+		assertEquals(1, editors.length(), "a viewer can't take it over");
+		assertEquals("Ben", editors.getJSONObject(0).getString("name"));
+		assertTrue(editors.getJSONObject(0).has("joined"));
+
+		TestSocket socket = open(editor, SERVER.base, kept);
+		assertEquals("viewer", socket.next("ready").getJSONObject("shared").getString("role"), "only the owner edits");
+		HttpResponse<String> answer = deleteHandingOver(owner, kept, userOf(ben));
+		assertEquals(204, answer.statusCode(), answer.body());
+
+		// the new owner's open editor connects again, to hear that the network is theirs now
+		assertEquals(1013, socket.closed.get(20, TimeUnit.SECONDS));
+		assertEquals(userOf(ben), ownerOf(kept));
+		assertNotEquals(200, status(editor, "GET", "/api/v1/networks/" + deleted));
+		assertEquals(1, new JSONArray(editor.send("GET", "/api/v1/networks/" + kept + "/members", null).body()).length(),
+				"Vera stays; Ben owns it now");
+		TestBrowser someone = visitor();
+		assertEquals(200, redeem(someone, link).statusCode(), "the link still works");
+		TestSocket again = open(editor, SERVER.base, kept);
+		assertFalse(again.next("ready").has("shared"), "it is the owner's now");
+		again.op("add_node", "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"]}");
+		again.next("accepted");
+
+		// the new owner is told until they close it, in the list and on opening
+		assertTrue(listed(editor, kept).getBoolean("given"));
+		assertTrue(open(editor, SERVER.base, kept).next("ready").getBoolean("given"));
+		assertEquals("404 unknown_network", code(someoneElse().script("DELETE", "/api/networks/" + kept + "/given", null)));
+		assertTrue(listed(editor, kept).has("given"), "not another's to close");
+		assertEquals(204, editor.script("DELETE", "/api/networks/" + kept + "/given", null).statusCode());
+		assertFalse(listed(editor, kept).has("given"));
+		assertFalse(open(editor, SERVER.base, kept).next("ready").has("given"));
+		assertEquals("404 unknown_network", code(visitor().script("DELETE", "/api/networks/" + kept + "/given", null)));
+	}
+
+	private static TestBrowser someoneElse() throws Exception {
+		return signIn(person("Dee"));
+	}
+
+	private static JSONObject listed(TestBrowser browser, String id) throws Exception {
+		JSONArray all = new JSONArray(browser.send("GET", "/api/networks", null).body());
+		for (int i = 0; i < all.length(); i++) {
+			if (all.getJSONObject(i).getString("id").equals(id)) {
+				return all.getJSONObject(i);
+			}
+		}
+		throw new AssertionError("not listed: " + all);
+	}
+
+	@Test
+	void nothingIsDeletedIfANetworkCantBeHandedOver() throws Exception {
+		Person ana = person("Ana");
+		Person vera = person("Vera");
+		TestBrowser owner = signIn(ana);
+		String first = create(owner);
+		join(owner, vera, first, "viewer");
+		UUID user = userOf(ana);
+		Person cy = person("Cy");
+		TestBrowser stranger = signIn(cy);
+		String theirs = create(stranger);
+
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, first, userOf(vera))), "a viewer");
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, first, userOf(cy))), "no member");
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, first, UUID.randomUUID())), "nobody");
+		assertEquals("409 not_an_editor", code(deleteHandingOver(owner, theirs, userOf(vera))), "another's network");
+
+		assertEquals(user, ownerOf(first));
+		assertEquals(1, rows("identities", "user_id", user));
+		assertTrue(owner.account().getBoolean("signedIn"));
+	}
+
+	@Test
+	void aNetworkThatSomebodyCanEditIsNeverDeletedWithoutAChoice() throws Exception {
+		Person ana = person("Ana");
+		TestBrowser owner = signIn(ana);
+		String id = create(owner);
+		join(owner, person("Ben"), id, "editor");
+		UUID user = userOf(ana);
+		assertEquals(200, owner.script("PUT", "/api/networks/" + id + "/editing", "{\"onlyOwner\":true}").statusCode());
+
+		// no body at all, as from a page before 1.4.0, and one that says nothing about it
+		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", null)));
+		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", "{\"handOver\":{}}")));
+		assertEquals(id, new JSONObject(owner.script("DELETE", "/api/account", null).body()).getString("network"));
+		assertEquals(user, ownerOf(id));
+		assertTrue(owner.account().getBoolean("signedIn"));
+
+		assertEquals(204, owner.script("DELETE", "/api/account", new JSONObject().put("delete", List.of(id)).toString())
+				.statusCode());
+		assertCleared(user);
+	}
+
+	@Test
+	void aNetworkThatNobodyCouldEditWhenThePageAskedIsKeptOnceSomebodyCan() throws Exception {
+		Person ana = person("Ana");
+		TestBrowser owner = signIn(ana);
+		String id = create(owner);
+		join(owner, person("Ben"), id, "viewer");
+		UUID user = userOf(ana);
+		// the page leaves such a network out of the request; meanwhile Cal got Can edit
+		join(owner, person("Cal"), id, "editor");
+
+		assertEquals("409 choice_missing", code(owner.script("DELETE", "/api/account", "{\"handOver\":{},\"delete\":[]}")));
+		assertEquals(user, ownerOf(id));
+	}
+
+	@Test
+	void aNetworkThatNobodyCanEditIsDeletedWithoutBeingNamed() throws Exception {
+		Person ana = person("Ana");
+		TestBrowser owner = signIn(ana);
+		join(owner, person("Ben"), create(owner), "viewer");
+		UUID user = userOf(ana);
+
+		assertEquals(204, owner.script("DELETE", "/api/account", "{\"handOver\":{},\"delete\":[]}").statusCode());
+		assertCleared(user);
+	}
+
+	@Test
+	void somebodyWithAsManyNetworksAsAnAccountKeepsCantTakeAnother() throws Exception {
+		Person ana = person("Ana");
+		Person ben = person("Ben");
+		TestBrowser owner = signIn(ana);
+		String id = create(owner);
+		join(owner, ben, id, "editor");
+		int most = SERVER.context.getBean(AccountLimits.class).userNetworks();
+		for (int i = 0; i < most; i++) {
+			jdbc.update("INSERT INTO network (id, state, owner_user_id) VALUES (?, 'private', ?)", UUID.randomUUID().toString(),
+					userOf(ben));
+		}
+
+		assertEquals("409 recipient_full", code(deleteHandingOver(owner, id, userOf(ben))));
+		assertEquals(userOf(ana), ownerOf(id));
+	}
+
 	/** Another one than the server's, with these settings; it uses the same database, made for the tests. */
 	private AccountDeletion with(String purge, String retention) {
 		return new AccountDeletion(jdbc, SERVER.context.getBean(PlatformTransactionManager.class), networks,
-				SERVER.context.getBean(ShareLinks.class), purge, Duration.parse(retention));
+				SERVER.context.getBean(ShareLinks.class), SERVER.context.getBean(NetworkMembers.class),
+				SERVER.context.getBean(AccountLimits.class), purge, Duration.parse(retention));
 	}
 
 	private UUID deletedDaysAgo(int days) {
