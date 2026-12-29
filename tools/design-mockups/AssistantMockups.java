@@ -1088,7 +1088,7 @@ public final class AssistantMockups {
 		return behind(assistant(talk(me(t("Smoking causes cancer. What else could I say?", "Fumar causa câncer. O que mais posso dizer?")),
 				it(t("Two more links look clear to me. They come from general knowledge, not from your data, so they count only if you tick them.", "Mais duas ligações me parecem claras. Elas vêm de conhecimento geral, não dos seus dados, então só contam se você marcar.")),
 				card(t("Ready to learn", "Pronto para aprender"), null, c.toArray(new JComponent[0])),
-				PlugInKit.quiet(t("The other arcs and all tables come from the data. The Learning window has every setting, and shows how sure each arc is.", "Os outros arcos e as tabelas vêm dos dados. A janela Aprendizagem tem todos os ajustes e mostra a certeza de cada arco."), IN - 6),
+				PlugInKit.quiet(t("The other arcs and all tables come from the data. The Learning window has every setting, and shows how often each arc came back.", "Os outros arcos e as tabelas vêm dos dados. A janela Aprendizagem tem todos os ajustes e mostra quantas vezes cada arco se repetiu."), IN - 6),
 				DesignKit.row(0, DesignKit.link(t("Go on in Learning…", "Continuar em Aprendizagem…")), DesignKit.push()))));
 	}
 

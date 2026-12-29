@@ -57,6 +57,24 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4204">
 				Plug-in MEBN 1.26.0: Each answer of the Bayes-Ball Algorithm comes with a warning, because it can miss a finding or a parent. Some of its wrong answers in models with time steps are repaired. (4204)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Plug-in Gibbs Sampling 1.4.2: Gibbs sampling counts "not this state" and uncertain evidence. It took them for one observed state. (4260)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4317">
+				Plug-in Gibbs Sampling 1.4.2: Gibbs sampling with one chain and a million samples or more gave less exact probabilities, without a message. (4317)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4153">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting refuses evidence that no sample agrees with, with a message, instead of showing NaN or 100%. (4153)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4259">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting that reaches its time limit answers from the samples that were drawn, and the status line says how many. (4259)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4260">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting counts "not this state" and uncertain evidence. It took them for one observed state. (4260)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4317">
+				Plug-in Likelihood Weighting 1.3.2: Likelihood weighting with a million samples or more gave less exact probabilities, without a message. (4317)
+			</action>
 		</release>
 
 		<release version="4.54.1" date="unreleased" description="Changes after 4.54.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

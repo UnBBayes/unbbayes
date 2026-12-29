@@ -1,8 +1,10 @@
 package unbbayes.web.editing;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.net.URI;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import org.json.JSONArray;
@@ -85,6 +88,11 @@ import unbbayes.web.network.OpResult;
  * {@code accepted} with {@code result.data.logged}, in order with the network's edits. {@code ready} has
  * {@code logged: true} if the server answers it.
  * <p>
+ * With {@code pieces=1} in the connection's address, a message of more than 64 kB comes in pieces (#3809): text messages that
+ * start with {@code +}, or with {@code .} for the last one, followed by the next part of the message's text. The client puts
+ * them together and answers each with {@code {type: "piece"}}, which doesn't count as an edit. A whole message always
+ * starts with <code>{</code>. Without {@code pieces=1} every message comes whole.
+ * <p>
  * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
  * stops reading never holds up the network's executor. The queue is bounded; a client too slow
  * to drain it is disconnected and catches up by reconnecting with its last version.
@@ -116,6 +124,10 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	/** The type of the question which edits are logged, and the field of {@code ready} that says it is answered (#3809). */
 	private static final String LOGGED = "logged";
+	/** In the connection's address: the page takes long messages in pieces, see {@link Outbox}. */
+	private static final String PIECES_ASKED = "pieces";
+	/** The type of the message with which a page confirms a piece. */
+	private static final String PIECE = "piece";
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
 	private static final String AUTHOR = "author";
@@ -148,6 +160,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	/** Every open socket that has a place, to ask whether its client is still there. */
 	private final Set<WebSocketSession> sockets = ConcurrentHashMap.newKeySet();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
+	/** The last state sent of each network that is open somewhere, see {@link #stateText}. */
+	private final Map<String, StateText> states = new ConcurrentHashMap<>();
 	/** Whether {@link #closeAfterGrace} has run after the end of the grace period; only the scheduler's thread uses it. */
 	private boolean graceHandled;
 	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
@@ -192,6 +206,7 @@ public class EditingHandler extends TextWebSocketHandler {
 	 */
 	private void deleted(String networkId) {
 		Set<Outbox> room = rooms.remove(networkId);
+		states.remove(networkId);
 		beliefsPending.remove(networkId);
 		if (room == null) {
 			return;
@@ -263,6 +278,10 @@ public class EditingHandler extends TextWebSocketHandler {
 			}
 		}
 	}
+
+	/** How long a page may confirm none of the pieces that are on their way; a test makes it shorter. */
+	@Value("${unbbayes.web.ws-confirm-limit-ms:60000}")
+	private long confirmLimitMillis = 60_000;
 
 	@Override
 	protected void handlePongMessage(WebSocketSession session, PongMessage message) {
@@ -430,7 +449,8 @@ public class EditingHandler extends TextWebSocketHandler {
 			session.close(new CloseStatus(BAD_REQUEST, "that author name is reserved"));
 			return;
 		}
-		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit);
+		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit, "1".equals(query.getFirst(PIECES_ASKED)),
+				confirmLimitMillis);
 		session.getAttributes().put(OUT, out);
 		session.getAttributes().put(NETWORK, networkId);
 		session.getAttributes().put(AUTHOR, authorizer.author(caller,
@@ -458,17 +478,12 @@ public class EditingHandler extends TextWebSocketHandler {
 			// past edits are for people who may edit (#3885): anyone else who comes back gets the network as it is now, or
 			// nothing if they missed nothing
 			long from = since > 0 && (since == version || authorizer.may(caller, networkId, Need.HISTORY, null)) ? since : 0;
-			if (from == 0) {
+			List<String> missed = from == 0 ? null : missed(networkId, from, version);
+			if (missed == null) {
 				// a client starting from scratch gets the state, not every op since the start
-				// it may be bigger than the outbound limit on its own, so it is not counted
-				out.send(state.get().put("type", "state").toString(), true);
+				out.send(stateText(networkId, version, state), Outbox.Kind.STATE);
 			} else {
-				for (OpRecord record : service.opsAfter(networkId, from)) {
-					if (record.version() > version) {
-						break;
-					}
-					send(out, opMessage(record));
-				}
+				missed.forEach(out::send);
 			}
 			rooms.compute(networkId, (id, room) -> {
 				Set<Outbox> ret = room == null ? ConcurrentHashMap.newKeySet() : room;
@@ -519,6 +534,46 @@ public class EditingHandler extends TextWebSocketHandler {
 		sendBeliefs(networkId, out);
 	}
 
+	/** The text of a network's state at a version, for as long as somebody still needs it. */
+	private record StateText(long version, WeakReference<String> text) {
+	}
+
+	/**
+	 * The {@code state} message. Everybody who opens the network at the same version shares one text, since a slow client keeps
+	 * it for minutes (#3809). It runs on the network's executor, so nobody else makes the same one meanwhile.
+	 */
+	private String stateText(String networkId, long version, Supplier<JSONObject> state) {
+		StateText last = states.get(networkId);
+		String ret = last == null || last.version() != version ? null : last.text().get();
+		if (ret == null) {
+			ret = state.get().put("type", "state").toString();
+			states.put(networkId, new StateText(version, new WeakReference<>(ret)));
+		}
+		return ret;
+	}
+
+	/**
+	 * The ops that a client which comes back hasn't seen. Null if they are so long that they would take half of what may wait
+	 * for a client: it gets the whole network then. A slow client would otherwise be disconnected, ask for the same ops
+	 * again, and never get further (#3809).
+	 */
+	private List<String> missed(String networkId, long from, long version) {
+		List<String> ret = new ArrayList<>();
+		long length = 0;
+		for (OpRecord record : service.opsAfter(networkId, from)) {
+			if (record.version() > version) {
+				break;
+			}
+			String text = opMessage(record).toString();
+			length += text.length();
+			if (length > bufferSizeLimit / 2) {
+				return null;
+			}
+			ret.add(text);
+		}
+		return ret;
+	}
+
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
 		free(session);
@@ -536,7 +591,11 @@ public class EditingHandler extends TextWebSocketHandler {
 	private void leave(String networkId, Outbox out) {
 		rooms.computeIfPresent(networkId, (id, room) -> {
 			room.remove(out);
-			return room.isEmpty() ? null : room;
+			if (!room.isEmpty()) {
+				return room;
+			}
+			states.remove(networkId);
+			return null;
 		});
 	}
 
@@ -596,6 +655,10 @@ public class EditingHandler extends TextWebSocketHandler {
 			json = new JSONObject(text);
 		} catch (JSONException e) {
 			send(out, error("invalid_message", "the message is not a JSON object"));
+			return;
+		}
+		if (PIECE.equals(json.optString("type"))) {
+			out.confirmed(); // not an edit, so no limit on edits counts it
 			return;
 		}
 		boolean question = LOGGED.equals(json.optString("type"));
@@ -730,10 +793,10 @@ public class EditingHandler extends TextWebSocketHandler {
 		if (room == null || room.isEmpty()) {
 			return;
 		}
-		JSONObject message = opMessage(record);
+		String message = opMessage(record).toString(); // one text for all, however many are too slow to take it at once
 		for (Outbox out : room) {
 			if (!isSender(out, record)) {
-				send(out, message);
+				out.send(message);
 			}
 		}
 		scheduleBeliefs(record.networkId());
@@ -776,12 +839,13 @@ public class EditingHandler extends TextWebSocketHandler {
 			} else {
 				message.put("error", result.error());
 			}
+			String text = message.toString(); // one text for all, as in accepted
 			if (only != null) {
-				send(only, message);
+				only.send(text, Outbox.Kind.BELIEFS);
 			} else {
 				Set<Outbox> room = rooms.get(networkId);
 				if (room != null) {
-					room.forEach(out -> send(out, message));
+					room.forEach(out -> out.send(text, Outbox.Kind.BELIEFS));
 				}
 			}
 		});

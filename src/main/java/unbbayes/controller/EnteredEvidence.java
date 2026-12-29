@@ -123,6 +123,17 @@ public final class EnteredEvidence {
 				: Collections.<INode>emptySet();
 	}
 
+	/** @return this evidence for the nodes of a copy of its network, by name (#2991). The copy has the same states in the same order */
+	EnteredEvidence forCopy(SingleEntityNetwork copy) {
+		Map<ProbabilisticNode, NumericFinding> numbersThere = new LinkedHashMap<ProbabilisticNode, NumericFinding>();
+		numbers.forEach((node, finding) -> numbersThere.put((ProbabilisticNode) copy.getNode(node.getName()), finding));
+		EnteredEvidence there = new EnteredEvidence(numbersThere, extractor, newProbabilities); // the numbers mean the same there
+		states.forEach((node, each) -> there.states.put((TreeVariable) copy.getNode(node.getName()), each));
+		uncertain.forEach((node, each) -> there.uncertain.put((TreeVariable) copy.getNode(node.getName()), new Uncertain(each.numbers,
+				each.conditions.stream().map(condition -> copy.getNode(condition.getName())).collect(Collectors.toList()))));
+		return there;
+	}
+
 	/** @return the nodes with uncertain evidence */
 	List<Node> getUncertain() {
 		return new ArrayList<Node>(uncertain.keySet());
@@ -272,6 +283,30 @@ public final class EnteredEvidence {
 			algorithm.propagate(); // a state would take the place of a likelihood that waits in the same node
 		}
 		states.forEach((node, each) -> each.enterInto(node));
+	}
+
+	/** @return no evidence at all */
+	static EnteredEvidence none() {
+		return new EnteredEvidence(Collections.<ProbabilisticNode, NumericFinding>emptyMap(), null, false);
+	}
+
+	/**
+	 * Puts what is new since then into the nodes, where it waits to be propagated.
+	 * @param before the evidence that the nodes have, and that was propagated
+	 */
+	void enterChangesIntoNodes(EnteredEvidence before) {
+		before.states.keySet().stream().filter(node -> !states.containsKey(node) && !uncertain.containsKey(node))
+				.forEach(TreeVariable::resetEvidence);
+		uncertain.forEach((node, each) -> {
+			if (!each.equals(before.uncertain.get(node))) {
+				node.addLikeliHood(each.numbers.clone(), new ArrayList<INode>(each.conditions));
+			}
+		});
+		states.forEach((node, each) -> {
+			if (!each.equals(before.states.get(node))) {
+				each.enterInto(node);
+			}
+		});
 	}
 
 	@Override

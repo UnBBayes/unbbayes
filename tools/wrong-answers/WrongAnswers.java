@@ -200,7 +200,7 @@ public final class WrongAnswers {
 				boolean isKnown = i < evidence.length && evidence[i] != null && Arrays.stream(evidence[i].numbers).filter(n -> n > 0).count() == 1;
 				for (int s = 0; s < right.probabilities[i].length; s++) {
 					double expected = right.probabilities[i][s];
-					if (expected == Method.NOT_JUDGED) {
+					if (expected == Method.NOT_JUDGED || shown.probabilities[i][s] == Method.NOT_JUDGED) {
 						continue;
 					}
 					if (shown.probabilities[i][s] == Method.LEFT_OUT) {
@@ -241,7 +241,7 @@ public final class WrongAnswers {
 
 		/** @return false if this network doesn't have the situation, so that another one is needed */
 		private boolean go(Situation situation) throws Exception {
-			open(RandomCase.random(random, nodes));
+			open(method.suited(RandomCase.random(random, nodes), random));
 			switch (situation) {
 			case NOTHING:
 				check();
@@ -300,8 +300,12 @@ public final class WrongAnswers {
 				find(anyKind());
 				check();
 				clear();
-				RandomCase next = situation == Situation.TABLE ? now.withAnotherTable(random) : now.withAnotherArc(random);
-				steps.append(" | ").append(situation.text).append(", compiled again: \n").append(next);
+				String before = now + method.describe();
+				RandomCase next = method.another(situation, now, random);
+				if (next == null) {
+					return false;
+				}
+				steps.append(" | ").append(situation.text).append(", compiled again; before it was\n").append(before).append("  and then");
 				now = next;
 				method.change(next);
 				look();
@@ -342,8 +346,9 @@ public final class WrongAnswers {
 			if (find(kind) < 0) {
 				return false;
 			}
+			long before = result.numbers + result.leftOut;
 			check();
-			return true;
+			return result.numbers + result.leftOut > before; // a network where nothing can be judged doesn't count as right
 		}
 
 		/** States that no combination allows: there has to be a message. After one is taken back, there has to be an answer again. */
@@ -432,7 +437,7 @@ public final class WrongAnswers {
 			}
 			done++;
 			if (problem != null && ret.examples.size() < EXAMPLES) {
-				ret.examples.add("  seed " + seed + ": " + problem + "\n  steps:" + walk.steps + "\n" + walk.now);
+				ret.examples.add("  seed " + seed + ": " + problem + "\n  steps:" + walk.steps + "\n" + walk.now + method.describe());
 			}
 		}
 		ret.missing = networks - done;

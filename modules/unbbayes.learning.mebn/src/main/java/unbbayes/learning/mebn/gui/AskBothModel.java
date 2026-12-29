@@ -52,12 +52,17 @@ final class AskBothModel {
 		final Double apart;
 		/** Null for a model that answered. */
 		final Failure originalFailure, learnedFailure;
+		/** MEBN's words when it left something out and the model's answer can be wrong, else null (#4178). */
+		final String originalLeftOut, learnedLeftOut;
 
 		/** @param a as {@code ask-both} writes it (docs/ask-both.md) */
 		private Answers(JSONObject a) {
 			JSONObject errors = a.optJSONObject("error");
 			originalFailure = errors == null || !errors.has("original") ? null : new Failure(errors.getJSONObject("original"));
 			learnedFailure = errors == null || !errors.has("learned") ? null : new Failure(errors.getJSONObject("learned"));
+			JSONObject leftOut = a.optJSONObject("left_out");
+			originalLeftOut = leftOut == null ? null : leftOut.optString("original", null);
+			learnedLeftOut = leftOut == null ? null : leftOut.optString("learned", null);
 			apart = errors == null ? (Double) a.getDouble("tv") : null;
 			if (errors == null) {
 				JSONArray names = a.getJSONArray("states"), one = a.getJSONArray("original"), other = a.getJSONArray("learned");
@@ -105,8 +110,9 @@ final class AskBothModel {
 				Double p = learned.remove(state);
 				all.put(p == null ? 0 : p); // a state that was never drawn: the learned model doesn't have it
 			}
+			JSONObject leftOut = new JSONObject().putOpt("original", one.opt("left_out")).putOpt("learned", other.opt("left_out"));
 			return !learned.isEmpty() ? null
-					: new Answers(new JSONObject().put("states", one.getJSONArray("states")).put("original", one.getJSONArray("marginals")).put("learned", all).put("tv", row.getDouble("tv")));
+					: new Answers(new JSONObject().put("left_out", leftOut).put("states", one.getJSONArray("states")).put("original", one.getJSONArray("marginals")).put("learned", all).put("tv", row.getDouble("tv")));
 		}
 	}
 

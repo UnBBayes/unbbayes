@@ -10,6 +10,7 @@ import { claimFailure, claimNetwork } from './claim';
 import { useDialogKeys } from './useDialogKeys';
 import { longDay as day } from './sharing';
 import { useOpenCopy } from './useOpenCopy';
+import { WindowNotices } from './WindowNotices';
 
 /** From how long before its link ends the banner warns. */
 const SOON_MS = 14 * 24 * 60 * 60 * 1000;
@@ -131,6 +132,7 @@ export function ClaimDialog({ messages, networkId, name, fetcher, onClaimed, onC
         <p id="claim-ask">{words.claimAsk(name)}</p>
         {/* there before its text, so that a screen reader reads the text when it comes */}
         <div role="alert">{problem && <p className="sign-in-problem">{problem}</p>}</div>
+        <WindowNotices />
         <div className="keep-actions">
           <button type="button" className="ub-button claim-cancel" aria-disabled={busy} onClick={() => !busy && onClose()}>
             {words.cancel}

@@ -7,7 +7,7 @@ import { useAccount } from '../account/AccountProvider';
 import { Ask } from '../account/Ask';
 import { ClaimDialog } from '../account/LegacyBanner';
 import { ShareDialog } from '../account/ShareDialog';
-import { listLinks, listMembers } from '../account/sharing';
+import { listLinks, listMembers, switchEditing } from '../account/sharing';
 import type { Messages } from '../i18n';
 import { clearOpened, forgetNetwork, recentNetworks, type RecentNetwork } from './recent';
 
@@ -317,9 +317,9 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
                       </Row>
                     );
                   }
-                  const { id, lastChange, version } = row.n;
+                  const { id, lastChange, version, onlyOwnerEdits } = row.n;
                   return (
-                    <Row key={id} id={id} name={name} opens detail={words.edited(messages.changedAgo(lastChange))} title={`${messages.editCount(version)} · ${new Date(lastChange).toLocaleString()}`}>
+                    <Row key={id} id={id} name={name} opens detail={[words.edited(messages.changedAgo(lastChange)), onlyOwnerEdits && words.onlyWatchRow].filter(Boolean).join(' · ')} title={`${messages.editCount(version)} · ${new Date(lastChange).toLocaleString()}`}>
                       <>
                         {signedIn && (
                           <button type="button" className="ub-button" aria-label={`${words.share}: ${name}`} onClick={() => setOpen({ kind: 'share', id, name })}>
@@ -379,7 +379,21 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
           onNo={() => setOpen(null)}
         />
       )}
-      {open?.kind === 'share' && account && <ShareDialog messages={messages} networkId={open.id} name={open.name} account={account} fetcher={fetcher} onClose={() => setOpen(null)} />}
+      {open?.kind === 'share' && account && (
+        <ShareDialog
+          messages={messages}
+          networkId={open.id}
+          name={open.name}
+          account={account}
+          fetcher={fetcher}
+          onlyOwnerEdits={lists?.mine.find((n) => n.id === open.id)?.onlyOwnerEdits === true}
+          onSwitch={async (onlyOwner) => {
+            await switchEditing(open.id, onlyOwner, fetcher);
+            setLists((all) => all && { ...all, mine: all.mine.map((n) => (n.id === open.id ? { ...n, onlyOwnerEdits: onlyOwner } : n)) });
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {open?.kind === 'claim' && (
         <ClaimDialog
           messages={messages}

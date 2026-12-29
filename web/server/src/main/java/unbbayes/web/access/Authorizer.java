@@ -380,17 +380,28 @@ public class Authorizer {
 	 *                                and {@link NetworkService#LOGIN_REQUIRED} if nobody is signed in
 	 */
 	public UUID requireSharer(Caller caller, String networkId, String token) {
+		return requireOwner(caller, networkId, token, "share a network", "sharing a network", "share it");
+	}
+
+	/** For class mode (#3888): the same people as {@link #requireSharer}, told what they tried to do. */
+	public UUID requireSwitcher(Caller caller, String networkId, String token) {
+		return requireOwner(caller, networkId, token, "switch who may edit a network", "switching who may edit",
+				"switch who may edit it");
+	}
+
+	/** The account that owns the network; the words say what it is needed for: "share a network", "sharing a network", "share it". */
+	private UUID requireOwner(Caller caller, String networkId, String token, String what, String doing, String doIt) {
 		require(caller, networkId, Need.READ, token);
 		if (!enabled) {
-			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to share a network from", null);
+			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts, so nobody can " + what, null);
 		}
-		requireNoToken(caller, "share a network");
+		requireNoToken(caller, what);
 		if (caller.kind() != Caller.Kind.USER) {
-			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sharing a network needs an account", "Sign in first.");
+			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, doing + " needs an account", "Sign in first.");
 		}
 		Ownership ownership = ownership(networkId).orElseThrow(() -> unknown(networkId));
 		if (!owns(caller, ownership)) {
-			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "only the owner of this network can share it",
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "only the owner of this network can " + doIt,
 					ownership.needsToken() ? CLAIM_IT : "Ask its owner.");
 		}
 		if (networks.isDeleted(networkId)) {

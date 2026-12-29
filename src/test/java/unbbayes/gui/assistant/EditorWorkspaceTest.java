@@ -91,7 +91,9 @@ public class EditorWorkspaceTest {
 		assertTrue(described.toString(), described.getData().getJSONArray("defaultTables").toString().contains("Fever"));
 
 		ActionResult set = workspace.apply(new JSONArray().put(json("{'action': 'set_cpt', 'args': {'node': 'Fever', "
-				+ "'probabilities': [[0.6, 0.4], [0.3, 0.7], [0.1, 0.9]]}}")), null);
+				+ "'rows': [{'given': {'Bronchitis': 'no'}, 'probabilities': [0.6, 0.4]}, "
+						+ "{'given': {'Bronchitis': 'light'}, 'probabilities': [0.3, 0.7]}, "
+						+ "{'given': {'Bronchitis': 'heavy'}, 'probabilities': [0.1, 0.9]}]}}")), null);
 		assertTrue(set.toString(), set.isOk());
 		assertFalse(problemsOf("Fever").toString(), problemsOf("Fever").contains("default_table"));
 
@@ -479,10 +481,11 @@ public class EditorWorkspaceTest {
 				.put(json("{'action': 'set_cpt', 'args': {'node': 'T', 'probabilities': [0.5, 0.5]}}"));
 		JSONObject improbable = new JSONObject();
 		for (int i = 0; i < 8; i++) {
-			String rows = i < 4 ? "[[0.98, 0.02], [1e-12, 1]]" : "[[1e-12, 1], [0.98, 0.02]]";
+			String[] p = i < 4 ? new String[] { "[0.98, 0.02]", "[1e-12, 1]" } : new String[] { "[1e-12, 1]", "[0.98, 0.02]" };
+			String rows = "[{'given': {'T': 'a'}, 'probabilities': " + p[0] + "}, {'given': {'T': 'b'}, 'probabilities': " + p[1] + "}]";
 			actions.put(json("{'action': 'add_node', 'args': {'name': 'R" + i + "', 'states': ['y', 'n']}}"))
 					.put(json("{'action': 'add_edge', 'args': {'from': 'T', 'to': 'R" + i + "'}}"))
-					.put(json("{'action': 'set_cpt', 'args': {'node': 'R" + i + "', 'probabilities': " + rows + "}}"));
+					.put(json("{'action': 'set_cpt', 'args': {'node': 'R" + i + "', 'rows': " + rows + "}}"));
 			improbable.put("R" + i, "y");
 		}
 		actions.put(json("{'action': 'add_node', 'args': {'name': 'Never', 'states': ['y', 'n']}}"))
