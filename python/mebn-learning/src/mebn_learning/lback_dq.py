@@ -78,11 +78,12 @@ NOT_ANSWERED_NOT_EXPORTED = "not answered (family not exported)"
 #: The engine's own refusals since #2731 and #2792, read as amendment 4's "not answered" (the TL's ruling on #2812).
 #: An engine of the counted runs (086aff1b) never sends them: it returned vanished marginals instead.
 NOT_ANSWERED_IMPOSSIBLE = "not answered (evidence impossible under the model)"
+#: Amendment 5: since #2926 EVIDENCE_UNDERFLOW says that the engine's check of its own answer could not run. The answer may
+#: have been right; the engine does not return it.
+NOT_ANSWERED_UNCHECKED = "not answered (the engine's check could not run)"
 ENGINE_REFUSALS = {
     "IMPOSSIBLE_EVIDENCE": NOT_ANSWERED_IMPOSSIBLE,
-    # the double-precision check could not run: too improbable for float32, or impossible, unknown which; the same case
-    # amendment 4 reads from vanished marginals
-    "EVIDENCE_UNDERFLOW": NOT_ANSWERED_ZERO,
+    "EVIDENCE_UNDERFLOW": NOT_ANSWERED_UNCHECKED,
 }
 
 
@@ -351,6 +352,9 @@ class QueryRow:
     infinite_before_amendment_4: dict[str, int] = field(default_factory=dict)
     #: per system: answers the engine gave from its double-precision pass (#2792), counted, not excluded
     float64: dict[str, int] = field(default_factory=dict)
+    #: per model the engine was asked: its answers as they came (states, marginals, precision), or the error's code.
+    #: Amendment 5 compares two engines answer by answer, which the scores alone do not allow
+    answers: dict[str, dict] = field(default_factory=dict)
     #: per system: how many instances have an infinite log-loss (probability 0 for what happened), and the mean over the
     #: finite ones (the research lead's ruling: the log-loss is not clipped, and these are reported beside it)
     log_loss_detail: dict[str, dict] = field(default_factory=dict)
@@ -372,6 +376,13 @@ def log_loss_detail(probabilities: Sequence[float], in_state: Sequence[bool]) ->
 def _read_system(row: QueryRow, truth: list[bool], system: str, result: dict, state: str | None) -> list[float] | None:
     """One model's call read for ``row`` under amendment 4 (:func:`read_answers`), the same for every model; ``state``
     ``None`` is a state the learned model does not have (probability 0, if the call was answered)."""
+    if "error" in result:
+        error = result.get("error") or {}
+        row.answers[system] = {"error": error.get("code", "?") if isinstance(error, dict) else str(error)}
+    else:
+        row.answers[system] = {
+            "answers": [{k: a[k] for k in ("states", "marginals", "precision") if k in a} for a in result["answers"]]
+        }
     if state is None:
         got = read_answers(result, "")
         got.probabilities = None if got.probabilities is None else [0.0] * len(truth)

@@ -26,10 +26,11 @@ export interface GuestBannerProps {
 
 /** Shows to a visitor who is not signed in, where people can sign in, until it is dismissed for this browser session. */
 export function GuestBanner({ messages, count = false }: GuestBannerProps) {
-  const { state, account, openSignIn, privacyNotice, termsOfUse } = useAccount();
+  const { state, account, accountDeleted, openSignIn, privacyNotice, termsOfUse } = useAccount();
   const [hidden, setHidden] = useState(dismissed);
   const guest = account?.guest;
-  if (state !== 'on' || !guest || hidden) {
+  // one line at a time: this one comes after the other is closed (#4039)
+  if (state !== 'on' || !guest || hidden || accountDeleted) {
     return null;
   }
   const words = messages.account;

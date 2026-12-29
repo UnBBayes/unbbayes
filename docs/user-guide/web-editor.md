@@ -29,6 +29,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 - **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
 - **Show a network to a class** (#3888): the owner can let everybody else only watch, and later let them work in the same network.
   [With a class](#with-a-class) has the steps.
+- **Browse the gallery** (#4042) on the start page is always there, also when you have networks of your own. **From a URL…**, below the cards, opens a file from any address.
 - **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
@@ -154,8 +155,9 @@ may have, 1000 by default).
 - **New network** starts an empty network.
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
-- **From the gallery or a URL…** opens one of 11 classic models, with its authors, licence and source, or a file at any `https` address. Your browser
-  downloads it, never the server. The **File** menu of the editor has it too.
+- **Browse the gallery** shows ready-made networks: a click opens a copy of your own. Below them, **From the gallery or a URL…** opens one of 11 classic
+  models, with its authors, licence and source, or a file at any `https` address. Your browser downloads it, never the server. **From a URL…**, below the
+  cards, and the **File** menu of the editor open the same window. Up to 1.2.0, the card itself is called **From the gallery or a URL…**.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
   Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
   who opens the same example. Opening it again in this browser reopens your copy as long as you have not

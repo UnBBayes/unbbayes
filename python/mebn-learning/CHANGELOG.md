@@ -6,6 +6,8 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.5.0 (unreleased)
 
+- **The learn-back worlds, asked again with an engine that checks its answers: no answer changed** (#2567, amendment 5). The decision-quality numbers still can't be cited: both engines ignore the earlier time step in Vehicle Identification (repaired in MEBN by #3574), so they will be computed once more. See [the report](docs/l-back/report.md#the-same-worlds-with-an-engine-that-checks-its-answers).
+  - `lback_run evaluate` keeps every answer and records its engine, and `lback_run compare` shows two engines side by side on the same worlds, with the number of answers that moved. `EVIDENCE_UNDERFLOW` now reads "the engine's check could not run".
 - **MEBN Learning needs UnBBayes 4.53.0 or later (but not 5.0) and the MEBN plug-in 1.26.0 or later** (#3398); it was 4.50.0 and 1.25.0. The Java part brings both, so the command line needs nothing new. **An answer can differ from 0.4.0's when nobody knows a link** (#4173): MEBN now averages over all rows that the link could lead to. When MEBN had to leave some of them out, `query` says so.
 - **In the model that `learn-data` saves, a column of numbers is a number** (#3398). Enter 149 seats in UnBBayes, and it finds the group. A second node has the groups, for when you know only that. All
   answers are those of the model with groups. A column with empty cells keeps its groups as states, and the export report says so. See [columns of numbers](docs/export-mtheory.md#columns-of-numbers).

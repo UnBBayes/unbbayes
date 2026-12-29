@@ -245,12 +245,16 @@ public class Network implements Graph{
 	/**
 	 *  Remove node.
 	 *
-	 *@param  element  node to be removed.
+	 *@param  element  node to be removed; if it is of another network, the node with its name goes.
 	 */
 	public void removeNode(Node element) {
 		int c;
 		Node node;
 		Edge edge;
+		Node own = SameName.find(nodeList, element);
+		if (own != null) {
+			element = own;	// its parents, children and edges are those of this network
+		}
 
 		Integer index = nodeIndexes.get(element.getName());
 		if (index != null && index.intValue() >= 0) {

@@ -1,5 +1,5 @@
 // The start page's lists with sign-in on (issue #1349), in real browsers.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 async function shot(page: Page, name: string) {
   if (process.env.UB_AUTH_SHOTS) {
@@ -109,12 +109,67 @@ test('a list cleared on a shared computer leaves the network whose key is only t
   await expect(opened).toHaveCount(0);
 });
 
+for (const who of ['a guest', 'Ana Souza']) {
+  test(`Browse the gallery leads ${who} from their networks to an example, by keyboard too (#4042)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    if (who === 'a guest') {
+      await page.goto('/');
+      await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
+    } else {
+      await signIn(page, who);
+    }
+    await call(page, 'POST', '/api/networks', { name: 'Harvest' });
+    await page.goto('/');
+    await expect(row(page, 'Harvest').first()).toBeVisible();
+    await expect(page.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true');
+    await shot(page, `75-home-${who === 'a guest' ? 'guest' : 'signed-in'}`);
+    const card = page.locator('.home-cards').getByRole('button', { name: 'Browse the gallery' });
+    await page.getByRole('button', { name: 'Open a file…' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(card).toBeFocused();
+    await page.keyboard.press('Enter');
+    const gallery = page.getByRole('tab', { name: 'Gallery (4)' });
+    await expect(gallery).toBeFocused();
+    await expect(gallery).toBeInViewport();
+    await expect(gallery).toHaveAttribute('aria-selected', 'true');
+    await shot(page, `76-gallery-${who === 'a guest' ? 'guest' : 'signed-in'}`);
+    await page.reload(); // the address keeps it
+    await expect(gallery).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Chest clinic (Asia)' }).click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  });
+}
+
 test('the lists in Portuguese, in the dark and on a phone', async ({ browser }) => {
   const context = await browser.newContext({ colorScheme: 'dark', locale: 'pt-BR', viewport: { width: 375, height: 800 } });
   const page = await context.newPage();
   await page.goto('/');
   // somebody new finds the examples
-  await expect(page.getByRole('tab', { name: 'Galeria' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Galeria (4)' })).toHaveAttribute('aria-selected', 'true');
+  // the gallery is on the first line, also with the longest names (#4042)
+  for (const name of ['Uma', 'Duas', 'Três']) {
+    await call(page, 'POST', '/api/networks', { name });
+  }
+  await page.goto('/#home-networks');
+  await page.reload();
+  const first = page.getByRole('tab', { name: 'As redes deste navegador (3)' });
+  await expect(first).toBeInViewport();
+  await shot(page, '74-guest-tabs-phone-dark-pt');
+  const top = async (tab: Locator) => (await tab.boundingBox())!.y;
+  const gallery = page.getByRole('tab', { name: /^Galeria/ });
+  expect(await top(gallery)).toBe(await top(first));
+  // on a small phone the tabs are below the first screen, so the card scrolls to them
+  await page.setViewportSize({ width: 375, height: 560 });
+  await page.goto('/');
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(gallery).not.toBeInViewport();
+  // click() would scroll to the card first, and nearly to the tabs
+  await page.locator('.home-cards').getByRole('button', { name: 'Ver a galeria' }).dispatchEvent('click');
+  await expect(gallery).toBeFocused();
+  await expect(gallery).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await gallery.evaluate((tab) => (tab.textContent = 'Galeria (10)')); // as many as there will be
+  expect(await top(gallery)).toBe(await top(first));
   await page.getByRole('banner').getByRole('button', { name: 'Entrar' }).click();
   await page.getByRole('button', { name: 'Continuar com Test University' }).click();
   await page.getByRole('link', { name: 'Continue as Ana Souza' }).click();
@@ -123,7 +178,7 @@ test('the lists in Portuguese, in the dark and on a phone', async ({ browser }) 
   await page.goto('/#home-networks');
   await page.reload();
   await expect(row(page, 'Uma rede com um nome').first()).toBeInViewport();
-  await expect(page.getByRole('tab', { name: 'Galeria' })).toBeInViewport();
+  await expect(page.getByRole('tab', { name: 'Galeria (4)' })).toBeInViewport();
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200); // down to the lists
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shot(page, '73-lists-phone-dark-pt');
