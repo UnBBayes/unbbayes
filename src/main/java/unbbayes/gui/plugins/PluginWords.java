@@ -207,10 +207,21 @@ final class PluginWords {
 		if (shelf.getBlocked() == PluginShelf.Blocked.UNFINISHED && unfinished(entry) != null) {
 			return new Line(null, unfinished(entry), takenBack(entry), undo(entry, off));
 		}
+		Line now = stateRow(entry, shelf, off, does);
 		StartMemory.Change done = shelf.getLastChange(entry);
-		if (done != null && entry.getProblem() == null && (entry.getState() == State.NOTHING || done.isRemoved() && !entry.isInstalled())) {
-			return new Line(null, changeNote(entry, done), null, null);
+		if (done == null || entry.getProblem() != null) {
+			return now;
 		}
+		if (done.isRemoved()) {
+			// one that is still here, from another folder, says what it is; one that can be installed again keeps its button
+			boolean isGone = !entry.isInstalled() && (entry.getState() == State.NOTHING || entry.getState() == State.CAN_INSTALL);
+			return isGone ? new Line(null, changeNote(entry, done), null, now.button) : now;
+		}
+		return entry.getState() == State.NOTHING ? new Line(null, changeNote(entry, done), null, null) : now;
+	}
+
+	/** @return what the row says for the state of the plug-in, apart from what the last start did */
+	private Line stateRow(PluginEntry entry, PluginShelf shelf, String off, String does) {
 		switch (entry.getState()) {
 		case CHECKING:
 			return new Line(null, entry.getReplacement() == null ? does : partOf(entry), shelf.isSlow() ? get("comparing") : null, null);

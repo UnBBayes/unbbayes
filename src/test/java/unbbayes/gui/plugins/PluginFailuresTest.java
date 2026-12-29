@@ -201,6 +201,23 @@ public class PluginFailuresTest {
 		assertEquals("1 plug-in was changed", words.notice(shelf.shelf).text);
 	}
 
+	/** A removed plug-in says so and can be installed again; one that is still here from elsewhere doesn't say it was removed (#4558). */
+	@Test
+	public void aRemovedPluginKeepsItsInstallButton() throws Exception {
+		show(start("alone 2.0.0").open(RELEASES));
+		shelf.await(() -> shelf.get("fresh").getState() == unbbayes.util.extension.install.PluginEntry.State.CAN_INSTALL);
+		java.util.Map<String, unbbayes.util.extension.install.StartMemory.Change> removed = new java.util.HashMap<>();
+		removed.put("fresh", new unbbayes.util.extension.install.StartMemory.Change("1.0.0", true));
+		removed.put("alone", new unbbayes.util.extension.install.StartMemory.Change("1.0.0", true));
+		shelf.shelf.setChanged(removed);
+		assertRow("fresh", "Removed. [Install]");
+		PluginWords words = new PluginWords(java.util.Locale.ENGLISH);
+		assertEquals("Removed.", words.row(shelf.get("fresh"), shelf.shelf).text);
+		assertEquals(PluginWords.Action.INSTALL, words.row(shelf.get("fresh"), shelf.shelf).button.action);
+		// alone is still here, so its row doesn't say that it was removed
+		assertFalse("Removed.".equals(words.row(shelf.get("alone"), shelf.shelf).text));
+	}
+
 	@Test
 	public void theFolderCouldNotBeWrittenAtTheStart() throws Exception {
 		Shelf.Start start = start("alone 1.0.0").add("alone 2.0.0").fail(Failure.NOT_WRITABLE, "alone");
