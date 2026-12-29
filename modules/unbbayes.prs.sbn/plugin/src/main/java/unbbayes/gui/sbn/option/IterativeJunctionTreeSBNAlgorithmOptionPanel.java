@@ -34,11 +34,7 @@ public class IterativeJunctionTreeSBNAlgorithmOptionPanel extends InferenceAlgor
 
 	@Override
 	public void commitChanges() {
-		// Make sure the algorithm knows who was the controller/mediator of GUI
-		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
-		if (algorithm instanceof IterativeJunctionTreeSBNAlgorithm) {
-			((IterativeJunctionTreeSBNAlgorithm) algorithm).setOptionPanel(this);
-		}
+		// nothing to take over
 	}
 
 	@Override

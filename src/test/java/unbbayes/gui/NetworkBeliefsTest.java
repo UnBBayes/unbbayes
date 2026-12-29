@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -37,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.prefs.Preferences;
 
 import javax.imageio.ImageIO;
@@ -62,6 +64,7 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.draw.NamesPreference;
 import unbbayes.gui.resources.GuiResources;
 import unbbayes.util.ResourceController;
 import unbbayes.controller.BeliefUpdates;
@@ -83,7 +86,9 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TableTooLargeException;
 import unbbayes.prs.bn.TreeVariable;
 
 /** The cards of <i>Beliefs</i> in the network window of Core 5.0 (#2989, part 3). */
@@ -550,6 +555,351 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(messages.toString(), messages.contains("no sample agrees"));
 			assertTrue(window.isCompiled());
+		});
+	}
+
+	/** Like absorption: an update deletes the nodes with a state observed. What it says before that is up to the test. */
+	private static final class Changing extends JunctionTreeAlgorithm {
+		private Function<Changing, List<INode>> answer = Changing::observed;
+		private boolean newProbabilities;
+		private volatile int updates;
+		private volatile RuntimeException refusal;
+
+		private List<INode> observed() {
+			List<INode> all = new ArrayList<INode>();
+			for (Node node : getNet().getNodes()) {
+				if (((TreeVariable) node).hasEvidence() && !((TreeVariable) node).hasLikelihood() && !((TreeVariable) node).isNegativeFinding()) {
+					all.add(node);
+				}
+			}
+			return all;
+		}
+
+		@Override
+		public boolean propagationChangesNetwork() {
+			return true;
+		}
+
+		@Override
+		public boolean takesNewProbabilities() {
+			return newProbabilities;
+		}
+
+		@Override
+		public List<INode> getNodesToBeRemoved() {
+			return answer.apply(this);
+		}
+
+		@Override
+		public void propagate() {
+			updates++;
+			if (refusal != null) {
+				throw refusal;
+			}
+			List<INode> gone = observed();
+			super.propagate();
+			gone.forEach(node -> getNet().removeNode((Node) node));
+		}
+	}
+
+	private Changing switchToChanging(Changing algorithm) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> beliefs().setInferenceAlgorithm(algorithm));
+		await(() -> !window.isCompiling() && !beliefs().getUpdates().isRunning());
+		return algorithm;
+	}
+
+	private String word(String key, Object... values) {
+		String text = ResourceController.newInstance().getBundle(GuiResources.class.getName()).getString(key);
+		return values.length == 0 ? text : MessageFormat.format(text, values);
+	}
+
+	private String updateLine() {
+		return beliefs().getUpdateLine().getAccessibleContext().getAccessibleName();
+	}
+
+	private void updateHere() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> named(beliefs(), "updateHere").doClick(0));
+		await(() -> !window.isCompiling());
+	}
+
+	/** The line says what goes before it does, the observations wait, and one update brings the beliefs that a junction tree has. */
+	@Test
+	public void anUpdateThatRemovesNodesWaitsAndSaysSo() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		click("S", 1);
+		float expected = belief("L", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().clear());
+		await(() -> !beliefs().getUpdates().isRunning());
+		float without = belief("L", 0);
+		Changing algorithm = switchToChanging(new Changing());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().isOpen());
+			assertFalse(beliefs().getUpdateLine().isVisible());
+		});
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("beliefsNotCounted") + " " + word("updateRemovesOne"), updateLine()));
+		click("S", 1);
+		String[] names = new String[2];
+		EdtTestSupport.runOnEdt(() -> {
+			names[0] = NamesPreference.isFull() ? NamesPreference.fullNameOf(node("X")) : "X";
+			names[1] = NamesPreference.isFull() ? NamesPreference.fullNameOf(node("S")) : "S";
+			assertTrue(beliefs().getUpdateLine().isVisible());
+			assertEquals(word("beliefsNotCounted") + " " + word("updateRemoves", 2), updateLine());
+			assertEquals(without, belief("L", 0), 1e-6);
+			assertFalse("asking leaves nothing in the nodes", node("X").hasEvidence());
+			assertNotEquals(1, node("X").getMarginalAt(0), 0.01);
+			beliefs().getUpdates().setAtOnce(true); // it can't be switched on
+			beliefs().getUpdates().update();
+			assertEquals(0, algorithm.updates);
+			assertTrue(steps().canUndo());
+		});
+		updateHere();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1, algorithm.updates);
+			assertTrue(beliefs().isOpen());
+			assertNull(node("X"));
+			assertNull(node("S"));
+			assertEquals(6, beliefs().getNodes().size());
+			assertEquals(expected, belief("L", 0), 1e-5);
+			assertTrue(observed().isEmpty());
+			assertFalse(beliefs().getUpdateLine().isVisible());
+			assertFalse(steps().canUndo());
+			assertTrue(steps().isNetworkUpdated());
+			String status = window.getStatus().getText();
+			assertTrue(status, status.equals(word("updateRemoved", names[0] + ", " + names[1])) || status.equals(word("updateRemoved", names[1] + ", " + names[0])));
+		});
+		click("D", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(steps().canUndo());
+			assertFalse(steps().isNetworkUpdated());
+			steps().undo();
+			assertTrue(observed().isEmpty());
+			assertEquals(expected, belief("L", 0), 1e-5);
+		});
+	}
+
+	private ViewSteps steps() {
+		return beliefs().getSteps();
+	}
+
+	@Test
+	public void theLineHasOtherWordsIfNoNodeGoesOrNobodyKnows() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Changing algorithm = switchToChanging(new Changing());
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("X"), Observation.isNot(0)));
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("beliefsNotCounted") + " " + word("updateWrites"), updateLine()));
+		algorithm.answer = each -> null;
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("S"), Observation.isNot(0)));
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("beliefsNotCounted") + " " + word("updateChanges"), updateLine()));
+		algorithm.answer = each -> {
+			throw new IllegalStateException("no idea");
+		};
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("S"), null));
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("beliefsNotCounted") + " " + word("updateChanges"), updateLine()));
+		updateHere();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(word("updateChanged"), window.getStatus().getText());
+			assertEquals(8, beliefs().getNodes().size());
+			assertTrue(observed().isEmpty());
+			assertFalse(node("X").hasEvidence());
+		});
+	}
+
+	/** Evidence that was there before the switch waits too: the update would change the network without being asked. */
+	@Test
+	public void evidenceFromBeforeTheSwitchWaits() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		float without = belief("L", 0);
+		click("X", 0);
+		Changing algorithm = switchToChanging(new Changing());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(0, algorithm.updates);
+			assertEquals(1, observed().size());
+			assertTrue(beliefs().getUpdateLine().isVisible());
+			assertEquals(without, belief("L", 0), 1e-6);
+			assertNotEquals(1, belief("X", 0), 0.01);
+			assertFalse(node("X").hasEvidence());
+		});
+	}
+
+	@Test
+	public void anUpdateWithoutAnAnswerChangesNothing() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Changing algorithm = switchToChanging(new Changing());
+		click("X", 0);
+		float before = belief("L", 0);
+		String[] said = {"updateTooLarge", "updateImpossible"};
+		RuntimeException[] why = {new TableTooLargeException(1L << 40), new ImpossibleEvidenceException("no", false)};
+		for (int i = 0; i < said.length; i++) {
+			algorithm.refusal = why[i];
+			updateHere();
+			String expected = word(said[i]);
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(expected, window.getStatus().getText());
+				assertEquals(8, beliefs().getNodes().size());
+				assertEquals(1, observed().size());
+				assertTrue(beliefs().getUpdateLine().isVisible());
+				assertEquals(before, belief("L", 0), 0);
+				assertFalse(node("X").hasEvidence());
+				assertTrue(steps().canUndo());
+			});
+		}
+		algorithm.refusal = null;
+		updateHere();
+		EdtTestSupport.runOnEdt(() -> assertNull(node("X")));
+	}
+
+	/** Likelihoods from before the switch don't come back as new probabilities, also not with <i>Undo</i>. */
+	@Test
+	public void likelihoodsAreForgottenByAnAlgorithmThatTakesNewProbabilities() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe(node("S"), Observation.uncertain(1, 0.5f)));
+		await(() -> !beliefs().getUpdates().isRunning());
+		Changing algorithm = new Changing();
+		algorithm.newProbabilities = true;
+		EdtTestSupport.runOnEdt(() -> window.getController().getSENController().setErrorReporter((title, message) -> { }));
+		switchToChanging(algorithm);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().isOpen());
+			assertTrue(observed().isEmpty());
+			while (steps().canUndo()) {
+				steps().undo();
+				assertTrue("likelihoods don't come back as probabilities", observed().isEmpty());
+			}
+			beliefs().observe(node("S"), Observation.uncertain(0.2f, 0.8f));
+			assertEquals(word("beliefsNotCounted") + " " + word("updateWrites"), updateLine());
+		});
+	}
+
+	/** Two states ruled out are entered as numbers, which for such an algorithm would be probabilities. So the second one takes the place of the first. */
+	@Test
+	public void withNewProbabilitiesOneStateIsRuledOut() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("three");
+		ProbabilisticNode level = new ProbabilisticNode();
+		level.setName("Level");
+		for (String state : new String[] {"low", "middle", "high"}) {
+			level.appendState(state);
+		}
+		PotentialTable table = level.getProbabilityFunction();
+		table.addVariable(level);
+		for (int i = 0; i < 3; i++) {
+			table.setValue(i, new float[] {0.2f, 0.3f, 0.5f}[i]);
+		}
+		network.addNode(level);
+		open(network);
+		seeBeliefs();
+		excludeWithMenu("Level", 0);
+		excludeWithMenu("Level", 1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Observation.isNoneOf(Arrays.asList(0, 1)), observed().get(node("Level")));
+			beliefs().clear();
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		Changing algorithm = new Changing();
+		algorithm.newProbabilities = true;
+		switchToChanging(algorithm);
+		excludeWithMenu("Level", 0);
+		excludeWithMenu("Level", 1);
+		EdtTestSupport.runOnEdt(() -> assertEquals(Observation.isNot(1), observed().get(node("Level"))));
+		updateHere();
+		EdtTestSupport.runOnEdt(() -> assertEquals(0.2 / 0.7, belief("Level", 0), 1e-5));
+	}
+
+	private void excludeWithMenu(String node, int state) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> named(beliefs().menu(node(node), state), "stateNot").doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
+	}
+
+	/** Opening a file never changes its network: the evidence that it has waits like any other. */
+	@Test
+	public void evidenceOfTheFileWaitsToo() throws Throwable {
+		File file = File.createTempFile("found", ".dne");
+		try {
+			java.nio.file.Files.write(file.toPath(), ("bnet found {\nnode A {\n kind = NATURE;\n discrete = TRUE;\n states = (yes, no);\n parents = ();\n"
+					+ " probs = (0.3, 0.7);\n evidence = yes;\n };\nnode B {\n kind = NATURE;\n discrete = TRUE;\n states = (yes, no);\n parents = (A);\n"
+					+ " probs = ((0.9, 0.1), (0.2, 0.8));\n };\n};\n").getBytes("US-ASCII"));
+			unbbayes.io.DneIO io = new unbbayes.io.DneIO();
+			open((ProbabilisticNetwork) io.load(file));
+			Changing algorithm = new Changing();
+			EdtTestSupport.runOnEdt(() -> {
+				algorithm.setNetwork(window.getSingleEntityNetwork());
+				window.getController().setInferenceAlgorithm(algorithm);
+				window.getController().getSENController().setFileEvidence(io.getEvidence());
+			});
+			seeBeliefs();
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(0, algorithm.updates);
+				assertEquals(2, beliefs().getNodes().size());
+				assertEquals(1, observed().size());
+				assertEquals(0.3, belief("A", 0), 1e-6);
+				assertTrue(beliefs().getUpdateLine().isVisible());
+			});
+			updateHere();
+			EdtTestSupport.runOnEdt(() -> {
+				assertNull(node("A"));
+				assertEquals(0.9, belief("B", 0), 1e-6);
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	/** <i>Undo</i> is off after it, and says why, until there is something to undo again. */
+	@Test
+	public void undoSaysThatTheUpdateStays() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		updateHere();
+		EdtTestSupport.runOnEdt(() -> {
+			window.setSelected(true);
+			WordTool undo = undoTool(frame.getContentPane());
+			((MainToolBar) SwingUtilities.getAncestorOfClass(MainToolBar.class, undo)).refresh();
+			assertFalse(undo.isEnabled());
+			assertEquals(word("undoNotUpdate"), undo.getToolTipText());
+		});
+		click("D", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			WordTool undo = undoTool(frame.getContentPane());
+			((MainToolBar) SwingUtilities.getAncestorOfClass(MainToolBar.class, undo)).refresh();
+			assertTrue(undo.isEnabled());
+			assertNotEquals(word("undoNotUpdate"), undo.getToolTipText());
+		});
+	}
+
+	private WordTool undoTool(Container in) {
+		for (Component each : in.getComponents()) {
+			WordTool found = each instanceof WordTool && word("undoItem").equals(((WordTool) each).getText())
+					&& SwingUtilities.getAncestorOfClass(MainToolBar.class, each) != null ? (WordTool) each
+					: each instanceof Container ? undoTool((Container) each) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** The menu can't switch <i>Update while I work</i> on, and has no key for an update that nobody can take back. */
+	@Test
+	public void theMenuLeavesTheUpdateToTheLine() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			JPopupMenu menu = more();
+			AbstractButton atOnce = named(menu, "moreAtOnce");
+			assertFalse(atOnce.isEnabled());
+			assertFalse(atOnce.isSelected());
+			assertEquals(word("moreAtOnceNot"), atOnce.getToolTipText());
+			assertFalse(named(menu, "moreUpdateNow").isEnabled());
 		});
 	}
 

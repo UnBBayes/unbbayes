@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -32,7 +31,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 	private Graph net;
 	private List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
-	private INetworkMediator mediator;
+	private Runnable networkRestoredAction;
 	private Map<INode, Integer> mainStates;
 	private ProbabilisticNetwork netBackup = null;
 	
@@ -86,12 +85,12 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		this.inferenceAlgorithmListeners = inferenceAlgorithmListeners;
 	}
 
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	public INetworkMediator getMediator() {
-		return mediator;
+	/**
+	 * @param action what to run after {@link #restoreNetBackup(boolean)} gave the network its arcs and tables back, such as
+	 * drawing it again; null for nothing
+	 */
+	public void setNetworkRestoredAction(Runnable action) {
+		this.networkRestoredAction = action;
 	}
 
 	/**
@@ -353,24 +352,6 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		// algorithm shall still use the original
 		this.setNetwork(original);
 
-		// mediator shall also use the clone
-//		INetworkMediator mediator = getMediator();
-//		if (mediator != null) {
-//
-//			Debug.println(getClass(), "Using a cloned network in mediator. Hash = " + clonedNet.hashCode());
-//			if (mediator instanceof NetworkController) {
-//				((NetworkController) mediator).setNetwork(clonedNet);
-//			}
-//
-//			// also make sure the GUI starts using the clone
-//			mediator.getScreen().getGraphPane().setGraph(clonedNet);
-//
-//			// repaint GUI
-//			mediator.getScreen().getGraphPane().resetGraph();
-//			mediator.getScreen().getGraphPane().update();
-//			mediator.getScreen().getGraphPane().repaint();
-//			mediator.getScreen().getGraphPane().resizeAllToFitText();
-//		}
 	}
 
 	/**
@@ -392,24 +373,8 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 		restoreInto(currentNet, backup);
 
-		// update mediator & notify GUI
-		INetworkMediator mediator = getMediator();
-		if (mediator != null) {
-
-			Debug.println(getClass(), "Restoring mediator's net to backup.");
-
-//			if (mediator instanceof NetworkController) {
-//				((NetworkController) mediator).setNetwork(backup);
-//			}
-//
-//			// also make sure the net in GUI is restored to backup
-//			mediator.getScreen().getGraphPane().setGraph(backup);
-
-			// repaint GUI
-			mediator.getScreen().getGraphPane().resetGraph();
-			mediator.getScreen().getGraphPane().update();
-			mediator.getScreen().getGraphPane().repaint();
-			mediator.getScreen().getGraphPane().resizeAllToFitText();
+		if (networkRestoredAction != null) {
+			networkRestoredAction.run();
 		}
 
 		// clear caches and mappings

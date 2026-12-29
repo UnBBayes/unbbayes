@@ -111,7 +111,8 @@ e inicie o UnBBayes por um terminal.
 
 ## O que mudou no núcleo
 
-**Até agora, nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura.** Comparamos todos os públicos e
+**A 5.0 retira os caminhos pelos quais o modelo e os algoritmos chegavam à janela, e alguns nomes antigos que tinham
+substituto,** todos listados [abaixo](#retirados-na-50). Fora isso, até agora nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura. Comparamos todos os públicos e
 protegidos com o núcleo da `main` em 29 de dezembro de 2026. Estes funcionam de outro modo, e um plug-in que os usa talvez
 precise mudar:
 
@@ -143,12 +144,52 @@ isso a sua classe ainda compila. Confira se o padrão vale para o seu:
 | `getNodesToBeRemoved()` | `null`: não sabe dizer | você sobrescreve `propagationChangesNetwork()`: devolva os nós que o próximo `propagate()` vai apagar, ou uma lista vazia se nenhum sai. A consulta deve ser rápida e não mudar nada. Ou seu algoritmo passa a evidência a outro: repasse a resposta dele ([#2989](https://github.com/UnBBayes/unbbayes/issues/2989)) |
 | `getStatusNotice()` | `null` | as pessoas devem saber algo sobre o último cálculo, por exemplo que ele parou antes do fim |
 
-**Estes estão obsoletos (*deprecated*) e saem antes da versão final 5.0.0** ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
-`setMediator` e `getMediator` de `IInferenceAlgorithm`, e `getOptionPanel`, `setOptionPanel`, `getResource` e
-`setResource` de `JunctionTreeAlgorithm`. Não os chame. Se o seu algoritmo precisa da janela, peça ao painel de opções,
-`InferenceAlgorithmOptionPanel.getMediator()`. Para saber que o usuário voltou à edição, sobrescreva `returnToEditing()`.
-Os seus `setMediator` e `getMediator` ficam por enquanto, sem `@Override`, para que a sua classe compile antes e depois
-de eles saírem. Para os textos que o seu plug-in mostra, use os dele.
+### Retirados na 5.0
+
+O modelo e os algoritmos não conhecem mais nenhuma janela ([#54](https://github.com/UnBBayes/unbbayes/issues/54)):
+
+| Retirado | No lugar |
+|---|---|
+| `IInferenceAlgorithm.setMediator`, `getMediator` | o painel de opções tem a janela: `InferenceAlgorithmOptionPanel.getMediator()`. Para saber que o usuário voltou à edição, sobrescreva `returnToEditing()` |
+| `JunctionTreeAlgorithm.getOptionPanel`, `setOptionPanel` | o painel guarda o seu algoritmo, e não o contrário |
+| `JunctionTreeAlgorithm.getResource`, `setResource` | um arquivo de textos seu |
+| `SingleEntityNetwork.getHierarchicTree`, `setHierarchicTree`, e o campo `hierarchicTree` | `getNodeHierarchy()` e `setNodeHierarchy`; numa janela, `HierarchicTree.createView(hierarchy)` |
+| `NetIO.loadHierarchicTree`, `saveHierarchicTree`, `processTreeNode` (protected) | `loadNodeHierarchy` e `saveNodeHierarchy` |
+| `JunctionTreeAlgorithmGUIListener.getInstance`, `install(algorithm)` | `install(algorithm, this::getMediator)`; um painel de opções já faz isso em `setMediator` |
+| `AbstractEdgeStrengthAlgorithm.getMediator`, `setMediator` | `setNetworkRestoredAction`, chamado pelo seu painel de opções: desenhe a rede de novo ali |
+
+**Um `setMediator` seu num algoritmo não é mais chamado,** e sem `@Override` ele ainda compila, por isso nada avisa você.
+Leve o que ele fazia para o painel de opções:
+
+```java
+// in your option panel (it extends InferenceAlgorithmOptionPanel)
+@Override
+public void setMediator(INetworkMediator mediator) {
+    super.setMediator(mediator);
+    // your algorithm no longer asks for the window: give it what it did with it
+    algorithm.setStatusListener(text -> mediator.getScreen().setStatus(text));
+}
+```
+
+(`setStatusListener` representa um método do seu próprio algoritmo.)
+
+Nomes antigos que tinham substituto também saem. Nenhum plug-in daqui os usava; a última versão com eles é a 4.54.1:
+
+| Retirado | No lugar |
+|---|---|
+| `NodeList` | `java.util.List<Node>` |
+| `UShapeState.getStandardDeviation`, `setStandardDeviation` (deixaram de ser públicos) | `getStateStatistics()` e `setStateStatistics(..)` |
+| `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, o campo `strTextOutputMode` e os dois `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
+| `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` e `update()` |
+| `GraphPane.updateAllNodesName` | `setLabelUpdaterChain(..)` |
+| o campo `GraphPane.net` (deixou de ser público) | `getGraph()` |
+| `GlobalOptionsDialog.getPluginManager`, `getPluginDirectory`, `setPluginDirectory`, `getPluginCoreID`, `setPluginCoreID`, `getAlgorithmExtensionPoint`, `setAlgorithmExtensionPoint` | `getAlgorithmOptionPanelPluginManager()` |
+| `GlobalOptionsDialog.getDefaultAlgorithms` | nada: os algoritmos padrão são carregados como plug-ins |
+| `HierarchicDefinitionPane.release` | nada a chamar |
+| `UnBBayesFrame.showPluginDependencyError` | `PluginProblemsNotice` diz o nome dos plug-ins |
+| `JunctionTree.distributeEvidences(Clique)` | `distributeEvidences(Clique, boolean)` com `true` |
+| `JunctionTreeAlgorithm.isDecisionLinksLeftOut` | nada: nenhum arco é deixado de fora |
+| `DebuggingObjectOutputStream` | sem substituto: não carregava no Java 17 ou mais novo |
 
 **Se a sua classe estende `LikelihoodWeightingSampling`** e tem o seu próprio `simulate(int)`: chame `sampleWithEvidence` para
 um nó com evidência incerta ou com o achado *não é este estado*, e `weighDependentEvidence` no fim de cada tentativa

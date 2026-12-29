@@ -17,7 +17,6 @@ import java.util.ResourceBundle;
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -53,7 +52,6 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 
 	private Graph network;
 	
-	private INetworkMediator mediator;
 	
 	private List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>(0);
 
@@ -386,22 +384,6 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		getInferenceAlgorithmListeners().remove(listener);
 	}
 
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return this.mediator;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
 
 	/**
 	 * @return the inferenceAlgorithmListeners

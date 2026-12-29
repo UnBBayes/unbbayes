@@ -20,7 +20,6 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -46,7 +45,6 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
 import unbbayes.util.extension.bn.inference.IPermanentEvidenceInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IRandomVariableAwareInferenceAlgorithm;
-import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 
 /**
  * Class for junction tree compiling algorithm. It includes basic consistency
@@ -60,7 +58,7 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * This class does not update the GUI by itself (issue #40), so it can be used headless
  * (e.g. as a library or in a server). The GUI registers an
  * {@link IInferenceAlgorithmListener} (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener)
- * which, when {@link #getMediator()} is not null, makes sure the compilation pane is present
+ * which, when it has a window, makes sure the compilation pane is present
  * after {@link #run()} and updates the status label after {@link #reset()} and {@link #propagate()}.
  * 
  * @author Shou Matsumoto
@@ -72,12 +70,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		IInfluenceDiagramInferenceAlgorithm, IAlgorithmChainEntry,
 		IMutualInformationAlgorithm {
 
-	/** What {@link #getResource()} gives; loaded when it is first asked for, so that the model loads no text of the window. */
-	private static ResourceBundle generalResource;
-
 	private ProbabilisticNetwork net;
-
-	private InferenceAlgorithmOptionPanel optionPanel;
 
 	/**
 	 * This is the default instance of a builder for instantiating new
@@ -5133,58 +5126,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * @return the option panel of this algorithm, or null
-	 * @deprecated goes in 5.0 (#54): the panel knows its algorithm, not the other way round.
-	 */
-	@Deprecated
-	public InferenceAlgorithmOptionPanel getOptionPanel() {
-		return optionPanel;
-	}
-
-	/**
-	 * @param optionPanel the option panel of this algorithm
-	 * @deprecated goes in 5.0 (#54), like {@link #getOptionPanel()}.
-	 */
-	@Deprecated
-	public void setOptionPanel(InferenceAlgorithmOptionPanel optionPanel) {
-		this.optionPanel = optionPanel;
-	}
-
-	/**
-	 * @deprecated goes in 5.0 (#54), like {@link IInferenceAlgorithm#getMediator()}.
-	 */
-	@Deprecated
-	public INetworkMediator getMediator() {
-		if (this.getOptionPanel() != null) {
-			return this.getOptionPanel().getMediator();
-		}
-		return null;
-	}
-
-	/**
-	 * @return the texts of the window ({@code ControllerResources}); the algorithm's own are in {@code BnResources}
-	 * @deprecated goes in 5.0 (#54): a program that shows texts has its own.
-	 */
-	@Deprecated
-	public static synchronized ResourceBundle getResource() {
-		if (generalResource == null) {
-			generalResource = unbbayes.util.ResourceController.newInstance().getBundle(
-					unbbayes.controller.resources.ControllerResources.class.getName(), Locale.getDefault(),
-					JunctionTreeAlgorithm.class.getClassLoader());
-		}
-		return generalResource;
-	}
-
-	/**
-	 * @param resource what {@link #getResource()} gives from now on
-	 * @deprecated goes in 5.0 (#54). The algorithm's own texts are in {@code BnResources}.
-	 */
-	@Deprecated
-	public static void setResource(ResourceBundle resource) {
-		JunctionTreeAlgorithm.generalResource = resource;
-	}
-
-	/**
 	 * Extract the junction tree from network.
 	 * 
 	 * @return
@@ -5401,20 +5342,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		} else if (this.getInferenceAlgorithmListeners() != null) {
 			this.getInferenceAlgorithmListeners().remove(listener);
 		}
-	}
-
-	/**
-	 * @param mediator
-	 *            the mediator to set
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		if (!mediator.equals(this.getMediator())) {
-			throw new IllegalArgumentException(
-					"Change the mediator from the option panel instead of from algorithm");
-		}
-//		if (this.getOptionPanel() != null) {
-//			this.getOptionPanel().setMediator(mediator);
-//		}
 	}
 
 	/**

@@ -20,6 +20,7 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import java.util.stream.Collectors;
 
@@ -597,7 +598,7 @@ public class SENController {
 	private void clearFindingsStatus() {
 		String status = screen.getStatus().getText();
 		if (bnText("statusWithoutFindings").equals(status) || impossibleOptionsStatus != null && impossibleOptionsStatus.equals(status)) {
-			screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusReady"));
+			screen.setStatus(resource.getString("statusReady"));
 		}
 	}
 
@@ -678,8 +679,8 @@ public class SENController {
 		}
 		if (!answer.getObserved().isEmpty()) {
 			String probability = answer.writeProbability(Locale.getDefault()); // the status line has the one of the other evidence alone
-			screen.setStatus(probability == null ? JunctionTreeAlgorithm.getResource().getString("statusReady")
-					: JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic") + probability);
+			screen.setStatus(probability == null ? resource.getString("statusReady")
+					: resource.getString("statusEvidenceProbabilistic") + probability);
 		}
 	}
 
@@ -928,7 +929,10 @@ public class SENController {
 		if (!unclear.isEmpty()) {
 			problems.add(MessageFormat.format(resource.getString("fileEvidenceUnclear"), names(unclear), new JunctionTreeAlgorithm().getName()));
 		}
-		if (entered > 0) {
+		if (entered > 0 && getInferenceAlgorithm().propagationChangesNetwork()) {
+			showFindings(false); // it waits, as in enterCopiedEvidence: opening a file never changes the network (#2989)
+			screen.getEvidenceTree().updateTree(false);
+		} else if (entered > 0) {
 			String problem = calculateFileEvidence(entered);
 			if (problem != null) {
 				problems.add(problem);
@@ -1033,8 +1037,6 @@ public class SENController {
 				same = algorithm.getClass().getDeclaredConstructor().newInstance();
 				if (same instanceof JunctionTreeAlgorithm) {
 					((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
-				} else {
-					same.setMediator(screen.getController()); // a junction tree has it from its option panel, if it has one
 				}
 			}
 			return same.takesNewProbabilities() == algorithm.takesNewProbabilities() ? same : null; // throws if it lacks one that it wraps
@@ -1379,6 +1381,70 @@ public class SENController {
 		propagationEnded(problem);
 	}
 
+	/**
+	 * Updates once with an algorithm whose update changes the network for good, on a thread of its own, while the window takes no input
+	 * (#2989). The evidence is then in the network, and no node holds any. If there is no answer, the algorithm has changed nothing,
+	 * and what was observed still has to be taken out of the nodes. Call on the event dispatch thread.
+	 * @param observations everything that is observed; the nodes hold nothing yet
+	 * @param done is told on the event dispatch thread, when the window takes input again: why there is no answer, or null if there is one
+	 */
+	public void updateNetwork(Map<TreeVariable, Observation> observations, Consumer<Exception> done) {
+		Map<TreeVariable, Observation> all = new LinkedHashMap<TreeVariable, Observation>(observations);
+		screen.setCompiling(true);
+		propagationStarts();
+		Thread thread = new Thread(() -> {
+			Exception problem;
+			try {
+				problem = calculateInBackground(() -> all.forEach((node, observation) -> observation.enterInto(node)));
+			} catch (StackOverflowError | OutOfMemoryError e) {
+				problem = new IllegalStateException(e.toString(), e);
+			}
+			Exception why = problem;
+			SwingThreads.runAndWait(() -> {
+				try {
+					if (why == null) {
+						networkUpdated();
+					}
+				} finally {
+					screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+					screen.setCompiling(false);
+					done.accept(why);
+				}
+			});
+		}, "progress");
+		CompilationThread.t = thread;
+		thread.start();
+	}
+
+	/** The beliefs of now are those without evidence, since the network holds it, and there is no way back. */
+	private void networkUpdated() {
+		clearEvidenceNodes();
+		singleEntityNetwork.resetNodesCopy();
+		for (Node node : singleEntityNetwork.getNodes()) {
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).resetEvidence();
+				((TreeVariable) node).copyMarginal();
+			}
+		}
+		forgetSteps();
+		showFindings(false);
+		remember();
+		screen.getEvidenceTree().updateTree(true);
+	}
+
+	/**
+	 * Takes the evidence out of the nodes, which then have the beliefs from before it, for an algorithm that only waits with it: entering a
+	 * finding writes 100% into its node.
+	 */
+	public void takeWaitingEvidenceOut() {
+		for (Node node : getOwnNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()) {
+				((TreeVariable) node).resetEvidence();
+				((TreeVariable) node).restoreMarginal();
+			}
+		}
+	}
+
 	/** Like {@link #propagate(Runnable)}, on another thread than the event dispatch thread, while the window takes no input. */
 	private void propagateInBackground(Runnable enter) {
 		boolean[] refused = new boolean[1];
@@ -1391,6 +1457,12 @@ public class SENController {
 		if (refused[0]) {
 			return;
 		}
+		Exception problem = calculateInBackground(enter);
+		SwingThreads.runAndWait(() -> propagationEnded(problem));
+	}
+
+	/** @return why there is no answer; null if there is one */
+	private Exception calculateInBackground(Runnable enter) {
 		Exception[] problem = new Exception[1];
 		try {
 			enter.run();
@@ -1408,7 +1480,7 @@ public class SENController {
 		} catch (Exception e) {
 			problem[0] = e;
 		}
-		SwingThreads.runAndWait(() -> propagationEnded(problem[0]));
+		return problem[0];
 	}
 
 	/** @return whether {@link #calculate()} writes to the window, or has a dialog with <i>Cancel</i>: that has to be on the event thread */
@@ -1542,7 +1614,9 @@ public class SENController {
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
-		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
+		// only a window of a single network has a compiled view and a status line to update; that of a MEBN has neither
+		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm(),
+				() -> screen == null || !(screen.getController().getNetwork() instanceof SingleEntityNetwork) ? null : screen.getController());
 		long start = System.nanoTime();
 		this.getInferenceAlgorithm().run();
 		compilationMillis = (System.nanoTime() - start) / 1000000;

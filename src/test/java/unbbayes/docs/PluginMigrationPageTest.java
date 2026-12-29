@@ -15,6 +15,13 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.MessageFormat;
+import unbbayes.gui.HierarchicTree;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
+import unbbayes.io.NetIO;
+import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm;
+import java.util.function.Supplier;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -48,7 +55,6 @@ import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampl
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 import unbbayes.controller.INetworkMediator;
-import java.lang.reflect.Method;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
@@ -102,10 +108,6 @@ public class PluginMigrationPageTest {
 		assertQuotesTheMessage(PORTUGUESE, new Locale("pt", "BR"));
 	}
 
-	private static void assertDeprecated(Method method) {
-		assertNotNull(method.toString(), method.getAnnotation(Deprecated.class));
-	}
-
 	/** What the page tells people to call or override is there, with these parameters. */
 	@Test
 	public void theClassesAndMethodsOnThePageExist() throws Exception {
@@ -121,13 +123,26 @@ public class PluginMigrationPageTest {
 		assertTrue(IInferenceAlgorithm.class.getMethod("getStatusNotice").isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("evidenceRemoved", INode.class).isDefault());
 		assertTrue(IInferenceAlgorithm.class.getMethod("returnToEditing").isDefault());
-		// the page says these are deprecated; when they go, the page has to say so (#54)
-		assertDeprecated(IInferenceAlgorithm.class.getMethod("setMediator", INetworkMediator.class));
-		assertDeprecated(IInferenceAlgorithm.class.getMethod("getMediator"));
-		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("getOptionPanel"));
-		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("setOptionPanel", InferenceAlgorithmOptionPanel.class));
-		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("getResource"));
-		assertDeprecated(JunctionTreeAlgorithm.class.getMethod("setResource", ResourceBundle.class));
+		// the page says these are gone (#54)
+		for (String name : new String[] {"setMediator", "getMediator"}) {
+			assertFalse(name, hasMethod(IInferenceAlgorithm.class, name));
+			assertFalse(name, hasMethod(AbstractEdgeStrengthAlgorithm.class, name));
+		}
+		for (String name : new String[] {"getOptionPanel", "setOptionPanel", "getResource", "setResource"}) {
+			assertFalse(name, hasMethod(JunctionTreeAlgorithm.class, name));
+		}
+		for (String name : new String[] {"getHierarchicTree", "setHierarchicTree"}) {
+			assertFalse(name, hasMethod(SingleEntityNetwork.class, name));
+		}
+		for (String name : new String[] {"loadHierarchicTree", "saveHierarchicTree", "processTreeNode"}) {
+			assertFalse(name, hasMethod(NetIO.class, name));
+		}
+		assertFalse(hasMethod(JunctionTreeAlgorithmGUIListener.class, "getInstance"));
+		// and what it says to use instead is there
+		assertNotNull(JunctionTreeAlgorithmGUIListener.class.getMethod("install", IInferenceAlgorithm.class, Supplier.class));
+		assertNotNull(AbstractEdgeStrengthAlgorithm.class.getMethod("setNetworkRestoredAction", Runnable.class));
+		assertNotNull(SingleEntityNetwork.class.getMethod("getNodeHierarchy"));
+		assertNotNull(HierarchicTree.class.getMethod("createView", NodeHierarchy.class));
 		assertNotNull(InferenceAlgorithmOptionPanel.class.getMethod("getMediator"));
 		assertNotNull(PotentialTable.class.getMethod("opTab", PotentialTable.class, int.class, INode.class));
 		for (String name : new String[] {"simulate", "sampleWithEvidence", "weighDependentEvidence", "getSampledStatesMatrix"}) {
@@ -232,7 +247,7 @@ public class PluginMigrationPageTest {
 	/** The fenced blocks except the message, which is in the page's language. */
 	private static List<String> code(String page) throws IOException {
 		List<String> blocks = TutorialPagesTest.fencedBlocks(TutorialPage.read(page));
-		assertEquals(page + ": blocks of code", 5, blocks.size());
+		assertEquals(page + ": blocks of code", 6, blocks.size());
 		return blocks.stream().filter(block -> !block.contains("- unbbayes.plugin.module.stub 1.0.0:")).collect(Collectors.toList());
 	}
 

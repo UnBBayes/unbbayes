@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -91,7 +90,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	/** Load resource file from util */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.util.resources.UtilResources.class.getName());
-	private INetworkMediator mediator;
 
 	/** Listeners notified by {@link #run()}, {@link #reset()} and {@link #propagate()} (issue #326). */
 	private final List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
@@ -866,22 +864,6 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 */
 	public List<IInferenceAlgorithmListener> getInferenceAlgorithmListeners() {
 		return new ArrayList<IInferenceAlgorithmListener>(inferenceAlgorithmListeners);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return mediator;
 	}
 
 }

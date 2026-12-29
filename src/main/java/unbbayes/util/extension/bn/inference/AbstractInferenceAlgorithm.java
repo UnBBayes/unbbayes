@@ -6,13 +6,12 @@ package unbbayes.util.extension.bn.inference;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 
 /**
  * Abstract class which offers some default implementation
- * of some methods, like {@link #getMediator()}
- * and {@link #addInferencceAlgorithmListener(IInferenceAlgorithmListener)},
+ * of some methods, like
+ * {@link #addInferencceAlgorithmListener(IInferenceAlgorithmListener)},
  * {@link #getNetwork()}
  * @author Shou Matsumoto
  */
@@ -21,8 +20,6 @@ public abstract class AbstractInferenceAlgorithm implements IInferenceAlgorithm 
 
 	private Graph network;
 
-	private INetworkMediator mediator;
-	
 
 	private List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>(0);
 
@@ -57,22 +54,6 @@ public abstract class AbstractInferenceAlgorithm implements IInferenceAlgorithm 
 		getInferenceAlgorithmListeners().remove(listener);
 	}
 
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getMediator()
-	 */
-	public INetworkMediator getMediator() {
-		return this.mediator;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#setMediator(unbbayes.controller.INetworkMediator)
-	 */
-	public void setMediator(INetworkMediator mediator) {
-		this.mediator = mediator;
-	}
 
 	/**
 	 * @return the inferenceAlgorithmListeners

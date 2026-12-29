@@ -31,7 +31,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * node that the algorithm added, so it is read from there.
  * <p>
  * {@link SENController#getEvidence()} gives it, and {@link SENController#showOnly(EnteredEvidence)} shows a changed one. So
- * whoever changes one finding keeps all others (#4361). Not yet public API: it can still change until Core 5.0.
+ * whoever changes one finding keeps all others (#4361).
+ * <p>
+ * Not part of the plug-in API: it is a public class only so that other packages of the core can use it, and it can change in any
+ * version.
  */
 public final class EnteredEvidence {
 

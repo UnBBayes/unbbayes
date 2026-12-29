@@ -413,7 +413,7 @@ public class OpenCopyTest {
 		NetworkWindow window = open(four());
 		EdtTestSupport.runOnEdt(() -> {
 			TurnsArcs turns = new TurnsArcs("");
-			turns.setMediator(window.getController());
+			turns.setNetworkRestoredAction(() -> window.getController().getScreen().getGraphPane().resetGraph());
 			window.getController().setInferenceAlgorithm(turns);
 			assertTrue(window.getController().compileNetwork());
 			window.changeToPNCompilationPane();

@@ -126,6 +126,9 @@ final class ViewSteps extends UndoManager {
 	/** What the last step in <i>Beliefs</i> did, or taking one back; null after an edit. */
 	private transient String lastSaid;
 
+	/** Whether an update has changed the network for good, and there was no step after it. */
+	private transient boolean networkUpdated;
+
 	/** @param network gives the network, or null while there is none */
 	ViewSteps(Supplier<? extends Graph> network) {
 		this.network = network;
@@ -290,6 +293,7 @@ final class ViewSteps extends UndoManager {
 			}
 			ObservationStep step = new ObservationStep(pendingName, pendingSaid);
 			lastSaid = step.said;
+			networkUpdated = false;
 			changes.put(step, change);
 			super.addEdit(step);
 			keep(change.after);
@@ -416,6 +420,7 @@ final class ViewSteps extends UndoManager {
 	public synchronized boolean addEdit(UndoableEdit edit) {
 		boolean added = super.addEdit(edit);
 		lastSaid = null;
+		networkUpdated = false;
 		Map<String, KeptObservation> before = kept;
 		kept = fitting(renamed(kept));
 		UndoableEdit step = lastEdit(); // an edit can join the one before it, as in typing
@@ -490,6 +495,50 @@ final class ViewSteps extends UndoManager {
 		}
 		shown = now;
 		return dropped;
+	}
+
+	/**
+	 * An update has changed the network for good (#2989). The evidence is in it, so nothing is observed any more, and no step before that
+	 * can be taken back: its nodes may be gone, and its tables are others.
+	 */
+	synchronized void networkUpdated() {
+		discardAllEdits();
+		changes.clear();
+		pending = null;
+		lastSaid = null;
+		keep(new LinkedHashMap<String, KeptObservation>());
+		shown = new ArrayList<Shown>();
+		networkUpdated = true;
+	}
+
+	/** @return whether <i>Undo</i> is off because the last thing was an update that changed the network for good */
+	boolean isNetworkUpdated() {
+		return networkUpdated;
+	}
+
+	/**
+	 * The algorithm now takes other numbers for uncertain evidence: new probabilities in the place of likelihoods, or the other way round. So
+	 * evidence that is entered as numbers is forgotten, also in the steps: undoing one would bring back numbers that mean something else.
+	 * @return whether some was observed
+	 */
+	boolean forgetNumbers() {
+		for (Change change : changes.values()) {
+			change.before = withoutNumbers(change.before);
+			change.after = withoutNumbers(change.after);
+		}
+		Map<String, KeptObservation> left = withoutNumbers(kept);
+		boolean found = left.size() < kept.size();
+		if (found) {
+			keep(left);
+			shown = byNode(kept);
+		}
+		return found;
+	}
+
+	private static Map<String, KeptObservation> withoutNumbers(Map<String, KeptObservation> all) {
+		Map<String, KeptObservation> left = new LinkedHashMap<String, KeptObservation>(all);
+		left.values().removeIf(KeptObservation::isWithNumbers);
+		return left;
 	}
 
 	// ---- undo and redo
