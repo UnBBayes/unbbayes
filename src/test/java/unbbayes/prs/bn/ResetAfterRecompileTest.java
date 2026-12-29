@@ -109,6 +109,41 @@ public class ResetAfterRecompileTest {
 		assertMarginal(y, 0.5f, 0.5f);
 	}
 
+	/** Other changes than a table: an arc or a state less, and an arc more. */
+	@Test
+	public void resetAfterAnArcWasRemovedAndAddedAgain() throws InvalidParentException {
+		JunctionTreeAlgorithm algorithm = compile();
+		y.addFinding(0);
+		algorithm.propagate();
+		algorithm.reset();
+
+		net.removeEdge(net.getEdges().get(0));
+		setTable(y, 0.6f, 0.4f);
+		compile().reset();
+		assertMarginal(x, 0.2f, 0.8f);
+		assertMarginal(y, 0.6f, 0.4f);
+
+		net.addEdge(new Edge(x, y));
+		setTable(y, 0.5f, 0.5f, 0.1f, 0.9f);
+		compile().reset();
+		assertMarginal(x, 0.2f, 0.8f);
+		assertMarginal(y, 0.18f, 0.82f);
+	}
+
+	@Test
+	public void resetAfterAStateWasRemoved() {
+		x.appendState("c");
+		setTable(x, 0.5f, 0.3f, 0.2f);
+		setTable(y, 0.9f, 0.1f, 0.3f, 0.7f, 0.5f, 0.5f);
+		compile().reset();
+		x.removeLastState();
+		setTable(x, 0.7f, 0.3f);
+		setTable(y, 0.9f, 0.1f, 0.3f, 0.7f);
+		compile().reset();
+		assertMarginal(x, 0.7f, 0.3f);
+		assertMarginal(y, 0.72f, 0.28f);
+	}
+
 	@Test
 	public void theFindingIsGoneAfterCompileAndReset() {
 		JunctionTreeAlgorithm algorithm = compile();
