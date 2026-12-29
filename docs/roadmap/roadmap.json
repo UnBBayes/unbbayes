@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -129,8 +129,14 @@
     {
       "id": "mebn-1.27.0",
       "project": "mebn",
-      "name": "MEBN 1.27.0 · One PR-OWL reader, and models as text",
+      "name": "MEBN 1.27.0 · Repairs of wrong and missing answers",
       "column": "Next"
+    },
+    {
+      "id": "mebn-2.1.0",
+      "project": "mebn",
+      "name": "MEBN 2.1 · One PR-OWL reader, and models as text",
+      "column": "Later"
     },
     {
       "id": "core-5.1",
