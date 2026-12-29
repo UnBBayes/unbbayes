@@ -170,6 +170,50 @@ public final class Shelf {
 		return new Shelf(folder, blocked, offline, pages, news, java.awt.EventQueue::invokeLater, releases.toArray(new String[0]));
 	}
 
+	private static PluginPage page(String[] text) {
+		return PluginPage.read(new JSONObject().put("format", 1).put("theme", text[0]).put("status", text[1])
+				.put("name", new JSONObject().put("en", text[2]).put("pt", text[4])).put("sentence", new JSONObject().put("en", text[3]).put("pt", text[5])));
+	}
+
+	/**
+	 * A UnBBayes 5 that starts with five plug-ins made for UnBBayes 4 in the folder that UnBBayes 4 uses, four of which have a version for UnBBayes 5
+	 * (#4072).
+	 * @param texts as for {@link #drawn}
+	 * @param oldMebn whether an old MEBN is there too, which the one that came with UnBBayes replaces
+	 */
+	public static Shelf fiveOld(File root, Map<String, String[]> texts, boolean oldMebn, boolean offline) throws IOException {
+		Folder folder = new Folder(root);
+		String[][] old = { { "unbbayes.datamining", "1.3.2" }, { "unbbayes.prs.medg", "0.1.1" }, { "unbbayes.metaphor", "1.3.2" },
+				{ "unbbayes.model.umpst", "1.2.2" }, { "River.flow", "1.0.2" } };
+		Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
+		List<String> releases = new ArrayList<String>();
+		for (String[] each : old) {
+			Folder.unzip(folder.getShared(), each[0] + "-" + each[1], Folder.manifest(each[0], each[1], "4.0.0"));
+			if (texts.containsKey(each[0])) {
+				pages.put(each[0], page(texts.get(each[0])));
+				releases.add(each[0] + "!, 2.0.0");
+			}
+		}
+		if (oldMebn) {
+			pages.put("unbbayes.prs.mebn", page(texts.get("unbbayes.prs.mebn")));
+			Folder.unzip(folder.program, "unbbayes.prs.mebn-2.0.0", Folder.manifest("unbbayes.prs.mebn", "2.0.0", "5.0.0"));
+			Folder.unzip(folder.getShared(), "unbbayes.prs.mebn-1.24.0", Folder.manifest("unbbayes.prs.mebn", "1.24.0", "4.0.0"));
+			releases.add("unbbayes.prs.mebn!, 2.0.0");
+		}
+		return new Shelf(folder, null, offline, pages, java.awt.EventQueue::invokeLater, releases.toArray(new String[0]));
+	}
+
+	/** A plug-in that UnBBayes 5 has installed, with an older copy of UnBBayes 4 that stays when it is removed. */
+	public static Shelf removedWithACopyOfUnBBayes4(File root, Map<String, String[]> texts) throws IOException {
+		Folder folder = new Folder(root);
+		String name = "unbbayes.metaphor";
+		folder.install(Folder.list(name + ", 2.0.0"), name + " 2.0.0");
+		Folder.unzip(folder.getShared(), name + "-1.3.2", Folder.manifest(name, "1.3.2", "4.0.0"));
+		Map<String, PluginPage> pages = new HashMap<String, PluginPage>();
+		pages.put(name, page(texts.get(name)));
+		return new Shelf(folder, null, false, pages, java.awt.EventQueue::invokeLater, name + ", 2.0.0");
+	}
+
 	/** Puts a picture on the server. @return what the list says about it */
 	public static JSONObject picture(java.awt.image.BufferedImage image) throws IOException {
 		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();

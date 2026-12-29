@@ -244,10 +244,19 @@ public final class PluginShelf {
 	}
 
 	private static synchronized PluginFolderLock lock(File folder) throws IOException {
+		PluginFolderLock lock = lock(folder, 0);
+		lock.started();
+		return lock;
+	}
+
+	/**
+	 * The one lock of a folder that this program holds, for the start of the program and for the window.
+	 * @param patienceMs see {@link PluginFolderLock#open(File, long)}; only used when it is opened here
+	 */
+	static synchronized PluginFolderLock lock(File folder, long patienceMs) throws IOException {
 		PluginFolderLock lock = LOCKS.get(folder.getAbsoluteFile());
 		if (lock == null) {
-			lock = PluginFolderLock.open(folder, 0);
-			lock.started();
+			lock = PluginFolderLock.open(folder, patienceMs);
 			LOCKS.put(folder.getAbsoluteFile(), lock);
 		}
 		return lock;
