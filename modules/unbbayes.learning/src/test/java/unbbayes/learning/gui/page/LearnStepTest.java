@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
@@ -303,6 +304,90 @@ public class LearnStepTest {
 		assertEquals("Significance level: A number more than 0 and less than 1.", step.problem());
 	}
 
+	@Test
+	public void everyMethodCanBeLaidOutAndPaintedInBothLanguages() {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			LearnStep step = step(locale, data("x x x", "y y y", "x y x"));
+			click(step, "moreSettings");
+			for (LearningMethod method : LearningMethod.values()) {
+				if (method != LearningMethod.AVERAGED_HILL_CLIMBING) {
+					click(step, "method." + method.name());
+					paint(step, 900);
+				}
+			}
+		}
+	}
+
+	private static String lineUnderTheTitle(LearnStep step) {
+		return part(step, JTextArea.class, "learnLine").getText();
+	}
+
+	@Test
+	public void theLineUnderTheTitleIsTrue() {
+		LearnStep step = step();
+		assertEquals(WORDS.getString("learnReady"), lineUnderTheTitle(step));
+
+		type(step, LearningSetting.SEED, "7");
+		assertEquals(WORDS.getString("choicesSet"), lineUnderTheTitle(step));
+		type(step, LearningSetting.SEED, "x");
+		assertEquals("Seed: A whole number.", lineUnderTheTitle(step));
+		type(step, LearningSetting.SEED, "1");
+
+		click(step, "method.K2");
+		assertEquals(WORDS.getString("needsOrder"), lineUnderTheTitle(step));
+		click(step, "orderRight");
+		assertEquals(WORDS.getString("choicesSet"), lineUnderTheTitle(step));
+
+		LearnStep gaps = new LearnStep(WORDS, data("x x x", "y ? y", "x y x"));
+		assertEquals(WORDS.getString("learnReady"), lineUnderTheTitle(gaps));
+	}
+
+	@Test
+	public void theCheckAndTheAveragedMethodKeepTheirOwnResamples() {
+		LearnStep step = step();
+		type(step, LearningSetting.RESAMPLES, "500");
+		click(step, "method.AVERAGED_TABU");
+		assertEquals(50, step.request().getResamples());
+
+		type(step, LearningSetting.RESAMPLES, "80");
+		assertEquals(80, step.request().getResamples());
+		click(step, "method.GES");
+		assertEquals(500, step.request().getResamples());
+	}
+
+	@Test
+	public void theRecommendedSettingsAreOfferedOnlyWhenOneWasChanged() {
+		LearnStep step = step();
+		click(step, "moreSettings");
+		assertFalse(shows(step, "useRecommended"));
+
+		click(step, "method.PC_STABLE");
+		type(step, LearningSetting.SIGNIFICANCE, "0.01");
+		assertTrue(shows(step, "useRecommended"));
+
+		click(step, "useRecommended");
+		assertFalse(shows(step, "useRecommended"));
+		assertEquals("moreSettings", step.focused.getName());
+	}
+
+	@Test
+	public void theFocusStaysOnTheButtonUntilItGoesOff() {
+		LearnStep step = step();
+		click(step, "method.K2");
+		click(step, "chip.a");
+		click(step, "later");
+		assertEquals("later", step.focused.getName());
+
+		click(step, "later");
+		assertEquals("chip.a", step.focused.getName());
+
+		click(step, "method.K2");
+		LearnStep other = step();
+		click(other, "method.K2");
+		click(other, "useRecommendedMethod");
+		assertEquals("method.GES", other.focused.getName());
+	}
+
 	/** Pictures for the design review, painted off screen; set {@code -Dlearning.pictures=<folder>}. */
 	@Test
 	public void paintsPictures() throws Exception {
@@ -314,30 +399,59 @@ public class LearnStepTest {
 		try {
 			for (boolean dark : new boolean[] { false, true }) {
 				UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
-				for (String method : new String[] { "GES", "K2", "pt-GES", "pt-K2" }) {
-					Locale locale = new Locale(method.startsWith("pt-") ? "pt" : "en");
-					LearnStep step = new LearnStep(ResourceBundle.getBundle(PageResources.class.getName(), locale),
-							data("x x x", "y y y", "x y x"));
-					click(step, "method." + method.replace("pt-", ""));
-					click(step, "moreSettings");
-					JPanel window = new JPanel(new BorderLayout());
-					window.setBackground(CanvasPalette.current().canvas());
-					window.add(step.component());
-					// the narrow one is what is left beside the steps in the smallest window the page is made for
-					int width = method.startsWith("pt-") ? 600 : 900;
-					window.setSize(width, 1100);
-					for (int pass = 0; pass < 4; pass++) {
-						layout(window);
-					}
-					BufferedImage image = new BufferedImage(width, 1100, BufferedImage.TYPE_INT_RGB);
-					window.printAll(image.createGraphics());
-					ImageIO.write(image, "png",
-							new File(folder, (dark ? "dark-" : "light-") + "learn-" + method + ".png"));
-				}
+				String prefix = new File(folder, dark ? "dark-" : "light-").getPath();
+				LearnStep mmhc = step();
+				click(mmhc, "moreMethods");
+				click(mmhc, "method.MMHC");
+				click(mmhc, "moreSettings");
+				ImageIO.write(paint(mmhc, 900), "png", new File(prefix + "mmhc.png"));
+
+				LearnStep wrong = step();
+				click(wrong, "moreSettings");
+				type(wrong, LearningSetting.MOST_PARENTS, "-1");
+				click(wrong, "moreSettings");
+				ImageIO.write(paint(wrong, 900), "png", new File(prefix + "wrong-number.png"));
+
+				LearnStep order = step(new Locale("pt"), eight());
+				click(order, "method.K2");
+				click(order, "chip.tuberculose");
+				ImageIO.write(paint(order, 600), "png", new File(prefix + "pt-order.png"));
+
+				LearnStep start = step();
+				ImageIO.write(paint(start, 900), "png", new File(prefix + "start.png"));
 			}
 		} finally {
 			UIManager.setLookAndFeel(before);
 		}
+	}
+
+	private static Supplier<LearningRequest.Builder> eight() {
+		String[] names = { "asia", "tuberculose", "fumante", "cancer", "bronquite", "tb_ou_cancer", "raio_x", "dispneia" };
+		List<String[]> rows = new ArrayList<String[]>();
+		for (String value : new String[] { "sim", "nao" }) {
+			String[] row = new String[names.length];
+			Arrays.fill(row, value);
+			rows.add(row);
+		}
+		LearningData data = LearningData.of(new DataTable("t", Arrays.asList(names), rows), false);
+		return () -> LearningRequest.of(data);
+	}
+
+	private static LearnStep step(Locale locale, Supplier<LearningRequest.Builder> data) {
+		return new LearnStep(ResourceBundle.getBundle(PageResources.class.getName(), locale), data);
+	}
+
+	private static BufferedImage paint(LearnStep step, int width) {
+		JPanel window = new JPanel(new BorderLayout());
+		window.setBackground(CanvasPalette.current().canvas());
+		window.add(step.component());
+		window.setSize(width, 1100);
+		for (int pass = 0; pass < 4; pass++) {
+			layout(window);
+		}
+		BufferedImage image = new BufferedImage(width, 1100, BufferedImage.TYPE_INT_RGB);
+		window.printAll(image.createGraphics());
+		return image;
 	}
 
 	private static void layout(Component component) {

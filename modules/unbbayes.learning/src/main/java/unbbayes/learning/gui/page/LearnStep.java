@@ -1,5 +1,6 @@
 package unbbayes.learning.gui.page;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -104,6 +105,8 @@ public class LearnStep implements LearningStep {
 	private boolean showOthers, showMore, updating;
 	private String selected;
 	private Runnable changed = () -> { };
+	/** Where the focus was last sent; a test has no window to give it. */
+	Component focused;
 
 	/**
 	 * @param words the page's words
@@ -169,6 +172,7 @@ public class LearnStep implements LearningStep {
 		page.setName("learnStep");
 		title.setText(words.getString("learnQuestion"));
 		title.setName("learnQuestion");
+		subtitle.setName("learnLine");
 
 		Card methodCard = new Card();
 		methodCard.add(heading(words.getString("method")));
@@ -202,12 +206,10 @@ public class LearnStep implements LearningStep {
 		buildOrderCard();
 
 		Card settings = new Card();
-		JPanel top = new JPanel(new BorderLayout(UIScale.scale(12), 0));
+		JPanel top = new JPanel(new GridBagLayout());
 		top.setOpaque(false);
-		JPanel score = row(FlowLayout.LEFT);
 		scoreName.setText(words.getString("score"));
 		scoreName.setLabelFor(scores);
-		score.add(scoreName);
 		scores.setName("score");
 		scores.setRenderer(new DefaultListCellRenderer() {
 			private static final long serialVersionUID = 1L;
@@ -225,16 +227,22 @@ public class LearnStep implements LearningStep {
 				refresh();
 			}
 		});
-		score.add(scores);
-		top.add(score, BorderLayout.WEST);
-		top.add(scoreText, BorderLayout.CENTER);
+		GridBagConstraints line = new GridBagConstraints();
+		line.anchor = GridBagConstraints.BASELINE_LEADING;
+		line.insets = new Insets(0, 0, 0, UIScale.scale(12));
+		top.add(scoreName, line);
+		top.add(scores, line);
+		line.weightx = 1;
+		line.fill = GridBagConstraints.HORIZONTAL;
+		top.add(scoreText, line);
 		moreSettings.addActionListener(e -> {
 			showMore = !showMore;
 			refresh();
 		});
-		JPanel end = row(FlowLayout.RIGHT);
-		end.add(moreSettings);
-		top.add(end, BorderLayout.EAST);
+		line.weightx = 0;
+		line.fill = GridBagConstraints.NONE;
+		line.insets = new Insets(0, 0, 0, 0);
+		top.add(moreSettings, line);
 		settings.add(top);
 		check.setName("checkShares");
 		check.setText(words.getString("checkShares"));
@@ -266,7 +274,9 @@ public class LearnStep implements LearningStep {
 		useRecommended.addActionListener(e -> {
 			choices.useRecommended();
 			refresh();
+			focus(moreSettings);
 		});
+		useRecommended.setName("useRecommended");
 		more.add(left(useRecommended));
 		settings.add(more);
 
@@ -286,16 +296,17 @@ public class LearnStep implements LearningStep {
 		JPanel move = row(FlowLayout.RIGHT);
 		earlier.setName("earlier");
 		earlier.setText(words.getString("moveEarlier"));
-		earlier.addActionListener(e -> move(-1));
+		earlier.addActionListener(e -> move(-1, earlier));
 		later.setName("later");
 		later.setText(words.getString("moveLater"));
-		later.addActionListener(e -> move(1));
+		later.addActionListener(e -> move(1, later));
 		move.add(earlier);
 		move.add(later);
 		top.add(move, BorderLayout.EAST);
 		orderCard.add(top);
 		chips.setName("order");
 		chips.setOpaque(false);
+		flush(chips);
 		AbstractAction up = action(-1), down = action(1);
 		chips.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
 				.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, InputEvent.ALT_DOWN_MASK), "earlier");
@@ -309,9 +320,13 @@ public class LearnStep implements LearningStep {
 		orderWarning.text.setText(words.getString("orderNotSet"));
 		orderCard.add(orderWarning);
 		JPanel answers = row(FlowLayout.LEFT);
+		flush(answers);
 		recommendedMethod.setName("useRecommendedMethod");
 		recommendedMethod.setText(words.getString("useRecommendedMethod"));
-		recommendedMethod.addActionListener(e -> choose(LearningMethod.GES));
+		recommendedMethod.addActionListener(e -> {
+			choose(LearningMethod.GES);
+			focus(methods.get(LearningMethod.GES).button);
+		});
 		orderRight.setName("orderRight");
 		orderRight.setText(words.getString("orderRight"));
 		orderRight.addActionListener(e -> {
@@ -329,7 +344,7 @@ public class LearnStep implements LearningStep {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				move(by);
+				move(by, null);
 			}
 		};
 	}
@@ -338,7 +353,8 @@ public class LearnStep implements LearningStep {
 		return data.get().build().getVariables();
 	}
 
-	private void move(int by) {
+	/** @param pressed the button that was pressed, which keeps the focus while it is on; null for the keys */
+	private void move(int by, JButton pressed) {
 		List<String> order = choices.order(variables());
 		int from = order.indexOf(selected), to = from + by;
 		if (from < 0 || to < 0 || to >= order.size()) {
@@ -347,15 +363,24 @@ public class LearnStep implements LearningStep {
 		order.add(to, order.remove(from));
 		choices.setOrder(order);
 		refresh();
-		focusSelected();
+		if (pressed != null && pressed.isEnabled()) {
+			focus(pressed);
+		} else {
+			focusSelected();
+		}
 	}
 
 	private void focusSelected() {
 		for (Component chip : chips.getComponents()) {
 			if (((JToggleButton) chip).isSelected()) {
-				chip.requestFocusInWindow();
+				focus(chip);
 			}
 		}
+	}
+
+	private void focus(Component component) {
+		focused = component;
+		component.requestFocusInWindow();
 	}
 
 	private void choose(LearningMethod method) {
@@ -402,10 +427,8 @@ public class LearnStep implements LearningStep {
 		LearningMethod method = choices.method;
 		boolean k2 = method == LearningMethod.K2;
 
-		subtitle.setText(words.getString(k2 ? "needsOrder" : "learnReady"));
 		title.setFont(font(Font.BOLD, 6f));
 		title.setForeground(palette.text());
-		subtitle.setForeground(palette.mutedText());
 
 		for (MethodRow row : methods.values()) {
 			row.show(palette);
@@ -468,9 +491,21 @@ public class LearnStep implements LearningStep {
 				: changedCount == 0 ? words.getString("moreSettings")
 						: MessageFormat.format(words.getString("moreSettingsChanged"), changedCount));
 		more.setVisible(showMore);
+		useRecommended.getParent().setVisible(choices.hasChangedSettings());
+		showLine(variables, palette);
 		for (JButton link : new JButton[] { moreMethods, moreSettings, useRecommended }) {
 			link.setForeground(palette.accent());
 		}
+	}
+
+	/** The line under the title, which has to be true in every case. */
+	private void showLine(List<String> variables, CanvasPalette palette) {
+		String stops = problem();
+		String line = stops != null ? stops
+				: words.getString(choices.method == LearningMethod.K2 && !choices.isOrderSet(variables) ? "needsOrder"
+						: choices.isRecommended() ? "learnReady" : "choicesSet");
+		subtitle.setText(line);
+		subtitle.setForeground(stops != null ? palette.warning() : palette.mutedText());
 	}
 
 	private void showOrder(List<String> variables, CanvasPalette palette) {
@@ -482,9 +517,8 @@ public class LearnStep implements LearningStep {
 		ButtonGroup group = new ButtonGroup();
 		for (int i = 0; i < order.size(); i++) {
 			final String name = order.get(i);
-			JToggleButton chip = new JToggleButton((i + 1) + "  " + name, name.equals(selected));
+			JToggleButton chip = new Chip((i + 1) + "  " + name, name.equals(selected));
 			chip.setName("chip." + name);
-			chip.putClientProperty("JButton.buttonType", "roundRect");
 			chip.addActionListener(e -> {
 				selected = name;
 				refresh();
@@ -561,6 +595,11 @@ public class LearnStep implements LearningStep {
 		return row;
 	}
 
+	/** Takes away the gap that a flow leaves before its first part, so that it starts where the text above it does. */
+	private static void flush(JPanel flow) {
+		flow.setBorder(BorderFactory.createEmptyBorder(0, -UIScale.scale(6), 0, -UIScale.scale(6)));
+	}
+
 	private static JPanel left(JComponent component) {
 		JPanel row = new JPanel(new BorderLayout());
 		row.setOpaque(false);
@@ -633,9 +672,7 @@ public class LearnStep implements LearningStep {
 			button.setSelected(choices.method == method);
 			button.setFont(font(Font.BOLD, 0f));
 			button.setForeground(palette.text());
-			String resamples = choices.method == method && choices.wrong(LearningSetting.RESAMPLES) == null
-					? choices.text(LearningSetting.RESAMPLES).trim() : "50";
-			String text = MessageFormat.format(words.getString("about." + method.name()), resamples);
+			String text = MessageFormat.format(words.getString("about." + method.name()), choices.averagedResamples());
 			about.setText(text);
 			about.setForeground(palette.mutedText());
 			button.getAccessibleContext().setAccessibleDescription(text);
@@ -714,6 +751,43 @@ public class LearnStep implements LearningStep {
 			hint.setForeground(wrong != null ? palette.warning() : palette.mutedText());
 			field.putClientProperty("JComponent.outline", wrong != null ? "error" : null);
 			field.getAccessibleContext().setAccessibleDescription(text);
+		}
+	}
+
+	/** A variable in the order. The selected one is bold, filled and lined with the accent, not only another grey. */
+	private static final class Chip extends JToggleButton {
+		private static final long serialVersionUID = 1L;
+
+		Chip(String text, boolean selected) {
+			super(text, selected);
+			setContentAreaFilled(false);
+			setBorderPainted(false);
+			setFocusPainted(false);
+			setOpaque(false);
+			setFont(LearnStep.font(selected ? Font.BOLD : Font.PLAIN, 0f));
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(5), UIScale.scale(12), UIScale.scale(5),
+					UIScale.scale(12)));
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			CanvasPalette p = CanvasPalette.current();
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			int arc = getHeight() - 2;
+			g2.setColor(isSelected() ? p.selectionFill() : p.nodeFill());
+			g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, arc, arc);
+			g2.setColor(isSelected() ? p.accent() : p.controlOutline());
+			g2.setStroke(new BasicStroke(UIScale.scale(isSelected() ? 2f : 1f)));
+			g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, arc, arc);
+			if (isFocusOwner()) {
+				g2.setColor(p.text());
+				g2.setStroke(new BasicStroke(UIScale.scale(1f)));
+				g2.drawRoundRect(4, 4, getWidth() - 9, getHeight() - 9, arc - 6, arc - 6);
+			}
+			g2.dispose();
+			setForeground(p.text());
+			super.paintComponent(g);
 		}
 	}
 

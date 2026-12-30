@@ -55,6 +55,8 @@ class LearnChoices {
 	/** Null until somebody moves a variable or says that the order is right. */
 	private List<String> order;
 	private final Map<LearningSetting, String> typed = new EnumMap<LearningSetting, String>(LearningSetting.class);
+	/** The averaged method has its own number of resamples: there it says how often it learns. */
+	private String averagedResamples;
 
 	/** @return the score that the request gets: the chosen one, or BIC where the chosen one doesn't suit the method */
 	LearningScore score() {
@@ -145,16 +147,30 @@ class LearnChoices {
 
 	/** @return what the field shows */
 	String text(LearningSetting setting) {
-		String text = typed.get(setting);
+		String text = typed(setting);
 		return text == null ? recommended(setting) : text;
 	}
 
 	void type(LearningSetting setting, String text) {
-		if (text.equals(recommended(setting))) {
+		String kept = text.equals(recommended(setting)) ? null : text;
+		if (setting == LearningSetting.RESAMPLES && method.isAveraged()) {
+			averagedResamples = kept;
+		} else if (kept == null) {
 			typed.remove(setting);
 		} else {
-			typed.put(setting, text);
+			typed.put(setting, kept);
 		}
+	}
+
+	/** @return what was typed, or null while the setting is as recommended */
+	private String typed(LearningSetting setting) {
+		return setting == LearningSetting.RESAMPLES && method.isAveraged() ? averagedResamples : typed.get(setting);
+	}
+
+	/** @return how often the averaged method learns, as far as it is known */
+	String averagedResamples() {
+		String text = averagedResamples == null ? "50" : averagedResamples.trim();
+		return text.matches("[1-9]\\d{0,9}") ? text : "50";
 	}
 
 	/** @return why the field's text can't be used, or null */
@@ -241,16 +257,44 @@ class LearnChoices {
 	int changedCount() {
 		int count = 0;
 		for (LearningSetting setting : MORE) {
-			if (uses(setting) && (setting == LearningSetting.TURNING ? !turning : typed.containsKey(setting))) {
+			if (uses(setting) && isChanged(setting)) {
 				count++;
 			}
 		}
 		return count;
 	}
 
+	private boolean isChanged(LearningSetting setting) {
+		switch (setting) {
+			case TURNING:
+				return !turning;
+			case LIMIT_SPARSE_TESTS:
+				return noLimit;
+			default:
+				return typed(setting) != null;
+		}
+	}
+
+	/** @return whether a setting that the method has isn't as recommended, in its card or under <i>More settings</i> */
+	boolean hasChangedSettings() {
+		for (LearningSetting setting : LearningSetting.values()) {
+			if (uses(setting) && isChanged(setting)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return whether everything is as the page set it, or the check is off only because of missing values */
+	boolean isRecommended() {
+		return method == LearningMethod.GES && score() == LearningScore.BIC && !hasChangedSettings()
+				&& (checkShares || gapsStopTheCheck);
+	}
+
 	/** <i>Use the recommended settings</i>: every setting goes back; the method, score and order stay. */
 	void useRecommended() {
 		typed.clear();
+		averagedResamples = null;
 		turning = true;
 		noLimit = false;
 	}
@@ -291,7 +335,7 @@ class LearnChoices {
 			builder.score(score());
 		}
 		for (LearningSetting setting : LearningSetting.values()) {
-			if (isTyped(setting) && typed.containsKey(setting) && uses(setting) && wrong(setting) == null
+			if (isTyped(setting) && typed(setting) != null && uses(setting) && wrong(setting) == null
 					&& !text(setting).trim().isEmpty()) {
 				set(builder, setting);
 			}
