@@ -1,0 +1,804 @@
+package unbbayes.learning.gui.page;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.function.Supplier;
+
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
+import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
+import javax.swing.UIManager;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.CanvasPalette;
+import unbbayes.learning.api.LearningMethod;
+import unbbayes.learning.api.LearningProblem;
+import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningScore;
+import unbbayes.learning.api.LearningSetting;
+
+/**
+ * Step 3 of <i>Learn a network</i>, <i>How should it learn?</i> ({@code docs/design/learning-2.md}): the method with its
+ * settings, the score in words, <i>Check how often each arc comes back</i> and, for K2, the order.
+ * <p>
+ * The data and the variables come from the steps before, as a builder to fill in. <i>What you already know</i> is not
+ * here yet (#3136).
+ * <p>
+ * <b>Not yet public API:</b> it may change until Learning 2.0 ships.
+ */
+public class LearnStep implements LearningStep {
+
+	private static final LearningMethod[] MAIN = { LearningMethod.GES, LearningMethod.AVERAGED_TABU, LearningMethod.K2,
+			LearningMethod.PC_STABLE };
+	private static final LearningMethod[] OTHERS = { LearningMethod.MMHC, LearningMethod.TABU,
+			LearningMethod.HILL_CLIMBING, LearningMethod.B };
+
+	private final ResourceBundle words;
+	private final Supplier<LearningRequest.Builder> data;
+	final LearnChoices choices = new LearnChoices();
+
+	private final Page page = new Page();
+	private final JLabel title = new JLabel(), subtitle = new JLabel();
+	private final Map<LearningMethod, MethodRow> methods = new EnumMap<LearningMethod, MethodRow>(LearningMethod.class);
+	private final JButton moreMethods = link("moreMethods");
+	private final JPanel otherMethods = column();
+	private final Card orderCard = new Card();
+	private final JPanel chips = new JPanel(new WrapLayout());
+	private final JButton earlier = new JButton(), later = new JButton(), recommendedMethod = new JButton(),
+			orderRight = new JButton();
+	private final Warning orderWarning = new Warning();
+	private final JLabel scoreName = new JLabel(), scoreText = new JLabel();
+	private final JComboBox<LearningScore> scores = new JComboBox<LearningScore>();
+	private final JButton moreSettings = link("moreSettings");
+	private final JCheckBox check = new JCheckBox();
+	private final JLabel checkText = new JLabel();
+	private final Map<LearningSetting, Field> fields = new EnumMap<LearningSetting, Field>(LearningSetting.class);
+	private final JCheckBox turning = new JCheckBox(), noLimit = new JCheckBox();
+	private final JPanel more = column();
+	private final JPanel checkArea = column();
+	private final JButton useRecommended = link("useRecommended");
+
+	private boolean showOthers, showMore, updating;
+	private String selected;
+	private Runnable changed = () -> { };
+
+	/**
+	 * @param words the page's words
+	 * @param data  a new builder with the data and the chosen variables of the steps before; asked for each time
+	 */
+	public LearnStep(ResourceBundle words, Supplier<LearningRequest.Builder> data) {
+		this.words = words;
+		this.data = data;
+		build();
+		refresh();
+	}
+
+	@Override
+	public String name() {
+		return words.getString("learnStep");
+	}
+
+	@Override
+	public JComponent component() {
+		return page.scroll;
+	}
+
+	@Override
+	public String line() {
+		return words.getString("method." + choices.method.name());
+	}
+
+	@Override
+	public String problem() {
+		LearningSetting wrong = choices.firstWrong();
+		if (wrong != null) {
+			return MessageFormat.format(words.getString("fieldWrong"), words.getString("setting." + wrong.name()),
+					message(choices.wrong(wrong)));
+		}
+		LearningProblem problem = LearnChoices.stops(request());
+		if (problem == null) {
+			return null;
+		}
+		return MessageFormat.format(words.getString("problem." + problem.getKind().name()),
+				String.join(", ", problem.getVariables()));
+	}
+
+	@Override
+	public void onChange(Runnable run) {
+		changed = run;
+	}
+
+	/** @return the request of the choices as they are now; meaningful only while {@link #problem()} is null */
+	public LearningRequest request() {
+		return choices.applyTo(data.get()).build();
+	}
+
+	/** Reads the data again, after an earlier step changed. */
+	public void reload() {
+		refresh();
+	}
+
+	private String message(LearnChoices.Wrong wrong) {
+		return MessageFormat.format(words.getString(wrong.key), wrong.argument);
+	}
+
+	private void build() {
+		page.setName("learnStep");
+		title.setText(words.getString("learnQuestion"));
+		title.setName("learnQuestion");
+
+		Card methodCard = new Card();
+		methodCard.add(heading(words.getString("method")));
+		ButtonGroup group = new ButtonGroup();
+		for (LearningMethod method : MAIN) {
+			methodCard.add(methodRow(method, group));
+		}
+		for (LearningMethod method : OTHERS) {
+			otherMethods.add(methodRow(method, group));
+		}
+		moreMethods.addActionListener(e -> {
+			showOthers = !showOthers;
+			refresh();
+		});
+		methodCard.add(left(moreMethods));
+		methodCard.add(otherMethods);
+		// these belong to the choice of the method, so they need no More settings
+		for (LearningSetting setting : new LearningSetting[] { LearningSetting.SHARE_TO_KEEP, LearningSetting.LEAST_GAIN,
+				LearningSetting.SIGNIFICANCE }) {
+			methodCard.add(field(setting));
+		}
+		noLimit.setName("noLimit");
+		noLimit.setText(words.getString("noLimit"));
+		noLimit.setOpaque(false);
+		noLimit.addActionListener(e -> {
+			choices.noLimit = noLimit.isSelected();
+			refresh();
+		});
+		methodCard.add(left(noLimit));
+
+		buildOrderCard();
+
+		Card settings = new Card();
+		JPanel top = new JPanel(new BorderLayout(UIScale.scale(12), 0));
+		top.setOpaque(false);
+		JPanel score = row(FlowLayout.LEFT);
+		scoreName.setText(words.getString("score"));
+		scoreName.setLabelFor(scores);
+		score.add(scoreName);
+		scores.setName("score");
+		scores.setRenderer(new DefaultListCellRenderer() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
+					boolean focus) {
+				Object shown = value == null ? "" : words.getString("score." + ((LearningScore) value).name());
+				return super.getListCellRendererComponent(list, shown, index, isSelected, focus);
+			}
+		});
+		scores.addActionListener(e -> {
+			if (!updating && scores.getSelectedItem() != null) {
+				choices.score = (LearningScore) scores.getSelectedItem();
+				refresh();
+			}
+		});
+		score.add(scores);
+		score.add(scoreText);
+		top.add(score, BorderLayout.CENTER);
+		moreSettings.addActionListener(e -> {
+			showMore = !showMore;
+			refresh();
+		});
+		JPanel end = row(FlowLayout.RIGHT);
+		end.add(moreSettings);
+		top.add(end, BorderLayout.EAST);
+		settings.add(top);
+		check.setName("checkShares");
+		check.setText(words.getString("checkShares"));
+		check.setOpaque(false);
+		check.addActionListener(e -> {
+			choices.checkShares = check.isSelected();
+			refresh();
+		});
+		checkArea.add(left(check));
+		JPanel under = left(checkText);
+		under.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(24), 0, 0));
+		checkArea.add(under);
+		settings.add(checkArea);
+		for (LearningSetting setting : LearnChoices.MORE) {
+			if (setting == LearningSetting.TURNING) {
+				turning.setName("turning");
+				turning.setText(words.getString("setting.TURNING"));
+				turning.setOpaque(false);
+				turning.addActionListener(e -> {
+					choices.turning = turning.isSelected();
+					refresh();
+				});
+				more.add(left(turning));
+			} else {
+				more.add(field(setting));
+			}
+		}
+		useRecommended.setText(words.getString("useRecommended"));
+		useRecommended.addActionListener(e -> {
+			choices.useRecommended();
+			refresh();
+		});
+		more.add(left(useRecommended));
+		settings.add(more);
+
+		page.addRow(title);
+		page.addRow(subtitle);
+		page.addRow(methodCard);
+		page.addRow(orderCard);
+		page.addRow(settings);
+		page.finish();
+	}
+
+	private void buildOrderCard() {
+		orderCard.setName("orderCard");
+		JPanel top = new JPanel(new BorderLayout());
+		top.setOpaque(false);
+		top.add(heading(words.getString("orderTitle")), BorderLayout.CENTER);
+		JPanel move = row(FlowLayout.RIGHT);
+		earlier.setName("earlier");
+		earlier.setText(words.getString("moveEarlier"));
+		earlier.addActionListener(e -> move(-1));
+		later.setName("later");
+		later.setText(words.getString("moveLater"));
+		later.addActionListener(e -> move(1));
+		move.add(earlier);
+		move.add(later);
+		top.add(move, BorderLayout.EAST);
+		orderCard.add(top);
+		chips.setName("order");
+		chips.setOpaque(false);
+		AbstractAction up = action(-1), down = action(1);
+		chips.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+				.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, InputEvent.ALT_DOWN_MASK), "earlier");
+		chips.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+				.put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, InputEvent.ALT_DOWN_MASK), "later");
+		chips.getActionMap().put("earlier", up);
+		chips.getActionMap().put("later", down);
+		orderCard.add(chips);
+		orderWarning.setName("orderWarning");
+		orderWarning.label.setText(words.getString("orderNotSet"));
+		orderCard.add(orderWarning);
+		JPanel answers = row(FlowLayout.LEFT);
+		recommendedMethod.setName("useRecommendedMethod");
+		recommendedMethod.setText(words.getString("useRecommendedMethod"));
+		recommendedMethod.addActionListener(e -> choose(LearningMethod.GES));
+		orderRight.setName("orderRight");
+		orderRight.setText(words.getString("orderRight"));
+		orderRight.addActionListener(e -> {
+			choices.setOrder(choices.order(variables()));
+			refresh();
+		});
+		answers.add(recommendedMethod);
+		answers.add(orderRight);
+		orderCard.add(answers);
+	}
+
+	private AbstractAction action(final int by) {
+		return new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				move(by);
+			}
+		};
+	}
+
+	private List<String> variables() {
+		return data.get().build().getVariables();
+	}
+
+	private void move(int by) {
+		List<String> order = choices.order(variables());
+		int from = order.indexOf(selected), to = from + by;
+		if (from < 0 || to < 0 || to >= order.size()) {
+			return;
+		}
+		order.add(to, order.remove(from));
+		choices.setOrder(order);
+		refresh();
+		focusSelected();
+	}
+
+	private void focusSelected() {
+		for (Component chip : chips.getComponents()) {
+			if (((JToggleButton) chip).isSelected()) {
+				chip.requestFocusInWindow();
+			}
+		}
+	}
+
+	private void choose(LearningMethod method) {
+		choices.method = method;
+		refresh();
+	}
+
+	private JPanel methodRow(LearningMethod method, ButtonGroup group) {
+		MethodRow row = new MethodRow(method);
+		group.add(row.button);
+		methods.put(method, row);
+		return row;
+	}
+
+	private JPanel field(LearningSetting setting) {
+		Field field = new Field(setting);
+		fields.put(setting, field);
+		return field;
+	}
+
+	/** Shows the choices as they are, and tells the page. */
+	private void refresh() {
+		updating = true;
+		try {
+			show();
+		} finally {
+			updating = false;
+		}
+		page.revalidate();
+		page.repaint();
+		changed.run();
+	}
+
+	private void show() {
+		CanvasPalette palette = CanvasPalette.current();
+		LearningRequest request = data.get().build();
+		List<String> variables = request.getVariables();
+		choices.gapsStopTheCheck = false;
+		for (String variable : variables) {
+			if (request.getData().getMissingCount(variable) > 0) {
+				choices.gapsStopTheCheck = true;
+			}
+		}
+		LearningMethod method = choices.method;
+		boolean k2 = method == LearningMethod.K2;
+
+		subtitle.setText(words.getString(k2 ? "needsOrder" : "learnReady"));
+		title.setFont(font(Font.BOLD, 6f));
+		title.setForeground(palette.text());
+		subtitle.setForeground(palette.mutedText());
+
+		for (MethodRow row : methods.values()) {
+			row.show(palette);
+		}
+		boolean otherChosen = false;
+		for (LearningMethod other : OTHERS) {
+			otherChosen |= other == method;
+		}
+		otherMethods.setVisible(showOthers || otherChosen);
+		moreMethods.setVisible(!otherChosen);
+		moreMethods.setText(words.getString(showOthers ? "fewerMethods" : "moreMethods"));
+
+		orderCard.setVisible(k2);
+		if (k2) {
+			showOrder(variables, palette);
+		}
+
+		List<LearningScore> offered = LearnChoices.scores(method);
+		scores.removeAllItems();
+		for (LearningScore score : offered) {
+			scores.addItem(score);
+		}
+		boolean scored = !offered.isEmpty();
+		if (scored) {
+			scores.setSelectedItem(choices.score());
+			scoreText.setText(words.getString("scoreText." + choices.score().name()));
+		}
+		scoreName.setVisible(scored);
+		scores.setVisible(scored);
+		scoreText.setVisible(scored);
+		scoreName.setFont(font(Font.BOLD, 1f));
+		scoreName.setForeground(palette.text());
+		scoreText.setForeground(palette.mutedText());
+		scores.getAccessibleContext().setAccessibleDescription(scored ? scoreText.getText() : null);
+
+		checkArea.setVisible(!method.isAveraged());
+		check.setSelected(choices.checkShares && !choices.gapsStopTheCheck);
+		check.setEnabled(!choices.gapsStopTheCheck);
+		check.setForeground(palette.text());
+		int resamples = choices.wrong(LearningSetting.RESAMPLES) == null
+				? Integer.parseInt(choices.text(LearningSetting.RESAMPLES).trim())
+				: Integer.parseInt(choices.recommended(LearningSetting.RESAMPLES));
+		checkText.setText(choices.gapsStopTheCheck ? words.getString("checkGaps")
+				: MessageFormat.format(words.getString("checkSharesText"), resamples));
+		checkText.setForeground(palette.mutedText());
+		check.getAccessibleContext().setAccessibleDescription(checkText.getText());
+
+		for (Field field : fields.values()) {
+			field.show(palette);
+		}
+		turning.setVisible(choices.uses(LearningSetting.TURNING));
+		turning.setSelected(choices.turning);
+		turning.setForeground(palette.text());
+		noLimit.getParent().setVisible(choices.uses(LearningSetting.LIMIT_SPARSE_TESTS));
+		noLimit.setSelected(choices.noLimit);
+		noLimit.setForeground(palette.text());
+
+		int changedCount = choices.changedCount();
+		moreSettings.setText(showMore ? words.getString("fewerSettings")
+				: changedCount == 0 ? words.getString("moreSettings")
+						: MessageFormat.format(words.getString("moreSettingsChanged"), changedCount));
+		more.setVisible(showMore);
+		for (JButton link : new JButton[] { moreMethods, moreSettings, useRecommended }) {
+			link.setForeground(palette.accent());
+		}
+	}
+
+	private void showOrder(List<String> variables, CanvasPalette palette) {
+		List<String> order = choices.order(variables);
+		if (selected == null || !order.contains(selected)) {
+			selected = order.isEmpty() ? null : order.get(0);
+		}
+		chips.removeAll();
+		ButtonGroup group = new ButtonGroup();
+		for (int i = 0; i < order.size(); i++) {
+			final String name = order.get(i);
+			JToggleButton chip = new JToggleButton((i + 1) + "  " + name, name.equals(selected));
+			chip.setName("chip." + name);
+			chip.putClientProperty("JButton.buttonType", "roundRect");
+			chip.addActionListener(e -> {
+				selected = name;
+				refresh();
+				focusSelected();
+			});
+			group.add(chip);
+			chips.add(chip);
+		}
+		int at = order.indexOf(selected);
+		earlier.setEnabled(at > 0);
+		later.setEnabled(at >= 0 && at < order.size() - 1);
+		orderWarning.setVisible(!choices.isOrderSet());
+		orderWarning.label.setForeground(palette.text());
+		orderRight.setVisible(!choices.isOrderSet());
+		recommendedMethod.setVisible(!choices.isOrderSet());
+	}
+
+	private static Font font(int style, float more) {
+		Font base = UIManager.getFont("Label.font");
+		if (base == null) {
+			base = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
+		}
+		return base.deriveFont(style, base.getSize2D() + more);
+	}
+
+	private static JLabel heading(String text) {
+		JLabel heading = new JLabel(text) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void paintComponent(Graphics g) {
+				setForeground(CanvasPalette.current().text());
+				super.paintComponent(g);
+			}
+		};
+		heading.setFont(font(Font.BOLD, 1f));
+		return heading;
+	}
+
+	private static JButton link(String name) {
+		JButton link = new JButton();
+		link.setName(name);
+		link.putClientProperty("JButton.buttonType", "borderless");
+		return link;
+	}
+
+	private static JPanel column() {
+		JPanel column = new JPanel(new GridBagLayout()) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void addImpl(Component component, Object constraints, int index) {
+				super.addImpl(component, below(), index);
+			}
+		};
+		column.setOpaque(false);
+		return column;
+	}
+
+	private static GridBagConstraints below() {
+		GridBagConstraints c = new GridBagConstraints();
+		c.gridx = 0;
+		c.weightx = 1;
+		c.fill = GridBagConstraints.HORIZONTAL;
+		c.insets = new Insets(UIScale.scale(3), 0, UIScale.scale(3), 0);
+		return c;
+	}
+
+	private static JPanel row(int align) {
+		JPanel row = new JPanel(new FlowLayout(align, UIScale.scale(6), 0));
+		row.setOpaque(false);
+		return row;
+	}
+
+	private static JPanel left(JComponent component) {
+		JPanel row = new JPanel(new BorderLayout());
+		row.setOpaque(false);
+		row.add(component, BorderLayout.WEST);
+		return row;
+	}
+
+	/** A method to choose: its name, and one or two lines about it. */
+	private final class MethodRow extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final LearningMethod method;
+		final JRadioButton button = new JRadioButton();
+		private final JLabel about = new JLabel();
+
+		MethodRow(LearningMethod method) {
+			super(new BorderLayout());
+			this.method = method;
+			setOpaque(false);
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(8), UIScale.scale(6), UIScale.scale(8)));
+			button.setName("method." + method.name());
+			button.setText(words.getString("method." + method.name()));
+			button.setOpaque(false);
+			button.addActionListener(e -> choose(method));
+			about.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(24), 0, 0));
+			add(button, BorderLayout.NORTH);
+			add(about, BorderLayout.CENTER);
+		}
+
+		void show(CanvasPalette palette) {
+			button.setSelected(choices.method == method);
+			button.setFont(font(Font.BOLD, 0f));
+			button.setForeground(palette.text());
+			String resamples = choices.method == method && choices.wrong(LearningSetting.RESAMPLES) == null
+					? choices.text(LearningSetting.RESAMPLES).trim() : "50";
+			String text = MessageFormat.format(words.getString("about." + method.name()), resamples);
+			about.setText(text);
+			about.setForeground(palette.mutedText());
+			button.getAccessibleContext().setAccessibleDescription(text);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			if (choices.method == method) {
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g2.setColor(CanvasPalette.current().selectionFill());
+				g2.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.scale(12), UIScale.scale(12));
+				g2.dispose();
+			}
+		}
+	}
+
+	/** A setting with a text field: its name, the field, and a line that becomes the reason when the text is wrong. */
+	private final class Field extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final LearningSetting setting;
+		private final JLabel label = new JLabel(), hint = new JLabel();
+		private final JTextField field = new JTextField(8);
+
+		Field(LearningSetting setting) {
+			super(new GridBagLayout());
+			this.setting = setting;
+			setOpaque(false);
+			label.setText(words.getString("setting." + setting.name()));
+			label.setLabelFor(field);
+			field.setName("field." + setting.name());
+			field.getDocument().addDocumentListener(new DocumentListener() {
+				public void insertUpdate(DocumentEvent e) {
+					typed();
+				}
+
+				public void removeUpdate(DocumentEvent e) {
+					typed();
+				}
+
+				public void changedUpdate(DocumentEvent e) {
+					typed();
+				}
+			});
+			GridBagConstraints c = new GridBagConstraints();
+			c.anchor = GridBagConstraints.LINE_START;
+			c.insets = new Insets(0, 0, 0, UIScale.scale(12));
+			label.setPreferredSize(new Dimension(UIScale.scale(230), label.getPreferredSize().height));
+			add(label, c);
+			add(field, c);
+			c.weightx = 1;
+			c.fill = GridBagConstraints.HORIZONTAL;
+			add(hint, c);
+		}
+
+		private void typed() {
+			if (!updating) {
+				choices.type(setting, field.getText());
+				refresh();
+			}
+		}
+
+		void show(CanvasPalette palette) {
+			setVisible(choices.uses(setting));
+			// not while the person types in it: the text is already there
+			if (!field.getText().equals(choices.text(setting))) {
+				field.setText(choices.text(setting));
+			}
+			boolean on = choices.isOn(setting);
+			field.setEnabled(on);
+			label.setForeground(on ? palette.text() : palette.mutedText());
+			LearnChoices.Wrong wrong = on && choices.uses(setting) ? choices.wrong(setting) : null;
+			String text = wrong != null ? message(wrong) : words.getString("hint." + setting.name());
+			hint.setText(text);
+			hint.setForeground(wrong != null ? palette.warning() : palette.mutedText());
+			field.putClientProperty("JComponent.outline", wrong != null ? "error" : null);
+			field.getAccessibleContext().setAccessibleDescription(text);
+		}
+	}
+
+	/** A box with a rounded line around it. */
+	private static class Card extends JPanel {
+		private static final long serialVersionUID = 1L;
+
+		Card() {
+			super(new GridBagLayout());
+			setOpaque(false);
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(12), UIScale.scale(16), UIScale.scale(12),
+					UIScale.scale(16)));
+		}
+
+		@Override
+		protected void addImpl(Component component, Object constraints, int index) {
+			super.addImpl(component, below(), index);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			CanvasPalette p = CanvasPalette.current();
+			paintBox(this, g, p.nodeFill(), p.divider());
+		}
+	}
+
+	private static void paintBox(JComponent box, Graphics g, java.awt.Color fill, java.awt.Color line) {
+		Graphics2D g2 = (Graphics2D) g.create();
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		int arc = UIScale.scale(14);
+		g2.setColor(fill);
+		g2.fillRoundRect(0, 0, box.getWidth() - 1, box.getHeight() - 1, arc, arc);
+		g2.setColor(line);
+		g2.drawRoundRect(0, 0, box.getWidth() - 1, box.getHeight() - 1, arc, arc);
+		g2.dispose();
+	}
+
+	/** A sentence that asks for attention, with a shape and words, never the colour alone. */
+	private static final class Warning extends JPanel {
+		private static final long serialVersionUID = 1L;
+		final JLabel label = new JLabel();
+
+		Warning() {
+			super(new BorderLayout());
+			setOpaque(false);
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(12), UIScale.scale(8), UIScale.scale(12)));
+			add(label);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			CanvasPalette p = CanvasPalette.current();
+			paintBox(this, g, p.warningFill(), p.warning());
+		}
+	}
+
+	/** The page: its rows one under the other, as wide as the window, and scrolled when they don't fit. */
+	private static final class Page extends JPanel implements Scrollable {
+		private static final long serialVersionUID = 1L;
+		final JScrollPane scroll = new JScrollPane(this);
+
+		Page() {
+			super(new GridBagLayout());
+			setOpaque(false);
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(12), UIScale.scale(20), UIScale.scale(12),
+					UIScale.scale(20)));
+			scroll.setBorder(null);
+			scroll.setOpaque(false);
+			scroll.getViewport().setOpaque(false);
+			scroll.getVerticalScrollBar().setUnitIncrement(UIScale.scale(16));
+		}
+
+		void addRow(JComponent row) {
+			GridBagConstraints c = below();
+			c.insets = new Insets(UIScale.scale(4), 0, UIScale.scale(4), 0);
+			add(row, c);
+		}
+
+		/** Keeps the rows at the top. */
+		void finish() {
+			GridBagConstraints c = below();
+			c.weighty = 1;
+			add(new JLabel(), c);
+		}
+
+		public Dimension getPreferredScrollableViewportSize() {
+			return getPreferredSize();
+		}
+
+		public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+			return UIScale.scale(16);
+		}
+
+		public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+			return orientation == SwingConstants.VERTICAL ? visible.height : visible.width;
+		}
+
+		public boolean getScrollableTracksViewportWidth() {
+			return true;
+		}
+
+		public boolean getScrollableTracksViewportHeight() {
+			return false;
+		}
+	}
+
+	/** A flow that takes as many lines as its width asks for. */
+	private static final class WrapLayout extends FlowLayout {
+		private static final long serialVersionUID = 1L;
+
+		WrapLayout() {
+			super(FlowLayout.LEFT, UIScale.scale(6), UIScale.scale(6));
+		}
+
+		@Override
+		public Dimension preferredLayoutSize(Container target) {
+			int width = target.getWidth() > 0 ? target.getWidth() : UIScale.scale(600);
+			int x = getHgap(), y = getVgap(), line = 0;
+			for (Component component : target.getComponents()) {
+				Dimension size = component.getPreferredSize();
+				if (x > getHgap() && x + size.width > width - getHgap()) {
+					x = getHgap();
+					y += line + getVgap();
+					line = 0;
+				}
+				x += size.width + getHgap();
+				line = Math.max(line, size.height);
+			}
+			return new Dimension(width, y + line + getVgap());
+		}
+
+		@Override
+		public Dimension minimumLayoutSize(Container target) {
+			return preferredLayoutSize(target);
+		}
+	}
+}

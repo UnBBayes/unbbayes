@@ -1,0 +1,292 @@
+package unbbayes.learning.gui.page;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.function.Supplier;
+
+import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.LookAndFeel;
+import javax.swing.UIManager;
+
+import org.junit.Test;
+
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+
+import unbbayes.learning.api.LearningData;
+import unbbayes.learning.api.LearningMethod;
+import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningScore;
+import unbbayes.learning.api.LearningSetting;
+import unbbayes.actions.DataTable;
+import unbbayes.draw.CanvasPalette;
+
+/** Step 3 of Learning 2.0, <i>Learn</i> (#3135): the method, its settings, the score and the order for K2. */
+public class LearnStepTest {
+
+	private static final ResourceBundle WORDS = ResourceBundle.getBundle(PageResources.class.getName(), Locale.ENGLISH);
+
+	private static Supplier<LearningRequest.Builder> data(String... rows) {
+		List<String[]> table = new ArrayList<String[]>();
+		for (String row : rows) {
+			String[] cells = row.split(" ");
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = cells[i].equals("?") ? null : cells[i];
+			}
+			table.add(cells);
+		}
+		LearningData data = LearningData.of(new DataTable("t", Arrays.asList("a", "b", "c"), table), false);
+		return () -> LearningRequest.of(data);
+	}
+
+	private static LearnStep step() {
+		return new LearnStep(WORDS, data("x x x", "y y y", "x y x"));
+	}
+
+	private static Component find(Container in, String name) {
+		for (Component component : in.getComponents()) {
+			if (name.equals(component.getName())) {
+				return component;
+			}
+			if (component instanceof Container) {
+				Component inside = find((Container) component, name);
+				if (inside != null) {
+					return inside;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static <T extends Component> T part(LearnStep step, Class<T> type, String name) {
+		return type.cast(find(step.component(), name));
+	}
+
+	private static void click(LearnStep step, String name) {
+		part(step, AbstractButton.class, name).doClick();
+	}
+
+	private static void type(LearnStep step, LearningSetting setting, String text) {
+		part(step, JTextField.class, "field." + setting.name()).setText(text);
+	}
+
+	/** Visible up to the step itself: a test has no window. */
+	private static boolean shows(LearnStep step, String name) {
+		for (Component c = find(step.component(), name); c != step.component(); c = c.getParent()) {
+			if (c == null || !c.isVisible()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@Test
+	public void theRecommendedChoicesAreSet() {
+		LearnStep step = step();
+		LearningRequest request = step.request();
+
+		assertNull(step.problem());
+		assertEquals(LearningMethod.GES, request.getMethod());
+		assertEquals(LearningScore.BIC, request.getScore());
+		assertEquals(200, request.getResamples());
+		assertFalse(request.isSet(LearningSetting.MOST_PARENTS));
+		assertEquals("Find the arcs from the data", step.line());
+	}
+
+	@Test
+	public void aWrongNumberStopsAndNamesTheField() {
+		LearnStep step = step();
+		type(step, LearningSetting.MOST_PARENTS, "-1");
+		assertEquals("Most parents for one variable: A whole number, 0 or more.", step.problem());
+
+		type(step, LearningSetting.MOST_PARENTS, "3000000000");
+		assertEquals("Most parents for one variable: A whole number up to " + String.format("%,d", Integer.MAX_VALUE) + ".", step.problem());
+
+		type(step, LearningSetting.MOST_PARENTS, "3");
+		type(step, LearningSetting.SEED, "-3000000000");
+		assertNull(step.problem());
+		assertEquals(3, step.request().getMostParents());
+		assertEquals(-3000000000L, step.request().getSeed());
+	}
+
+	@Test
+	public void theCardSaysHowManySettingsChangedAndCanSetThemBack() {
+		LearnStep step = step();
+		type(step, LearningSetting.MOST_STEPS, "5");
+		click(step, "turning");
+		assertEquals("More settings (2 changed)", part(step, AbstractButton.class, "moreSettings").getText());
+
+		click(step, "useRecommended");
+		assertEquals("More settings", part(step, AbstractButton.class, "moreSettings").getText());
+		assertTrue(step.request().isTurning());
+		assertFalse(step.request().getMostSteps().isPresent());
+	}
+
+	@Test
+	public void resamplesAreOffWhileNothingIsChecked() {
+		LearnStep step = step();
+		type(step, LearningSetting.RESAMPLES, "20");
+		click(step, "checkShares");
+
+		assertFalse(part(step, JTextField.class, "field.RESAMPLES").isEnabled());
+		assertEquals(0, step.request().getResamples());
+
+		click(step, "checkShares");
+		assertEquals(20, step.request().getResamples());
+	}
+
+	/** The Uber TL's point: the averaged method has no box, and there the number is how often it learns. */
+	@Test
+	public void resamplesAreAlwaysOnWithTheAveragedMethod() {
+		LearnStep step = step();
+		click(step, "checkShares");
+		click(step, "method.AVERAGED_TABU");
+
+		assertFalse(shows(step, "checkShares"));
+		assertTrue(part(step, JTextField.class, "field.RESAMPLES").isEnabled());
+		assertEquals(50, step.request().getResamples());
+		assertNull(step.problem());
+	}
+
+	@Test
+	public void withMissingValuesTheArcsAreNotCheckedAndTheAveragedMethodIsStopped() {
+		LearnStep step = new LearnStep(WORDS, data("x x x", "y ? y", "x y x"));
+
+		assertFalse(part(step, AbstractButton.class, "checkShares").isEnabled());
+		assertEquals(0, step.request().getResamples());
+		assertNull(step.problem());
+
+		click(step, "method.AVERAGED_TABU");
+		assertEquals("This method needs complete rows. These variables have missing values: b.", step.problem());
+	}
+
+	@Test
+	public void aScoreThatDoesNotSuitTheMethodIsNotOffered() {
+		assertFalse(LearnChoices.scores(LearningMethod.GES).contains(LearningScore.GH));
+		assertFalse(LearnChoices.scores(LearningMethod.K2).contains(LearningScore.GHS));
+		assertTrue(LearnChoices.scores(LearningMethod.TABU).contains(LearningScore.GH));
+		assertTrue(LearnChoices.scores(LearningMethod.PC_STABLE).isEmpty());
+
+		LearnStep step = step();
+		click(step, "method.TABU");
+		step.choices.score = LearningScore.GH;
+		click(step, "method.GES");
+		assertEquals(LearningScore.BIC, step.request().getScore());
+		assertNull(step.problem());
+	}
+
+	@Test
+	public void everyMethodBuildsARequestWithOnlyItsOwnSettings() {
+		LearnStep step = step();
+		type(step, LearningSetting.MOST_STEPS, "4");
+		for (LearningMethod method : LearningMethod.values()) {
+			if (method == LearningMethod.AVERAGED_HILL_CLIMBING) {
+				continue; // not offered
+			}
+			click(step, "method." + method.name());
+			assertNull(method.name(), step.problem());
+			assertEquals(method.name() + " " + step.request().check(), 0, step.request().check().stream()
+					.filter(p -> p.getKind().name().equals("SETTING_NOT_USED")).count());
+		}
+	}
+
+	@Test
+	public void theOrderIsSaidToBeUnsetUntilThePersonSetsIt() {
+		LearnStep step = step();
+		assertFalse(shows(step, "orderCard"));
+		click(step, "method.K2");
+
+		assertTrue(shows(step, "orderWarning"));
+		assertFalse(step.request().isSet(LearningSetting.ORDER));
+
+		click(step, "chip.a");
+		click(step, "later");
+		assertEquals(Arrays.asList("b", "a", "c"), step.request().getOrder());
+		assertFalse(shows(step, "orderWarning"));
+		assertFalse(shows(step, "orderRight"));
+	}
+
+	@Test
+	public void theRecommendedMethodIsOneClickFromTheOrder() {
+		LearnStep step = step();
+		click(step, "method.K2");
+		click(step, "useRecommendedMethod");
+
+		assertEquals(LearningMethod.GES, step.request().getMethod());
+		assertFalse(shows(step, "orderCard"));
+	}
+
+	@Test
+	public void theOtherSettingsOfTheMethodAreInItsCard() {
+		LearnStep step = step();
+		click(step, "method.AVERAGED_TABU");
+		type(step, LearningSetting.SHARE_TO_KEEP, "70");
+		assertEquals(0.7, step.request().getShareToKeep(), 1e-9);
+
+		click(step, "method.PC_STABLE");
+		type(step, LearningSetting.SIGNIFICANCE, "0,01");
+		click(step, "noLimit");
+		assertEquals(0.01, step.request().getSignificance(), 1e-9);
+		assertFalse(step.request().isLimitSparseTests());
+
+		type(step, LearningSetting.SIGNIFICANCE, "1");
+		assertEquals("Significance level: A number more than 0 and less than 1.", step.problem());
+	}
+
+	/** Pictures for the design review, painted off screen; set {@code -Dlearning.pictures=<folder>}. */
+	@Test
+	public void paintsPictures() throws Exception {
+		String folder = System.getProperty("learning.pictures");
+		if (folder == null) {
+			return;
+		}
+		LookAndFeel before = UIManager.getLookAndFeel();
+		try {
+			for (boolean dark : new boolean[] { false, true }) {
+				UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
+				for (String method : new String[] { "GES", "K2" }) {
+					LearnStep step = step();
+					click(step, "method." + method);
+					click(step, "moreSettings");
+					JPanel window = new JPanel(new BorderLayout());
+					window.setBackground(CanvasPalette.current().canvas());
+					window.add(step.component());
+					window.setSize(900, 900);
+					layout(window);
+					layout(window);
+					BufferedImage image = new BufferedImage(900, 900, BufferedImage.TYPE_INT_RGB);
+					window.printAll(image.createGraphics());
+					ImageIO.write(image, "png",
+							new File(folder, (dark ? "dark-" : "light-") + "learn-" + method + ".png"));
+				}
+			}
+		} finally {
+			UIManager.setLookAndFeel(before);
+		}
+	}
+
+	private static void layout(Component component) {
+		if (component instanceof Container) {
+			((Container) component).doLayout();
+			for (Component child : ((Container) component).getComponents()) {
+				layout(child);
+			}
+		}
+	}
+}
