@@ -105,6 +105,11 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		}
 
 		@Override
+		public String getReaderId() {
+			return format.getReaderId();
+		}
+
+		@Override
 		public boolean recognises(File file) throws IOException {
 			return format.recognises(file); // else no model file is opened without the question
 		}

@@ -10,6 +10,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import unbbayes.controller.ConfigurationsController;
+import unbbayes.gui.Configurations;
 import unbbayes.util.Debug;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Graph;
@@ -92,7 +94,13 @@ public class FileExtensionIODelegator implements BaseIO {
 			return this.lastLoadIO.load(input);
 		} else if (compatibleIOs.size() > 1) {
 			// several take the extension: if only one knows the content, that one reads it (issue #2223)
-			BaseIO sure = onlySureOne(compatibleIOs, input);
+			Configurations settings = ConfigurationsController.getInstance().getConfigurations();
+			boolean askAgain = settings.takeAskAgain(input.toString());
+			// what the user chose before for this file comes before what the content says
+			BaseIO sure = askAgain ? null : remembered(compatibleIOs, settings.getReader(input.toString()));
+			if (sure == null && !askAgain) {
+				sure = onlySureOne(compatibleIOs, input);
+			}
 			if (sure == null) {
 				throw new MoreThanOneCompatibleIOException(compatibleIOs);
 			}
@@ -103,6 +111,7 @@ public class FileExtensionIODelegator implements BaseIO {
 				return read;
 			} catch (IOException | RuntimeException | LinkageError e) {
 				// it knew the content but could not read it: the user chooses among the others and is told what failed
+				settings.setReader(input.toString(), null);
 				List<BaseIO> others = new ArrayList<BaseIO>(compatibleIOs);
 				others.remove(sure);
 				MoreThanOneCompatibleIOException ask = new MoreThanOneCompatibleIOException(e.getMessage(), e, others);
@@ -248,6 +257,16 @@ public class FileExtensionIODelegator implements BaseIO {
 	 * @author Shou Matsumoto
 	 *
 	 */
+	/** @return the reader with the id, or null */
+	private static BaseIO remembered(List<BaseIO> readers, String id) {
+		for (BaseIO reader : readers) {
+			if (reader.getReaderId().equals(id)) {
+				return reader;
+			}
+		}
+		return null;
+	}
+
 	public class MoreThanOneCompatibleIOException extends IOException {
 		private BaseIO failedIO;
 

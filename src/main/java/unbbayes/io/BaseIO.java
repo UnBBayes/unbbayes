@@ -148,4 +148,12 @@ public interface BaseIO {
 	public default boolean recognises(File file) throws IOException {
 		return false;
 	}
+
+	/**
+	 * @return what the choice of this reader for a file is remembered by. A reader that wraps another answers with that one's
+	 * @since 5.0.0
+	 */
+	public default String getReaderId() {
+		return getClass().getName();
+	}
 }

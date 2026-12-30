@@ -12,6 +12,7 @@ import java.util.ResourceBundle;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -19,6 +20,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
 import javax.swing.UIManager;
 
+import unbbayes.controller.ConfigurationsController;
 import unbbayes.io.BaseIO;
 import unbbayes.io.DneIO;
 import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
@@ -48,6 +50,11 @@ public final class OpenAs {
 	/** Asks which reader to use, or null to cancel; a test answers without a window. */
 	public interface Question {
 		BaseIO ask(String text, List<BaseIO> readers);
+
+		/** @return whether the user wants the last choice kept for the file */
+		default boolean remember() {
+			return true;
+		}
 	}
 
 	private OpenAs() { }
@@ -63,7 +70,18 @@ public final class OpenAs {
 
 	/** @return the question as a dialog over the component */
 	public static Question dialog(Component parent) {
-		return (text, readers) -> ask(parent, text, readers);
+		JCheckBox remember = new JCheckBox(text("openAsRemember"), true);
+		return new Question() {
+			@Override
+			public BaseIO ask(String text, List<BaseIO> readers) {
+				return OpenAs.ask(parent, text, readers, remember);
+			}
+
+			@Override
+			public boolean remember() {
+				return remember.isSelected();
+			}
+		};
 	}
 
 	/** As {@link #read(Component, File, MoreThanOneCompatibleIOException)}, with another way to ask. */
@@ -79,7 +97,10 @@ public final class OpenAs {
 				return null;
 			}
 			try {
-				return new Read(chosen, chosen.load(file));
+				Graph graph = chosen.load(file);
+				ConfigurationsController.getInstance().getConfigurations().setReader(file.toString(),
+						question.remember() ? chosen.getReaderId() : null);
+				return new Read(chosen, graph);
 			} catch (IOException | RuntimeException | LinkageError e) {
 				if (readers.size() == 1) {
 					throw e; // nothing else to offer: the usual error message says it
@@ -142,9 +163,18 @@ public final class OpenAs {
 		return panel;
 	}
 
-	private static BaseIO ask(Component parent, String text, List<BaseIO> readers) {
+	/** The check box, apart from the choices: it says something about all of them. */
+	static JPanel below(JCheckBox remember) {
+		JPanel below = new JPanel(new BorderLayout());
+		below.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+		below.add(remember);
+		return below;
+	}
+
+	private static BaseIO ask(Component parent, String text, List<BaseIO> readers, JCheckBox remember) {
 		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
 		JPanel panel = panel(text, readers, buttons);
+		panel.add(below(remember), BorderLayout.SOUTH);
 		Object[] options = { text("openAsOpen"), text("openAsCancel") };
 		JOptionPane pane = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null, options, options[0]) {
 			@Override

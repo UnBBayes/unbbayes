@@ -14,7 +14,11 @@ import java.util.List;
 
 import javax.swing.JRadioButton;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
+
+import unbbayes.controller.ConfigurationsController;
 
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
@@ -31,6 +35,7 @@ public class OpenAsTest {
 	private static final class Reader extends NetIO {
 		final String name;
 		boolean sure;
+		@Override public String getReaderId() { return name; }
 		String failure;
 		RuntimeException broken;
 		final Graph read = new ProbabilisticNetwork("read");
@@ -59,19 +64,28 @@ public class OpenAsTest {
 
 	/** @return the question that the delegator of the two readers raises for the file */
 	private MoreThanOneCompatibleIOException question() throws IOException {
-		FileExtensionIODelegator delegator = new FileExtensionIODelegator() {
+		try {
+			delegator().load(file);
+		} catch (MoreThanOneCompatibleIOException several) {
+			return several;
+		}
+		throw new AssertionError("no question");
+	}
+
+	private FileExtensionIODelegator delegator() {
+		return new FileExtensionIODelegator() {
 			{
 				setDelegators(new ArrayList<BaseIO>());
 				getDelegators().add(one);
 				getDelegators().add(two);
 			}
 		};
-		try {
-			delegator.load(file);
-		} catch (MoreThanOneCompatibleIOException several) {
-			return several;
-		}
-		throw new AssertionError("no question");
+	}
+
+	@Before
+	@After
+	public void forget() {
+		ConfigurationsController.getInstance().getConfigurations().setReader(file.toString(), null);
 	}
 
 	@Test
@@ -79,6 +93,7 @@ public class OpenAsTest {
 		OpenAs.Read read = OpenAs.read(file, question(), (text, readers) -> readers.get(1));
 		assertSame(two, read.io);
 		assertSame(two.read, read.graph);
+		forget();
 		assertNull(OpenAs.read(file, question(), (text, readers) -> null));
 	}
 
@@ -118,6 +133,30 @@ public class OpenAsTest {
 		} catch (IOException e) {
 			assertEquals("second", e.getMessage());
 		}
+	}
+
+	@Test
+	public void theChoiceIsRememberedForTheFileAndOpenAsAsksAgain() throws Exception {
+		Configurations settings = ConfigurationsController.getInstance().getConfigurations();
+		settings.setReader(file.toString(), null);
+		OpenAs.read(file, question(), (text, readers) -> readers.get(0));
+		assertEquals(one.getReaderId(), settings.getReader(file.toString()));
+		assertSame("no question the next time", one.read, delegator().load(file));
+		settings.askAgain(file.toString());
+		assertEquals(2, question().getIOs().size());
+		one.failure = "gone";
+		MoreThanOneCompatibleIOException several = question();
+		assertSame(one, several.getFailedIO());
+		assertNull("forgotten", settings.getReader(file.toString()));
+	}
+
+	@Test
+	public void theChoiceIsNotKeptIfTheUserSaysSo() throws Exception {
+		OpenAs.read(file, question(), new OpenAs.Question() {
+			@Override public BaseIO ask(String text, List<BaseIO> readers) { return readers.get(0); }
+			@Override public boolean remember() { return false; }
+		});
+		assertNull(ConfigurationsController.getInstance().getConfigurations().getReader(file.toString()));
 	}
 
 	/** The core's reader has a plain name; the first button is selected; a name is never read as HTML; a long text wraps. */

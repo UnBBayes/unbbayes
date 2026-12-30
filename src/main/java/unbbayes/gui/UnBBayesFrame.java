@@ -2161,6 +2161,10 @@ public class UnBBayesFrame extends JFrame {
 		JMenuItem openItem = new JMenuItem(resource.getString("openItem"),
 				iconController.getOpenIcon());
 		JMenuItem galleryItem = new JMenuItem(resource.getString("galleryOpenItem"));
+		JMenuItem openAsItem = new JMenuItem(OpenAs.text("openAsTitle"));
+		OpenFileUsingModulesActionListener alOpenAs = new OpenFileUsingModulesActionListener(null);
+		alOpenAs.asks = true;
+		openAsItem.addActionListener(alOpenAs);
 		galleryItem.setMnemonic(resource.getString("galleryOpenItemMn").charAt(0));
 		galleryItem.addActionListener(ev -> showGallery());
 		JMenuItem exampleItem = new JMenuItem(resource.getString("exampleOpenItem"));
@@ -2360,6 +2364,7 @@ public class UnBBayesFrame extends JFrame {
 			lafMenu.add(motifItem);
 			lafMenu.add(homeItem);
 		}
+		fileMenu.insert(openAsItem, java.util.Arrays.asList(fileMenu.getMenuComponents()).indexOf(openItem) + 1);
 
 		tbMenu.add(tbNewProject);
 		tbMenu.add(tbFile);
@@ -3505,6 +3510,8 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	public class OpenFileUsingModulesActionListener implements ActionListener {
 		private File file = null;
+		/** Whether this is <i>File &gt; Open as</i>, which asks for the reader even if it is known. */
+		private boolean asks;
 		/** What {@link #file} is an example of; null for the user's own files. */
 		private ExampleLibrary.Example example = null;
 
@@ -3646,6 +3653,9 @@ public class UnBBayesFrame extends JFrame {
 
 				try {
 					// loading network
+					if (asks) {
+						ConfigurationsController.getInstance().getConfigurations().askAgain(currentFile.toString());
+					}
 					UnBBayesModule mod = example == null ? controller.loadNet(currentFile, selectedModule)
 							: loadCopy(currentFile, selectedModule, example.getName());
 
