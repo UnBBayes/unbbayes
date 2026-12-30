@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import java.awt.FlowLayout;
+import javax.swing.JTabbedPane;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl;
 import javax.accessibility.AccessibleContext;
 import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.TableKeys;
@@ -96,6 +100,8 @@ class ModelTableDock extends JPanel {
 	};
 	/** the table of a chance node that is shown, or null */
 	private PotentialTable numbers;
+	/** what the title line has for this table before <i>Fill</i>: the buttons of its tabs, and its pages */
+	private final JPanel extras = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
 	private final TableModelListener changed = e -> SwingUtilities.invokeLater(() -> {
 		hideRefusal(); // the line speaks of the table as it was
@@ -209,6 +215,7 @@ class ModelTableDock extends JPanel {
 		});
 		JPanel end = new JPanel();
 		end.setLayout(new BoxLayout(end, BoxLayout.LINE_AXIS));
+		end.add(extras);
 		end.add(fill);
 		end.add(Box.createHorizontalStrut(UIScale.scale(8)));
 		end.add(close);
@@ -439,6 +446,7 @@ class ModelTableDock extends JPanel {
 			table.putClientProperty(CptTableListener.SAY, (Consumer<String>) this::say);
 			TableKeys.install(table);
 			followNextPage(table);
+			followPages(table);
 			if (numbers != null) {
 				fill.setVisible(true);
 				filled = table;
@@ -455,15 +463,68 @@ class ModelTableDock extends JPanel {
 				}
 				place.add(under, BorderLayout.SOUTH);
 				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
-					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && filled == table) {
 						under.setVisible(table.isShowing());
 						fill.setVisible(table.isShowing());
 					}
 				});
 			}
+		} else if (in instanceof JTabbedPane && ((JTabbedPane) in).getTabCount() > 0) {
+			// the first tab has the table; a table that a plug-in's tab has of its own gets no totals, and no Fill
+			follow(((JTabbedPane) in).getComponentAt(0));
 		} else if (in instanceof Container) {
 			for (Component child : ((Container) in).getComponents()) {
 				follow(child);
+			}
+		}
+	}
+
+	/** Puts the pages of a table in pages on the title line. */
+	private void followPages(JTable table) {
+		Object pages = table.getClientProperty(PagedGUIPotentialTableFactoryImpl.PAGES);
+		if (!(pages instanceof PagedGUIPotentialTableImpl)) {
+			return;
+		}
+		PagedGUIPotentialTableImpl paged = (PagedGUIPotentialTableImpl) pages;
+		CasePager pager = new CasePager(paged, words, this, () -> SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> {
+			JTable now = paged.getTable(); // once the new page is followed
+			if (now.getRowCount() > 0 && now.getColumnCount() > 1) {
+				now.changeSelection(0, 1, false, false);
+				now.requestFocusInWindow();
+			}
+		})));
+		extras.add(pager, 0);
+		boolean more = paged.getCurrentPageCell() + paged.getPageSize() < paged.getPotentialTable().tableSize();
+		table.putClientProperty(TableKeys.NEXT_PAGE, more ? (Runnable) () -> pager.turn(1) : null);
+		table.addHierarchyListener(e -> { // not under another tab
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+				pager.setVisible(table.isShowing());
+			}
+		});
+	}
+
+	/** Takes away the pages; the buttons of the tabs stay with their content. */
+	private void forgetPages() {
+		for (Component extra : extras.getComponents()) {
+			if (extra instanceof CasePager) {
+				extras.remove(extra);
+			}
+		}
+		for (String name : new String[] {"previousCases", "nextCases"}) {
+			getActionMap().remove(name);
+		}
+	}
+
+	/** Puts the buttons of the content's tabs on the title line. */
+	private void showTabs(Component in) {
+		if (in instanceof JTabbedPane) {
+			extras.add(new TabButtons((JTabbedPane) in, () -> {
+				split.revalidate();
+				place.repaint();
+			}));
+		} else if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				showTabs(child);
 			}
 		}
 	}
@@ -517,6 +578,7 @@ class ModelTableDock extends JPanel {
 	private void forgetTables() {
 		fill.setVisible(false);
 		filled = null;
+		forgetPages();
 		Component totals = ((BorderLayout) place.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
 		if (totals != null) {
 			place.remove(totals);
@@ -542,6 +604,7 @@ class ModelTableDock extends JPanel {
 			place.remove(content);
 		}
 		forgetTables();
+		extras.removeAll();
 		unsay();
 		content = table;
 		boolean chance = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode;
@@ -550,6 +613,7 @@ class ModelTableDock extends JPanel {
 		if (content != null) {
 			askForItsRows(content);
 			place.add(content, BorderLayout.CENTER);
+			showTabs(content);
 			follow(content);
 		}
 		owned = owner;

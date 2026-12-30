@@ -428,7 +428,7 @@ final class OptionsDialog extends JDialog {
 		}
 		controller.getSingleEntityNetwork().setCreateLog(log.isSelected());
 		controller.getSENController().setToGroupCPTHeaders(grouped.isSelected());
-		window.getNetWindowEdition().setUseFloatingColumn(firstColumn.isSelected() && !paged.isSelected());
+		window.getNetWindowEdition().setUseFloatingColumn(firstColumn.isSelected()); // kept also while tables are in pages
 		if (paged.isSelected() != options.isPaged()) {
 			controller.getSENController().setGUIPotentialTableFactory(
 					paged.isSelected() ? new PagedGUIPotentialTableFactoryImpl() : new GUIPotentialTableFactoryImpl());

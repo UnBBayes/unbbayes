@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.Rectangle;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -904,7 +905,10 @@ public class PNEditionPane extends JPanel {
 		
 		
 		if (isUseFloatingColumn()
-				&& (table.getTable().getColumnModel() instanceof GroupableTableColumnModel)) {
+				&& (table.getTable().getColumnModel() instanceof GroupableTableColumnModel)
+				// a table in pages has no first column that stays, whatever the option that was kept for the others says
+				&& !(WindowStyle.current() == WindowStyle.NEW
+						&& table instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl)) {
 			// this table uses some classes declared in unbbayes.gui.table package, so we can do some special treatments here
 
 			//this will be the RowHeader of the scroll view
@@ -1301,7 +1305,7 @@ public class PNEditionPane extends JPanel {
 			if (page != pages.getCurrentPageCell()) {
 				pages.setCurrentPageCell(page);
 			}
-			column = (index * states - page) / states + 1;
+			column = (index * states - pages.getCurrentPageCell()) / states + 1; // the last page is a whole one
 		}
 		JTable cells = shown.getTable();
 		int seen = cells.convertColumnIndexToView(column);
@@ -1309,6 +1313,10 @@ public class PNEditionPane extends JPanel {
 			return;
 		}
 		cells.changeSelection(0, seen, false, false); // it scrolls there too
+		if (seen == 1 && shown instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) {
+			// the names are a column of a page: a table that was just built would scroll them away
+			cells.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+		}
 		cells.requestFocusInWindow();
 	}
 

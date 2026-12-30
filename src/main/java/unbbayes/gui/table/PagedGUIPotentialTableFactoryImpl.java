@@ -41,6 +41,9 @@ public class PagedGUIPotentialTableFactoryImpl
 
 	private int defaultPageSize = 32;
 
+	/** A client property of a page's table in the window of Core 5.0: its {@link PagedGUIPotentialTableImpl}. */
+	public static final String PAGES = "unbbayes.gui.table.pages";
+
 	/**
 	 * Default constructor
 	 */
@@ -150,6 +153,11 @@ public class PagedGUIPotentialTableFactoryImpl
 			super();
 			this.potentialTable = potentialTable;
 			this.pageSize = pageSize;
+			if (WindowStyle.current() == WindowStyle.NEW && potentialTable != null && potentialTable.variableCount() > 0) {
+				// the new window counts cases, and remembers the user's number (#2039)
+				long cells = (long) CasesPerPage.get() * ((Node) potentialTable.getVariableAt(0)).getStatesSize();
+				this.pageSize = (int) Math.min(cells, potentialTable.tableSize());
+			}
 			try {
 				initComponent();
 			} catch (Exception e) {
@@ -658,7 +666,11 @@ public class PagedGUIPotentialTableFactoryImpl
 			pageSizeTextField.setToolTipText("Number of cells in the page");
 			toolBar.add(pageSizeTextField);
 			
-			mainPanel.add(toolBar, BorderLayout.NORTH);
+			if (WindowStyle.current() == WindowStyle.NEW) {
+				table.putClientProperty(PAGES, this); // the window has the pages on the table's title line
+			} else {
+				mainPanel.add(toolBar, BorderLayout.NORTH);
+			}
 			
 			topComponent.setViewportView(mainPanel);
 			topComponent.updateUI();
