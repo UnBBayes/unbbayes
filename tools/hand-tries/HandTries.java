@@ -232,7 +232,8 @@ public final class HandTries {
 
 		step("cut-and-paste", () -> {
 			int nodes = nodes(mfrag()).size();
-			clickAt(centre(nodes(mfrag()).get(nodes - 1)));
+			// the node that was drawn: after a save and a new reading, the last of the list may be another, and cutting a variable asks
+			clickAt(centre(node(drawn[1])));
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_X);
 			waitFor("the node cut", () -> nodes(mfrag()).size() == nodes - 1 ? Boolean.TRUE : null);
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_V);
@@ -486,8 +487,16 @@ public final class HandTries {
 		});
 
 		step("ask-and-cancel", () -> {
-			askAtTheLastTime("DangerToSelf");
-			click(waitFor("Cancel", () -> named("queryStop")));
+			atOnce = true; // the answer may take less than the pauses of an ordinary click
+			try {
+				askAtTheLastTime("DangerToSelf");
+				Component stop = waitFor("Cancel", () -> named("queryStop"));
+				move(middle(stop));
+				robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+				robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+			} finally {
+				atOnce = false;
+			}
 			waitFor("Ask again", () -> {
 				Component button = named("askNow");
 				return button != null && button.isEnabled() && named("queryStop") == null ? button : null;
