@@ -3,6 +3,7 @@
 // the open network is left as it is (its edits are already on the service).
 
 import { IMPORT_EXTENSIONS, ServiceError, createNetwork, explainServiceError, editorUrl, importNetwork, importWarnings } from '../api';
+import { START_PAGE } from '../account/account';
 import type { Messages } from '../i18n';
 
 /** What the actions need from the page; tests replace them. */
@@ -18,7 +19,7 @@ export interface StartDeps {
 
 export const defaultStartDeps: StartDeps = {
   fetcher: (...args) => fetch(...args),
-  go: (networkId) => location.assign(editorUrl(networkId)),
+  go: (networkId) => location.assign(START_PAGE + editorUrl(networkId)),
   warn: (message) => window.alert(message),
 };
 

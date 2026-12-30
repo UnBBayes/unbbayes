@@ -369,7 +369,7 @@ The menu works on the whole table, and says so in its first line. It opens right
 | **Share what is left among the zeros** | In a column that adds up to less than 1, the rest is shared equally among its zeros. Other columns stay as they are | No column has both a zero and something left: *No column has zeros to fill.* |
 | **Same probability for every state** | Replaces all numbers | Never |
 
-- With one column to change, the second entry's line has its numbers: *Column 3 becomes 0.3, 0.35, 0.35.* With more, it has how many: *Changes 5 columns.*
+- With one column to change, the second entry's line has its numbers: *Column 3 becomes 0.3, 0.35, 0.35.* With a decimal comma they are parted by semicolons: *A coluna 3 fica 0,3; 0,35; 0,35.* With more than 6 states it has only the column: *Changes column 3.* With more columns, it has how many: *Changes 5 columns.*
 - **A column that adds up to more than 1 has nothing left to share,** so the second entry leaves it alone. Today it would get numbers below 0 there.
 - A table with a number below 0, or one that isn't a number, has only the third entry. The others say *Correct column 3 first.*
 - [#4116](https://github.com/UnBBayes/unbbayes/issues/4116) (a large table from a few numbers) and the functions of plug-ins come below these three, later.
@@ -994,7 +994,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | A table: select its node first · A table: {0} shows none | Uma tabela: selecione antes o nó dela · Uma tabela: {0} não mostra nenhuma |
 | Column 3 adds up to 0.9 · Make it add up to 1 | A coluna 3 soma 0,9 · Fazer somar 1 |
 | In the whole table · Make every column add up to 1 · Divides each column by its total. | Na tabela inteira · Fazer cada coluna somar 1 · Divide cada coluna pelo seu total. |
-| Share what is left among the zeros · Column 3 becomes 0.3, 0.35, 0.35. · Changes 5 columns. | Dividir o que falta entre os zeros · A coluna 3 fica 0,3, 0,35, 0,35. · Muda 5 colunas. |
+| Share what is left among the zeros · Column 3 becomes 0.3, 0.35, 0.35. · Changes column 3. · Changes 5 columns. | Dividir o que falta entre os zeros · A coluna 3 fica 0,3; 0,35; 0,35. · Muda a coluna 3. · Muda 5 colunas. |
 | Same probability for every state · Replaces all numbers with 0.3333. | Mesma probabilidade para todos os estados · Troca todos os números por 0,3333. |
 | Every column adds up to 1 already. · No column has zeros to fill. · Correct column 3 first. | Todas as colunas já somam 1. · Nenhuma coluna tem zeros para preencher. · Corrija antes a coluna 3. |
 | “{0}” isn't a number. The cell keeps {1}. | “{0}” não é um número. A célula continua com {1}. |
@@ -1020,6 +1020,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | These numbers assume the best choice in **{B}** afterwards. · These numbers assume the best choices in the {n} decisions that come later. · The nodes that come later show what follows from the best choice. | Estes números supõem a melhor escolha em **{B}** depois. · Estes números supõem as melhores escolhas nas {n} decisões que vêm depois. · Os nós que vêm depois mostram o que decorre da melhor escolha. |
 | These numbers assume the best choice: {A} = “{x}”. · … the best choices: {A} = “{x}” and {B} = “{y}”. (tooltip, first line of the panel, screen reader) | Estes números supõem a melhor escolha: {A} = “{x}”. · … as melhores escolhas: {A} = “{x}” e {B} = “{y}”. |
 | These numbers assume the best choice in {B} for each result. · These numbers assume {A} = “{x}”, and then the best choice in {B} for each result. | Estes números supõem a melhor escolha em {B} para cada resultado. · Estes números supõem {A} = “{x}” e depois a melhor escolha em {B} para cada resultado. |
+| Decisions (a part of the node list above *Nodes*) · depends (there, when the best choice differs by result) | Decisões · depende |
 | Click a state on the canvas to say what you observed or decided. | Clique em um estado na rede para dizer o que você observou ou decidiu. |
 | Cases 1 to 100 of 4,096 · Cases on a page · Previous cases · Next cases | Casos 1 a 100 de 4.096 · Casos por página · Casos anteriores · Próximos casos |
 | Not compiled: a column doesn't add up to 1 · Make it add up to 1 and compile | Rede não compilada: uma coluna não soma 1 · Fazer somar 1 e compilar |

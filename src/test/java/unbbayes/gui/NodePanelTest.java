@@ -155,6 +155,9 @@ public class NodePanelTest {
 			field("nodeShortName").setText("a b");
 			window.applyTypedText();
 			assertEquals("Use only letters from A to Z, numbers and _.", window.getRefusedName());
+			assertTrue("a stopped Save says which node and that nothing was saved", window.explainRefusedName(false)
+					.startsWith("Not saved: the short name of "));
+			assertTrue(window.explainRefusedName(true).startsWith("The short name of "));
 			assertEquals("the typed text stays to be corrected", "a b", field("nodeShortName").getText());
 		});
 	}
@@ -255,6 +258,12 @@ public class NodePanelTest {
 		settle();
 		assertEquals(kind, node.getColor().getRGB());
 		press("colour2");
+		EdtTestSupport.runOnEdt(() -> {
+			Component first = find(columns().getNodePanel(), "colour0");
+			Container root = first.getFocusCycleRootAncestor();
+			assertEquals("Tab goes from one colour to the next", "colour1",
+					root.getFocusTraversalPolicy().getComponentAfter(root, first).getName());
+		});
 		press("colour0");
 		assertEquals(kind, node.getColor().getRGB());
 		EdtTestSupport.runOnEdt(() -> ((NodeAppearance) find(columns().getNodePanel(), "appearance")).chooser = (about, now) -> java.awt.Color.PINK);
@@ -273,10 +282,50 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().onShapeColorChanged(java.awt.Color.PINK));
 		assertEquals(java.awt.Color.PINK.getRGB(), first.getColor().getRGB());
 		assertEquals(java.awt.Color.PINK.getRGB(), second.getColor().getRGB());
+		select(first);
+		press("editAppearance");
+		press("colour1");
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().onShapeColorChanged(java.awt.Color.PINK));
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertFalse("the panel follows the canvas menu",
+				((javax.swing.AbstractButton) find(columns().getNodePanel(), "colour1")).isSelected()));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		settle();
 		assertEquals(kind, first.getColor().getRGB());
 		assertEquals(kind, second.getColor().getRGB());
+	}
+
+	/** The panel is about no single node: it counts the selected ones, however they were selected. */
+	@Test
+	public void severalSelectedNodesAreCounted() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectAllNodes());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("8 nodes selected", columns().getNodePanel().getTitle());
+			assertFalse(find(columns().getNodePanel(), "networkSize").isVisible());
+		});
+		select();
+		EdtTestSupport.runOnEdt(() -> assertEquals("Network", columns().getNodePanel().getTitle()));
+	}
+
+	@Test
+	public void withoutArcsANodesPanelSaysHowToDrawOne() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		EdtTestSupport.runOnEdt(() -> assertNull(find(columns().getNodePanel(), "arcHint")));
+		EdtTestSupport.runOnEdt(() -> {
+			for (unbbayes.prs.Edge edge : new java.util.ArrayList<>(net.getEdges())) {
+				net.removeEdge(edge);
+			}
+			window.getGraphPane().update();
+		});
+		select();
+		select(node);
+		EdtTestSupport.runOnEdt(() -> assertEquals("Draw an arc from what influences it.",
+				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "arcHint")).getText()));
 	}
 
 	private void press(String button) throws Throwable {

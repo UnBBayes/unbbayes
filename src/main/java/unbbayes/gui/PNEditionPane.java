@@ -1301,7 +1301,8 @@ public class PNEditionPane extends JPanel {
 		// Only add the combo box with table functions for nodes with
 		// probabilistic tables
 		if (getTableOwner() instanceof IRandomVariable) {
-			if (((IRandomVariable) getTableOwner()).getProbabilityFunction() instanceof ProbabilisticTable) {
+			if (((IRandomVariable) getTableOwner()).getProbabilityFunction() instanceof ProbabilisticTable
+					&& modelTools == null) { // the window of Core 5.0 has these in its menu Fill (#2987)
 				final ProbabilisticTable table = (ProbabilisticTable) ((IRandomVariable) getTableOwner())
 						.getProbabilityFunction();
 
@@ -2137,6 +2138,10 @@ public class PNEditionPane extends JPanel {
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
 			tableDock = new ModelTableDock(canvasPlace, resource);
 			tableDock.setRepair(columns -> netWindow.getGraphPane().makeColumnsAddUpTo1(columns));
+			tableDock.setFill((node, entry) -> {
+				checkIfFilterIsOn();
+				netWindow.getGraphPane().fillTable(node, entry);
+			});
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
 			Component above = centerPanel.getTopComponent();

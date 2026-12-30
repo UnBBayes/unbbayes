@@ -33,6 +33,7 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.SwingUtilities;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -139,6 +140,9 @@ public class NodeValueList extends JPanel {
 	private final String all, takeBack, observedWord;
 	private List<Group> groups = Collections.emptyList();
 	private transient JButton focused;
+	/** Its row is filled, as the selected one of a list is. */
+	private transient Node selected;
+	private final String selectedWord;
 	/** The titles of the groups that show all their rows. */
 	private final Set<String> open = new HashSet<String>();
 	private transient Consumer<Node> chooser = node -> { };
@@ -155,6 +159,7 @@ public class NodeValueList extends JPanel {
 		all = resource.getString("nodeValuesAll");
 		takeBack = resource.getString("nodeValuesTakeBack");
 		observedWord = resource.getString("nodeObserved");
+		selectedWord = resource.getString("nodeSelected");
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
 	}
@@ -173,6 +178,27 @@ public class NodeValueList extends JPanel {
 	public void setGroups(List<Group> groups) {
 		this.groups = new ArrayList<Group>(groups);
 		fill();
+	}
+
+	/**
+	 * Marks the row of this node as selected, and scrolls to it. A screen reader hears it in the row's name.
+	 *
+	 * @param node null, or a node with no row, for none
+	 */
+	void setSelected(Node node) {
+		if (node == selected) {
+			return;
+		}
+		selected = node;
+		for (JButton button : named("nodeValue")) {
+			RowButton row = (RowButton) button;
+			row.getAccessibleContext().setAccessibleName(row.whole());
+			if (row.row.node == node) {
+				// once the list is laid out: the row may be new
+				SwingUtilities.invokeLater(() -> row.scrollRectToVisible(new Rectangle(row.getSize())));
+			}
+		}
+		repaint();
 	}
 
 	/**
@@ -450,7 +476,8 @@ public class NodeValueList extends JPanel {
 		}
 
 		private String whole() {
-			return row.name + (row.note == null ? "" : ", " + row.note) + (row.value == null ? "" : ", " + row.value) + (row.mark == Mark.TICK ? ", " + observedWord : "");
+			return row.name + (row.note == null ? "" : ", " + row.note) + (row.value == null ? "" : ", " + row.value) + (row.mark == Mark.TICK ? ", " + observedWord : "")
+					+ (row.node == selected ? ", " + selectedWord : "");
 		}
 
 		/** @return the width of the ✓ after the value, with the space before it */
@@ -487,7 +514,8 @@ public class NodeValueList extends JPanel {
 		@Override
 		public String getToolTipText(MouseEvent event) {
 			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth()
-					|| row.note != null && !isNoteShown();
+					|| row.note != null && !isNoteShown()
+					|| valueWidth(row.value) > getWidth() - nameLeft() - nameWidth() - UIScale.scale(SIDE) + UIScale.scale(GAP);
 			return row.hint == null ? cut || row.mark == Mark.TICK ? whole() : null : cut ? whole() + ". " + row.hint : row.hint;
 		}
 
@@ -503,7 +531,7 @@ public class NodeValueList extends JPanel {
 			Graphics2D g = (Graphics2D) g0.create();
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			CanvasPalette palette = CanvasPalette.current();
-			if (getModel().isRollover()) {
+			if (getModel().isRollover() || row.node == selected) {
 				g.setColor(palette.selectionFill());
 				g.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.scale(12), UIScale.scale(12));
 			}
@@ -533,11 +561,21 @@ public class NodeValueList extends JPanel {
 			}
 		}
 
+		/** A number is never cut: of <i>transmission  42.8</i> the word gives way. */
+		private String fitValue(FontMetrics metrics, String value, int width) {
+			int number = value.lastIndexOf("  ");
+			if (number < 0 || metrics.stringWidth(value) <= width) {
+				return NodeStyle.fit(metrics, value, width);
+			}
+			String kept = value.substring(number);
+			return NodeStyle.fitInTheMiddle(metrics, value.substring(0, number), width - metrics.stringWidth(kept)) + kept;
+		}
+
 		private void write(Graphics2D g, String text, Font font, Color color, int left, int width, boolean toTheRight) {
 			g.setFont(font);
 			g.setColor(color);
 			FontMetrics metrics = g.getFontMetrics();
-			String shown = toTheRight ? NodeStyle.fit(metrics, text, width) : NodeStyle.fitInTheMiddle(metrics, text, width);
+			String shown = toTheRight ? fitValue(metrics, text, width) : NodeStyle.fitInTheMiddle(metrics, text, width);
 			FlatUIUtils.drawString(this, g, shown, toTheRight ? left + width - metrics.stringWidth(shown) : left,
 					(getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
 		}

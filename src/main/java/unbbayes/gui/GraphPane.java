@@ -73,6 +73,7 @@ import javax.swing.undo.UndoableEdit;
 
 import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
+import unbbayes.gui.table.TableFill;
 import unbbayes.actions.BinsFromCopy;
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.NumberOrStates;
@@ -2952,8 +2953,16 @@ public class GraphPane extends UCanvas {
 				Collections.singletonMap(node, before.getStates()));
 	}
 
+	/** Does an entry of the menu <i>Fill</i> with a node's table, as one step of Undo, and draws the table again. */
+	void fillTable(Node node, TableFill entry) {
+		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		recordingNodeEdit(node, entry.key(), () -> entry.apply(table));
+		controller.createTable(node);
+	}
+
 	/** The edits that change numbers in a node's table, by the key of their name. */
-	private static final List<String> TABLE_EDITS = Collections.unmodifiableList(Arrays.asList("editTableEdit", "tableFunctionEdit"));
+	private static final List<String> TABLE_EDITS = Collections.unmodifiableList(Arrays.asList("editTableEdit", "tableFunctionEdit",
+			"tableFillAddUp", "tableFillShare", "tableFillSame"));
 
 	private static List<String> stateNames(Node node) {
 		List<String> states = new ArrayList<String>();

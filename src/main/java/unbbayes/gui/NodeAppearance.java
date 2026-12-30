@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.ResourceBundle;
 import java.util.function.BiFunction;
 
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JColorChooser;
 import javax.swing.JLabel;
@@ -54,7 +53,7 @@ final class NodeAppearance extends JPanel {
 
 	/** Asks for any colour, given the one the node has; null when the user cancels. A test puts its own here. */
 	transient BiFunction<Node, Color, Color> chooser = (about, now) -> JColorChooser.showDialog(this,
-			words().getString("nodePanelAnotherColourTitle"), now);
+			words().getString("nodePanelAnotherColourTitle"), now, false); // no transparency: a .net file keeps none
 
 	NodeAppearance(GraphPane canvas, ResourceBundle words) {
 		super(new BorderLayout(0, UIScale.scale(8)));
@@ -76,11 +75,9 @@ final class NodeAppearance extends JPanel {
 		colours.setLayout(new BorderLayout(0, UIScale.scale(4)));
 		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
 		row.setOpaque(false);
-		ButtonGroup one = new ButtonGroup();
 		for (int i = 0; i < NAMES.length; i++) {
 			Swatch swatch = new Swatch(i);
 			swatches.add(swatch);
-			one.add(swatch);
 			row.add(swatch);
 		}
 		colours.add(row, BorderLayout.NORTH);
@@ -88,7 +85,7 @@ final class NodeAppearance extends JPanel {
 		other.addActionListener(e -> {
 			Color chosen = chooser.apply(node, node.getColor());
 			if (chosen != null) {
-				colour(chosen.getRGB());
+				colour(0xff000000 | chosen.getRGB());
 			}
 		});
 		JPanel line = new JPanel(new BorderLayout());
@@ -123,13 +120,12 @@ final class NodeAppearance extends JPanel {
 		other.setText(words.getString("nodePanelAnotherColour"));
 		colours.setVisible(open);
 		int rgb = node.getColor().getRGB();
-		swatches.get(0).getModel().getGroup().clearSelection(); // none is, after Another colour
-		for (Swatch swatch : swatches) {
+		boolean found = false; // one at most; none after Another colour
+		for (Swatch swatch : swatches) { // no button group, which would let Tab reach only one of them
 			swatch.setVisible(swatch.offered());
-			if (swatch.offered() && new Color(swatch.rgb()).getRGB() == rgb) {
-				swatch.setSelected(true);
-				break;
-			}
+			boolean its = !found && swatch.offered() && new Color(swatch.rgb()).getRGB() == rgb;
+			swatch.setSelected(its);
+			found |= its;
 		}
 		revalidate();
 		repaint();
@@ -177,7 +173,9 @@ final class NodeAppearance extends JPanel {
 			CanvasPalette palette = CanvasPalette.current();
 			int at = UIScale.scale(MARGIN), side = UIScale.scale(SIDE), arc = UIScale.scale(8);
 			NodeShape shape = NodeShape.of(node);
-			g2.setColor(index == 0 ? palette.fill(shape.getPair()) : new Color(rgb()));
+			// the canvas draws an explanation node grey
+			g2.setColor(index != 0 ? new Color(rgb())
+					: palette.fill(node.getInformationType() == Node.EXPLANATION_TYPE ? CanvasPalette.MFragNode.INPUT : shape.getPair()));
 			g2.fillRoundRect(at, at, side, side, arc, arc);
 			g2.setColor(isSelected() ? palette.accent() : palette.outline()); // blue means: the node's colour
 			g2.setStroke(new java.awt.BasicStroke(UIScale.scale(isSelected() ? 2.5f : 1f)));

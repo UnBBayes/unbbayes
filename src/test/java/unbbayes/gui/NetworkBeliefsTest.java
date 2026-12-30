@@ -11,6 +11,7 @@ import static org.junit.Assume.assumeFalse;
 
 import java.util.stream.Collectors;
 import java.awt.BorderLayout;
+import javax.swing.ListModel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import java.util.ResourceBundle;
@@ -341,7 +342,7 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(beliefs().isOpen());
 			assertEquals("yes  22.5", beliefs().getMostLikelyText(network.getNode("Test")));
-			assertEquals("", beliefs().getMostLikelyText(network.getNode("Drill")));
+			assertEquals("depends", beliefs().getMostLikelyText(network.getNode("Drill")));
 			assertEquals("", beliefs().getMostLikelyText(network.getNode("Cost")));
 			assertTrue(beliefs().getMostLikelyText(network.getNode("Seismic")).startsWith("diffuse"));
 			beliefs().choose(network.getNode("Test"));
@@ -414,6 +415,40 @@ public class NetworkBeliefsTest {
 		}
 		network.addNode(node);
 		return node;
+	}
+
+	/** Decisions have a part of their own in the list, above the nodes, in the order in which they are taken (#2993). */
+	@Test
+	public void theListShowsDecisionsAboveTheNodes() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			Container decisions = beliefs().getList().getDecisions();
+			assertEquals(Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends"), namesOf(decisions));
+			ListModel<Node> nodes = beliefs().getList().getNodeList().getList().getModel();
+			for (int i = 0; i < nodes.getSize(); i++) {
+				assertFalse("a decision isn't listed twice", nodes.getElementAt(i) instanceof DecisionNode);
+			}
+			beliefs().choose(network.getNode("Drill"));
+			assertEquals("the selected decision says so", Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends, selected"), namesOf(decisions));
+			beliefs().choose(network.getNode("Seismic"));
+			assertEquals(Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends"), namesOf(decisions));
+			beliefs().getList().getNodeList().getFilterField().setText("Drill?");
+			assertEquals("but the filter finds it", 1, beliefs().getList().getNodeList().getList().getModel().getSize());
+		});
+	}
+
+	private static List<String> namesOf(Container container) {
+		List<String> names = new ArrayList<String>();
+		for (Component each : container.getComponents()) {
+			if (each instanceof AbstractButton) {
+				names.add(each.getAccessibleContext().getAccessibleName());
+			} else if (each instanceof Container) {
+				names.addAll(namesOf((Container) each));
+			}
+		}
+		return names;
 	}
 
 	/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
