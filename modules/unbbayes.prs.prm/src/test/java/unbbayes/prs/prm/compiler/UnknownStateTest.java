@@ -6,13 +6,12 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.text.MessageFormat;
 import java.util.Collections;
-import java.util.Locale;
 
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.gui.prm.resources.Texts;
 import unbbayes.io.prm.DefaultSQLPRMIO;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.prm.IAttributeValue;
@@ -25,39 +24,19 @@ public class UnknownStateTest {
 
 	private static final File EXAMPLE = new File("examples/BloodType_AUX.sql");
 
-	private Locale saved;
-
-	@Before
-	public void english() {
-		saved = Locale.getDefault();
-		Locale.setDefault(Locale.ENGLISH);
-	}
-
-	@After
-	public void restore() {
-		Locale.setDefault(saved);
-	}
-
 	@Test
 	public void differentCapitalsAreReportedWithTheStateProbablyMeant() throws Exception {
-		String message = messageFor("o");
-		assertTrue(message, message.startsWith("Person_Augustine, BloodType: the value \"o\" is not one of the states"
-				+ " (\"A\", \"B\", \"AB\", \"O\")."));
-		assertTrue(message, message.endsWith("Did you mean \"O\"?"));
+		assertEquals(line("o") + " " + meant("O"), messageFor("o"));
 	}
 
 	@Test
 	public void aSpaceAtTheEndIsReportedWithTheStateProbablyMeant() throws Exception {
-		String message = messageFor("AB ");
-		assertTrue(message, message.contains("\"AB \""));
-		assertTrue(message, message.endsWith("Did you mean \"AB\"?"));
+		assertEquals(line("AB ") + " " + meant("AB"), messageFor("AB "));
 	}
 
 	@Test
 	public void anotherWordIsReported() throws Exception {
-		String message = messageFor("maybe");
-		assertTrue(message, message.contains("\"maybe\""));
-		assertTrue(message, !message.contains("Did you mean"));
+		assertEquals(line("maybe"), messageFor("maybe"));
 	}
 
 	@Test
@@ -86,6 +65,18 @@ public class UnknownStateTest {
 		IPRM prm = load(EXAMPLE);
 		assertEquals(null, value(prm, "Augustine").getValue());
 		assertEquals(4, marginals(prm).length); // compiles, with no message
+	}
+
+	/**
+	 * The expected texts come from the bundle: its language is fixed when first read, so another test can have set it.
+	 */
+	private static String line(String value) {
+		return MessageFormat.format(Texts.get("unknownState"), "Person_Augustine", "BloodType", value,
+				"\"A\", \"B\", \"AB\", \"O\"");
+	}
+
+	private static String meant(String state) {
+		return MessageFormat.format(Texts.get("unknownStateMeant"), state);
 	}
 
 	private void assertSameAsUnchanged(IPRM prm) throws Exception {
