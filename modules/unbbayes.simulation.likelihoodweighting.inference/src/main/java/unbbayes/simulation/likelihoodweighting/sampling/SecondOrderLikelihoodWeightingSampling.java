@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Node;
@@ -36,6 +38,9 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 	private float virtualCountsMultiplier = 1f;
 
 	private int sampleCPTFrequency = 0;
+
+	/** The columns drawn for the current table of each node (#4325) */
+	private final Map<Node, Set<Long>> drawnColumns = new HashMap<Node, Set<Long>>();
 
 	/**
 	 * Default constructor is not public.
@@ -89,11 +94,14 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 		List<Integer> parentsIndexes = new ArrayList<Integer>();
 		double[] pmf;
 		int[] sampledStates = new int[samplingNodeOrderQueue.size()];
+		if (sampleCPTFrequency > 0 && nTrial % sampleCPTFrequency == 0) {
+			drawnColumns.clear(); // the next table starts
+		}
 		for(int i = 0 ; i < samplingNodeOrderQueue.size(); i++){			
 			ProbabilisticNode node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);									
 			parentsIndexes = getParentsIndexesInQueue(node);
 			if (sampleCPTFrequency  > 0) {
-				if (nTrial % sampleCPTFrequency == 0) {
+				if (isFirstUse(node, parentsIndexes, sampledStates)) {
 					// use dirichlet dist. to sample a cpt before we use it
 					this.sampleCPT(node, this.pn, parentsIndexes, sampledStates);
 				}
@@ -119,6 +127,24 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 		weighDependentEvidence(nTrial, sampledStates);
 	}
 	
+
+	/**
+	 * A table is drawn column by column, when a sample first uses the column: a column that the first sample of the table does
+	 * not use would otherwise keep the numbers of an earlier table, or those of the network (#4325).
+	 * @return true if no sample of the current table has used the column of these parent states yet
+	 */
+	private boolean isFirstUse(Node node, List<Integer> parentsIndexes, int[] sampledStates) {
+		long column = 0;
+		for (int parent : parentsIndexes) {
+			column = column * samplingNodeOrderQueue.get(parent).getStatesSize() + sampledStates[parent];
+		}
+		Set<Long> drawn = drawnColumns.get(node);
+		if (drawn == null) {
+			drawn = new HashSet<Long>();
+			drawnColumns.put(node, drawn);
+		}
+		return drawn.add(column);
+	}
 
 	/**
 	 * Updates {@link ProbabilisticNode#getProbabilityFunction()}
