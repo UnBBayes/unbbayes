@@ -16,6 +16,7 @@ import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.prefs.Preferences;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -24,6 +25,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JFileChooser;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -42,6 +45,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
@@ -88,6 +92,8 @@ public class EvidenceTest {
 	public void open() throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		model = new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf"));
+		remembered = EvidenceFiles.remembered;
+		EvidenceFiles.remembered = Preferences.userRoot().node("unbbayes-test-evidence-window");
 		on(() -> {
 			editor = new MEBNEditor(model, null, Locale.ENGLISH);
 			editor.setConfirm(question -> {
@@ -102,6 +108,16 @@ public class EvidenceTest {
 	}
 
 	/** PowerLoom is one for the whole program. */
+	private Preferences remembered;
+
+	@After
+	public void forgetTheFiles() throws Exception {
+		if (remembered != null) {
+			EvidenceFiles.remembered.removeNode();
+			EvidenceFiles.remembered = remembered;
+		}
+	}
+
 	@After
 	public void emptyTheKnowledgeBase() throws Exception {
 		if (editor != null && editor.getController().getModelController().getKnowledgeBaseInUse() instanceof PowerLoomKB) {
@@ -1224,6 +1240,47 @@ public class EvidenceTest {
 	}
 
 	@Test
+	public void aModelOfTheUsersOwnListsTheFilesBesideItAndTheyAdd() throws Exception {
+		File mine = folder.newFile("mine.ubf");
+		File beside = new File(folder.getRoot(), "situation.plm");
+		Files.copy(SITUATION.toPath(), beside.toPath());
+		on(() -> {
+			MEBNEditorWindow window = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			window.setFile(mine);
+			editor = window.getEditor();
+			editor.setWarn(warned::add);
+			assertEquals(1, all(editor.knowledgeBaseMenu(), "ownEvidence0").size());
+			assertFalse(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+			JFileChooser[] shown = new JFileChooser[1];
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> {
+				shown[0] = chooser;
+				return null;
+			});
+			editor.getKnowledgeBase().load();
+			assertEquals("the file window starts in the model's folder", folder.getRoot().getCanonicalFile(),
+					shown[0].getCurrentDirectory().getCanonicalFile());
+			// no sensor report, so SRDistance can't be asked about until the file brings them
+			ObjectEntityContainer container = editor.getModel().getObjectEntityContainer();
+			for (ObjectEntityInstance one : new ArrayList<>(container.getListEntityInstances())) {
+				if (one.getName().startsWith("R")) {
+					container.removeEntityInstance(one);
+				}
+			}
+			editor.openAsk();
+			editor.getQueryPanel().setNode(editor.getModel().getDomainResidentNode("SRDistance"));
+assertEquals("under the note that a type has no entities", 1,
+					all(editor.getQueryPanel(), "queryExample").size());
+			press(all(editor.getQueryPanel(), "queryExample").get(0));
+		});
+		on(() -> {
+			assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+			assertTrue(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+			assertFalse("the cards go once every type has entities",
+					all(editor.getQueryPanel(), "queryExamples").get(0).isVisible());
+		});
+	}
+
+	@Test
 	public void theTickedSetComesBackAsItWasAfterAChangeWasSaved() throws Exception {
 		File saved = new File(folder.getRoot(), "saved.plm");
 		on(() -> {
@@ -1255,7 +1312,7 @@ public class EvidenceTest {
 			editor.getQueryPanel().refresh();
 			assertEquals(1, all(editor.getQueryPanel(), "queryExample").size());
 			assertEquals("Load evidence from a file\u2026",
-					((AbstractButton) all(editor.getQueryPanel(), "queryLoad").get(0)).getText());
+					all(editor.getQueryPanel(), "queryLoad").get(0).getAccessibleContext().getAccessibleName());
 			press(all(editor.getQueryPanel(), "queryExample").get(0));
 		});
 		on(() -> {

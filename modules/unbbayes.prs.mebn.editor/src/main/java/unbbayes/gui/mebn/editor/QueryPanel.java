@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.io.File;
 import javax.swing.text.View;
 import javax.swing.plaf.basic.BasicHTML;
 import java.awt.Insets;
@@ -90,6 +91,12 @@ class QueryPanel extends JPanel {
 
 		/** Loads one of them in the place of what is there. */
 		void loadExample(KnowledgeBaseMenu.ExampleSet set);
+
+		/** @return the lists of evidence files of a model of the user's own; none for an example */
+		List<KnowledgeBaseMenu.Group> ownEvidence();
+
+		/** Adds what one of those files says to what is there. */
+		void addEvidence(File file);
 
 		void addResident();
 
@@ -231,7 +238,8 @@ class QueryPanel extends JPanel {
 			help.add(part);
 		}
 		cards.setName("queryExamples");
-		load = Look.button("queryLoad", words.get("loadEvidence"), null);
+		load = new Card("queryLoad");
+		load.setText(words.get("loadEvidence"));
 		load.addActionListener(e -> commands.loadEvidence());
 		details = Look.button("queryDetails", words.get("showDetails"), null);
 		details.addActionListener(e -> commands.showDetails(log));
@@ -495,10 +503,18 @@ class QueryPanel extends JPanel {
 			text = words.get(commands.loadsEvidence() ? "askNoEntitiesDo" : "askNoEntitiesDoNoLoading")
 					+ (canType ? " " + words.get("askNoEntitiesType") : "");
 		}
-		boolean offered = !running && !empty && failure == null && evidence.count() == 0 && offerExamples();
+		// an example's sets take the note's place while there is no observation; one's own files go under the note
+		boolean loads = !running && !empty && failure == null && commands.loadsEvidence();
+		boolean ofExample = loads && evidence.count() == 0 && !commands.exampleSets().isEmpty();
+		List<KnowledgeBaseMenu.Group> groups = loads && !missing.isEmpty() ? commands.ownEvidence()
+				: Collections.<KnowledgeBaseMenu.Group>emptyList();
+		boolean ofOwn = !groups.isEmpty();
+		boolean offered = (ofExample || ofOwn) && offer(ofExample ? null : groups);
 		cards.setVisible(offered);
-		load.setText(words.get(offered ? "loadFromFile" : "loadEvidence"));
-		message.show(running || offered ? null : title, text); // the cards take the note's place
+		// under the cards it is as wide as they are, and its longer words wrap
+		load.setText(offered ? "<html>" + words.get("loadFromFile") : words.get("loadEvidence"));
+		load.getAccessibleContext().setAccessibleName(words.get(offered ? "loadFromFile" : "loadEvidence"));
+		message.show(running || offered && ofExample ? null : title, text);
 		message.table.setVisible(failure != null && failedTable != null && evidence.has(failedTable)); // or it was deleted
 		load.setVisible(offered || !running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
 		details.setVisible(!running && log != null);
@@ -534,52 +550,86 @@ class QueryPanel extends JPanel {
 		repaint();
 	}
 
-	/** Makes a card for each set of evidence that comes with the open example. @return whether there is one */
-	private boolean offerExamples() {
-		List<KnowledgeBaseMenu.ExampleSet> sets = commands.loadsEvidence() ? commands.exampleSets()
-				: Collections.<KnowledgeBaseMenu.ExampleSet>emptyList();
-		if (sets.isEmpty()) {
-			cards.removeAll();
-			shownCards = null;
-			return false;
+	/**
+	 * Makes the cards: of the sets that come with the open example, or of the files of a model of the user's own, at most
+	 * three.
+	 *
+	 * @param own the lists of the user's own files; null for the example's sets
+	 * @return true
+	 */
+	private boolean offer(List<KnowledgeBaseMenu.Group> own) {
+		List<List<KnowledgeBaseMenu.ExampleSet>> lists = new ArrayList<List<KnowledgeBaseMenu.ExampleSet>>();
+		List<String> lines = new ArrayList<String>(); // the heading and the line of each list
+		if (own == null) {
+			lists.add(commands.exampleSets());
+			lines.add(words.get("askExampleEvidence"));
+			lines.add(words.get("askOneAtATime"));
+		} else {
+			int left = 3;
+			for (KnowledgeBaseMenu.Group group : own) {
+				if (left > 0) {
+					lists.add(group.sets.subList(0, Math.min(left, group.sets.size())));
+					left -= lists.get(lists.size() - 1).size();
+					lines.add(group.heading);
+					lines.add(group.line);
+				}
+			}
 		}
-		JTextArea heading = Look.wrapped(words.get("askExampleEvidence"));
-		Look.theme(heading, Font.BOLD, 0, false);
-		JTextArea once = Look.wrapped(words.get("askOneAtATime"));
-		Look.theme(once, Font.PLAIN, -1, true);
-		StringBuilder shown = new StringBuilder(heading.getForeground().toString()).append(heading.getFont().getSize());
-		for (KnowledgeBaseMenu.ExampleSet set : sets) {
-			shown.append(set.file()).append(KnowledgeBaseMenu.twoLines(set, true));
+		List<JTextArea> texts = new ArrayList<JTextArea>();
+		StringBuilder shown = new StringBuilder();
+		for (int i = 0; i < lines.size(); i++) {
+			JTextArea text = Look.wrapped(lines.get(i));
+			Look.theme(text, i % 2 == 0 ? Font.BOLD : Font.PLAIN, i % 2 == 0 ? 0 : -1, i % 2 != 0);
+			text.setAlignmentX(LEFT_ALIGNMENT);
+			texts.add(text);
+			shown.append(lines.get(i)).append(text.getForeground()).append(text.getFont().getSize());
+		}
+		for (List<KnowledgeBaseMenu.ExampleSet> list : lists) {
+			for (KnowledgeBaseMenu.ExampleSet set : list) {
+				shown.append(set.file()).append(KnowledgeBaseMenu.twoLines(set, true));
+			}
 		}
 		if (shown.toString().equals(shownCards)) {
 			return true; // the same buttons stay, so the one that was pressed keeps the focus
 		}
 		shownCards = shown.toString();
 		cards.removeAll();
-		for (JTextArea line : new JTextArea[] { heading, once }) {
-			line.setAlignmentX(LEFT_ALIGNMENT);
-			cards.add(line);
-		}
-		for (KnowledgeBaseMenu.ExampleSet set : sets) {
-			JButton card = new Card();
-			card.setText(KnowledgeBaseMenu.twoLines(set, true));
-			card.getAccessibleContext().setAccessibleName(set.name());
-			card.getAccessibleContext().setAccessibleDescription(set.description());
-			card.setHorizontalAlignment(SwingConstants.LEFT);
-			card.setAlignmentX(LEFT_ALIGNMENT);
-			card.addActionListener(e -> {
-				commands.loadExample(set);
-				focusAfter(card);
-			});
-			cards.add(Box.createVerticalStrut(UIScale.scale(6)));
-			cards.add(card);
+		for (int i = 0; i < lists.size(); i++) {
+			if (i > 0) {
+				cards.add(Box.createVerticalStrut(UIScale.scale(12)));
+			}
+			cards.add(texts.get(2 * i));
+			cards.add(texts.get(2 * i + 1));
+			for (KnowledgeBaseMenu.ExampleSet set : lists.get(i)) {
+				cards.add(Box.createVerticalStrut(UIScale.scale(6)));
+				cards.add(card(set, own != null));
+			}
 		}
 		return true;
 	}
 
+	private JButton card(KnowledgeBaseMenu.ExampleSet set, boolean own) {
+		JButton card = new Card("queryExample");
+		card.setText(KnowledgeBaseMenu.twoLines(set, true));
+		card.getAccessibleContext().setAccessibleName(set.name());
+		card.getAccessibleContext().setAccessibleDescription(set.description());
+		card.setToolTipText(own ? set.file().getPath() : null);
+		card.setHorizontalAlignment(SwingConstants.LEFT);
+		card.setAlignmentX(LEFT_ALIGNMENT);
+		card.addActionListener(e -> {
+			if (own) {
+				commands.addEvidence(set.file());
+			} else {
+				commands.loadExample(set);
+			}
+			focusAfter(card);
+		});
+		return card;
+	}
+
 	/** After a card was pressed: the first entity field if the set was loaded, or else the card again. */
 	private void focusAfter(JButton card) {
-		if (evidence.count() == 0) {
+		if (card.getParent() == cards && cards.isVisible()) {
 			card.requestFocusInWindow(); // cancelled, or the file couldn't be read
 		} else if (!arguments.isEmpty()) {
 			arguments.get(0).choice.requestFocusInWindow();
@@ -766,8 +816,8 @@ class QueryPanel extends JPanel {
 
 		private int width;
 
-		Card() {
-			setName("queryExample");
+		Card(String name) {
+			setName(name);
 		}
 
 		@Override
@@ -784,7 +834,9 @@ class QueryPanel extends JPanel {
 
 		@Override
 		public Dimension getMaximumSize() {
-			return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			Dimension size = getPreferredSize();
+			// with plain words, as any button
+			return getClientProperty(BasicHTML.propertyKey) == null ? size : new Dimension(Integer.MAX_VALUE, size.height);
 		}
 
 		@Override

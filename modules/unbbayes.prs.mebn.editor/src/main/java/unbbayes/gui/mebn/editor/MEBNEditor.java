@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import unbbayes.prs.mebn.NodeNumber;
+import java.io.File;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -1883,6 +1884,17 @@ public class MEBNEditor extends JPanel {
 
 	/** What the panel asks for. */
 	private class QueryCommands implements QueryPanel.Commands {
+
+		@Override
+		public List<KnowledgeBaseMenu.Group> ownEvidence() {
+			return knowledgeBase.ownGroups("askInFolder", "askUsedLast");
+		}
+
+		@Override
+		public void addEvidence(File file) {
+			knowledgeBase.add(file);
+			queryPanel.refresh();
+		}
 
 		@Override
 		public List<KnowledgeBaseMenu.ExampleSet> exampleSets() {
