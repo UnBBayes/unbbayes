@@ -19,6 +19,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -791,7 +793,7 @@ public class BeliefsViewTest {
 		ask("Alarm", "R1");
 		on(() -> {
 			assertTrue(status(), status().contains("The table of Alarm(R1) would have 33,554,432 numbers"));
-			assertTrue(status(), status().endsWith("Nobody observed these 4 numbers in it: "
+			assertTrue(status(), status().endsWith("It depends on 4 numbers that nobody observed: "
 					+ "Reading(S1), Reading(S2), Reading(S3), Reading(S4)."));
 			assertEquals("What helps: observe one of them, or give Reading 16 steps in place of 64. With fewer steps, the answer is less close."
 					+ " Undo brings the 64 back.", ((JTextArea) part("queryHelp")).getText());
@@ -814,6 +816,19 @@ public class BeliefsViewTest {
 			assertEquals("Alarm(R1)", answer().nameOf(answer().getAsked()));
 			return null;
 		});
+	}
+
+	@Test
+	public void theNumbersThatNobodyObservedAreSaidAsOneOrAtMostFive() throws Exception {
+		SSBNTableTooLargeException one = new SSBNTableTooLargeException("", "A", 1, 9000, 5000);
+		one.setUnobserved(Arrays.asList("Reading(S1)"), null, Arrays.asList("S1"));
+		SSBNTableTooLargeException seven = new SSBNTableTooLargeException("", "A", 7, 9000, 5000);
+		seven.setUnobserved(Arrays.asList("B(1)", "B(2)", "B(3)", "B(4)", "B(5)", "B(6)", "B(7)"), null, Arrays.asList("1"));
+		Words words = new Words(Locale.ENGLISH);
+		MultiEntityBayesianNetwork model = new MultiEntityBayesianNetwork("m");
+		assertTrue(QueryProblem.reason(one, model, words).endsWith(" Nobody observed Reading(S1)."));
+		assertTrue(QueryProblem.reason(seven, model, words)
+				.endsWith(" It depends on 7 numbers that nobody observed: B(1), B(2), B(3), B(4), B(5) and 2 more."));
 	}
 
 	/** Copies a file, with one text in it replaced. */

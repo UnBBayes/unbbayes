@@ -595,12 +595,13 @@ class QueryPanel extends JPanel {
 		if (!numbers && !fewer) {
 			return;
 		}
+		boolean one = numbers && large.getUnobserved().size() == 1;
 		if (fewer) {
 			int now = node.getNumber().getWantedBins();
-			helpText.setText(words.get(numbers ? "askHelpObserveOrSteps" : "askHelpSteps", node.getName(), large.getFewerSteps(), now));
+			helpText.setText(words.get(!numbers ? "askHelpSteps" : one ? "askHelpObserveItOrSteps" : "askHelpObserveOrSteps", node.getName(), large.getFewerSteps(), now));
 			narrow.setText(words.get("beliefsUseSteps", large.getFewerSteps()));
 		} else {
-			helpText.setText(words.get("askHelpObserve"));
+			helpText.setText(words.get(one ? "askHelpObserveIt" : "askHelpObserve"));
 		}
 		narrow.setVisible(fewer);
 		observe.setVisible(numbers);

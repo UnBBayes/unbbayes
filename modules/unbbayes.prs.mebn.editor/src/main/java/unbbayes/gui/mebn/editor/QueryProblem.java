@@ -21,6 +21,9 @@ final class QueryProblem {
 	/** The class that an exception writes before its cause's message. */
 	private static final Pattern CLASS = Pattern.compile("^(?:[a-z][\\w$]*\\.)+[A-Z][\\w$]*(?::\\s*|$)");
 
+	/** So many numbers that nobody observed are named in the message. */
+	private static final int NAMED = 5;
+
 	private QueryProblem() {
 	}
 
@@ -80,9 +83,14 @@ final class QueryProblem {
 		for (String label : e.getUnobserved()) {
 			labels.add(withEntitiesAsEntered(label, model));
 		}
-		String names = String.join(", ", labels);
-		int many = e.getUnobserved().size();
-		return said + " " + (many == 1 ? words.get("askUnobservedOne", names) : words.get("askUnobservedMany", many, names));
+		int many = labels.size();
+		if (many == 1) {
+			return said + " " + words.get("askUnobservedOne", labels.get(0));
+		}
+		// more would push the button out of sight; the details have them all
+		String names = many <= NAMED ? String.join(", ", labels)
+				: words.get("someAndMore", String.join(", ", labels.subList(0, NAMED)), many - NAMED);
+		return said + " " + words.get("askUnobservedMany", many, names);
 	}
 
 	/** The engine can write an entity in other letters than the knowledge base has it (#3389). */
