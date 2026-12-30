@@ -69,8 +69,9 @@ public final class Observation {
 	}
 
 	/**
-	 * What the numbers of uncertain evidence in a network say. When two or more are 0 and the others are all the same, the node is in none of
-	 * those states: that is how {@link #isNoneOf} is entered.
+	 * What the numbers of uncertain evidence in a network say. When some are 0 and the others are all the same, the node is in none of those
+	 * states, with one as with several. It stays weights, as {@link #isNoneOf} of two or more is entered, also when there is only one: those are
+	 * the numbers that the node holds (#2989).
 	 */
 	public static Observation ofWeights(float... weights) {
 		float most = 0;
@@ -85,7 +86,8 @@ public final class Observation {
 				return uncertain(weights);
 			}
 		}
-		return none.size() < 2 || most == 0 ? uncertain(weights) : isNoneOf(none);
+		return none.isEmpty() || most == 0 ? uncertain(weights)
+				: new Observation(-1, true, null, none.stream().mapToInt(Integer::intValue).toArray(), null);
 	}
 
 	/** @return uncertain evidence, with a number for each state */
@@ -95,7 +97,7 @@ public final class Observation {
 
 	/** @return the index of the state; -1 for uncertain evidence, for a number, and for more than one state in {@link #getExcluded()} */
 	public int getState() {
-		return state;
+		return several != null && several.length == 1 ? several[0] : state;
 	}
 
 	/** @return the value or the range that was observed of a number; null for a node with states */

@@ -2483,6 +2483,27 @@ public class NetworkBeliefsTest {
 		assertEquals(Collections.singleton(node("X")), observed().keySet());
 	}
 
+	/** The numbers are those of <i>Not this state</i>, so the evidence has its name, and stays the weights that the node holds. */
+	@Test
+	public void weightsWithOneZeroShowAsNotThatState() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			node("X").addLikeliHood(new float[] {1, 0});
+			window.evidenceEntered();
+		});
+		runQueued();
+		Observation given = observed().get(node("X"));
+		assertEquals(Collections.singletonList(1), given.getExcluded());
+		assertEquals(MessageFormat.format(GuiWords.of("evidenceNot"), "no"), beliefs().getObservationText(node("X"), given));
+		assertEquals(1, belief("X", 0), 1e-6);
+		click("A", 0);
+		runQueued();
+		assertEquals(given, observed().get(node("X")));
+		assertTrue("it still counts", beliefs().getUpdates().isCounted((TreeVariable) node("X")));
+		assertEquals(1, belief("X", 0), 1e-6);
+	}
+
 	/** A double-click on a state in the tree at the left. */
 	private void doubleClickInTree(String node, int state) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
@@ -3180,6 +3201,7 @@ public class NetworkBeliefsTest {
 			assertNotNull(find(beliefs().menu(node("X"), 0), "stateTakeBack"));
 			assertNotNull(find(beliefs().menu(node("X"), 1), "stateObserve"));
 			assertNull("a name has no state", find(beliefs().menu(node("X"), -1), "stateObserve"));
+			assertNotNull(find(beliefs().menu(node("X"), 1), "stateUncertain"));
 			named(beliefs().menu(node("X"), 1), "stateNot").doClick(0);
 		});
 		await(() -> !beliefs().getUpdates().isRunning());
@@ -3517,9 +3539,10 @@ public class NetworkBeliefsTest {
 
 	@Test
 	public void cardsCanBeAlignedAndDistributed() throws Throwable {
-		open(load(ASIA));
+		ProbabilisticNetwork network = load(ASIA);
+		open(network);
+		Map<String, String> places = places(network);
 		seeBeliefsInALargeWindow();
-		double x = node("X").getPosition().getX(), y = node("X").getPosition().getY();
 		click("X", -1);
 		EdtTestSupport.runOnEdt(() -> assertNull("one card", named(beliefs().menu(node("X"), -1), "cardsAlign")));
 		click("S", -1, 1, InputEvent.SHIFT_DOWN_MASK);
@@ -3557,8 +3580,14 @@ public class NetworkBeliefsTest {
 			Rectangle one = boxes.get(0), two = boxes.get(1), three = boxes.get(2);
 			assertEquals(across ? two.x - one.getMaxX() : two.y - one.getMaxY(), across ? three.x - two.getMaxX() : three.y - two.getMaxY(), 1);
 		}
-		assertEquals("Model isn't touched", x, node("X").getPosition().getX(), 0);
-		assertEquals(y, node("X").getPosition().getY(), 0);
+		EdtTestSupport.runOnEdt(() -> {
+			window.changeToPNEditionPane();
+			assertEquals("Model isn't touched", places, places(network));
+			File saved = File.createTempFile("arranged", ".net");
+			new NetIO().save(saved, network);
+			assertEquals("nor is the file", places, places(load(saved.getPath())));
+			assertTrue(saved.delete());
+		});
 	}
 
 	private void arrange(String menu, String how) throws Throwable {

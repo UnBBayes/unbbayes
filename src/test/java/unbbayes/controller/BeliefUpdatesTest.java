@@ -757,7 +757,15 @@ public class BeliefUpdatesTest {
 		assertEquals(Observation.isNoneOf(Arrays.asList(1, 2)), Observation.ofWeights(.4f, 0, 0, .4f));
 		assertEquals(Arrays.asList(1, 2), Observation.isNoneOf(Arrays.asList(2, 1, 2)).getExcluded());
 		assertEquals("one state is a finding", Observation.isNot(1), Observation.isNoneOf(Arrays.asList(1)));
-		for (float[] weights : new float[][] {{.4f, 0, 0, .5f}, {1, 0}, {1, 0, 1}, {0, 0}}) {
+		for (float[] weights : new float[][] {{1, 0}, {1, 0, 1}}) {
+			Observation one = Observation.ofWeights(weights);
+			assertEquals("one zero rules its state out too", Arrays.asList(1), one.getExcluded());
+			assertEquals(1, one.getState());
+			assertTrue(one.isNot());
+			assertNull(one.getLikelihood());
+			assertTrue("and they stay the weights that the node holds", one.hasProportionsOf(weights));
+		}
+		for (float[] weights : new float[][] {{.4f, 0, .5f}, {.4f, 0, 0, .5f}, {1, 1, 1}, {0, 0}}) {
 			assertEquals(Observation.uncertain(weights), Observation.ofWeights(weights));
 		}
 	}
