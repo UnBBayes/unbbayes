@@ -4,13 +4,18 @@ Build a model with two nodes, say what you saw, and ask a question. No earlier k
 
 *Em português: [Seu primeiro modelo no novo editor MEBN](../pt/mebn-editor.md).*
 
-!!! note "MEBN 2.0 isn't out yet"
-    This page is for the new editor that comes with MEBN 2.0. To use MEBN today, follow
-    [the MEBN quick start](../get-started/mebn-quick-start.md). How to get the new editor is added here when 2.0 is published.
+!!! note "Get MEBN 2.0 first"
+    This page is for the new editor of MEBN 2.0, which needs UnBBayes 5.0. MEBN 2.0 isn't out yet: you can try a
+    release candidate, when there is one, from [the releases page](https://github.com/UnBBayes/unbbayes/releases). To use
+    MEBN 1.x, follow [the MEBN quick start](../get-started/mebn-quick-start.md).
+
+    **If a model opens in the classic editor** (no **Model** and **Map** at the top left), click **Open MEBN Options** on its
+    tool bar, open the **Miscellaneous** tab, turn off **Open models in the classic editor** and click **Confirm**. Then make the
+    model again: the switch counts for models that you open or create from then on.
 
 !!! success "Checked by a test"
     On each build where it has a display, [`MebnEditorTutorialTest`](../../modules/unbbayes.prs.mebn.editor/src/test/java/unbbayes/gui/mebn/editor/MebnEditorTutorialTest.java)
-    follows these steps with the editor's tools and checks the 64 % and the 10 %.
+    follows these steps with the editor's tools and checks the 64 %, the 10 % and the 59.5 %.
 
 <!-- tutorial-test: unbbayes.gui.mebn.editor.MebnEditorTutorialTest -->
 <!-- The test follows these steps in the editor, types the two scripts of this page and checks the answer. It also
@@ -114,3 +119,26 @@ With more MFrags the drawing shows how a model is made. This is the StarTrek exa
 
 ![The menu Show, with Variables and States](../assets/tutorials/mebn-editor/light/7-star-trek-show.png#only-light)
 ![The menu Show, with Variables and States](../assets/tutorials/mebn-editor/dark/7-star-trek-show.png#only-dark)
+
+## 8. Try an example with evidence
+
+So far you said what you saw by hand. The examples also come with *evidence*, saved sets of what was seen.
+
+1. Choose **File > Open example…**, click **Star Trek** and then **Open**.
+2. Under the drawing the line says *This example comes with evidence.* Click **Show** there, or **Knowledge base: empty**
+   at the top right.
+3. Under **Evidence for this example**, click **One starship, distance unknown**: the starship ST4 and a friendly ship are
+   in your zone.
+
+![The menu Knowledge base with the sets of evidence of the Star Trek example](../assets/tutorials/mebn-editor/light/8-evidence-list.png#only-light)
+![The menu Knowledge base with the sets of evidence of the Star Trek example](../assets/tutorials/mebn-editor/dark/8-evidence-list.png#only-dark)
+
+4. Click **Ask…**, choose **HarmPotential(st, t)**, choose **ST4** for `st` and **T1** for `t`, and click **Ask**.
+
+![The answer about HarmPotential of ST4 at T1](../assets/tutorials/mebn-editor/light/9-star-trek-answer.png#only-light)
+![The answer about HarmPotential of ST4 at T1](../assets/tutorials/mebn-editor/dark/9-star-trek-answer.png#only-dark)
+
+**ST4 can harm you with a probability of 59.5 %.**
+
+For a model of your own, the same menu lists the evidence files in the model's folder and the ones used last with it, and
+**Load evidence…** opens any other file.
