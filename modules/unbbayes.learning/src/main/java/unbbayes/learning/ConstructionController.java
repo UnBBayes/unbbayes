@@ -143,20 +143,21 @@ public class ConstructionController {
 	 * class variable, for TAN and BAN; then the variables ({@link ChooseVariablesWindow}). The count column is
 	 * chosen first so the next windows do not offer it as a variable. It used to come last, after the
 	 * variables window had listed it (contact-lenses3.txt's {@code tot}), and a user who unchecked it there
-	 * could not choose it as the count any more.
+	 * could not choose it as the count any more. The class variable can't be left out (#3432).
 	 *
 	 * @param askClass whether to ask for the class variable
-	 * @return the class variable's index in {@link #variablesVector}; -1 if none was chosen; 0 when
-	 *         {@code askClass} is false
+	 * @return the class variable; null if none was chosen or {@code askClass} is false. Its index among the columns is not
+	 *         its index among the variables learned from, when a column before it is left out (#3432).
 	 */
-	private int chooseColumns(boolean askClass) {
+	private Node chooseColumns(boolean askClass) {
 		new CompactFileWindow(variablesVector);
-		int classIndex = 0;
+		Node classVariable = null;
 		if (askClass) {
-			classIndex = new ChooseVariablesWindow(variablesVector, 0).classei;
+			int chosen = new ChooseVariablesWindow(variablesVector, 0).classei;
+			classVariable = chosen < 0 ? null : variablesVector.get(chosen);
 		}
-		new ChooseVariablesWindow(variablesVector);
-		return classIndex;
+		new ChooseVariablesWindow(variablesVector, classVariable);
+		return classVariable;
 	}
 
 	private void verificarConsistencia(ProbabilisticNetwork pn) {
@@ -256,8 +257,9 @@ public class ConstructionController {
 			variablesVector = new ArrayList<Node>();
 			variables = new ArrayList<Node>();
 			makeVariablesVector(cols);
-			classex = chooseColumns(true);
+			Node classVariable = chooseColumns(true);
 			filterVariablesVector(rows);
+			classex = variables.indexOf(classVariable);
 			matrix = new int[rows][variables.size()];
 			makeMatrix(cols, rows);
 
@@ -336,8 +338,9 @@ public class ConstructionController {
 			variablesVector = new ArrayList<Node>();
 			variables = new ArrayList<Node>();
 			makeVariablesVector(cols);
-			classex = chooseColumns(true);
+			Node classVariable = chooseColumns(true);
 			filterVariablesVector(rows);
+			classex = variables.indexOf(classVariable);
 			matrix = new int[rows][variables.size()];
 			makeMatrix(cols, rows);
 
