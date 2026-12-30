@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.io.NetIO;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ExplanationPhrase;
@@ -69,7 +70,19 @@ final class NetworkContent {
 			}
 		}
 		parts.put("net/nodes", names);
+		if (hasNotes(net.getProperty(NetIO.NOTES))) {
+			parts.put("net/notes", net.getProperty(NetIO.NOTES));
+		}
 		return content;
+	}
+
+	private static boolean hasNotes(Object notes) {
+		return notes != null && !notes.toString().isEmpty();
+	}
+
+	/** @return whether there are notes that only a .net file keeps: the network's, or those of an ordinary node */
+	boolean hasNotes() {
+		return parts.keySet().stream().anyMatch(name -> name.endsWith("/notes"));
 	}
 
 	private static List<Object> entry(NodeHierarchy.Entry entry) {
@@ -100,6 +113,8 @@ final class NetworkContent {
 		parts.put(key + "numbers", Arrays.toString(node.getMean()) + Arrays.toString(node.getStandardDeviation()));
 		if (node.getInformationType() == Node.EXPLANATION_TYPE) {
 			parts.put(key + "explanation", explanation(node));
+		} else if (hasNotes(node.getExplanationDescription())) {
+			parts.put(key + "notes", node.getExplanationDescription());
 		}
 		Set<String> parents = new TreeSet<String>(); // their order counts only in the table, which has it
 		for (INode parent : node.getParentNodes()) {

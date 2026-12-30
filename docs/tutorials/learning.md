@@ -355,8 +355,8 @@ network had before don't count.
 **Which state counts as true.** The state whose whole name is *true*, *t*, *yes*, *1*, *verdadeiro*, *sim*, *present* or
 *presente*, if the clue has exactly one such state; capitals don't matter. *1* counts only beside *0*, and *t* only beside *f*,
 when the clue has just those two states. Otherwise, for example with *low* and *high*, the
-window asks once, before it changes any table, and names each such clue with the state that its numbers will count for: a
-state with *true* in its name, else the last state. If that is the wrong state, choose *Cancel* and rename the right one to
+window asks once, before it changes any table, and names each such clue with the state that its numbers will count for: the
+first state that has *true* in its name or is named *T* or *yes*, else the last state. If that is the wrong state, choose *Cancel* and rename the right one to
 *true* ([#4532](https://github.com/UnBBayes/unbbayes/issues/4532)). A Java program gets a warning instead, and can name the
 state with `setTrueState`. An empty cell, or a value that isn't a number from 0 to 1, is skipped and listed in a message.
 

@@ -9,6 +9,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 import java.awt.BorderLayout;
 import javax.swing.ListModel;
@@ -95,6 +97,7 @@ import unbbayes.io.NetIO;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.INode;
@@ -484,6 +487,182 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertNull(beliefs().getAssumedSentence(first));
 			assertEquals("s0  " + String.format("%.1f", 59.3), beliefs().getMostLikelyText(first));
+		});
+	}
+
+	/** An option that the evidence rules out has nothing to say while the decision has no values: it shows <i>?</i> (#2993). */
+	@Test
+	public void aRuledOutOptionWaitsWithTheOthers() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("ruled out");
+		Node order = addNode(network, new ProbabilisticNode(), "Order", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node second = addNode(network, new DecisionNode(), "Second", 2), seen = addNode(network, new ProbabilisticNode(), "Seen", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { first, second }, { order, second }, { second, seen }, { order, utility }, { second, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		fill(order, .5f, .5f);
+		fill(seen, 1, 0, 0, 1); // only the second option of Second can give the second result
+		fill(utility, 60, 0, 50, 40);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) seen, Observation.is(1)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(second);
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.startsWith("Second. s0, ?. s1, ?"));
+		});
+	}
+
+	/** Two decisions without an order are taken in one by the program, and each says what its numbers assume (#2993). */
+	@Test
+	public void unorderedDecisionsSayWhatTheyAssume() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("unordered");
+		Node a = addNode(network, new DecisionNode(), "A", 2), b = addNode(network, new DecisionNode(), "B", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(a, utility));
+		network.addEdge(new Edge(b, utility));
+		fill(utility, 0, 10, 20, 50);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			Node earlier = DecisionOrder.of(network.getNodes()).getDecisions().get(0);
+			Node later = earlier == a ? b : a;
+			beliefs().choose(earlier);
+			assertEquals("These numbers assume the best choice in " + later.getName() + " afterwards.", said("decisionAssumes").split("\n")[0]);
+			assertEquals("These numbers assume the best choice: " + earlier.getName() + " = \u201cs1\u201d.",
+					beliefs().getAssumedSentence(later));
+		});
+	}
+
+	private String heard(Node node) {
+		beliefs().choose(node);
+		return beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+	}
+
+	/** While the plan is calculated, nothing asks the user to decide anything, and nothing has a number that may be wrong (#2993). */
+	@Test
+	public void noCardSaysWhatToDoWhileThePlanIsOnItsWay() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("on its way");
+		Node first = addNode(network, new DecisionNode(), "First", 2), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		CountDownLatch release = new CountDownLatch(1);
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				try {
+					release.await(30, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			};
+			beliefs().open(false); // as if it opened for the first time
+			String waiting = heard(after);
+			release.countDown();
+			assertTrue(waiting, waiting.startsWith("After"));
+			assertFalse(waiting, waiting.contains("Decide") || waiting.contains("%"));
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> assertTrue(heard(after), heard(after).startsWith("After, after the best choice. ")));
+	}
+
+	/** Where the plan runs out of memory, the beliefs stay, and the nodes after the decision say what to do (#2993). */
+	@Test
+	public void aPlanThatFailsKeepsTheBeliefs() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("no plan");
+		Node before = addNode(network, new ProbabilisticNode(), "Before", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		Node second = addNode(network, new DecisionNode(), "Second", 2);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(first, second));
+		network.addEdge(new Edge(after, utility));
+		network.addEdge(new Edge(second, utility));
+		fill(before, .3f, .7f);
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0, 5, 2);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) first, Observation.is(0)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().getMostLikelyText(before), beliefs().getMostLikelyText(before).startsWith("s1"));
+			assertEquals("", beliefs().getMostLikelyText(first)); // made, and its number can't be trusted without the plan
+			assertTrue(heard(first), heard(first).contains("Decide Second first"));
+		});
+	}
+
+	/** After an update that failed, the cards go on saying what to do, also when they are drawn again (#2993). */
+	@Test
+	public void afterAFailedUpdateTheCardsStillSayWhatToDo() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("failed");
+		Node first = addNode(network, new DecisionNode(), "First", 2), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> { });
+			beliefs().beforePlan = () -> {
+				throw new InternalError("an error that the plan doesn't expect");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			beliefs().beliefsChanged(); // as after anything that doesn't run an update
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+		});
+	}
+
+	/** Without a plan, the sentences name the decision that is made first, wherever it stands in the file (#2993). */
+	@Test
+	public void withoutAPlanTheCardsNameTheFirstDecision() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("later one first");
+		Node second = addNode(network, new DecisionNode(), "Second", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, second));
+		network.addEdge(new Edge(second, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			assertTrue(heard(second), heard(second).contains("Decide First first"));
 		});
 	}
 

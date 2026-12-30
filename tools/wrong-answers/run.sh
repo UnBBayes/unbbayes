@@ -10,7 +10,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="$ROOT/target/wrong-answers"
 JAVAC="${JAVA_HOME:+$JAVA_HOME/bin/}javac"
 JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
-MODULES="unbbayes.simulation.montecarlo.sampling unbbayes.simulation.likelihoodweighting.inference unbbayes.simulation.sampling.GibbsSampling unbbayes.prs.bn.incrementalJT unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm unbbayes.prs.bn.inference.extension.NoisyMax unbbayes.prs.msbn unbbayes.prs.oobn unbbayes.learning unbbayes.prs.mebn unbbayes.datamining unbbayes.prs.sbn/plugin unbbayes.prs.prm"
+MODULES="unbbayes.simulation.montecarlo.sampling unbbayes.simulation.likelihoodweighting.inference unbbayes.simulation.sampling.GibbsSampling unbbayes.prs.bn.incrementalJT unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm unbbayes.prs.bn.inference.extension.NoisyMax unbbayes.prs.msbn unbbayes.prs.oobn unbbayes.learning unbbayes.prs.mebn unbbayes.prs.mebn.simulation.sampling.GibbsSampling unbbayes.prs.mebn.ssbn.noisymax unbbayes.prs.mebn.ssbn.ssmsbn unbbayes.datamining unbbayes.prs.sbn/plugin unbbayes.prs.prm"
 
 JARS=""
 if [ "$1" = "--jars" ]; then

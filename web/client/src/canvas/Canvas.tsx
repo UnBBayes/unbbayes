@@ -191,8 +191,10 @@ function saveLeftPanel(open: boolean) {
   }
 }
 
-function Flow({ store, messages, fitView = true, layouter, start, model }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
+function Flow({ store, messages: said, fitView = true, layouter, start, model }: CanvasProps) {
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade, teacher } = useNetwork(store);
+  // a homework's teacher (#3892) is told why they may only look, wherever a viewer is told
+  const messages = useMemo(() => (teacher ? { ...said, account: { ...said.account, viewOnlyWhy: said.account.teacherWhy } } : said), [said, teacher]);
   const { state: signIn, account, metLimit, refused, refresh, notify, explain: explainFailure, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -484,9 +486,9 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
     // once `ready` has said whose it is, and the server who is signed in: that decides whether it is noted (#1349)
     // a model is not one of the person's networks
     if (!model && openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
-      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
+      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member && !teacher ? 'link' : 'own'); // a student's copy is not noted here (#3892)
     }
-  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
+  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, teacher, signInEnded]);
   // one that does not open any more leaves the list (§6); while signed out of it, signing in again may open it
   const gone = signIn === 'on' && (deleted || (ended !== null && ended !== 'signed-out'));
   useEffect(() => {
@@ -1212,7 +1214,8 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
-  const undoAndRedo = (
+  // for the teacher of a homework what changes the copy isn't there, rather than grey (#3892, design §6)
+  const undoAndRedo = teacher ? null : (
     <>
       <Tip label={messages.undo} shortcut="Mod+Z">
         <button
@@ -1250,6 +1253,11 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
       if (!clip || !data) {
         return false;
       }
+      // a student's copy gives the teacher nothing to take away (#3892, design §6)
+      if (teacher) {
+        setNotice(messages.nodesNotCopied);
+        return true; // the event is stopped, so nothing reaches the clipboard
+      }
       data.setData('text/plain', JSON.stringify(clip));
       pastes.current = 0;
       if (cut && canEdit) {
@@ -1268,7 +1276,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
       }
       return true;
     },
-    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages],
+    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages, teacher],
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
@@ -1343,6 +1351,10 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
   const printNetwork = useCallback(async () => {
     const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
     const shown = flow.getNodes();
+    if (teacher) {
+      setNotice(messages.copyNotPrinted);
+      return;
+    }
     if (!doc || !viewport || shown.length === 0) {
       return;
     }
@@ -1354,7 +1366,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
     } catch (error) {
       setNotice(messages.printFailed(error instanceof Error ? error.message : String(error)));
     }
-  }, [doc, flow, messages]);
+  }, [doc, flow, messages, teacher]);
 
   useEffect(() => {
     printRef.current = () => void printNetwork();
@@ -1410,9 +1422,10 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
     });
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
-    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
-    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
-    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
+    const keeps = !teacher && doc.nodes.length > 0; // the teacher of a homework takes nothing away (#3892)
+    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, keeps);
+    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, keeps);
+    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', keeps);
     add('fit', messages.fitView, () => fit());
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
@@ -1434,10 +1447,10 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
       node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
       node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), analyses && n.type === 'chance' && doc.evidence[n.name] === undefined);
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name), analyses);
-      node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
+      node('print-table', messages.printTable, () => printTable(n.name), !teacher && n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status, model]);
+  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status, model, teacher]);
 
   const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
     : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
@@ -1506,9 +1519,10 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
         title={doc?.name ?? messages.title}
         badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
-        onShare={canAskToShare && !model ? share : undefined}
+        onShare={model ? model.copyLink : canAskToShare && !teacher ? share : undefined}
+        shareLabel={model ? messages.gallery.copyLink : undefined}
         exports={
-          doc
+          doc && !teacher
             ? [
                 // a model has no file of its own to download yet: a copy has
                 ...(model
@@ -1529,13 +1543,17 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
             {
               items: [
                 ...(model ? [{ label: messages.gallery.aboutTitle, onSelect: toggleAbout }] : []),
-                { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
-                { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
-                { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
-                ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+                ...(teacher
+                  ? []
+                  : [
+                      { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
+                      { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
+                      { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
+                      ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+                    ]),
               ],
             },
-            ...(explain
+            ...(explain || teacher
               ? []
               : [
                   {
@@ -1565,7 +1583,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
                 {messages.gallery.about}
               </button>
             )}
-            {blocked ? (
+            {teacher ? null : blocked ? (
               <button type="button" className="ub-button" {...blocked}>
                 <Icon name="align-start-vertical" />
                 {messages.arrangeMenu}
@@ -1597,10 +1615,12 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
               </Menu.Portal>
             </Menu.Root>
             )}
-            <button type="button" className="ub-button" disabled={!blocked && (!clearAll || !canEdit)} onClick={() => send(clearAll)} {...blocked}>
-              <Icon name="bn-reset-evidence" />
-              {messages.clearEvidence}
-            </button>
+            {!teacher && (
+              <button type="button" className="ub-button" disabled={!blocked && (!clearAll || !canEdit)} onClick={() => send(clearAll)} {...blocked}>
+                <Icon name="bn-reset-evidence" />
+                {messages.clearEvidence}
+              </button>
+            )}
           </>
         }
       />
@@ -1609,7 +1629,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
         groups={[
           [
             { id: 'select', icon: 'mouse-pointer-2', label: messages.toolSelect, active: tool === 'select', onClick: () => setTool('select') },
-            ...PLACING.map((type) => ({
+            ...(teacher ? [] : PLACING).map((type) => ({
               id: type,
               icon: type === 'chance' ? 'bn-node-probabilistic' : `bn-node-${type}`,
               label: type === 'chance' ? messages.toolChance : type === 'decision' ? messages.toolDecision : messages.toolUtility,
@@ -1637,7 +1657,9 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
               ...(model ? { disabled: false, explain } : {}),
               onClick: toggleAnalysis,
             },
-            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() },
+            ...(teacher
+              ? []
+              : [{ id: 'layout', icon: 'list-tree' as const, label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() }]),
           ],
           [
             { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
@@ -1674,6 +1696,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
             onClearAll={clearAll && canEdit ? () => send(clearAll) : null}
             onLoadEvidence={canEdit ? (file) => void loadEvidence(file) : null}
             onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
+            lookOnly={teacher}
             onFind={findInList}
             onClose={toggleLeftPanel}
             waiting={!leftShown}
@@ -1811,6 +1834,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
             onNotice={setNotice}
             onSoftEvidence={canEdit ? setSoftNode : undefined}
             onConditional={canEdit ? setConditionalNode : undefined}
+            lookOnly={teacher}
             onClose={narrow ? closeNode : undefined}
             waiting={rightShown !== 'node'}
           />
@@ -1862,11 +1886,16 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
           label={messages.account.viewOnly}
           text={messages.gallery.modelWhy}
           beside={explained}
-          button={{ label: messages.gallery.openModelCopy, busy: model.copying, run: model.openCopy }}
+          // with a changed copy there is something to choose, so it asks first (design §2)
+          button={
+            model.own && !model.own.untouched
+              ? { label: messages.gallery.openCopyAsk, busy: false, run: () => { setExplained(null); model.ask(); } }
+              : { label: messages.gallery.openModelCopy, busy: model.copying, run: model.openCopy }
+          }
           onClose={() => setExplained(null)}
         />
       )}
-      {!model && explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {!model && explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} teacher={teacher} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
       {chipOpen && own && onlyOwnerEdits && <OnlyWatchNote messages={messages} beside={chipOpen} onSwitchOff={() => {
         // the chip goes away, so the focus goes to what stands for the same dialog
         document.querySelector<HTMLElement>('.share-open')?.focus();

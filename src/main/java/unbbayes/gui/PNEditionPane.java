@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.Rectangle;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -73,6 +74,7 @@ import unbbayes.gui.table.GroupableTableColumnModel;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.ReplaceTextCellEditor;
+import unbbayes.gui.table.TableKeys;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.prs.Node;
@@ -197,7 +199,8 @@ public class PNEditionPane extends JPanel {
 	/** This is a pane to edit conditional probability functions */
 	private JComponent cpfPane;
 
-	private boolean useFloatingColumn = false;
+	// the window of Core 5.0 keeps the names beside a wide table while it scrolls, unless Options say otherwise (#2987)
+	private boolean useFloatingColumn = WindowStyle.current() == WindowStyle.NEW;
 
 	private JButton btnSearchNode;
 
@@ -861,6 +864,21 @@ public class PNEditionPane extends JPanel {
 		centerPanel.setLastDividerLocation(location);
 	}
 
+	/** A table that is built again, after <i>Fill</i> or <i>Undo</i>, opens on the page that was there (#2987). */
+	private void keepPage(IGUIPotentialTable built, Node owner) {
+		if (WindowStyle.current() != WindowStyle.NEW || built == table || owner != getTableOwner()
+				|| !(built instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl)
+				|| !(table instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl)) {
+			return;
+		}
+		int cell = ((PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) table).getCurrentPageCell();
+		PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl pages
+				= (PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) built;
+		if (cell > 0 && cell < pages.getPotentialTable().tableSize()) {
+			pages.setCurrentPageCell(cell);
+		}
+	}
+
 	/**
 	 * Change the shown table to the given one. {@link #setTableOwner(Node)}
 	 * must be called before this method...
@@ -872,6 +890,8 @@ public class PNEditionPane extends JPanel {
 	 */
 	public void setTable(final IGUIPotentialTable table, Node tableOwner) {
 
+
+		keepPage(table, tableOwner);
 		this.table = table;
 
 		// the below line is for backward compatibility
@@ -881,6 +901,12 @@ public class PNEditionPane extends JPanel {
 		// cell and state-name edits in this table can be undone (issue #12, slice 5)
 		if (netWindow.getGraphPane() != null && table != null && table.getTable() != null) {
 			netWindow.getGraphPane().recordTableEdits(table.getTable().getModel(), tableOwner);
+			if (WindowStyle.current() == WindowStyle.NEW
+					&& table instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) {
+				// each page is a model of its own
+				((PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) table).setWhenBuilt(
+						page -> netWindow.getGraphPane().recordTableEdits(page.getModel(), tableOwner));
+			}
 		}
 
 		// the below code was moved into
@@ -902,7 +928,10 @@ public class PNEditionPane extends JPanel {
 		
 		
 		if (isUseFloatingColumn()
-				&& (table.getTable().getColumnModel() instanceof GroupableTableColumnModel)) {
+				&& (table.getTable().getColumnModel() instanceof GroupableTableColumnModel)
+				// a table in pages has no first column that stays, whatever the option that was kept for the others says
+				&& !(WindowStyle.current() == WindowStyle.NEW
+						&& table instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl)) {
 			// this table uses some classes declared in unbbayes.gui.table package, so we can do some special treatments here
 
 			//this will be the RowHeader of the scroll view
@@ -918,6 +947,9 @@ public class PNEditionPane extends JPanel {
 			frozenModel.addTableModelListener(new TableModelListener(){
 				public void tableChanged(TableModelEvent e) {
 					Object typed = frozenModel.getValueAt(e.getLastRow(), e.getColumn());
+					if (typed != null && typed.equals(table.getTable().getValueAt(e.getFirstRow(), e.getColumn()))) {
+						return; // the table has it already
+					}
 					table.getTable().setValueAt(typed, e.getFirstRow(), e.getColumn());
 					Object kept = table.getTable().getValueAt(e.getFirstRow(), e.getColumn());
 					if (kept != null && !kept.equals(typed)) { // a name that was refused, such as one that is taken
@@ -974,7 +1006,16 @@ public class PNEditionPane extends JPanel {
 		    frozenTable.setRowHeight(table.getTable().getRowHeight()); // each name stays beside its numbers
 		    frozenTable.setEnabled(CptTableModel.statesRefusal(tableOwner) == null);
 		    frozenTable.setToolTipText(CptTableModel.statesRefusal(tableOwner));
-		    if (NumericNodes.isNumber(tableOwner)) {
+		    if (WindowStyle.current() == WindowStyle.NEW) {
+		    	int width = keptColumnWidth(frozenTable, headerValues, cornerTable);
+		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
+		    	names.setPreferredWidth(width);
+		    	names.setWidth(width); // it is read below, before the first layout
+		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(width);
+		    	// each name of a node stands beside its own row of the heading
+		    	cornerTable.setRowHeight(Math.max(1, table.getTable().getTableHeader().getPreferredSize().height / header.getRowCount()));
+		    	TableKeys.namesBeside(table.getTable(), frozenTable); // its own first column has no width
+		    } else if (NumericNodes.isNumber(tableOwner)) {
 		    	fitFirstColumn(frozenTable);
 		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
 		    	names.setWidth(names.getPreferredWidth()); // it is read below, before the first layout
@@ -1287,7 +1328,7 @@ public class PNEditionPane extends JPanel {
 			if (page != pages.getCurrentPageCell()) {
 				pages.setCurrentPageCell(page);
 			}
-			column = (index * states - page) / states + 1;
+			column = (index * states - pages.getCurrentPageCell()) / states + 1; // the last page is a whole one
 		}
 		JTable cells = shown.getTable();
 		int seen = cells.convertColumnIndexToView(column);
@@ -1295,6 +1336,10 @@ public class PNEditionPane extends JPanel {
 			return;
 		}
 		cells.changeSelection(0, seen, false, false); // it scrolls there too
+		if (seen == 1 && shown instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) {
+			// the names are a column of a page: a table that was just built would scroll them away
+			cells.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+		}
 		cells.requestFocusInWindow();
 	}
 
@@ -1388,6 +1433,17 @@ public class PNEditionPane extends JPanel {
 					+ cells.getColumnModel().getColumnMargin());
 		}
 		names.setPreferredWidth(width);
+	}
+
+	/**
+	 * @return how wide the column that stays in place has to be for the names of the states and of the nodes above (#2987). A
+	 *         very long name is cut, so that the numbers keep their room
+	 */
+	private static int keptColumnWidth(JTable states, List<Object> nodeNames, JTable corner) {
+		fitFirstColumn(states);
+		FontMetrics font = corner.getFontMetrics(corner.getFont().deriveFont(Font.BOLD));
+		int width = nodeNames.stream().mapToInt(name -> font.stringWidth(String.valueOf(name))).max().orElse(0) + UIScale.scale(20);
+		return Math.min(UIScale.scale(320), Math.max(states.getColumnModel().getColumn(0).getPreferredWidth(), width));
 	}
 
 	/** Makes the first column wide enough for the names of the nodes above, but at most twice as wide as it was (issue #2804). */

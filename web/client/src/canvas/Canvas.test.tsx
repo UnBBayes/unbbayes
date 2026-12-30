@@ -76,6 +76,89 @@ describe('Canvas', () => {
     });
   }
 
+  it("tells a homework's teacher whose copy it is, and offers no copy of it (#3892)", () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    act(() => {
+      socket.push({ type: 'state', ...garden });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'View only' }));
+
+    const note = screen.getByRole('dialog', { name: 'View only' });
+    expect(note.textContent).toContain('You can look at this copy, not change it.');
+    expect(within(note).queryByRole('button', { name: 'Open a copy' })).toBeNull();
+  });
+
+  it("keeps no trace of a student's copy in the teacher's browser (#3892)", async () => {
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'n1', name: 'Garden', openedAt: '2026-01-01T00:00:00.000Z' }]));
+    const fetcher = ((path: string) =>
+      Promise.resolve(Response.json(path === '/api/info' ? { service: 's', actions: [], signIn: true } : { signedIn: true, id: 'ana', displayName: 'Ana', providers: [] }))) as typeof fetch;
+    const messages = messagesFor('en');
+    store.signedInAs('ana');
+    render(
+      <AccountProvider messages={messages} fetcher={fetcher}>
+        <Canvas store={store} messages={messages} fitView={false} />
+      </AccountProvider>,
+    );
+
+    act(() => {
+      socket.push({ type: 'state', ...garden });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    // noted as a link's network, it would stay with the account's name on it
+    await waitFor(() => expect(localStorage.getItem('unbbayes.recent')).toBe('[]'));
+  });
+
+  it("gives a homework's teacher nothing to take away: no copied nodes, no export, no print (#3892)", () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    act(() => {
+      const withRow = { rows: [{ given: {}, probabilities: [0.2, 0.8] }], defaultTable: false };
+      socket.push({ type: 'state', ...garden, nodes: [{ ...garden.nodes[0]!, table: withRow }, garden.nodes[1]!] });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    expect(screen.queryByRole('button', { name: /export/i })).toBeNull();
+
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    const data = { setData: vi.fn(), getData: vi.fn(() => '') };
+    fireEvent.copy(window, { clipboardData: data });
+    expect(data.setData).not.toHaveBeenCalled();
+    expect(screen.getByText("Nodes of this copy can't be copied.")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const palette = screen.getByRole('dialog');
+    expect(palette.textContent).toContain('Fit');
+    expect(palette.textContent).not.toMatch(/SVG|PNG|Print/);
+    // a table's own *Print* is offered once the node is searched for
+    fireEvent.change(within(palette).getByRole('combobox'), { target: { value: 'rain' } });
+    expect(palette.textContent).toContain('Rain');
+    expect(palette.textContent).not.toMatch(/Print/);
+  });
+
+  it("leaves out of a teacher's view what changes a student's copy, and says why ⌘P prints nothing (#3892)", () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    act(() => {
+      socket.push({ type: 'state', ...garden, evidence: { Rain: 'yes' } });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    const gone = /undo|redo|arrange|clear|load evidence|save evidence|auto layout|node \(/i;
+    const show = screen.queryByRole('button', { name: 'Show the evidence panel' });
+    if (show) {
+      fireEvent.click(show);
+    }
+    expect(screen.getAllByRole('button', { name: 'Hide the evidence panel' }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: gone })).toEqual([]);
+    // nor in the panel of a node, once one is picked
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    expect(screen.getByRole('complementary', { name: /Rain/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /soft evidence|conditional|^clear/i })).toBeNull();
+    fireEvent.keyDown(window, { key: 'p', ctrlKey: true });
+    expect(screen.getByText("This copy can't be printed.")).toBeTruthy();
+  });
+
   it.each([
     ['en', 4401, "You've been signed out. Sign in again to keep editing.", 'Sign in', 'Set Rain\'s table'],
     ['pt', 4401, 'Sua sessão terminou. Entre de novo para continuar editando.', 'Entrar', 'Definir a tabela de Rain'],

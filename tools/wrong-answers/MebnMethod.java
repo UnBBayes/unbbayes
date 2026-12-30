@@ -1,3 +1,4 @@
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -5,11 +6,15 @@ import java.util.Locale;
 import java.util.Random;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -18,16 +23,39 @@ import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.simulation.sampling.GibbsSamplingSSBNGenerator;
+import unbbayes.prs.mebn.simulation.sampling.GibbsSamplingWarning;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
+import unbbayes.prs.mebn.ssbn.extension.noisyMax.NoisyMaxSSBNAlgorithmBuilder;
+import unbbayes.prs.mebn.ssbn.extension.ssmsbn.SSMSBNAlgorithmBuilder;
 
 /**
  * MEBN, asked as the tools ask it ({@code HeadlessMebn}). Random models over one type with 2 or 3 entities: A(x); B(x) from A(x);
  * C(x) from A(y), and sometimes B(y), of every y with a known Boolean link Rel(x,y); E(p), of the one entity of a second type, from every C(x); and either D(x) from B(x)
  * and C(x), or F(x) from A(z) where z = Of(x), a link that may be unknown, or both with 2 entities. Tables use <i>any</i> and
  * <i>all</i> with <i>and</i>, <i>or</i> and <i>not</i>. The right answers come from the ground network, which this class writes out.
- * Every run asks all nodes at once or one node alone.
+ * Every run asks all nodes at once or one node alone. The other ways ({@link Way}) build the network with their own generator;
+ * {@code HeadlessMebn} only reads the answers, so its own check for findings that can't all be true is not part of them.
  */
 final class MebnMethod implements Method {
+
+	/** The other ways that MEBN has to calculate, which its editor offers in place of the default. */
+	enum Way {
+		DEFAULT, NOISY_MAX, GIBBS, MSBN
+	}
+
+	private final Way way;
+
+	MebnMethod(Way way) {
+		this.way = way;
+	}
 
 	/** A table of a Boolean node: "if any/all v have (condition) [..] else [..]". */
 	static final class Table {
@@ -109,7 +137,7 @@ final class MebnMethod implements Method {
 
 	@Override
 	public String name() {
-		return "mebn";
+		return way == Way.DEFAULT ? "mebn" : "mebn-" + way.name().toLowerCase(Locale.ROOT).replace('_', '-');
 	}
 
 	@Override
@@ -120,7 +148,7 @@ final class MebnMethod implements Method {
 	@Override
 	public boolean has(Situation situation) {
 		return situation == Situation.NOTHING || situation == Situation.STATE || situation == Situation.SEVERAL || situation == Situation.TAKEN_BACK
-				|| situation == Situation.CLEARED || situation == Situation.CONTRADICTION;
+				|| situation == Situation.CLEARED || situation == Situation.CONTRADICTION && way == Way.DEFAULT;
 	}
 
 	@Override
@@ -395,7 +423,7 @@ final class MebnMethod implements Method {
 	}
 
 	@Override
-	public Shown calculate(long samples) throws Refused, Exception {
+	public Shown calculate(long samples) throws Refused, Unsure, Exception {
 		List<HeadlessMebn.Finding> findings = new ArrayList<>();
 		for (int x = 0; x < things; x++) {
 			for (int y = 0; y < things; y++) {
@@ -417,12 +445,45 @@ final class MebnMethod implements Method {
 				questions.add(new HeadlessMebn.Question(ground.get(i)[0], arguments(i)));
 			}
 		}
-		HeadlessMebn.Result result;
-		try {
-			result = HeadlessMebn.query(model(), null, findings, questions, new HeadlessMebn.Options());
-		} catch (unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException error) {
-			throw new Refused(error);
+		if (way != Way.GIBBS) {
+			return new Shown(ask(findings, questions, asked), null, 0);
 		}
+		// Gibbs samples: the error comes from several runs, as for the sampler of the core
+		double[][] sum = null;
+		double[][] squares = null;
+		int runs = SamplerMethods.RUNS;
+		for (int run = 0; run < runs; run++) {
+			double[][] each = ask(findings, questions, asked);
+			if (sum == null) {
+				sum = new double[each.length][];
+				squares = new double[each.length][];
+				for (int i = 0; i < each.length; i++) {
+					sum[i] = new double[each[i].length];
+					squares[i] = new double[each[i].length];
+				}
+			}
+			for (int i = 0; i < each.length; i++) {
+				for (int s = 0; s < each[i].length; s++) {
+					sum[i][s] += each[i][s];
+					squares[i][s] += each[i][s] * each[i][s];
+				}
+			}
+		}
+		for (int i = 0; i < sum.length; i++) {
+			for (int s = 0; s < sum[i].length; s++) {
+				if (sum[i][s] / runs <= NOT_JUDGED / 2) {
+					sum[i][s] = NOT_JUDGED; // the node wasn't asked
+					squares[i][s] = 0;
+					continue;
+				}
+				sum[i][s] /= runs;
+				squares[i][s] = Math.sqrt(Math.max(0, squares[i][s] / runs - sum[i][s] * sum[i][s]) / (runs - 1));
+			}
+		}
+		return new Shown(sum, squares, 0);
+	}
+
+	private double[][] read(HeadlessMebn.Result result, List<Integer> asked) {
 		double[][] ret = new double[of.states.length][];
 		for (int i = 0; i < ret.length; i++) {
 			ret[i] = new double[of.states[i]];
@@ -436,7 +497,87 @@ final class MebnMethod implements Method {
 				ret[i][s] = position < 0 ? 0 : answer.getMarginals()[position];
 			}
 		}
-		return new Shown(ret, null, 0);
+		return ret;
+	}
+
+	private double[][] ask(List<HeadlessMebn.Finding> findings, List<HeadlessMebn.Question> questions, List<Integer> asked)
+			throws Refused, Unsure, Exception {
+		if (way == Way.DEFAULT) {
+			try {
+				return read(HeadlessMebn.query(model(), null, findings, questions, new HeadlessMebn.Options()), asked);
+			} catch (HeadlessMebn.HeadlessMebnException error) {
+				throw new Refused(error);
+			}
+		}
+		// The steps of HeadlessMebn, with another generator; a fresh model, since the findings stay on its nodes
+		build();
+		MEBNQueryService service = new MEBNQueryService();
+		KnowledgeBase knowledge = PowerLoomKB.getNewInstanceKB();
+		try {
+			service.fillKnowledgeBase(mebn, knowledge);
+			java.lang.reflect.Method toFinding = HeadlessMebn.class.getDeclaredMethod("toFinding", MultiEntityBayesianNetwork.class, HeadlessMebn.Finding.class);
+			toFinding.setAccessible(true);
+			for (HeadlessMebn.Finding finding : findings) {
+				RandomVariableFinding made = (RandomVariableFinding) toFinding.invoke(null, mebn, finding);
+				made.getNode().addRandomVariableFinding(made);
+				knowledge.insertRandomVariableFinding(made);
+			}
+			List<Query> queries = new ArrayList<>();
+			for (HeadlessMebn.Question question : questions) {
+				Field node = HeadlessMebn.Question.class.getDeclaredField("node");
+				Field arguments = HeadlessMebn.Question.class.getDeclaredField("arguments");
+				node.setAccessible(true);
+				arguments.setAccessible(true);
+				queries.add(service.createQuery(mebn, (String) node.get(question), (String[]) arguments.get(question)));
+			}
+			SSBN ssbn;
+			try {
+				ssbn = service.generateSSBN(queries, knowledge, generator());
+			} catch (Exception error) {
+				throw new Refused(error);
+			}
+			if (ssbn.getWarningList() != null) {
+				for (SSBNWarning warning : ssbn.getWarningList()) {
+					if (warning instanceof GibbsSamplingWarning) {
+						throw new Unsure(warning.toString());
+					}
+				}
+			}
+			// The marginals are read off the network's nodes: HeadlessMebn's reading asks for a junction tree, which Gibbs doesn't have
+			ProbabilisticNetwork network = ssbn.getProbabilisticNetwork();
+			double[][] ret = new double[of.states.length][];
+			for (int i = 0; i < ret.length; i++) {
+				ret[i] = new double[of.states[i]];
+				Arrays.fill(ret[i], NOT_JUDGED);
+			}
+			for (int i : asked) {
+				Node node = network.getNode(ground.get(i)[0] + "__" + ground.get(i)[1]);
+				if (!(node instanceof ProbabilisticNode)) {
+					throw new Refused(new IllegalStateException("no node was built for " + ground.get(i)[0] + " of " + ground.get(i)[1]));
+				}
+				ProbabilisticNode found = (ProbabilisticNode) node;
+				for (int s = 0; s < of.states[i]; s++) {
+					int position = -1;
+					for (int k = 0; k < found.getStatesSize(); k++) {
+						position = found.getStateAt(k).equals(stateName(i, s)) ? k : position;
+					}
+					ret[i][s] = position < 0 ? 0 : found.getMarginalAt(position);
+				}
+			}
+			return ret;
+		} finally {
+			knowledge.clearKnowledgeBase();
+		}
+	}
+
+	private ISSBNGenerator generator() throws Exception {
+		if (way == Way.NOISY_MAX) {
+			return new NoisyMaxSSBNAlgorithmBuilder().buildSSBNGenerator();
+		}
+		if (way == Way.MSBN) {
+			return new SSMSBNAlgorithmBuilder().buildSSBNGenerator();
+		}
+		return new GibbsSamplingSSBNGenerator();
 	}
 
 	/** The model as {@code HeadlessMebn.load} gives it; its constructor isn't public. */

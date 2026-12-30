@@ -159,12 +159,13 @@ export async function createNetwork(name: string, fetcher: typeof fetch = fetch)
 }
 
 /** The person's copy of a gallery model (#1339): a new one, or the untouched one that they already have. */
-export async function copyModel(ref: string, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+export async function copyModel(ref: string, fetcher: typeof fetch = fetch, reuse = true): Promise<NetworkView> {
   return view(
     await fetcher('/api/networks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ from: ref }),
+      // without `reuse: false` the server hands back an untouched copy of this version instead of making one
+      body: JSON.stringify(reuse ? { from: ref } : { from: ref, reuse: false }),
     }),
   );
 }

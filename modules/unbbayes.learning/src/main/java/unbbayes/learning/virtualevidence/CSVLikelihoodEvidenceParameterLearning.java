@@ -778,11 +778,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			// conditional likelihood evidence won't change parent's marginal probability
 //					true
 			));
-			// clear listeners
-			alg.removeInferencceAlgorithmListener(null);
-			// make sure virtual evidence are absorbed
-			alg.addInferencceAlgorithmListener(
-					JunctionTreeAlgorithm.AUTOMATIC_POSITIVE_HARD_EVIDENCE_ABSORTION_LISTENER);
+			// the default listeners only: a finding is never written into the tables, so the learned ones stay (#4282)
 			virtualEvidencePropagationAlgorithm = alg;
 		}
 		return virtualEvidencePropagationAlgorithm;

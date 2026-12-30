@@ -38,6 +38,7 @@ import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.prs.mebn.ssbn.NumberNetwork;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.PrintNet;
 import unbbayes.controller.PrintPreviewer;
@@ -85,7 +86,7 @@ final class AnswerFiles {
 	}
 
 	/** Saves the network as a Bayesian network, in the format of the name's ending. Its nodes keep the names that files and the API use. */
-	void saveNetwork(Graph network, String name) {
+	void saveNetwork(Graph network, String name, NumberNetwork numbers) {
 		Map<String, BaseIO> formats = new LinkedHashMap<String, BaseIO>();
 		formats.put("net", new NetIO());
 		formats.put("dne", new DneIO());
@@ -101,7 +102,14 @@ final class AnswerFiles {
 			if (format == null) {
 				throw new IOException(words.get("saveNetworkEndings"));
 			}
-			format.save(file, network);
+			if (numbers == null) {
+				format.save(file, network);
+				return;
+			}
+			String warning = numbers.save(format, file, network); // right only with all its observed numbers entered (#4212)
+			if (warning != null) {
+				SwingUtilities.invokeLater(() -> showText(words.get("saveNetwork"), warning, name));
+			}
 		}, "net");
 	}
 

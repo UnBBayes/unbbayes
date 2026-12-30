@@ -55,6 +55,17 @@ então a cada hora; e um editor que se conecta de novo, porque o Cloud Run encer
 banco acordar e então funciona; nenhuma edição se perde. Não ligue o keep-alive nem um mínimo de conexões ociosas (`spring.datasource.hikari.*`), e não deixe um monitor
 chamar `/actuator/health` a cada poucos minutos: isso consulta o banco. `/actuator/health/readiness` não consulta.
 
+## Tarefas
+
+As tarefas (*homework*) ficam desligadas até `UNBBAYES_WEB_HOMEWORK_ENABLED=true`, e precisam do login. Ainda não estão prontas
+para serem ligadas. Depois que estiveram ligadas e os alunos têm cópias:
+
+- **Com problema nas tarefas, desligue a chave; não volte a versão.** As cópias continuam abrindo e sendo guardadas com ela desligada.
+- **Nunca volte a uma versão anterior às tarefas** enquanto houver cópias. Ela não as abre, e apaga a cópia de um visitante que
+  ficou `guest.kept-for` (7 dias) sem edição, como qualquer rede de visitante.
+- **Não encurte `unbbayes.web.auth.guest-cookie-lifetime`.** O cookie de visitante precisa durar mais que a cópia. O servidor só
+  confere isso com as tarefas ligadas.
+
 ## Login no seu próprio servidor
 
 Um servidor que você mesmo roda não tem login até você ligá-lo. Com ele, cada pessoa tem as próprias redes, visitantes têm limites menores, e as redes

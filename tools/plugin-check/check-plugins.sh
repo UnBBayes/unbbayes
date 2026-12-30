@@ -5,7 +5,14 @@
 # Usage, from the repository root:
 #   tools/plugin-check/check-plugins.sh            # build everything, then check
 #   tools/plugin-check/check-plugins.sh --no-build # check the ZIPs already in */target
+#   ... --loader jpf|own|both|together             # which plug-in loader (#2395); without it, UnBBayes' default (ours)
 #
+# With --loader both, each ZIP is checked with each loader on the same installed download, and the two must agree:
+# the verdict, the plug-ins that start, the file that each class named by a plugin.xml or seen in more than one place
+# comes from, and the same for resources. Any difference is printed as DIFF and fails the check, known failure or not.
+# It also installs all the ZIPs together and compares there. Run it with Java 21 and with Java 25 (CI does).
+# --loader together is the light form for every pull request (CI time): each ZIP with our loader alone, and
+# the comparison only in the download with all the ZIPs. The nightly Build runs both.
 # For each ZIP it prints OK, FAIL (with the reasons) or SKIP (the ZIP has no plugin.xml: a stand-alone
 # program, not a plug-in), then a summary. Exits 1 if any plug-in fails.
 # Plug-ins listed in known-failures.txt (with their issue) are reported as KNOWN and don't fail
@@ -34,7 +41,18 @@ phase() { echo "   [$((SECONDS - T0)) s since the start] $1"; }
 # Only the modules the aggregator builds (#148); the others are listed in modules/README.md
 MODULES="$(sed -n 's:.*<module>\(.*\)</module>.*:\1:p' modules/pom.xml)"
 
-if [ "$1" != "--no-build" ]; then
+BUILD=1; LOADER=""
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--no-build) BUILD="" ;;
+		--loader) LOADER="${2:-}"; shift
+			case "$LOADER" in jpf|own|both|together) ;; *) echo "--loader takes jpf, own, both or together" >&2; exit 2 ;; esac ;;
+		*) echo "unknown argument: $1" >&2; exit 2 ;;
+	esac
+	shift
+done
+
+if [ -n "$BUILD" ]; then
 	echo "== Building the core download and the modules"
 	# install compiles the test classes too (-DskipTests skips only running them): the check lives there
 	mvn -B -q -DskipTests install org.apache.maven.plugins:maven-assembly-plugin:single
@@ -173,13 +191,36 @@ done; } | sort -u | sed 's/\./\\./g' | paste -sd '|' -)"
 
 # Starts the load check of one installed download ($1) in its own JVM: the verdict goes to check.out, its errors to
 # check.err and its exit code to check.rc. Run in the background below; the folders to check are in check.args.
-load_check() {
-	local home="$1" jar="$2" folders=() folder rc=0
+# The user's plug-in folder is one inside the download, so that what is installed on this computer is never loaded.
+# $3 (jpf or own, else the default) is the loader; with a suffix $4, the files are check$4.out etc. and check$4.report.
+run_check() {
+	local home="$1" jar="$2" loader="$3" suffix="$4" report="$5" folders=() folder options=() rc=0
 	while IFS= read -r folder; do folders+=("$folder"); done < "$home/check.args"
-	java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
+	if [ -n "$loader" ]; then options+=("-Dunbbayes.plugin.loader=$loader"); fi
+	if [ -n "$report" ]; then options+=("-Dplugin.check.report=$home/check$suffix.report"); fi
+	java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dunbbayes.user.plugins="$home/user-plugins" \
+		-Dlog4j.configuration=file:/dev/null ${options[@]+"${options[@]}"} \
 		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" \
-		> "$home/check.out" 2> "$home/check.err" || rc=$?
-	echo "$rc" > "$home/check.rc"
+		> "$home/check$suffix.out" 2> "$home/check$suffix.err" || rc=$?
+	echo "$rc" > "$home/check$suffix.rc"
+}
+# Whether the download of this name is checked with both loaders and compared
+compared() {
+	[ "$LOADER" = both ] || { [ "$LOADER" = together ] && [ "$1" = all-together ]; }
+}
+load_check() {
+	local home="$1" jar="$2" rc=0
+	if ! compared "$(basename "$home")"; then
+		local loader="$LOADER"
+		[ "$loader" != together ] || loader=own
+		run_check "$home" "$jar" "$loader" ""
+		return
+	fi
+	run_check "$home" "$jar" jpf "" report
+	run_check "$home" "$jar" own -own report
+	java -Djava.awt.headless=true -cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck \
+		--compare jpf "$home/check.report" own "$home/check-own.report" > "$home/compare.out" 2>&1 || rc=$?
+	echo "$rc" > "$home/compare.rc"
 }
 # How many load checks run at a time (#2753): one per processor, at most 4 (each JVM checks its own download folder, so
 # they share nothing). PLUGIN_CHECK_JOBS=1 runs them one after the other.
@@ -245,6 +286,23 @@ for zipdir in "$ZIPS"/*/; do
 	while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.05; done
 	load_check "$home" "$jar" &
 done
+# Both loaders: every ZIP's plug-ins in one download too, where plug-ins that import each other's classes meet
+all="$WORK/check/all-together"
+if compared all-together && [ ${#started[@]} -gt 0 ]; then
+	mkdir -p "$WORK/check"; cp -R "$BASE" "$all"
+	: > "$all/check.args"
+	for name in "${started[@]}"; do
+		for entry in "$ZIPS/$name"/*; do
+			cp -R "$entry" "$all/plugins/"
+			echo "$all/plugins/$(basename "$entry")" >> "$all/check.args"
+		done
+	done
+	jar="$(core_jar "$all")" || exit 1
+	echo " (every plug-in ZIP)" > "$all/check.with"
+	while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.05; done
+	load_check "$all" "$jar" &
+	started+=(all-together)
+fi
 wait
 
 for name in ${started[@]+"${started[@]}"}; do
@@ -254,7 +312,22 @@ for name in ${started[@]+"${started[@]}"}; do
 	rc="$(cat "$home/check.rc" 2>/dev/null || echo 1)"
 	with="$(cat "$home/check.with")"
 	issue="$(known_issue "$(artifact_of "$name")")"
-	if [ $rc -eq 0 ] && [ -n "$issue" ]; then
+	differs=""
+	if compared "$name"; then
+		# no compare.rc: the comparison never got to its end, which is a failure
+		if [ "$(cat "$home/compare.rc" 2>/dev/null || echo 1)" -ne 0 ]; then differs=1; fi
+		sed -n "s/^COMPARED /   $name: compared /p" "$home/compare.out" 2>/dev/null || true
+		# the loader that failed gives the exit code and the output below
+		if [ $rc -eq 0 ] && [ "$(cat "$home/check-own.rc" 2>/dev/null || echo 1)" -ne 0 ]; then
+			rc=1; out="$(cat "$home/check-own.out")"
+		fi
+	fi
+	if [ -n "$differs" ]; then
+		failed=$((failed + 1)); summary+=("FAIL $name$with: the two loaders differ")
+		echo "-- FAIL $name$with: the two loaders differ"
+		grep -E '^DIFF ' "$home/compare.out" | sed 's/^/   /' || cat "$home/compare.out"
+		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /' || true
+	elif [ $rc -eq 0 ] && [ -n "$issue" ]; then
 		failed=$((failed + 1)); summary+=("FIXED $name$with: loads now; remove it from known-failures.txt ($issue)")
 	elif [ $rc -eq 0 ]; then
 		ok=$((ok + 1)); summary+=("OK   $name$with")
@@ -271,8 +344,8 @@ for name in ${started[@]+"${started[@]}"}; do
 	fi
 done
 
-phase "every ZIP checked ($((ok + failed + known)) JVM starts, one per plug-in ZIP, $JOBS at a time)"
-echo "== Summary"
+phase "every ZIP checked ($((ok + failed + known)) verdicts, one per installed download, $JOBS at a time)"
+echo "== Summary${LOADER:+ (loader: $LOADER)}"
 printf '%s\n' "${summary[@]}"
 echo "ok=$ok failed=$failed known=$known skipped=$skipped"
 

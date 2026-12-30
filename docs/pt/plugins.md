@@ -10,8 +10,10 @@ inglês, são [My first plug-in](../wiki/my-first-plug-in.md) e
 
 ## Como os plug-ins funcionam
 
-O UnBBayes usa o [Java Plugin Framework](https://jpf.sourceforge.net/) (JPF), versão 1.5. Um plug-in é uma pasta
-com:
+Os plug-ins do UnBBayes usam as interfaces e o `plugin.xml` do
+[Java Plugin Framework](https://jpf.sourceforge.net/) (JPF), versão 1.5. O UnBBayes 5 os carrega com
+[um carregador próprio](#o-carregador-de-plug-ins-do-unbbayes-5); o UnBBayes 4 usava o próprio JPF. Um plug-in é uma
+pasta com:
 
 - um **descritor**, `plugin.xml`: o id e a versão do plug-in, os plug-ins de que ele precisa, seus jars e recursos
   (`<runtime>`) e as extensões que ele fornece;
@@ -120,7 +122,60 @@ anexados a cada [versão](https://github.com/UnBBayes/unbbayes/releases). O
 Se você já tem um plug-in, veja [Leve seu plug-in do UnBBayes 4 para o 5](migrar-plug-in-para-5.md): o UnBBayes 5 não carrega
 plug-ins feitos para o 4.
 
-Os problemas conhecidos do JPF estão em [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
+Os problemas conhecidos do JPF, usado pelo UnBBayes 4, estão em [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
+
+## O carregador de plug-ins do UnBBayes 5
+
+O UnBBayes 5 carrega os plug-ins com um carregador próprio, no núcleo
+([`unbbayes.util.extension.loader`](../../src/main/java/unbbayes/util/extension/loader/package-info.java)). Ele
+implementa as interfaces do JPF (`org.java.plugin`), então um plug-in chama o que já chamava, e procura classes e
+recursos na mesma ordem que o JPF. Um plug-in não precisa de uma versão nova por causa do carregador.
+
+### O que ele recusa no `plugin.xml`
+
+Um `plugin.xml` que usa uma destas formas, que o JPF aceita, **não é carregado**, e os plug-ins que importam o seu
+também não podem ser usados. Na abertura, o UnBBayes diz o nome do plug-in e o motivo (em inglês).
+
+| Recusado | Escreva no lugar |
+|---|---|
+| um fragmento (`<plugin-fragment>`) | um plug-in só, com tudo dentro |
+| `<import ... optional="true">` | uma importação obrigatória, ou um segundo plug-in para a parte que precisa do outro |
+| `<import ... exported="true">` | cada plug-in importa ele mesmo o que usa |
+| `<import ... reverse-lookup="true">` | o outro plug-in importa o seu, ou o seu declara um ponto de extensão |
+| `<export prefix="...">` com qualquer coisa que não `*` | `<export prefix="*"/>`, e uma biblioteca sem `<export>` para o que é privado |
+
+### O que muda do JPF no código Java
+
+- **Alguns métodos das interfaces do JPF, que nada no UnBBayes chama, lançam `UnsupportedOperationException`:**
+  - `PluginManager`: `shutdown`, `deactivatePlugin`, `disablePlugin`, `enablePlugin`, `isPluginEnabled`,
+    `registerListener`, `unregisterListener`;
+  - `PluginRegistry`: `unregister`, `extractVersion`, `configure`, `registerListener`, `unregisterListener`;
+  - `ExtensionPoint`: `getAvailableExtension`, `isExtensionAvailable`, `getConnectedExtension`,
+    `isExtensionConnected`, `getDescendants`;
+  - `Extension.Parameter`: `getSuperParameter` e todo `valueAs...` menos `valueAsString`. Para os outros, leia
+    `rawValue()` e converta você mesmo;
+  - `ParameterDefinition`: `getSubDefinition`, `getSuperDefinition`;
+  - para a documentação de um `plugin.xml`: `getDocsPath`, e `getDocumentation` em tudo menos no
+    `PluginDescriptor` (`PluginDescriptor.getDocumentation()` funciona).
+- **Não conte com as classes do próprio JPF** em `org.java.plugin.standard`: o gerenciador, o registro e os
+  carregadores de classes são do UnBBayes, então uma conversão (*cast*) para os do JPF falha.
+- **Uma biblioteca nativa dentro de um jar** não é extraída. Ponha o arquivo numa biblioteca `type="resources"` do
+  plug-in.
+
+### Voltar ao JPF, para comparar
+
+Se um plug-in que funciona com o JPF não funciona com o carregador do UnBBayes, inicie o UnBBayes com o JPF uma vez e
+compare, e [relate o problema](https://github.com/UnBBayes/unbbayes/issues/new). A opção do Java é
+`-Dunbbayes.plugin.loader=jpf`. Ela existe só na 5.0.x. Com ela, o UnBBayes escreve `Plug-ins are loaded by JPF` no log.
+
+- **O download em zip:** `JAVA_OPTS=-Dunbbayes.plugin.loader=jpf ./unbbayes.sh`; no Windows,
+  `set JAVA_OPTS=-Dunbbayes.plugin.loader=jpf` e depois `unbbayes.bat`.
+- **O aplicativo instalado:** acrescente a linha `java-options=-Dunbbayes.plugin.loader=jpf` abaixo de `[JavaOptions]`
+  em `UnBBayes.app/Contents/app/UnBBayes.cfg` (macOS) ou `UnBBayes/lib/app/UnBBayes.cfg` (Linux), e retire-a depois.
+  Isto é para suporte e desenvolvedores: **no macOS, editar o arquivo quebra a assinatura do aplicativo.** Foi testado
+  em versões locais para macOS e Linux arm64, nas quais o aplicativo do macOS editado ainda iniciou pelo terminal; uma
+  cópia baixada e posta em quarentena pelo macOS não foi testada. O aplicativo instalado no Windows não é coberto aqui:
+  não foi testado, portanto compare lá com o download em zip.
 
 ## Onde isto está no código
 

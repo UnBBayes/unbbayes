@@ -43,10 +43,30 @@ public class OwnPluginRegistry implements PluginRegistry {
 	// a hash map, so that the plug-ins come in the same order as in JPF
 	private final Map<String, PluginDescriptor> plugins = new HashMap<String, PluginDescriptor>();
 	private final OwnReport report = new OwnReport();
+	/** Plug-in id to the form in its manifest that only JPF supports, in the order in which they were refused. */
+	private final Map<String, String> unsupported = new LinkedHashMap<String, String>();
 
 	/** An empty registry. */
 	public OwnPluginRegistry() {
 		this(new PluginXmlReader());
+	}
+
+	/** Whether the forms that only JPF supports are let through, see {@link #forListing()}. */
+	private boolean listing;
+
+	/**
+	 * A registry to list what is on the disk, not to load it: a manifest with a form that only JPF supports is read like
+	 * any other, so that the plug-in manager can show it and remove it. Never give it to a plug-in manager.
+	 */
+	static OwnPluginRegistry forListing() {
+		OwnPluginRegistry registry = new OwnPluginRegistry();
+		registry.listing = true;
+		return registry;
+	}
+
+	/** @return whether this registry only lists plug-ins */
+	boolean isForListing() {
+		return listing;
 	}
 
 	/** @param reader what reads the manifests */
@@ -69,6 +89,7 @@ public class OwnPluginRegistry implements PluginRegistry {
 			try {
 				Element root = reader.read(manifest).getDocumentElement();
 				if ("plugin-fragment".equals(root.getNodeName())) {
+					unsupported.put(Xml.attribute(root, "id"), "it is a plug-in fragment");
 					refuse("Plug-in fragment " + Xml.attribute(root, "id") + " is left out: fragments aren't supported ("
 							+ manifest + ")");
 				} else if (!"plugin".equals(root.getNodeName())) {
@@ -112,6 +133,9 @@ public class OwnPluginRegistry implements PluginRegistry {
 				plugins.put(plugin.getId(), plugin);
 				added.put(each.getKey(), plugin);
 			} catch (ManifestProcessingException e) {
+				if (e instanceof ManifestProblem && ((ManifestProblem) e).getUnsupportedForm() != null) {
+					unsupported.put(Xml.attribute(each.getValue(), "id"), ((ManifestProblem) e).getUnsupportedForm());
+				}
 				refuse(e.getMessage() + " (" + each.getKey() + ")");
 			} catch (RuntimeException e) {
 				refuse("Can't register " + each.getKey() + ": " + e);
@@ -128,6 +152,16 @@ public class OwnPluginRegistry implements PluginRegistry {
 	private void refuse(String message) {
 		LOGGER.warn(message);
 		report.add(IntegrityCheckReport.Error.MANIFEST_PROCESSING_FAILED, null, message);
+	}
+
+	/**
+	 * The plug-ins that were left out only because their manifest has a form that our loader doesn't support and JPF does: a
+	 * fragment, an optional, exported or reverse-lookup import, or a partial export. The application tells the user.
+	 *
+	 * @return plug-in id to what isn't supported, such as {@code its import of x is optional="true"}; a copy
+	 */
+	public synchronized Map<String, String> getUnsupported() {
+		return new LinkedHashMap<String, String>(unsupported);
 	}
 
 	void reportInvalidExtension(Identity extension, String message) {

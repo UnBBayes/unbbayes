@@ -19,6 +19,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -39,8 +40,10 @@ import java.util.stream.Collectors;
 import com.formdev.flatlaf.util.UIScale;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.CellRendererPane;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JTextField;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -56,6 +59,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.WindowAnswer;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
@@ -64,12 +68,18 @@ import unbbayes.draw.UShape;
 import unbbayes.gui.BeliefCanvas;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.Theme;
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.Node;
+import unbbayes.actions.NumberAnswer;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -99,6 +109,14 @@ public class BeliefsViewTest {
 	public void open() throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		Locale.setDefault(Locale.ENGLISH);
+		if (System.getProperty("pictures") != null) { // pictures show the program as it looks
+			Locale.setDefault(new Locale(System.getProperty("pictures.language", "en")));
+			System.setProperty(Theme.PROPERTY, System.getProperty("pictures.look", "light"));
+			on(() -> {
+				Theme.installAtStartup();
+				return null;
+			});
+		}
 		usual = BeliefsView.remembered;
 		BeliefsView.remembered = Preferences.userRoot().node("unbbayes-test-beliefs-" + System.nanoTime());
 		openWindow();
@@ -175,6 +193,9 @@ public class BeliefsViewTest {
 	}
 
 	private static void layOut(Container parent) {
+		if (parent instanceof CellRendererPane) {
+			return; // its stamps are laid out when they are painted
+		}
 		parent.doLayout();
 		for (Component child : parent.getComponents()) {
 			if (child instanceof Container) {
@@ -289,6 +310,155 @@ public class BeliefsViewTest {
 	}
 
 	// ---- the answer ----
+
+	@Test
+	public void aNumberShowsCoresPanelInThePlaceOfStates() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			Node temperature = null, cooling = null;
+			for (Node node : answer().getNodes()) {
+				temperature = answer().nameOf(node).equalsIgnoreCase("Temperature(R1)") ? node : temperature;
+				cooling = answer().nameOf(node).equalsIgnoreCase("Cooling(R1)") ? node : cooling;
+			}
+			beliefs().choose(temperature);
+			beliefs().observe(cooling, 0);
+			beliefs().choose(temperature);
+			layOut(editor);
+			assertTrue(((Component) part("beliefsNumber")).isVisible());
+			assertFalse(((Component) part("beliefsBars")).isVisible());
+			assertTrue(beliefs().textOf(temperature), beliefs().textOf(temperature).contains("\u00b0C"));
+			assertFalse("Core's panel has the name", ((Component) part("beliefsNode")).isVisible());
+			picture("number");
+			Node reading = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Reading(S1)")).findFirst().get();
+			beliefs().choose(reading);
+			layOut(editor);
+			assertFalse(((Component) part("beliefsBars")).isVisible());
+			assertTrue(((Component) part("beliefsValue")).isVisible());
+			assertFalse(beliefs().textOf(reading), beliefs().textOf(reading).contains("%"));
+			picture("observed");
+			beliefs().choose(answer().getAsked());
+			layOut(editor);
+			assertTrue(((Component) part("beliefsBars")).isVisible());
+			picture("state");
+			return null;
+		});
+	}
+
+	/** A number can't be observed in the answer's network, so the view opens the form of the model with the node's entities. */
+	@Test
+	public void anObservationOfANumberIsAddedFromTheAnswer() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		int before = countObservations();
+		on(() -> {
+			Node temperature = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Temperature(R1)")).findFirst().get();
+			beliefs().choose(answer().getAsked());
+			layOut(editor);
+			assertFalse("a node with states is observed with a click", isShown(part("beliefsAddObservation")));
+			beliefs().choose(temperature);
+			layOut(editor);
+			assertTrue(isShown(part("beliefsAddObservation")));
+			picture("add");
+			assertEquals("What do you know about it?", text("beliefsKnowTitle"));
+			press("beliefsAddObservation");
+			layOut(editor);
+			assertTrue("the form of the observation shows", isShown(part("evidencePanel")));
+			assertEquals("R1", ((Entity) ((JComboBox<?>) part("argument")).getSelectedItem()).getName());
+			JTextField field = (JTextField) part("number", JTextField.class);
+			field.setText("28");
+			picture("form");
+			press("addObservation");
+			return null;
+		});
+		on(() -> {
+			assertEquals(before + 1, countObservations());
+			layOut(editor);
+			picture("added");
+			assertTrue("the form stays", isShown(part("evidencePanel")));
+			assertTrue(status(), buttons((Container) editor).stream().anyMatch(button -> "Ask again".equals(((AbstractButton) button).getText())));
+			pressStatus("Ask again");
+			return null;
+		});
+		waitUntil(() -> beliefs().getAnswer() != null && answer().getNodes().stream()
+				.anyMatch(n -> answer().isObservedNumber(n) && answer().nameOf(n).equalsIgnoreCase("Temperature(R1)")));
+		// the answer stays after an entity that it is about has gone, and no other entity takes its place
+		on(() -> {
+			Node reading = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Reading(S3)")).findFirst().get();
+			beliefs().choose(reading);
+			commands().removeEntityInstance(commands().getModel().getObjectEntityContainer().getEntityInstanceByName("S3"));
+			layOut(editor);
+			press("beliefsAddObservation");
+			assertTrue(status(), status().startsWith("S3 isn't in the knowledge base any more."));
+			assertTrue(status(), buttons((Container) editor).stream().anyMatch(button -> "Ask again\u2026".equals(((AbstractButton) button).getText())));
+			assertTrue("the answer still shows", isShown(part("beliefsNumber")));
+			return null;
+		});
+	}
+
+	/**
+	 * Above some size Core calculates a number on another thread and tells its listeners; the view's lists show it then. A network
+	 * that large takes half a minute to ask, so the number is taken out of Core's answer and put back.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	public void aNumberThatTakesLongerShowsWhenItIsReady() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			Node reading = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Reading(S3)")).findFirst().get();
+			WindowAnswer known = answer().getNumbers().getAnswer();
+			Map<Node, NumberAnswer> numbers = (Map<Node, NumberAnswer>) fieldOf(known, "numbers");
+			NumberAnswer later = numbers.remove(reading);
+			beliefs().choose(reading);
+			beliefs().choose(answer().getAsked()); // its Depends on has the number
+			layOut(editor);
+			assertTrue(rows("beliefsParents").toString(), isLater(reading));
+			numbers.put(reading, later);
+			((List<Runnable>) fieldOf(known, "numberListeners")).forEach(Runnable::run);
+			layOut(editor);
+			assertFalse(rows("beliefsParents").toString(), isLater(reading));
+			return null;
+		});
+	}
+
+	private static Object fieldOf(WindowAnswer answer, String name) throws Exception {
+		Field field = WindowAnswer.class.getDeclaredField(name);
+		field.setAccessible(true);
+		return field.get(answer);
+	}
+
+	/** @return whether the chosen node's parents still wait for this number */
+	private boolean isLater(Node node) {
+		return rows("beliefsParents").stream().anyMatch(row -> row.startsWith(answer().nameOf(node)) && row.contains("\u2026"));
+	}
+
+	private static void invalidate(Container parent) {
+		parent.invalidate();
+		for (Component child : parent.getComponents()) {
+			if (child instanceof Container) {
+				invalidate((Container) child);
+			}
+		}
+	}
+
+	/** Paints the window to a file of the folder that the property {@code pictures} names, to look at it. */
+	private void picture(String name) throws Exception {
+		String where = System.getProperty("pictures");
+		if (where != null) {
+			editor.addNotify(); // without it the rows of a tree are painted empty
+			for (int twice = 0; twice < 2; twice++) { // sizes from before the texts were set are still kept here
+				invalidate(editor);
+				layOut(editor);
+			}
+			BufferedImage image = new BufferedImage(editor.getWidth(), editor.getHeight(), BufferedImage.TYPE_INT_RGB);
+			editor.printAll(image.getGraphics());
+			ImageIO.write(image, "png", new File(where, name + ".png"));
+		}
+	}
 
 	@Test
 	public void theViewOpensOnTheAnswerAndItsParents() throws Exception {
@@ -432,6 +602,191 @@ public class BeliefsViewTest {
 	}
 
 	/** The green check means that it is certain. */
+	@Test
+	public void whatWasAddedStaysWhenTheSameQuestionIsAskedAgain() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			Node alarm = find("Alarm(R1)");
+			beliefs().observe(alarm, 0);
+			beliefs().choose(find("Temperature(R1)"));
+			layOut(editor);
+			press("beliefsAddObservation");
+			layOut(editor);
+			((JTextField) part("number", JTextField.class)).setText("28");
+			press("addObservation");
+			return null;
+		});
+		on(() -> {
+			pressStatus("Ask again");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			Node alarm = find("Alarm(R1)");
+			assertEquals(Arrays.asList(alarm), answer().getAdded());
+			assertEquals(alarm.getStateAt(0), answer().observedState(alarm));
+			assertEquals(Arrays.asList("Nobody(R9)"), beliefs().addAgain(Collections.singletonMap("Nobody(R9)", "true")));
+			return null;
+		});
+	}
+
+	@Test
+	public void whatIsTakenBackWhileTheQuestionRunsStaysTakenBack() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			beliefs().observe(find("Alarm(R1)"), 0);
+			askAgainAtOnce();
+			beliefs().observe(find("Alarm(R1)"), 0); // the answer can't arrive before this has run
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(Collections.emptyList(), answer().getAdded());
+			return null;
+		});
+	}
+
+	@Test
+	public void whatWasAddedToOneQuestionIsNotPutOnAnother() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			beliefs().observe(find("Alarm(R1)"), 0);
+			editor.openAsk();
+			editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode("Temperature"), Arrays.asList("R1"));
+			press("askNow");
+			java.lang.reflect.Method stop = MEBNEditor.class.getDeclaredMethod("stopRun");
+			stop.setAccessible(true);
+			stop.invoke(editor);
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			askAgainAtOnce();
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals("Temperature(R1)", answer().nameOf(answer().getAsked()));
+			assertEquals(Collections.emptyList(), answer().getAdded());
+			return null;
+		});
+	}
+
+	/** The observation form of a node with states, which a node that was a number at the question can have become. */
+	@Test
+	public void theEntitiesOfAnAnswerLeaveTheValueAlone() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		on(() -> {
+			Class<?> type = Class.forName(MEBNEditor.class.getName() + "$BeliefsHost");
+			java.lang.reflect.Constructor<?> make = type.getDeclaredConstructor(MEBNEditor.class);
+			make.setAccessible(true);
+			java.lang.reflect.Method add = type.getDeclaredMethod("addObservation", ResidentNode.class, List.class);
+			add.setAccessible(true);
+			add.invoke(make.newInstance(editor), editor.getModel().getDomainResidentNode("Alarm"), Arrays.asList("R1"));
+			layOut(editor);
+			assertNotNull(((JComboBox<?>) all((Container) part("evidencePanel"), "value").get(0)).getSelectedItem());
+			return null;
+		});
+	}
+
+	private void askAgainAtOnce() throws Exception {
+		java.lang.reflect.Method again = MEBNEditor.class.getDeclaredMethod("askAgain", boolean.class);
+		again.setAccessible(true);
+		again.invoke(editor, true);
+	}
+
+	@Test
+	public void newProbabilitiesInAQuestionWithNumbersGiveTheBeliefsOfTheQuery() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		on(() -> {
+			ResidentNode node = editor.getModel().getDomainResidentNode("Alarm"); // a probability on a parent of a number is refused
+			Map<Entity, Double> numbers = new LinkedHashMap<>();
+			for (Entity state : node.getPossibleValueList()) {
+				numbers.put(state, numbers.isEmpty() ? 70d : 30d);
+			}
+			ObjectEntityInstance room1 = commands().getModel().getObjectEntityContainer().getEntityInstanceByName("R1");
+			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { room1 },
+					new UncertainEvidence("uncertain", node, numbers, false), editor.getModel()));
+			java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
+			field.setAccessible(true);
+			((ClassicViews) field.get(editor)).controller().setToIncludeSoftEvidences(true);
+			return null;
+		});
+		ask("Alarm", "R1");
+		on(() -> {
+			assertNotNull(status(), answer());
+			Query query = new MEBNQueryService().createQuery(editor.getModel(), "Alarm", new String[] { "R1" });
+			Network expected = commands().query(Collections.singletonList(query), () -> false).getNetwork();
+			for (Node node : expected.getNodes()) {
+				Node shown = answer().getNodes().stream().filter(one -> node.getName().equals(one.getName())).findFirst().orElse(null);
+				if (shown == null) {
+					continue;
+				}
+				for (int state = 0; state < node.getStatesSize(); state++) {
+					assertEquals(node.getName(), ((ProbabilisticNode) node).getMarginalAt(state), answer().beliefIn(shown, state), 1e-4f);
+				}
+			}
+			assertEquals(70f / 100, answer().beliefIn(find("Alarm(R1)"), 0), 1e-4f);
+			return null;
+		});
+	}
+
+	/** The second calculation, which gets the answer ready for the view, is on the same thread; a click then takes the answer away too. */
+	@Test
+	public void cancelWhileTheAnswerIsMadeReadyGivesNoAnswer() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		QueryRun[] run = new QueryRun[1];
+		QueryRun.Result[] result = new QueryRun.Result[1];
+		on(() -> {
+			Query query = new MEBNQueryService().createQuery(editor.getModel(), "Alarm", new String[] { "R1" });
+			run[0] = new QueryRun("test", commands(), query, ssbn -> run[0].cancel(), ended -> result[0] = ended, System::currentTimeMillis);
+			assertTrue(run[0].start());
+			return null;
+		});
+		waitUntil(() -> result[0] != null);
+		assertTrue(result[0].stopped);
+		assertNull(result[0].answer);
+	}
+
+	@Test
+	public void anArgumentThatTheNodeGotSinceTheQuestionIsForTheUserToChoose() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		int before = countObservations();
+		on(() -> {
+			ResidentNode node = editor.getModel().getDomainResidentNode("Temperature");
+			OrdinaryVariable other = new OrdinaryVariable("other", node.getOrdinaryVariableList().get(0).getValueType(), node.getMFrag());
+			node.getMFrag().addOrdinaryVariable(other);
+			node.addArgument(other, true);
+			beliefs().choose(find("Temperature(R1)"));
+			layOut(editor);
+			press("beliefsAddObservation");
+			layOut(editor);
+			List<Component> choices = all((Container) part("evidencePanel"), "argument");
+			assertEquals(2, choices.size());
+			assertNull(((JComboBox<?>) choices.get(1)).getSelectedItem());
+			((JTextField) part("number", JTextField.class)).setText("28");
+			press("addObservation");
+			assertEquals(before, countObservations());
+			return null;
+		});
+	}
+
+	private Node find(String name) {
+		return answer().getNodes().stream().filter(one -> answer().nameOf(one).equalsIgnoreCase(name)).findFirst()
+				.orElseThrow(() -> new AssertionError("no " + name + " in " + answer().getNodes().stream().map(answer()::nameOf).collect(java.util.stream.Collectors.toList())));
+	}
+
 	@Test
 	public void uncertainEvidenceHasNoCheck() throws Exception {
 		on(() -> {

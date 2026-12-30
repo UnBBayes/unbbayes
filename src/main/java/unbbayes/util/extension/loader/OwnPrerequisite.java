@@ -11,6 +11,8 @@ final class OwnPrerequisite extends OwnElement<PluginPrerequisite> implements Pl
 	private final String pluginId;
 	private final Version pluginVersion;
 	private final MatchingRule rule;
+	/** true only in a registry that lists what is on the disk: an optional import is refused otherwise */
+	private final boolean optional;
 
 	static OwnPrerequisite read(OwnPluginDescriptor plugin, Element element) throws ManifestProblem {
 		String needed = Xml.attribute(element, "plugin-id");
@@ -21,9 +23,10 @@ final class OwnPrerequisite extends OwnElement<PluginPrerequisite> implements Pl
 			throw new ManifestProblem("Plug-in " + plugin.getId() + " imports itself");
 		}
 		for (String kind : new String[] { "optional", "exported", "reverse-lookup" }) {
-			if ("true".equals(Xml.attribute(element, kind))) {
-				throw new ManifestProblem("Plug-in " + plugin.getId() + " is left out: its import of " + needed
-						+ " is " + kind + "=\"true\", which isn't supported");
+			if ("true".equals(Xml.attribute(element, kind)) && !plugin.getRegistry().isForListing()) {
+				String form = "its import of " + needed + " is " + kind + "=\"true\"";
+				throw ManifestProblem.unsupported("Plug-in " + plugin.getId() + " is left out: " + form + ", which isn't supported",
+						form);
 			}
 		}
 		String id = Xml.attribute(element, "id");
@@ -33,6 +36,7 @@ final class OwnPrerequisite extends OwnElement<PluginPrerequisite> implements Pl
 	private OwnPrerequisite(OwnPluginDescriptor plugin, String id, String needed, Element element) throws ManifestProblem {
 		super(plugin, id);
 		pluginId = needed;
+		optional = "true".equals(Xml.attribute(element, "optional"));
 		String version = Xml.attribute(element, "plugin-version");
 		pluginVersion = version == null ? null : Version.parse(version);
 		String match = Xml.attribute(element, "match");
@@ -66,7 +70,7 @@ final class OwnPrerequisite extends OwnElement<PluginPrerequisite> implements Pl
 
 	@Override
 	public boolean isOptional() {
-		return false;
+		return optional;
 	}
 
 	@Override

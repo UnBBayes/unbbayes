@@ -104,6 +104,8 @@ public class NodeListPanel extends JPanel {
 	/** What a row shows instead of the node's own name and short name; null for those. */
 	private transient Function<Node, String> names, values;
 	private transient Predicate<Node> observed = node -> false;
+	/** why a node's table has to be corrected, or null if it doesn't */
+	private transient Function<Node, String> wrong = node -> null;
 	private boolean kindShown = true;
 	private final String observedWord;
 	private final JPanel head = new JPanel(new BorderLayout());
@@ -369,6 +371,12 @@ public class NodeListPanel extends JPanel {
 		this.names = names;
 		this.values = values;
 		showNodes();
+	}
+
+	/** @param reason what is wrong with a node's table, which puts a ! on its row, or null if nothing is */
+	public void setWrong(Function<Node, String> reason) {
+		this.wrong = reason;
+		list.repaint();
 	}
 
 	/** @param observed the nodes with a ✓ after the text at the right. Call {@link #setTexts} after it, and again when they change */
@@ -723,7 +731,8 @@ public class NodeListPanel extends JPanel {
 			if (state >= 0) {
 				return row.isCut(node, state, getWidth()) ? textOf(node, state) : null;
 			}
-			return row.isCut(getWidth()) || observed.test(node) ? row.getAccessibleContext().getAccessibleName() : null;
+			return row.isCut(getWidth()) || observed.test(node) || wrong.apply(node) != null
+					? row.getAccessibleContext().getAccessibleName() : null;
 		}
 
 		/** A tooltip that shows the name as it is. */
@@ -804,7 +813,14 @@ public class NodeListPanel extends JPanel {
 			boolean marked = observed.test(node);
 			shortName.setIcon(marked ? new Tick(null) : null);
 			shortName.setForeground(palette.mutedText());
-			StringBuilder spoken = new StringBuilder(shortName.getText().isEmpty() ? wholeName : wholeName + ", " + second);
+			String why = wrong.apply(node);
+			shortName.setFont(PartButton.font(why == null ? Font.PLAIN : Font.BOLD, 12));
+			if (why != null) { // in the place of the short name, as long as the table is wrong (#2987)
+				shortName.setText("!");
+				shortName.setForeground(palette.warning());
+			}
+			StringBuilder spoken = new StringBuilder(why != null ? wholeName + ", " + why
+					: shortName.getText().isEmpty() ? wholeName : wholeName + ", " + second);
 			if (opened) {
 				for (int state : beliefs.getStates(node)) {
 					spoken.append(", ").append(textOf(node, state));

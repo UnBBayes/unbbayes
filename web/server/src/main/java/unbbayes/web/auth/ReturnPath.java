@@ -19,9 +19,9 @@ record ReturnPath(String path, String networkId) {
 
 	/**
 	 * The path, then optionally {@code ?network=} and an id as the server makes them (a lower-case UUID). Only a
-	 * gallery model's page ({@code /g/<id>@<version>}, #1339) may have an {@code @}.
+	 * gallery model's page ({@code /g/<id>@<version>}, #1339) may have an {@code @}, and {@code ?copy=1}: it asks to open a copy.
 	 */
-	private static final Pattern SHAPE = Pattern.compile("(/g/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]{0,5}|/[A-Za-z0-9/_-]*)"
+	private static final Pattern SHAPE = Pattern.compile("(/g/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]{0,5}(?:\\?copy=1)?|/[A-Za-z0-9/_-]*)"
 			+ "(?:\\?network=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?");
 
 	/**
@@ -51,7 +51,7 @@ record ReturnPath(String path, String networkId) {
 	 * @param provider the provider's id, one this server knows, or null
 	 */
 	String url(String baseUrl, String outcome, String provider) {
-		return baseUrl + path + "?" + (networkId == null ? "" : "network=" + networkId + "&") + "signin=" + outcome
+		return baseUrl + path + (path.indexOf('?') < 0 ? "?" : "&") + (networkId == null ? "" : "network=" + networkId + "&") + "signin=" + outcome
 				+ (provider == null ? "" : "&provider=" + provider);
 	}
 }

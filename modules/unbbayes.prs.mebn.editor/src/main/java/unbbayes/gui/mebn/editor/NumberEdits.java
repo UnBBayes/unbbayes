@@ -268,6 +268,13 @@ final class NumberEdits {
 		return found;
 	}
 
+	/** @return the other nodes whose tables name this parent */
+	List<ResidentNode> tablesNaming(ResidentNode node) {
+		Matcher name = Pattern.compile("(?<!\\w)" + Pattern.quote(LpdRename.inTables(node.getName())) + "(?!\\w)").matcher("");
+		return childrenOf(node).stream().filter(child -> child != node && child.getTableFunction() != null
+				&& name.reset(child.getTableFunction()).find()).collect(Collectors.toList());
+	}
+
 	// ---- the changes ----
 
 	/** Makes a node with states a number that can answer a question at once: 0 to 100 in 32 steps, and normal. */
@@ -423,9 +430,7 @@ final class NumberEdits {
 	}
 
 	private void addUses(List<String> lines, ResidentNode node, String tables) {
-		Matcher name = Pattern.compile("(?<!\\w)" + Pattern.quote(LpdRename.inTables(node.getName())) + "(?!\\w)").matcher("");
-		List<String> using = childrenOf(node).stream().filter(child -> child != node && child.getTableFunction() != null
-				&& name.reset(child.getTableFunction()).find()).map(ResidentNode::getName).collect(Collectors.toList());
+		List<String> using = tablesNaming(node).stream().map(ResidentNode::getName).collect(Collectors.toList());
 		if (!using.isEmpty()) {
 			lines.add(words.get(tables, some(using)));
 		}

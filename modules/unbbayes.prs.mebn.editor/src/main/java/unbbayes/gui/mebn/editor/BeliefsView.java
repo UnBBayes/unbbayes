@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -37,6 +38,11 @@ import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import java.awt.Container;
+import javax.swing.text.JTextComponent;
+import unbbayes.gui.NumberTexts;
+import unbbayes.gui.NumberAnswerPanel;
+import unbbayes.actions.NumberAnswer;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.gui.BeliefCanvas;
@@ -70,6 +76,9 @@ class BeliefsView extends JPanel {
 		void askAgain();
 
 		void openMFrag(ResidentNode node);
+
+		/** Opens the form of an observation of the node, with these entities chosen: what a number needs, which is measured. */
+		void addObservation(ResidentNode node, List<String> entities);
 
 		/** The columns have opened or closed. */
 		void columnsChanged();
@@ -136,6 +145,17 @@ class BeliefsView extends JPanel {
 	private final JPanel details = column();
 	private final JTextArea name = Look.wrapped("");
 	private final NodeBars bars;
+	/** Holds Core's panel about a number. There is one panel for each answer, because its controller keeps it as long as it lives. */
+	private final JPanel numberPart = new JPanel(new BorderLayout());
+	/** How an observation of the chosen number is added. */
+	private final JPanel measured = column();
+	private final JLabel knowTitle = new JLabel();
+	private transient NumberAnswerPanel numberPanel;
+	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
+	private final Runnable numberReady = this::showNumbers;
+	private final JTextArea close = Look.wrapped("");
+	/** What an observed number was observed at, in the place of bars. */
+	private final JLabel value = new JLabel();
 	private final JTextArea missedHere = Look.wrapped("");
 	private final JTextArea changed = Look.wrapped("");
 	private final JTextArea fromKnowledgeBase;
@@ -207,7 +227,7 @@ class BeliefsView extends JPanel {
 		});
 		count.setName("beliefsCount");
 		JButton saveNetwork = Look.button("saveNetwork", words.get("saveNetwork"), null);
-		saveNetwork.addActionListener(e -> files.saveNetwork(answer.getNetwork(), question()));
+		saveNetwork.addActionListener(e -> files.saveNetwork(answer.getNetwork(), question(), answer.getSSBN().getNumbers()));
 		JButton savePicture = Look.button("saveBeliefsPicture", words.get("savePicture"), null);
 		savePicture.addActionListener(e -> savePicture());
 		JPanel row = new WrapRow(8);
@@ -299,7 +319,19 @@ class BeliefsView extends JPanel {
 		dependsHead.setOpaque(false);
 		dependsHead.add(dependsTitle, BorderLayout.CENTER);
 		dependsHead.add(openMFrag, BorderLayout.EAST);
-		addTo(details, name, space(12), bars, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
+		numberPart.setName("beliefsNumber");
+		numberPart.setOpaque(false);
+		close.setName("beliefsClose");
+		value.setName("beliefsValue");
+		value.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(6), 0));
+		knowTitle.setText(words.get("beliefsKnowTitle"));
+		knowTitle.setName("beliefsKnowTitle");
+		JButton addObservation = Look.link("beliefsAddObservation", words.get("beliefsAddObservation"));
+		addObservation.addActionListener(e -> host.addObservation(answer.residentOf(canvas.getSelectedNode()),
+				answer.entitiesOf(canvas.getSelectedNode())));
+		addTo(measured, space(20), knowTitle, space(4), addObservation);
+		close.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(8), 0));
+		addTo(details, name, space(12), value, bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, measured, space(20), dependsHead, space(4), dependsNone, depends);
 		panel.setName("beliefsPanel");
 		panel.setContent(details);
 		panel.addCloseListener(e -> columns().setPanelOpen(false));
@@ -381,6 +413,12 @@ class BeliefsView extends JPanel {
 		this.answer = answer;
 		this.observations = observations;
 		refusedLine.setVisible(false);
+		if (answer.getNumbers() != null) {
+			numberPanel = new NumberAnswerPanel(answer.getNumbers());
+			numberPanel.setVisible(false);
+			numberPart.add(numberPanel);
+			answer.getNumbers().getAnswer().addNumberListener(numberReady); // after the panel's own, which Copy reads
+		}
 		int found = answer.getWarnings().size();
 		warnings.setVisible(found > 0);
 		warningsText.setText(found == 0 ? "" : words.count("beliefsWarnings", found));
@@ -417,6 +455,9 @@ class BeliefsView extends JPanel {
 	/** Lets go of the answer, so that it can be freed. */
 	void forget() {
 		closeMissedList(); // its names belong to this answer
+		if (answer != null && answer.getNumbers() != null) {
+			answer.getNumbers().getAnswer().removeNumberListener(numberReady);
+		}
 		answer = null;
 		showElsewhere = null;
 		broughtIn.clear();
@@ -425,6 +466,11 @@ class BeliefsView extends JPanel {
 		nodes.setObserved(node -> false);
 		nodes.setTexts(null, null);
 		bars.setNode(null);
+		bars.setVisible(true);
+		value.setVisible(false);
+		numberPart.removeAll();
+		numberPanel = null;
+		close.setVisible(false);
 		evidence.setGroups(Collections.<NodeValueList.Group>emptyList());
 		depends.setGroups(Collections.<NodeValueList.Group>emptyList());
 	}
@@ -446,6 +492,12 @@ class BeliefsView extends JPanel {
 	}
 
 	// ---- what shows ----
+	private void showNumbers() {
+		canvas.beliefsChanged();
+		showNodeTexts();
+		showDetails();
+	}
+
 
 	/** What the cards, the bars and the lists show of a node. */
 	private class Shown implements NodeBeliefs {
@@ -466,13 +518,33 @@ class BeliefsView extends JPanel {
 		}
 
 		@Override
+		public boolean hasNumbers(Node node) {
+			return !answer.isObservedNumber(node) && NodeBeliefs.super.hasNumbers(node); // its value says all
+		}
+
+		@Override
 		public boolean isObserved(Node node, int state) {
 			return node.getStateAt(state).equals(answer.observedState(node));
 		}
 
 		@Override
 		public boolean isObservable(Node node) {
-			return !answer.isKnown(node);
+			return !answer.isKnown(node) && !answer.isNumber(node); // a number can't be observed in the answer's network
+		}
+
+		@Override
+		public boolean isNumber(Node node) {
+			return answer.isNumber(node);
+		}
+
+		@Override
+		public NumberAnswer getNumber(Node node) {
+			return answer.numberOf(node);
+		}
+
+		@Override
+		public boolean isApproximate(Node node) {
+			return answer.isApproximate(node);
 		}
 
 		@Override
@@ -542,13 +614,17 @@ class BeliefsView extends JPanel {
 	}
 
 	private boolean isObserved(Node node) {
-		return node.getStateAt(answer.mostLikely(node)).equals(answer.observedState(node));
+		return !answer.isNumber(node) && node.getStateAt(answer.mostLikely(node)).equals(answer.observedState(node));
 	}
 
 	/** @return the most likely state and its number; an observed one needs no number, which leaves more room for the name */
 	private String mostLikely(Node node) {
+		if (answer.isNumber(node)) {
+			return NumberTexts.beside(answer.numberOf(node), null, null);
+		}
 		int state = answer.mostLikely(node);
-		return isObserved(node) ? node.getStateAt(state) : node.getStateAt(state) + " " + percent.format(answer.beliefIn(node, state));
+		return isObserved(node) ? node.getStateAt(state)
+				: node.getStateAt(state) + " " + (answer.isApproximate(node) ? NumberTexts.CLOSE + " " : "") + percent.format(answer.beliefIn(node, state));
 	}
 
 	private void showEvidence() {
@@ -583,7 +659,7 @@ class BeliefsView extends JPanel {
 	}
 
 	/** A node was chosen in a list: it comes to the middle, also when <i>Show</i> hides it. */
-	private void choose(Node node) {
+	void choose(Node node) {
 		if (node == null) {
 			return;
 		}
@@ -615,7 +691,22 @@ class BeliefsView extends JPanel {
 		boolean asked = node == answer.getAsked();
 		panel.setTitle(null, words.get(asked ? "beliefsAnswer" : "beliefsOther"));
 		name.setText(answer.nameOf(node));
-		bars.setNode(node);
+		boolean number = answer.isNumber(node);
+		boolean observed = answer.isObservedNumber(node);
+		bars.setNode(number || observed ? null : node);
+		bars.setVisible(!number && !observed);
+		value.setText(observed ? answer.observedState(node) : "");
+		value.setFont(value.getFont().deriveFont(Font.BOLD));
+		value.setVisible(observed);
+		if (numberPanel != null) {
+			numberPanel.setVisible(number && numberPanel.showNumber(node));
+		}
+		name.setVisible(numberPanel == null || !numberPanel.isVisible()); // Core's panel has the name, with the curve's sign
+		// a number can't be observed in the answer\u0027s network, whose steps were chosen without that value
+		measured.setVisible(number && !observed && !answer.isKnown(node) && answer.residentOf(node) != null);
+		String why = answer.whyClose(node);
+		close.setText(why == null ? "" : why);
+		close.setVisible(why != null);
 		String numbers = "";
 		for (NewProbabilities each : answer.getMissed()) {
 			numbers = each.getNode() == node ? missedNumbers.about(each, answer.nameOf(node)) : numbers;
@@ -639,7 +730,7 @@ class BeliefsView extends JPanel {
 
 	/** @return what the user's own observations did to the state that changed most; empty while there are none */
 	private String whatChanged(Node node) {
-		if (answer.getAdded().isEmpty()) {
+		if (answer.getAdded().isEmpty() || answer.isNumber(node) || answer.isObservedNumber(node)) { // the panel of a number says what it was before
 			return "";
 		}
 		int most = -1;
@@ -669,10 +760,39 @@ class BeliefsView extends JPanel {
 	/** @return the node and its numbers, as <b>Copy</b> puts them on the clipboard: a tab is a new cell in a spreadsheet */
 	String textOf(Node node) {
 		StringBuilder text = new StringBuilder(answer.nameOf(node)).append('\n');
+		if (answer.isNumber(node)) {
+			return text.append(numberText(node)).append('\n').toString();
+		}
 		for (int state : answer.statesOf(node)) {
-			text.append(node.getStateAt(state)).append('\t').append(percent.format(answer.beliefIn(node, state))).append('\n');
+			text.append(node.getStateAt(state));
+			if (!answer.isObservedNumber(node)) {
+				text.append('\t').append(percent.format(answer.beliefIn(node, state)));
+			}
+			text.append('\n');
 		}
 		return text.toString();
+	}
+
+	/** @return what the panel says about a number, with the reason when it is close */
+	private String numberText(Node node) {
+		StringBuilder text = new StringBuilder();
+		for (String part : new String[] {"knownSentence", "knownCloseWhy"}) {
+			JTextComponent found = (JTextComponent) find(numberPanel, part);
+			if (found != null && found.isVisible() && !found.getText().isEmpty()) {
+				text.append(text.length() == 0 ? "" : " ").append(found.getText());
+			}
+		}
+		return text.toString();
+	}
+
+	private static Component find(Container in, String name) {
+		for (Component part : in.getComponents()) {
+			Component found = name.equals(part.getName()) ? part : part instanceof Container ? find((Container) part, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	/** @return the warnings, one paragraph each, with the node that each is about */
@@ -697,6 +817,36 @@ class BeliefsView extends JPanel {
 		String observation = answer.nameOf(node) + " = " + node.getStateAt(state);
 		beliefsChanged(outcome == FindingsCheck.Outcome.ANSWERED ? null
 				: words.get(outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "beliefsImpossible" : "beliefsImprobable", observation));
+	}
+
+	/**
+	 * Adds what the user had added to an earlier answer of the same question.
+	 *
+	 * @param states the state of each node, by the node's name
+	 * @return the names that this answer can't take: the node isn't in it, the knowledge base says otherwise, or it can't be true with the rest
+	 */
+	List<String> addAgain(Map<String, String> states) {
+		List<String> left = new ArrayList<String>();
+		for (Map.Entry<String, String> one : states.entrySet()) {
+			Node node = null;
+			for (Node candidate : answer.getNodes()) {
+				if (answer.nameOf(candidate).equals(one.getKey())) {
+					node = candidate;
+				}
+			}
+			int state = -1;
+			for (int i = 0; node != null && i < node.getStatesSize(); i++) {
+				if (node.getStateAt(i).equals(one.getValue())) {
+					state = i;
+				}
+			}
+			if (state < 0 || (answer.isKnown(node) ? !one.getValue().equals(answer.observedState(node))
+					: answer.observe(node, state) != FindingsCheck.Outcome.ANSWERED)) {
+				left.add(one.getKey());
+			}
+		}
+		beliefsChanged(null);
+		return left;
 	}
 
 	/** Says which nodes aren't on the probabilities that the user gave them, or nothing if all are. */
@@ -855,12 +1005,14 @@ class BeliefsView extends JPanel {
 		Look.theme(warningsText, Font.PLAIN, 0, false);
 		Look.theme(missedText, Font.PLAIN, 0, false);
 		Look.theme(missedHere, Font.PLAIN, 0, false);
+		Look.theme(close, Font.PLAIN, 0, true);
 		Look.theme(refused, Font.PLAIN, 0, false);
 		refused.setForeground(palette.warning());
 		Look.theme(name, Font.BOLD, 1, false);
 		Look.theme(changed, Font.PLAIN, 0, false);
 		Look.theme(fromKnowledgeBase, Font.PLAIN, -1, true);
 		Look.theme(dependsTitle, Font.BOLD, 0, false);
+		Look.theme(knowTitle, Font.BOLD, 0, false);
 		Look.theme(dependsNone, Font.PLAIN, 0, true);
 		Look.theme(elsewhereText, Font.PLAIN, 0, false);
 	}

@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import unbbayes.prs.extension.IPluginNode;
+import unbbayes.util.extension.dto.INodeClassDataTransferObject;
+import unbbayes.util.extension.manager.CorePluginNodeManager;
+import unbbayes.io.NetIO;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
@@ -56,6 +60,7 @@ final class NodePanel extends JPanel {
 
 	private final transient GraphPane canvas;
 	private final ResourceBundle words;
+	private final NotesField notes;
 	private final Field name;
 	private final Field shortName;
 	private final JLabel dependsTitle = new JLabel();
@@ -67,6 +72,9 @@ final class NodePanel extends JPanel {
 	private final JPanel states = column();
 	private final NodeAppearance appearance;
 	private final NodeTableLine table;
+	/** A plug-in's node has this in the place of the table's line. */
+	private final JPanel pluginLine = column();
+	private transient Consumer<Node> tableOpener = node -> { };
 	private final JLabel statesTitle = new JLabel();
 	private final JButton statesEdit = NodeValueList.link("");
 	private final JPanel statesList = column();
@@ -119,6 +127,12 @@ final class NodePanel extends JPanel {
 		about.add(arcHint);
 		about.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(left(table));
+		JButton openPanel = new JButton(words.getString("nodePanelOpenPanel"));
+		openPanel.setName("openPluginPanel");
+		openPanel.addActionListener(e -> tableOpener.accept(node));
+		pluginLine.add(left(openPanel));
+		pluginLine.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(pluginLine);
 		about.add(left(appearance));
 		add(about);
 		networkName.setName("networkName");
@@ -126,12 +140,15 @@ final class NodePanel extends JPanel {
 		add(left(networkName));
 		add(Box.createVerticalStrut(UIScale.scale(6)));
 		add(left(networkSize));
+		notes = new NotesField(words.getString("nodePanelNotes"), words.getString("nodePanelNotesEmpty"),
+				text -> canvas.setNotes(node, text));
+		add(notes);
 	}
 
-	/** @return whether the panel has something to say about this node; a plug-in's own kind of node has none yet */
+	/** @return whether the panel has something to say about this node: one of the three kinds of Core, or a plug-in's */
 	static boolean shows(Node node) {
 		return node != null && (node.getClass() == ProbabilisticNode.class || node.getClass() == DecisionNode.class
-				|| node.getClass() == UtilityNode.class);
+				|| node.getClass() == UtilityNode.class || node instanceof IPluginNode);
 	}
 
 	/** @return the heading for the node, such as <i>Chance node</i>, or for the network when there is none */
@@ -139,8 +156,19 @@ final class NodePanel extends JPanel {
 		if (shown == null && selected > 1) {
 			return MessageFormat.format(words.getString("nodesSelected"), selected);
 		}
+		if (shown instanceof IPluginNode) {
+			return kindOf(shown);
+		}
 		return words.getString(shown == null ? "nodePanelNetwork" : shown instanceof DecisionNode ? "nodePanelDecision"
 				: shown instanceof UtilityNode ? "nodePanelUtility" : "nodePanelChance");
+	}
+
+	/** @return the name of the plug-in's kind of node as the plug-in gives it, the same as in <i>More nodes</i> */
+	private String kindOf(Node shown) {
+		CorePluginNodeManager kinds = canvas.getPluginNodeManager();
+		INodeClassDataTransferObject kind = kinds == null ? null : kinds.getPluginNodeInformation(shown.getClass());
+		String called = kind == null ? null : kind.getName();
+		return called == null || called.trim().isEmpty() ? words.getString("nodePanelPlugin") : called;
 	}
 
 	/** @return the shape of the node's kind, as the list of the nodes shows it */
@@ -150,6 +178,7 @@ final class NodePanel extends JPanel {
 
 	/** @param opener opens the table of a node, for <i>Edit table</i> */
 	void setTableOpener(Consumer<Node> opener) {
+		tableOpener = opener;
 		table.setOpener(opener);
 	}
 
@@ -186,6 +215,7 @@ final class NodePanel extends JPanel {
 	void applyTypedText() {
 		name.takeIfTyped();
 		shortName.takeIfTyped();
+		notes.takeIfTyped();
 		for (Field each : new ArrayList<Field>(stateFields)) {
 			each.takeIfTyped();
 		}
@@ -211,18 +241,32 @@ final class NodePanel extends JPanel {
 			node = shown;
 			name.forget();
 			shortName.forget();
+			notes.forget();
 			editingStates = false;
 			stateFields.clear();
 			statesList.removeAll();
 		}
 		about.setVisible(node != null);
-		appearance.show(node);
-		table.show(node);
+		boolean plugin = node instanceof IPluginNode;
+		// a plug-in draws its own shape and edits its own numbers
+		appearance.show(plugin ? null : node);
+		appearance.setVisible(!plugin); // it stays as it was for the node before
+		table.show(plugin ? null : node);
+		pluginLine.setVisible(plugin);
 		networkName.setVisible(node == null && selected <= 1);
 		networkSize.setVisible(node == null && selected <= 1);
+		// not the network's while a node is selected that this panel has no fields for, such as a plug-in's
+		notes.setVisible(node != null || selected == 0);
+		// under a node's last part there is room already
+		notes.setBorder(BorderFactory.createEmptyBorder(node == null ? UIScale.scale(18) : 0, 0, 0, 0));
+		notes.setPlaceholder(words.getString(node == null ? "nodePanelNetworkNotesEmpty" : "nodePanelNotesEmpty"));
+		if (node != null) {
+			notes.load(node.getExplanationDescription());
+		}
 		if (node == null) {
 			if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network) {
 				Network network = (Network) canvas.getController().getGraph();
+				notes.load((String) network.getProperty(NetIO.NOTES));
 				networkName.setText(network.getName());
 				networkName.setFont(PartButton.font(Font.BOLD, 13f));
 				networkSize.setText(MessageFormat.format(words.getString("networkSize"), network.getNodes().size(),
@@ -257,13 +301,16 @@ final class NodePanel extends JPanel {
 
 	/** Shows the node's states: their names on one line, or a field for each. A utility has none. */
 	private void showStates() {
-		states.setVisible(!(node instanceof UtilityNode));
-		if (node instanceof UtilityNode) {
+		boolean plugin = node instanceof IPluginNode;
+		boolean none = node instanceof UtilityNode || plugin && node.getStatesSize() == 0;
+		states.setVisible(!none);
+		if (none) {
 			return;
 		}
 		boolean decision = node instanceof DecisionNode;
 		String calculated = CptTableModel.statesRefusal(node);
-		boolean editable = canvas.isStructureEditable() && calculated == null;
+		// a plug-in's states are its panel's to change, as in today's window, which has no buttons for them there
+		boolean editable = canvas.isStructureEditable() && calculated == null && !plugin;
 		boolean open = editingStates && editable;
 		statesTitle.setText(words.getString(decision ? "nodePanelOptions" : "nodePanelStates"));
 		statesTitle.setFont(PartButton.font(Font.BOLD, 13f));
