@@ -541,6 +541,24 @@ public class MEBNEditorTest {
 			editor.setConfirm(q -> true);
 			editor.getCanvas().DeleteSelectedShape();
 			assertFalse(species.getMFrag().getResidentNodeList().contains(species));
+
+			editor.setConfirm(q -> !asked.add(q));
+			MFrag open = editor.getController().getModelController().getModel().getCurrentMFrag();
+			ResidentNode typed = (ResidentNode) editor.getController().insertResidentNode(300, 100);
+			editor.getCanvas().update();
+			editor.openTable(typed);
+			editor.getDock().getTable().getScript().setText("[ true = 1 ]");
+			editor.getCanvas().setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(typed).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			int before = asked.size();
+			editor.getCanvas().DeleteSelectedShape();
+			editor.getCanvas().cutSelection();
+			assertEquals("text that isn't applied is lost by both: " + asked, before + 2, asked.size());
+			assertTrue(asked.get(before), asked.get(before).contains("its probability table"));
+			assertTrue(open.getResidentNodeList().contains(typed));
+			editor.setConfirm(q -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertFalse(open.getResidentNodeList().contains(typed));
 		});
 	}
 

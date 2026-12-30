@@ -2596,7 +2596,9 @@ public class MEBNEditor extends JPanel {
 			}
 			ResidentNode node = (ResidentNode) element;
 			String table = node.getTableFunction();
-			boolean written = !cut && table != null && !table.trim().isEmpty()
+			// text that isn't applied yet is in no clipboard, so a cut loses it too
+			boolean typed = dock.hasTyped() && dock.getTable().getNode() == node;
+			boolean written = typed || !cut && table != null && !table.trim().isEmpty()
 					&& !nodeEdits.getNumbers().hasStartingDistribution(node);
 			int found = evidence.of(node).size();
 			if (written || found > 0) {
