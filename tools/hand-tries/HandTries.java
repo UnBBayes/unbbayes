@@ -119,21 +119,7 @@ public final class HandTries {
 		});
 
 		step("options-new-editor", () -> {
-			click(waitFor("the MEBN Options button", () -> find(c -> "Open MEBN Options".equals(tip(c)))));
-			JTabbedPane tabs = (JTabbedPane) waitFor("the options' tabs",
-					() -> find(c -> c instanceof JTabbedPane && ((JTabbedPane) c).indexOfTab("Miscellaneous") >= 0));
-			Point tab = onEdt(() -> {
-				java.awt.Rectangle r = tabs.getBoundsAt(tabs.indexOfTab("Miscellaneous"));
-				Point at = tabs.getLocationOnScreen();
-				return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
-			});
-			clickAt(tab);
-			Component box = waitFor("the classic editor's box",
-					() -> find(c -> c instanceof AbstractButton && "Open models in the classic editor".equals(((AbstractButton) c).getText())));
-			check(((AbstractButton) box).isSelected(), "the classic editor is the default");
-			click(box);
-			check(!((AbstractButton) box).isSelected(), "the box is off");
-			click(waitFor("Confirm", () -> find(c -> c instanceof AbstractButton && "Confirm".equals(((AbstractButton) c).getText()))));
+			chooseNewEditor(true);
 		});
 
 		step("new-editor-opens", () -> {
@@ -276,16 +262,30 @@ public final class HandTries {
 			click(inspector("colourBlue"));
 		});
 
+		step("inspector-copies", () -> {
+			Object mfrag = mfrag();
+			int inputs = ((List<?>) call(mfrag, "getInputNodeList")).size();
+			click(waitFor("the input tool", () -> named("toolInput")));
+			clickAt(emptySpot(mfrag));
+			waitFor("one input more", () -> ((List<?>) call(mfrag, "getInputNodeList")).size() == inputs + 1 ? Boolean.TRUE : null);
+			Object input = ((List<?>) call(mfrag, "getInputNodeList")).get(inputs);
+			click(inspector("chooseCopied"));
+			click(waitFor("the filter", () -> named("filterResidents")));
+			type("CloakMode");
+			press(KeyEvent.VK_ENTER);
+			waitFor("a copy of CloakMode", () -> {
+				Object copied = call(input, "getInputInstanceOf");
+				return copied != null && "CloakMode".equals(call(copied, "getName")) ? Boolean.TRUE : null;
+			});
+		});
+
 		step("save-and-read-again", () -> {
 			int count = nodes(mfrag()).size();
 			int arcs = edges(mfrag()).size();
 			String shown = (String) call(mfrag(), "getName");
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
 			click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
-			Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
-			click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c))
-					&& javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.plaf.basic.BasicInternalFrameTitlePane.class, c) != null)));
-			waitFor("the editor to close", () -> named("mfragCanvas") == null ? Boolean.TRUE : null);
+			closeEditor();
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
 			Object mfrag = null;
@@ -306,6 +306,22 @@ public final class HandTries {
 			check(node != null, made[0] + " is read again");
 			check(((List<?>) call(node, "getPossibleValueLinkList")).size() == states[0], "with its " + states[0] + " states");
 			check("tried by hand".equals(call(node, "getDescription")), "with its description");
+		});
+
+		step("to-todays-editor-and-back", () -> {
+			click(waitFor("More", () -> named("more")));
+			click(waitFor("Options", () -> named("options")));
+			click(waitFor("Miscellaneous", () -> named("tabMiscellaneous")));
+			click(waitFor("the classic editor's box", () -> named("optionClassicEditor")));
+			click(waitFor("OK", () -> named("ok")));
+			closeEditor();
+			open(example);
+			waitFor("today's editor", () -> find(c -> "Open MEBN Options".equals(tip(c))));
+			picture("todays-editor-again");
+			chooseNewEditor(false);
+			closeEditor();
+			open(example);
+			waitFor("the new editor", () -> named("mfragCanvas"));
 		});
 
 		step("save-picture", () -> {
@@ -335,6 +351,72 @@ public final class HandTries {
 			click(waitFor("Ask", () -> named("ask")));
 			waitFor("what to ask", () -> named("queryNodes"));
 		});
+
+		for (String asked : new String[] { "HarmPotential", "DangerToSelf" }) {
+			step("answer-" + asked, () -> {
+				if (onEdt(() -> named("queryNodes") == null)) {
+					click(waitFor("Model", () -> named("viewModel")));
+					click(waitFor("Ask", () -> named("ask")));
+				}
+				javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
+				Point row = onEdt(() -> {
+					for (int i = 0; i < tree.getRowCount(); i++) {
+						Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
+						if (value != null && asked.equals(call(value, "getName"))) {
+							tree.scrollRowToVisible(i);
+							java.awt.Rectangle r = tree.getRowBounds(i);
+							Point at = tree.getLocationOnScreen();
+							return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
+						}
+					}
+					throw new AssertionError("no " + asked + " to ask about");
+				});
+				settle();
+				clickAt(row);
+				click(waitFor("Ask now", () -> {
+					Component button = named("askNow");
+					return button != null && button.isEnabled() ? button : null;
+				}));
+				long start = System.currentTimeMillis();
+				boolean cancel = false;
+				while (onEdt(() -> named("beliefsView") == null && named("queryMessage") == null)) {
+					cancel = cancel || onEdt(() -> named("queryStop") != null);
+					check(System.currentTimeMillis() - start < 180_000, "no answer in 3 minutes");
+					Thread.sleep(50);
+				}
+				say(asked + " answered in " + (System.currentTimeMillis() - start) + " ms; Cancel was " + (cancel ? "" : "not ") + "seen");
+				check(onEdt(() -> named("beliefsView") != null), "the beliefs show");
+			});
+		}
+	}
+
+	/** In today's editor: unticks <i>Open models in the classic editor</i> in its options. */
+	private static void chooseNewEditor(boolean first) throws Exception {
+		click(waitFor("the MEBN Options button", () -> find(c -> "Open MEBN Options".equals(tip(c)))));
+		JTabbedPane tabs = (JTabbedPane) waitFor("the options' tabs",
+				() -> find(c -> c instanceof JTabbedPane && ((JTabbedPane) c).indexOfTab("Miscellaneous") >= 0));
+		Point tab = onEdt(() -> {
+			java.awt.Rectangle r = tabs.getBoundsAt(tabs.indexOfTab("Miscellaneous"));
+			Point at = tabs.getLocationOnScreen();
+			return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
+		});
+		clickAt(tab);
+		Component box = waitFor("the classic editor's box",
+				() -> find(c -> c instanceof AbstractButton && "Open models in the classic editor".equals(((AbstractButton) c).getText())));
+		check(((AbstractButton) box).isSelected(), first ? "the classic editor is the default" : "the box is on");
+		click(box);
+		check(!((AbstractButton) box).isSelected(), "the box is off");
+		click(waitFor("Confirm", () -> find(c -> c instanceof AbstractButton && "Confirm".equals(((AbstractButton) c).getText()))));
+	}
+
+	/** Closes the editor's window with the button of its title bar; the inspector has a Close of its own. */
+	private static void closeEditor() throws Exception {
+		Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class,
+				named("mfragCanvas") != null ? named("mfragCanvas") : find(c -> "Open MEBN Options".equals(tip(c)))));
+		click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c))
+				&& javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.plaf.basic.BasicInternalFrameTitlePane.class, c) != null)));
+		waitFor("the editor to close",
+				() -> named("mfragCanvas") == null && find(c -> "Open MEBN Options".equals(tip(c))) == null ? Boolean.TRUE : null);
 	}
 
 	private static Component menuItem(String words) {
