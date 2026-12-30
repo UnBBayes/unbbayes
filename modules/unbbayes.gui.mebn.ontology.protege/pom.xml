@@ -168,14 +168,7 @@
 			    <version>1.0.0.2010_10_26_0330</version>
 			</dependency>
 			 -->
-			<!-- These are plug-ins for Protege4.1 -->
-			 <!-- 
-			 <dependency>
-			    <groupId>guess</groupId>
-			    <artifactId>org.protege.ontograf</artifactId>
-			    <version>1.0.1.2010_09_03_0304</version>
-			</dependency>
-			  -->
+			<!-- OntoGraf, a Protege4.1 plug-in, is not shipped: it needs sun.dc.path.PathException, gone from Java (#4771) -->
 			  
 			<!-- This is themain editor of protege -->
 			<dependency>
