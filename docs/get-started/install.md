@@ -114,6 +114,9 @@ java -Duser.language=en -jar unbbayes.jar   # English
 
 ## 4. Add a plug-in
 
+!!! note
+    UnBBayes 5.0 isn't out yet. With UnBBayes 4, add a plug-in [by hand](#by-hand).
+
 A plug-in adds a kind of model, a way to calculate or a tool. UnBBayes 5 installs, updates and removes them in one
 window: **Plugins > Manage plug-ins…**. It needs the internet.
 
