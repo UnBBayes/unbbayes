@@ -1367,7 +1367,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		 * shown. While one is open, a decision that is made has none either, as only the plan can tell whether its number holds.
 		 */
 		private void blockWhatFollows() {
-			List<Node> open = getNodes().stream().filter(node -> node instanceof DecisionNode && !((DecisionNode) node).hasEvidence())
+			List<Node> open = getNodes().stream().filter(node -> node instanceof DecisionNode && !((DecisionNode) node).isMade())
 					.collect(Collectors.toList());
 			open.forEach(this::block);
 			if (!open.isEmpty()) { // the sentences name the one that is made first, by the arcs; without such an order, the first here

@@ -688,34 +688,55 @@ public class NetworkBeliefsTest {
 		return node;
 	}
 
-	/**
-	 * Ruling an option out isn't choosing it. The rows come from the plan of the best choices; this is about what they say where
-	 * there is no plan, which no network in these tests leads to by itself.
-	 */
+	/** Without a plan, a decision with one of two options ruled out is made, and the ruled-out one isn't shown as chosen. */
 	@Test
 	public void anOptionThatIsRuledOutIsNotTheChosenOne() throws Throwable {
-		ProbabilisticNetwork network = new ProbabilisticNetwork("one decision");
-		Node a = addNode(network, new DecisionNode(), "A", 3), seen = addNode(network, new ProbabilisticNode(), "Seen", 2);
-		network.addEdge(new Edge(a, seen));
-		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
-		for (int i = 0; i < chances.tableSize(); i++) {
-			chances.setValue(i, 0.5f);
-		}
-		open(network);
-		seeBeliefs();
-		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) a, Observation.isNot(0)));
-		await(() -> !beliefs().getUpdates().isRunning());
+		Node[] nodes = openWithoutPlan(2);
 		EdtTestSupport.runOnEdt(() -> {
 			java.lang.reflect.Field field = NetworkBeliefs.class.getDeclaredField("shown");
 			field.setAccessible(true);
-			Object shown = field.get(beliefs());
-			java.lang.reflect.Field plan = shown.getClass().getDeclaredField("plan");
-			plan.setAccessible(true);
-			plan.set(shown, null);
-			List<ChoiceRows.Row> rows = ((NodeBeliefs) shown).getChoices(a);
-			assertEquals(Arrays.asList("\u2013", null, null), rows.stream().map(ChoiceRows.Row::getChoice).collect(Collectors.toList()));
+			List<ChoiceRows.Row> rows = ((NodeBeliefs) field.get(beliefs())).getChoices(nodes[0]);
+			assertEquals(Arrays.asList("\u2013", null), rows.stream().map(ChoiceRows.Row::getChoice).collect(Collectors.toList()));
 			assertTrue("none is chosen", rows.stream().noneMatch(ChoiceRows.Row::isBest));
 		});
+	}
+
+	/** Ruling out one of three options leaves the decision open: without a plan, what follows it still has no numbers. */
+	@Test
+	public void rulingOutAnOptionDoesNotMakeTheDecision() throws Throwable {
+		Node[] nodes = openWithoutPlan(3);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(nodes[1]), heard(nodes[1]).contains("Decide First first"));
+			assertFalse(heard(nodes[1]), heard(nodes[1]).contains("%"));
+		});
+	}
+
+	/** First, then After and a utility. The first option of First is ruled out, and the plan fails as Beliefs opens. */
+	private Node[] openWithoutPlan(int options) throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("no plan");
+		Node first = addNode(network, new DecisionNode(), "First", options), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		PotentialTable chances = ((ProbabilisticNode) after).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 0.5f);
+		}
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) first, Observation.isNot(0)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		return new Node[] { first, after };
 	}
 
 	/** A state that was observed gets a row on its card even when it is unlikely; a state that was ruled out doesn't need one. */
