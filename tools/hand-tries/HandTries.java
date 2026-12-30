@@ -120,6 +120,7 @@ public final class HandTries {
 
 		step("options-new-editor", () -> {
 			chooseNewEditor(true);
+			closeEditor(); // or its window stays behind the next one
 		});
 
 		step("new-editor-opens", () -> {
