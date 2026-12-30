@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -24,6 +25,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.rules.Timeout;
 
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.io.mebn.owlapi.ReadingNotes;
 import unbbayes.io.LoadWarning;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
@@ -99,6 +102,17 @@ public class UbfLinesReadTest {
 			}
 		});
 		return io;
+	}
+
+	/** Opening the file as a window does keeps what the reader says for the page of the model (#4794). */
+	@Test
+	public void theNewEditorsPageSaysWhatTheReaderLeftOut() throws Exception {
+		File file = new File(FOLDER.getRoot(), "Changed.ubf");
+		Files.write(file.toPath(), text.substring(0, text.length() / 2).getBytes(StandardCharsets.ISO_8859_1));
+		MultiEntityBayesianNetwork model = (MultiEntityBayesianNetwork) withModel(starTrek()).load(file);
+		EditorContext editor = (EditorContext) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] {EditorContext.class}, (proxy, method, args) -> model);
+		assertTrue(new ReadingNotes().notes(editor).toString(), new ReadingNotes().notes(editor).size() > 0);
 	}
 
 	@Test

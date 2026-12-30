@@ -332,4 +332,8 @@
         <parameter id="name" value="OWL properties" />
     </extension>
     
+	<!-- The reader's warnings on the model's page of the MEBN editor (#4794). -->
+	<extension plugin-id="unbbayes.prs.mebn" point-id="EditorModelNotes" id="ReadingNotes">
+		<parameter id="class" value="unbbayes.io.mebn.prowl2.owlapi.ReadingNotes" />
+	</extension>
 </plugin>

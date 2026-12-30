@@ -470,6 +470,39 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** Shows the model's page when a plug-in has notes about the model: a model that was just read may have some (#4794). */
+	void showModelNotes(String fileName) {
+		if (!modelNotes().isEmpty()) {
+			open(getModel());
+			if (modelNotes().stream().anyMatch(ModelNote::isWarning)) {
+				toSayOpenedInPart = fileName;
+				if (columns.getWidth() > 0) {
+					sayOpenedInPart();
+				}
+			}
+		}
+	}
+
+	/** The file to say was opened in part, once it is known whether the window is so narrow that the panel is folded. */
+	private String toSayOpenedInPart;
+
+	@Override
+	public void doLayout() {
+		super.doLayout();
+		if (toSayOpenedInPart != null && getWidth() > 0) {
+			SwingUtilities.invokeLater(this::sayOpenedInPart);
+		}
+	}
+
+	/** A folded panel hides the notes, and the editor doesn't open it over the canvas by itself. */
+	private void sayOpenedInPart() {
+		columns.validate(); // it folds while it is laid out
+		if (toSayOpenedInPart != null && columns.isPanelFolded()) {
+			status.setText(words.get("openedInPart", toSayOpenedInPart));
+		}
+		toSayOpenedInPart = null;
+	}
+
 	private String mfragCount() {
 		int mfrags = getModel().getDomainMFragList().size();
 		return mfrags == 0 ? words.get("mfragsNone") : words.count("mfrags", mfrags);
@@ -2414,6 +2447,9 @@ public class MEBNEditor extends JPanel {
 		return null;
 	}
 
+	/** The plug-ins whose notes failed, which were told. */
+	private final Set<ModelNotes> failedNotes = Collections.newSetFromMap(new IdentityHashMap<ModelNotes, Boolean>());
+
 	/** @return every plug-in's notes about the model; a plug-in that fails is told, and the others are still asked */
 	private List<ModelNote> modelNotes() {
 		List<ModelNote> found = new ArrayList<ModelNote>();
@@ -2421,7 +2457,9 @@ public class MEBNEditor extends JPanel {
 			try {
 				found.addAll(plugin.code.notes(context));
 			} catch (Exception | LinkageError e) {
-				context.failed(e);
+				if (failedNotes.add(plugin.code)) { // once: the notes are asked again at each change of the model
+					context.failed(e);
+				}
 			}
 		}
 		return found;
@@ -3205,6 +3243,16 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void say(String text) {
 			status.setText(text);
+		}
+
+		@Override
+		public void showEntities() {
+			for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
+				if (sideBar.getComponentAt(tab) == entityTree) {
+					sideBar.setSelectedIndex(tab);
+				}
+			}
+			focus(entityTree); // the button that was pressed may be gone
 		}
 
 		@Override
