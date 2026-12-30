@@ -4,7 +4,6 @@ import javax.swing.JToolBar;
 import com.formdev.flatlaf.util.UIScale;
 import unbbayes.gui.table.TableFill;
 import unbbayes.gui.table.CasesPerPage;
-import javax.swing.AbstractButton;
 import javax.swing.JTabbedPane;
 import javax.swing.JPanel;
 import javax.swing.JButton;
@@ -17,7 +16,6 @@ import javax.swing.Action;
 import javax.swing.JViewport;
 import javax.swing.JScrollPane;
 import java.awt.event.FocusEvent;
-import java.awt.event.FocusListener;
 import java.awt.event.FocusListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -322,6 +320,71 @@ public class ModelTableDockTest {
 			assertEquals("yes", node("D").getStateAt(0));
 			assertEquals(0.7f, tableOf("D").getValue(0), 1e-6f);
 			assertEquals(second, tableOf("D").getValue(2), 1e-6f);
+		});
+	}
+
+	/** States named 0 and 1 are not probabilities: a copy of ours that has them leaves them aside among the numbers. */
+	@Test
+	public void namesThatAreNumbersAreNotPastedAsProbabilities() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			((ProbabilisticNode) node("A")).setStateAt("0", 0);
+			((ProbabilisticNode) node("A")).setStateAt("1", 1);
+			tableOf("A").setValue(0, 0.3f);
+			tableOf("A").setValue(1, 0.7f);
+			assertTrue(window.openTable(node("A")));
+		});
+		settle();
+		String[] copied = new String[1];
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.selectAll();
+			copied[0] = copy(table);
+			assertTrue(copied[0], copied[0].startsWith("0\t"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
+			paste(table, copied[0]);
+			assertEquals(0.3f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(0.7f, tableOf("D").getValue(1), 1e-6f);
+			assertEquals("the next case stays", 0.8f, tableOf("D").getValue(2), 1e-6f);
+			// a block from elsewhere goes in as it is
+			table.changeSelection(0, 1, false, false);
+			paste(table, "0\t0.4\n1\t0.6\n");
+			assertEquals(0f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(0.4f, tableOf("D").getValue(2), 1e-6f);
+			// the same in pages, where the names are a column of the table
+			window.getController().getSENController().setGUIPotentialTableFactory(new PagedGUIPotentialTableFactoryImpl());
+			window.getController().createTable(node("A"));
+			assertTrue(window.openTable(node("A")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("A").setValue(0, 0.2f);
+			tableOf("A").setValue(1, 0.8f);
+			window.getController().createTable(node("A"));
+			assertTrue(window.openTable(node("A")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.selectAll();
+			copied[0] = copy(table);
+			assertTrue(copied[0], copied[0].startsWith("0\t"));
+			window.getController().createTable(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
+			paste(table, copied[0]);
+			assertEquals(0.2f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(0.8f, tableOf("D").getValue(1), 1e-6f);
 		});
 	}
 
@@ -837,7 +900,6 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> {
 			JTable table = window.getTable().getTable();
 			table.changeSelection(0, 1, false, false); // the editor is only there for a selected cell
-			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1));
 			((JTextField) table.getEditorComponent()).setText("0.25");
 			((AbstractButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
@@ -1236,7 +1298,6 @@ public class ModelTableDockTest {
 			assertEquals(0.1f, tableOf("D").getValue(1), 1e-6f);
 			JTable table = window.getTable().getTable();
 			table.changeSelection(0, 1, false, false);
-			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1));
 			Object right = ((JComponent) table.getEditorComponent()).getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
 			assertFalse("after F2 the arrow moves inside the number", String.valueOf(right).startsWith("cell"));
@@ -1305,7 +1366,6 @@ public class ModelTableDockTest {
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
 			JTable table = window.getTable().getTable();
-			table.changeSelection(0, 1, false, false);
 			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1)); // as F2
 			JTextField field = (JTextField) table.getEditorComponent();
@@ -1438,7 +1498,6 @@ public class ModelTableDockTest {
 	/** Leaves the first number of the table being typed. */
 	private void type(String text) {
 		JTable table = window.getTable().getTable();
-		table.changeSelection(0, 1, false, false);
 		table.changeSelection(0, 1, false, false);
 		assertTrue(table.editCellAt(0, 1));
 		((JTextField) table.getEditorComponent()).setText(text);
