@@ -201,9 +201,20 @@ class OntologyObservations {
 	}
 
 	private static String stillHolds(String key, List<Counted> ones) {
-		String pattern = ResourceController.newInstance().getBundle(ConditionResources.class.getName(), Locale.getDefault(),
+		return MessageFormat.format(text(key), list(ones.stream().map(one -> describe(one.finding)).collect(Collectors.toList())));
+	}
+
+	/** Names the first five and counts the rest, because Clear all can leave hundreds; six are all named. */
+	static String list(List<String> names) {
+		if (names.size() <= 6) {
+			return String.join("; ", names);
+		}
+		return String.join("; ", names.subList(0, 5)) + "; " + MessageFormat.format(text("AND_MORE"), names.size() - 5);
+	}
+
+	private static String text(String key) {
+		return ResourceController.newInstance().getBundle(ConditionResources.class.getName(), Locale.getDefault(),
 				OntologyObservations.class.getClassLoader()).getString(key);
-		return MessageFormat.format(pattern, ones.stream().map(one -> describe(one.finding)).collect(Collectors.joining("; ")));
 	}
 
 	/** @return whether the model has a value for the node and entities of the finding */

@@ -7,6 +7,8 @@ import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.Locale;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;
@@ -225,6 +227,18 @@ public class OntologyFollowsObservationsTest {
 		}
 		assertTrue(model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().isEmpty());
 		save();
+	}
+
+	@Test
+	public void aLongListOfObservationsIsCut() {
+		assertEquals("a; b; c; d; e; f", OntologyObservations.list(Arrays.asList("a", "b", "c", "d", "e", "f")));
+		Locale locale = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.ENGLISH);
+			assertEquals("a; b; c; d; e; and 2 more", OntologyObservations.list(Arrays.asList("a", "b", "c", "d", "e", "f", "g")));
+		} finally {
+			Locale.setDefault(locale);
+		}
 	}
 
 	/** One written as a group of statements, under a name that isn't the one the knowledge base gives. */
