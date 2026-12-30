@@ -438,6 +438,20 @@ public class SoftEvidenceDialogBuilder extends LikelihoodEvidenceDialogBuilder {
 
 
 	/**
+	 * Kept for plug-ins that call it. It never ran from the dialog: its parameters are not those of the parent's method (#4466).
+	 *
+	 * @deprecated override or call the method that takes an {@link IGUIPotentialTable}
+	 */
+	@Deprecated
+	protected ComponentListener buildLikelihoodEvidenceDialogComponentListener(Graph graph, INode nodeToAddLikelihood,
+			JTable table, JOptionPane optPane) {
+		return buildLikelihoodEvidenceDialogComponentListener(graph, nodeToAddLikelihood, (IGUIPotentialTable) null, optPane);
+	}
+
+
+
+
+	/**
 	 * This is the table created in {@link #fillDialog(JDialog, Graph, INode)} based on
 	 * {@link #buildTableForLikelihoodEvidenceInput(Graph, INode)}
 	 * @param table the table to set
