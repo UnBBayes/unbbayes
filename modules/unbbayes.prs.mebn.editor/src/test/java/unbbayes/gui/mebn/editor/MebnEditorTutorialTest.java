@@ -38,7 +38,6 @@ import unbbayes.gui.Theme;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.mebn.MFrag;
-import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 
 /**
@@ -123,7 +122,7 @@ public class MebnEditorTutorialTest {
 		System.setProperty(Theme.PROPERTY, look);
 		on(() -> {
 			Theme.installAtStartup();
-			window = new MEBNEditorWindow(new MultiEntityBayesianNetwork("Clinic"));
+			window = new MEBNEditorWindow();
 			editor = window.getEditor();
 			frame = new JFrame();
 			frame.setFocusableWindowState(false); // a test never takes the keyboard

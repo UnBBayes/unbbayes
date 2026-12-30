@@ -8,6 +8,10 @@ Build a model with two nodes, say what you saw, and ask a question. No earlier k
     This page is for the new editor that comes with MEBN 2.0. To use MEBN today, follow
     [the MEBN quick start](../get-started/mebn-quick-start.md). How to get the new editor is added here when 2.0 is published.
 
+!!! success "Checked by a test"
+    On each build where it has a display, [`MebnEditorTutorialTest`](../../modules/unbbayes.prs.mebn.editor/src/test/java/unbbayes/gui/mebn/editor/MebnEditorTutorialTest.java)
+    follows these steps with the editor's tools and checks the 64 % and the 10 %.
+
 <!-- tutorial-test: unbbayes.gui.mebn.editor.MebnEditorTutorialTest -->
 <!-- The test follows these steps in the editor, types the two scripts of this page and checks the answer. It also
      paints the pictures: -Dtutorial.pictures=<docs/assets/tutorials/mebn-editor>. -->
@@ -20,7 +24,7 @@ A *multi-entity Bayesian network* (MEBN) says this once, for any patient. A piec
 
 ## 1. Make a new model
 
-Click the **New MEBN** button on UnBBayes' tool bar. Click **Add an MFrag**. In the panel on the right, type the name `Flu`
+In UnBBayes, open **File > New...** and choose **MEBN**. Click **Add an MFrag**. In the panel on the right, type the name `Flu`
 and press Enter.
 
 ## 2. Add the type Patient

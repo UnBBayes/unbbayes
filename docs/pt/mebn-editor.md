@@ -8,6 +8,10 @@ Monte um modelo com dois nós, diga o que você viu e faça uma pergunta. Não �
     Esta página é sobre o novo editor, que vem com o MEBN 2.0. Para usar o MEBN hoje, siga
     [o início rápido do MEBN](mebn-inicio-rapido.md). Como obter o novo editor entra aqui quando a 2.0 for publicada.
 
+!!! success "Verificado por um teste"
+    Em cada build em que há uma tela, [`MebnEditorTutorialTest`](../../modules/unbbayes.prs.mebn.editor/src/test/java/unbbayes/gui/mebn/editor/MebnEditorTutorialTest.java)
+    segue estes passos com as ferramentas do editor e confere os 64 % e os 10 %.
+
 <!-- tutorial-test: unbbayes.gui.mebn.editor.MebnEditorTutorialTest -->
 <!-- The test follows these steps in the editor, types the two scripts of this page and checks the answer. It also
      paints the pictures: -Dtutorial.pictures=<docs/assets/tutorials/mebn-editor>. -->
@@ -21,7 +25,7 @@ paciente.
 
 ## 1. Crie um modelo
 
-Clique no botão **Nova MEBN** da barra de ferramentas do UnBBayes. Clique em **Adicionar uma MFrag**. No painel à direita,
+No UnBBayes, abra **Arquivo > Novo...** e escolha **MEBN**. Clique em **Adicionar uma MFrag**. No painel à direita,
 escreva o nome `Gripe` e tecle Enter.
 
 ## 2. Crie o tipo Paciente
