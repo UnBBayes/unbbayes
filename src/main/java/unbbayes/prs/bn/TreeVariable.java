@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import unbbayes.prs.INode;
@@ -27,6 +28,11 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //    private boolean hasLikelihood = false;
 
 	private float[] likelihood = null;
+
+	/** How often states were added or removed, to tell whether numbers by position are still for the same states. */
+	private transient int stateChanges;
+	/** {@link #stateChanges} of this node, and then of each node the likelihood depends on, when it was entered. */
+	private transient int[] likelihoodStates;
 
 	/** See {@link #getFittedVector()}. */
 	private float[] fittedVector = null;
@@ -146,6 +152,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     	if (size == oldSize) {
     		return;
     	}
+    	stateChanges++;
     	boolean observed = hasEvidence() && !hasLikelihood() && vectorFinding == null;
     	int state = evidence;
     	boolean negative = negativeFinding;
@@ -316,8 +323,8 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
     
     /**
-     * @return a copy of the marginals, or null if there are none. After a state was added or removed, and until the next calculation,
-     *         they are still those of the states before: then {@link #getStatesSize()} isn't their number (#4342).
+     * @return a copy of the marginals, or null if there are none. When a state is added or removed they become zeros, one for
+     *         each state there is then, until the next calculation (#2986).
      */
     public float[] getMarginalProbabilities() {
     	return marginalList == null ? null : marginalList.clone();
@@ -401,6 +408,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     	final float[] oldVector = vectorFinding;
     	final float[] oldFitted = fittedVector;
     	final boolean wasNegative = negativeFinding;
+    	final int[] oldStates = likelihoodStates;
     	final List<INode> oldParents = new ArrayList<INode>(likelihoodParents);
     	final float[] oldMarginals = marginalList == null ? null : marginalList.clone();
     	return () -> {
@@ -409,6 +417,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		vectorFinding = oldVector;
     		fittedVector = oldFitted;
     		negativeFinding = wasNegative;
+    		likelihoodStates = oldStates;
     		likelihoodParents = new ArrayList<INode>(oldParents);
     		marginalList = oldMarginals;
     	};
@@ -512,6 +521,24 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
     
     /**
+     * @return whether no state was added to or removed from this node, or a node that its likelihood depends on, since the
+     *         likelihood was entered. The count alone doesn't tell: one state can go and another come (#4705).
+     */
+    public boolean isLikelihoodForPresentStates() {
+    	return likelihoodStates == null || Arrays.equals(likelihoodStates, countStateChanges());
+    }
+
+    private int[] countStateChanges() {
+    	int[] changes = new int[1 + likelihoodParents.size()];
+    	changes[0] = stateChanges;
+    	for (int i = 0; i < likelihoodParents.size(); i++) {
+    		INode parent = likelihoodParents.get(i);
+    		changes[i + 1] = parent instanceof TreeVariable ? ((TreeVariable) parent).stateChanges : 0;
+    	}
+    	return changes;
+    }
+
+    /**
      * This is the same of {@link #addLikeliHood(float[], null)}
      * The new likelihood replaces the likelihood evidence entered before in this node, even if the
      * older one was already propagated (issue #921). With the Jeffrey rule extractor, the new target
@@ -570,6 +597,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 ////            setMarginalAt(i, likelihood[i]/sumLikelihood);
 ////        }
         
+    	likelihoodStates = countStateChanges();
     }
 
     /**

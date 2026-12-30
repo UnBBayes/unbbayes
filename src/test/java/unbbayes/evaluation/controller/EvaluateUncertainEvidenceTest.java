@@ -214,6 +214,36 @@ public class EvaluateUncertainEvidenceTest {
 		assertTakenBack(() -> window.getController().removeState(b));
 	}
 
+	/** One state goes and another comes: the count is right again, the numbers are for other states (#4705). */
+	@Test
+	public void oneStateWasRemovedAndAnotherAdded() throws Throwable {
+		assertTakenBack(() -> {
+			window.getController().removeState(b, 0);
+			window.getController().insertState(b);
+		});
+	}
+
+	@Test
+	public void theLastStateWasRemovedAndAnotherAdded() throws Throwable {
+		assertTakenBack(() -> {
+			window.getController().removeState(b);
+			window.getController().insertState(b);
+		});
+	}
+
+	@Test
+	public void aRenamedStateKeepsTheEvidence() throws Throwable {
+		compile(junctionTree(false));
+		enter(() -> b.addLikeliHood(new float[] { .2f, .3f, .5f }));
+		edit();
+		EdtTestSupport.runOnEdt(() -> {
+			b.setStateAt("other", 0);
+			window.getController().evaluateNetwork();
+		});
+		assertTrue(b.hasLikelihood());
+		assertEquals(Collections.<String>emptyList(), messages);
+	}
+
 	private void assertTakenBack(Runnable change) throws Throwable {
 		compile(junctionTree(false));
 		enter(() -> b.addLikeliHood(new float[] { .2f, .3f, .5f }));
