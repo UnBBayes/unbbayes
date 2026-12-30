@@ -24,6 +24,8 @@ import javax.swing.AbstractButton;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
+import unbbayes.draw.UCanvas;
+import unbbayes.draw.UShape;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
@@ -273,9 +275,11 @@ public class ArrangeTest {
 		on(this::arrange);
 		show(mfrag);
 		on(() -> {
-			assertFalse("in another MFrag", editor.getCanvas().canUndo());
 			assertEquals("Ready.", said());
 			assertFalse(offer().isVisible());
+			assertTrue("the step knows its MFrag", editor.getCanvas().canUndo());
+			editor.getCanvas().undo();
+			assertEquals("and shows it", "Zone_MFrag", editor.getController().getCurrentMFrag().getName());
 		});
 	}
 
@@ -295,29 +299,109 @@ public class ArrangeTest {
 		}
 	}
 
-	/** <i>Undo</i> never takes back what the user did after arranging: moving a node ends the offer, and a late click does nothing. */
+	/** A drag is a step of its own: <i>Undo</i> takes it back, and the one after it takes back <i>Arrange</i> (#4917). */
 	@Test
-	public void theOfferGoesWhenANodeIsMoved() throws Exception {
+	public void aDragIsOneStepOfItsOwn() throws Exception {
 		open(STAR_TREK, Locale.ENGLISH);
 		MFrag mfrag = model.getMFragByName("Starship_MFrag");
 		show(mfrag);
+		List<List<Object>> opened = places(mfrag);
 		on(this::arrange);
 		Component shape = editor.getCanvas().getNodeUShape(mfrag.getResidentNodeList().get(0));
 		List<List<Object>> arranged = places(mfrag);
+		model.markSaved();
+		on(() -> drag(shape, 15, 200));
+		on(() -> {
+			List<List<Object>> moved = places(mfrag);
+			assertFalse("the node moved", arranged.equals(moved));
+			assertTrue("closing asks to save", model.hasUnsavedChanges());
+			assertFalse(offer().isVisible());
+			assertEquals("Ready.", said());
+			editor.getCanvas().undo();
+			assertEquals("the drag goes back first", arranged, places(mfrag));
+			assertFalse("the file is as before", model.hasUnsavedChanges());
+			editor.getCanvas().redo();
+			assertEquals(moved, places(mfrag));
+			editor.getCanvas().undo();
+			editor.getCanvas().undo();
+			assertEquals("then Arrange", opened, places(mfrag));
+		});
+	}
+
+	/** A click, or a drag that ends where it began, adds no step; <i>Undo</i> of a drag opens its MFrag. */
+	@Test
+	public void aDragBackAddsNothingAndUndoOpensTheMFrag() throws Exception {
+		open(STAR_TREK, Locale.ENGLISH);
+		MFrag mfrag = model.getMFragByName("Starship_MFrag");
+		show(mfrag);
+		Component shape = editor.getCanvas().getNodeUShape(mfrag.getResidentNodeList().get(0));
+		List<List<Object>> opened = places(mfrag);
+		model.markSaved();
 		on(() -> {
 			int x = shape.getWidth() / 2, y = shape.getHeight() / 2;
 			mouse(shape, MouseEvent.MOUSE_PRESSED, x, y);
 			mouse(shape, MouseEvent.MOUSE_DRAGGED, x + 15, y + 200);
+			mouse(shape, MouseEvent.MOUSE_DRAGGED, x - 15, y - 200);
 			mouse(shape, MouseEvent.MOUSE_RELEASED, x, y);
 		});
 		on(() -> {
-			List<List<Object>> moved = places(mfrag);
-			assertFalse("the node moved", arranged.equals(moved));
-			assertFalse(offer().isVisible());
-			assertEquals("Ready.", said());
-			editor.getCanvas().undo();
-			assertEquals("nothing goes back", moved, places(mfrag));
+			assertEquals(opened, places(mfrag));
+			assertFalse("no step", editor.getCanvas().canUndo());
+			assertFalse("and no change", model.hasUnsavedChanges());
 		});
+		on(() -> drag(shape, 15, 200));
+		show(model.getMFragByName("Zone_MFrag"));
+		on(() -> {
+			editor.getEditableCanvas().undo();
+			assertEquals("Starship_MFrag", editor.getController().getCurrentMFrag().getName());
+			assertEquals(opened, places(mfrag));
+		});
+	}
+
+	/** A drag of several nodes, <i>Align</i> and <i>Distribute</i> are one step each, and <i>Undo</i> leaves the file as it was. */
+	@Test
+	public void aGroupAlignAndDistributeAreOneStepEach() throws Exception {
+		open(STAR_TREK, Locale.ENGLISH);
+		MFrag mfrag = model.getMFragByName("Starship_MFrag");
+		show(mfrag);
+		List<UShape> chosen = new ArrayList<UShape>();
+		on(() -> drawn(mfrag).stream().limit(3).forEach(node -> {
+			UShape shape = editor.getCanvas().getNodeUShape(node);
+			shape.setState(UShape.STATE_SELECTED, null);
+			chosen.add(shape);
+		}));
+		String saved = saved();
+		List<List<Object>> opened = places(mfrag);
+		List<Runnable> moves = Arrays.<Runnable>asList(() -> drag(chosen.get(0), 40, 150),
+				() -> editor.getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_LEFT),
+				() -> editor.getCanvas().redistributeUShapeProbabilisticNodeVertically());
+		for (Runnable move : moves) {
+			on(() -> {
+				chosen.forEach(shape -> shape.setState(UShape.STATE_SELECTED, null));
+				move.run();
+			});
+			on(() -> assertFalse("something moved", opened.equals(places(mfrag))));
+			on(() -> {
+				editor.getCanvas().undo();
+				assertEquals("one step", opened, places(mfrag));
+				assertFalse(editor.getCanvas().canUndo());
+			});
+			assertEquals(saved, saved());
+		}
+	}
+
+	/** @return the model as its file has it */
+	private String saved() throws Exception {
+		File file = new File(folder.newFolder(), "model.ubf");
+		on(() -> new UbfIO().saveMebn(file, model));
+		return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+	}
+
+	private static void drag(Component shape, int across, int down) {
+		int x = shape.getWidth() / 2, y = shape.getHeight() / 2;
+		mouse(shape, MouseEvent.MOUSE_PRESSED, x, y);
+		mouse(shape, MouseEvent.MOUSE_DRAGGED, x + across, y + down);
+		mouse(shape, MouseEvent.MOUSE_RELEASED, x, y);
 	}
 
 	private static void mouse(Component at, int what, int x, int y) {

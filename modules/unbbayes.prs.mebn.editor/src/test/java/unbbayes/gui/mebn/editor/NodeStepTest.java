@@ -429,7 +429,7 @@ public class NodeStepTest {
 		assertSame(reading.getMFrag(), editor.getController().getCurrentMFrag());
 	}
 
-	/** Places and changes of nodes are in one list. When the places can't come back any more, the changes still can. */
+	/** Places and changes of nodes are in one list, and each step comes back from another MFrag too. */
 	@Test
 	public void arrangingAndChangingShareTheList() throws Exception {
 		on(() -> editor.getModelTree().getCommands().open(reading.getMFrag()));
@@ -441,13 +441,17 @@ public class NodeStepTest {
 			assertNotEquals("only the places", number, reading.getNumber());
 			editor.getCanvas().redo();
 		});
-		on(() -> editor.getModelTree().getCommands().open(cooling.getMFrag())); // ends the step of the places
+		on(() -> editor.getModelTree().getCommands().open(cooling.getMFrag()));
 		on(() -> {
+			editor.getCanvas().undo(); // the places of the other MFrag
+			assertEquals("it is shown", reading.getMFrag(), editor.getController().getCurrentMFrag());
+			assertNotEquals(number, reading.getNumber());
 			editor.getCanvas().undo();
 			assertEquals(number, reading.getNumber());
 			assertFalse(editor.getCanvas().canUndo());
 			editor.getCanvas().redo();
 			assertNotEquals(number, reading.getNumber());
+			assertTrue(editor.getCanvas().canRedo());
 		});
 	}
 

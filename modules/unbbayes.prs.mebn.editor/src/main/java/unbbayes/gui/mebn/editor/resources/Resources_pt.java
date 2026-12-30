@@ -277,6 +277,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"inputUnset", "Entrada sem n\u00f3 residente"},
 			{"from", "de {0}"},
 			{"moreStates", "e mais {0}"},
+			{"moveNodes", "Mover n\u00f3s"},
 			{"arrange", "Organizar"},
 			{"arrangeNodes", "Organizar n\u00f3s"},
 			{"arrangeHint", "Colocar os n\u00f3s em linhas: vari\u00e1veis, condi\u00e7\u00f5es, entradas, residentes"},

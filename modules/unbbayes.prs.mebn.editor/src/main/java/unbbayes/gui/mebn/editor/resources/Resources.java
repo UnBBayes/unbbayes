@@ -277,6 +277,7 @@ public class Resources extends ListResourceBundle {
 			{"inputUnset", "Input with no resident node"},
 			{"from", "from {0}"},
 			{"moreStates", "+ {0} more"},
+			{"moveNodes", "Move nodes"},
 			{"arrange", "Arrange"},
 			{"arrangeNodes", "Arrange nodes"},
 			{"arrangeHint", "Put the nodes in rows: variables, conditions, inputs, residents"},
