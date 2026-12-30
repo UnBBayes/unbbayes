@@ -13,6 +13,10 @@ jar --create --file "$WORK/hand-tries.jar" --manifest "$WORK/manifest" -C "$WORK
 
 unzip -q "$ROOT"/target/desktop-release/unbbayes-*-windows-x64.zip -d "$WORK/app"
 
+# the model is copied so that nothing of the checkout is changed
+cp -r "$ROOT/examples/mebn/StarTrek" "$WORK/StarTrek"
+export HAND_TRIES_EXAMPLE="$(cygpath -w "$WORK/StarTrek/StarTrek.ubf")"
+
 # the app reads its options from JAVA_TOOL_OPTIONS, as check-launcher.sh does; the paths have no spaces
 JAVA_TOOL_OPTIONS="-javaagent:$(cygpath -m "$WORK/hand-tries.jar")=$(cygpath -m "$WORK/pictures")" \
-	timeout 900 "$WORK/app/UnBBayes/UnBBayes.exe" "$(cygpath -w "$ROOT/examples/mebn/StarTrek/StarTrek.ubf")"
+	timeout 900 "$WORK/app/UnBBayes/UnBBayes.exe" "$HAND_TRIES_EXAMPLE"
