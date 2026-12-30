@@ -240,7 +240,7 @@ public class FindingsNamesTest {
 	@Test
 	public void aQuestionAboutALoadedNameHasTheSameAnswer() throws Exception {
 		double[] expected = harmOf("ST4", SITUATION);
-		for (String name : new String[] {"9", "1abc", "ST5x", "ST 4", "S\u00e3o Paulo"}) {
+		for (String name : new String[] {"9", "1abc", "ST5x", "ST 4", "S\u00e3o Paulo", "a#7", "#7", "a?", "Who?"}) {
 			String text = text(SITUATION).replaceAll("\\bST4\\b", PowerLoomNames.symbol(name).replace("\\", "\\\\"));
 			MultiEntityBayesianNetwork mebn = UbfIO.getInstance().loadMebn(MODEL);
 			ModelController controller = control(mebn);
