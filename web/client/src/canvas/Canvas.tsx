@@ -1214,7 +1214,8 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
-  const undoAndRedo = (
+  // for the teacher of a homework what changes the copy isn't there, rather than grey (#3892, design §6)
+  const undoAndRedo = teacher ? null : (
     <>
       <Tip label={messages.undo} shortcut="Mod+Z">
         <button
@@ -1350,7 +1351,11 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
   const printNetwork = useCallback(async () => {
     const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
     const shown = flow.getNodes();
-    if (teacher || !doc || !viewport || shown.length === 0) {
+    if (teacher) {
+      setNotice(messages.copyNotPrinted);
+      return;
+    }
+    if (!doc || !viewport || shown.length === 0) {
       return;
     }
     try {
@@ -1538,13 +1543,17 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
             {
               items: [
                 ...(model ? [{ label: messages.gallery.aboutTitle, onSelect: toggleAbout }] : []),
-                { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
-                { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
-                { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
-                ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+                ...(teacher
+                  ? []
+                  : [
+                      { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
+                      { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
+                      { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
+                      ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+                    ]),
               ],
             },
-            ...(explain
+            ...(explain || teacher
               ? []
               : [
                   {
@@ -1574,7 +1583,7 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
                 {messages.gallery.about}
               </button>
             )}
-            {blocked ? (
+            {teacher ? null : blocked ? (
               <button type="button" className="ub-button" {...blocked}>
                 <Icon name="align-start-vertical" />
                 {messages.arrangeMenu}
@@ -1606,10 +1615,12 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
               </Menu.Portal>
             </Menu.Root>
             )}
-            <button type="button" className="ub-button" disabled={!blocked && (!clearAll || !canEdit)} onClick={() => send(clearAll)} {...blocked}>
-              <Icon name="bn-reset-evidence" />
-              {messages.clearEvidence}
-            </button>
+            {!teacher && (
+              <button type="button" className="ub-button" disabled={!blocked && (!clearAll || !canEdit)} onClick={() => send(clearAll)} {...blocked}>
+                <Icon name="bn-reset-evidence" />
+                {messages.clearEvidence}
+              </button>
+            )}
           </>
         }
       />
@@ -1618,7 +1629,7 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
         groups={[
           [
             { id: 'select', icon: 'mouse-pointer-2', label: messages.toolSelect, active: tool === 'select', onClick: () => setTool('select') },
-            ...PLACING.map((type) => ({
+            ...(teacher ? [] : PLACING).map((type) => ({
               id: type,
               icon: type === 'chance' ? 'bn-node-probabilistic' : `bn-node-${type}`,
               label: type === 'chance' ? messages.toolChance : type === 'decision' ? messages.toolDecision : messages.toolUtility,
@@ -1646,7 +1657,9 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
               ...(model ? { disabled: false, explain } : {}),
               onClick: toggleAnalysis,
             },
-            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() },
+            ...(teacher
+              ? []
+              : [{ id: 'layout', icon: 'list-tree' as const, label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() }]),
           ],
           [
             { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
@@ -1682,7 +1695,8 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
             pEvidence={pEvidence}
             onClearAll={clearAll && canEdit ? () => send(clearAll) : null}
             onLoadEvidence={canEdit ? (file) => void loadEvidence(file) : null}
-            onSaveEvidence={!teacher && Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
+            onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
+            lookOnly={teacher}
             onFind={findInList}
             onClose={toggleLeftPanel}
             waiting={!leftShown}

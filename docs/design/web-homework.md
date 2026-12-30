@@ -172,7 +172,7 @@ If the copy is open in another tab, that tab gets what it gets today when an acc
 - **Only for looking,** live, with the student's evidence. It is the view that exists for people who may only look, so also the analyses that change nothing. **There is no *Open a copy* and no export,** and the server refuses both. A copy of the teacher's own would stay when the student deletes the work, and could be shown although
   the student said *No*. The line in the panel *Evidence* is *You can look at this copy, not change it.*
 - **What can't be used isn't there:** no tools for drawing, no *Undo*, *Arrange*, *Clear evidence*, *Export* or *Share*. Today a network that is only for looking shows them in grey. The same holds for classmates in section 7.
-- **Nodes can't be copied and the copy can't be printed.** Today ⌘C and *Print* work for everybody who may look. Here ⌘C on nodes puts nothing on the clipboard and says *Nodes of this copy can't be copied.*, and *Print* isn't in the menu. This is a rule of the page, not of the server: what a browser shows can always be kept, see section 7.
+- **Nodes can't be copied and the copy can't be printed.** Today ⌘C and *Print* work for everybody who may look. Here ⌘C on nodes puts nothing on the clipboard and says *Nodes of this copy can't be copied.*, and *Print* isn't in the menu; ⌘P says *This copy can't be printed.* This is a rule of the page, not of the server: what a browser shows can always be kept, see section 7. The CSV of the analysis of scenarios can still be downloaded: it is the result of an analysis the teacher may run, not the student's file.
 - **`‹ 3 of 9 ›`** goes through the list as it is filtered and sorted. *All copies* goes back to it. **It never changes what the class sees:** the strip says so on the copy that is shown, and on every other one it says *The class sees another copy, not this one.* with *Stop showing*.
 - **Why the teacher can't change it:** the work stays the student's, and nobody has to ask who changed what. To explain something, the teacher uses a network of their own with class mode.
 - **If the teacher should have the work,** the student sends the file from *Export…* or, with an account, shares the copy. Then the student has given it, and the rules of *Share* hold.
@@ -560,6 +560,7 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Start the homework | Começar a tarefa |
 | You can view this network, not change it. To try evidence, start the homework. {teacher} doesn't see a copy that you open yourself. | Você pode ver esta rede, mas não mudá-la. Para testar evidências, comece a tarefa. {professor} não vê uma cópia que você mesmo abrir. |
 | Nodes of this copy can't be copied. | Os nós desta cópia não podem ser copiados. |
+| This copy can't be printed. | Esta cópia não pode ser impressa. |
 | You can look at this copy, not change it. | Você pode ver esta cópia, não alterá-la. |
 
 The sentence for *People* in section 10: *{teacher} sees this copy until the homework's list is deleted.* · *{professor} vê esta cópia até a lista da tarefa ser excluída.* For *Hide names*: *Student {n}* · *Aluno {n}*.

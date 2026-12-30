@@ -130,6 +130,28 @@ describe('Canvas', () => {
     const palette = screen.getByRole('dialog');
     expect(palette.textContent).toContain('Fit');
     expect(palette.textContent).not.toMatch(/SVG|PNG|Print/);
+    // a table's own *Print* is offered once the node is searched for
+    fireEvent.change(within(palette).getByRole('combobox'), { target: { value: 'rain' } });
+    expect(palette.textContent).toContain('Rain');
+    expect(palette.textContent).not.toMatch(/Print/);
+  });
+
+  it("leaves out of a teacher's view what changes a student's copy, and says why ⌘P prints nothing (#3892)", () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    act(() => {
+      socket.push({ type: 'state', ...garden, evidence: { Rain: 'yes' } });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    const gone = /undo|redo|arrange|clear|load evidence|save evidence|auto layout|node \(/i;
+    const show = screen.queryByRole('button', { name: 'Show the evidence panel' });
+    if (show) {
+      fireEvent.click(show);
+    }
+    expect(screen.getAllByRole('button', { name: 'Hide the evidence panel' }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: gone })).toEqual([]);
+    fireEvent.keyDown(window, { key: 'p', ctrlKey: true });
+    expect(screen.getByText("This copy can't be printed.")).toBeTruthy();
   });
 
   it.each([
