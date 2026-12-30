@@ -99,6 +99,10 @@ class KnowledgeBaseMenu {
 		String description() {
 			return description;
 		}
+
+		File file() {
+			return file;
+		}
 	}
 
 	private final Words words;
@@ -218,8 +222,7 @@ class KnowledgeBaseMenu {
 		addLine(menu, words.get("oneAtATime"), Font.PLAIN, true);
 		int number = 0;
 		for (ExampleSet one : sets) {
-			JCheckBoxMenuItem item = new JCheckBoxMenuItem("<html>" + html(one.name)
-					+ (one.description.isEmpty() ? "" : "<br><small style='font-weight: normal'>" + html(one.description) + "</small>"), one.file.equals(set));
+			JCheckBoxMenuItem item = new JCheckBoxMenuItem(twoLines(one, false), one.file.equals(set));
 			item.setName("exampleEvidence" + number++);
 			item.getAccessibleContext().setAccessibleName(one.name);
 			item.getAccessibleContext().setAccessibleDescription(one.description);
@@ -235,7 +238,19 @@ class KnowledgeBaseMenu {
 		return hasFile() ? Collections.<ExampleSet>emptyList() : examples.get();
 	}
 
-	static String html(String text) {
+	/**
+	 * @return the set's name, and under it what it says, in the size and colour of the line that says one set at a time
+	 */
+	static String twoLines(ExampleSet set, boolean boldName) {
+		JLabel muted = Look.plain("");
+		Look.theme(muted, Font.PLAIN, -1, true);
+		String name = html(set.name);
+		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (set.description.isEmpty() ? ""
+				: String.format("<br><span style='font-weight: normal; font-size: %dpt; color: #%06x'>", muted.getFont().getSize(),
+						muted.getForeground().getRGB() & 0xffffff) + html(set.description) + "</span>");
+	}
+
+	private static String html(String text) {
 		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 

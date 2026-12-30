@@ -120,6 +120,8 @@ class QueryPanel extends JPanel {
 	private final transient Evidence evidence;
 	/** The evidence of the example, offered while there is no observation (#4741). */
 	private final JPanel cards = column();
+	/** What the cards were made of; null if there is none. */
+	private String shownCards;
 	private final transient Entities entities;
 	private final transient Commands commands;
 
@@ -536,36 +538,54 @@ class QueryPanel extends JPanel {
 	private boolean offerExamples() {
 		List<KnowledgeBaseMenu.ExampleSet> sets = commands.loadsEvidence() ? commands.exampleSets()
 				: Collections.<KnowledgeBaseMenu.ExampleSet>emptyList();
-		cards.removeAll();
 		if (sets.isEmpty()) {
+			cards.removeAll();
+			shownCards = null;
 			return false;
 		}
 		JTextArea heading = Look.wrapped(words.get("askExampleEvidence"));
 		Look.theme(heading, Font.BOLD, 0, false);
 		JTextArea once = Look.wrapped(words.get("askOneAtATime"));
 		Look.theme(once, Font.PLAIN, -1, true);
+		StringBuilder shown = new StringBuilder(heading.getForeground().toString()).append(heading.getFont().getSize());
+		for (KnowledgeBaseMenu.ExampleSet set : sets) {
+			shown.append(set.file()).append(KnowledgeBaseMenu.twoLines(set, true));
+		}
+		if (shown.toString().equals(shownCards)) {
+			return true; // the same buttons stay, so the one that was pressed keeps the focus
+		}
+		shownCards = shown.toString();
+		cards.removeAll();
 		for (JTextArea line : new JTextArea[] { heading, once }) {
 			line.setAlignmentX(LEFT_ALIGNMENT);
 			cards.add(line);
 		}
 		for (KnowledgeBaseMenu.ExampleSet set : sets) {
 			JButton card = new Card();
-			card.setText("<html>" + KnowledgeBaseMenu.html(set.name()) + (set.description().isEmpty() ? ""
-					: "<br><small style='font-weight: normal'>" + KnowledgeBaseMenu.html(set.description()) + "</small>"));
+			card.setText(KnowledgeBaseMenu.twoLines(set, true));
 			card.getAccessibleContext().setAccessibleName(set.name());
 			card.getAccessibleContext().setAccessibleDescription(set.description());
 			card.setHorizontalAlignment(SwingConstants.LEFT);
 			card.setAlignmentX(LEFT_ALIGNMENT);
 			card.addActionListener(e -> {
 				commands.loadExample(set);
-				if (!arguments.isEmpty() && evidence.count() > 0) {
-					arguments.get(0).choice.requestFocusInWindow();
-				}
+				focusAfter(card);
 			});
 			cards.add(Box.createVerticalStrut(UIScale.scale(6)));
 			cards.add(card);
 		}
 		return true;
+	}
+
+	/** After a card was pressed: the first entity field if the set was loaded, or else the card again. */
+	private void focusAfter(JButton card) {
+		if (evidence.count() == 0) {
+			card.requestFocusInWindow(); // cancelled, or the file couldn't be read
+		} else if (!arguments.isEmpty()) {
+			arguments.get(0).choice.requestFocusInWindow();
+		} else if (node == null || !ask.requestFocusInWindow()) {
+			tree.requestFocusInWindow();
+		}
 	}
 
 	/** @return "Starship or TimeStep" */
@@ -736,9 +756,11 @@ class QueryPanel extends JPanel {
 		tree.applyTheme(palette);
 		tree.setBorder(BorderFactory.createEmptyBorder());
 		message.applyTheme();
+		if (shownCards != null) {
+			showState(); // the cards' text has its colour written in it
+		}
 	}
 
-	/** An argument of the node: its name and type, a field with the entities, and a line about what was typed. */
 	/** A button as wide as the panel, as high as its text needs at that width. */
 	private static class Card extends JButton {
 
@@ -775,6 +797,7 @@ class QueryPanel extends JPanel {
 		}
 	}
 
+	/** An argument of the node: its name and type, a field with the entities, and a line about what was typed. */
 	private class Argument {
 
 		private final String type;

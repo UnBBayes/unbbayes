@@ -1267,6 +1267,20 @@ public class EvidenceTest {
 	}
 
 	@Test
+	public void aCardStaysWhenItsFileCannotBeRead() throws Exception {
+		Component[] card = new Component[1];
+		on(() -> {
+			editor.openAsk();
+			giveSets(new File(folder.getRoot(), "missing.plm"));
+			editor.getQueryPanel().refresh();
+			card[0] = all(editor.getQueryPanel(), "queryExample").get(0);
+			press(card[0]);
+		});
+		on(() -> assertSame("the button that had the focus is still there", card[0],
+				all(editor.getQueryPanel(), "queryExample").get(0)));
+	}
+
+	@Test
 	public void theStatusLineSaysThatTheExampleComesWithEvidence() throws Exception {
 		JFrame[] frame = new JFrame[1];
 		try {
