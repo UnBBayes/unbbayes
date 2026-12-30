@@ -897,7 +897,7 @@ editor (#2885) is there, it takes the first place. The links are the only thing 
 
 Core also needs **a tab that isn't a model**, for this page: no *Save*, no question when it closes, and only one of it, so opening it again goes to its tab. Today only *Start* is such a tab, and it can't be closed.
 
-**MEDG's and PR-OWL 2's own entries in *New*** open an empty model of their kind, as now. The page is only for MEBN's entry, because its button makes a plain MEBN model.
+**MEDG and PR-OWL 2 have no entry of their own in *New*,** today or in 2.0. They extend MEBN's editor, and only MEBN registers a kind of model. So this page opens with them too, and a model that starts here has their nodes and tabs.
 The start pages of other plug-ins, such as MEBN Learning, can use it later; that isn't part of this.
 
 **A model without an MFrag** can still happen: its last one was deleted, or *Undo* took it back. It keeps its tab, its header and its side bar, and has in the place of the canvas what is built now: a small card with **Add an MFrag** and **Open an example…**.
