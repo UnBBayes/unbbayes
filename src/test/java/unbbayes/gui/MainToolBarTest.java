@@ -193,9 +193,8 @@ public class MainToolBarTest {
 	@Test
 	public void saveIsOffWhileAPageWithNothingToSaveShows() throws Throwable {
 		open("new", new FlatLightLaf());
-		NetworkWindow network = addAsia();
-		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> {
+			NetworkWindow network = addAsia();
 			JInternalFrame page = new JInternalFrame("Page", true, true, true, true);
 			page.putClientProperty(unbbayes.util.extension.UnBBayesModule.SAVE_OFF, "Open the network first, then save it.");
 			page.setSize(200, 100);
