@@ -169,6 +169,7 @@ nav:
           - Escolher a árvore de junção incremental com a API: pt/arvore-de-juncao-incremental-api.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
           - Um primeiro modelo MEBN e uma consulta com a API: pt/mebn-api.md
+          - Seu primeiro modelo no novo editor MEBN: pt/mebn-editor.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Uma ontologia PR-OWL 2 com a API: pt/prowl2-api.md
           - Testar o aprendiz em um modelo que você conhece, na janela do UnBBayes: pt/mebn-learning-na-janela.md
@@ -264,6 +265,7 @@ nav:
       - The incremental junction tree with the API: tutorials/incremental-junction-tree-api.md
       - A first MEBN model and query: tutorials/mebn.md
       - A first MEBN query with the API: tutorials/mebn-api.md
+      - Your first model in the new MEBN editor: tutorials/mebn-editor.md
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
       - Check the learner on a model you know, in the UnBBayes window: tutorials/mebn-learning-gui.md
