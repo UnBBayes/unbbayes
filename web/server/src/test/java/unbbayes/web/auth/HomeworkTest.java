@@ -550,6 +550,17 @@ class HomeworkTest {
 		JSONObject seen = watching.next("op");
 		assertEquals("student", seen.getString("author"), seen.toString());
 
+		watching.op("query", "{}");
+		watching.next("accepted");
+		addNode(copy, "Later");
+		watching.next("op");
+		// past edits would carry the real author: a teacher who comes back gets the network as it is now
+		TestSocket back = ShareLinkTest.open(teacher, base, copy + "?since=1");
+		JSONObject first = back.next(message -> !"beliefs".equals(message.getString("type")));
+		assertEquals("state", first.getString("type"), first.toString());
+		JSONObject second = back.next(message -> !"beliefs".equals(message.getString("type")));
+		assertEquals("ready", second.getString("type"), second.toString());
+
 		watching.op("add_node", node("Hers").getJSONObject("args").toString());
 		JSONObject refused = watching.next("rejected");
 		assertEquals("forbidden_role", refused.getJSONObject("error").getString("code"), refused.toString());
