@@ -174,6 +174,8 @@ class KnowledgeBaseMenu {
 		private boolean hasSection, loadsAndSaves, loadsFiles, savesFiles;
 		/** The endings of the files that can be loaded. */
 		private String[] endings;
+		/** The names and tooltips of the commands, as the section says them. */
+		private String loadName, loadTip, saveName, saveTip;
 	}
 
 	/** What was said before the question that is being answered. */
@@ -206,6 +208,20 @@ class KnowledgeBaseMenu {
 		// no knowledge base is made yet: the one that would be, PowerLoom, reads these
 		said.endings = used == null ? new String[] { "plm" } : said.loadsFiles ? used.getSupportedLocalFileExtension(true) : null;
 		said.savesFiles = hasFiles(used, false);
+		String load = words.get(said.loadsFiles ? "loadEvidence" : "loadEvidenceNoFile");
+		String save = words.get(said.savesFiles ? "saveEvidence" : "saveEvidenceNoFile");
+		said.loadName = load;
+		said.saveName = save;
+		if (section != null && said.loadsAndSaves) {
+			try {
+				said.loadName = section.getLoadName(used, load);
+				said.loadTip = section.getLoadTooltip(used);
+				said.saveName = section.getSaveName(used, save);
+				said.saveTip = section.getSaveTooltip(used);
+			} catch (RuntimeException | LinkageError e) {
+				host.failed(e);
+			}
+		}
 		return said;
 	}
 
@@ -233,8 +249,8 @@ class KnowledgeBaseMenu {
 				addExampleSets(menu);
 				addOwnFiles(menu);
 			}
-			item(menu, "loadEvidence", said.loadsFiles ? "loadEvidence" : "loadEvidenceNoFile", this::load);
-			item(menu, "saveEvidence", said.savesFiles ? "saveEvidence" : "saveEvidenceNoFile", this::save);
+			named(item(menu, "loadEvidence", "loadEvidence", this::load), said.loadName, said.loadTip);
+			named(item(menu, "saveEvidence", "saveEvidence", this::save), said.saveName, said.saveTip);
 		}
 		// not only with files: what was added in the editor is cleared too
 		item(menu, "clearEvidence", "clearEvidence", this::clear).setEnabled(entities.count() + evidence.count() > 0);
@@ -244,6 +260,11 @@ class KnowledgeBaseMenu {
 			Pause.apply(menu, host.paused());
 		}
 		return menu;
+	}
+
+	private static void named(JMenuItem item, String name, String tooltip) {
+		item.setText(name);
+		item.setToolTipText(tooltip);
 	}
 
 	/** <i>Evidence for this example</i>: one item for each set, with a tick on the one that is loaded. */

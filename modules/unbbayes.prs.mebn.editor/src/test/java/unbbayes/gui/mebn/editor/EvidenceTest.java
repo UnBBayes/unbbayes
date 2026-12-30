@@ -921,6 +921,44 @@ public class EvidenceTest {
 		});
 	}
 
+	@Test
+	public void aSectionNamesTheCommandsThatLoadAndSave() throws Exception {
+		on(() -> {
+			Words words = new Words(Locale.ENGLISH);
+			unbbayes.controller.mebn.ModelController commands = editor.getController().getModelController();
+			Entities entities = new Entities(commands, words);
+			KnowledgeBaseMenu menu = new KnowledgeBaseMenu(words, commands, entities, new Evidence(commands, entities, words),
+					editor, new Host() {
+						@Override
+						public boolean canLoadAndSave(KnowledgeBase knowledgeBase) {
+							return true;
+						}
+
+						@Override
+						public String getLoadName(KnowledgeBase knowledgeBase, String usual) {
+							return usual.replace("\u2026", "");
+						}
+
+						@Override
+						public String getLoadTooltip(KnowledgeBase knowledgeBase) {
+							return "The facts are already here.";
+						}
+
+						@Override
+						public String getSaveName(KnowledgeBase knowledgeBase, String usual) {
+							return "Save the model with its evidence";
+						}
+					});
+			JPopupMenu shown = menu.menu();
+			AbstractButton load = (AbstractButton) all(shown, "loadEvidence").get(0);
+			AbstractButton save = (AbstractButton) all(shown, "saveEvidence").get(0);
+			assertEquals("Load evidence", load.getText());
+			assertEquals("The facts are already here.", load.getToolTipText());
+			assertEquals("Save the model with its evidence", save.getText());
+			assertNull(save.getToolTipText());
+		});
+	}
+
 	/** An editor whose knowledge base is only read. */
 	private class Host implements KnowledgeBaseMenu.Host, KnowledgeBaseSection {
 
