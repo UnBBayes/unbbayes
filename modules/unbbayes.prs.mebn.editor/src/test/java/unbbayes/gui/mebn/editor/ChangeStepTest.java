@@ -1,0 +1,182 @@
+package unbbayes.gui.mebn.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Color;
+import java.awt.GraphicsEnvironment;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import javax.swing.JMenuItem;
+import javax.swing.SwingUtilities;
+
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+
+/** A change of a description or a colour is one step of <i>Undo</i> and <i>Redo</i> (#4820). */
+public class ChangeStepTest {
+
+	private static final File EXAMPLES = new File("../unbbayes.prs.mebn/examples/mebn");
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private MultiEntityBayesianNetwork model;
+	private MEBNEditor editor;
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	@Before
+	public void needsADisplay() {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+	}
+
+	private static void on(Step step) throws Exception {
+		Throwable[] failed = new Throwable[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				step.run();
+			} catch (Exception | Error e) {
+				failed[0] = e;
+			}
+		});
+		if (failed[0] instanceof Error) {
+			throw (Error) failed[0];
+		}
+		if (failed[0] != null) {
+			throw (Exception) failed[0];
+		}
+		SwingUtilities.invokeAndWait(() -> { }); // what the step left for later
+	}
+
+	private void open(File file) throws Exception {
+		model = new UbfIO().loadMebn(file);
+		on(() -> {
+			editor = new MEBNEditor(model, null, Locale.ENGLISH);
+			editor.setSize(1280, 780);
+		});
+	}
+
+	/** What a file has, and the names, descriptions, colours and tables of the objects. */
+	private String content() throws Exception {
+		File file = new File(folder.getRoot(), "same.ubf");
+		new UbfIO().saveMebn(file, model);
+		StringBuilder all = new StringBuilder(String.join("\n", Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)));
+		all.append('\n').append(NodeStepTest.facts(new File(folder.getRoot(), "same.owl")));
+		all.append('\n').append(model.getName()).append(model.getDescription());
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			all.append('\n').append(System.identityHashCode(mfrag)).append(mfrag.getName()).append(mfrag.getDescription());
+			for (Node node : mfrag.getNodes()) {
+				all.append('\n').append(System.identityHashCode(node)).append(node.getName()).append(node.getDescription())
+						.append(node.getColor());
+				if (node instanceof ResidentNode) {
+					all.append(((ResidentNode) node).getTableFunction());
+				}
+			}
+		}
+		return all.toString();
+	}
+
+	/** Does a change that must be one step, takes it back and makes it again. */
+	private void oneStep(Step change) throws Exception {
+		String before = content();
+		on(change);
+		String after = content();
+		assertFalse("nothing changed", before.equals(after));
+		on(() -> editor.getCanvas().undo());
+		assertEquals("undone", before, content());
+		on(() -> editor.getCanvas().redo());
+		assertEquals("redone", after, content());
+	}
+
+	private void describe(Object element, String text) {
+		editor.getPartHost().describe(element, text);
+		editor.getPartHost().described();
+	}
+
+	@Test(timeout = 600000)
+	public void everyStepOnEveryExample() throws Exception {
+		List<File> files = new ArrayList<>();
+		for (File model : EXAMPLES.listFiles()) {
+			Collections.addAll(files, model.listFiles((folder, name) -> name.endsWith(".ubf")));
+		}
+		Collections.sort(files);
+		assertTrue(files.toString(), files.size() > 5);
+		for (File file : files) {
+			try {
+				everyStep(file);
+			} catch (Exception | AssertionError e) {
+				throw new AssertionError(file.getName() + ": " + e, e);
+			}
+		}
+	}
+
+	private void everyStep(File file) throws Exception {
+		open(file);
+		String start = content();
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		List<ResidentNode> residents = editor.getController().residents();
+
+		oneStep(() -> editor.getPartHost().setColour(Collections.singletonList(residents.get(0)), Color.PINK));
+		oneStep(() -> editor.getPartHost().setColour(new ArrayList<Node>(mfrag.getNodes()), Color.ORANGE));
+		oneStep(() -> describe(residents.get(0), "what a node is"));
+		oneStep(() -> describe(mfrag, "what an MFrag is"));
+		oneStep(() -> describe(model, "what a model is"));
+		String end = content();
+		while (editor.getCanvas().canUndo()) {
+			on(() -> editor.getCanvas().undo());
+		}
+		assertEquals("all undone", start, content());
+		while (editor.getCanvas().canRedo()) {
+			on(() -> editor.getCanvas().redo());
+		}
+		assertEquals("all redone", end, content());
+	}
+
+	/** A description that's still being typed goes into the list before the step that comes after it. */
+	@Test
+	public void typingAndThenMovingAreTwoSteps() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		on(() -> {
+			editor.getModelTree().getCommands().open(mfrag);
+			editor.getPartHost().describe(mfrag, "half a sent");
+			for (java.awt.Component item : editor.getCanvas().menuOfEmptyPlace().getComponents()) {
+				((JMenuItem) item).doClick();
+			}
+		});
+		assertEquals("Undo nodes arranged", "Undo Arrange", editor.getCanvas().getUndoManager().getUndoPresentationName());
+		on(() -> editor.getCanvas().undo());
+		assertEquals("half a sent", mfrag.getDescription());
+		assertEquals("Undo description of " + mfrag.getName(), editor.getCanvas().getUndoManager().getUndoPresentationName());
+		on(() -> editor.getCanvas().undo());
+		assertFalse("half a sent".equals(mfrag.getDescription()));
+		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	@Test
+	public void aLongNameIsCutInTheMenuAndWholeInTheStatus() {
+		ChangeStep step = new ChangeStep("description of AVeryLongNameOfANodeInTheModel", null, null, null, null, null);
+		assertEquals(40, step.getPresentationName().length());
+		assertTrue(step.getPresentationName().endsWith("\u2026"));
+		assertTrue(step.getWholeName().endsWith("InTheModel"));
+	}
+}

@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -13,6 +14,7 @@ import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -277,6 +279,25 @@ public class EditorUnsavedChangesTest {
 		answer("quitTitle", "quitSaveAndQuit");
 		assertTrue(result(quitting));
 		assertTrue(isInTheFile());
+	}
+
+	/** Steps of <i>Undo</i> go with a change that has none, so going back can't make the model count as saved (#4820). */
+	@Test(timeout = 120000)
+	public void noGoingBackToSavedPastAChangeWithoutUndo() throws Exception {
+		on(() -> {
+			MEBNEditor editor = window.getEditor();
+			editor.getPartHost().setColour(Collections.singletonList(danger(editor.getModel())), Color.PINK);
+			new UbfIO().saveMebn(file, editor.getModel());
+			editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag());
+			return null;
+		});
+		on(() -> {
+			assertFalse(window.getEditor().getCanvas().canUndo());
+			return null;
+		});
+		FutureTask<Boolean> closing = close(window);
+		answer("closeQuestionTitle", "closeCancel");
+		assertFalse(result(closing));
 	}
 
 	/** An ontology can't be written while a question reads it (#2880): the window says so, and stays. */

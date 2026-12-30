@@ -80,7 +80,7 @@ class NodePanel extends PartPanel {
 		add(18, title(words.get("description"), null));
 		description = new Description(words.get("description"),
 				words.get(part == Part.MODEL ? "descriptionModel" : part == Part.MFRAG ? "descriptionMFrag" : "descriptionNode"),
-				text -> EditorController.setDescription(element, text), host::described);
+				text -> host.describe(element, text), host::described);
 		add(6, description);
 		refresh();
 	}

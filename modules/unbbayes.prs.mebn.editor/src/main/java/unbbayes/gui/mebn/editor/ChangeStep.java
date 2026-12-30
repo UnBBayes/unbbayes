@@ -1,0 +1,71 @@
+package unbbayes.gui.mebn.editor;
+
+import javax.swing.undo.AbstractUndoableEdit;
+
+/**
+ * A step of <i>Undo</i> for a change of a description or a colour: one way takes it back, the other makes it again. Both
+ * change the same objects that the change did, so that the steps before this one still hold for them.
+ */
+class ChangeStep extends AbstractUndoableEdit {
+
+	private static final long serialVersionUID = 1L;
+
+	/** Shows what a step changed, and says so. */
+	interface Host {
+		void restored(ChangeStep step, boolean undone);
+	}
+
+	/** The most letters of a step's name that the menu has after <i>Undo</i>. */
+	private static final int MENU_LETTERS = 40;
+
+	private final String name, said;
+	private final transient Runnable back, forth;
+	private final transient Object shown;
+	private final transient Host host;
+
+	/**
+	 * @param name  what the change is called
+	 * @param said  what the status line says when it was done; null for nothing
+	 * @param shown the element that changed, or the list of nodes
+	 */
+	ChangeStep(String name, String said, Object shown, Runnable back, Runnable forth, Host host) {
+		this.name = name;
+		this.said = said;
+		this.shown = shown;
+		this.back = back;
+		this.forth = forth;
+		this.host = host;
+	}
+
+	/** @return the name as a long one is cut for the menu */
+	@Override
+	public String getPresentationName() {
+		return name.length() <= MENU_LETTERS ? name : name.substring(0, MENU_LETTERS - 1) + "\u2026";
+	}
+
+	String getWholeName() {
+		return name;
+	}
+
+	String getSaid() {
+		return said;
+	}
+
+	Object getShown() {
+		return shown;
+	}
+
+	@Override
+	public void undo() {
+		super.undo();
+		back.run();
+		host.restored(this, true);
+	}
+
+	@Override
+	public void redo() {
+		super.redo();
+		forth.run();
+		host.restored(this, false);
+	}
+}
