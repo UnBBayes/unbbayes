@@ -718,6 +718,8 @@ public class Resources extends ListResourceBundle {
 			{"builtArcsMany", "{0} arcs"},
 			{"beliefsNodeGone", "{0} is no longer in the model."},
 			{"beliefsEntityGone", "{0} isn't in the knowledge base any more."},
+			{"beliefsNotKept", "What you added for {0} couldn't be added again."},
+			{"chooseEntities", "Choose an entity for each argument first."},
 			{"beliefsStale", "The model has changed since this answer."},
 			{"print", "Print\u2026"},
 			{"showLog", "Show log"},
