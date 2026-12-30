@@ -32,12 +32,15 @@ final class NotesField extends JPanel {
 	private static final long serialVersionUID = 1L;
 
 	private final JTextArea text;
+	/** What the empty field says; a node and a network have their own words. */
+	private String placeholder;
 	private final transient Consumer<String> take;
 	/** What the network has; the field's text differs from it only while the user types. */
 	private String loaded = "";
 
 	NotesField(String title, String placeholder, Consumer<String> take) {
 		this.take = take;
+		this.placeholder = placeholder;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
 		setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -48,7 +51,7 @@ final class NotesField extends JPanel {
 			protected void paintComponent(Graphics g) {
 				super.paintComponent(g);
 				if (getText().isEmpty()) {
-					paintPlaceholder(this, placeholder, g);
+					paintPlaceholder(this, NotesField.this.placeholder, g);
 				}
 			}
 		};
@@ -109,6 +112,13 @@ final class NotesField extends JPanel {
 			text.setText(next);
 			revalidate();
 		}
+	}
+
+	/** @param words what the field says while it is empty, also to a screen reader */
+	void setPlaceholder(String words) {
+		placeholder = words;
+		text.getAccessibleContext().setAccessibleDescription(words);
+		text.repaint();
 	}
 
 	/** For another node or network: nothing typed for the last one stays. */

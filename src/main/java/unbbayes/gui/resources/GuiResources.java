@@ -165,6 +165,7 @@ public class GuiResources extends ListResourceBundle {
 		{"nodePanelStateFixedFormula","The formula lists the probabilities by place, so the order stays."},
 		{"nodePanelNotes","Notes"},
 		{"nodePanelNotesEmpty","What this node means, or where its numbers come from"},
+		{"nodePanelNetworkNotesEmpty","What this network is about, or where its numbers come from"},
 		{"notesEdit","Edit Notes"},
 		{"nodePanelMoveState","Drag to move, or press Alt and an arrow key in the name"},
 		{"nodePanelStateOrder","Drag to change the order. The table follows."},

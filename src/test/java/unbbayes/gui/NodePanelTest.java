@@ -344,6 +344,8 @@ public class NodePanelTest {
 
 		select();
 		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+				.getString("nodePanelNetworkNotesEmpty"), notes().getAccessibleContext().getAccessibleDescription()));
 		typeNotes("about the network");
 		assertEquals("about the network", net.getProperty(unbbayes.io.NetIO.NOTES));
 		EdtTestSupport.runOnEdt(() -> {

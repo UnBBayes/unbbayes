@@ -230,6 +230,7 @@ final class NodePanel extends JPanel {
 		notes.setVisible(node != null || selected <= 1);
 		// under a node's last part there is room already
 		notes.setBorder(BorderFactory.createEmptyBorder(node == null ? UIScale.scale(18) : 0, 0, 0, 0));
+		notes.setPlaceholder(words.getString(node == null ? "nodePanelNetworkNotesEmpty" : "nodePanelNotesEmpty"));
 		if (node != null) {
 			notes.load(node.getExplanationDescription());
 		}

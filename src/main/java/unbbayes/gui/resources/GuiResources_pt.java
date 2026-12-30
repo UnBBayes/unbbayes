@@ -163,6 +163,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodePanelStateFixedFormula","A fórmula lista as probabilidades por posição, então a ordem não muda."},
 		{"nodePanelNotes","Notas"},
 		{"nodePanelNotesEmpty","O que este nó significa, ou de onde vêm seus números"},
+		{"nodePanelNetworkNotesEmpty","Do que esta rede trata, ou de onde vêm seus números"},
 		{"notesEdit","Editar notas"},
 		{"nodePanelMoveState","Arraste para mover, ou pressione Alt e uma seta no nome"},
 		{"nodePanelStateOrder","Arraste para mudar a ordem. A tabela acompanha."},
