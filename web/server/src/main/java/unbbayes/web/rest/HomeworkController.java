@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -58,7 +59,11 @@ public class HomeworkController {
 	private final NetworkService networks;
 	private final HomeworkLists lists;
 
-	HomeworkController(Authorizer authorizer, NetworkService networks, HomeworkLists lists) {
+	private final long timeoutSeconds;
+
+	HomeworkController(Authorizer authorizer, NetworkService networks, HomeworkLists lists,
+			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
+		this.timeoutSeconds = timeoutSeconds;
 		this.authorizer = authorizer;
 		this.networks = networks;
 		this.lists = lists;
@@ -68,8 +73,14 @@ public class HomeworkController {
 	public ResponseEntity<HomeworkView> give(@RequestBody NewHomework request, HttpServletRequest http) {
 		UUID owner = call(() -> authorizer.requireTeacher(caller(http), String.valueOf(request.network()),
 				http.getHeader(NetworkController.OWNER_TOKEN)));
-		HomeworkLists.Homework made = call(() -> lists.give(owner, networks.given(request.network()),
-				new HomeworkLists.Words(request.title(), request.task(), request.teacher(), request.due(), request.timeZone())));
+		HomeworkLists.Words words = new HomeworkLists.Words(request.title(), request.task(), request.teacher(), request.due(),
+				request.timeZone());
+		call(() -> {
+			lists.check(owner, words);
+			return null;
+		});
+		NetworkService.Given network = NetworkController.await(networks.given(request.network()), timeoutSeconds);
+		HomeworkLists.Homework made = call(() -> lists.give(owner, network, words));
 		return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(HomeworkView.of(made));
 	}
 
