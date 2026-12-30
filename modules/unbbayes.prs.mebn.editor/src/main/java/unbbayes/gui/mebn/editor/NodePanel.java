@@ -39,6 +39,8 @@ class NodePanel extends PartPanel {
 	private final ConditionPanel condition;
 	private final JPanel facts = column();
 	private final Appearance appearance;
+	/** The plug-ins' notes, on the model's page; else null. */
+	private final ModelNotesBox notes;
 	private final Description description;
 
 	/** @param plugin the panel that a plug-in has for the node, or null */
@@ -65,6 +67,7 @@ class NodePanel extends PartPanel {
 			add(0, condition);
 		}
 		add(0, facts);
+		notes = plugin instanceof ModelNotesBox ? (ModelNotesBox) plugin : null;
 		if (plugin != null) {
 			add(16, Pause.stays(plugin)); // it hears of the pause, and knows what it can still show
 		}
@@ -106,6 +109,9 @@ class NodePanel extends PartPanel {
 			showVariable((OrdinaryVariable) getElement());
 			break;
 		default: // a model or an MFrag has only a name and a description
+		}
+		if (notes != null) {
+			notes.refresh();
 		}
 		if (appearance != null) {
 			appearance.refresh();

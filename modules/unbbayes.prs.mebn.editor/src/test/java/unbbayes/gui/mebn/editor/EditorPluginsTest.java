@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.prefs.Preferences;
 
+import javax.swing.JButton;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -41,6 +42,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.gui.mebn.plugin.ModelNotes;
+import unbbayes.gui.mebn.plugin.ModelNote;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
@@ -472,10 +475,10 @@ public class EditorPluginsTest {
 		plugin(ID, ONE_OF_EACH);
 		open(null);
 		EditorPlugins plugins = EditorPlugins.load(holder, Locale.ENGLISH);
-		assertEquals(ID + ".identity", plugins.inspectorPanelFor(new IdentityNode()).id);
-		assertEquals(ID + ".resident", plugins.inspectorPanelFor(resident("DangerToSelf")).id);
-		assertNull(plugins.inspectorPanelFor(model.getDomainMFragList().get(0).getContextNodeList().isEmpty() ? null
-				: model.getDomainMFragList().get(0).getContextNodeList().get(0)));
+		assertEquals(ID + ".identity", plugins.inspectorPanelsFor(new IdentityNode()).get(0).id);
+		assertEquals(ID + ".resident", plugins.inspectorPanelsFor(resident("DangerToSelf")).get(0).id);
+		assertTrue(plugins.inspectorPanelsFor(model.getDomainMFragList().get(0).getContextNodeList().isEmpty() ? null
+				: model.getDomainMFragList().get(0).getContextNodeList().get(0)).isEmpty());
 	}
 
 	@Test
@@ -872,16 +875,55 @@ public class EditorPluginsTest {
 	/** An exception's own words are for whoever wrote the plug-in. */
 	@Test
 	public void aFaultInAPluginIsToldInTheUsersWords() throws Exception {
-		plugin(ID, extension("EditorInspectorPanel", "none", code(NoPanel.class), "nodeClass", ResidentNode.class.getName()));
+		plugin(ID, extension("EditorModelNotes", "broken", code(BrokenNotes.class)));
 		open(null);
-		on(() -> editor.getContext().selectNode(resident("DangerToSelf")));
-		on(() -> {
-			assertEquals("The plug-in couldn't do this. The error output says why.", said());
-			assertTrue("the editor's own hint is there instead", all(editor, "pluginPanel").isEmpty());
-		});
+		on(() -> editor.getController().selectModel());
+		on(() -> assertEquals("The plug-in couldn't do this. The error output says why.", said()));
 	}
 
-	/** Forgets to make a panel. */
+	public static class BrokenNotes implements ModelNotes {
+		@Override
+		public List<ModelNote> notes(EditorContext context) {
+			throw new IllegalStateException("broken on purpose");
+		}
+	}
+
+	@Test
+	public void aPanelThatHasNothingForTheModelLeavesTheNodeToTheNextPlugin() throws Exception {
+		plugin(ID, extension("EditorInspectorPanel", "none", code(NoPanel.class), "nodeClass", ResidentNode.class.getName())
+				+ extension("EditorInspectorPanel", "any", code(Panel.class), "nodeClass", Node.class.getName()));
+		open(null);
+		on(() -> editor.getContext().selectNode(resident("DangerToSelf")));
+		on(() -> assertEquals(1, all(editor, "pluginPanel").size()));
+	}
+
+	public static class Notes implements ModelNotes {
+		static int asked;
+
+		@Override
+		public List<ModelNote> notes(EditorContext context) {
+			Node node = context.getModel().getDomainResidentNode("DangerToSelf");
+			return Arrays.asList(new ModelNote("Missing in the file", "One node has no table.").about(node),
+					new ModelNote("Missing in the file", "Two entities have no order.").with("Details", () -> asked++));
+		}
+	}
+
+	@Test
+	public void thePluginsNotesAreOnTheModelsPage() throws Exception {
+		plugin(ID, extension("EditorModelNotes", "notes", code(Notes.class)));
+		open(null);
+		on(() -> editor.getController().selectModel());
+		on(() -> {
+			assertEquals(1, all(editor, "modelNotes").size());
+			Notes.asked = 0;
+			((JButton) all(editor, "noteButton1").get(0)).doClick();
+			assertEquals(1, Notes.asked);
+			((JButton) all(editor, "noteNode0").get(0)).doClick();
+		});
+		on(() -> assertSame(resident("DangerToSelf"), editor.getController().getSelectedNode()));
+	}
+
+	/** Has nothing for this model (#4794). */
 	public static class NoPanel implements InspectorPanel {
 		@Override
 		public JComponent create(EditorContext context, Node node) {

@@ -91,6 +91,8 @@ import unbbayes.gui.mebn.plugin.EditorContextListener;
 import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.gui.mebn.plugin.EditorTool;
 import unbbayes.gui.mebn.plugin.InspectorPanel;
+import unbbayes.gui.mebn.plugin.ModelNote;
+import unbbayes.gui.mebn.plugin.ModelNotes;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.mebn.MEBNStorageImplementorDecorator;
@@ -2373,8 +2375,10 @@ public class MEBNEditor extends JPanel {
 
 	/** Shows the pages about the model, an MFrag or one of MEBN's own nodes. */
 	private void inspectPart(Object selection) {
-		parts = new PartPages(selection, words, nodeEdits, partHost,
-				selection instanceof Node ? pluginPanelFor((Node) selection) : null);
+		JComponent added = selection instanceof Node ? pluginPanelFor((Node) selection)
+				: selection == getModel() && !plugins.modelNotes.isEmpty()
+						? new ModelNotesBox(this::modelNotes, words, partHost::show, this::runNoteAction) : null;
+		parts = new PartPages(selection, words, nodeEdits, partHost, added);
 		nameParts(null);
 		shownContent = parts;
 		inspector.setContent(parts);
@@ -2383,15 +2387,37 @@ public class MEBNEditor extends JPanel {
 
 	/** @return the panel that a plug-in has for a node; null without one, or when it fails, which is told */
 	private JComponent pluginPanelFor(Node node) {
-		EditorPlugins.Added<InspectorPanel> plugin = plugins.inspectorPanelFor(node);
-		if (plugin == null) {
-			return null;
+		for (EditorPlugins.Added<InspectorPanel> plugin : plugins.inspectorPanelsFor(node)) {
+			try {
+				JComponent panel = plugin.code.create(context, node);
+				if (panel != null) {
+					return panel;
+				}
+			} catch (Exception | LinkageError e) {
+				context.failed(e);
+			}
 		}
+		return null;
+	}
+
+	/** @return every plug-in's notes about the model; a plug-in that fails is told, and the others are still asked */
+	private List<ModelNote> modelNotes() {
+		List<ModelNote> found = new ArrayList<ModelNote>();
+		for (EditorPlugins.Added<ModelNotes> plugin : plugins.modelNotes) {
+			try {
+				found.addAll(plugin.code.notes(context));
+			} catch (Exception | LinkageError e) {
+				context.failed(e);
+			}
+		}
+		return found;
+	}
+
+	private void runNoteAction(Runnable action) {
 		try {
-			return Objects.requireNonNull(plugin.code.create(context, node), plugin.id);
+			action.run();
 		} catch (Exception | LinkageError e) {
 			context.failed(e);
-			return null;
 		}
 	}
 
