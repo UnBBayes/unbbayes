@@ -837,7 +837,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
 				json.optJSONObject("args"));
-		if (!authorized(session, networkId, op, service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()),
+		if (!authorized(session, networkId, op, service.isReadOnly(op.action()) ? Need.LOOK : Authorizer.needOf(op.action(), op.args()),
 				json.optString("ownerToken", null), out)) {
 			return;
 		}
