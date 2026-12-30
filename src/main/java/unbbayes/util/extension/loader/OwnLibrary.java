@@ -28,7 +28,7 @@ final class OwnLibrary extends OwnElement<Library> implements Library {
 		version = written == null ? null : Version.parse(written);
 		for (Element export : Xml.children(element, "export")) {
 			String prefix = Xml.attribute(export, "prefix");
-			if (!"*".equals(prefix)) {
+			if (!"*".equals(prefix) && !plugin.getRegistry().isForListing()) {
 				String form = "its library " + getId() + " has <export prefix=\"" + prefix + "\">";
 				throw ManifestProblem.unsupported("Plug-in " + plugin.getId() + " is left out: " + form
 						+ ", and only \"*\" is supported", form);

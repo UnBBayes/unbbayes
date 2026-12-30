@@ -107,6 +107,19 @@ UnBBayes 5 and start UnBBayes from a terminal.
 - **The message above names it?** Look at the import again, in the `plugin.xml` *inside the unzipped folder*.
 - **A test of your own may check the old import.** Our hello-world example has one that does.
 
+## The new plug-in loader
+
+UnBBayes 5 loads plug-ins with its own loader instead of JPF. Your plug-in needs no new version because of it, and
+`plugin.xml` and the `org.java.plugin` interfaces stay. Check these:
+
+- your `plugin.xml` has no fragment, no optional, exported or reverse-lookup import, and exports only `*`;
+- your code calls none of
+  [the methods that now throw](plugins.md#what-differs-from-jpf-in-java-code), such as `Parameter.valueAsBoolean()`;
+- your code doesn't count on JPF's classes in `org.java.plugin.standard`.
+
+If your plug-in behaves differently, [start UnBBayes with JPF](plugins.md#go-back-to-jpf-to-compare)
+(`-Dunbbayes.plugin.loader=jpf`, in 5.0.x only) and compare.
+
 ## What changed in the core
 
 **5.0 takes away the ways by which the model and the algorithms reached the window, and some old names that had a

@@ -51,6 +51,24 @@ public class OwnPluginRegistry implements PluginRegistry {
 		this(new PluginXmlReader());
 	}
 
+	/** Whether the forms that only JPF supports are let through, see {@link #forListing()}. */
+	private boolean listing;
+
+	/**
+	 * A registry to list what is on the disk, not to load it: a manifest with a form that only JPF supports is read like
+	 * any other, so that the plug-in manager can show it and remove it. Never give it to a plug-in manager.
+	 */
+	static OwnPluginRegistry forListing() {
+		OwnPluginRegistry registry = new OwnPluginRegistry();
+		registry.listing = true;
+		return registry;
+	}
+
+	/** @return whether this registry only lists plug-ins */
+	boolean isForListing() {
+		return listing;
+	}
+
 	/** @param reader what reads the manifests */
 	OwnPluginRegistry(PluginXmlReader reader) {
 		this.reader = reader;
