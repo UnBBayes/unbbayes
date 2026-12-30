@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import unbbayes.io.NetIO;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
@@ -56,6 +57,7 @@ final class NodePanel extends JPanel {
 
 	private final transient GraphPane canvas;
 	private final ResourceBundle words;
+	private final NotesField notes;
 	private final Field name;
 	private final Field shortName;
 	private final JLabel dependsTitle = new JLabel();
@@ -126,6 +128,9 @@ final class NodePanel extends JPanel {
 		add(left(networkName));
 		add(Box.createVerticalStrut(UIScale.scale(6)));
 		add(left(networkSize));
+		notes = new NotesField(words.getString("nodePanelNotes"), words.getString("nodePanelNotesEmpty"),
+				text -> canvas.setNotes(node, text));
+		add(notes);
 	}
 
 	/** @return whether the panel has something to say about this node; a plug-in's own kind of node has none yet */
@@ -186,6 +191,7 @@ final class NodePanel extends JPanel {
 	void applyTypedText() {
 		name.takeIfTyped();
 		shortName.takeIfTyped();
+		notes.takeIfTyped();
 		for (Field each : new ArrayList<Field>(stateFields)) {
 			each.takeIfTyped();
 		}
@@ -211,6 +217,7 @@ final class NodePanel extends JPanel {
 			node = shown;
 			name.forget();
 			shortName.forget();
+			notes.forget();
 			editingStates = false;
 			stateFields.clear();
 			statesList.removeAll();
@@ -220,9 +227,14 @@ final class NodePanel extends JPanel {
 		table.show(node);
 		networkName.setVisible(node == null && selected <= 1);
 		networkSize.setVisible(node == null && selected <= 1);
+		notes.setVisible(node != null || selected <= 1);
+		if (node != null) {
+			notes.load(node.getExplanationDescription());
+		}
 		if (node == null) {
 			if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network) {
 				Network network = (Network) canvas.getController().getGraph();
+				notes.load((String) network.getProperty(NetIO.NOTES));
 				networkName.setText(network.getName());
 				networkName.setFont(PartButton.font(Font.BOLD, 13f));
 				networkSize.setText(MessageFormat.format(words.getString("networkSize"), network.getNodes().size(),
