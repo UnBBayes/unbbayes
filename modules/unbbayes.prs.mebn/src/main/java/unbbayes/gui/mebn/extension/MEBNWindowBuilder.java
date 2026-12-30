@@ -3,7 +3,9 @@
  */
 package unbbayes.gui.mebn.extension;
 
+import unbbayes.gui.mebn.EditorChoice;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.plugin.NewEditor;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.builder.NamedWindowBuilder;
@@ -28,6 +30,10 @@ public class MEBNWindowBuilder extends NamedWindowBuilder {
 	 * @see unbbayes.util.extension.UnBBayesModuleBuilder#buildUnBBayesModule()
 	 */
 	public UnBBayesModule buildUnBBayesModule() {
+		NewEditor editor = EditorChoice.chosen();
+		if (editor != null) {
+			return editor.newWindow();
+		}
 		MEBNNetworkWindow ret = new MEBNNetworkWindow(new MultiEntityBayesianNetwork(this.getName()));
 //		ret.setVisible(false);
 		ret.setModuleName(this.getName());

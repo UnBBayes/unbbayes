@@ -465,6 +465,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"optionSoftEvidenceLine", "Uma probabilidade ou verossimilhan\u00e7a para cada estado."},
 			{"optionAliases", "Permitir aliases de n\u00f3s residentes para outros tipos"},
 			{"optionAliasesLine", "Tamb\u00e9m chamado de polimorfismo. Ainda em teste."},
+			{"optionClassicEditor", "Abrir os modelos no editor cl\u00e1ssico"},
+			{"optionClassicEditorLine", "Vale para os modelos que voc\u00ea abrir daqui em diante."},
 			{"arguments", "Argumentos"},
 			{"states", "Estados"},
 			{"editMore", "Editar\u2026"},

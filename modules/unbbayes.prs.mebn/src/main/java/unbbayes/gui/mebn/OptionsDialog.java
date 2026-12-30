@@ -144,6 +144,8 @@ public class OptionsDialog extends JDialog {
   	private ResourceBundle resource;
 
 	private JPanel miscellaneousPanel;
+	/** Null if the new editor isn't installed. */
+	private JCheckBox classicEditorCheckbox;
 
 	private JCheckBox useSoftEvidence;
 
@@ -250,6 +252,12 @@ public class OptionsDialog extends JDialog {
 		
 		isPolymorphismEnabledCheckbox = new JCheckBox(resource.getString("isPolymorphismEnabled"), getController().isPolymorphismEnabled());
 		miscellaneousPanel.add(isPolymorphismEnabledCheckbox);
+		
+		if (EditorChoice.installed() != null) { // without the new editor there is nothing to choose
+			classicEditorCheckbox = new JCheckBox(resource.getString("openInClassicEditor"), EditorChoice.isClassic());
+			classicEditorCheckbox.setName("openInClassicEditor");
+			miscellaneousPanel.add(classicEditorCheckbox);
+		}
 
 	    // fill miscellaneous action listeners
 	    
@@ -268,6 +276,9 @@ public class OptionsDialog extends JDialog {
 	                	}
 	                	
 	                	getController().setPolymorphismEnabled(isPolymorphismEnabledCheckbox.isSelected());
+	                	if (classicEditorCheckbox != null) {
+	                		EditorChoice.setClassic(classicEditorCheckbox.isSelected());
+	                	}
 	                }
 	            });
 
@@ -279,6 +290,9 @@ public class OptionsDialog extends JDialog {
 				getUseNewLPDEditorCheckbox().setSelected(getController().getLPDFrameFactory() != MEBNController.DEFAULT_CPT_FRAME_FACTORY);
 				getUseNewLPDEditorCheckbox().updateUI();
 				getUseNewLPDEditorCheckbox().repaint();
+				if (classicEditorCheckbox != null) {
+					classicEditorCheckbox.setSelected(EditorChoice.isClassic());
+				}
 			}
 			public void componentResized(ComponentEvent e) {}
 			public void componentMoved(ComponentEvent e) {}

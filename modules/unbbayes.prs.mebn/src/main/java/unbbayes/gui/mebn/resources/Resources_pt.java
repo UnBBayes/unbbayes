@@ -140,6 +140,7 @@ public class Resources_pt extends GuiResources_pt {
 		
 
 		{"isPolymorphismEnabled" , "Habilitar alias/polimorfismo (beta)"},
+		{"openInClassicEditor" , "Abrir os modelos no editor cl\u00e1ssico"},
 		
 		{"btnEquivalentPolymorphicNodeTip" , "Editar nós equivalentes (polimorfismo)"},
 		{"AliasTitle" , "Alias (polimorfismo)"},

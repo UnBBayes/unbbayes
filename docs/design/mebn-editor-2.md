@@ -743,7 +743,8 @@ The other open issues change no screen: they are about the engine, the examples 
 
 ## How it is built
 
-The editor lives in its own module, and no 1.x ZIP contains it. MEBN 2.0's ZIP does, and makes it the default. **The classic editor stays in
+The editor lives in its own module, and no 1.x ZIP contains it. MEBN 2.0's ZIP does. It first ships there with the classic editor still
+the default, and the switch then makes the new one the default. **The classic editor stays in
 the MEBN module for all of 2.x.** *Options › Miscellaneous › Open models in the classic editor* brings it back as the default. The parts
 below take what they need as arguments and never reach for the window, so MEBN Learning can use them later.
 
@@ -865,8 +866,13 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 
 **When this page merges,** 1, 1b and 2 can start side by side; 1b merges after 1, whose tests guard it. 6b starts once Table scale agrees.
 
-**Smallest version to release:** 1 to 7 with 1b and 6b, then 11 and 12. If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
-options dialog instead. Piece 3 tests all three.
+**Smallest version to release:** 1 to 7 with 1b and 6b, then 12 and 13 (the switch, #2967), parts 1 to 3 of the numbers
+(#4151), the options (#3281) and the tutorials that people start with (#2885). If 8, 9 or 10 is late, the window opens today's MTheory view,
+table window or options dialog instead. Piece 3 tests all three.
+
+Piece 11 (MEDG, #2218) isn't needed whole, because today's editor stays for all of 2.x and MEDG works there. Two things are: a model with
+decisions or utilities opens in today's editor by itself, with one line that says why, and a question about a decision never answers 0 for
+every option.
 
 ### Core controls
 

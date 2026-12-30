@@ -465,6 +465,8 @@ public class Resources extends ListResourceBundle {
 			{"optionSoftEvidenceLine", "A probability or a likelihood for each state."},
 			{"optionAliases", "Allow aliases of resident nodes for other types"},
 			{"optionAliasesLine", "Also called polymorphism. Still being tested."},
+			{"optionClassicEditor", "Open models in the classic editor"},
+			{"optionClassicEditorLine", "Counts for the models that you open from now on."},
 			{"arguments", "Arguments"},
 			{"states", "States"},
 			{"editMore", "Edit\u2026"},

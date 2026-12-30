@@ -79,6 +79,23 @@
 			</includes>
 		</fileSet>
 
+		<!-- The editor of MEBN 2.0 (#2967). Its module is built after this one, so its jar is there when the ZIPs are assembled
+		     once everything is built (tools/plugin-check/check-plugins.sh, which fails if the ZIP lacks it) -->
+		<fileSet>
+			<directory>../unbbayes.prs.mebn.editor/target/plugin/</directory>
+			<outputDirectory>unbbayes.prs.mebn.editor/</outputDirectory>
+			<includes>
+				<include>plugin.xml</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>../unbbayes.prs.mebn.editor/target/</directory>
+			<outputDirectory>unbbayes.prs.mebn.editor/</outputDirectory>
+			<includes>
+				<include>unbbayes.prs.mebn.editor-${version}.jar</include>
+			</includes>
+		</fileSet>
+
 		<!-- The Identity node (IdentityNode and its shape and panel builder are in the MEBN jar) -->
 		<fileSet>
 			<directory>plugins/unbbayes.prs.mebn.identity/</directory>
