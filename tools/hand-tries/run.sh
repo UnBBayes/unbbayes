@@ -48,7 +48,8 @@ mkdir -p "$WORK/taken-out"
 mv "$PLUGINS"/unbbayes.prs.mebn* "$PLUGINS"/unbbayes.io.mebn* "$WORK/taken-out/"
 echo "taken out of the app: $(ls "$WORK/taken-out" | tr '\n' ' ')"
 USER_PLUGINS="$(cygpath -u "$USERPROFILE")/.unbbayes/plugins"
-[ ! -e "$USER_PLUGINS" ] || { echo "there are plug-ins of a user already: $USER_PLUGINS" >&2; exit 1; }
+# the app made the folder in the runs before; MEBN must not be in it
+! ls -d "$USER_PLUGINS"/unbbayes.prs.mebn* >/dev/null 2>&1 || { echo "a user's MEBN is there already: $USER_PLUGINS" >&2; exit 1; }
 "$ROOT/tools/ci/unzip-any.sh" "$(echo "$ROOT"/modules/unbbayes.prs.mebn/target/unbbayes.prs.mebn-*-dist.zip)" "$USER_PLUGINS"
 echo "added by the user: $(ls "$USER_PLUGINS" | tr '\n' ' ')"
 HAND_TRIES_MEBN=added tries added || status=1

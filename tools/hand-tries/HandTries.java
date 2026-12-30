@@ -524,17 +524,12 @@ public final class HandTries {
 			click(waitFor("Ask", () -> named("ask")));
 		}
 		javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
-		onEdt(() -> { // the list scrolls, and so does the panel around it
-			JComponent list = (JComponent) javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, tree);
-			list.scrollRectToVisible(new java.awt.Rectangle(list.getSize()));
-			return null;
-		});
-		settle();
 		Point row = onEdt(() -> {
 			for (int i = 0; i < tree.getRowCount(); i++) {
 				Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
 				if (value != null && asked.equals(call(value, "getName"))) {
 					tree.scrollRowToVisible(i);
+					reveal(tree, tree.getRowBounds(i));
 					java.awt.Rectangle r = tree.getRowBounds(i);
 					Point at = tree.getLocationOnScreen();
 					return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
@@ -879,7 +874,27 @@ public final class HandTries {
 	}
 
 	private static void click(Component component) throws Exception {
+		onEdt(() -> {
+			reveal(component, new java.awt.Rectangle(component.getSize()));
+			return null;
+		});
+		settle();
 		clickAt(middle(component));
+	}
+
+	/**
+	 * Scrolls every scroll pane around a part of a component until it shows: a panel that scrolls may hold a list or a field that
+	 * scrolls too, and one call to scrollRectToVisible stops at the innermost.
+	 */
+	private static void reveal(Component component, java.awt.Rectangle part) {
+		for (Container up = component.getParent(); up != null; up = up.getParent()) {
+			if (up instanceof javax.swing.JViewport) {
+				Component view = ((javax.swing.JViewport) up).getView();
+				if (view instanceof JComponent && view != component) {
+					((JComponent) view).scrollRectToVisible(javax.swing.SwingUtilities.convertRectangle(component, part, view));
+				}
+			}
+		}
 	}
 
 	private static void drag(Point from, Point to) throws InterruptedException {
