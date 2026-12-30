@@ -568,11 +568,16 @@ final class Answer {
 		if (!(ssbn.getAlgorithm() instanceof JunctionTreeAlgorithm)) {
 			return null;
 		}
+		String real = null; // of the observed real numbers, the first by name: the order of the network changes from one question to the next
 		for (Node node : observedNumbers.keySet()) {
 			ResidentNode resident = residentOf(node);
-			if (resident == null || resident.getNumber() == null || !resident.getNumber().getType().isWhole()) {
-				return words.get("logNoEvidenceProbability", nameOf(node));
+			if ((resident == null || resident.getNumber() == null || !resident.getNumber().getType().isWhole())
+					&& (real == null || nameOf(node).compareTo(real) < 0)) {
+				real = nameOf(node);
 			}
+		}
+		if (real != null) {
+			return words.get("logNoEvidenceProbability", real);
 		}
 		JunctionTreeAlgorithm algorithm = (JunctionTreeAlgorithm) ssbn.getAlgorithm();
 		SoftEvidenceFit fit = algorithm.getSoftEvidenceFit();
