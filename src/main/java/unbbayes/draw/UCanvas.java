@@ -21,6 +21,7 @@ import java.awt.event.MouseMotionListener;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -968,9 +969,133 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		return 1 / paintScale;
 	}
 
+	/** @return whether the canvas paints a picture to save or print, in which a selection doesn't show */
+	boolean isPaintingPicture() {
+		return paintingAtActualSize || isGridSuppressed() || isPaintingForPrint();
+	}
+
+	/** Which arcs are drawn dashed, see {@link #setDashedArcs(Predicate)}. */
+	private Predicate<Edge> dashedArcs;
+
+	/**
+	 * Draws some arcs dashed, such as those whose direction the data can't tell. It changes nothing in the arcs themselves, and
+	 * a dashed arc is clicked like any other, also between its dashes.
+	 *
+	 * @param dashed whether an arc is dashed; null for none
+	 */
+	public void setDashedArcs(Predicate<Edge> dashed) {
+		this.dashedArcs = dashed;
+		repaint();
+	}
+
+	/** @return whether this arc is drawn dashed */
+	boolean isDashed(Edge arc) {
+		return dashedArcs != null && arc != null && dashedArcs.test(arc);
+	}
+
+	/** What the arcs do with the keyboard, see {@link #setArcKeys(ArcKeys)}. */
+	private ArcKeys arcKeys;
+
+	/** the arc that {@link ArcKeys#selected(Edge)} was last told */
+	private Edge toldArc;
+
+	/**
+	 * Lets the arcs be used with the keyboard and read by a screen reader: Tab goes from arc to arc and selects it, Enter and
+	 * Delete call the caller. A selected arc then has no handles at its ends. Without one, which is how every canvas starts, arcs take
+	 * no focus.
+	 *
+	 * @param keys what the arcs do and say; null for nothing
+	 */
+	public void setArcKeys(ArcKeys keys) {
+		this.arcKeys = keys;
+		toldArc = null;
+		for (Component component : getComponents()) {
+			if (component instanceof UShapeLine) {
+				((UShapeLine) component).setKeys(keys);
+			}
+		}
+	}
+
+	ArcKeys getArcKeys() {
+		return arcKeys;
+	}
+
+	@Override
+	protected void addImpl(Component component, Object constraints, int index) {
+		super.addImpl(component, constraints, index);
+		if (arcKeys != null && component instanceof UShapeLine) {
+			((UShapeLine) component).setKeys(arcKeys);
+		}
+	}
+
+	/** Delete: with arc keys the caller removes each selected arc, so that it can be undone, and the canvas the rest. */
+	private void deleteSelection() {
+		List<UShapeLine> arcs = new ArrayList<UShapeLine>();
+		boolean others = false;
+		if (arcKeys != null) {
+			for (UShape shape : getSelectedShapes()) {
+				if (shape instanceof UShapeLine) {
+					arcs.add((UShapeLine) shape);
+				} else {
+					others = true;
+				}
+			}
+		}
+		if (arcs.isEmpty()) {
+			DeleteSelectedShape();
+			return;
+		}
+		for (UShapeLine arc : arcs) {
+			arcKeys.remove(arc.getEdge());
+		}
+		if (others) {
+			for (UShapeLine arc : arcs) {
+				arc.setState(UShape.STATE_NONE, null); // one that the caller kept stays
+			}
+			DeleteSelectedShape();
+		}
+	}
+
+	@Override
+	public void remove(int index) {
+		Component gone = getComponent(index);
+		boolean focused = arcKeys != null && gone.isFocusOwner();
+		super.remove(index);
+		if (arcKeys != null && gone instanceof UShapeLine) {
+			arcSelectionChanged(); // the selected one may be gone
+			if (focused) {
+				requestFocusInWindow(); // not on to the next arc, which would select it
+			}
+		}
+	}
+
+	@Override
+	public void removeAll() {
+		super.removeAll();
+		if (arcKeys != null) {
+			arcSelectionChanged();
+		}
+	}
+
+	/** Tells the caller of the arcs which one is selected now, once the selection has settled, if that is another one. */
+	void arcSelectionChanged() {
+		SwingUtilities.invokeLater(() -> {
+			Edge now = null;
+			for (Component component : getComponents()) {
+				if (component instanceof UShapeLine && ((UShapeLine) component).isSelectedState()) {
+					now = ((UShapeLine) component).getEdge();
+				}
+			}
+			if (arcKeys != null && now != toldArc) {
+				toldArc = now;
+				arcKeys.selected(now);
+			}
+		});
+	}
+
 	/** @return whether to paint the arcs of the selected nodes in the accent colour now */
 	boolean isPaintingSelectedArcs() {
-		return selectedArcsShown && !paintingAtActualSize && !isGridSuppressed() && !isPaintingForPrint();
+		return (selectedArcsShown || arcKeys != null) && !isPaintingPicture(); // with arc keys, the focus must show
 	}
 
 	/** The scale the canvas is being painted at, see {@link #paintGrid(Graphics)}. */
@@ -1552,7 +1677,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 		// Delete, or Backspace (the "delete" key on Mac keyboards), removes the selection
 		if (Shortcuts.isDeleteKey(arg0.getKeyCode())) {
-			DeleteSelectedShape();
+			deleteSelection();
 //			Debug.println("Delete");
 		}
 	}
@@ -2448,6 +2573,9 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 *         null if there is none
 	 */
 	public Rectangle getContentBounds() {
+		if (arcLabels != null) {
+			ArcLabels.layout(this, arcLabels); // the boxes count too: a long text may reach beyond every node
+		}
 		Rectangle bounds = null;
 		for (int i = 0; i < getComponentCount(); i++) {
 			Component c = getComponent(i);
@@ -2455,6 +2583,9 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				continue;
 			}
 			bounds = bounds == null ? c.getBounds() : bounds.union(c.getBounds());
+			if (arcLabels != null && c instanceof UShapeLine && ((UShapeLine) c).labelBox != null) {
+				bounds = bounds.union(((UShapeLine) c).labelBox.getBounds());
+			}
 		}
 		return bounds;
 	}
