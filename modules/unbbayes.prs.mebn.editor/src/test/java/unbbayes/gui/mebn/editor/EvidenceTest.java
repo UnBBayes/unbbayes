@@ -27,6 +27,7 @@ import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
@@ -1243,6 +1244,72 @@ public class EvidenceTest {
 			assertEquals(asLoaded[0], held());
 			assertTrue("all of it is in the file: " + asked, asked.isEmpty());
 		});
+	}
+
+	@Test
+	public void askOffersTheExamplesEvidenceWhileThereIsNoObservation() throws Exception {
+		on(() -> {
+			editor.openAsk();
+			assertTrue("no cards without sets", all(editor.getQueryPanel(), "queryExample").isEmpty());
+			giveSets(SITUATION);
+			editor.getQueryPanel().refresh();
+			assertEquals(1, all(editor.getQueryPanel(), "queryExample").size());
+			assertEquals("Load evidence from a file\u2026",
+					((AbstractButton) all(editor.getQueryPanel(), "queryLoad").get(0)).getText());
+			press(all(editor.getQueryPanel(), "queryExample").get(0));
+		});
+		on(() -> {
+			assertTrue(held(), held().contains("ST4"));
+			assertFalse("the cards go once there are observations",
+					all(editor.getQueryPanel(), "queryExamples").get(0).isVisible());
+			assertTrue("nothing to lose: " + asked, asked.isEmpty());
+		});
+	}
+
+	@Test
+	public void aCardStaysWhenItsFileCannotBeRead() throws Exception {
+		Component[] card = new Component[1];
+		on(() -> {
+			editor.openAsk();
+			giveSets(new File(folder.getRoot(), "missing.plm"));
+			editor.getQueryPanel().refresh();
+			card[0] = all(editor.getQueryPanel(), "queryExample").get(0);
+			press(card[0]);
+		});
+		on(() -> assertSame("the button that had the focus is still there", card[0],
+				all(editor.getQueryPanel(), "queryExample").get(0)));
+	}
+
+	@Test
+	public void theStatusLineSaysThatTheExampleComesWithEvidence() throws Exception {
+		assertEquals("This example comes with evidence.", statusWhenShown("Ready."));
+	}
+
+	/** Saving would write the new places, so the line that says so stays. */
+	@Test
+	public void theNoticeThatNodesMovedStaysBesideTheOneAboutEvidence() throws Exception {
+		String moved = "Some nodes were too close, so they were moved apart. The file changes only if you save.";
+		assertEquals(moved + " This example comes with evidence.", statusWhenShown(moved));
+	}
+
+	/** @return what the status line says once the window of an example with evidence shows */
+	private String statusWhenShown(String before) throws Exception {
+		String[] said = new String[1];
+		JFrame[] frame = new JFrame[1];
+		try {
+			on(() -> {
+				giveSets(SITUATION);
+				editor.getStatus().setText(before);
+				frame[0] = new JFrame();
+				frame[0].add(editor);
+				frame[0].setSize(1280, 700);
+				frame[0].setVisible(true);
+			});
+			on(() -> said[0] = editor.getStatus().getText());
+		} finally {
+			on(() -> frame[0].dispose());
+		}
+		return said[0];
 	}
 
 	@Test
