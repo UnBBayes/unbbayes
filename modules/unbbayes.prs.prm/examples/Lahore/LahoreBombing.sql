@@ -252,7 +252,7 @@ INSERT INTO "PrsnOfIntrst" (explosiveResidueReport, isWeaponSupplier, id) VALUES
 INSERT INTO "PrsnOfIntrst" (explosiveResidueReport, isWeaponSupplier, id) VALUES ('true', NULL, 'P');
 INSERT INTO "PrsnOfIntrst" (explosiveResidueReport, isWeaponSupplier, id) VALUES (NULL, NULL, 'TL6');
 INSERT INTO "Venue" (politicalImportance, id) VALUES (NULL, 'ResC');
-INSERT INTO "Venue" (politicalImportance, id) VALUES ('High', 'Conf');
+INSERT INTO "Venue" (politicalImportance, id) VALUES ('high', 'Conf');
 INSERT INTO "AttackPlanTarget" (id, isMeetingVenue, attackPlan_id, isTarget, venue_id) VALUES ('ConfAtk_ResC', NULL, 'ConfAtk', NULL, 'ResC');
 INSERT INTO "AttackPlanTarget" (id, isMeetingVenue, attackPlan_id, isTarget, venue_id) VALUES ('ConfAtk_Conf', NULL, 'ConfAtk', NULL, 'Conf');
 INSERT INTO "PlanExecution" (attackPlan_id, isAgentOf, Executes, suppliesWpnMtrl, id, prsnOfIntrst_id) VALUES ('ConfAtk', NULL, NULL, NULL, 'C_ConfAtk', 'C');
