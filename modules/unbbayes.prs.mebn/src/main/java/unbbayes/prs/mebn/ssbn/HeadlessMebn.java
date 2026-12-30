@@ -983,7 +983,7 @@ public final class HeadlessMebn {
 		FindingsLoad load;
 		try {
 			load = FindingsLoad.read(mebn, kb, file);
-		} catch (FindingsFile.UnreadableException e) {
+		} catch (FindingsFile.UnreadableException | FindingsLoad.SharedNameException e) {
 			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, e.getMessage(), e);
 		}
 		if (!load.getDifferences().isEmpty()) {

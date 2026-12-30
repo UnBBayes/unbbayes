@@ -141,6 +141,7 @@ final class ModelColumns extends EditorColumns {
 		if (nodes.getSelectedNode() != one) {
 			nodes.setSelectedNode(one);
 		}
+		about.setSelectedCount(selected.size());
 		describe(NodePanel.shows(one) ? one : null);
 	}
 

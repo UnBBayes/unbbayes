@@ -155,6 +155,25 @@ first nodes and how many more there are. Messages about an unknown entity come f
 | Numbers that add up to more than 1 are scaled down without a message; less than 1 is an error | Both are errors, unless you write `normalize` |
 | `if all` with nothing to check is false | `all` is true, and there is a message |
 
+### A parent twice in one condition
+
+In the old language, a condition reads a parent by its name, without saying which one. A starship can have the same parent twice, for
+example from two input nodes, `T(s, x)` and `T(t, x)`, about one *x*. **From MEBN 2.0, within one condition a name stands for one and
+the same parent,** and the condition is asked once for each:
+
+| `if any x have (…)` | The parents | Result |
+|---|---|---|
+| `T = a \| T = b` | two `T`, both `a` | true, `CARDINALITY(x)` is 2 |
+| `T = a & T = b` | two `T`, one `b` and one `a` | false: no parent is both |
+| `T = a & U = c` | two `T`, `a` and `b`; one `U`, `c` | true, `CARDINALITY(x)` is 1 |
+
+Before MEBN 2.0, the two `T` could be taken together in one match, so `&` could be true although neither parent made it true, and
+`CARDINALITY` could be too large.
+
+If **two different parents** are both there twice, such as `T` and `U` from `T(s, x)`, `T(t, x)`, `U(s, x)` and `U(t, x)`, nothing says
+which `T` goes with which `U`. The question stops with a message that names both. Write that table in LPD 2, which names a parent with its
+arguments, as in `any { x : T(s, x) = a and U(s, x) = c }`.
+
 ### Translate your scripts
 
 UnBBayes can translate the old scripts of a model for you. It answers your questions with the old and the new scripts and compares the

@@ -38,13 +38,16 @@ for each in guess/powerloom/1.0 guess/stella/1.0 guess/iri/2.4 guess/jena/2.4 gu
   MEBN="$MEBN:${MAVEN_REPOSITORY:-$HOME/.m2/repository}/$each/${name##*/}-${each##*/}.jar"
 done
 
+# MEDG: only what the SSID generator needs; its file formats need libraries that aren't here, so javac takes these and what they use
+MEDG="$ROOT/modules/unbbayes.prs.medg/src/main/java"
+
 # compile <target folder> <class path> <source folder>...: its own folder each time, so that no old class stays
 compile() {
   target="$1"; classpath="$2"; shift 2
   rm -rf "$target"
   mkdir -p "$target"
   find "$@" -name '*.java' > "$target.files"
-  "$JAVAC" -proc:none -nowarn -encoding UTF-8 -d "$target" -cp "$classpath" "@$target.files" 2>"$target.log" || { cat "$target.log" >&2; exit 1; }
+  "$JAVAC" -proc:none -nowarn -encoding UTF-8 -d "$target" -sourcepath "$MEDG" -cp "$classpath" "@$target.files" 2>"$target.log" || { cat "$target.log" >&2; exit 1; }
 }
 
 if [ -z "$JARS" ]; then
@@ -53,6 +56,9 @@ if [ -z "$JARS" ]; then
   SOURCES=""
   for module in $MODULES; do
     SOURCES="$SOURCES modules/$module/src/main/java"
+  done
+  for each in prs/medg/MultiEntityDecisionNode prs/medg/MultiEntityUtilityNode prs/medg/ssid/SSIDGeneratorBuilder; do
+    SOURCES="$SOURCES modules/unbbayes.prs.medg/src/main/java/unbbayes/$each.java"
   done
   cd "$ROOT"
   # shellcheck disable=SC2086 # the names of the modules have no spaces

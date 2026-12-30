@@ -7,6 +7,31 @@ export interface GalleryMessages {
   open: string;
   /** Under *Browse the gallery* on the start page (#4042). */
   browseHint: string;
+  /** A model's page, /g/<id>@<version> (#1339, docs/design/web-gallery.md §9). */
+  modelLoading: string;
+  modelStripLabel: string;
+  modelStatus: (version: number) => string;
+  modelWhy: string;
+  guestKeeps: string;
+  openModelCopy: string;
+  openingCopy: string;
+  copyWithEvidence: string;
+  copyWithout: string;
+  modelGone: string;
+  modelGoneWhy: string;
+  browseModels: string;
+  modelFailed: string;
+  modelFailedWhy: string;
+  /** The panel "About this model". */
+  about: string;
+  aboutTitle: string;
+  version: string;
+  changes: string;
+  startingEvidence: string;
+  noEvidence: string;
+  citation: string;
+  copyCitation: string;
+  citationCopied: string;
   /** Opens the same window as `open`, from the line about files. */
   fromUrl: string;
   /** Below the start page's models: how many more the window has. */
@@ -72,6 +97,29 @@ const en: GalleryMessages = {
   and: 'and',
   open: 'From the gallery or a URL…',
   browseHint: 'Ready-made networks to look at and copy',
+  modelLoading: 'Loading the model…',
+  modelStripLabel: 'Gallery model',
+  modelStatus: (version) => `Gallery model, version ${version}`,
+  modelWhy: 'You can look at this model, not change it. To try evidence, open a copy.',
+  guestKeeps: 'As a guest, you keep it for 7 days after your last edit, in this browser only.',
+  openModelCopy: 'Open a copy',
+  openingCopy: 'Opening…',
+  copyWithEvidence: "This is your copy, with the model's starting evidence. The model hasn't changed.",
+  copyWithout: "This is your copy. The model hasn't changed.",
+  modelGone: "This model isn't in the gallery",
+  modelGoneWhy: 'The link may be incomplete. Ask the person who sent it, or look in the gallery.',
+  browseModels: 'Browse the gallery',
+  modelFailed: "We couldn't load this model.",
+  modelFailedWhy: 'Check your connection and try again.',
+  about: 'About',
+  aboutTitle: 'About this model',
+  version: 'Version',
+  changes: 'Changes',
+  startingEvidence: 'Starting evidence',
+  noEvidence: 'None',
+  citation: 'Citation',
+  copyCitation: 'Copy the citation',
+  citationCopied: 'Citation copied.',
   fromUrl: 'From a URL…',
   more: (count) => `There are ${count} more models, and you can open a file from any address.`,
   close: 'Close',
@@ -139,6 +187,29 @@ const pt: GalleryMessages = {
   and: 'e',
   open: 'Da galeria ou de uma URL…',
   browseHint: 'Redes prontas para ver e copiar',
+  modelLoading: 'Carregando o modelo…',
+  modelStripLabel: 'Modelo da galeria',
+  modelStatus: (version) => `Modelo da galeria, versão ${version}`,
+  modelWhy: 'Você pode ver este modelo, mas não mudá-lo. Para testar evidências, abra uma cópia.',
+  guestKeeps: 'Como visitante, você fica com ela por 7 dias depois da sua última edição, só neste navegador.',
+  openModelCopy: 'Abrir uma cópia',
+  openingCopy: 'Abrindo…',
+  copyWithEvidence: 'Esta é a sua cópia, com as evidências iniciais do modelo. O modelo não mudou.',
+  copyWithout: 'Esta é a sua cópia. O modelo não mudou.',
+  modelGone: 'Este modelo não está na galeria',
+  modelGoneWhy: 'O link pode estar incompleto. Fale com quem o enviou ou procure na galeria.',
+  browseModels: 'Ver a galeria',
+  modelFailed: 'Não foi possível carregar este modelo.',
+  modelFailedWhy: 'Verifique sua conexão e tente de novo.',
+  about: 'Sobre',
+  aboutTitle: 'Sobre este modelo',
+  version: 'Versão',
+  changes: 'Alterações',
+  startingEvidence: 'Evidências iniciais',
+  noEvidence: 'Nenhuma',
+  citation: 'Citação',
+  copyCitation: 'Copiar a citação',
+  citationCopied: 'Citação copiada.',
   fromUrl: 'De uma URL…',
   more: (count) => `Há mais ${count} modelos, e você pode abrir um arquivo de qualquer endereço.`,
   close: 'Fechar',

@@ -146,7 +146,7 @@ class ModelTableDock extends JPanel {
 		super(new BorderLayout());
 		this.canvas = canvas;
 		this.words = words;
-		refusal = new UpdateLine(words, () -> {
+		refusal = UpdateLine.closable(words, () -> {
 			endEditing();
 			Runnable out = wayOut;
 			hideRefusal();

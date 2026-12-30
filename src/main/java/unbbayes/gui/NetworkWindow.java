@@ -470,6 +470,17 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 				: pnEditionPane.getModelColumns().getNodeFields().getRefused();
 	}
 
+	/**
+	 * @return what to say when {@link #getRefusedName()} stops Save, with the focus put back in the field; a short name gets a
+	 *         sentence before the reason that names the node
+	 */
+	String explainRefusedName(boolean quitting) {
+		NodePanel fields = pnEditionPane.getModelColumns().getNodeFields();
+		fields.focusRefused();
+		String about = fields.getRefusedShortName(quitting);
+		return about != null ? about : fields.getRefused();
+	}
+
 	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
 	List<MarkedLines> getMarkedLines() {
 		return pnEditionPane == null ? Collections.<MarkedLines>emptyList() : pnEditionPane.getNumbers().getMarkedLines();
@@ -924,7 +935,26 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		} else if (!compiling && isCompiled()) {
 			evidenceEntered(); // another algorithm has compiled it: Beliefs couldn't open meanwhile
 		}
+		if (!compiling && onceCompiled != null) {
+			SwingUtilities.invokeLater(onceCompiled); // after Beliefs has opened
+			onceCompiled = null;
+		}
 	}
+
+	/** Runs that once, when the compilation that goes on has ended and Beliefs is open; after what was asked for before. */
+	void onceCompiled(Runnable then) {
+		if (compiling) {
+			Runnable first = onceCompiled;
+			onceCompiled = first == null ? then : () -> {
+				first.run();
+				then.run();
+			};
+		} else {
+			SwingUtilities.invokeLater(then);
+		}
+	}
+
+	private transient Runnable onceCompiled;
 
 	/** what to do when the compilation has ended, or null */
 	private transient Runnable afterCompiling;

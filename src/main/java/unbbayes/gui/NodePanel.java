@@ -66,6 +66,7 @@ final class NodePanel extends JPanel {
 	private final JLabel networkSize = new JLabel();
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
 	private final JPanel states = column();
+	private final NodeAppearance appearance;
 	private final JLabel statesTitle = new JLabel();
 	private final JButton statesEdit = NodeValueList.link("");
 	private final JPanel statesList = column();
@@ -77,9 +78,14 @@ final class NodePanel extends JPanel {
 	/** Above this many states, the line shows their number, as the node does in <i>Model</i>. */
 	private static final int NAMED_STATES = 10;
 	private transient Node node;
+	/** How many nodes are selected, when the panel is about no single one. */
+	private int selected;
+	/** The last line of a node's panel while the network has no arcs. */
+	private final JPanel arcHint = column();
 
 	NodePanel(GraphPane canvas, ResourceBundle words) {
 		this.canvas = canvas;
+		appearance = new NodeAppearance(canvas, words);
 		this.words = words;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
@@ -106,9 +112,12 @@ final class NodePanel extends JPanel {
 		states.add(statesList);
 		states.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(states);
+		about.add(left(appearance));
+		about.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(left(dependsTitle));
 		about.add(Box.createVerticalStrut(UIScale.scale(6)));
 		about.add(depends);
+		about.add(arcHint);
 		add(about);
 		networkName.setName("networkName");
 		networkSize.setName("networkSize");
@@ -125,6 +134,9 @@ final class NodePanel extends JPanel {
 
 	/** @return the heading for the node, such as <i>Chance node</i>, or for the network when there is none */
 	String titleOf(Node shown) {
+		if (shown == null && selected > 1) {
+			return MessageFormat.format(words.getString("nodesSelected"), selected);
+		}
 		return words.getString(shown == null ? "nodePanelNetwork" : shown instanceof DecisionNode ? "nodePanelDecision"
 				: shown instanceof UtilityNode ? "nodePanelUtility" : "nodePanelChance");
 	}
@@ -132,6 +144,30 @@ final class NodePanel extends JPanel {
 	/** @return the shape of the node's kind, as the list of the nodes shows it */
 	Icon shapeOf(Node shown) {
 		return NodeShape.of(shown);
+	}
+
+	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
+	void setSelectedCount(int count) {
+		selected = count;
+	}
+
+	/**
+	 * @return why Save can't take the short name that stands in its field, with a sentence that says what it is about; null when
+	 *         the short name is not what was refused
+	 */
+	String getRefusedShortName(boolean quitting) {
+		if (shortName.getRefused() == null) {
+			return null;
+		}
+		return MessageFormat.format(words.getString(quitting ? "nodePanelShortNameWrong" : "nodePanelNotSaved"),
+				NamesPreference.fullNameOf(node)) + " " + shortName.getRefused();
+	}
+
+	/** Puts the focus back in the field whose text stopped Save. */
+	void focusRefused() {
+		if (shortName.getRefused() != null) {
+			shortName.text.requestFocusInWindow();
+		}
 	}
 
 	/** Takes what is typed in the two fields, as when they are left: before Save, <i>Undo</i> and the beliefs. */
@@ -168,8 +204,9 @@ final class NodePanel extends JPanel {
 			statesList.removeAll();
 		}
 		about.setVisible(node != null);
-		networkName.setVisible(node == null);
-		networkSize.setVisible(node == null);
+		appearance.show(node);
+		networkName.setVisible(node == null && selected <= 1);
+		networkSize.setVisible(node == null && selected <= 1);
 		if (node == null) {
 			if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network) {
 				Network network = (Network) canvas.getController().getGraph();
@@ -196,6 +233,11 @@ final class NodePanel extends JPanel {
 			depends.add(left(row));
 		}
 		dependsTitle.setVisible(depends.getComponentCount() > 0);
+		arcHint.removeAll();
+		if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network
+				&& ((Network) canvas.getController().getGraph()).getEdges().isEmpty()) {
+			arcHint.add(note("arcHint", words.getString("nodePanelDrawArc")));
+		}
 		revalidate();
 		repaint();
 	}
@@ -355,7 +397,7 @@ final class NodePanel extends JPanel {
 	/** @return why the state can't have this name, or null when it was taken */
 	private String renameState(int index, String typed) {
 		if (typed.isEmpty()) {
-			return words.getString("nodePanelNoStateName");
+			return words.getString(node instanceof DecisionNode ? "nodePanelNoOptionName" : "nodePanelNoStateName");
 		}
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			if (i != index && node.getStateAt(i).equals(typed)) {

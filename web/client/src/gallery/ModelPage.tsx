@@ -1,0 +1,110 @@
+// The page of a gallery model, /g/<id>@<version> (#1339, docs/design/web-gallery.md): the editor, for looking only, with
+// the button that makes the person's own copy. Opening the page makes nothing.
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+import { useAccount } from '../account/AccountProvider';
+import { START_PAGE } from '../account/account';
+import { ServiceError, copyModel, explainServiceError } from '../api';
+import { Canvas } from '../canvas/Canvas';
+import type { Messages } from '../i18n';
+import { NetworkStore } from '../protocol/store';
+import { loadModel, type Model } from './model';
+import { staticSocket } from './staticSocket';
+
+export interface ModelPageProps {
+  messages: Messages;
+  /** `<id>@<version>`. */
+  model: string;
+  fetcher?: typeof fetch;
+}
+
+export function ModelPage({ messages, model: ref, fetcher = fetch }: ModelPageProps) {
+  const words = messages.gallery;
+  // null while it loads; 'gone' if there is no such model, 'failed' if it could not be asked
+  const [loaded, setLoaded] = useState<Model | 'gone' | 'failed' | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setLoaded(null);
+    loadModel(ref, fetcher).then(
+      (model) => live && setLoaded(model),
+      (error: unknown) => live && setLoaded(error instanceof ServiceError && error.status === 404 ? 'gone' : 'failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [ref, attempt, fetcher]);
+
+  if (loaded === null) {
+    return (
+      <main className="model-message">
+        <p role="status">{words.modelLoading}</p>
+      </main>
+    );
+  }
+  if (loaded === 'gone' || loaded === 'failed') {
+    const gone = loaded === 'gone';
+    return (
+      <main className="model-message">
+        <h1>{gone ? words.modelGone : words.modelFailed}</h1>
+        <p>{gone ? words.modelGoneWhy : words.modelFailedWhy}</p>
+        {gone ? (
+          <a className="ub-button" href={START_PAGE}>
+            {words.browseModels}
+          </a>
+        ) : (
+          <button type="button" className="ub-button" onClick={() => setAttempt((n) => n + 1)}>
+            {words.tryAgain}
+          </button>
+        )}
+      </main>
+    );
+  }
+  return <Shown key={loaded.ref} messages={messages} model={loaded} fetcher={fetcher} />;
+}
+
+function Shown({ messages, model, fetcher }: { messages: Messages; model: Model; fetcher: typeof fetch }) {
+  const { notify, refused, goWith } = useAccount();
+  const [store] = useState(
+    () => new NetworkStore({ networkId: model.doc.networkId, author: 'model', url: () => model.ref, socketFactory: () => staticSocket(model), locks: null }),
+  );
+  useEffect(() => {
+    store.connect();
+    return () => store.close();
+  }, [store]);
+  const [copying, setCopying] = useState(false);
+  // a second click can come before the page shows the first, and would make a new visitor's second copy
+  const busy = useRef(false);
+  const evidence = Object.keys(model.doc.evidence).length > 0;
+  // Back from the copy can bring this page out of the browser's cache as it was left, with the button still busy
+  useEffect(() => {
+    const again = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        busy.current = false;
+        setCopying(false);
+      }
+    };
+    window.addEventListener('pageshow', again);
+    return () => window.removeEventListener('pageshow', again);
+  }, []);
+  const openCopy = async () => {
+    if (busy.current) {
+      return;
+    }
+    busy.current = true;
+    setCopying(true);
+    try {
+      const copy = await copyModel(model.ref, fetcher);
+      goWith(evidence ? messages.gallery.copyWithEvidence : messages.gallery.copyWithout, copy.id);
+    } catch (error) {
+      busy.current = false;
+      setCopying(false);
+      if (!refused(error)) {
+        notify({ text: error instanceof ServiceError ? explainServiceError(error, messages) : messages.unreachable, problem: true });
+      }
+    }
+  };
+  // everything that says why it can't be used says it of a model, not of a shared network
+  const forModel = useMemo(() => ({ ...messages, account: { ...messages.account, viewOnlyWhy: messages.gallery.modelWhy } }), [messages]);
+  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), copying, evidence, about: model.about }} />;
+}

@@ -680,10 +680,13 @@ public final class PluginShelf {
 	}
 
 	/** @return whether the newest version for this UnBBayes is newer than the copy that is in use. Another copy beside it doesn't count */
-	private static boolean isNewer(PluginEntry entry) {
+	private boolean isNewer(PluginEntry entry) {
 		PluginCopy copy = entry.getCopy();
 		if (entry.newest == null || copy == null) {
 			return false;
+		}
+		if (!copy.getUnBBayes().allows(core)) { // one for this UnBBayes always updates one that it refuses, whatever the numbers say (#4730)
+			return true;
 		}
 		if (copy.isInstalled()) {
 			return version(entry.newest.getVersion()).compareTo(version(copy.getVersion())) > 0;

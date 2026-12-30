@@ -46,12 +46,17 @@ class NodeShape implements Icon {
 		return new NodeShape(kind, node.getInformationType() == Node.EXPLANATION_TYPE, NumericNodes.isNumber(node));
 	}
 
+	/** @return the colours of this kind of node */
+	CanvasPalette.MFragNode getPair() {
+		return kind == NodeStyle.Kind.DECISION ? CanvasPalette.MFragNode.DECISION
+				: kind == NodeStyle.Kind.UTILITY ? CanvasPalette.MFragNode.UTILITY : CanvasPalette.MFragNode.RESIDENT;
+	}
+
 	@Override
 	public void paintIcon(Component c, Graphics g, int x, int y) {
 		CanvasPalette palette = CanvasPalette.current();
 		// not badge(), whose amber is too weak beside text in the light theme
-		CanvasPalette.MFragNode pair = kind == NodeStyle.Kind.DECISION ? CanvasPalette.MFragNode.DECISION
-				: kind == NodeStyle.Kind.UTILITY ? CanvasPalette.MFragNode.UTILITY : CanvasPalette.MFragNode.RESIDENT;
+		CanvasPalette.MFragNode pair = getPair();
 		Color line = explanation ? palette.mutedText() : palette.line(pair);
 		Graphics2D g2 = (Graphics2D) g.create();
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

@@ -157,6 +157,25 @@ primeiros nós e quantos mais há. As mensagens sobre uma entidade desconhecida 
 | Números que somam mais de 1 são reduzidos sem mensagem; uma soma menor que 1 é um erro | Os dois casos são erros, a não ser que você escreva `normalize` |
 | `if all` sem nada para verificar é falsa | `all` é verdadeira, e há uma mensagem |
 
+### Um pai duas vezes numa condição
+
+Na linguagem antiga, uma condição lê um pai pelo nome, sem dizer qual deles. Um nó pode ter o mesmo pai duas vezes, por exemplo de dois
+nós de entrada, `T(s, x)` e `T(t, x)`, sobre um só *x*. **A partir do MEBN 2.0, dentro de uma condição um nome é sempre um e o mesmo
+pai,** e a condição é verificada uma vez para cada um:
+
+| `if any x have (…)` | Os pais | Resultado |
+|---|---|---|
+| `T = a \| T = b` | dois `T`, ambos `a` | verdadeiro, `CARDINALITY(x)` é 2 |
+| `T = a & T = b` | dois `T`, um `b` e outro `a` | falso: nenhum pai é os dois |
+| `T = a & U = c` | dois `T`, `a` e `b`; um `U`, `c` | verdadeiro, `CARDINALITY(x)` é 1 |
+
+Antes do MEBN 2.0, os dois `T` podiam entrar juntos numa mesma combinação: o `&` podia ser verdadeiro sem que nenhum pai o tornasse
+verdadeiro, e o `CARDINALITY` podia ficar grande demais.
+
+Se **dois pais diferentes** aparecem duas vezes cada um, como `T` e `U` a partir de `T(s, x)`, `T(t, x)`, `U(s, x)` e `U(t, x)`, nada diz
+qual `T` vai com qual `U`. A pergunta para com uma mensagem que nomeia os dois. Escreva essa tabela em LPD 2, que nomeia um pai com os
+seus argumentos, como em `any { x : T(s, x) = a and U(s, x) = c }`.
+
 ### Traduza os seus scripts
 
 O UnBBayes pode traduzir os scripts antigos de um modelo para você. Ele responde às suas perguntas com os scripts antigos e os novos e

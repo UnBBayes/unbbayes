@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import javax.swing.undo.CompoundEdit;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -110,6 +111,7 @@ import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
 import unbbayes.prs.undo.ArcTurnEdit;
+import unbbayes.prs.undo.NodeColorEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -184,6 +186,7 @@ public class GraphPane extends UCanvas {
 	/** The network shown. Other classes ask {@link #getGraph()}. */
 	private ProbabilisticNetwork net;
 
+	private transient Runnable coloursShown;
 	private JPopupMenu popup = new JPopupMenu();
 
 	public String PANEMODE_NONE = "None";
@@ -2968,6 +2971,75 @@ public class GraphPane extends UCanvas {
 			states.add(node.getStateAt(i));
 		}
 		return states;
+	}
+
+	/** In the new window, <i>Colour…</i> in the canvas menu is one step of <i>Undo</i>, as the node's panel is (#2986). */
+	@Override
+	public void onShapeColorChanged(Color color) {
+		if (WindowStyle.current() != WindowStyle.NEW || !isStructureEditable()) {
+			super.onShapeColorChanged(color);
+			return;
+		}
+		List<Node> chosen = new ArrayList<Node>();
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getState() == UShape.STATE_SELECTED && ((UShape) each).getNode() != null) {
+				chosen.add(((UShape) each).getNode());
+			}
+		}
+		CompoundEdit step = new CompoundEdit();
+		for (Node node : chosen) {
+			UndoableEdit edit = recoloured(node, color.getRGB());
+			if (edit != null) {
+				step.addEdit(edit);
+			}
+		}
+		step.end();
+		if (step.canUndo() && step.isSignificant()) {
+			undoManager.addEdit(step);
+			showColours();
+		}
+	}
+
+	/**
+	 * Gives a node a colour of its own, as one step of <i>Undo</i> (#2986). Nothing else about the node changes.
+	 *
+	 * @param rgb as {@link Node#getColorRGB()}
+	 */
+	void recolourNode(Node node, int rgb) {
+		UndoableEdit edit = recoloured(node, rgb);
+		if (edit != null) {
+			undoManager.addEdit(edit);
+			showColours();
+		}
+	}
+
+	/**
+	 * Paints every node in its colour. Unlike {@link #update()} it leaves the shapes in place, so the selected nodes stay
+	 * selected and the keyboard stays where it is.
+	 */
+	private void showColours() {
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getNode() != null) {
+				((UShape) each).setBackColor(((UShape) each).getNode().getColor());
+			}
+		}
+		repaint();
+		if (coloursShown != null) {
+			coloursShown.run();
+		}
+	}
+
+	/** @param shown run after a node got another colour, or its old one back: for what shows the colour beside the canvas */
+	void setColoursShown(Runnable shown) {
+		coloursShown = shown;
+	}
+
+	/** @return the step that undoes the node's new colour, or null when it had that colour */
+	private UndoableEdit recoloured(Node node, int rgb) {
+		Integer before = node.getColorRGB();
+		node.setColorRGB(rgb);
+		return NodeColorEdit.between(node, before, unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::showColours);
 	}
 
 	/**

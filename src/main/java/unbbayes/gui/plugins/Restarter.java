@@ -7,6 +7,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
+import java.util.jar.Manifest;
 
 import unbbayes.util.Debug;
 
@@ -52,10 +55,30 @@ final class Restarter {
 				command.add(each);
 			}
 		}
-		command.add("-cp");
-		command.add(classes);
-		command.add("unbbayes.Main");
+		if (isOwnJar(classes)) {
+			// java -jar reads the manifest's Add-Exports and Add-Opens, which -cp would lose (#3359)
+			command.add("-jar");
+			command.add(classes);
+		} else {
+			command.add("-cp");
+			command.add(classes);
+			command.add("unbbayes.Main");
+		}
 		return command;
+	}
+
+	/** @return whether the class path is one jar that starts UnBBayes, as after {@code java -jar} */
+	private static boolean isOwnJar(String classes) {
+		if (classes.indexOf(File.pathSeparatorChar) >= 0 || !classes.endsWith(".jar")) {
+			return false;
+		}
+		try (JarFile jar = new JarFile(classes)) {
+			Manifest manifest = jar.getManifest();
+			return manifest != null && "unbbayes.Main".equals(manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS));
+		} catch (IOException e) {
+			Debug.println(Restarter.class, "Can't read " + classes, e);
+			return false;
+		}
 	}
 
 	/** Starts it. This one has to end then. @return whether it was started */
