@@ -12,12 +12,12 @@ import org.slf4j.LoggerFactory;
 /**
  * Where the application gets its plug-in manager and registry: from JPF, or from UnBBayes' own loader (#2395).
  * <p>
- * The system property {@value #PROPERTY} chooses, once for the whole run: {@code own} turns ours on, {@code jpf} keeps
- * JPF's, which is also the default. UnBBayes never changes from one to the other by itself. This isn't plug-in API.
+ * Ours is the default. The system property {@value #PROPERTY} chooses, once for the whole run: {@code jpf} goes back to
+ * JPF's, which stays in 5.0.x for that. UnBBayes never changes from one to the other by itself. This isn't plug-in API.
  */
 public final class PluginLoaders {
 
-	/** The system property that chooses the loader: {@code jpf} (the default) or {@code own}. */
+	/** The system property that chooses the loader: {@code own} (the default) or {@code jpf}. */
 	public static final String PROPERTY = "unbbayes.plugin.loader";
 
 	/** The two loaders. */
@@ -67,7 +67,7 @@ public final class PluginLoaders {
 	 */
 	static Loader read(String value) {
 		if (value == null) {
-			return Loader.JPF;
+			return Loader.OWN;
 		}
 		String written = value.trim().toLowerCase(Locale.ROOT);
 		if ("own".equals(written)) {
@@ -75,10 +75,10 @@ public final class PluginLoaders {
 		}
 		if ("jpf".equals(written)) {
 			LOGGER.warn("Plug-ins are loaded by JPF (-D{}=jpf)", PROPERTY);
-		} else {
-			LOGGER.warn("Unknown value of -D{}: \"{}\". The known ones are jpf and own; plug-ins are loaded by JPF.",
-					PROPERTY, value);
+			return Loader.JPF;
 		}
-		return Loader.JPF;
+		LOGGER.warn("Unknown value of -D{}: \"{}\". The known ones are own and jpf; plug-ins are loaded by UnBBayes' own loader.",
+				PROPERTY, value);
+		return Loader.OWN;
 	}
 }

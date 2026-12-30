@@ -17,12 +17,12 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 /**
- * Tests of {@link ExtensionConnectionCheck} (issue #1249): JPF connects every extension that a {@code plugin.xml}
+ * Tests of {@link ExtensionConnectionCheck} (issue #1249): the loader connects every extension that a {@code plugin.xml}
  * of this repository declares, apart from those listed in {@code tools/plugin-check/extension-baseline.txt}.
  */
 public class ExtensionConnectionCheckTest {
 
-	/** What every JPF descriptor starts with; without the DOCTYPE JPF registers nothing and says nothing. */
+	/** What every JPF descriptor starts with; without the DOCTYPE nothing is registered. */
 	private static final String HEADER = "<?xml version=\"1.0\" ?>\n<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" "
 			+ "\"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n";
 
@@ -30,7 +30,7 @@ public class ExtensionConnectionCheckTest {
 	public TemporaryFolder temp = new TemporaryFolder();
 
 	/**
-	 * Fails on an extension JPF leaves out and that is not listed, and on a listed one that now connects. This is
+	 * Fails on an extension the loader leaves out and that is not listed, and on a listed one that now connects. This is
 	 * the guard that would have caught #645's three lost Noisy-MAX tabs.
 	 */
 	@Test
@@ -42,7 +42,7 @@ public class ExtensionConnectionCheckTest {
 		fresh.removeAll(known);
 		List<String> fixed = new ArrayList<String>(known);
 		fixed.removeAll(problems.keySet());
-		assertEquals("extensions JPF leaves out (declare the parameter in the core descriptor): " + problems,
+		assertEquals("extensions the loader leaves out (declare the parameter in the core descriptor): " + problems,
 				Collections.emptyList(), fresh);
 		assertEquals("listed but now connected (delete from extension-baseline.txt)", Collections.emptyList(), fixed);
 	}

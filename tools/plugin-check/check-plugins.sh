@@ -5,13 +5,13 @@
 # Usage, from the repository root:
 #   tools/plugin-check/check-plugins.sh            # build everything, then check
 #   tools/plugin-check/check-plugins.sh --no-build # check the ZIPs already in */target
-#   ... --loader jpf|own|both|together             # which plug-in loader (#2395); without it, UnBBayes' default
+#   ... --loader jpf|own|both|together             # which plug-in loader (#2395); without it, UnBBayes' default (ours)
 #
 # With --loader both, each ZIP is checked with each loader on the same installed download, and the two must agree:
 # the verdict, the plug-ins that start, the file that each class named by a plugin.xml or seen in more than one place
 # comes from, and the same for resources. Any difference is printed as DIFF and fails the check, known failure or not.
 # It also installs all the ZIPs together and compares there. Run it with Java 21 and with Java 25 (CI does).
-# --loader together is the light form for every pull request (CI time): each ZIP with the default loader alone, and
+# --loader together is the light form for every pull request (CI time): each ZIP with our loader alone, and
 # the comparison only in the download with all the ZIPs. The nightly Build runs both.
 # For each ZIP it prints OK, FAIL (with the reasons) or SKIP (the ZIP has no plugin.xml: a stand-alone
 # program, not a plug-in), then a summary. Exits 1 if any plug-in fails.
@@ -212,7 +212,7 @@ load_check() {
 	local home="$1" jar="$2" rc=0
 	if ! compared "$(basename "$home")"; then
 		local loader="$LOADER"
-		[ "$loader" != together ] || loader=""
+		[ "$loader" != together ] || loader=own
 		run_check "$home" "$jar" "$loader" ""
 		return
 	fi
