@@ -14,6 +14,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -51,6 +52,8 @@ import unbbayes.util.ResourceController;
 /**
  * Follows <i>Your first model in the new MEBN editor</i> (docs/tutorials/mebn-editor.md and docs/pt/mebn-editor.md) with the
  * editor's own tools: from an empty model to the answer 64 %. The two scripts it types are read from the page.
+ * <p>
+ * Its last section loads evidence of the Star Trek example from the list, and asks.
  * <p>
  * With {@code -Dtutorial.pictures=<folder>} it also paints the page's pictures there, in light and dark, with
  * {@code printAll}.
@@ -163,6 +166,122 @@ public class MebnEditorTutorialTest {
 			menuPicture(look, "7-star-trek-show");
 			close();
 		}
+	}
+
+	/** The Star Trek example's sets of evidence, as <i>Open example…</i> gives them to the window, in the order of examples.json. */
+	private static final String[][] SETS = {
+			{"KnowledgeBase_Situation1", "Four starships around ours", "Quatro naves ao redor da nossa",
+					"Two are cloaked. Sensors report on three.", "Duas camufladas, três com relatórios."},
+			{"KnowledgeBase_Simple_HP_ST4_T1", "One starship, distance unknown", "Uma nave, distância desconhecida",
+					"ST4 and a friendly ship are in our zone.", "ST4 e uma nave amiga estão na nossa zona."},
+			{"KnowledgeBase_Simple_HP_ST1_T1", "One starship at phaser range", "Uma nave ao alcance do phaser",
+					"ST1 is in our zone, with no friendly ship.", "ST1 na nossa zona, sem nave amiga."}};
+
+	@Test
+	public void theEnglishPagesEvidenceFromTheListGivesTheAnswerItSays() throws Exception {
+		fromTheList(ENGLISH, "light");
+		if (System.getProperty("tutorial.pictures") != null) {
+			close();
+			fromTheList(ENGLISH, "dark");
+		}
+	}
+
+	@Test
+	public void thePortuguesePagesEvidenceFromTheListGivesTheAnswerItSays() throws Exception {
+		fromTheList(PORTUGUESE, "light");
+		if (System.getProperty("tutorial.pictures") != null) {
+			close();
+			fromTheList(PORTUGUESE, "dark");
+		}
+	}
+
+	/** Section 8: loads a set of the Star Trek example from the <i>Knowledge base</i> menu and asks HarmPotential(ST4, T1). */
+	private void fromTheList(Page page, String look) throws Exception {
+		boolean portuguese = page == PORTUGUESE;
+		String name = SETS[1][portuguese ? 2 : 1]; // the one the page loads
+		String text = new String(Files.readAllBytes(new File("../../docs/" + page.file).toPath()), StandardCharsets.UTF_8);
+		assertTrue("the page names the set", text.contains(name));
+		String examples = new String(Files.readAllBytes(new File("examples/examples.json").toPath()), StandardCharsets.UTF_8);
+		for (String[] set : SETS) {
+			assertTrue("the example has this set", examples.contains(set[0]) && examples.contains(set[portuguese ? 2 : 1]));
+		}
+		Locale.setDefault(page.locale);
+		ResourceController.newInstance().setDefaultLocale(page.locale);
+		System.setProperty(Theme.PROPERTY, look);
+		MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		on(() -> {
+			Theme.installAtStartup();
+			window = new MEBNEditorWindow(starTrek);
+			editor = window.getEditor();
+			List<KnowledgeBaseMenu.ExampleSet> sets = new ArrayList<>();
+			for (String[] set : SETS) {
+				sets.add(new KnowledgeBaseMenu.ExampleSet(new File("examples/mebn/StarTrek/" + set[0] + ".plm"),
+						set[portuguese ? 2 : 1], set[portuguese ? 4 : 3]));
+			}
+			editor.getKnowledgeBase().setExampleSets(sets);
+			frame = new JFrame();
+			frame.setFocusableWindowState(false);
+			frame.add(editor);
+			frame.setSize(1280, 820);
+			frame.setVisible(true);
+			return null;
+		});
+		evidenceMenuPicture(page, look, "8-evidence-list");
+		on(() -> {
+			Component item = find(editor.knowledgeBaseMenu(), "exampleEvidence1");
+			assertNotNull("the set in the menu", item);
+			((AbstractButton) item).doClick(0);
+			return null;
+		});
+		on(() -> {
+			editor.openAsk();
+			editor.getQueryPanel().setQuestion(starTrek.getDomainResidentNode("HarmPotential"), Arrays.asList("ST4", "T1"));
+			editor.getQueryPanel().askNow();
+			return null;
+		});
+		long end = System.nanoTime() + 60_000_000_000L;
+		while (on(() -> QueryRun.getCurrent() != null || editor.getBeliefs().getAnswer() == null)) {
+			assertTrue("no answer about HarmPotential(ST4, T1)", System.nanoTime() < end);
+			Thread.sleep(20);
+		}
+		on(() -> {
+			Answer answer = editor.getBeliefs().getAnswer();
+			TreeVariable node = (TreeVariable) answer.getAsked();
+			int yes = 0;
+			while (!"true".equalsIgnoreCase(node.getStateAt(yes))) {
+				yes++;
+			}
+			assertEquals(0.595, answer.beliefIn(node, yes), 0.0005);
+			assertEquals("written as the page writes it", page.written(0.595),
+					new PercentText(1, page.locale).format(answer.beliefIn(node, yes)));
+			return null;
+		});
+		picture(page, look, "9-star-trek-answer");
+	}
+
+	/** The editor with the <i>Knowledge base</i> menu open at the top right, where its button is. */
+	private void evidenceMenuPicture(Page page, String look, String name) throws Exception {
+		String folder = System.getProperty("tutorial.pictures");
+		if (folder == null) {
+			return;
+		}
+		on(() -> {
+			layOut(editor);
+			layOut(editor);
+			BufferedImage image = new BufferedImage(editor.getWidth(), editor.getHeight(), BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			editor.printAll(g);
+			JPopupMenu menu = editor.knowledgeBaseMenu();
+			menu.setSize(menu.getPreferredSize());
+			layOut(menu);
+			g.translate(editor.getWidth() - menu.getWidth() - 8, 44);
+			menu.printAll(g);
+			g.dispose();
+			File to = new File(folder, look + page.folder + "/" + name + ".png");
+			to.getParentFile().mkdirs();
+			ImageIO.write(image, "png", to);
+			return null;
+		});
 	}
 
 	/** The editor with the menu <i>Show</i> open below its button. */

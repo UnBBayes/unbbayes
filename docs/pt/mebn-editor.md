@@ -4,13 +4,19 @@ Monte um modelo com dois nós, diga o que você viu e faça uma pergunta. Não �
 
 *In English: [Your first model in the new MEBN editor](../tutorials/mebn-editor.md).*
 
-!!! note "O MEBN 2.0 ainda não saiu"
-    Esta página é sobre o novo editor, que vem com o MEBN 2.0. Para usar o MEBN hoje, siga
-    [o início rápido do MEBN](mebn-inicio-rapido.md). Como obter o novo editor entra aqui quando a 2.0 for publicada.
+!!! note "Antes de começar: o MEBN 2.0"
+    Esta página é sobre o novo editor do MEBN 2.0, que precisa do UnBBayes 5.0. O MEBN 2.0 ainda não saiu: você pode
+    experimentar uma versão candidata, quando houver, pela
+    [página de versões](https://github.com/UnBBayes/unbbayes/releases). Para usar o MEBN 1.x, siga
+    [o início rápido do MEBN](mebn-inicio-rapido.md).
+
+    **Se um modelo se abrir no editor clássico** (sem **Modelo** e **Mapa** no alto à esquerda), clique em **Abrir Opções
+    para MEBN** na barra de ferramentas dele, abra a aba **Diversos**, desmarque **Abrir os modelos no editor clássico** e
+    clique em **OK**. Depois crie o modelo de novo: a opção vale para os modelos que você abrir ou criar daí em diante.
 
 !!! success "Verificado por um teste"
     Em cada build em que há uma tela, [`MebnEditorTutorialTest`](../../modules/unbbayes.prs.mebn.editor/src/test/java/unbbayes/gui/mebn/editor/MebnEditorTutorialTest.java)
-    segue estes passos com as ferramentas do editor e confere os 64 % e os 10 %.
+    segue estes passos com as ferramentas do editor e confere os 64 %, os 10 % e os 59,5 %.
 
 <!-- tutorial-test: unbbayes.gui.mebn.editor.MebnEditorTutorialTest -->
 <!-- The test follows these steps in the editor, types the two scripts of this page and checks the answer. It also
@@ -118,3 +124,27 @@ Com mais MFrags o desenho mostra como um modelo é feito. Este é o exemplo Star
 
 ![O menu Mostrar, com Variáveis e Estados](../assets/tutorials/mebn-editor/light/7-star-trek-show.png#only-light)
 ![O menu Mostrar, com Variáveis e Estados](../assets/tutorials/mebn-editor/dark/7-star-trek-show.png#only-dark)
+
+## 8. Experimente um exemplo com evidências
+
+Até aqui você disse à mão o que viu. Os exemplos também vêm com *evidências*, conjuntos salvos do que foi observado.
+
+1. Escolha **Arquivo > Abrir exemplo…** e clique em **Star Trek**.
+2. Abaixo do desenho, a linha diz *Este exemplo vem com evidências.* Clique ali em **Mostrar**, ou em **Base: vazia**, no
+   alto à direita.
+3. Em **Evidências deste exemplo**, clique em **Uma nave, distância desconhecida**: a nave ST4 e uma nave amiga estão na
+   sua zona.
+
+![O menu da base de conhecimento com os conjuntos de evidências do exemplo Star Trek](../assets/tutorials/mebn-editor/light-pt/8-evidence-list.png#only-light)
+![O menu da base de conhecimento com os conjuntos de evidências do exemplo Star Trek](../assets/tutorials/mebn-editor/dark-pt/8-evidence-list.png#only-dark)
+
+4. Clique em **Perguntar…**, escolha **HarmPotential(st, t)**, escolha **ST4** para `st` e **T1** para `t`, e clique em
+   **Perguntar**.
+
+![A resposta sobre HarmPotential de ST4 em T1](../assets/tutorials/mebn-editor/light-pt/9-star-trek-answer.png#only-light)
+![A resposta sobre HarmPotential de ST4 em T1](../assets/tutorials/mebn-editor/dark-pt/9-star-trek-answer.png#only-dark)
+
+**A ST4 pode causar dano a você com probabilidade de 59,5 %.**
+
+Para um modelo seu, o mesmo menu lista os arquivos de evidências na pasta do modelo e os usados por último com ele, e
+**Carregar evidências…** abre qualquer outro arquivo.
