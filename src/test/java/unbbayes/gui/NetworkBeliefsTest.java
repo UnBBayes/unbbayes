@@ -2502,6 +2502,15 @@ public class NetworkBeliefsTest {
 		assertEquals(given, observed().get(node("X")));
 		assertTrue("it still counts", beliefs().getUpdates().isCounted((TreeVariable) node("X")));
 		assertEquals(1, belief("X", 0), 1e-6);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		runQueued();
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().redo());
+		runQueued();
+		assertEquals("the same weights, not a finding", given, observed().get(node("X")));
+		assertEquals(1, belief("X", 0), 1e-6);
 	}
 
 	/** A double-click on a state in the tree at the left. */
