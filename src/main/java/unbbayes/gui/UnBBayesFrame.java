@@ -1150,6 +1150,19 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
+	 * In the new window, takes an example's network to <i>Beliefs</i>, so that the first thing a new user sees is an answer
+	 * (#2992). It does what <i>Compile</i> does, so a network that can't be compiled says why. Today's window stays in the
+	 * editor, and so does a window that isn't a network's.
+	 * @param window the example's window, already on the desktop
+	 */
+	private static void showAnswers(UnBBayesModule window) {
+		if (WindowStyle.current() == WindowStyle.NEW && window instanceof NetworkWindow
+				&& ((NetworkWindow) window).getNetWindowEdition() != null) {
+			((NetworkWindow) window).getNetWindowEdition().getBtnCompile().doClick(0);
+		}
+	}
+
+	/**
 	 * Reads a network that comes with UnBBayes, an example (#2905) or a lesson's (#3354), as a copy: the window has no
 	 * file, so Save asks for a place, and the path that was read doesn't enter the recent files.
 	 *
@@ -3596,6 +3609,9 @@ public class UnBBayesFrame extends JFrame {
 						}
 						addWindow(mod);
 						showLoadWarnings(mod, currentFile);
+						if (example != null) {
+							showAnswers(mod);
+						}
 					}
 				} catch (Throwable e) {
 					e.printStackTrace();
