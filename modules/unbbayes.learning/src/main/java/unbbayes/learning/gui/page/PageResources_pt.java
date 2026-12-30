@@ -15,12 +15,12 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "learnNetworkText", "A partir de uma tabela com um caso por linha. O UnBBayes descobre quais colunas dependem de quais, e suas probabilidades." },
 				{ "chooseData", "Escolher um arquivo de dados\u2026" },
 				{ "startPage", "P\u00e1gina inicial" },
-				{ "resume", "Voltar \u00e0 tarefa" },
+				{ "backTo", "Voltar para {0}" },
 				{ "back", "Voltar" },
 				{ "continueTo", "Continuar para {0}" },
 				{ "help", "Ajuda" },
 				{ "ready", "Pronto." },
-				{ "saveOff", "Abra a rede primeiro, depois salve." },
+				{ "saveOff", "Abra a rede primeiro e depois salve." },
 				{ "helpAddress", "https://unbbayes.org/unbbayes/pt/aprendizagem/" },
 		};
 	}

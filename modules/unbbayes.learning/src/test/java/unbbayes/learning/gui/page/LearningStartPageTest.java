@@ -18,6 +18,7 @@ import java.util.TreeSet;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
@@ -102,9 +103,9 @@ public class LearningStartPageTest {
 			JButton start = button(page, "start.network");
 			assertEquals("Learn a network. From a table.", start.getAccessibleContext().getAccessibleDescription());
 			start.doClick(0);
-			button(page, "help").doClick(0);
+			button(page, "startHelp").doClick(0);
 			assertEquals(Arrays.asList("network", "help"), did);
-			for (String name : new String[] { "startPage", "back", "next", "resume" }) {
+			for (String name : new String[] { "back", "next", "resume" }) {
 				assertFalse(name, button(page, name).isVisible());
 			}
 		});
@@ -116,8 +117,10 @@ public class LearningStartPageTest {
 			LearningPage page = page();
 			Step data = new Step("Data"), variables = new Step("Variables"), learn = new Step("Learn");
 			data.line = "rows.txt";
-			page.start(Arrays.asList(data, variables, learn), "rows.txt");
-			assertEquals("Learning: rows.txt", page.getTitle());
+			page.start("Learn a network", Arrays.asList(data, variables, learn), "rows.txt");
+			assertEquals("the tab has no file ending", "Learning: rows", page.getTitle());
+			assertEquals("Learn a network", named(page, JLabel.class, "taskName").getText());
+			assertEquals("rows.txt", named(page, JLabel.class, "fileName").getText());
 			assertEquals(0, page.getStep());
 			assertFalse(button(page, "back").isVisible());
 			assertEquals("Continue to Variables", button(page, "next").getText());
@@ -153,12 +156,13 @@ public class LearningStartPageTest {
 	public void theStartPageKeepsTheTask() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			LearningPage page = page();
-			page.start(Arrays.asList(new Step("Data"), new Step("Variables")), null);
+			page.start("Learn a network", Arrays.asList(new Step("Data"), new Step("Variables")), "a_file_with_a_very_long_name_of_many_rows.csv");
 			page.open(1);
 			button(page, "startPage").doClick(0);
 			assertTrue(page.isOnStart());
-			assertEquals("Learning", page.getTitle());
 			assertTrue(button(page, "resume").isVisible());
+			assertEquals("Back to a_file_with_a_very_long_name_o\u2026", button(page, "resume").getText());
+			assertEquals("a_file_with_a_very_long_name_of_many_rows.csv", button(page, "resume").getToolTipText());
 			button(page, "resume").doClick(0);
 			assertFalse(page.isOnStart());
 			assertEquals(1, page.getStep());
@@ -169,7 +173,7 @@ public class LearningStartPageTest {
 	public void aNarrowPageHasTheStepsInOneLine() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			LearningPage page = page();
-			page.start(Collections.singletonList(new Step("Data")), null);
+			page.start("Learn a network", Collections.singletonList(new Step("Data")), null);
 			StepRail rail = named(page, StepRail.class, "stepRail");
 			page.setSize(1200, 700);
 			page.doLayout();

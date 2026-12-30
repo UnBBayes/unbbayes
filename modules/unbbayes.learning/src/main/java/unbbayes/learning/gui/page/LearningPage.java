@@ -2,7 +2,10 @@ package unbbayes.learning.gui.page;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,12 +14,15 @@ import java.util.ResourceBundle;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.UIManager;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.PartKeys;
 import unbbayes.gui.StatusLine;
 import unbbayes.gui.StepRail;
 
@@ -38,9 +44,17 @@ public class LearningPage extends JPanel {
 	public static final String TITLE = "learningTitle";
 
 	/** Below this width, at the usual text size, the steps are one line above the page. */
-	static final int NARROW = 820;
+	static final int NARROW = 800;
+
+	/** The filled look of the one main button, as in Core's new window. */
+	static final String MAIN_BUTTON = "background:$Button.default.background;foreground:$Button.default.foreground;"
+			+ "borderColor:$Button.default.borderColor;hoverBackground:$Button.default.hoverBackground;"
+			+ "pressedBackground:$Button.default.pressedBackground";
 
 	private static final String START = "start", STEPS = "steps";
+
+	/** The longest file name on the way back to a task; its tooltip has all of it. */
+	private static final int LONGEST_NAME = 30;
 
 	private final ResourceBundle words;
 	private final CardLayout pages = new CardLayout();
@@ -48,20 +62,24 @@ public class LearningPage extends JPanel {
 	private final LearningStartPanel start;
 	private final JPanel work = new JPanel(new BorderLayout());
 	private final JPanel stepArea = new JPanel(new BorderLayout());
+	private final JPanel header = new Band(true);
 	private final StatusLine status = new StatusLine();
 	private final JButton startPage = new JButton(), back = new JButton(), next = new JButton(), help = new JButton(),
-			resume = new JButton();
+			startHelp = new JButton(), resume = new JButton();
+	private final JLabel taskName = new JLabel(), fileName = new FileLabel();
+	/** Made after the status line and the buttons, which it holds. */
+	private final Footer footer = new Footer();
 
 	private List<LearningStep> steps = new ArrayList<LearningStep>();
 	private StepRail rail;
 	private int current;
 	private boolean onStart = true;
-	private String file;
+	private String task, file;
 	private String title;
 
 	/**
 	 * @param words the page's words, from {@code unbbayes.learning.gui.page.PageResources}
-	 * @param tasks the cards of the start page: only what is ready
+	 * @param tasks the cards of the start page: only what is ready. The first has the main button.
 	 * @param onHelp what <i>Help</i> does
 	 */
 	public LearningPage(ResourceBundle words, List<StartTask> tasks, Runnable onHelp) {
@@ -69,7 +87,22 @@ public class LearningPage extends JPanel {
 		this.words = words;
 		setName("learningPage");
 		title = words.getString("title");
-		start = new LearningStartPanel(words, tasks);
+
+		button(startPage, "startPage", words.getString("startPage"));
+		button(back, "back", words.getString("back"));
+		button(next, "next", "");
+		next.putClientProperty("FlatLaf.style", MAIN_BUTTON);
+		button(help, "help", words.getString("help"));
+		button(startHelp, "startHelp", words.getString("help"));
+		button(resume, "resume", "");
+		startPage.addActionListener(e -> showStart());
+		back.addActionListener(e -> open(current - 1));
+		next.addActionListener(e -> open(current + 1));
+		help.addActionListener(e -> onHelp.run());
+		startHelp.addActionListener(e -> onHelp.run());
+		resume.addActionListener(e -> resume());
+
+		start = new LearningStartPanel(words, tasks, resume, startHelp);
 		JScrollPane scroll = new JScrollPane(start);
 		scroll.setBorder(null);
 		body.setOpaque(false);
@@ -77,52 +110,53 @@ public class LearningPage extends JPanel {
 		stepArea.setOpaque(false);
 		body.add(scroll, START);
 		body.add(work, STEPS);
-		work.add(stepArea, BorderLayout.CENTER);
-		add(body, BorderLayout.CENTER);
 
-		button(startPage, "startPage", words.getString("startPage"));
-		button(back, "back", words.getString("back"));
-		button(next, "next", "");
-		button(help, "help", words.getString("help"));
-		button(resume, "resume", words.getString("resume"));
-		startPage.addActionListener(e -> showStart());
-		back.addActionListener(e -> open(current - 1));
-		next.addActionListener(e -> open(current + 1));
-		help.addActionListener(e -> onHelp.run());
-		resume.addActionListener(e -> resume());
-
+		taskName.setName("taskName");
+		fileName.setName("fileName");
 		JPanel left = row(FlowLayout.LEFT);
 		left.add(startPage);
-		left.add(help);
+		left.add(taskName);
+		header.add(left, BorderLayout.WEST);
+		header.add(fileName, BorderLayout.CENTER);
 		JPanel right = row(FlowLayout.RIGHT);
-		right.add(resume);
-		right.add(back);
-		right.add(next);
-		JPanel buttons = new JPanel(new BorderLayout());
-		left.setOpaque(false);
-		right.setOpaque(false);
-		buttons.setOpaque(false);
-		buttons.add(left, BorderLayout.WEST);
-		buttons.add(right, BorderLayout.EAST);
-		JPanel bottom = new JPanel(new BorderLayout());
-		bottom.setOpaque(false);
-		bottom.add(buttons, BorderLayout.NORTH);
-		bottom.add(status, BorderLayout.SOUTH);
-		add(bottom, BorderLayout.SOUTH);
+		right.add(help);
+		header.add(right, BorderLayout.EAST);
+		work.add(header, BorderLayout.NORTH);
+		JPanel middle = new JPanel(new BorderLayout());
+		middle.setOpaque(false);
+		middle.setName("stepsAndPage");
+		middle.add(stepArea, BorderLayout.CENTER);
+		work.add(middle, BorderLayout.CENTER);
+		add(body, BorderLayout.CENTER);
+		add(footer, BorderLayout.SOUTH);
+
+		// F6 goes through the parts of the page (#2981)
+		PartKeys.install(this, () -> parts());
+		style();
 		refresh();
+	}
+
+	private JComponent[] parts() {
+		if (onStart) {
+			return new JComponent[] { start };
+		}
+		return new JComponent[] { header, rail, stepArea, footer };
 	}
 
 	/**
 	 * Starts a task at its first step. A task that was open before is left.
 	 *
+	 * @param name      what the task is called, over the steps
 	 * @param taskSteps the steps, at least one
-	 * @param fileName  the name of the file the task works on, for the tab, or null
+	 * @param path      the name of the file the task works on, or null
 	 */
-	public void start(List<? extends LearningStep> taskSteps, String fileName) {
+	public void start(String name, List<? extends LearningStep> taskSteps, String path) {
 		steps = new ArrayList<LearningStep>(taskSteps);
-		file = fileName;
+		task = name;
+		file = path;
+		JPanel middle = (JPanel) stepArea.getParent();
 		if (rail != null) {
-			work.remove(rail);
+			middle.remove(rail);
 		}
 		List<String> names = new ArrayList<String>();
 		for (LearningStep step : steps) {
@@ -133,6 +167,7 @@ public class LearningPage extends JPanel {
 		for (LearningStep step : steps) {
 			step.onChange(this::refresh);
 		}
+		onStart = false;
 		placeRail(isNarrow());
 		open(0);
 	}
@@ -142,7 +177,7 @@ public class LearningPage extends JPanel {
 		if (step < 0 || step >= steps.size() || !canOpen(step)) {
 			return;
 		}
-		if (step > current && !onStart) {
+		if (step > current) {
 			rail.setDone(current, true);
 		}
 		current = step;
@@ -191,6 +226,7 @@ public class LearningPage extends JPanel {
 			onStart = false;
 			pages.show(body, STEPS);
 			refresh();
+			rail.requestFocusInWindow();
 		}
 	}
 
@@ -210,13 +246,22 @@ public class LearningPage extends JPanel {
 
 	private void refresh() {
 		String before = title;
-		title = file == null ? words.getString("title") : MessageFormat.format(words.getString("titleFile"), file);
+		title = file == null ? words.getString("title")
+				: MessageFormat.format(words.getString("titleFile"), withoutEnding(file));
 		firePropertyChange(TITLE, before, title);
 		boolean working = !onStart && !steps.isEmpty();
-		startPage.setVisible(working);
-		back.setVisible(working && current > 0);
+		taskName.setText(task);
+		fileName.setText(file);
 		resume.setVisible(onStart && !steps.isEmpty());
+		if (resume.isVisible()) {
+			String what = file == null ? task : file;
+			String shortened = what.length() <= LONGEST_NAME ? what : what.substring(0, LONGEST_NAME) + "\u2026";
+			resume.setText(MessageFormat.format(words.getString("backTo"), shortened));
+			resume.setToolTipText(shortened.equals(what) ? null : what);
+		}
+		back.setVisible(working && current > 0);
 		next.setVisible(working && current < steps.size() - 1);
+		footer.setBand(working);
 		String message = words.getString("ready");
 		if (rail != null) {
 			for (int i = 0; i < steps.size(); i++) {
@@ -236,15 +281,34 @@ public class LearningPage extends JPanel {
 		if (!message.equals(status.getText())) {
 			status.setText(message);
 		}
-		setBackground(CanvasPalette.current().canvas());
+		footer.revalidate();
+		footer.repaint();
+	}
+
+	private static String withoutEnding(String name) {
+		int dot = name.lastIndexOf('.');
+		return dot > 0 ? name.substring(0, dot) : name;
 	}
 
 	@Override
 	public void updateUI() {
 		super.updateUI();
 		if (words != null) { // not while JPanel's constructor runs
-			setBackground(CanvasPalette.current().canvas());
+			style();
 		}
+	}
+
+	private void style() {
+		CanvasPalette p = CanvasPalette.current();
+		setBackground(p.canvas());
+		Font base = UIManager.getFont("Label.font");
+		if (base == null) {
+			base = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
+		}
+		taskName.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + 3f));
+		taskName.setForeground(p.text());
+		fileName.setFont(base.deriveFont(base.getSize2D() - 1f));
+		fileName.setForeground(p.mutedText());
 	}
 
 	@Override
@@ -261,28 +325,125 @@ public class LearningPage extends JPanel {
 	}
 
 	private void placeRail(boolean narrow) {
+		JPanel middle = (JPanel) stepArea.getParent();
 		rail.setCompact(narrow);
 		String side = narrow ? BorderLayout.NORTH : BorderLayout.WEST;
-		if (rail.getParent() != work) {
-			work.add(rail, side);
+		if (rail.getParent() != middle) {
+			middle.add(rail, side);
 		} else {
 			// only the place changes: taking it out would lose the focus
-			BorderLayout layout = (BorderLayout) work.getLayout();
+			BorderLayout layout = (BorderLayout) middle.getLayout();
 			layout.removeLayoutComponent(rail);
 			layout.addLayoutComponent(rail, side);
 		}
-		work.revalidate();
-		work.repaint();
+		middle.revalidate();
+		middle.repaint();
 	}
 
 	private static JPanel row(int align) {
-		JPanel row = new JPanel(new FlowLayout(align, UIScale.scale(8), UIScale.scale(6)));
-		row.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(4), 0, UIScale.scale(4)));
+		JPanel row = new JPanel(new FlowLayout(align, UIScale.scale(8), UIScale.scale(8)));
+		row.setOpaque(false);
 		return row;
 	}
 
 	private static void button(JButton button, String name, String text) {
 		button.setName(name);
 		button.setText(text);
+	}
+
+	/** A band across the page in the colour of the steps' column, with a line toward the page. */
+	private static class Band extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final boolean top;
+		boolean painted = true;
+
+		Band(boolean top) {
+			super(new BorderLayout());
+			this.top = top;
+			setOpaque(false);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			if (painted) {
+				CanvasPalette p = CanvasPalette.current();
+				g.setColor(p.nodeFill());
+				g.fillRect(0, 0, getWidth(), getHeight());
+				g.setColor(p.divider());
+				g.fillRect(0, top ? getHeight() - 1 : 0, getWidth(), 1);
+			}
+		}
+	}
+
+	/**
+	 * The status sentence at the left and, in a task, <i>Back</i> and <i>Continue</i> at the right. The sentence takes a
+	 * line of its own when the page is narrow or it doesn't fit beside the buttons. On the start page only the sentence
+	 * is here.
+	 */
+	private final class Footer extends Band {
+		private static final long serialVersionUID = 1L;
+		private final JPanel buttons = row(FlowLayout.RIGHT);
+
+		Footer() {
+			super(false);
+			setName("footer");
+			setLayout(null);
+			status.setOpaque(false);
+			buttons.add(back);
+			buttons.add(next);
+			add(status);
+			add(buttons);
+		}
+
+		void setBand(boolean band) {
+			painted = band;
+			buttons.setVisible(band);
+		}
+
+		private boolean oneLine() {
+			return buttons.isVisible() && !isNarrow()
+					&& status.getPreferredSize().width + buttons.getPreferredSize().width <= LearningPage.this.getWidth();
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension sentence = status.getPreferredSize();
+			if (!buttons.isVisible()) {
+				return sentence;
+			}
+			Dimension b = buttons.getPreferredSize();
+			return oneLine() ? new Dimension(sentence.width + b.width, Math.max(sentence.height, b.height))
+					: new Dimension(Math.max(sentence.width, b.width), sentence.height + b.height);
+		}
+
+		@Override
+		public void doLayout() {
+			int width = getWidth(), height = getHeight();
+			Dimension sentence = status.getPreferredSize();
+			if (!buttons.isVisible()) {
+				status.setBounds(0, 0, width, height);
+				return;
+			}
+			Dimension b = buttons.getPreferredSize();
+			if (oneLine()) {
+				buttons.setBounds(width - b.width, (height - b.height) / 2, b.width, b.height);
+				status.setBounds(0, (height - sentence.height) / 2, width - b.width, sentence.height);
+			} else {
+				buttons.setBounds(0, 0, width, b.height);
+				status.setBounds(0, b.height, width, sentence.height);
+			}
+		}
+	}
+
+	/** The file's name over the steps: cut with an ellipsis, and gone when there is room for nothing else. */
+	private static final class FileLabel extends JLabel {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			if (getText() != null && getWidth() >= Math.min(getPreferredSize().width, getFontMetrics(getFont()).stringWidth("abcd\u2026"))) {
+				super.paintComponent(g);
+			}
+		}
 	}
 }

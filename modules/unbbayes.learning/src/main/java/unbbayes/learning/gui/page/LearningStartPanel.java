@@ -3,6 +3,7 @@ package unbbayes.learning.gui.page;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -37,13 +38,25 @@ class LearningStartPanel extends JPanel implements Scrollable {
 	private final List<JButton> buttons = new ArrayList<JButton>();
 	private final JLabel heading;
 
-	LearningStartPanel(ResourceBundle words, List<StartTask> tasks) {
+	/**
+	 * @param resume the way back to an open task, on the question's line; the page shows and names it
+	 * @param help   <i>Help</i>, at the end of that line
+	 */
+	LearningStartPanel(ResourceBundle words, List<StartTask> tasks, JButton resume, JButton help) {
 		super(new BorderLayout(0, UIScale.scale(18)));
 		setName("learningStart");
 		int edge = UIScale.scale(32);
 		setBorder(BorderFactory.createEmptyBorder(edge, edge, edge, edge));
 		heading = new JLabel(words.getString("startQuestion"));
-		add(heading, BorderLayout.NORTH);
+		JPanel ways = new JPanel(new FlowLayout(FlowLayout.RIGHT, UIScale.scale(8), 0));
+		ways.setOpaque(false);
+		ways.add(resume);
+		ways.add(help);
+		JPanel line = new JPanel(new BorderLayout(UIScale.scale(12), 0));
+		line.setOpaque(false);
+		line.add(heading, BorderLayout.CENTER);
+		line.add(ways, BorderLayout.EAST);
+		add(line, BorderLayout.NORTH);
 		cards.setOpaque(false);
 		for (StartTask task : tasks) {
 			cards.add(new Card(task));
@@ -53,11 +66,6 @@ class LearningStartPanel extends JPanel implements Scrollable {
 		top.add(cards, BorderLayout.NORTH);
 		add(top, BorderLayout.CENTER);
 		style();
-	}
-
-	/** @return the button of the first card, or null without a card */
-	JButton firstButton() {
-		return buttons.isEmpty() ? null : buttons.get(0);
 	}
 
 	@Override
@@ -156,6 +164,9 @@ class LearningStartPanel extends JPanel implements Scrollable {
 			button.setName("start." + task.getName());
 			button.getAccessibleContext().setAccessibleDescription(task.getTitle() + ". " + task.getText());
 			button.addActionListener(e -> task.getAction().run());
+			if (buttons.isEmpty()) {
+				button.putClientProperty("FlatLaf.style", LearningPage.MAIN_BUTTON);
+			}
 			buttons.add(button);
 			JPanel bottom = new JPanel(new BorderLayout());
 			bottom.setOpaque(false);

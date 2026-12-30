@@ -1,6 +1,7 @@
 package unbbayes.learning.gui.page;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -14,6 +15,7 @@ import javax.swing.JComponent;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NodeStyle;
 
 /** The drawing on the card <i>Learn a network</i>: a table of cases, an arrow and a network. It says nothing a screen reader needs. */
 class NetworkPicture extends JComponent {
@@ -55,9 +57,12 @@ class NetworkPicture extends JComponent {
 
 	private static void node(Graphics2D g, CanvasPalette p, int x, int y) {
 		RoundRectangle2D box = new RoundRectangle2D.Double(x, y, 40, 20, 8, 8);
+		Color chance = p.badge(NodeStyle.Kind.CHANCE);
 		g.setColor(p.nodeFill());
 		g.fill(box);
-		g.setColor(p.nodeBorder());
+		g.setColor(NodeStyle.withAlpha(chance, 28));
+		g.fill(box);
+		g.setColor(chance);
 		g.draw(box);
 	}
 
