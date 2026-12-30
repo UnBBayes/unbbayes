@@ -272,13 +272,14 @@ public final class FindingsLoad {
 	}
 
 	/**
-	 * A question can't reach an entity called true or false, which PowerLoom takes for its own (#4424).
+	 * A question can't reach an entity called true or false, which PowerLoom takes for its own, or one that reads as a full address, such as {@code a:#7}, which the generated network cuts at
+	 * its {@code #} (#4424).
 	 *
 	 * @param entity the name of an entity
 	 * @return whether questions work with it
 	 */
 	public static boolean canBeAsked(String entity) {
-		return !"true".equalsIgnoreCase(entity) && !"false".equalsIgnoreCase(entity);
+		return unbbayes.prs.mebn.ssbn.SSBNNode.localName(entity).equals(entity) && !"true".equalsIgnoreCase(entity) && !"false".equalsIgnoreCase(entity);
 	}
 
 	/**

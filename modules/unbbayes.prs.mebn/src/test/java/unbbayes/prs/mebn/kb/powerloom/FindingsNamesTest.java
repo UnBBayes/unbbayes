@@ -260,7 +260,7 @@ public class FindingsNamesTest {
 	/** PowerLoom takes true and false for its own: they load, and were quiet until a question failed (#4424). */
 	@Test
 	public void namesThatAQuestionCantReachAreNamedAsTheyLoad() throws Exception {
-		File file = file("(ASSERT (PLACE_LABEL TRUE))", "(ASSERT (PLACE_LABEL |a#7|))", "(ASSERT (PLACE_LABEL P1))", "(ASSERT (PLACE_LABEL type))",
+		File file = file("(ASSERT (PLACE_LABEL TRUE))", "(ASSERT (PLACE_LABEL |a#7|))", "(ASSERT (PLACE_LABEL |a:#7|))", "(ASSERT (PLACE_LABEL P1))", "(ASSERT (PLACE_LABEL type))",
 				"(ASSERT (= (SIZE |a#7|) BIG))", "(ASSERT (= (SIZE TRUE) BIG))");
 		List<Problem> problems = control(model()).readFindings(file).getProblems();
 		List<String> unaskable = new ArrayList<String>();
@@ -270,7 +270,7 @@ public class FindingsNamesTest {
 				unaskable.add(problem.getDetails().get(0));
 			}
 		}
-		assertEquals("# is a sign of a name like any other", Arrays.asList("TRUE"), unaskable);
+		assertEquals("# is a sign of a name like any other", Arrays.asList("TRUE", "a:#7"), unaskable);
 
 		// the classic window loads in one step, which said nothing about any name
 		ModelController classic = control(model());
@@ -279,7 +279,8 @@ public class FindingsNamesTest {
 		assertTrue(said, said.contains("TRUE: loaded, but a question that reaches it fails"));
 		assertTrue(said, said.contains("type: the knowledge base can't store this name"));
 		assertFalse(said, said.contains("P1"));
-		assertEquals(2, said.split("\n").length);
+		assertTrue(said, said.contains("a:#7: loaded, but a question that reaches it fails"));
+		assertEquals(3, said.split("\n").length);
 	}
 
 	/**
@@ -361,7 +362,7 @@ public class FindingsNamesTest {
 		MultiEntityBayesianNetwork mebn = model("P1");
 		ModelController controller = control(mebn);
 		ObjectEntity place = mebn.getObjectEntityContainer().getListEntity().get(0);
-		for (String name : new String[] {"true", "False", "type", "UNKNOWN", "class", "Class", "STELLA", "stella"}) {
+		for (String name : new String[] {"true", "False", "a:#7", "type", "UNKNOWN", "class", "Class", "STELLA", "stella"}) {
 			try {
 				controller.createEntityInstance(place, name);
 				fail("added " + name);

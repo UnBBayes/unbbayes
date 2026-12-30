@@ -987,7 +987,7 @@ public class SSBNNode implements INode {
 	 * @return an entity's name as a node's name has it: a full address, such as an OWL entity's {@code http://site/onto#ST1}, is cut to what
 	 *         follows its {@code #}. Any other name is kept whole: {@code #} is a sign of a name like any other (#4424)
 	 */
-	static String localName(String entity) {
+	public static String localName(String entity) {
 		int hash = entity.indexOf('#');
 		return hash >= 0 && entity.lastIndexOf(':', hash) >= 0 ? entity.substring(hash + 1) : entity;
 	}
