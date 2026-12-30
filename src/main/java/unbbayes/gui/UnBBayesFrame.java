@@ -1896,6 +1896,9 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
 	 */
 	private boolean confirmClose(UnBBayesModule module) {
+		if (module instanceof PageWindow) {
+			return confirmLeave(module);
+		}
 		applyTypedText(module);
 		while (hasUnsavedChanges(module)) {
 			bringToFront(module);
@@ -1929,6 +1932,18 @@ public class UnBBayesFrame extends JFrame {
 		}
 		bringToFront(module);
 		return saveQuestions.closesWithMarks((NetworkWindow) module);
+	}
+
+	/** @return whether a page may close: there is nothing to lose in it, or the person says so */
+	private boolean confirmLeave(UnBBayesModule page) {
+		PageWindow.CloseQuestion question = ((PageWindow) page).getCloseQuestion();
+		if (question == null) {
+			return true;
+		}
+		bringToFront(page);
+		Object[] answers = { question.getLeave(), resource.getString("closeCancel") };
+		return JOptionPane.showOptionDialog(this, question.getText(), question.getTitle(), JOptionPane.YES_NO_OPTION,
+				JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) == 0;
 	}
 
 	/** Ends the program, after {@link #confirmQuit()}. */
@@ -2020,6 +2035,11 @@ public class UnBBayesFrame extends JFrame {
 		boolean isNew = windowTabs != null;
 		if (!isNew && refuseToCloseWhileCompiling()) {
 			return false;
+		}
+		for (JInternalFrame window : desktop.getAllFrames()) {
+			if (window instanceof UnBBayesModule && window instanceof PageWindow && !confirmLeave((UnBBayesModule) window)) {
+				return false;
+			}
 		}
 		List<QuitDialog.Line> lines = Collections.<QuitDialog.Line>emptyList();
 		while (true) {

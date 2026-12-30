@@ -803,7 +803,7 @@ public class LearnStep implements LearningStep {
 	}
 
 	/** A box with a rounded line around it. */
-	private static class Card extends JPanel {
+	static class Card extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		Card() {
@@ -825,7 +825,7 @@ public class LearnStep implements LearningStep {
 		}
 	}
 
-	private static void paintBox(JComponent box, Graphics g, java.awt.Color fill, java.awt.Color line) {
+	static void paintBox(JComponent box, Graphics g, java.awt.Color fill, java.awt.Color line) {
 		Graphics2D g2 = (Graphics2D) g.create();
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		int arc = UIScale.scale(14);
@@ -837,7 +837,7 @@ public class LearnStep implements LearningStep {
 	}
 
 	/** A sentence that asks for attention, with a shape and words, never the colour alone. */
-	private static final class Warning extends JPanel {
+	static final class Warning extends JPanel {
 		private static final long serialVersionUID = 1L;
 		final JLabel title = new JLabel();
 		final Text text = new Text();

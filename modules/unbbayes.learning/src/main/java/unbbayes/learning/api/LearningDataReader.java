@@ -98,6 +98,15 @@ public final class LearningDataReader {
 		return Optional.ofNullable(separator);
 	}
 
+	/**
+	 * @return what {@link #read()} separates the values with: the chosen character, or what the first row decides; also
+	 *         when the file then can't be read as a table
+	 * @throws IOException if the file can't be read
+	 */
+	public char findSeparator() throws IOException {
+		return separator != null ? separator : decideSeparator(firstLine(text()));
+	}
+
 	/** @return whether the first row has the names */
 	public boolean hasNamesInFirstRow() {
 		return firstRowHasNames;
@@ -111,11 +120,8 @@ public final class LearningDataReader {
 	 * @throws IOException           if the file can't be read
 	 */
 	public LearningData read() throws IOException {
-		String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-		if (text.startsWith("\uFEFF")) {
-			text = text.substring(1); // the mark that Excel puts before a CSV file
-		}
-		char by = separator != null ? separator : firstLine(text).indexOf(',') >= 0 ? ',' : ' ';
+		String text = text();
+		char by = separator != null ? separator : decideSeparator(firstLine(text));
 		List<Row> rows = by == ' ' ? splitAtBlanks(text) : splitAt(text, by);
 		if (rows.isEmpty()) {
 			throw new LearningDataException(Kind.EMPTY, 0, 0, 0, "", "The file is empty");
@@ -125,6 +131,26 @@ public final class LearningDataReader {
 			rows = rows.subList(1, rows.size());
 		}
 		return table(namesInFile, rows, by);
+	}
+
+	private String text() throws IOException {
+		String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+		// without the mark that Excel puts before a CSV file
+		return text.startsWith("\uFEFF") ? text.substring(1) : text;
+	}
+
+	/**
+	 * A comma, else a semicolon, as spreadsheets write in some languages, else any blanks. A semicolon after a {@code %}
+	 * in a row with blanks is in a comment of a file separated by blanks.
+	 */
+	private static char decideSeparator(String first) {
+		if (first.indexOf(',') >= 0) {
+			return ',';
+		}
+		int comment = first.indexOf('%');
+		boolean noBlanks = first.trim().split("\\s+").length == 1;
+		return first.indexOf(';') >= 0 && (noBlanks || comment < 0 || first.substring(0, comment).indexOf(';') >= 0) ? ';'
+				: ' ';
 	}
 
 	/** One row of the file, with the line where it starts. */
