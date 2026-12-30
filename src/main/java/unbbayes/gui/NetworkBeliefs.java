@@ -1310,8 +1310,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 
 		/**
-		 * The decision that such a reason says to make says the same, so that it doesn't send the user back. If two decisions have a
-		 * reason of their own, the earlier one's counts. A decision that is made can have one too: then the number of its chosen
+		 * The decision that such a reason says to make says the same, so that it doesn't send the user back, and the other cards name
+		 * it too. Where two decisions have a reason of their own, each one's names the other, as making either one helps, and the
+		 * earlier one's counts for the other cards. A decision that is made can have one too: then the number of its chosen
 		 * option is missing, and the one that the engine gives for it is wrong.
 		 *
 		 * @return why the decision has no expected values yet, where it is the evidence that stands in the way, or null

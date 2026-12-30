@@ -93,6 +93,7 @@ import unbbayes.io.NetIO;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.INode;
@@ -482,6 +483,50 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertNull(beliefs().getAssumedSentence(first));
 			assertEquals("s0  " + String.format("%.1f", 59.3), beliefs().getMostLikelyText(first));
+		});
+	}
+
+	/** An option that the evidence rules out has nothing to say while the decision has no values: it shows <i>?</i> (#2993). */
+	@Test
+	public void aRuledOutOptionWaitsWithTheOthers() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("ruled out");
+		Node order = addNode(network, new ProbabilisticNode(), "Order", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node second = addNode(network, new DecisionNode(), "Second", 2), seen = addNode(network, new ProbabilisticNode(), "Seen", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { first, second }, { order, second }, { second, seen }, { order, utility }, { second, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		fill(order, .5f, .5f);
+		fill(seen, 1, 0, 0, 1); // only the second option of Second can give the second result
+		fill(utility, 60, 0, 50, 40);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) seen, Observation.is(1)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(second);
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.startsWith("Second. s0, ?. s1, ?"));
+		});
+	}
+
+	/** Two decisions without an order are taken in one by the program, and each says what its numbers assume (#2993). */
+	@Test
+	public void unorderedDecisionsSayWhatTheyAssume() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("unordered");
+		Node a = addNode(network, new DecisionNode(), "A", 2), b = addNode(network, new DecisionNode(), "B", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(a, utility));
+		network.addEdge(new Edge(b, utility));
+		fill(utility, 0, 10, 20, 50);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			Node earlier = DecisionOrder.of(network.getNodes()).getDecisions().get(0);
+			Node later = earlier == a ? b : a;
+			beliefs().choose(earlier);
+			assertEquals("These numbers assume the best choice in " + later.getName() + " afterwards.", said("decisionAssumes").split("\n")[0]);
+			assertEquals("These numbers assume the best choice: " + earlier.getName() + " = \u201cs1\u201d.",
+					beliefs().getAssumedSentence(later));
 		});
 	}
 
