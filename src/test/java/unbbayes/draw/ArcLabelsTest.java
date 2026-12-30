@@ -85,9 +85,6 @@ public class ArcLabelsTest {
 			canvas.setArcLabels(edge -> "a long label that reaches far");
 			BufferedImage image = paint();
 			assertFalse(across.labelBox.intersects(down.labelBox));
-			// inside the first box, where the other arc runs under it
-			int underTheBox = image.getRGB(300, (int) across.labelBox.getY() + 2);
-			assertEquals(CanvasPalette.current().nodeFill().getRGB(), underTheBox);
 		});
 	}
 
@@ -102,6 +99,38 @@ public class ArcLabelsTest {
 			Rectangle2D box = across.labelBox;
 			int y = (int) box.getY() + 3;
 			assertEquals("no line shows through", image.getRGB((int) box.getX() + 8, y), image.getRGB(300, y));
+		});
+	}
+
+	@Test
+	public void whereArcsCrossTheBoxesMoveOffTheOtherArc() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			UShapeLine across = arc(node("A", 20, 180), node("B", 500, 180));
+			UShapeLine down = arc(node("C", 260, 10), node("D", 260, 340));
+			canvas.setArcLabels(edge -> "73%");
+			paint();
+			assertFalse(across.labelBox.intersectsLine(300, 0, 300, 400));
+			assertFalse(down.labelBox.intersectsLine(0, 200, 600, 200));
+			Rectangle2D roomy = (Rectangle2D) across.labelBox.clone();
+			roomy.setRect(roomy.getX() - 5, roomy.getY() - 5, roomy.getWidth() + 10, roomy.getHeight() + 10);
+			assertFalse("room between boxes", roomy.intersects(down.labelBox));
+		});
+	}
+
+	@Test
+	public void aClickOnABoxIsForItsArcAlsoOverAnotherArc() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			UShapeLine down = arc(node("C", 260, 10), node("D", 260, 340)); // first on the canvas, so on top for the mouse
+			UShapeLine across = arc(node("A", 20, 180), node("B", 500, 180));
+			// too long to get clear of the other arc anywhere on its own
+			canvas.setArcLabels(edge -> edge.getOriginNode() == across.getEdge().getOriginNode()
+					? "a very long label that cannot keep clear of the other arc at all, anywhere" : null);
+			paint();
+			assertTrue("the other arc runs under the box", across.labelBox.intersectsLine(300, 0, 300, 400));
+			int x = 300 - across.getX(), y = (int) across.labelBox.getCenterY() - 5 - across.getY();
+			assertTrue(across.contains(x, y));
+			assertFalse(down.contains(300 - down.getX(), y + across.getY() - down.getY()));
+			assertEquals(across, canvas.getComponentAt(300, y + across.getY()));
 		});
 	}
 

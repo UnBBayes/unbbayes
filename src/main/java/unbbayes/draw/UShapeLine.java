@@ -308,8 +308,16 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			return super.contains(x, y);
 		}
 		Point2D model = UCanvas.toModelLocal(this, x, y);
-		if (labelBox != null && labelBox.contains(getX() + (model == null ? x : model.getX()), getY() + (model == null ? y : model.getY()))) {
+		// an arc's text is part of it, also where another arc runs under the box
+		double boxX = getX() + (model == null ? x : model.getX()), boxY = getY() + (model == null ? y : model.getY());
+		if (labelBox != null && labelBox.contains(boxX, boxY)) {
 			return true;
+		}
+		for (Component other : getCanvas().getComponents()) {
+			if (other != this && other instanceof UShapeLine && other.isVisible() && ((UShapeLine) other).labelBox != null
+					&& ((UShapeLine) other).labelBox.contains(boxX, boxY)) {
+				return false;
+			}
 		}
 		double canvasX = getGlobalX() + (model == null ? x : model.getX());
 		double canvasY = getGlobalY() + (model == null ? y : model.getY());
