@@ -552,6 +552,14 @@ public class EditorWindowTest {
 			((javax.swing.JMenuItem) view.arrangeMenu().getComponent(1)).doClick();
 			java.awt.Rectangle tall = full.getContentBounds();
 			assertTrue("Arrange places the frames in a taller shape", tall.height * wide.width > wide.height * tall.width);
+			unbbayes.prs.mebn.MFrag mfrag = editor.getModel().getDomainMFragList().get(0);
+			unbbayes.prs.Node node = mfrag.getResidentNodeList().get(0);
+			java.awt.Rectangle frame = full.placeOf(mfrag);
+			java.awt.Rectangle body = new FullFrame(mfrag, new Words(), true, true).bodyOf(node);
+			java.awt.event.MouseEvent twice = new java.awt.event.MouseEvent(full, java.awt.event.MouseEvent.MOUSE_CLICKED, 0, 0,
+					(int) (frame.x + body.getCenterX()), (int) (frame.y + body.getCenterY()), 2, false, java.awt.event.MouseEvent.BUTTON1);
+			full.mouseClicked(twice);
+			assertEquals("the node under the pointer is selected", node, editor.getController().getSelectedNode());
 			return null;
 		});
 	}

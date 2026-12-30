@@ -16,6 +16,7 @@ import javax.swing.SwingUtilities;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.UCanvas;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 
 /**
@@ -207,7 +208,13 @@ class FullCanvas extends UCanvas {
 	public void mouseClicked(MouseEvent e) {
 		int at = frameAt(e.getPoint());
 		if (at >= 0 && SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
-			listener.open(frames.get(at).getMFrag());
+			Point corner = places.get(at).getLocation();
+			Node node = frames.get(at).nodeAt(new Point(e.getX() - corner.x, e.getY() - corner.y));
+			if (node == null) {
+				listener.open(frames.get(at).getMFrag());
+			} else {
+				listener.open(frames.get(at).getMFrag(), node);
+			}
 		}
 	}
 

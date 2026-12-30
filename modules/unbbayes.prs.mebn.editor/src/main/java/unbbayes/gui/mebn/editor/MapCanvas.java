@@ -35,6 +35,7 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.UCanvas;
 import unbbayes.prs.Node;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 
 /**
@@ -53,6 +54,11 @@ class MapCanvas extends UCanvas {
 
 		/** An MFrag was double-clicked, or <b>Enter</b> was pressed on it. */
 		void open(MFrag mfrag);
+
+		/** A node of the full MTheory was double-clicked. */
+		default void open(MFrag mfrag, Node node) {
+			open(mfrag);
+		}
 
 		/** @param mfrag null beside the cards; the place is at 100%, whatever the zoom */
 		void showMenu(MFrag mfrag, int x, int y);

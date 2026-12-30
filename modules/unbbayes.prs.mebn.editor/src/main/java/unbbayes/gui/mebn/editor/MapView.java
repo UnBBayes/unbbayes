@@ -30,6 +30,7 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
 import unbbayes.gui.ViewSwitch;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 
 /**
@@ -51,6 +52,9 @@ class MapView extends JPanel {
 
 		/** The user hid MFrags or shows them again. */
 		void hiddenChanged();
+
+		/** Opens an MFrag in <i>Model</i> with one of its nodes selected. */
+		void open(MFrag mfrag, Node node);
 
 		/** The other drawing of the two shows now. */
 		void kindChanged();
@@ -192,6 +196,11 @@ class MapView extends JPanel {
 		@Override
 		public void open(MFrag mfrag) {
 			commands.open(mfrag);
+		}
+
+		@Override
+		public void open(MFrag mfrag, Node node) {
+			commands.open(mfrag, node);
 		}
 
 		@Override

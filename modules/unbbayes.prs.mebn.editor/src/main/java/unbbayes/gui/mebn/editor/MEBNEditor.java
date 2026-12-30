@@ -680,6 +680,12 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void open(MFrag mfrag, Node node) {
+			open(mfrag);
+			canvas.quietly(() -> selectOnCanvas(node));
+		}
+
+		@Override
 		public void kindChanged() {
 			markOnMap();
 			sayZoom();

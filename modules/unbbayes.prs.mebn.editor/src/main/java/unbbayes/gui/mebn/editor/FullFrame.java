@@ -129,6 +129,17 @@ class FullFrame {
 		return new Rectangle(corner, shape.getBody().getSize());
 	}
 
+	/** @return the node at a place of the frame, or null; the one painted last is on top */
+	Node nodeAt(Point place) {
+		Node found = null;
+		for (Map.Entry<Node, MFragNodeShape> one : shapeOf.entrySet()) {
+			if (bodyOf(one.getKey()).contains(place)) {
+				found = one.getKey();
+			}
+		}
+		return found;
+	}
+
 	private static Font titleFont() {
 		Font base = UIManager.getFont("Label.font");
 		return (base == null ? new Font(Font.SANS_SERIF, Font.PLAIN, 13) : base).deriveFont(Font.BOLD);
