@@ -16,6 +16,8 @@ final class MTheoryMockups {
 
 	/** At least so much is free between two nodes, inside a frame, and between two frames. */
 	static final int NODE_GAP = 16, INSIDE = 20, TITLE = 34, FRAME_GAP = 28;
+	/** What a saved or printed picture has empty on each side: as much as between a frame's line and its nodes. */
+	static final int MARGIN = INSIDE;
 	/** How wide and high a picture can be on a printed page, in points: 16.5 cm by 21 cm, what a page has between its margins, with room for a caption. */
 	static final double PAGE_WIDE = 468, PAGE_HIGH = 600;
 
@@ -82,16 +84,22 @@ final class MTheoryMockups {
 
 	/** The full view of a model. @param variables whether they are nodes, or a line under the MFrag's name  @param states whether residents show them  @param tall for a page, else wide, for a screen or a slide */
 	static List<Frame> full(String model, boolean variables, boolean states, boolean tall) {
+		return part(model, variables, states, tall, java.util.Set.of());
+	}
+
+	/** The full view after some MFrags were hidden and <i>Arrange</i> placed the others again. @param shown the MFrags that show; empty for all */
+	static List<Frame> part(String model, boolean variables, boolean states, boolean tall, java.util.Set<String> shown) {
 		MebnEditor2Mockups.widest = true;
 		try {
-			return arranged(model, variables, states, tall);
+			return arranged(model, variables, states, tall, shown);
 		} finally {
 			MebnEditor2Mockups.widest = false;
 		}
 	}
 
-	private static List<Frame> arranged(String model, boolean variables, boolean states, boolean tall) {
+	private static List<Frame> arranged(String model, boolean variables, boolean states, boolean tall, java.util.Set<String> shown) {
 		List<Frame> all = raw(model);
+		all.removeIf(f -> !shown.isEmpty() && !shown.contains(f.name));
 		for (Frame f : all) {
 			Map<String, String> types = new LinkedHashMap<>();
 			List<MebnEditor2Mockups.N> kept = new ArrayList<>();
@@ -170,28 +178,28 @@ final class MTheoryMockups {
 		return size(order);
 	}
 
-	/** How large the names of the nodes are on a printed page, in points. */
+	/** How large the names of the nodes are on a printed page, in points, with the margin of the picture counted. */
 	static double letters(List<Frame> all) {
 		Rectangle2D size = size(all);
-		return 13 * Math.min(PAGE_WIDE / size.getWidth(), PAGE_HIGH / size.getHeight());
+		return 13 * Math.min(PAGE_WIDE / (size.getWidth() + 2 * MARGIN), PAGE_HIGH / (size.getHeight() + 2 * MARGIN));
 	}
 
 	/** The saved picture, always light and on white: a PNG with 300 dots per inch or more at a page's width, and a PDF. */
 	static void save(List<Frame> all, File png, File pdf) {
 		Rectangle2D size = size(all);
-		double w = size.getWidth() + 2, h = size.getHeight() + 2, k = Math.max(2, PAGE_WIDE / 72 * 300 / w);
+		double w = size.getWidth() + 2 * MARGIN, h = size.getHeight() + 2 * MARGIN, k = Math.max(2, PAGE_WIDE / 72 * 300 / w);
 		BufferedImage picture = new BufferedImage((int) Math.ceil(w * k), (int) Math.ceil(h * k), BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = DesignKit.aa(picture.createGraphics());
 		g.setColor(Color.WHITE);
 		g.fillRect(0, 0, picture.getWidth(), picture.getHeight());
 		g.scale(k, k);
-		g.translate(1, 1);
+		g.translate(MARGIN, MARGIN);
 		draw(g, all, null);
 		g.dispose();
 		try {
 			ImageIO.write(picture, "png", png);
 			PdfPicture.write(pdf, w, h, Math.min(PAGE_WIDE, PAGE_HIGH * w / h), q -> {
-				q.translate(1, 1);
+				q.translate(MARGIN, MARGIN);
 				draw(q, all, null);
 			});
 		} catch (java.io.IOException e) {
