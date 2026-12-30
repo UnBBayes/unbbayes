@@ -1432,7 +1432,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 	
 	/** Writes nothing when there are no notes, so that such a file stays as it was. */
-	private void saveNotes(PrintStream stream, String notes) {
+	protected void saveNotes(PrintStream stream, String notes) {
 		if (notes != null && !notes.isEmpty()) {
 			stream.println("     " + NOTES + " = \"" + escapeString(notes) + "\";");
 		}
