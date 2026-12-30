@@ -1,6 +1,8 @@
 package unbbayes.prm.controller.prm;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -9,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.apache.ddlutils.model.Column;
 import org.apache.ddlutils.model.Table;
@@ -17,8 +20,10 @@ import org.apache.log4j.Logger;
 import unbbayes.prm.controller.dao.IDBController;
 import unbbayes.prm.model.Attribute;
 import unbbayes.prm.model.ParentRel;
+import unbbayes.prm.view.resources.Texts;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -82,6 +87,9 @@ public class PrmCompiler {
 	 * @param qValue
 	 *            query value.
 	 * @return created graph.
+	 * @throws ImpossibleEvidenceException
+	 *             if the observations in the database can't all be true, or are too improbable to compute with; its
+	 *             message names them (#4824).
 	 * @throws Exception
 	 *             compiling exception.
 	 */
@@ -130,8 +138,47 @@ public class PrmCompiler {
 		// Update evidences.
 		addEvidences(resultNet);
 		inferenceAlgorithm.propagate();
+		// values that can't all be true give a network of zeros: say so instead (#4824)
+		try {
+			JunctionTreeAlgorithm.checkEvidence(inferenceAlgorithm);
+		} catch (ImpossibleEvidenceException e) {
+			throw new ImpossibleEvidenceException(describe(e.isTooImprobable()), e.isTooImprobable());
+		}
 
 		return resultNet;
+	}
+
+	/** How many observations the message lists before it only counts them: a database can give thousands. */
+	static final int LISTED_OBSERVATIONS = 20;
+
+	/**
+	 * @return the message for the user: why there is no answer, the columns observed and the observations
+	 */
+	private String describe(boolean tooImprobable) {
+		Set<String> columns = new TreeSet<String>();
+		List<String> observations = new ArrayList<String>();
+		for (Map.Entry<ProbabilisticNode, String> entry : evidence.entrySet()) {
+			ProbabilisticNode node = entry.getKey();
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				if (node.getStateAt(i).equals(entry.getValue())) {
+					Attribute attribute = createdNodeAtts.get(node);
+					columns.add(attribute.getTable().getName() + "." + attribute.getAttribute().getName());
+					observations.add(node.getName() + " = " + entry.getValue());
+					break;
+				}
+			}
+		}
+		Collections.sort(observations);
+		StringBuilder message = new StringBuilder(Texts.get(tooImprobable ? "tooImprobable" : "impossibleObservations"));
+		message.append('\n').append(MessageFormat.format(Texts.get("observedColumns"), String.join(", ", columns)));
+		for (int i = 0; i < observations.size() && i < LISTED_OBSERVATIONS; i++) {
+			message.append('\n').append(observations.get(i));
+		}
+		if (observations.size() > LISTED_OBSERVATIONS) {
+			message.append('\n').append(
+					MessageFormat.format(Texts.get("moreObservations"), observations.size() - LISTED_OBSERVATIONS));
+		}
+		return message.toString();
 	}
 
 	private void fillCPTs() throws Exception {
