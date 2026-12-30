@@ -574,7 +574,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 */
 	private void showUpdateLine() {
 		boolean waits = open && updates.isOutOfDate() && !updates.isRunning(); // while it runs, the wait shows
-		canvas.setOutOfDate(waits);
+		// cards that were faded stay so while a slow update runs: their numbers are still the old ones
+		canvas.setOutOfDate(waits || open && updates.isRunning() && canvas.isOutOfDate());
 		if (!waits && !updates.isOutOfDate() && updateLine.takeUsed()) {
 			SwingUtilities.invokeLater(canvas::requestFocusInWindow); // the line goes, and its button with it
 		}

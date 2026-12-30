@@ -1142,6 +1142,10 @@ public class BeliefCanvas extends UCanvas {
 		return new Rectangle(box.x + inside.x, box.y + inside.y, inside.width, inside.height);
 	}
 
+	boolean isOutOfDate() {
+		return outOfDate;
+	}
+
 	/** @param old whether the beliefs are from before the last change, which fades them */
 	void setOutOfDate(boolean old) {
 		if (old != outOfDate) {
