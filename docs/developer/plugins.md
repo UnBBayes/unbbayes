@@ -123,6 +123,20 @@ tests.
 
 Known JPF issues are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
 
+## What UnBBayes' own loader doesn't accept in `plugin.xml`
+
+UnBBayes 5 is replacing JPF with its own plug-in loader; `-Dunbbayes.plugin.loader=own` turns it on. A `plugin.xml`
+that uses one of these forms, which JPF accepts, is **not loaded** by it, and the plug-ins that import yours can't be
+used either. At the start, UnBBayes names the plug-in and the reason.
+
+| Refused | Write instead |
+|---|---|
+| a fragment (`<plugin-fragment>`) | one plug-in with everything in it |
+| `<import ... optional="true">` | a required import, or a second plug-in for the part that needs the other one |
+| `<import ... exported="true">` | each plug-in imports by itself what it uses |
+| `<import ... reverse-lookup="true">` | the other plug-in imports yours, or yours declares an extension point |
+| `<export prefix="...">` with anything but `*` | `<export prefix="*"/>`, and a library without `<export>` for what is private |
+
 ## Say which core your plug-in needs
 
 Import the core with a version and `match="compatible"`:

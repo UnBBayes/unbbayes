@@ -582,7 +582,7 @@ jobs:
         run: xvfb-run -a mvn -B test
 
       - name: Check that each plug-in loads from its ZIP on Java 25
-        run: tools/plugin-check/check-plugins.sh
+        run: tools/plugin-check/check-plugins.sh --loader both
 
       # Nightly only (#1438): the plug-in tutorials' numbers and API programs, as the `plugins` job runs them on Java 21.
       - name: Check the plug-in tutorials on Java 25 (nightly)
@@ -596,7 +596,8 @@ jobs:
           name: surefire-reports-java-25
           path: |
             target/surefire-reports
-            target/plugin-check/check/*/check.err
+            target/plugin-check/check/*/check*.err
+            target/plugin-check/check/*/compare.out
             target/page-tests.log
             target/api-tutorials.log
           if-no-files-found: ignore
@@ -624,7 +625,7 @@ jobs:
         id: check27
         if: ${{ !cancelled() && github.event_name == 'schedule' && steps.java27.outcome == 'success' }}
         continue-on-error: true
-        run: tools/plugin-check/check-plugins.sh
+        run: tools/plugin-check/check-plugins.sh --loader both
 
       # The three steps above cannot fail the job, so their result leaves it as an output for `nightly-report`.
       - name: Java 27 verdict
@@ -649,7 +650,8 @@ jobs:
           name: surefire-reports-java-27
           path: |
             target/surefire-reports
-            target/plugin-check/check/*/check.err
+            target/plugin-check/check/*/check*.err
+            target/plugin-check/check/*/compare.out
           if-no-files-found: ignore
           retention-days: 14
 
@@ -1412,7 +1414,7 @@ jobs:
           central-mirror: 'true'
 
       - name: Check that each plug-in loads from its ZIP
-        run: tools/plugin-check/check-plugins.sh
+        run: tools/plugin-check/check-plugins.sh --loader both
 
       # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
       # each API tutorial's program runs on its installed ZIP and must print what its page shows.
@@ -1430,7 +1432,8 @@ jobs:
         with:
           name: plugin-check
           path: |
-            target/plugin-check/check/*/check.err
+            target/plugin-check/check/*/check*.err
+            target/plugin-check/check/*/compare.out
             target/modules-build.log
             target/api-tutorials
             target/page-tests.log

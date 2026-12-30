@@ -38,6 +38,7 @@ import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.install.PluginInstaller;
 import unbbayes.util.extension.install.PluginStart;
+import unbbayes.util.extension.loader.OwnPluginRegistry;
 import unbbayes.util.extension.loader.PluginLoaders;
 
 
@@ -309,7 +310,9 @@ public class UnBBayesPluginContextHolder {
 			return;
 		}
 		PluginPrerequisite needed = reason == null ? null : reason.getNeeded();
-		String why = needed == null ? "there is a mistake in its plugin.xml, or it extends a plug-in that is not there."
+		String why = reason != null && reason.getUnsupportedForm() != null ? reason.getUnsupportedForm()
+						+ ", which UnBBayes' plug-in loader doesn't support."
+				: needed == null ? "there is a mistake in its plugin.xml, or it extends a plug-in that is not there."
 				: needed.matches() ? "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either."
 				: explainUnsatisfied(needed);
 		reportPluginProblem("version " + version + " of the plug-in " + id + " is not used: " + why + " Version " + used
@@ -486,6 +489,11 @@ public class UnBBayesPluginContextHolder {
 	private Map<String, List<String>> findUnsatisfiedPlugins() {
 		Map<String, List<String>> problems = new java.util.LinkedHashMap<String, List<String>>();
 		try {
+			for (Map.Entry<String, String> each : findUnsupported().entrySet()) {
+				List<String> ofThis = new ArrayList<String>();
+				ofThis.add(cannotBeUsed(each.getKey()) + unsupportedForm(each.getValue()));
+				problems.put(each.getKey(), ofThis);
+			}
 			for (PluginDescriptor descriptor : getPluginManager().getRegistry().getPluginDescriptors()) {
 				for (PluginPrerequisite needed : descriptor.getPrerequisites()) {
 					if (needed.isOptional() || needed.matches()) {
@@ -508,6 +516,27 @@ public class UnBBayesPluginContextHolder {
 	}
 
 	/**
+	 * The plug-ins that our own loader left out for the form of their manifest (#2395), and of which no other copy is in use.
+	 * JPF supports these forms, so with JPF there are none.
+	 *
+	 * @return plug-in id to what isn't supported
+	 */
+	private Map<String, String> findUnsupported() {
+		PluginRegistry registry = getPluginManager().getRegistry();
+		Map<String, String> found = new java.util.TreeMap<String, String>();
+		if (registry instanceof OwnPluginRegistry) {
+			found.putAll(((OwnPluginRegistry) registry).getUnsupported());
+			found.keySet().removeIf(registry::isPluginDescriptorAvailable);
+		}
+		return found;
+	}
+
+	/** The end of the sentence for a manifest that has a form that only JPF supports. */
+	private static String unsupportedForm(String form) {
+		return form + ", which UnBBayes' plug-in loader doesn't support. Install a version of the plug-in without it.";
+	}
+
+	/**
 	 * Why a prerequisite is not met, and what the user can do: the plug-in is not installed, or it is and its version
 	 * does not fit (#2866). The core is a prerequisite like any other, but it has no ZIP to add: UnBBayes itself is
 	 * the version to change.
@@ -520,6 +549,9 @@ public class UnBBayesPluginContextHolder {
 	 */
 	private String explainUnsatisfied(PluginPrerequisite needed) {
 		String id = needed.getPluginId();
+		if (findUnsupported().containsKey(id)) {
+			return "it needs the plug-in " + id + ", which cannot be used either."; // installed, so no ZIP to add
+		}
 		if (!getPluginManager().getRegistry().isPluginDescriptorAvailable(id)) {
 			return "it needs the plug-in " + id + ", which is not installed. Install the ZIP of " + id
 					+ " into the plugins folder.";
