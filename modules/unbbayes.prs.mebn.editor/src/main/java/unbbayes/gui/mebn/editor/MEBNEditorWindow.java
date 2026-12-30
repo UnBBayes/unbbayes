@@ -14,7 +14,9 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.EditableCanvasWindow;
+import unbbayes.draw.UCanvas;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.ZoomableWindow;
 import unbbayes.gui.mebn.OpenedModelMessage;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
@@ -30,7 +32,7 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
  * <p>
  * <b>Not in the program yet (#2206):</b> the module that holds it is in no release before MEBN 2.0.
  */
-public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWindow {
+public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWindow, ZoomableWindow {
 
 	private static final long serialVersionUID = 1L;
 
@@ -240,5 +242,10 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	@Override
 	public String getSavingMessage() {
 		return words.get("savingMessage");
+	}
+
+	@Override
+	public UCanvas getZoomCanvas() {
+		return editor.getZoomCanvas();
 	}
 }
