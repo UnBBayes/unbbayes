@@ -1,8 +1,10 @@
 package unbbayes.gui;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Rectangle;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
@@ -11,12 +13,15 @@ import java.util.ResourceBundle;
 import java.util.prefs.Preferences;
 
 import javax.swing.JPanel;
+import javax.swing.JViewport;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-/** When the line of keys under a canvas shows (#2994). */
+import unbbayes.draw.UCanvas;
+
+/** When and where the keys show on a canvas (#2994). */
 public class KeysLineTest {
 
 	private final ResourceBundle words = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources");
@@ -55,14 +60,42 @@ public class KeysLineTest {
 		assertTrue("a key was used on the canvas", line.isListing());
 	}
 
-	/** The canvas keeps its height, so the room is there also while nothing is listed. */
+	/** It lies over the canvas, so it takes no room: hidden until there is something to list. */
 	@Test
-	public void itsRoomStaysWhileNothingIsListed() {
-		KeysLine line = KeysLine.model(new JPanel(), words);
+	public void itIsOnlyThereWhileItLists() {
+		JPanel canvas = new JPanel();
+		KeysLine line = KeysLine.model(canvas, words);
+		assertFalse(line.isVisible());
+		press(canvas, KeyEvent.VK_ENTER);
 		assertTrue(line.isVisible());
-		assertFalse(line.isListing());
 		KeysLine.setWanted(false);
-		assertFalse(KeysLine.model(new JPanel(), words).isVisible());
+		assertFalse(line.isListing());
+	}
+
+	@Test
+	public void itStandsBesideTheZoomButtonsAndLeavesTheSelectedCardFree() {
+		JViewport viewport = new JViewport();
+		JPanel view = new JPanel();
+		viewport.setView(view);
+		ZoomBox zoom = new ZoomBox(new UCanvas());
+		CanvasScrollPane pane = new CanvasScrollPane(viewport, zoom);
+		Rectangle[] card = {null};
+		KeysLine line = KeysLine.model(view, words);
+		pane.setKeys(line, () -> card[0]);
+		pane.setSize(600, 400);
+		press(view, KeyEvent.VK_ENTER);
+		pane.doLayout();
+		assertTrue(line.isVisible());
+		assertTrue(line.getX() + line.getWidth() < zoom.getX());
+		assertEquals(zoom.getY() + zoom.getHeight(), line.getY() + line.getHeight());
+
+		card[0] = new Rectangle(20, line.getY(), 80, 40);
+		pane.doLayout();
+		assertTrue("at the top, off the card", line.getY() < card[0].y - line.getHeight());
+
+		pane.setSize(200, 100);
+		pane.doLayout();
+		assertFalse("too little room", line.isVisible());
 	}
 
 	/** After an update, or Esc on the table, the focus comes back with no cause. */
