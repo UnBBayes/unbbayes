@@ -52,7 +52,8 @@ class GalleryRestTest {
 		for (String base : new String[] { "/api/gallery", "/api/v1/gallery" }) {
 			HttpResponse<String> response = get(base + "/asia@1");
 			assertEquals(200, response.statusCode(), response.body());
-			assertTrue(response.headers().firstValue("cache-control").orElse("").contains("immutable"));
+			// not for good: the form of the document can change with a release
+			assertEquals("max-age=300, public", response.headers().firstValue("cache-control").orElse(""));
 			JSONObject model = new JSONObject(response.body());
 			assertEquals("Asia (chest clinic)", model.getString("name"));
 			assertFalse(model.getString("licence").isBlank());

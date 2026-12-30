@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 
 import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
+import { START_PAGE } from './account';
 import { forgetOtherAccounts } from '../home/recent';
 import type { Messages } from '../i18n';
 import { noticeAddress } from '../privacy/notice';
@@ -184,7 +185,7 @@ export function AccountProvider({
   fetcher = fetch,
   outcome = null,
   reload = () => location.reload(),
-  go = (id) => location.assign(editorUrl(id)),
+  go = (id) => location.assign(START_PAGE + editorUrl(id)),
   children,
 }: AccountProviderProps) {
   const words = messages.account;
@@ -272,6 +273,11 @@ export function AccountProvider({
           forgetOtherAccounts(null);
         }
         setState('off');
+        // what the page before this one did is said without sign-in too (a copy of a gallery model, #1339)
+        const left = takeLeftNotice();
+        if (left) {
+          setNotice(left);
+        }
         return;
       }
       const now = await refresh();

@@ -799,3 +799,11 @@
 .sign-in > .keep-who {
   margin: 0 0 12px;
 }
+
+/* A gallery model's page while there is no model to show: loading, not found, not loaded (#1339) */
+.model-message {
+  max-width: 34rem;
+  margin: 20vh auto;
+  padding: 0 1rem;
+  text-align: center;
+}

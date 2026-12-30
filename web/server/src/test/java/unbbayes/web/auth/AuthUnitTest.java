@@ -163,9 +163,11 @@ class AuthUnitTest {
 		assertEquals("https://w/account/tokens?signin=failed",
 				ReturnPath.parse("/account/tokens").url("https://w", "failed", null));
 		assertEquals("/?network=" + id, ReturnPath.parse("/?network=" + id).asText());
+		assertEquals("https://w/g/asia@1?signin=done", ReturnPath.parse("/g/asia@1").url("https://w", "done", null));
 		for (String bad : new String[] { null, "", "account", "https://evil.example", "//evil", "//1249763844", "/a//b",
 				"/\\evil", "/%2Fevil", "/#x", "/?network=x", "/?network=" + id + "&a=1", "/?a=1", "/?network=" + id + "#x",
-				"/account\n", "/?network=" + id + "\n", "/a:b", "/@evil", "/.evil" }) {
+				"/account\n", "/?network=" + id + "\n", "/a:b", "/@evil", "/.evil", "/g/asia@0", "/g/asia@1/x", "/g/@1", "/g/asia@evil.example",
+				"/a@1" }) {
 			assertEquals(ReturnPath.HOME, ReturnPath.parse(bad), bad);
 		}
 	}
