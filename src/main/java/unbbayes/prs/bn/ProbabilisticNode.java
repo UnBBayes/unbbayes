@@ -9,6 +9,10 @@ import unbbayes.prs.SameName;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
@@ -40,6 +44,9 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 
 	/** What the table is computed from, if it comes from a distribution (issue #2803); null for an ordinary node. */
 	private NumericPart numericPart;
+
+	/** see {@link #setValuesUsed} */
+	private transient Set<String> valuesUsed = Collections.emptySet();
 
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController
@@ -97,6 +104,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				+ this.getDescription());
 		no.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
 		no.numericPart = numericPart;
+		no.valuesUsed = valuesUsed;
 		return no;
 	}
 	
@@ -107,6 +115,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		super.clone(clone);
 		clone.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
 		clone.numericPart = numericPart;
+		clone.valuesUsed = valuesUsed;
 		return clone;
 	}
 	
@@ -114,6 +123,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		ProbabilisticNode cloned = new ProbabilisticNode();
 		cloned.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
 		cloned.numericPart = numericPart;
+		cloned.valuesUsed = valuesUsed;
 		// the class-wide colours are not touched (issue #130)
 		copyNodeColorsTo(cloned);
 		cloned.setDescription(this.getDescription());
@@ -155,6 +165,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		// this.getPosition().getY());
 		cloned.setStates(SetToolkit.clone(states));
 		cloned.numericPart = numericPart;
+		cloned.valuesUsed = valuesUsed;
 		if (super.marginalList != null) {
 			float[] marginais = new float[super.marginalList.length];
 			System.arraycopy(super.marginalList, 0, marginais, 0,
@@ -198,6 +209,28 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	 */
 	public void setNumericPart(NumericPart numericPart) {
 		this.numericPart = numericPart;
+	}
+
+	/**
+	 * For a node with states and no {@linkplain #getNumericPart() numeric part}, whose table was nevertheless computed from the
+	 * values of numbers above it, as for a node that another program built. {@link unbbayes.prs.bn.numeric.AnswerPrecision} then
+	 * says that answers which depend on this table are close and not exact, unless those numbers were observed or have steps of
+	 * one whole number each. It changes no probability and isn't saved; copies of the node keep it.
+	 *
+	 * @param parentNames the names of the parents whose values the table uses; none for an ordinary table
+	 * @since 5.0
+	 */
+	public void setValuesUsed(String... parentNames) {
+		valuesUsed = parentNames.length == 0 ? Collections.<String>emptySet()
+				: Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(parentNames)));
+	}
+
+	/**
+	 * @return the names that {@link #setValuesUsed} was told, in their order; empty for an ordinary table
+	 * @since 5.0
+	 */
+	public Set<String> getValuesUsed() {
+		return valuesUsed == null ? Collections.<String>emptySet() : valuesUsed; // null after deserialization
 	}
 
 	/**

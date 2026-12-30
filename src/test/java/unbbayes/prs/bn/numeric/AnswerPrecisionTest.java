@@ -398,4 +398,25 @@ public class AnswerPrecisionTest {
 			answers[at][i] = evidence.beliefs(queries[i]);
 		}
 	}
+
+	/** A table that another program computed from a number's value, with no formula in the node (#4203). */
+	@Test
+	public void aTableCanSayWhichNumbersItUsed() {
+		ProbabilisticNode load = number("Load", "normal(0, 1)", 8);
+		ProbabilisticNode alarm = written("Alarm", YES_NO, new float[] { .9f, .1f }, load);
+		// an arc alone says nothing: the table has a column for each bin
+		ProbabilisticNode[] two = { alarm };
+		NumericTables.compute(network);
+		assertExact(two[0], NOTHING);
+
+		alarm.setValuesUsed("Load");
+		assertApproximate(alarm, load, alarm, NOTHING);
+		assertExact(alarm, observed(load, NumericFinding.value(1)));
+		assertNull("it isn't a formula of the node", alarm.getNumericPart());
+		assertEquals(Collections.singleton("Load"), ((ProbabilisticNode) alarm.clone(1)).getValuesUsed());
+
+		alarm.setValuesUsed();
+		assertTrue(alarm.getValuesUsed().isEmpty());
+		assertExact(alarm, NOTHING);
+	}
 }
