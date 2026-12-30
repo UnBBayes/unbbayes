@@ -21,7 +21,7 @@ public class ReadingWarningsResources_pt extends ListResourceBundle {
 			{"note.TypeWithoutParent", "{0} foi lido sem o tipo acima dele."},
 			{"note.TypesReadWithoutTheirLinks", "{0} foram lidos como tipos separados. Não salve o modelo por cima do arquivo original."},
 			{"note.DecisionNodesReadAsOrdinary", "{0} foram lidos como nós comuns, então não confie nas respostas. O plug-in MEDG sabe lê-los."},
-			{"note.UbfIncomplete", "O arquivo .ubf termina cedo demais. Os lugares e as cores dos nós e a ordem dos passos de tempo podem estar faltando. O resto vem de {1}. Se você tiver outra cópia de {0}, abra essa."},
+			{"note.UbfIncomplete", "O arquivo .ubf termina cedo demais. Os lugares e as cores dos nós e a ordem dos passos de tempo podem estar faltando. O resto vem de {1}. Se você tiver outra cópia de {0}, abra essa. Não salve o modelo por cima do arquivo original."},
 			{"note.UbfOrderIncomplete", "{1} não têm lugar na ordem."},
 			{"note.StateLost", "Não foi possível ler o estado {0} de {1}, então a tabela dele pode não servir. Não salve o modelo por cima do arquivo original."},
 			{"noteOrder.one", "Pôr em ordem"},
