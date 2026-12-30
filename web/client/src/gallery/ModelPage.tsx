@@ -131,9 +131,10 @@ function Shown({ messages, model, fetcher, open }: { messages: Messages; model: 
         // asked again: changed since the page asked, in another tab or on another device, it is opened as it is, because
         // the server reuses only an untouched one and would make a new, blank copy
         const now = await ownCopy(model.ref, fetcher);
-        // an untouched one too: it isn't a new copy, so it opens with no note (design §5)
         if (now) {
-          open(now.id);
+          // an untouched one is asked for all the same, as that starts a guest's 7 days again (design §2); it isn't a
+          // new copy, so it opens with no note (§5)
+          open(now.untouched ? (await copyModel(model.ref, fetcher)).id : now.id);
           return;
         }
       }

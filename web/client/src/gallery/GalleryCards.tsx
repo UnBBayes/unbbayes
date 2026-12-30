@@ -106,8 +106,9 @@ export function GalleryCards({ messages, models, fetcher = fetch, open, go = goT
         return;
       }
       if (now) {
-        // the untouched copy there is: opened with no note, as it isn't a new one (design §5)
-        open(now.id);
+        // the untouched copy there is: asked for all the same, as that starts a guest's 7 days again (design §2), and
+        // opened with no note, as it isn't a new one (§5)
+        open((await copyModel(ref, fetcher)).id);
         return;
       }
       const [copy, evidence] = await Promise.all([copyModel(ref, fetcher), startsWithEvidence(ref, fetcher)]);

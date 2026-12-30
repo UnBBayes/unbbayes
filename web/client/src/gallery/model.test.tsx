@@ -152,7 +152,7 @@ describe('a gallery model page', () => {
     expect(posted).toEqual([]);
   });
 
-  it('opens an untouched copy as it is, with no request that would note it as a new one', async () => {
+  it('asks for an untouched copy all the same, so that a guest\'s 7 days start again, and opens it', async () => {
     let untouched = true;
     const posted: string[] = [];
     const opened: string[] = [];
@@ -162,7 +162,7 @@ describe('a gallery model page', () => {
       }
       if (init?.method === 'POST') {
         posted.push(String(init.body));
-        return Promise.resolve(new Response('', { status: 503 }));
+        return Promise.resolve(Response.json({ id: 'mine' }));
       }
       return service(Response.json(served))(url, init);
     }) as typeof fetch;
@@ -170,7 +170,7 @@ describe('a gallery model page', () => {
     const button = await screen.findByRole('button', { name: messages.gallery.openYourCopy });
     fireEvent.click(button);
     await waitFor(() => expect(opened).toEqual(['mine']));
-    expect(posted).toEqual([]);
+    expect(posted).toHaveLength(1);
   });
 
   it('asks "Open a copy?" for a link with ?copy=1, and closing it makes nothing', async () => {

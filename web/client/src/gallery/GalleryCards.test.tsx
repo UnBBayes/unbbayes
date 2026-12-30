@@ -88,8 +88,9 @@ describe('the gallery on the start page', () => {
     posted.length = 0;
     render(<GalleryCards messages={messages} models={[listed('asia', 'Asia')]} fetcher={fetcher} open={(id) => reopened.push(id)} />);
     fireEvent.click(screen.getByRole('button', { name: `${messages.gallery.openModelCopy}: Asia` }));
-    await waitFor(() => expect(reopened).toEqual(['kept']));
-    expect(posted).toEqual([]);
+    // the request is made, which keeps a guest's copy 7 more days; the server answers with the copy it has
+    await waitFor(() => expect(reopened).toEqual(['new']));
+    expect(posted).toHaveLength(1);
     expect(opened).toHaveLength(1);
   });
 });
