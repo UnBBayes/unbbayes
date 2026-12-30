@@ -30,7 +30,7 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn;
 final class MebnMethod implements Method {
 
 	/** A table of a Boolean node: "if any/all v have (condition) [..] else [..]". */
-	private static final class Table {
+	static final class Table {
 		boolean all;
 		int[] causes; // indexes of the parent kinds in the condition
 		boolean[] negated;
@@ -218,7 +218,7 @@ final class MebnMethod implements Method {
 	}
 
 	/** A table over {@code instances} times {@code kinds} Boolean parents, state 0 meaning true. */
-	private static float[] table(Table table, int instances, int kinds) {
+	static float[] table(Table table, int instances, int kinds) {
 		int columns = 1 << instances * kinds;
 		float[] ret = new float[2 * columns];
 		for (int column = 0; column < columns; column++) {
