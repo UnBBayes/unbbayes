@@ -94,6 +94,16 @@ class Entities {
 		return types;
 	}
 
+	/** @return the name as the knowledge base has it: the engine can write an entity in other letters (#3389) */
+	String asEntered(String name) {
+		for (ObjectEntityInstance entity : all().getListEntityInstances()) {
+			if (entity.getName().equalsIgnoreCase(name)) {
+				return entity.getName();
+			}
+		}
+		return name;
+	}
+
 	/** @return a type's own entities: by name, or in the order of an ordered type; those without a place in it come last */
 	List<ObjectEntityInstance> entitiesOf(ObjectEntity type) {
 		if (type.isOrdereable()) {

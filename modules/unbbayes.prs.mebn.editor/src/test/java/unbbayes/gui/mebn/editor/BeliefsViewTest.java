@@ -19,6 +19,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -777,6 +782,85 @@ public class BeliefsViewTest {
 			assertTrue(((JTextArea) part("beliefsMoreSteps")).getText().endsWith("in place of 2. Undo brings the 2 back."));
 			return null;
 		});
+	}
+
+	@Test
+	public void aTableOfNumbersThatIsTooLargeSaysWhatHelps() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom"), copy = folder.newFolder("large");
+		copy(room, copy, "ServerRoom.ubf", "Number_Bins=32", "Number_Bins=64");
+		copy(room, copy, "ServerRoom.owl", "any { s : Reading(s) > 30 }", "mean { s : Reading(s) } > 30");
+		String facts = new String(Files.readAllBytes(new File(room, "ServerRoom.plm").toPath()), StandardCharsets.UTF_8)
+				.replaceAll("\\(ASSERT \\(= \\(READING .*\\r?\\n", "").replace("(LOCATION S4) R2", "(LOCATION S4) R1");
+		Files.write(new File(copy, "ServerRoom.plm").toPath(), facts.getBytes(StandardCharsets.UTF_8));
+		openWindow(new File(copy, "ServerRoom.ubf"), new File(copy, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(status(), status().contains("The table of Alarm(R1) would have 33,554,432 numbers"));
+			assertTrue(status(), status().endsWith("It depends on 4 numbers that nobody observed: "
+					+ "Reading(S1), Reading(S2), Reading(S3), Reading(S4)."));
+			assertEquals("What helps: observe one of them, or give Reading 16 steps in place of 64. With fewer steps, the answer is less close."
+					+ " Undo brings the 64 back.", ((JTextArea) part("queryHelp")).getText());
+			assertFalse(part("askNow").isVisible()); // it would only stop at the same table
+			picture("too-large");
+			press("queryAddObservation");
+			layOut(editor);
+			assertTrue("the form of the observation shows", isShown(part("evidencePanel")));
+			assertEquals("S1", ((Entity) ((JComboBox<?>) part("argument")).getSelectedItem()).getName());
+			return null;
+		});
+		NodeNumber[] before = new NodeNumber[1];
+		on(() -> { // ends of steps that the author asked for stay, so fewer steps would not help
+			ResidentNode reading = editor.getModel().getDomainResidentNode("Reading");
+			before[0] = reading.getNumber();
+			List<Double> ends = new ArrayList<Double>();
+			for (int end = 1; end <= 40; end++) {
+				ends.add((double) end);
+			}
+			reading.setNumber(new NodeNumber(before[0].getType(), 64, ends));
+			return null;
+		});
+		ask("Alarm", "R1");
+		on(() -> {
+			assertFalse(part("queryUseSteps").isVisible());
+			assertEquals("What helps: observe some of them.", ((JTextArea) part("queryHelp")).getText());
+			editor.getModel().getDomainResidentNode("Reading").setNumber(before[0]);
+			return null;
+		});
+		ask("Alarm", "R1"); // refused again, with the same button
+		on(() -> {
+			press("queryUseSteps");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(16, editor.getModel().getDomainResidentNode("Reading").getNumber().getWantedBins());
+			assertEquals("Alarm(R1)", answer().nameOf(answer().getAsked()));
+			return null;
+		});
+	}
+
+	@Test
+	public void theNumbersThatNobodyObservedAreSaidAsOneOrAtMostFive() throws Exception {
+		SSBNTableTooLargeException one = new SSBNTableTooLargeException("", "A", 1, 9000, 5000);
+		one.setUnobserved(Arrays.asList("Reading(S1)"), null, Arrays.asList("S1"));
+		SSBNTableTooLargeException seven = new SSBNTableTooLargeException("", "A", 7, 9000, 5000);
+		seven.setUnobserved(Arrays.asList("B(1)", "B(2)", "B(3)", "B(4)", "B(5)", "B(6)", "B(7)"), null, Arrays.asList("1"));
+		Words words = new Words(Locale.ENGLISH);
+		MultiEntityBayesianNetwork model = new MultiEntityBayesianNetwork("m");
+		assertTrue(QueryProblem.reason(one, model, words).endsWith(" Nobody observed Reading(S1)."));
+		assertTrue(QueryProblem.reason(seven, model, words)
+				.endsWith(" It depends on 7 numbers that nobody observed: B(1), B(2), B(3), B(4), B(5) and 2 more."));
+	}
+
+	@Test
+	public void aTableThatIsTooLargeStillSaysWhatHelpsWhenNoStepsCanBeGiven() throws Exception {
+		ResidentNode shares = new ResidentNode("N", new MFrag("F", new MultiEntityBayesianNetwork("m")));
+		shares.setNumber(new NodeNumber(NumericType.real(0, 10), 64, Collections.<Double>emptyList()));
+		shares.setTableFunction("lpd2\nbins { 0..5: 0.3, 5..10: 0.7 }");
+		SSBNTableTooLargeException large = new SSBNTableTooLargeException("", "N", 0, 9000, 5000);
+		large.setFewerSteps(shares, 32);
+		assertTrue(QueryProblem.reason(large, shares.getMFrag().getMultiEntityBayesianNetwork(), new Words(Locale.ENGLISH))
+				.endsWith(" With fewer entities in the knowledge base, it gets smaller."));
 	}
 
 	/** Copies a file, with one text in it replaced. */

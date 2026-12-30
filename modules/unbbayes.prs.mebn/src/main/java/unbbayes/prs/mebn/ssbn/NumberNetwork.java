@@ -345,7 +345,12 @@ public final class NumberNetwork {
 			String message = steps > limit ? text("TooManySteps", name, whole(steps), whole(limit), property, node.getResidentNode().getName())
 					: text("NumberTableTooLarge", name, whole(cells), whole(limit), property)
 							+ (steps > 32 ? " " + text("GiveFewerSteps", node.getResidentNode().getName(), "32") : "");
-			throw new SSBNTableTooLargeException(message, name, node.getParents().size(), cells, limit);
+			SSBNTableTooLargeException tooLarge = new SSBNTableTooLargeException(message, name, node.getParents().size(), cells, limit);
+			if (number && steps <= limit && steps > 32 && cells / steps * 32 <= limit
+					&& node.getResidentNode().getNumber().getOwnEdges().size() < 32) {
+				tooLarge.setFewerSteps(node.getResidentNode(), 32);
+			}
+			throw tooLarge;
 		}
 	}
 
@@ -376,8 +381,22 @@ public final class NumberNetwork {
 		} else {
 			message = text("NumberTableTooLarge", label, whole(cells), whole(limit), property) + fewerSteps(node, numbers, cells, limit);
 		}
-		return new SSBNTableTooLargeException(message, label, node.getProbNode().getParentNodes().size(),
+		SSBNTableTooLargeException tooLarge = new SSBNTableTooLargeException(message, label, node.getProbNode().getParentNodes().size(),
 				cells >= Long.MAX_VALUE ? Long.MAX_VALUE : (long) cells, limit);
+		List<SSBNNode> unobserved = !numbers.isEmpty() || !isNumber(node) ? numbers : Collections.singletonList(node);
+		if (!unobserved.isEmpty() && node.getLinkCases() == null) {
+			SSBNNode first = unobserved.get(0);
+			List<String> names = new ArrayList<String>();
+			unobserved.forEach(each -> names.add(Lpd2Numbers.label(each)));
+			List<String> entities = new ArrayList<String>();
+			first.getArguments().forEach(each -> entities.add(each.getEntity().getInstanceName()));
+			tooLarge.setUnobserved(names, first.getResident(), entities);
+		}
+		int steps = enoughSteps(node, numbers, cells, limit);
+		if (steps > 0) {
+			tooLarge.setFewerSteps((numbers.isEmpty() ? node : numbers.get(0)).getResident(), steps);
+		}
+		return tooLarge;
 	}
 
 	private static String labels(List<SSBNNode> nodes) {
@@ -390,24 +409,32 @@ public final class NumberNetwork {
 
 	/** @return a sentence with a number of steps that is enough; empty if none is, or if the numbers are of different nodes of the model */
 	private static String fewerSteps(SSBNNode node, List<SSBNNode> numbers, double cells, long limit) {
+		int steps = enoughSteps(node, numbers, cells, limit);
+		return steps == 0 ? "" : " " + text("GiveFewerSteps", (numbers.isEmpty() ? node : numbers.get(0)).getResident().getName(), String.valueOf(steps));
+	}
+
+	/** @return a number of steps that is enough; 0 if none is, or if the numbers are of different nodes of the model */
+	private static int enoughSteps(SSBNNode node, List<SSBNNode> numbers, double cells, long limit) {
 		if (numbers.isEmpty() && !isNumber(node)) {
-			return "";
+			return 0;
 		}
 		ResidentNode resident = (numbers.isEmpty() ? node : numbers.get(0)).getResident();
 		for (SSBNNode each : numbers) {
 			if (each.getResident() != resident) {
-				return "";
+				return 0;
 			}
 		}
 		int own = node.getResident() == resident ? 1 : 0;
 		double now = steps(resident.getNumber());
-		for (int steps = 16; steps >= 4; steps /= 2) {
+		// a number keeps the ends of steps that its author asked for, so it can't have fewer steps than those make
+		int ends = resident.getNumber().getOwnEdges().size();
+		for (int steps = 16; steps >= 4 && steps > ends; steps /= 2) {
 			// the edges that the comparisons need can add a few steps, so this leaves some room
 			if (steps < now && cells * Math.pow(steps / now, numbers.size() + own) <= limit / 2.0) {
-				return " " + text("GiveFewerSteps", resident.getName(), String.valueOf(steps));
+				return steps;
 			}
 		}
-		return "";
+		return 0;
 	}
 
 	// ---- the calculation

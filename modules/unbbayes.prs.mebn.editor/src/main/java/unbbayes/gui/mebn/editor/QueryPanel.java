@@ -43,6 +43,7 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 
@@ -84,6 +85,12 @@ class QueryPanel extends JPanel {
 
 		/** Opens the node's table under the canvas. This panel stays. */
 		void openTable(ResidentNode node);
+
+		/** Changes the steps of the number in the model and asks again. */
+		void useFewerSteps(ResidentNode node, int steps);
+
+		/** Opens the form of an observation of this node and these entities. */
+		void addObservation(ResidentNode node, List<String> entities);
 
 		/** @return who else has the engine, as a sentence; null if it is free, or has this window's question */
 		String busy();
@@ -130,6 +137,12 @@ class QueryPanel extends JPanel {
 	private String failure, failureText, log;
 	/** The node whose table is the reason; null for another reason. */
 	private transient ResidentNode failedTable;
+	/** what helps a question whose table of numbers is too large; null else */
+	private transient SSBNTableTooLargeException tooLarge;
+	private final JPanel help = column();
+	private final JTextArea helpText = Look.wrapped("");
+	private final JButton narrow = Look.button("queryUseSteps", "", null);
+	private final JButton observe = Look.link("queryAddObservation", "");
 	private final Timer look = new Timer(LOOK_AGAIN, e -> showState());
 
 	QueryPanel(Words words, Evidence evidence, Entities entities, Commands commands) {
@@ -172,6 +185,21 @@ class QueryPanel extends JPanel {
 		message.setName("queryMessage");
 		message.table.setText(words.get("editTable"));
 		message.table.addActionListener(e -> commands.openTable(failedTable));
+		helpText.setName("queryHelp");
+		Look.primary(narrow);
+		narrow.setText(words.get("beliefsUseSteps", 2)); // hidden until a table is too large
+		narrow.addActionListener(e -> {
+			SSBNTableTooLargeException asked = tooLarge;
+			forgetFailure();
+			commands.useFewerSteps(asked.getNodeToNarrow(), asked.getFewerSteps());
+		});
+		observe.setText(words.get("beliefsAddObservation"));
+		observe.addActionListener(e -> commands.addObservation(tooLarge.getNodeToObserve(), entitiesToObserve()));
+		for (JComponent part : new JComponent[] { helpText, (JComponent) Box.createVerticalStrut(UIScale.scale(6)), narrow,
+				(JComponent) Box.createVerticalStrut(UIScale.scale(6)), observe }) {
+			part.setAlignmentX(LEFT_ALIGNMENT);
+			help.add(part);
+		}
 		load = Look.button("queryLoad", words.get("loadEvidence"), null);
 		load.addActionListener(e -> commands.loadEvidence());
 		details = Look.button("queryDetails", words.get("showDetails"), null);
@@ -186,6 +214,7 @@ class QueryPanel extends JPanel {
 		add(4, form);
 		add(6, uses);
 		add(0, message);
+		add(8, help);
 		add(10, load); // Ask is off when it shows
 		add(10, ask);
 		add(10, details);
@@ -381,6 +410,7 @@ class QueryPanel extends JPanel {
 		failureText = null;
 		log = null;
 		failedTable = null;
+		tooLarge = null;
 	}
 
 	/** Asks, if everything is there. */
@@ -437,6 +467,7 @@ class QueryPanel extends JPanel {
 		message.table.setVisible(failure != null && failedTable != null && evidence.has(failedTable)); // or it was deleted
 		load.setVisible(!running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
 		details.setVisible(!running && log != null);
+		showHelp();
 
 		int known = evidence.count();
 		uses.setText(known == 0 ? words.get("askUsesZero") : words.count("askUses", known));
@@ -445,7 +476,7 @@ class QueryPanel extends JPanel {
 		String busy = running ? null : commands.busy();
 		busyLine.setText(busy);
 		busyLine.setVisible(busy != null && !empty);
-		ask.setVisible(!running && !empty);
+		ask.setVisible(!running && !empty && !(help.isVisible() && narrow.isVisible())); // it would only stop at the same table
 		ask.setEnabled(why == null && busy == null);
 		ask.setToolTipText(busy != null ? busy : why);
 		ask.getAccessibleContext().setAccessibleDescription(ask.getToolTipText());
@@ -532,11 +563,47 @@ class QueryPanel extends JPanel {
 	 * @param table the node whose table must be corrected first, for the link to it; null if that isn't the reason
 	 */
 	void showFailure(String title, String text, String log, ResidentNode table) {
+		showFailure(title, text, log, table, null);
+	}
+
+	/** @param tooLarge what the engine says about a table that is too large, or null */
+	void showFailure(String title, String text, String log, ResidentNode table, SSBNTableTooLargeException tooLarge) {
+		this.tooLarge = tooLarge;
 		failure = title;
 		failureText = text;
 		this.log = log;
 		failedTable = table;
 		showState();
+	}
+
+	private List<String> entitiesToObserve() {
+		List<String> names = new ArrayList<String>();
+		for (String name : tooLarge.getEntitiesToObserve()) {
+			names.add(entities.asEntered(name));
+		}
+		return names;
+	}
+
+	/** What to do about a table of numbers that is too large. */
+	private void showHelp() {
+		SSBNTableTooLargeException large = running || failure == null ? null : tooLarge;
+		boolean numbers = large != null && !large.getUnobserved().isEmpty();
+		ResidentNode node = large == null ? null : large.getNodeToNarrow();
+		boolean fewer = large != null && QueryProblem.canNarrow(large);
+		help.setVisible(numbers || fewer);
+		if (!numbers && !fewer) {
+			return;
+		}
+		boolean one = numbers && large.getUnobserved().size() == 1;
+		if (fewer) {
+			int now = node.getNumber().getWantedBins();
+			helpText.setText(words.get(!numbers ? "askHelpSteps" : one ? "askHelpObserveItOrSteps" : "askHelpObserveOrSteps", node.getName(), large.getFewerSteps(), now));
+			narrow.setText(words.get("beliefsUseSteps", large.getFewerSteps()));
+		} else {
+			helpText.setText(words.get(one ? "askHelpObserveIt" : "askHelpObserve"));
+		}
+		narrow.setVisible(fewer);
+		observe.setVisible(numbers);
 	}
 
 	/** @return what gets the focus when the panel opens: the first thing that is still to choose, or <i>Ask</i> */
