@@ -4161,11 +4161,10 @@ public class MEBNEditor extends JPanel {
 		private void forgetSteps() {
 			forgetOffer();
 			describing = null; // it began before this change
-			if (getUndoManager().canUndoOrRedo()) {
-				getUndoManager().discardAllEdits();
-				if (status.getText().equals(stepSaid)) {
-					status.setText(stepSaid); // without the offer
-				}
+			// without asking first: with a dropped step at the end, canUndoOrRedo() only asks whether something can be redone
+			getUndoManager().discardAllEdits();
+			if (status.getText().equals(stepSaid)) {
+				status.setText(stepSaid); // without the offer
 			}
 		}
 

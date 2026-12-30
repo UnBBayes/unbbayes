@@ -205,6 +205,24 @@ public class ChangeStepTest {
 		assertFalse(editor.getCanvas().canUndo());
 	}
 
+	/** A step that came to nothing stays at the end of the list, unseen: a change without <i>Undo</i> still empties it. */
+	@Test
+	public void aDroppedStepDoesntKeepTheListFromEmptying() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		on(() -> {
+			editor.getPartHost().setColour(Collections.<Node>singletonList(mfrag.getResidentNodeList().get(0)), Color.PINK);
+			editor.getPartHost().describe(mfrag, "a");
+			editor.getPartHost().describe(mfrag, "");
+			editor.getPartHost().described();
+		});
+		on(() -> editor.getCanvas().undo());
+		on(() -> editor.getCanvas().redo());
+		assertTrue(editor.getCanvas().canUndo());
+		on(() -> editor.getController().insertDomainMFrag());
+		assertFalse(editor.getCanvas().canUndo() || editor.getCanvas().canRedo());
+	}
+
 	@Test
 	public void theKeysInTheFieldTakeBackTheTyping() throws Exception {
 		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
