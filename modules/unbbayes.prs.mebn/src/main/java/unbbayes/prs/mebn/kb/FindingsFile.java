@@ -23,6 +23,7 @@ public abstract class FindingsFile {
 		private final String name;
 		private final List<String> arguments;
 		private final String value;
+		private boolean variable;
 
 		/**
 		 * A statement that is neither an entity nor an observation, such as a rule. It is loaded without being checked.
@@ -44,6 +45,21 @@ public abstract class FindingsFile {
 			this.name = name;
 			this.arguments = arguments;
 			this.value = value;
+		}
+
+		/**
+		 * A finding or an entity with a name that starts with {@code ?}, which the knowledge base reads as a variable: it would say the same of every
+		 * entity (#4424). Such a line isn't loaded.
+		 */
+		public static Statement variable(int line, String name, List<String> arguments, String value) {
+			Statement statement = new Statement(line, name, arguments, value);
+			statement.variable = true;
+			return statement;
+		}
+
+		/** @return whether this was made by {@link #variable(int, String, List, String)} */
+		public boolean isVariable() {
+			return variable;
 		}
 
 		/** @return the line where it starts, from 1 */
