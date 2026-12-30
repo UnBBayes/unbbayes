@@ -9,7 +9,7 @@ import java.awt.event.ComponentListener;
 import java.awt.event.ContainerEvent;
 import java.awt.event.ContainerListener;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.HashSet;
 import java.util.Map;
 
@@ -181,8 +181,9 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 //		private float lineWidthMultiplier = 60f;
 
-		private Map<Edge, Boolean> directionBackup = new HashMap<>();
-		private Map<Edge, BasicStroke> strokeBackup = new HashMap<>();
+		// by the arc itself: a node renamed while the strengths are shown changes its arcs' hash (#37)
+		private Map<Edge, Boolean> directionBackup = new IdentityHashMap<>();
+		private Map<Edge, BasicStroke> strokeBackup = new IdentityHashMap<>();
 
 		private boolean specialStrokeEnabled = false;
 
