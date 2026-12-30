@@ -2,6 +2,10 @@ package unbbayes.web.network;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.zip.GZIPOutputStream;
+import java.util.zip.GZIPInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -171,7 +175,7 @@ public class NetworkService {
 	public static final int DEFAULT_MAX_NODES = 1000;
 
 	private final OpLog oplog;
-	/** In the args of a homework copy's import op: {@link Given#content}. */
+	/** In the args of a homework copy's import op: {@link Given#content}, compressed. */
 	private static final String SNAPSHOT = "snapshot";
 
 	private static final Logger log = LoggerFactory.getLogger(NetworkService.class);
@@ -839,8 +843,8 @@ public class NetworkService {
 
 	/**
 	 * A new network of this owner's, made of what a homework keeps (#3892): a student's copy. A guest's copy doesn't count
-	 * towards the networks a guest may keep. Its one op holds the network as a file, and what was kept of it, which also
-	 * says where the numbers of its tables came from.
+	 * towards the networks a guest may keep. Its one op holds what was kept of the network, compressed, which also says
+	 * where the numbers of its tables came from.
 	 *
 	 * @param author who the op is by
 	 * @throws LimitExceededException if it is too soon, or there is no room
@@ -848,20 +852,21 @@ public class NetworkService {
 	public OpResult copyGiven(String author, Given given, String client, Ownership ownership) {
 		checkCreationRate(client, ownership);
 		NetworkSession session;
-		byte[] file;
 		try {
 			session = openGiven(given.content());
-			file = NetworkFiles.write(session.requireNetwork(), "net");
-		} catch (NetworkSnapshots.SnapshotException | ActionException e) {
+		} catch (NetworkSnapshots.SnapshotException e) {
 			log.warn("a homework's network can't be read: {}", e.getMessage());
 			return OpResult.rejected(null, -1, null, ActionException.UNSUPPORTED_FORMAT,
 					"the network of this homework can't be opened", null);
 		}
 		String id = createChecked(ownership, ownership.ownerGuest() == null);
+		if (given.fromGallery() != null) {
+			oplog.setFromGallery(id, given.fromGallery()); // the copy keeps the model's source and licence (design §2)
+		}
 		String clientOpId = "import-" + id;
-		JSONObject args = new JSONObject().put("fileName", "homework.net")
-				.put("content", Base64.getEncoder().encodeToString(file))
-				.put(SNAPSHOT, Base64.getEncoder().encodeToString(given.content()));
+		// kept once and compressed: a large network as text takes megabytes, and each student's copy holds it
+		JSONObject args = new JSONObject().put("name", given.name())
+				.put(SNAPSHOT, Base64.getEncoder().encodeToString(gzip(given.content())));
 		OpResult result = onExecutor(id, clientOpId, net -> {
 			net.guests = ownership.ownerGuest() != null;
 			ActionResult described = actions.run(session, "describe_network", new JSONObject());
@@ -2046,15 +2051,33 @@ public class NetworkService {
 		return result;
 	}
 
+	private static byte[] gzip(byte[] bytes) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try (GZIPOutputStream zip = new GZIPOutputStream(out)) {
+			zip.write(bytes);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		return out.toByteArray();
+	}
+
+	private static byte[] gunzip(byte[] bytes) {
+		try (GZIPInputStream zip = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
+			return zip.readAllBytes();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
 	/** Reads the network an {@link #IMPORT} op logged, with the evidence it entered: none in an op from before #4119. */
 	private NetworkSession imported(OpRecord record) throws LoadException {
 		JSONObject args = new JSONObject(record.args());
-		// a homework copy (#3892): what was kept says more than its file; the file is for a version that can't read it
-		if (args.has(SNAPSHOT)) {
+		if (args.has(SNAPSHOT)) { // a homework copy (#3892)
 			try {
-				return openGiven(Base64.getDecoder().decode(args.getString(SNAPSHOT)));
-			} catch (NetworkSnapshots.SnapshotException e) {
-				log.warn("network {}: reading its file, without the table sources: {}", record.networkId(), e.getMessage());
+				return openGiven(gunzip(Base64.getDecoder().decode(args.getString(SNAPSHOT))));
+			} catch (NetworkSnapshots.SnapshotException | UncheckedIOException e) {
+				throw new LoadException("network " + record.networkId() + ": what its homework gave no longer reads: "
+						+ e.getMessage());
 			}
 		}
 		try {

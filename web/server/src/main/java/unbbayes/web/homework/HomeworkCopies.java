@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -116,9 +118,18 @@ public class HomeworkCopies {
 				throw new ActionException(made.code(), made.message(), made.hint());
 			}
 			Instant now = clock.instant();
-			jdbc.update("INSERT INTO homework_copy (network_id, homework_id, student_name, started_at, keep_until) "
-					+ "VALUES (?, ?, ?, ?, ?)", made.networkId(), found.homework().id(), typed, Timestamp.from(now),
-					Timestamp.from(found.homework().endsAt().plus(KEPT_AFTER_END)));
+			try {
+				jdbc.update("INSERT INTO homework_copy (network_id, homework_id, student_name, started_at, keep_until) "
+						+ "VALUES (?, ?, ?, ?, ?)", made.networkId(), found.homework().id(), typed, Timestamp.from(now),
+						Timestamp.from(found.homework().endsAt().plus(KEPT_AFTER_END)));
+			} catch (DataIntegrityViolationException e) {
+				// the teacher deleted the list meanwhile: a network without its tie must not stay
+				networks.delete(made.networkId());
+				return Optional.empty();
+			} catch (DataAccessException e) {
+				networks.delete(made.networkId());
+				throw e;
+			}
 			return Optional.of(new Mine(made.networkId(), typed));
 		}
 	}

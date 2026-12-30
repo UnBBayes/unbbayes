@@ -2,6 +2,7 @@ package unbbayes.web.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.http.HttpResponse;
@@ -391,5 +392,21 @@ class HomeworkTest {
 				log.delete(id);
 			});
 		}
+	}
+
+	@Test
+	void aCopyOfAGalleryModelKeepsItsSourceAndIsNotTheStudentsOwnCopy() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		HttpResponse<String> model = teacher.script("POST", "/api/networks", "{\"from\":\"asia@1\"}");
+		assertEquals(201, model.statusCode(), model.body());
+		String link = linkOf(teacher, new JSONObject(model.body()).getString("id"));
+
+		TestBrowser student = signedIn("Bia");
+		String copy = copy(student, link, "Bia");
+		assertEquals("asia@1",
+				new JSONObject(student.send("GET", "/api/networks/" + copy, null).body()).getString("from"));
+		HttpResponse<String> own = student.script("POST", "/api/networks", "{\"from\":\"asia@1\"}");
+		assertEquals(201, own.statusCode(), "opening the model makes another network: " + own.body());
+		assertNotEquals(copy, new JSONObject(own.body()).getString("id"));
 	}
 }

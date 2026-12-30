@@ -272,7 +272,9 @@ public class PostgresOpLog implements OpLog {
 					+ "FROM network n "
 					+ "JOIN LATERAL (SELECT version, created_at FROM op WHERE op.network_id = n.id ORDER BY version DESC LIMIT 1) "
 					+ "l ON true "
-					+ "WHERE n.from_gallery IS NOT NULL AND n.deleted_at IS NULL AND " + whose
+					// a copy of homework is the homework's, not the gallery copy that opening the model again gives back (#3892)
+					+ "WHERE n.from_gallery IS NOT NULL AND n.deleted_at IS NULL "
+					+ "AND NOT EXISTS (SELECT 1 FROM homework_copy c WHERE c.network_id = n.id) AND " + whose
 					+ " ORDER BY l.created_at DESC, n.id",
 					(rs, row) -> new Copy(rs.getString("id"), rs.getString("from_gallery"), rs.getLong("version"),
 							instant(rs, "last_change"), rs.getBoolean("shared")),
