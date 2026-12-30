@@ -1308,11 +1308,24 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return plan == null ? null : plan.getEntry(node);
 		}
 
-		/** @return why the decision has no expected values yet, where it is the evidence that stands in the way, or null */
+		/**
+		 * The decision that such a reason says to make says the same, so that it doesn't send the user back. If two decisions have a
+		 * reason of their own, the earlier one's counts.
+		 *
+		 * @return why the decision has no expected values yet, where it is the evidence that stands in the way, or null
+		 */
 		private String getMissingReason(Node node) {
 			BestPlan.Entry entry = getEntry(node);
-			MissingUtilities why = entry == null || entry.getStatus() != BestPlan.Status.DECIDE_FIRST ? null : missing.get(node);
-			return why == null ? null : why.getText((DecisionNode) node, this::getName, ResourceController.newInstance().getDefaultLocale());
+			if (entry == null || entry.getStatus() != BestPlan.Status.DECIDE_FIRST || missing.isEmpty()) {
+				return null;
+			}
+			DecisionNode without = node instanceof DecisionNode && missing.containsKey(node) ? (DecisionNode) node : null;
+			if (without == null) {
+				Map.Entry<DecisionNode, MissingUtilities> earliest = missing.entrySet().iterator().next();
+				without = earliest.getValue().getDecision() == node ? earliest.getKey() : null;
+			}
+			return without == null ? null
+					: missing.get(without).getText(without, this::getName, ResourceController.newInstance().getDefaultLocale());
 		}
 
 		@Override
@@ -1380,7 +1393,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			case TOO_MANY_RESULTS:
 				return words.getString("beliefCardDependsOnKnown");
 			default:
-				String first = entry.getDecision() == null ? openDecision : entry.getDecision();
+				if (getMissingReason(node) != null) {
+					return null; // its own sentence says what to do
+				}
+				// where evidence stands in the way, the other cards name the decision that the sentence names
+				String first = !missing.isEmpty() ? missing.values().iterator().next().getDecision().getName()
+						: entry.getDecision() == null ? openDecision : entry.getDecision();
 				return node.getName().equals(first) ? null : decide(decideFirst, first); // a decision doesn't wait for itself
 			}
 		}

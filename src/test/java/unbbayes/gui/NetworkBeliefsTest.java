@@ -461,6 +461,14 @@ public class NetworkBeliefsTest {
 			assertTrue(heard, heard.startsWith("First") && heard.contains("s0, ?") && heard.contains("s1, ?"));
 			assertEquals("no number assumes anything", "", said("decisionAssumes"));
 			assertEquals("", beliefs().getMostLikelyText(first));
+			// no card says to decide something whose own card sends the user back
+			assertEquals("the decision that the sentence names says the same", reason, beliefs().getAssumedSentence(second));
+			beliefs().choose(second);
+			String named = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(named, named.startsWith("Second. s0, ?"));
+			beliefs().choose(order);
+			String waits = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(waits, waits.startsWith("Order, Decide Second first"));
 			beliefs().observe((TreeVariable) second, Observation.is(0)); // what the sentence asks for
 		});
 		EdtTestSupport.runOnEdt(() -> {
