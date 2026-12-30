@@ -54,6 +54,7 @@ public final class Prowl2Mockups {
 			s.put("19-separate-menu", () -> knowledgeMenu(true));
 			s.put("20-some-not-added", Prowl2Mockups::someNotAdded);
 			s.put("21-connect-first", Prowl2Mockups::connectFirst);
+			s.put("22-damaged", Prowl2Mockups::damaged);
 		});
 	}
 
@@ -155,6 +156,18 @@ public final class Prowl2Mockups {
 		return editor(car(), 0, carTree("Speed_MFrag", "Speed_MFrag"), speedCanvas(), ins, read());
 	}
 
+	// ---- 22: the file is damaged ----
+
+	/** What the file lacked comes first, because saving over the file would lose it for good. */
+	static JComponent damaged() {
+		JComponent ins = MebnEditor2Mockups.inspector(null, t("What was read", "O que foi lido"), DesignKit.strong(t("Missing in the file", "O que falta no arquivo")), g(6),
+				DesignKit.note(t("<b>The .ubf file ends too early.</b> The places and colors of nodes and the order of time steps may be missing. The rest comes from the .owl file.", "<b>O arquivo .ubf termina antes do fim.</b> Podem faltar o lugar e a cor dos nós e a ordem dos passos de tempo. O resto vem do arquivo .owl."), 172, true), g(6),
+				say(t("If you have another copy, open that one.", "Se você tem outra cópia, abra essa cópia.")), g(4), left(DesignKit.link(t("Details", "Detalhes"))), g(18),
+				DesignKit.strong(t("The model", "O modelo")), g(6), fact("MFrags", "6"), g(3), fact(t("Resident nodes", "Nós residentes"), "12"), g(16), DesignKit.strong(t("The facts", "Os fatos")), g(6), fact(t("Entities", "Entidades"), "11"), g(3), fact(t("Observations", "Observações"), "20"), g(18),
+				DesignKit.strong(t("To look at", "Para conferir")), g(6), say(t("3 nodes don't say how their arguments match their property.", "3 nós não dizem como seus argumentos correspondem à propriedade.")), g(8), DesignKit.row(8, DesignKit.button(t("Show them", "Mostrar")), DesignKit.push()));
+		return editor(car(), 0, carTree("Speed_MFrag", "Speed_MFrag"), speedCanvas(), ins, t("Opened in part: VehicleIdentification.ubf is incomplete.", "Aberto em parte: VehicleIdentification.ubf está incompleto."));
+	}
+
 	// ---- 2: more than one plug-in can open the file ----
 
 	static JComponent dialog(JComponent base, String title, JComponent content, int w, int h, JComponent... buttons) {
@@ -176,8 +189,8 @@ public final class Prowl2Mockups {
 		JComponent c = DesignKit.column(DesignKit.wrapped(t("<b>VehicleIdentification.ubf</b><br>More than one plug-in can open this file. How should UnBBayes read it?", "<b>VehicleIdentification.ubf</b><br>Mais de um plug-in pode abrir este arquivo. Como o UnBBayes deve lê-lo?"), 370, 13f, DesignKit.p.text()), g(14),
 				CoreMockups.algorithm(t("PR-OWL 2 model (PR-OWL 2)", "Modelo PR-OWL 2 (PR-OWL 2)"), t("Opens quickly. Enough to edit the model and ask questions.", "Abre rápido. Basta para editar o modelo e fazer perguntas."), true), g(4),
 				CoreMockups.algorithm(t("PR-OWL 2 model with Protégé's editor (PR-OWL 2 Protégé)", "Modelo PR-OWL 2 com o editor do Protégé (PR-OWL 2 Protégé)"), t("Also edits the classes, properties and individuals of the ontology.", "Também edita as classes, propriedades e indivíduos da ontologia."), false), g(14),
-				CoreMockups.box(t("Remember for this file", "Lembrar para este arquivo"), true));
-		return dialog(base, t("Open as…", "Abrir como…"), c, 560, 318, DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary(t("Open", "Abrir")));
+				CoreMockups.box(t("Remember for this file", "Lembrar para este arquivo"), true), DesignKit.pad(DesignKit.caption(t("To choose again: File › Open as…", "Para escolher de novo: Arquivo › Abrir como…")), 0, 24, 0, 0));
+		return dialog(base, t("Open as…", "Abrir como…"), c, 560, 340, DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary(t("Open", "Abrir")));
 	}
 
 	// ---- 3: a node and its property ----
@@ -340,8 +353,8 @@ public final class Prowl2Mockups {
 		JComponent ins = MebnEditor2Mockups.inspector(M, t("Imported ontology", "Ontologia importada"), DesignKit.strong(t("Name", "Nome")), g(4), say("unbbayesConfiguration<br>Transition.owl"), g(16),
 				DesignKit.strong(t("Address (IRI)", "Endereço (IRI)")), g(4), say("http://www.cic.unb.br/TES/2010/<br>02/shou/unbbayesConfiguration<br>Transition.owl"), g(16), DesignKit.strong(t("Read from", "Lida de")), g(4),
 				say(t("A file with the same name, in this model's folder.", "Um arquivo com o mesmo nome, na pasta deste modelo.")), g(16), DesignKit.strong(t("Imported by", "Importada por")), g(4), say("FeatureRecommendation10.owl"), g(18),
-				DesignKit.row(8, DesignKit.button(t("Remove the import…", "Remover a importação…")), DesignKit.push()), g(8),
-				DesignKit.note(t("<b>unbbayesFeatureModel.owl goes with it,</b> because only this one imports it. The model uses 59 names from there.", "<b>unbbayesFeatureModel.owl sai junto,</b> porque só esta a importa. O modelo usa 59 nomes de lá."), 172, true));
+				DesignKit.strong(t("If you remove it", "Se você a remover")), g(4), say(t("unbbayesFeatureModel.owl goes with it, because only this one imports it. The model uses 59 names from there.", "unbbayesFeatureModel.owl sai junto, porque só esta a importa. O modelo usa 59 nomes de lá.")), g(8),
+				DesignKit.row(8, DesignKit.button(t("Remove the import…", "Remover a importação…")), DesignKit.push()));
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
 		x.add(mid);
 		x.add(DesignKit.fixed(CoreMockups.framed(ins, 1, 0), 284), BorderLayout.EAST);
@@ -364,7 +377,7 @@ public final class Prowl2Mockups {
 		if (on == 1) {
 			c.addAll(List.of(g(4), CoreMockups.algorithm(t("In the ontology, with Protégé's reasoner", "Na ontologia, com o raciocinador do Protégé"), t("The same facts, and you choose the program that reasons about them.", "Os mesmos fatos, e você escolhe o programa que raciocina sobre eles."), true)));
 		}
-		c.addAll(List.of(g(4), CoreMockups.algorithm(t("In evidence files (PowerLoom)", "Em arquivos de evidências (PowerLoom)"), t("The default one. It comes with MEBN and needs no settings.", "A base padrão. Vem com o MEBN e não precisa de configuração."), false), g(18)));
+		c.addAll(List.of(g(4), CoreMockups.algorithm(t("In evidence files (PowerLoom)", "Em arquivos de evidências (PowerLoom)"), t("For facts in evidence files (.plm) beside the model.", "Para fatos em arquivos de evidências (.plm) ao lado do modelo."), false), g(18)));
 		if (rl) {
 			c.addAll(List.of(DesignKit.section(t("Connection", "Conexão")), g(8), DesignKit.row(10, DesignKit.fixed(DesignKit.body(t("Address", "Endereço")), 100), DesignKit.field("http://localhost:7200/", "")), g(8),
 					DesignKit.row(10, DesignKit.fixed(DesignKit.body(t("Repository", "Repositório")), 100), DesignKit.field("procurement", "")), g(10), DesignKit.row(10, DesignKit.gap(1), DesignKit.primary(t("Connect", "Conectar")), DesignKit.push(), DesignKit.body(t("Not connected", "Não conectado"))), g(12),
@@ -397,7 +410,7 @@ public final class Prowl2Mockups {
 		if (apart) { // the lists of the MEBN editor, with the ontologies of the folder
 			c.addAll(List.of(MebnEditor2Mockups.heading(t("In this model's folder", "Na pasta deste modelo"), t("Each one adds to what is loaded.", "Cada uma se soma ao que já está carregado.")), MebnEditor2Mockups.evidence("VehicleFacts.owl", null, true, false), MebnEditor2Mockups.evidence("VehicleFacts-night.owl", null, false, true), MebnEditor2Mockups.line()));
 		}
-		c.addAll(List.of(DesignKit.item(4, null, t("Load evidence", "Carregar evidências") + dots, null, !apart), DesignKit.item(4, null, t("Save evidence", "Salvar evidências") + dots, null, false), DesignKit.item(4, null, t("Clear evidence…", "Limpar evidências…"), null, false), MebnEditor2Mockups.line(),
+		c.addAll(List.of(DesignKit.item(4, null, t("Load evidence", "Carregar evidências") + dots, null, !apart), DesignKit.item(4, null, apart ? t("Save evidence…", "Salvar evidências…") : t("Save the model with its evidence", "Salvar o modelo com as evidências"), null, false), DesignKit.item(4, null, t("Clear evidence…", "Limpar evidências…"), null, false), MebnEditor2Mockups.line(),
 				DesignKit.item(4, null, t("Choose another knowledge base…", "Escolher outra base…"), null, false)));
 		menu.add(DesignKit.all(c));
 		DesignKit.pad(menu, 6, 4, 6, 4);
@@ -602,7 +615,7 @@ public final class Prowl2Mockups {
 		String formula = "isParticipantIn(enterprise, procurement) → isResponsibleFor(person, enterprise)";
 		JComponent ins = unanswered(DesignKit.note(t("<b>The triplestore can't check a condition of SuspiciousProcurement_MFrag.</b><br>It has no way to ask for → (implies).", "<b>O triplestore não consegue verificar uma condição de SuspiciousProcurement_MFrag.</b><br>Não há como perguntar por → (implica)."), 178, true), g(10),
 				DesignKit.caption(t("The condition", "A condição")), g(3), say(formula.replace(" → ", "<br>→ ")), g(6), left(DesignKit.link(t("Show the condition", "Mostrar a condição"))), g(14),
-				DesignKit.caption(t("What helps", "O que ajuda")), g(3), say(t("Split it into conditions that say one thing each. A triplestore can check a node, ¬ and a node, and = between two things.", "Divida-a em condições que digam uma coisa cada. Um triplestore verifica um nó, ¬ e um nó, e = entre duas coisas.")));
+				DesignKit.caption(t("What helps", "O que ajuda")), g(3), say(t("If both sides must be true, write them as two conditions, without →. A triplestore can check a node, ¬ and a node, and = between two things.", "Se os dois lados precisam ser verdadeiros, escreva-os como duas condições, sem →. Um triplestore verifica um nó, ¬ e um nó, e = entre duas coisas.")));
 		return editor(fraud(t("Triplestore: connected", "Triplestore: conectado")), 0, fraudTree(), fraudCanvas(true), ins, t("The question was not answered.", "A pergunta não foi respondida."));
 	}
 

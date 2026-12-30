@@ -75,7 +75,23 @@ With nothing to look at, that part isn't there.
 ![A window asks how to read VehicleIdentification.ubf, with PR-OWL 2 chosen and PR-OWL 2 with the editor of Protégé as the other choice](../assets/design/prowl2/light/02-open-as.png#only-light)
 ![A window asks how to read VehicleIdentification.ubf, with PR-OWL 2 chosen and PR-OWL 2 with the editor of Protégé as the other choice](../assets/design/prowl2/dark/02-open-as.png#only-dark)
 
-**Picture 2.** UnBBayes asks only when more than one plug-in can open the file. **Remember for this file** is on. *File › Open as…* asks again.
+**Picture 2.** UnBBayes asks only when more than one plug-in can open the file. **Remember for this file** is on. *File › Open as…* asks again, and the window says so.
+
+![The vehicle model from a damaged file: the panel first says what is missing in the file, then what was read](../assets/design/prowl2/light/22-damaged.png#only-light)
+![The vehicle model from a damaged file: the panel first says what is missing in the file, then what was read](../assets/design/prowl2/dark/22-damaged.png#only-dark)
+
+**Picture 22.** Today a window lists the **reading warnings** when a file opens. They move to the panel, above *What was read*, under **Missing in the file**, one note each. *Details* opens today's full text, and a note about one node has a link to it.
+*To look at* is different: nothing was lost there, and the person can settle it. The warnings:
+
+| Today's warning | Its note |
+|---|---|
+| The `.ubf` ends too early · entities without a place in their order | As in picture 22 · *{0} have no place in the order.* with **Put them in order**, to the list of entities |
+| A state couldn't be read | *The state {0} of {1} couldn't be read, so its table may not fit.* with a link to the node |
+| A type without the one above it · types that the file makes the same | *{0} was read without the type above it.* · *{0} were read as separate types.* |
+| Decision or utility nodes | *{0} were read as ordinary nodes, so don't trust the answers. The MEDG plug-in reads them.* |
+| A part of a condition is missing | MEBN's own message, unchanged: MEBN shows it, not the plug-in |
+
+**Saving over such a file** would lose for good what is missing, so the first **Save** asks: *{0} was read with parts missing. Save over it?* with **Save as…** (the default), **Save over it** and **Cancel**. Until the panel has these notes, today's window stays.
 
 ![The procurement model, laid out, and the panel says that there are no Lot entities yet, with the evidence file of the folder to load](../assets/design/prowl2/light/12-no-entities.png#only-light)
 ![The procurement model, laid out, and the panel says that there are no Lot entities yet, with the evidence file of the folder to load](../assets/design/prowl2/dark/12-no-entities.png#only-dark)
@@ -142,7 +158,8 @@ For `pr-owl2.owl` the panel says *Every PR-OWL 2 model imports this one, so it c
 ![The Knowledge base menu with the facts in the ontology: load, save, clear, choose another knowledge base](../assets/design/prowl2/light/15-knowledge-menu.png#only-light)
 ![The Knowledge base menu with the facts in the ontology: load, save, clear, choose another knowledge base](../assets/design/prowl2/dark/15-knowledge-menu.png#only-dark)
 
-**Picture 15.** The menu, with the facts in the model's ontology.
+**Picture 15.** The menu, with the facts in the model's ontology. The model and its facts are one file there, so the menu says **Save the model with its evidence**, and it does what **File › Save** does: it writes the `.ubf` and the `.owl`, keeps the old files when
+something goes wrong, and shows Core's messages. Today it writes only the `.owl`, at once, without that care, so the two files can stop matching.
 
 ![The Knowledge base menu with a separate file: the ontology files of the folder, with a tick on the one loaded](../assets/design/prowl2/light/19-separate-menu.png#only-light)
 ![The Knowledge base menu with a separate file: the ontology files of the folder, with a tick on the one loaded](../assets/design/prowl2/dark/19-separate-menu.png#only-dark)
@@ -208,7 +225,7 @@ For `pr-owl2.owl` the panel says *Every PR-OWL 2 model imports this one, so it c
 ![O painel Perguntar em português: a condição que o triplestore não consegue verificar](../assets/design/prowl2/light-pt/13-not-checked.png#only-light)
 ![O painel Perguntar em português: a condição que o triplestore não consegue verificar](../assets/design/prowl2/dark-pt/13-not-checked.png#only-dark)
 
-The longer words fit at 1280 pixels. All 21 pictures were painted in Portuguese, light and dark, and are in `docs/assets/design/prowl2/light-pt` and `dark-pt`.
+The longer words fit at 1280 pixels. All 22 pictures were painted in Portuguese, light and dark, and are in `docs/assets/design/prowl2/light-pt` and `dark-pt`.
 
 ## States
 
@@ -238,8 +255,9 @@ Each is a sentence in the place where it happened, with **Details** for the prog
 
 ## Behaviour, keyboard and accessibility
 
-- **Undo.** *Change…*, the arguments, *Use this*, *Remove the link* and a new node are one step each, with the ontology's part. Until *Undo* covers the ontology's part, *Remove the link* keeps today's question.
-  Removing an import or a property asks first, because it can't be undone.
+- **Undo.** *Change…*, the arguments, *Use this*, *Remove the link* and a new node are one step each, with the ontology's part. So are creating, renaming and deleting an entity type, which change a class of the ontology.
+  This is **item 13** of the [plan](#plan) and isn't built: today *Undo* leaves the ontology as it is. **Until then**, *Remove the link* and deleting an entity type keep today's questions, which say that it can't be undone.
+  Removing an import or a property always asks first, because it can't be undone.
 - **Without a mouse.** *Make a node from a property…* does what the drag does. In *Imports*, the arrow keys go from card to card along the arrows, and *Enter* moves to the panel. *Shift F10* opens a card's menu.
 - **Order of the focus.** *Properties to nodes*: filter, list, its buttons, *Show*, table, panel. *Imports*: the two buttons, cards, panel. *Ask*: a problem comes before the fields, and its link is the next stop.
 - **Screen readers.** A card's name is *{name}, {where from}, imported by {name}*. A row reads the node, its property and its arguments, and *to look at* when there is a warning. The notes of pictures 8, 13, 20 and 21 are read when they appear.
@@ -249,7 +267,7 @@ Each is a sentence in the place where it happened, with **Details** for the prog
 
 ## Every function has a place
 
-The 65 functions of the three plug-ins today. *Built* means in the code of MEBN 2.0 and the plug-ins (#2217); the numbers are the items of the [plan](#plan).
+The 70 functions of the three plug-ins today. *Built* means in the code of MEBN 2.0 and the plug-ins (#2217); the numbers are the items of the [plan](#plan).
 
 ### Open and save
 
@@ -259,10 +277,14 @@ The 65 functions of the three plug-ins today. *Built* means in the code of MEBN 
 | Open an `.owl` file directly | The same | partly: as above (1) |
 | Two errors on opening a `.ubf`: it was written by a newer version that can't be read here, or its `.owl` is missing | The same two cases, as a sentence that names the file ([When something goes wrong](#when-something-goes-wrong)) | to build, 1 |
 | Choose the reader: *UnBBayes File with PR-OWL 2 and structural reasoner* · *…with PR-OWL 2.0* · *…with PR-OWL 2 RL* · *PR-OWL 2.0 (simple mode)* | Read from the file's content. **Open as…** asks only when two can open it (picture 2). *Simple mode*, which seems not to be in the published plug-in, gives the same model as *PR-OWL 2*, so it is one choice | partly: it asks when two plug-ins can open it, with their technical names (3) |
+| The window of reading warnings on opening | **Missing in the file**, in the panel (picture 22) | the window; the panel is to build (2) |
+| *UnBBayes File with PR-OWL 1 in OWL2*, which only opens files | A choice of its own in **Open as…**: *PR-OWL 1 model written in OWL 2*. A `.ubf` that is recognised opens without a question. **Save as…** offers *PR-OWL 2* and *MEBN*, since this format can't be written | partly: it opens, with its technical name (3) |
+| An older `.ubf` with PR-OWL 1 | MEBN's own reader opens it, as today: *MEBN model*. The PR-OWL 2 readers don't recognise it | yes; the plain name with item 3 |
 | Save as `.ubf` and `.owl` | **Save**: the format the file was opened in, without a question | yes |
 | The same question about readers when you save, which is also how you change the format | **File › Save as…** › **Format** (picture 17). | partly: the format is asked; what each one keeps is to build (9) |
 | Saving also writes this session's answers in the ontology, without saying so | A box in **Save as…** with their number (picture 17), only for the format *PR-OWL 2*, the only one that writes them today. **Save** goes on writing them. | to build, 9 |
 | Opening reads the answers saved in the ontology | Stays. No window lists them today, and none does here | yes |
+| A save that is refused, because something would be lost: conditions that a PR-OWL 2 file can't keep, or a formula that names something deleted | The same sentences, in Core's message for a file that wasn't saved, with a link to each condition and **Save as…**. The old files stay as they were | partly: the sentences; the links are to build (9) |
 | Question before writing over a file; the safe save that keeps the old file; the message when a formula names something deleted | Core's own messages, unchanged | yes |
 
 ### Properties to nodes, today *Property2Node*
@@ -323,9 +345,15 @@ The 65 functions of the three plug-ins today. *Built* means in the code of MEBN 
 | Error when the reasoner can't be used | A note under the choice, and the reasoner used before stays ([words](#when-something-goes-wrong)) | to build, 8 |
 | *Confirm* · *Cancel* | **OK** · **Cancel**, as in MEBN's options | yes |
 | Load the facts | **Knowledge base** menu › **Load evidence** (picture 15) | yes |
-| Save the facts and entities in the ontology | The same menu › **Save evidence**. | yes |
+| Save the facts and entities in the ontology, at once and in place | The same menu › **Save the model with its evidence**, which is **File › Save** (picture 15) | partly: it writes only the `.owl`, without the safe save (8) |
 | Save the facts in another file, when they are kept apart. It asks where | The same menu › **Save evidence…** (picture 19), which asks where. **Load evidence…** asks too. | yes |
 | Clear the facts | The same menu › **Clear evidence…**. | yes |
+
+### Entity types
+
+| Today | Where it goes | Built |
+|---|---|---|
+| Creating, renaming or deleting an entity type changes the class in the ontology at once. *Undo* doesn't bring it back | The same, in MEBN's **Entities**. Deleting asks, and says what goes with it. With item 13, *Undo* brings the class back too | yes, but for *Undo* (13) |
 
 ### Triplestore
 
@@ -370,6 +398,17 @@ The pictures have the words, in English and in Portuguese, and each pair is in `
 | *Database URL* · *Repository name* | *Address* · *Repository* — *Endereço* · *Repositório* |
 | *Remove the link between…? …This can't be undone.* | No question, once *Undo* covers it |
 
+New, and not in a picture:
+
+| English | Português |
+|---|---|
+| {0} have no place in the order. · Put them in order | {0} não têm lugar na ordem. · Pôr em ordem |
+| The state {0} of {1} couldn't be read, so its table may not fit. | Não foi possível ler o estado {0} de {1}, então a tabela dele pode não servir. |
+| {0} was read without the type above it. · {0} were read as separate types. | {0} foi lido sem o tipo acima dele. · {0} foram lidos como tipos separados. |
+| {0} were read as ordinary nodes, so don't trust the answers. The MEDG plug-in reads them. | {0} foram lidos como nós comuns, então não confie nas respostas. O plug-in MEDG sabe lê-los. |
+| {0} was read with parts missing. Save over it? · Save over it | {0} foi lido com partes faltando. Salvar por cima? · Salvar por cima |
+| PR-OWL 1 model written in OWL 2 | Modelo PR-OWL 1 escrito em OWL 2 |
+
 The numbers in the pictures come from the plug-ins' own examples: *VehicleIdentification* (96.8 %, with PR-OWL 2 1.1.1) and *FraudInPublicProcurement* (70.1 %, with PR-OWL 2 RL 1.0.11, from the example's files in memory).
 The case that nothing answers at the address is an illustration.
 
@@ -407,7 +446,7 @@ The case that nothing answers at the address is an illustration.
 
 **D4. Imports go only into the model's own ontology.** Only that one is saved. Writing into other people's ontologies would be a new function, with its own risks.
 
-**D5. *Remove the link* doesn't ask, and removing an import does.** The first can be undone.
+**D5. *Remove the link* doesn't ask, and removing an import does.** The first can be undone, once item 13 is built. Until then it asks.
 
 **D6. Protégé's editor isn't redesigned.** It is another project's program. We design its frame.
 
@@ -415,7 +454,8 @@ The case that nothing answers at the address is an illustration.
 
 - **Large ontologies.** Counting what an import brings, and which of its names the model uses, must not hold up the opening. The cards can show the counts when they are ready.
 - **An MFrag without positions (item 10).** No code that arranges it was found. If the editor does it already, only the status line is left.
-- **Undo for the ontology's part** isn't there yet. Its cost isn't known; the question stays until then.
+- **Undo for the ontology's part** (item 13) isn't there yet, and its cost isn't known. If it can't be ready for 5.0, the questions stay and nothing else changes.
+- **To check while building:** a node that is pasted keeps its link and its arguments; a type can't take the name of a class that is there already, so that no class loses what the ontology says about it.
 - **Observations of a relation between three things** were once found when loaded and not when asked ([#250](https://github.com/UnBBayes/unbbayes/issues/250), of 2016). Item 5 lets people make such links easily, so check it first.
 - **New property…**, **Add…** and **Remove…** are the only new functions here. They can wait: with Protégé, its own editor does this.
 
@@ -425,10 +465,13 @@ The order is by what helps most. A to D are for Core 5.0. The Uber TL confirms t
 
 | Phase | Builds (items of #4794) | Done when |
 |---|---|---|
-| **A. Open and ask** | 1 facts used on opening · 2 what was read, what to look at · 8 options by where the facts are | *VehicleIdentification* is opened and *Tracked* is asked without touching an option; *ProcurementRedFlags* still loads its `.plm` |
-| **B. Properties** | 4 the property in the node's panel · 5 arguments in the panel, with a suggestion · 6 the list beside the table, a node without a mouse | The three nodes to look at in *VehicleIdentification* are settled with the keyboard only, saved, and opened again with the same links |
+| **A. Open and ask** | 1 facts used on opening · 2 what was read, what to look at · 8 options by where the facts are, and one way to save them | *VehicleIdentification* is opened and *Tracked* is asked without touching an option; *ProcurementRedFlags* still loads its `.plm` |
+| **B. Properties** | 4 the property in the node's panel · 5 arguments in the panel, with a suggestion · 6 the list beside the table, a node without a mouse · **13, new:** *Undo* with the ontology's part | The three nodes to look at in *VehicleIdentification* are settled with the keyboard only, saved, and opened again with the same links |
 | **C. A triplestore's problems** | 12 the condition named, with its link; *Connect first* with its link | Both cases are shown in *Ask*, and the link lands on the condition or on *Address* |
 | **D. Open as, save as** | 3 asked by content, with plain names (with #2223) · 9 *Save as…* · 10 arranging | A file that only one plug-in recognises opens without a question. Pictures 2, 12 and 17 match, in both themes and both languages |
 | **E. May come after 5.0** | 7 imports as a drawing · 11 Protégé's tab | Until then *Imports* is the list that #2217 built, and *Reasoner › Synchronize Reasoner* stays in Protégé's menu |
+
+**Item 13 is new in this page**, and items 2, 8 and 9 grew: the reading warnings, one way to save, and the links in a refused save. **In every phase**, the texts come in English and in Portuguese ([#602](https://github.com/UnBBayes/unbbayes/issues/602)), and the options page is read in the dark theme too
+([#3476](https://github.com/UnBBayes/unbbayes/issues/3476), closed by phase A).
 
 In each phase, the tutorial's pictures ([#3815](https://github.com/UnBBayes/unbbayes/issues/3815)) are taken again, in English and in Portuguese.
