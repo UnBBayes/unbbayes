@@ -720,8 +720,10 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	 * The approximate joint probability puts a millionth in the place of each zero, so that a condition that can't be
 	 * still has a conditional probability. This asks the approximation again with the zeros left as they are.
 	 *
-	 * @return true if the joint probability of the two states is exactly 0 although the origin can be in its state.
-	 *         False also where the origin can't: then only the millionth says anything about the arc.
+	 * @return true if the joint probability of the two states is exactly 0 although the origin can be in its state and
+	 *         the destination in its state. False also where the origin can't: then only the millionth says anything about
+	 *         the arc. And where the destination can't, whatever the origin does: the origin makes no difference there
+	 *         (0 / 0), which the millionths show.
 	 */
 	private static boolean isRuledOut(ApproximateMutualInformationAlgorithmWrapper calculator, ProbabilisticNode origin,
 			int originState, ProbabilisticNode destination, int destinationState) {
@@ -737,14 +739,16 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		int destinationIndex = joint.getVariableIndex(destination);
 		double both = 0;
 		double originOnly = 0;
+		double destinationOnly = 0;
 		for (int cell = 0; cell < joint.tableSize(); cell++) {
 			int[] states = joint.getMultidimensionalCoord(cell);
 			if (states[originIndex] == originState) {
 				originOnly += joint.getValue(cell);
 				both += states[destinationIndex] == destinationState ? joint.getValue(cell) : 0;
 			}
+			destinationOnly += states[destinationIndex] == destinationState ? joint.getValue(cell) : 0;
 		}
-		return both == 0 && originOnly > 0;
+		return both == 0 && originOnly > 0 && destinationOnly > 0;
 	}
 
 	/**

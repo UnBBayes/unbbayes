@@ -18,23 +18,30 @@ public class BayesFactorImpossibleStateTest {
 
 	@Test
 	public void aStateThatCantBeIsMinusInfinity() throws Exception {
-		assertEquals(Float.NEGATIVE_INFINITY, strength(0f), 0f);
+		assertEquals(Float.NEGATIVE_INFINITY, strength(0f, 0.5f), 0f);
+	}
+
+	/** 0 / 0: the grass is never wet, so the sprinkler makes no difference. */
+	@Test
+	public void aStateThatCantBeWhateverTheOriginDoesIsNoInfluence() throws Exception {
+		assertEquals(0f, strength(0f, 0f), 1e-3f);
 	}
 
 	/** A small probability is not a zero: log2(P(wet | on) / P(wet | off)). */
 	@Test
 	public void aStateOfAboutAMillionthKeepsItsStrength() throws Exception {
 		for (float small : new float[] { 1e-6f, 2e-7f }) {
-			assertEquals("P " + small, Math.log(small / 0.5) / Math.log(2), strength(small), 1e-3);
+			assertEquals("P " + small, Math.log(small / 0.5) / Math.log(2), strength(small, 0.5f), 1e-3);
 		}
 	}
 
 	/**
-	 * @param wetIfOn P(wet | sprinkler on), whatever the rain; P(wet | off) is 0.5
+	 * @param wetIfOn P(wet | sprinkler on), whatever the rain
+	 * @param wetIfOff P(wet | sprinkler off), whatever the rain
 	 * @return the strength of the arc from the sprinkler to the grass, with the finding <i>on</i> and the main state
 	 *         <i>wet</i>
 	 */
-	private static float strength(float wetIfOn) throws Exception {
+	private static float strength(float wetIfOn, float wetIfOff) throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("grass");
 		ProbabilisticNode sprinkler = node(net, "Sprinkler", "on", "off");
 		ProbabilisticNode rain = node(net, "Rain", "yes", "no");
@@ -45,7 +52,7 @@ public class BayesFactorImpossibleStateTest {
 		fill(sprinkler, 0.5f, 0.5f);
 		fill(rain, 0.5f, 0.5f);
 		// the grass first, then the sprinkler, then the rain
-		fill(grass, wetIfOn, 1 - wetIfOn, 0.5f, 0.5f, wetIfOn, 1 - wetIfOn, 0.5f, 0.5f);
+		fill(grass, wetIfOn, 1 - wetIfOn, wetIfOff, 1 - wetIfOff, wetIfOn, 1 - wetIfOn, wetIfOff, 1 - wetIfOff);
 
 		BayesFactorEdgeStrengthAlgorithm algorithm = new BayesFactorEdgeStrengthAlgorithm(new JunctionTreeAlgorithm());
 		algorithm.setNetwork(net);
