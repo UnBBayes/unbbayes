@@ -3829,16 +3829,18 @@ public class MEBNEditor extends JPanel {
 			keepPlaces();
 			List<MFragNodeShape> moved = nodeShapes();
 			moved.removeIf(one -> one != shape && !UShape.STATE_SELECTED.equals(one.getState()));
+			dragName = moveName(moved); // those the user moved, not those that make room
 			settle(moved);
 			nodesPlaced();
 		}
 
 		/** Aligning or distributing nodes can put them on each other: then they move apart. */
-		private void moveNodes(Runnable command) {
+		private void moveNodes(Runnable command, String name) {
 			if (waits()) {
 				return;
 			}
 			Map<Node, Spot> was = spots();
+			int chosen = selectedShapes().size();
 			List<Rectangle> before = bodies(nodeShapes());
 			command.run();
 			List<MFragNodeShape> shapes = nodeShapes();
@@ -3852,7 +3854,33 @@ public class MEBNEditor extends JPanel {
 			forgetOffer();
 			keepPlaces();
 			nodesPlaced();
-			addMove(was);
+			addMove(was, words.get(name, chosen));
+		}
+
+		private List<MFragNodeShape> selectedShapes() {
+			List<MFragNodeShape> selected = nodeShapes();
+			selected.removeIf(one -> !UShape.STATE_SELECTED.equals(one.getState()));
+			return selected;
+		}
+
+		/** @return what <i>Edit</i> calls the drag of these nodes: with the name of a single one, else with how many */
+		private String moveName(List<MFragNodeShape> moved) {
+			if (moved.size() != 1) {
+				return words.get("moveMany", moved.size());
+			}
+			String name = shortName(moved.get(0).getNode());
+			// at most 40 letters come after Undo
+			int most = 40 - words.get("moveOne", "").length();
+			return words.get("moveOne", name.length() <= most ? name : name.substring(0, most - 1) + "\u2026");
+		}
+
+		/** @return a node's name without arguments; a context node has only an internal one, so its text on the canvas */
+		private String shortName(Node node) {
+			Part part = Part.of(node);
+			String label = Part.label(node, words);
+			int arguments = label.indexOf('(');
+			return part == Part.RESIDENT || part == Part.INPUT ? arguments < 0 ? label : label.substring(0, arguments)
+					: part == Part.VARIABLE ? node.getName() : label;
 		}
 
 		/** @return where every node of the MFrag is, on the canvas and in the model */
@@ -3870,12 +3898,15 @@ public class MEBNEditor extends JPanel {
 
 		/** Where the nodes were when the mouse was pressed on one of them; null else. */
 		private transient Map<Node, Spot> pressed;
+		/** What the drag is called, once the node was let go somewhere else. */
+		private transient String dragName;
 
 		/** The end of a drag, or of a click. */
 		private void released() {
 			if (pressed != null) {
-				addMove(pressed);
+				addMove(pressed, dragName != null ? dragName : moveName(selectedShapes()));
 				pressed = null;
+				dragName = null;
 			}
 		}
 
@@ -3883,7 +3914,7 @@ public class MEBNEditor extends JPanel {
 		 * Makes one step of <i>Undo</i> of what moved since <code>before</code>. If every node ends where it was, there is no
 		 * step, and the model gets its places back.
 		 */
-		private void addMove(Map<Node, Spot> before) {
+		private void addMove(Map<Node, Spot> before, String name) {
 			boolean moved = false;
 			for (Map.Entry<Node, Spot> one : before.entrySet()) {
 				UShape shape = getNodeUShape(one.getKey());
@@ -3895,7 +3926,7 @@ public class MEBNEditor extends JPanel {
 			Map<Node, Spot> after = spots();
 			MFrag mfrag = MEBNEditor.this.controller.getCurrentMFrag();
 			if (moved) {
-				getUndoManager().addEdit(new Placing(mfrag, before, after, words.get("moveNodes"), false));
+				getUndoManager().addEdit(new Placing(mfrag, before, after, name, false));
 			} else if (!after.equals(before)) {
 				move(mfrag, before);
 			}
@@ -4065,7 +4096,7 @@ public class MEBNEditor extends JPanel {
 			public void undo() {
 				super.undo();
 				move(mfrag, before);
-				status.setText(words.get("ready"));
+				status.setText(words.get("undone", name));
 			}
 
 			@Override
@@ -4074,6 +4105,8 @@ public class MEBNEditor extends JPanel {
 				move(mfrag, after);
 				if (arranged) {
 					sayArranged();
+				} else {
+					status.setText(words.get("ready"));
 				}
 			}
 		}
@@ -4106,17 +4139,17 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void onAlignNodes(String how) {
-			moveNodes(() -> super.onAlignNodes(how));
+			moveNodes(() -> super.onAlignNodes(how), "alignMany");
 		}
 
 		@Override
 		public void redistributeUShapeProbabilisticNode() {
-			moveNodes(super::redistributeUShapeProbabilisticNode);
+			moveNodes(super::redistributeUShapeProbabilisticNode, "spacingMany");
 		}
 
 		@Override
 		public void redistributeUShapeProbabilisticNodeVertically() {
-			moveNodes(super::redistributeUShapeProbabilisticNodeVertically);
+			moveNodes(super::redistributeUShapeProbabilisticNodeVertically, "spacingMany");
 		}
 
 		/** Nothing is deleted, cut, pasted, undone or redone while a question is being answered. */

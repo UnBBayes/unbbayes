@@ -36,6 +36,7 @@ import unbbayes.gui.StatusLine;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
@@ -251,7 +252,7 @@ public class ArrangeTest {
 			assertEquals("Undo", offer.getText());
 			offer.doClick(0);
 			assertEquals("in the model and on the canvas", before, places(mfrag));
-			assertEquals("Ready.", said());
+			assertEquals("Undone: Arrange.", said());
 			assertTrue(editor.getCanvas().canRedo());
 			editor.getCanvas().redo();
 			assertEquals(arranged, places(mfrag));
@@ -317,7 +318,10 @@ public class ArrangeTest {
 			assertTrue("closing asks to save", model.hasUnsavedChanges());
 			assertFalse(offer().isVisible());
 			assertEquals("Ready.", said());
+			String name = "move of " + mfrag.getResidentNodeList().get(0).getName();
+			assertEquals("Undo " + name, editor.getCanvas().getUndoManager().getUndoPresentationName());
 			editor.getCanvas().undo();
+			assertEquals("Undone: " + name + ".", said());
 			assertEquals("the drag goes back first", arranged, places(mfrag));
 			assertFalse("the file is as before", model.hasUnsavedChanges());
 			editor.getCanvas().redo();
@@ -375,6 +379,8 @@ public class ArrangeTest {
 		List<Runnable> moves = Arrays.<Runnable>asList(() -> drag(chosen.get(0), 40, 150),
 				() -> editor.getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_LEFT),
 				() -> editor.getCanvas().redistributeUShapeProbabilisticNodeVertically());
+		List<String> names = new ArrayList<String>(Arrays.asList("Undo move of 3 nodes", "Undo alignment of 3 nodes",
+				"Undo spacing of 3 nodes"));
 		for (Runnable move : moves) {
 			on(() -> {
 				chosen.forEach(shape -> shape.setState(UShape.STATE_SELECTED, null));
@@ -382,11 +388,30 @@ public class ArrangeTest {
 			});
 			on(() -> assertFalse("something moved", opened.equals(places(mfrag))));
 			on(() -> {
+				assertEquals(names.remove(0), editor.getCanvas().getUndoManager().getUndoPresentationName());
 				editor.getCanvas().undo();
 				assertEquals("one step", opened, places(mfrag));
 				assertFalse(editor.getCanvas().canUndo());
 			});
 			assertEquals(saved, saved());
+		}
+	}
+
+	/** A context node has no name to show, so its step is called by its condition, cut to fit. */
+	@Test
+	public void theStepOfAContextNodeHasItsCondition() throws Exception {
+		open(STAR_TREK, Locale.ENGLISH);
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			for (ContextNode context : mfrag.getContextNodeList()) {
+				show(mfrag);
+				on(() -> drag(editor.getCanvas().getNodeUShape(context), 25, 120));
+				on(() -> {
+					String name = editor.getCanvas().getUndoManager().getUndoPresentationName();
+					String condition = Part.label(context, new Words(Locale.ENGLISH));
+					assertTrue(name, name.startsWith("Undo move of ") && name.length() <= "Undo ".length() + 40);
+					assertTrue(name, ("Undo move of " + condition).startsWith(name.replace("\u2026", "")));
+				});
+			}
 		}
 	}
 
