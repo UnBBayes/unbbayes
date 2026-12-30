@@ -1318,6 +1318,43 @@ assertEquals("under the note that a type has no entities", 1,
 		});
 	}
 
+	/** The model's own time steps stay, and still the file that brought the rest has no tick once that is gone. */
+	@Test
+	public void theTickGoesWhenWhatTheFileBroughtIsDeleted() throws Exception {
+		File mine = folder.newFile("mine.ubf");
+		Files.copy(SITUATION.toPath(), new File(folder.getRoot(), "situation.plm").toPath());
+		on(() -> {
+			MEBNEditorWindow window = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			window.setFile(mine);
+			editor = window.getEditor();
+			editor.setWarn(warned::add);
+			ObjectEntityContainer container = editor.getModel().getObjectEntityContainer();
+			for (ObjectEntityInstance one : new ArrayList<>(container.getListEntityInstances())) {
+				if (one.getName().startsWith("R")) {
+					container.removeEntityInstance(one);
+				}
+			}
+			editor.getKnowledgeBase().add(new File(folder.getRoot(), "situation.plm"));
+		});
+		on(() -> {
+			assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+			assertTrue(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+			// by hand: the sensor reports the file brought, and every observation
+			for (ResidentNode node : editor.getModel().getDomainResidentNodes()) {
+				for (RandomVariableFinding finding : new ArrayList<>(node.getRandomVariableFindingList())) {
+					node.removeRandomVariableFinding(finding);
+				}
+			}
+			ObjectEntityContainer container = editor.getModel().getObjectEntityContainer();
+			for (ObjectEntityInstance one : new ArrayList<>(container.getListEntityInstances())) {
+				if (one.getName().startsWith("R")) {
+					container.removeEntityInstance(one);
+				}
+			}
+			assertFalse(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+		});
+	}
+
 	@Test
 	public void theSetThatIsLoadedKeepsItsTickAfterSaveAs() throws Exception {
 		File saved = folder.newFile("mine.ubf");

@@ -6,6 +6,8 @@ import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
 import java.io.UncheckedIOException;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -132,8 +134,11 @@ class KnowledgeBaseMenu {
 	private final AsOpened opened;
 	/** What was there when nothing would be lost by replacing it: as opened, as a set left it, or as saved. */
 	private AsOpened kept;
-	/** The files that were loaded on top, since the evidence was cleared or a set replaced it: each has a tick. */
-	private final Set<File> loadedFiles = new HashSet<File>();
+	/**
+	 * The files that were loaded since the evidence was cleared or a set replaced it, each with what it brought: a file has
+	 * a tick while some of that is there, whatever took the rest away.
+	 */
+	private final Map<File, Set<Object>> loadedFiles = new HashMap<File, Set<Object>>();
 	/** The set that is loaded, or null. */
 	private File set;
 	/** What the model held right after that set was loaded; saving moves {@link #kept} on, not this. */
@@ -325,10 +330,11 @@ class KnowledgeBaseMenu {
 				used.add(new ExampleSet(file, one.name, one.description));
 			}
 		}
+		Set<Object> there = AsOpened.of(commands.getModel()).items();
 		for (List<ExampleSet> list : Arrays.asList(inIt, used)) {
 			for (ExampleSet one : list) {
-				// a set that was loaded before the example was saved as this model is loaded too
-				one.loaded = loadedFiles.contains(one.file) || set != null && one.file.equals(set.getAbsoluteFile());
+				Set<Object> brought = loadedFiles.get(one.file);
+				one.loaded = brought != null && !Collections.disjoint(brought, there);
 			}
 		}
 		if (!inIt.isEmpty()) {
@@ -457,6 +463,7 @@ class KnowledgeBaseMenu {
 					kept = AsOpened.of(commands.getModel());
 					asSet = kept;
 					loadedFiles.clear();
+					brought(one.file, opened);
 					remember(one.file);
 					loaded.clear();
 					loaded.add("\"" + one.name + "\""); // the set as the list names it, not its file
@@ -588,11 +595,12 @@ class KnowledgeBaseMenu {
 					return;
 				}
 			}
+			AsOpened before = AsOpened.of(commands.getModel());
 			try {
 				commands.loadFindings(load, choice);
 				if (source != null) {
 					loaded.add(source);
-					loadedFiles.add(file.getAbsoluteFile());
+					brought(file, before);
 					remember(file);
 				}
 			} finally {
@@ -600,6 +608,14 @@ class KnowledgeBaseMenu {
 			}
 			sayLoaded(load, source);
 		});
+	}
+
+	/** Notes what the file that was just loaded brought to what was there before; if nothing new, all that it met. */
+	private void brought(File file, AsOpened before) {
+		Set<Object> brought = AsOpened.of(commands.getModel()).items();
+		Set<Object> all = new HashSet<Object>(brought);
+		brought.removeAll(before.items());
+		loadedFiles.put(file.getAbsoluteFile(), brought.isEmpty() ? all : brought);
 	}
 
 	private void remember(File used) {
