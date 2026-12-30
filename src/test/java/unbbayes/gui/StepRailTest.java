@@ -18,10 +18,16 @@ import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
+import javax.swing.LookAndFeel;
+import javax.swing.UIManager;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
+
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.util.UIScale;
 
 /** The steps at the left of a page (#3133): which can be opened, how, and what they say. */
 public class StepRailTest {
@@ -138,7 +144,9 @@ public class StepRailTest {
 		runOnEdt(() -> {
 			StepRail rail = rail();
 			rail.setLine(0, "a very long line about what was chosen in this step of the task");
-			assertEquals(StepRail.LIST_WIDTH - 1, step(rail, 0).getPreferredSize().width);
+			int width = step(rail, 0).getPreferredSize().width;
+			rail.setLine(0, null);
+			assertEquals(width, step(rail, 0).getPreferredSize().width);
 			BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
 			java.awt.FontMetrics metrics = image.createGraphics().getFontMetrics();
 			String fitted = StepRail.fitted("a very long line about what was chosen", metrics, 80);
@@ -148,6 +156,31 @@ public class StepRailTest {
 			assertEquals(2, lines.size());
 			assertTrue("broken between words", "Find the arcs from the data".startsWith(lines.get(0) + " "));
 			assertEquals(Arrays.asList("8 of 9"), StepRail.wrapped("8 of 9", metrics, 100));
+		});
+	}
+
+	@Test
+	public void theListGrowsWithTheUsersScale() throws Throwable {
+		runOnEdt(() -> {
+			String key = "flatlaf.uiScale";
+			String old = System.getProperty(key);
+			LookAndFeel look = UIManager.getLookAndFeel();
+			try {
+				System.setProperty(key, "1");
+				UIManager.setLookAndFeel(new FlatLightLaf());
+				int usual = rail().getPreferredSize().width;
+				System.setProperty(key, "2");
+				UIManager.setLookAndFeel(new FlatLightLaf());
+				Assume.assumeTrue("FlatLaf scales here", UIScale.getUserScaleFactor() == 2f);
+				assertTrue(rail().getPreferredSize().width > usual * 3 / 2);
+			} finally {
+				if (old == null) {
+					System.clearProperty(key);
+				} else {
+					System.setProperty(key, old);
+				}
+				UIManager.setLookAndFeel(look);
+			}
 		});
 	}
 

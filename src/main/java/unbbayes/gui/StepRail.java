@@ -28,6 +28,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
 import javax.swing.UIManager;
 
+import com.formdev.flatlaf.util.UIScale;
+
 import unbbayes.draw.CanvasPalette;
 
 /**
@@ -46,7 +48,8 @@ import unbbayes.draw.CanvasPalette;
  * rail.setCurrent(1);
  * </pre>
  *
- * Steps are counted from 0. Colours come from {@link CanvasPalette}, so they follow the theme.
+ * Steps are counted from 0. Colours come from {@link CanvasPalette}, so they follow the theme, and the sizes follow the user's
+ * font ({@link UIScale}). A page that needs the list's width asks {@link #getPreferredSize()}.
  *
  * @author Rommel Carvalho
  */
@@ -54,8 +57,8 @@ public class StepRail extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	/** The width of the list of steps, in pixels. */
-	public static final int LIST_WIDTH = 196;
+	/** The width of the list of steps at the usual font size. */
+	private static final int LIST_WIDTH = 196;
 
 	/** Where a step stands. */
 	public enum State {
@@ -150,9 +153,18 @@ public class StepRail extends JPanel {
 		repaint();
 	}
 
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (summary != null) { // not while JPanel's constructor runs
+			pad(); // the font, and so the scale, may have changed
+		}
+	}
+
 	/** The room around the steps: above the list, and all round the one line. */
 	private void pad() {
-		setBorder(compact ? BorderFactory.createEmptyBorder(6, 10, 7, 10) : BorderFactory.createEmptyBorder(10, 0, 0, 0));
+		setBorder(compact ? BorderFactory.createEmptyBorder(scaled(6), scaled(10), scaled(7), scaled(10))
+				: BorderFactory.createEmptyBorder(scaled(10), 0, 0, 0));
 	}
 
 	/** @return whether the steps are shown as one line */
@@ -204,6 +216,11 @@ public class StepRail extends JPanel {
 	private static String word(String key) {
 		return unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.gui.resources.GuiResources.class.getName(),
 				Locale.getDefault(), StepRail.class.getClassLoader()).getString(key);
+	}
+
+	/** @return {@code pixels} at the usual font size, for the user's font */
+	private static int scaled(int pixels) {
+		return UIScale.scale(pixels);
 	}
 
 	/** The look and feel's label font in another size and style, so the steps follow the user's font. */
@@ -286,7 +303,7 @@ public class StepRail extends JPanel {
 		public Dimension getPreferredSize() {
 			// room for the name and two lines
 			int text = getFontMetrics(font(Font.BOLD, 0.5f)).getHeight() + 2 * getFontMetrics(font(Font.PLAIN, -2f)).getHeight();
-			return new Dimension(LIST_WIDTH - 1, Math.max(58, text + 12));
+			return new Dimension(scaled(LIST_WIDTH) - 1, Math.max(scaled(58), text + scaled(12)));
 		}
 
 		@Override
@@ -308,38 +325,39 @@ public class StepRail extends JPanel {
 			CanvasPalette p = CanvasPalette.current();
 			State state = StepRail.this.getState(number);
 			int height = getHeight(), middle = height / 2;
-			RoundRectangle2D area = new RoundRectangle2D.Double(8.5, 4.5, getWidth() - 17, height - 9, 14, 14);
+			RoundRectangle2D area = new RoundRectangle2D.Double(scaled(8) + 0.5, scaled(4) + 0.5,
+					getWidth() - 2 * scaled(8) - 1, height - 2 * scaled(4) - 1, scaled(14), scaled(14));
 			if (state == State.CURRENT) {
 				g.setColor(p.selectionFill());
 				g.fill(area);
 			}
 			g.setColor(p.divider());
 			if (number > 0) {
-				g.fillRect(29, 0, 2, middle - 12);
+				g.fillRect(scaled(29), 0, scaled(2), middle - scaled(12));
 			}
 			if (number < steps.size() - 1) {
-				g.fillRect(29, middle + 12, 2, height - middle - 12);
+				g.fillRect(scaled(29), middle + scaled(12), scaled(2), height - middle - scaled(12));
 			}
 			mark(g, p, state, middle);
 			Font nameFont = font(state == State.CURRENT ? Font.BOLD : Font.PLAIN, 0.5f);
 			Font lineFont = font(Font.PLAIN, -2f);
-			int room = getWidth() - 52 - 10;
+			int left = scaled(52), room = getWidth() - left - scaled(10);
 			g.setFont(nameFont);
 			g.setColor(state == State.NOT_YET ? p.mutedText() : p.text());
 			FontMetrics nameMetrics = g.getFontMetrics(), lineMetrics = g.getFontMetrics(lineFont);
 			List<String> lines = line == null ? new ArrayList<String>() : wrapped(line, lineMetrics, room);
 			int top = middle - (nameMetrics.getHeight() + lines.size() * lineMetrics.getHeight()) / 2;
-			g.drawString(fitted(name, nameMetrics, room), 52, top + nameMetrics.getAscent());
+			g.drawString(fitted(name, nameMetrics, room), left, top + nameMetrics.getAscent());
 			g.setFont(lineFont);
 			g.setColor(p.mutedText());
 			int y = top + nameMetrics.getHeight() + lineMetrics.getAscent();
 			for (String part : lines) {
-				g.drawString(part, 52, y);
+				g.drawString(part, left, y);
 				y += lineMetrics.getHeight();
 			}
 			if (isFocusOwner()) {
 				g.setColor(p.accent());
-				g.setStroke(new BasicStroke(2f));
+				g.setStroke(new BasicStroke(UIScale.scale(2f)));
 				g.draw(area);
 			}
 			g.dispose();
@@ -347,23 +365,30 @@ public class StepRail extends JPanel {
 
 		/** A tick on a done step, otherwise the step's number; the open step has a heavier ring. */
 		private void mark(Graphics2D g, CanvasPalette p, State state, int middle) {
-			Ellipse2D ring = new Ellipse2D.Double(18, middle - 12, 24, 24);
+			int centre = scaled(30);
 			boolean tick = done && state != State.CURRENT;
-			g.setColor(tick ? p.accent() : p.nodeFill());
-			g.fill(ring);
-			g.setColor(state == State.NOT_YET ? p.mutedText() : p.accent());
-			g.setStroke(new BasicStroke(state == State.CURRENT ? 2.2f : 1.4f));
-			g.draw(ring);
+			Graphics2D shapes = (Graphics2D) g.create(); // drawn for the usual font size around the centre, then scaled
+			shapes.translate(centre, middle);
+			shapes.scale(UIScale.getUserScaleFactor(), UIScale.getUserScaleFactor());
+			Ellipse2D ring = new Ellipse2D.Double(-12, -12, 24, 24);
+			shapes.setColor(tick ? p.accent() : p.nodeFill());
+			shapes.fill(ring);
+			shapes.setColor(state == State.NOT_YET ? p.mutedText() : p.accent());
+			shapes.setStroke(new BasicStroke(state == State.CURRENT ? 2.2f : 1.4f));
+			shapes.draw(ring);
 			if (tick) {
-				g.setColor(p.nodeFill());
-				g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-				g.draw(new Line2D.Double(25, middle + 0.5, 28.5, middle + 4));
-				g.draw(new Line2D.Double(28.5, middle + 4, 35.5, middle - 4));
-			} else {
-				g.setFont(font(Font.BOLD, 0f));
+				shapes.setColor(p.nodeFill());
+				shapes.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				shapes.draw(new Line2D.Double(-5, 0.5, -1.5, 4));
+				shapes.draw(new Line2D.Double(-1.5, 4, 5.5, -4));
+			}
+			shapes.dispose();
+			if (!tick) {
+				g.setColor(state == State.NOT_YET ? p.mutedText() : p.accent());
+				g.setFont(font(Font.BOLD, 0f)); // the font is the user's own size already
 				String n = Integer.toString(number + 1);
 				FontMetrics metrics = g.getFontMetrics();
-				g.drawString(n, 30 - metrics.stringWidth(n) / 2f, middle + metrics.getAscent() / 2f - 1);
+				g.drawString(n, centre - metrics.stringWidth(n) / 2f, middle + metrics.getAscent() / 2f - 1);
 			}
 		}
 	}
