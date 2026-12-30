@@ -30,6 +30,12 @@
       "pt": "em uma aba da janela de um modelo PR-OWL 2"
     }
   },
+  "goodToKnow": [
+    {
+      "en": "Protégé's OntoGraf tab and import view, which draw the ontology as a graph, are not offered.",
+      "pt": "A aba e a vista de importações OntoGraf do Protégé, que desenham a ontologia como grafo, não são oferecidas."
+    }
+  ],
   "reads": [".ubf", ".owl"],
   "tutorial": {
     "en": "docs/tutorials/prowl2.md#the-protégé-editor",

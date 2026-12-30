@@ -441,6 +441,9 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
 	 * @see unbbayes.prs.mebn.ontology.protege.IBundleLauncher#startProtegeBundles()
 	 */
 	public Collection<Bundle> startProtegeBundles() throws BundleException, IOException, InstantiationException, IllegalAccessException{
+		// a layout saved before OntoGraf was removed would show a "Couldn't load view plugin" panel (#4771)
+		SavedViewLayouts.removeOntoGrafFromUserLayouts();
+
 		
 		// if framework is not set, set it
 		if (this.getFramework() == null) {
