@@ -32,24 +32,22 @@ public class OpenAsTest {
 		final String name;
 		boolean sure;
 		String failure;
+		RuntimeException broken;
 		final Graph read = new ProbabilisticNetwork("read");
 
 		Reader(String name) {
 			this.name = name;
 		}
 
-		@Override
-		public String getName() {
-			return name;
-		}
+		@Override public String getName() { return name; }
 
-		@Override
-		public boolean recognises(File file) {
-			return sure;
-		}
+		@Override public boolean recognises(File file) { return sure; }
 
 		@Override
 		public Graph load(File input) throws IOException {
+			if (broken != null) {
+				throw broken;
+			}
 			if (failure != null) {
 				throw new IOException(failure);
 			}
@@ -57,8 +55,7 @@ public class OpenAsTest {
 		}
 	}
 
-	private final Reader one = new Reader("One");
-	private final Reader two = new Reader("Two");
+	private final Reader one = new Reader("One"), two = new Reader("Two");
 
 	/** @return the question that the delegator of the two readers raises for the file */
 	private MoreThanOneCompatibleIOException question() throws IOException {
@@ -95,18 +92,18 @@ public class OpenAsTest {
 		});
 		assertSame(two, read.io);
 		assertEquals(2, texts.size());
-		assertEquals(OpenAs.text("openAsFailed", "One", "sales.net", "Bad line 3"), texts.get(1));
+		assertEquals(OpenAs.text("openAsFailedOne", "One", "sales.net", ": Bad line 3"), texts.get(1));
 	}
 
 	@Test
 	public void aSureReaderThatFailsLeavesTheQuestionWithTheOthers() throws Exception {
 		two.sure = true;
-		two.failure = "cut short";
+		two.broken = new RuntimeException();
 		MoreThanOneCompatibleIOException several = question();
 		assertSame(two, several.getFailedIO());
 		OpenAs.read(file, several, (text, readers) -> {
 			assertEquals(1, readers.size());
-			assertTrue(text, text.contains("Two") && text.contains("cut short"));
+			assertTrue(text, text.equals(OpenAs.text("openAsFailedOne", "Two", "sales.net", "")));
 			return null;
 		});
 	}

@@ -45,17 +45,14 @@ public final class OpenAs {
 		}
 	}
 
-	/** Asks which reader to use; a test answers without a window. */
+	/** Asks which reader to use, or null to cancel; a test answers without a window. */
 	interface Question {
-		/** @return one of the readers, or null if the user cancelled */
 		BaseIO ask(String text, List<BaseIO> readers);
 	}
 
 	private OpenAs() { }
 
 	/**
-	 * @param parent the component the dialog is shown over
-	 * @param file the file to read
 	 * @param several the readers to choose from, and the one that failed if the content had picked it
 	 * @return null if the user cancelled
 	 * @throws IOException if the last reader that was left could not read the file
@@ -70,7 +67,7 @@ public final class OpenAs {
 		Throwable reason = several.getCause();
 		while (true) {
 			String text = failed == null ? text("openAsMessage", file.getName())
-					: text("openAsFailed", displayName(failed), file.getName(), reasonOf(reason));
+					: text(readers.size() == 1 ? "openAsFailedOne" : "openAsFailed", displayName(failed), file.getName(), reasonOf(reason));
 			BaseIO chosen = question.ask(text, readers);
 			if (chosen == null) {
 				return null;
@@ -88,10 +85,13 @@ public final class OpenAs {
 		}
 	}
 
-	/** @return the reason without its period: the sentence around it has one */
+	/** @return ": reason", without its period; nothing if the error only has a class name to show */
 	private static String reasonOf(Throwable reason) {
-		String message = reason.getMessage() == null ? reason.getClass().getSimpleName() : reason.getMessage().trim();
-		return message.endsWith(".") ? message.substring(0, message.length() - 1) : message;
+		String message = reason.getMessage();
+		if (message == null || reason.getCause() != null && message.equals(reason.getCause().toString())) {
+			return "";
+		}
+		return ": " + (message.endsWith(".") ? message.substring(0, message.length() - 1) : message);
 	}
 
 	/** @return a plain name for the core's readers; a plug-in's reader says its own with {@link BaseIO#getName()} */
@@ -116,7 +116,6 @@ public final class OpenAs {
 		words.setEditable(false);
 		words.setFocusable(false);
 		words.setOpaque(false);
-		words.setBorder(null);
 		words.setFont(UIManager.getFont("Label.font"));
 		words.setSize(words.getPreferredSize().width, Short.MAX_VALUE); // else the dialog is sized for one line
 		JPanel choices = new JPanel();
@@ -130,6 +129,7 @@ public final class OpenAs {
 			buttons.add(button);
 			choices.add(button);
 		}
+		buttons.get(0).getAccessibleContext().setAccessibleDescription(text); // the text can't have the focus
 		JPanel panel = new JPanel(new BorderLayout());
 		panel.add(words, BorderLayout.NORTH);
 		panel.add(choices, BorderLayout.CENTER);
