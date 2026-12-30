@@ -175,8 +175,9 @@ public class FileExtensionIODelegator implements BaseIO {
 			throw new MoreThanOneCompatibleIOException(compatibleIOs);
 		}
 		
-		// if we reach this code, no storing was actually done.
-		throw new IOException();
+		// if we reach this code, no storing was actually done: no format takes this network in this file
+		throw new IOException(java.text.MessageFormat.format(unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.io.resources.IoResources.class.getName()).getString("noFormatCanSave"), output.getName()));
 	}
 
 	/**

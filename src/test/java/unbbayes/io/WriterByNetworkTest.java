@@ -72,6 +72,16 @@ public class WriterByNetworkTest {
 		assertFalse(delegator.keepsLearnedFromFile(file));
 	}
 
+	@Test
+	public void whenNoFormatCanSaveTheUserReadsSo() {
+		try {
+			delegator.save(new File("asia.doc"), plain);
+			throw new AssertionError("saved");
+		} catch (IOException refused) {
+			assertTrue(refused.getMessage(), refused.getMessage().contains("asia.doc"));
+		}
+	}
+
 	private static class Writer extends NetIO {
 		final List<Graph> saved = new ArrayList<Graph>();
 		private final boolean keeps;
