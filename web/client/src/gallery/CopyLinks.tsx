@@ -2,6 +2,7 @@
 // everybody to open their own copy. Both name the version, so a course that began in March has the same model in June.
 import { useId, useRef, useState } from 'react';
 
+import { useAccount } from '../account/AccountProvider';
 import { useDialogKeys } from '../account/useDialogKeys';
 import { WindowNotices } from '../account/WindowNotices';
 import type { Messages } from '../i18n';
@@ -11,6 +12,7 @@ export function CopyLinks({ messages, model, version, onClose }: { messages: Mes
   const words = messages.gallery;
   const { frame, onKeyDown } = useDialogKeys('.copy-link', onClose);
   const title = useId();
+  const { state } = useAccount();
   const [said, setSaid] = useState('');
   const address = `${location.origin}/g/${model}`;
   return (
@@ -27,7 +29,7 @@ export function CopyLinks({ messages, model, version, onClose }: { messages: Mes
         <Address words={words} label={words.linkToLook} address={address} say={setSaid} />
         <Address words={words} label={words.linkForClass} address={`${address}?copy=1`} say={setSaid} />
         <p className="copy-links-note">
-          {words.linkStays(version)} {words.linkGuest}
+          {words.linkStays(version)}{state === 'on' && ` ${words.linkGuest}`}
         </p>
         <p role="status">{said}</p>
         <WindowNotices />
