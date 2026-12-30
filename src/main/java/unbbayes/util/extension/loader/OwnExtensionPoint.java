@@ -50,15 +50,8 @@ final class OwnExtensionPoint extends OwnElement<ExtensionPoint> implements Exte
 
 	/** The point this one names as its parent, valid or not; {@code null} if it names none or there is no such point. */
 	private OwnExtensionPoint parent() {
-		if (!hasParent() || !plugin.getRegistry().isPluginDescriptorAvailable(parentPluginId)) {
-			return null;
-		}
-		for (ExtensionPoint point : plugin.getRegistry().getPluginDescriptor(parentPluginId).getExtensionPoints()) {
-			if (point.getId().equals(parentPointId)) {
-				return (OwnExtensionPoint) point;
-			}
-		}
-		return null;
+		return hasParent()
+				? (OwnExtensionPoint) plugin.getRegistry().declaredExtensionPoint(parentPluginId, parentPointId) : null;
 	}
 
 	/**
@@ -120,30 +113,52 @@ final class OwnExtensionPoint extends OwnElement<ExtensionPoint> implements Exte
 				+ " not found in extension point " + getUniqueId() + " and all its parents");
 	}
 
-	private void collectExtensions() {
-		if (connected != null) {
-			return;
-		}
-		Map<String, Extension> all = new HashMap<String, Extension>();
-		Map<String, Extension> fitting = new HashMap<String, Extension>();
+	/**
+	 * Every extension of this point, by unique id, in the order of the plug-ins' own maps, which is JPF's. Nothing is
+	 * checked here: {@link #isValid} counts these, and checking an extension can ask whether a point, this one too,
+	 * is valid.
+	 */
+	private List<Extension> extending() {
+		List<Extension> found = new ArrayList<Extension>();
 		for (PluginDescriptor other : plugin.getRegistry().getPluginDescriptors()) {
 			for (Extension extension : other.getExtensions()) {
 				if (plugin.getId().equals(extension.getExtendedPluginId())
 						&& getId().equals(extension.getExtendedPointId())) {
-					all.put(extension.getUniqueId(), extension);
-					if (extension.isValid()) {
-						fitting.put(extension.getUniqueId(), extension);
-					}
+					found.add(extension);
 				}
 			}
 		}
+		return found;
+	}
+
+	private void collectAvailable() {
+		if (available != null) {
+			return;
+		}
+		Map<String, Extension> all = new HashMap<String, Extension>();
+		for (Extension extension : extending()) {
+			all.put(extension.getUniqueId(), extension);
+		}
 		available = all;
+	}
+
+	/** Those that fit the point's parameter definitions. */
+	private void collectConnected() {
+		if (connected != null) {
+			return;
+		}
+		Map<String, Extension> fitting = new HashMap<String, Extension>();
+		for (Extension extension : extending()) {
+			if (extension.isValid()) {
+				fitting.put(extension.getUniqueId(), extension);
+			}
+		}
 		connected = fitting;
 	}
 
 	@Override
 	public Collection<Extension> getAvailableExtensions() {
-		collectExtensions();
+		collectAvailable();
 		return Collections.unmodifiableCollection(available.values());
 	}
 
@@ -159,7 +174,7 @@ final class OwnExtensionPoint extends OwnElement<ExtensionPoint> implements Exte
 
 	@Override
 	public Collection<Extension> getConnectedExtensions() {
-		collectExtensions();
+		collectConnected();
 		return Collections.unmodifiableCollection(connected.values());
 	}
 

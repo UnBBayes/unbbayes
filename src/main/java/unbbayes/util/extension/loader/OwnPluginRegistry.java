@@ -169,9 +169,14 @@ public class OwnPluginRegistry implements PluginRegistry {
 
 	/** @return the point, only if it exists and is valid */
 	ExtensionPoint findExtensionPoint(String pluginId, String pointId) {
-		PluginDescriptor plugin = plugins.get(pluginId);
-		ExtensionPoint point = plugin == null ? null : plugin.getExtensionPoint(pointId);
+		ExtensionPoint point = declaredExtensionPoint(pluginId, pointId);
 		return point != null && point.isValid() ? point : null;
+	}
+
+	/** The point as a manifest declares it, valid or not; {@code null} if there is none. */
+	ExtensionPoint declaredExtensionPoint(String pluginId, String pointId) {
+		PluginDescriptor plugin = plugins.get(pluginId);
+		return plugin == null ? null : plugin.getExtensionPoint(pointId);
 	}
 
 	@Override

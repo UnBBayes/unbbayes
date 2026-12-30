@@ -139,7 +139,8 @@ final class ParameterValue {
 		}
 	}
 
+	/** A point that exists: as in JPF, a parameter may name one that isn't valid. */
 	private static ExtensionPoint findPoint(OwnPluginRegistry registry, String uniqueId) {
-		return registry.findExtensionPoint(registry.extractPluginId(uniqueId), registry.extractId(uniqueId));
+		return registry.declaredExtensionPoint(registry.extractPluginId(uniqueId), registry.extractId(uniqueId));
 	}
 }

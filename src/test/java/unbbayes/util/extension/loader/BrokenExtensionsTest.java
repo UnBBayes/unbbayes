@@ -205,4 +205,67 @@ public class BrokenExtensionsTest {
 		assertFalse(ours.getExtensionPoint("self", "p").isSuccessorOf(other));
 		assertTrue(ours.getExtensionPoint("self", "a").isSuccessorOf(ours.getExtensionPoint("self", "b")));
 	}
+
+	/** Checking an extension can ask whether its own point is valid, which counts the point's extensions. */
+	@Test
+	public void aPointThatItsExtensionsNameDoesNotOverflow() throws Exception {
+		int set = 0;
+		for (String multiplicity : new String[] { "any", "one", "one-per-plugin", "none" }) {
+			for (String[] named : new String[][] { { "extension-point-id", "", "h@p" },
+					{ "extension-id", " custom-data=\"h@p\"", "h@e" } }) {
+				URL[] urls = new Manifests(folder.newFolder("set" + set++))
+						.plugin("h", "<extension-point id=\"p\" extension-multiplicity=\"" + multiplicity + "\">"
+								+ "<parameter-def id=\"to\" type=\"" + named[0] + "\"" + named[1] + "/></extension-point>"
+								+ "<extension plugin-id=\"h\" point-id=\"p\" id=\"e\">"
+								+ "<parameter id=\"to\" value=\"" + named[2] + "\"/></extension>")
+						.urls();
+				PluginRegistry jpf = ObjectFactory.newInstance().createRegistry();
+				OwnPluginRegistry ours = new OwnPluginRegistry();
+				jpf.register(urls);
+				ours.register(urls);
+				String where = multiplicity + " " + named[0];
+				assertEquals(where, jpf.isExtensionPointAvailable("h", "p"), ours.isExtensionPointAvailable("h", "p"));
+				assertEquals(where, jpf.getPluginDescriptor("h").getExtension("e").isValid(),
+						ours.getPluginDescriptor("h").getExtension("e").isValid());
+			}
+		}
+	}
+
+	/** JPF overflows on some of these, so ours only has to answer. */
+	@Test
+	public void circlesWithAMultiplicityOnlyHaveToAnswer() throws Exception {
+		String one = "\" extension-multiplicity=\"one\"><parameter-def id=\"to\" type=\"extension-point-id\"/>"
+				+ "</extension-point>";
+		URL[] urls = new Manifests(folder.getRoot())
+				.plugin("h", "<extension-point id=\"p\" parent-point-id=\"p" + one
+						+ "<extension-point id=\"a\" parent-point-id=\"b" + one
+						+ "<extension-point id=\"b\" parent-point-id=\"a" + one
+						+ "<extension plugin-id=\"h\" point-id=\"p\" id=\"e\"><parameter id=\"to\" value=\"h@p\"/></extension>"
+						+ "<extension plugin-id=\"h\" point-id=\"a\" id=\"f\"><parameter id=\"to\" value=\"h@b\"/></extension>"
+						+ "<extension plugin-id=\"h\" point-id=\"b\" id=\"g\"><parameter id=\"to\" value=\"h@a\"/></extension>")
+				.urls();
+		OwnPluginRegistry ours = new OwnPluginRegistry();
+		ours.register(urls);
+		for (ExtensionPoint point : ours.getPluginDescriptor("h").getExtensionPoints()) {
+			assertTrue(point.getId(), point.isValid());
+			assertEquals(point.getId(), 1, point.getConnectedExtensions().size());
+		}
+	}
+
+	/** A parameter may name a point that exists but isn't valid. */
+	@Test
+	public void aNamedPointNeedNotBeValid() throws Exception {
+		URL[] urls = new Manifests(folder.getRoot())
+				.plugin("h", "<extension-point id=\"empty\" extension-multiplicity=\"one\"/>"
+						+ "<extension-point id=\"p\"><parameter-def id=\"to\" type=\"extension-point-id\"/></extension-point>"
+						+ "<extension plugin-id=\"h\" point-id=\"p\" id=\"e\"><parameter id=\"to\" value=\"h@empty\"/></extension>")
+				.urls();
+		PluginRegistry jpf = ObjectFactory.newInstance().createRegistry();
+		OwnPluginRegistry ours = new OwnPluginRegistry();
+		jpf.register(urls);
+		ours.register(urls);
+		assertFalse(ours.isExtensionPointAvailable("h", "empty"));
+		assertTrue(jpf.getPluginDescriptor("h").getExtension("e").isValid());
+		assertTrue(ours.getPluginDescriptor("h").getExtension("e").isValid());
+	}
 }
