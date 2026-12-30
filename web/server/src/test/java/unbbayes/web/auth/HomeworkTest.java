@@ -14,6 +14,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -525,5 +526,68 @@ class HomeworkTest {
 		assertEquals(204, teacher.script("DELETE", "/api/homework/" + list, null).statusCode());
 		assertEquals("404 unknown_network", code(teacher.send("GET", at, null)), "the right ends with the list");
 		assertEquals(200, student.send("GET", at, null).statusCode());
+	}
+
+	@Test
+	void theTeacherWatchesACopyLiveAndIsToldNothingAboutTheStudent() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		String list = lists(teacher).getJSONObject(0).getString("id");
+		TestBrowser student = guest();
+		String copy = copy(student, link, "Ines");
+
+		TestSocket watching = ShareLinkTest.open(teacher, base, copy);
+		JSONObject ready = watching.next("ready");
+		assertTrue(ready.getBoolean("teacher"));
+		assertEquals("viewer", ready.getJSONObject("shared").getString("role"));
+		assertFalse(ready.getJSONObject("shared").has("by"), ready.toString());
+		assertFalse(ready.has("guest"), "not whether the student has an account");
+
+		TestSocket own = ShareLinkTest.open(student, base, copy);
+		own.next("ready");
+		own.op("add_node", node("Live").getJSONObject("args").toString());
+		own.next("accepted");
+		JSONObject seen = watching.next("op");
+		assertEquals("student", seen.getString("author"), seen.toString());
+
+		watching.op("add_node", node("Hers").getJSONObject("args").toString());
+		JSONObject refused = watching.next("rejected");
+		assertEquals("forbidden_role", refused.getJSONObject("error").getString("code"), refused.toString());
+
+		assertEquals(204, teacher.script("DELETE", "/api/homework/" + list, null).statusCode());
+		assertEquals(4403, watching.closed.get(20, TimeUnit.SECONDS), "the right ends with the list, at once");
+		assertFalse(own.closed.isDone());
+	}
+
+	@Test
+	void theTeachersRightIsNotTheirTokensAndEndsWithAHandOverAndWithTheirAccount() throws Exception {
+		TestBrowser teacher = signedIn("Jonas Professor");
+		String link = linkOf(teacher, network(teacher));
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		TestBrowser student = signedIn("Lia Aluna");
+		String first = copy(student, link, "Lia");
+		String second = copy(student, link, "Lia");
+		String at = "/api/networks/" + first;
+		assertEquals(200, teacher.send("GET", at, null).statusCode());
+
+		HttpResponse<String> made = teacher.script("POST", "/api/account/tokens",
+				"{\"name\":\"mine\",\"expiresInDays\":1,\"scopes\":[\"read\"]}");
+		assertEquals(201, made.statusCode(), made.body());
+		TestBrowser script = new TestBrowser(base);
+		script.headers.put("Authorization", "Bearer " + new JSONObject(made.body()).getString("token"));
+		assertEquals("404 unknown_network", code(script.send("GET", "/api/v1/networks/" + first, null)));
+
+		signedIn("Mara Nova");
+		UUID to = jdbc.queryForObject("SELECT id FROM users WHERE display_name = 'Mara Nova'", UUID.class);
+		jdbc.update("INSERT INTO network_members (network_id, user_id, role, added_at) VALUES (?, ?, 'editor', now())", first,
+				to);
+		HttpResponse<String> gone = student.script("DELETE", "/api/account", new JSONObject()
+				.put("handOver", new JSONObject().put(first, to.toString())).put("delete", new JSONArray()).toString());
+		assertEquals(204, gone.statusCode(), gone.body());
+		assertEquals("404 unknown_network", code(teacher.send("GET", at, null)), "handed over, so no longer homework");
+
+		assertEquals(204, teacher.script("DELETE", "/api/account", "{}").statusCode());
+		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM homework_copy c JOIN homework h ON h.id = c.homework_id "
+				+ "WHERE c.network_id = ?", Integer.class, second));
 	}
 }

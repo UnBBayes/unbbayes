@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -59,11 +60,13 @@ public class HomeworkLists {
 
 	private final JdbcTemplate jdbc;
 	private final TransactionTemplate transaction;
+	private final NetworkService networks;
 	private volatile InstantSource clock = InstantSource.system();
 
-	HomeworkLists(JdbcTemplate jdbc, TransactionTemplate transaction) {
+	HomeworkLists(JdbcTemplate jdbc, TransactionTemplate transaction, NetworkService networks) {
 		this.jdbc = jdbc;
 		this.transaction = transaction;
+		this.networks = networks;
 	}
 
 	/** For tests: replaces the clock. */
@@ -156,15 +159,21 @@ public class HomeworkLists {
 
 	/** Deletes one of the account's homework; false if it has none with this id. */
 	public boolean delete(UUID owner, UUID id) {
-		return transaction.execute(status -> {
+		List<String> copies = new ArrayList<>();
+		boolean deleted = transaction.execute(status -> {
 			// held first, so that a copy being started is either seen below or refused
 			jdbc.queryForList("SELECT id FROM homework WHERE owner_user_id = ? AND id = ? FOR UPDATE", owner, id);
+			copies.addAll(jdbc.queryForList("SELECT network_id FROM homework_copy WHERE homework_id IN "
+					+ "(SELECT id FROM homework WHERE owner_user_id = ? AND id = ?)", String.class, owner, id));
 			// the typed names go with the list, and a copy is kept 30 days from now at most (design §9)
 			jdbc.update("UPDATE homework_copy SET student_name = NULL, keep_until = LEAST(keep_until, ?) WHERE homework_id IN "
 					+ "(SELECT id FROM homework WHERE owner_user_id = ? AND id = ?)",
 					Timestamp.from(clock.instant().plus(HomeworkCopies.KEPT_AFTER_END)), owner, id);
 			return jdbc.update("DELETE FROM homework WHERE owner_user_id = ? AND id = ?", owner, id) > 0;
 		});
+		// the teacher's right to the copies ends here: whoever has one open for looking is disconnected
+		copies.forEach(networks::accessChanged);
+		return deleted;
 	}
 
 	private record Checked(String title, String task, String teacher, LocalDate due, ZoneId zone, Instant endsAt) {
