@@ -496,11 +496,12 @@ public class LearnStep implements LearningStep {
 		int at = order.indexOf(selected);
 		earlier.setEnabled(at > 0);
 		later.setEnabled(at >= 0 && at < order.size() - 1);
-		orderWarning.setVisible(!choices.isOrderSet());
+		boolean set = choices.isOrderSet(variables);
+		orderWarning.setVisible(!set);
 		orderWarning.title.setForeground(palette.text());
 		orderWarning.text.setForeground(palette.text());
-		orderRight.setVisible(!choices.isOrderSet());
-		recommendedMethod.setVisible(!choices.isOrderSet());
+		orderRight.setVisible(!set);
+		recommendedMethod.setVisible(!set);
 	}
 
 	private static Font font(int style, float more) {

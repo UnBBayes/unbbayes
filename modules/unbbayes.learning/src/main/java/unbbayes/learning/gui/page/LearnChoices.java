@@ -200,10 +200,10 @@ class LearnChoices {
 		}
 	}
 
-	/** A finite number with a point or a comma, or null. */
+	/** A finite number with a point or a comma, or null; "1,000" too, since it may be a thousand or one. */
 	private static Double number(String text) {
 		String plain = text.trim().replace(',', '.');
-		if (!plain.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?")) {
+		if (text.trim().matches("[+-]?[1-9]\\d{0,2},\\d{3}") || !plain.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?")) {
 			return null;
 		}
 		double value = Double.parseDouble(plain);
@@ -270,8 +270,9 @@ class LearnChoices {
 		return result;
 	}
 
-	boolean isOrderSet() {
-		return order != null;
+	/** @return whether the person's order says where each of these variables goes: one set for other data doesn't */
+	boolean isOrderSet(List<String> variables) {
+		return order != null && order.containsAll(variables);
 	}
 
 	/** <i>This order is right</i>, or a variable was moved. */
@@ -304,7 +305,7 @@ class LearnChoices {
 		if (uses(LearningSetting.RESAMPLES) && !isOn(LearningSetting.RESAMPLES)) {
 			builder.resamples(0);
 		}
-		if (method == LearningMethod.K2 && isOrderSet()) {
+		if (method == LearningMethod.K2 && isOrderSet(before.getVariables())) {
 			builder.order(order(before.getVariables()));
 		}
 		return builder;

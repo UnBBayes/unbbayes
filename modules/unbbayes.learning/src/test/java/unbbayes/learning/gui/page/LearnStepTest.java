@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import javax.imageio.ImageIO;
@@ -31,6 +32,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.learning.api.LearningData;
 import unbbayes.learning.api.LearningMethod;
+import unbbayes.learning.api.LearningProblem;
 import unbbayes.learning.api.LearningRequest;
 import unbbayes.learning.api.LearningScore;
 import unbbayes.learning.api.LearningSetting;
@@ -207,6 +209,28 @@ public class LearnStepTest {
 	}
 
 	@Test
+	public void everythingThatCanShowHasWordsInBothLanguages() {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			ResourceBundle words = ResourceBundle.getBundle(PageResources.class.getName(), locale);
+			for (LearningScore score : LearningScore.values()) {
+				words.getString("score." + score.name());
+				words.getString("scoreText." + score.name());
+			}
+			for (LearningMethod method : LearningMethod.values()) {
+				if (method != LearningMethod.AVERAGED_HILL_CLIMBING) {
+					words.getString("method." + method.name());
+					words.getString("about." + method.name());
+				}
+			}
+			for (LearningProblem.Kind kind : LearningProblem.Kind.values()) {
+				if (kind.stopsRun()) {
+					words.getString("problem." + kind.name());
+				}
+			}
+		}
+	}
+
+	@Test
 	public void theOrderIsSaidToBeUnsetUntilThePersonSetsIt() {
 		LearnStep step = step();
 		assertFalse(shows(step, "orderCard"));
@@ -220,6 +244,36 @@ public class LearnStepTest {
 		assertEquals(Arrays.asList("b", "a", "c"), step.request().getOrder());
 		assertFalse(shows(step, "orderWarning"));
 		assertFalse(shows(step, "orderRight"));
+	}
+
+	@Test
+	public void anOrderSetForOtherDataDoesNotCount() {
+		AtomicReference<Supplier<LearningRequest.Builder>> now = new AtomicReference<>(data("x x x", "y y y"));
+		LearnStep step = new LearnStep(WORDS, () -> now.get().get());
+		click(step, "method.K2");
+		click(step, "orderRight");
+
+		now.set(() -> data("x x x", "y y y").get().variables(Arrays.asList("a", "c")));
+		step.reload();
+		assertFalse("leaving a variable out keeps the order", shows(step, "orderWarning"));
+
+		LearningData other = LearningData.of(new DataTable("u", Arrays.asList("p", "q"),
+				Arrays.asList(new String[] { "x", "x" }, new String[] { "y", "y" })), false);
+		now.set(() -> LearningRequest.of(other));
+		step.reload();
+		assertTrue(shows(step, "orderWarning"));
+		assertFalse(step.request().isSet(LearningSetting.ORDER));
+	}
+
+	/** "1,000" must not be taken as 1. */
+	@Test
+	public void aNumberThatReadsAsThousandsIsNotTaken() {
+		LearnStep step = step();
+		step.choices.score = LearningScore.BDEU;
+		click(step, "method.TABU");
+		type(step, LearningSetting.EQUIVALENT_ROWS, "1,000");
+
+		assertEquals("Rows that the prior is worth: A number more than 0.", step.problem());
 	}
 
 	@Test
