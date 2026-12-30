@@ -8,6 +8,7 @@ import io
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -200,6 +201,37 @@ class PluginsTest(unittest.TestCase):
         os.makedirs(self.path("plugins"))
         self.refused("run tools/release/desktop/build-plugins.sh first", self.install)
 
+    # the new MEBN editor in a ZIP built from the checkout (#2967)
+
+    def built(self, folders):
+        self.write("announce/plugins.tsv", "unbbayes.prs.mebn\tsupported\t-\n")
+        os.makedirs(self.path("zips"), exist_ok=True)
+        make_zip(self.path("zips/unbbayes.prs.mebn-2.0.0-SNAPSHOT-dist.zip"),
+                 {"unbbayes.prs.mebn-2.0.0-SNAPSHOT": ("unbbayes.prs.mebn", "2.0.0-SNAPSHOT")},
+                 {"%s/%s" % (folder, name): text for folder, files in folders.items() for name, text in files.items()})
+        plugins.assemble(self.path("zips"), self.path("plugins"))
+
+    EDITOR = "unbbayes.prs.mebn.editor"
+    DESCRIPTOR = plugin_xml("unbbayes.prs.mebn.editor", "2.0.0-SNAPSHOT")
+    JAR = "unbbayes.prs.mebn.editor-2.0.0-SNAPSHOT.jar"
+
+    def test_a_built_mebn_zip_with_the_editor_is_taken(self):
+        self.built({self.EDITOR: {"plugin.xml": self.DESCRIPTOR, self.JAR: "jar"}})
+        self.assertIn(self.EDITOR, plugins.in_folder(self.path("plugins")))
+
+    def test_a_built_mebn_zip_without_the_editor_is_refused(self):
+        self.refused("lacks the new MEBN editor", lambda: self.built({}))
+
+    def test_a_built_mebn_zip_without_the_editors_jar_is_refused(self):
+        self.refused(self.JAR, lambda: self.built({self.EDITOR: {"plugin.xml": self.DESCRIPTOR}}))
+
+    def test_the_published_mebn_needs_no_editor(self):
+        self.write("announce/plugins.tsv", "unbbayes.prs.mebn\tsupported\t-\n")
+        path = self.path("releases/unbbayes.prs.mebn-1.26.0-dist.zip")
+        make_zip(path, {"unbbayes.prs.mebn-1.26.0": ("unbbayes.prs.mebn", "1.26.0")})
+        self.write("announce/published.tsv", "unbbayes.prs.mebn\t1.26.0\tv1\t%s\n" % plugins.sha256(path))
+        self.assemble()
+
 
 class PublishedListTest(unittest.TestCase):
     """The real list, tools/release/announce/published.tsv."""
@@ -213,6 +245,27 @@ class PublishedListTest(unittest.TestCase):
         for row in listed:
             self.assertRegex(row[1], re.compile(r"\d+(\.\d+)+"))
             self.assertRegex(row[2], re.compile(r"([a-z-]+-)?v\d"))
+
+
+@unittest.skipUnless(os.name == "posix", "build-plugins.sh runs under a Unix shell here")
+class BuildPluginsTest(unittest.TestCase):
+    def test_the_editor_is_packaged_before_mebns_zip_is_made(self):
+        """MEBN's ZIP takes the editor from its module's target, and Maven builds that module after MEBN's (#2967)."""
+        with tempfile.TemporaryDirectory() as folder:
+            calls, maven = os.path.join(folder, "calls"), os.path.join(folder, "mvn")
+            with open(maven, "w") as f:
+                # the run that makes the ZIPs stops the script, so nothing of this checkout is copied
+                f.write('#!/bin/sh\necho "$@" >> "%s"\ncase "$*" in *assembly:single*) exit 1 ;; esac\n' % calls)
+            os.chmod(maven, 0o755)
+            script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-plugins.sh")
+            subprocess.run(["sh", script], env=dict(os.environ, MVN=maven, OUT=folder + "/out", ZIPS=folder + "/zips"),
+                           capture_output=True)
+            with open(calls) as f:
+                runs = f.read().splitlines()
+        self.assertEqual(2, len(runs), runs)
+        self.assertIn("-pl unbbayes.prs.mebn.editor -am package", runs[0])
+        self.assertNotIn("assembly:single", runs[0])
+        self.assertIn("assembly:single", runs[1])
 
 
 if __name__ == "__main__":
