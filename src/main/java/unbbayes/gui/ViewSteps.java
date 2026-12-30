@@ -188,11 +188,6 @@ final class ViewSteps extends UndoManager {
 			}
 
 			@Override
-			public void refusedTogether(Map<TreeVariable, Observation> refused, ImpossibleEvidenceException why) {
-				beliefs.refusedTogether(refused, why);
-			}
-
-			@Override
 			public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
 				beliefs.unusable(node, observation, why);
 			}

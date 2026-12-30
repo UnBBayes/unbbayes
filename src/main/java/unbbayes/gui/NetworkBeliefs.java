@@ -110,6 +110,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private final UpdateLine updateLine;
 	/** The line above the canvas that says why an observation wasn't added. */
 	private final UpdateLine refusal;
+	/** How many of the left out observations are named. */
+	private static final int NAMED = 5;
+	/** What was left out since this was last said: each as it is named, and the sentence for it alone. */
+	private final List<LeftOut> leftOut = new ArrayList<>();
 	/** The selection when the line came: another one takes it away. */
 	private List<Node> selectedAtRefusal;
 
@@ -637,7 +641,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** Says on this window why an update, here or in a copy, wasn't done. */
 	private void say(Exception why) {
 		if (why instanceof ImpossibleEvidenceException && !((ImpossibleEvidenceException) why).isTooImprobable()) {
-			say(words.getString("updateImpossible"));
+			sayRefused(words.getString("updateImpossible"));
 		} else if (why instanceof TableTooLargeException) {
 			say(words.getString("updateTooLarge"));
 		} else {
@@ -1178,7 +1182,66 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
 		refusedNow = true;
 		tellThePanel(node, observation, why);
-		say(BeliefUpdates.getReason(node, observation, why));
+		leaveOut(node, observation, BeliefUpdates.getReason(node, observation, why), false, false);
+	}
+
+	/** An observation that was left out. */
+	private static final class LeftOut {
+		private final String name, alone;
+		private final boolean impossible, inLine;
+
+		private LeftOut(String name, String alone, boolean impossible, boolean inLine) {
+			this.name = name;
+			this.alone = alone;
+			this.impossible = impossible;
+			this.inLine = inLine;
+		}
+	}
+
+	/** Collects what is left out of one update, so that all of it is said at once. */
+	private void leaveOut(TreeVariable node, Observation observation, String alone, boolean impossible, boolean inLine) {
+		if (leftOut.isEmpty()) {
+			SwingUtilities.invokeLater(this::sayLeftOut); // the others of this update come now, before that
+		}
+		leftOut.add(new LeftOut(nameOfLeftOut(node, observation), alone, impossible, inLine));
+	}
+
+	private String nameOfLeftOut(TreeVariable node, Observation observation) {
+		String name = shown.getName(node);
+		if (observation.getNumber() != null) {
+			return MessageFormat.format(words.getString(observation.getNumber().isValue() ? "refusedNumber" : "refusedRange"), name,
+					NumberTexts.observedCaption(observation.getNumber(), ((ProbabilisticNode) node).getNumericPart().getType()));
+		} else if (observation.getLikelihood() != null) {
+			return MessageFormat.format(words.getString("refusedUncertain"), name);
+		} else if (observation.getExcluded().size() > 1) {
+			return name + ": " + getExcludedText(node, observation);
+		}
+		return MessageFormat.format(words.getString(observation.isNot() ? "refusedStateNot" : "refusedState"), name,
+				node.getStateAt(observation.getState()));
+	}
+
+	private void sayLeftOut() {
+		List<LeftOut> all = new ArrayList<>(leftOut);
+		leftOut.clear();
+		if (all.size() == 1) {
+			if (all.get(0).inLine) {
+				sayRefused(all.get(0).alone);
+			} else {
+				say(all.get(0).alone);
+			}
+			return;
+		}
+		String key = all.stream().allMatch(each -> each.impossible) ? "refusedSeveralImpossible" : "refusedSeveral";
+		List<String> names = all.stream().map(each -> each.name).collect(Collectors.toList());
+		String every = MessageFormat.format(words.getString(key), all.size(), String.join(", ", names));
+		if (all.size() > NAMED) {
+			String first = String.join(", ", names.subList(0, NAMED)) + " "
+					+ MessageFormat.format(words.getString("refusedAndMore"), all.size() - NAMED);
+			sayRefused(MessageFormat.format(words.getString(key), all.size(), first));
+			refusal.setTip(every);
+		} else {
+			sayRefused(every);
+		}
 	}
 
 	/** The panel of a number says it beside the field. */
@@ -1190,34 +1253,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	@Override
-	public void refusedTogether(Map<TreeVariable, Observation> refused, ImpossibleEvidenceException why) {
-		refusedNow = true;
-		refused.forEach((node, observation) -> tellThePanel(node, observation, why));
-		sayRefused(words.getString("updateImpossible"));
-	}
-
-	@Override
 	public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 		refusedNow = true;
 		tellThePanel(node, observation, why);
-		String name = shown.getName(node), what;
-		if (observation.getNumber() != null) {
-			what = MessageFormat.format(words.getString(observation.getNumber().isValue() ? "refusedNumber" : "refusedRange"), name,
-					NumberTexts.observedCaption(observation.getNumber(), ((ProbabilisticNode) node).getNumericPart().getType()));
-		} else if (observation.getLikelihood() != null) {
-			what = MessageFormat.format(words.getString("refusedUncertain"), name);
-		} else if (observation.getExcluded().size() > 1) {
-			what = name + ": " + getExcludedText(node, observation);
-		} else {
-			what = MessageFormat.format(words.getString(observation.isNot() ? "refusedStateNot" : "refusedState"), name,
-					node.getStateAt(observation.getState()));
-		}
-		String sentence = MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"), what);
-		if (observation.getNumber() != null) {
-			say(sentence); // its panel says it beside the field
-		} else {
-			sayRefused(sentence);
-		}
+		String sentence = MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"),
+				nameOfLeftOut(node, observation));
+		// a number that was typed has the sentence beside its field
+		leaveOut(node, observation, sentence, !why.isTooImprobable(), observation.getNumber() == null);
 	}
 
 	@Override

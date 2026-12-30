@@ -182,6 +182,7 @@ final class UpdateLine extends JPanel {
 	 */
 	void setSentence(String sentence, String name, String does) {
 		text.setWords(sentence, "", "");
+		text.setToolTipText(null);
 		getAccessibleContext().setAccessibleName(sentence);
 		button.setText(name);
 		button.setToolTipText(does);
@@ -189,6 +190,11 @@ final class UpdateLine extends JPanel {
 		button.setDefaultCapable(false); // it changes numbers that the user typed
 		keys.setVisible(false);
 		copy.setVisible(false);
+	}
+
+	/** @param tip what the pointer over the sentence shows, when the sentence doesn't say all; it goes with the next sentence */
+	void setTip(String tip) {
+		text.setToolTipText(tip);
 	}
 
 	/** Gives the line and its parts the names by which they are found. */

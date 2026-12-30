@@ -1576,10 +1576,17 @@ public class NetworkBeliefsTest {
 			algorithm.refusal = why[i];
 			updateHere();
 			String expected = word(said[i]);
+			int step = i;
 			EdtTestSupport.runOnEdt(() -> {
 				assertEquals(expected, window.getStatus().getText());
 				assertEquals(8, beliefs().getNodes().size());
 				assertEquals(1, observed().size());
+				if (why[step] instanceof ImpossibleEvidenceException) { // the line that says why stands in its place (#3001)
+					Container line = (Container) find(beliefs(), "beliefsRefusal");
+					assertTrue(line.isVisible());
+					assertFalse(beliefs().getUpdateLine().isVisible());
+					named(line, "beliefsRefusalClose").doClick(0);
+				}
 				assertTrue(beliefs().getUpdateLine().isVisible());
 				assertEquals(before, belief("L", 0), 0);
 				assertFalse(node("X").hasEvidence());
@@ -2171,16 +2178,46 @@ public class NetworkBeliefsTest {
 		click("S", 0);
 		EdtTestSupport.runOnEdt(() -> assertFalse("the next observation", line.isVisible()));
 
+	}
+
+	/** Every observation that is left out is named: at most five, and the tooltip has them all (#3001). */
+	@Test
+	public void everyObservationLeftOutIsNamed() throws Throwable {
+		open(star(7, i -> new float[] {1, 0, 0, 1})); // each report says what T is
+		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
-		click("E", 1);
-		click("X", 0);
+		click("T", 0);
+		click("R0", 1);
+		click("R1", 1);
+		update();
+		Container line = (Container) find(beliefs(), "beliefsRefusal");
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(MessageFormat.format(GuiWords.of("refusedSeveralImpossible"), 2,
+					refusedState("R0") + ", " + refusedState("R1")), line.getAccessibleContext().getAccessibleName());
+			assertTrue(window.getStatus().getText().startsWith(line.getAccessibleContext().getAccessibleName()));
+			assertEquals(1, observed().size());
+		});
+		for (int i = 0; i < 7; i++) {
+			click("R" + i, 1);
+		}
+		update();
+		EdtTestSupport.runOnEdt(() -> {
+			String said = line.getAccessibleContext().getAccessibleName();
+			assertTrue(said, said.contains(refusedState("R4") + " " + MessageFormat.format(GuiWords.of("refusedAndMore"), 2)));
+			assertFalse(said, said.contains(refusedState("R5")));
+			String all = ((JComponent) find(line, "beliefsRefusalText")).getToolTipText();
+			assertTrue(all, all.contains(refusedState("R6")));
+		});
+	}
+
+	private void update() throws Throwable {
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
 		await(() -> !beliefs().getUpdates().isRunning());
-		EdtTestSupport.runOnEdt(() -> {
-			assertTrue(line.isVisible());
-			assertEquals(GuiWords.of("updateImpossible"), line.getAccessibleContext().getAccessibleName());
-			assertEquals("all that waited is taken back", 2, observed().size());
-		});
+		EdtTestSupport.settle();
+	}
+
+	private String refusedState(String node) {
+		return MessageFormat.format(GuiWords.of("refusedState"), nameOf(node), "n");
 	}
 
 	/** A state can show 0 and still be possible: it can be observed (#3001, #2923). */

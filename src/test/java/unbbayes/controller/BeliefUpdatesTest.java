@@ -101,12 +101,6 @@ public class BeliefUpdatesTest {
 			add("changed");
 		}
 
-		@Override
-		public void refusedTogether(Map<TreeVariable, Observation> all, ImpossibleEvidenceException why) {
-			all.keySet().forEach(node -> refused.add(new Object[] { node, all.get(node), "together" }));
-			add("refused together " + all.keySet().stream().map(TreeVariable::getName).sorted().collect(java.util.stream.Collectors.joining(" ")));
-		}
-
 		public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 			refused.add(new Object[] { node, observation });
 			add("refused " + node.getName() + " " + observation + (why.isTooImprobable() ? " too improbable" : ""));
@@ -290,26 +284,15 @@ public class BeliefUpdatesTest {
 		assertTrue(updates.isOutOfDate());
 		assertFalse(updates.isCounted(node("L")));
 		assertFirstStates(.055, .0648, .1103, .45);
-		SwingThreads.runAndWait(updates::update);
-		waitUntilOver();
-		log.take();
 
 		observe("E", Observation.is(1)); // impossible with L
 		observe("S", Observation.is(0));
 		SwingThreads.runAndWait(updates::update);
 		waitUntilOver();
 		assertFalse(updates.isOutOfDate());
-		assertTrue("what waited is checked together, and all of it is taken back", log.take().endsWith("changed, refused together E S]"));
-		assertEquals("[" + node("L") + "]", updates.getObservations().keySet().toString());
+		assertTrue("only the one that has no answer is left out", log.take().endsWith("changed, refused E 1]"));
+		assertEquals("[" + node("L") + ", " + node("S") + "]", updates.getObservations().keySet().toString());
 		assertEquals(1, updates.getBeliefs(node("L"))[0], TOLERANCE);
-
-		observe("E", Observation.is(1)); // alone, it is named
-		SwingThreads.runAndWait(updates::update);
-		waitUntilOver();
-		assertTrue(log.take().endsWith("changed, refused E 1]"));
-		observe("S", Observation.is(0));
-		SwingThreads.runAndWait(updates::update);
-		waitUntilOver();
 		assertEquals(1, updates.getBeliefs(node("S"))[0], TOLERANCE);
 
 		observe("L", null);
@@ -520,9 +503,9 @@ public class BeliefUpdatesTest {
 		assertEquals(1, updates.getBeliefs(node("n1"))[0], TOLERANCE);
 	}
 
-	/** Also what would fit, and what replaced an older observation: the old one stays. L and E can be "no" only together. */
+	/** What the user has already replaced doesn't count when others are refused. L and E can be "no" only together. */
 	@Test
-	public void whatWaitedIsTakenBackAlsoWhereItReplaced() throws Exception {
+	public void aReplacedObservationRefusesNothing() throws Exception {
 		observe("L", Observation.is(0));
 		waitUntilOver();
 		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
@@ -532,14 +515,15 @@ public class BeliefUpdatesTest {
 		log.take();
 		SwingThreads.runAndWait(updates::update);
 		waitUntilOver();
-		assertEquals("[refused together E L T]", log.refusals().toString());
-		assertEquals("{" + node("L") + "=0}", updates.getObservations().toString());
-		assertEquals(1, updates.getBeliefs(node("L"))[0], TOLERANCE);
+		assertEquals("[refused T 0]", log.refusals().toString());
+		assertEquals("[" + node("E") + ", " + node("L") + "]", updates.getObservations().keySet().toString());
+		assertEquals(0, updates.getBeliefs(node("E"))[0], TOLERANCE);
+		assertEquals(0, updates.getBeliefs(node("L"))[0], TOLERANCE);
 	}
 
-	/** The same observation in other words is a new one: it goes with the others that waited, and the old one stays. */
+	/** The old observation of a refused one comes back only if it fits those that were entered before; else it is named, too. */
 	@Test
-	public void theOldObservationStaysWhenWhatWaitedIsTakenBack() throws Exception {
+	public void anOldObservationThatNoLongerFitsIsNamed() throws Exception {
 		observe("L", Observation.is(0));
 		waitUntilOver();
 		SwingThreads.runAndWait(() -> updates.setAtOnce(false));
@@ -548,9 +532,9 @@ public class BeliefUpdatesTest {
 		log.take();
 		SwingThreads.runAndWait(updates::update);
 		waitUntilOver();
-		assertEquals("[refused together E L]", log.refusals().toString());
-		assertEquals("{" + node("L") + "=0}", updates.getObservations().toString());
-		assertEquals(1, updates.getBeliefs(node("L"))[0], TOLERANCE);
+		assertEquals("[refused L uncertain [1.0, 0.0], refused L 0]", log.refusals().toString());
+		assertEquals("{" + node("E") + "=1}", updates.getObservations().toString());
+		assertEquals(0, updates.getBeliefs(node("L"))[0], TOLERANCE);
 	}
 
 	/**
@@ -585,17 +569,11 @@ public class BeliefUpdatesTest {
 				for (int i = 0; i < size; i++) {
 					assertEquals(where + " n" + i, expected[i], updates.getBeliefs(node("n" + i))[0], TOLERANCE);
 				}
-				Map<TreeVariable, Observation> together = new LinkedHashMap<>(updates.getObservations());
 				for (Object[] each : log.refused) {
-					Map<TreeVariable, Observation> with = each.length > 2 ? together : new LinkedHashMap<>(updates.getObservations());
+					Map<TreeVariable, Observation> with = new LinkedHashMap<>(updates.getObservations());
 					with.put((TreeVariable) each[0], (Observation) each[1]);
-					if (each.length == 2) {
-						assertTrue(where + " refused without need", Double.isNaN(addUp(tables, with)[0]));
-					}
+					assertTrue(where + " refused without need", Double.isNaN(addUp(tables, with)[0]));
 					refused++;
-				}
-				if (log.refused.stream().anyMatch(each -> each.length > 2)) {
-					assertTrue(where + " refused without need", Double.isNaN(addUp(tables, together)[0]));
 				}
 				log.take();
 				checks++;
