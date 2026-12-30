@@ -104,7 +104,12 @@ public final class HandTries {
 		File example = new File(System.getenv("HAND_TRIES_EXAMPLE"));
 		File work = new File(folder, "StarTrek-tried.ubf");
 
-		step("today-editor-and-options", () -> {
+		step("opens-in-todays-editor", () -> {
+			open(example);
+			waitFor("today's editor", () -> find(c -> "Open MEBN Options".equals(tip(c))));
+		});
+
+		step("options-new-editor", () -> {
 			click(waitFor("the MEBN Options button", () -> find(c -> "Open MEBN Options".equals(tip(c)))));
 			JTabbedPane tabs = (JTabbedPane) waitFor("the options' tabs",
 					() -> find(c -> c instanceof JTabbedPane && ((JTabbedPane) c).indexOfTab("Miscellaneous") >= 0));

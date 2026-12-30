@@ -25,4 +25,4 @@ echo "app: $EXE"
 
 # the app reads its options from JAVA_TOOL_OPTIONS, as check-launcher.sh does; the paths have no spaces
 JAVA_TOOL_OPTIONS="-javaagent:$(cygpath -m "$WORK/hand-tries.jar")=$(cygpath -m "$WORK/pictures")" \
-	timeout 900 "$EXE" "$HAND_TRIES_EXAMPLE"
+	timeout 900 "$EXE"
