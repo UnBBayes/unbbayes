@@ -260,6 +260,8 @@
     	 	class: implements InspectorPanel.   nodeClass: the type of node, a class or interface; its subclasses count too.
     	 EditorKnowledgeBaseSection: what the Knowledge base button and menu say for a plug-in's knowledge base.
     	 	class: implements KnowledgeBaseSection.
+    	 EditorModelNotes: a plug-in's notes on the model's page.
+    	 	class: implements ModelNotes.
 
     	 A node type needs no point of its own here: it stays in MEBNPluginNode, and its class implements EditorContextAware.
     -->
@@ -282,6 +284,9 @@
         <parameter-def id="nodeClass"/>
     </extension-point>
     <extension-point id="EditorKnowledgeBaseSection">
+        <parameter-def id="class"/>
+    </extension-point>
+    <extension-point id="EditorModelNotes">
         <parameter-def id="class"/>
     </extension-point>
     <!-- The MEBN 2.0 editor itself (#2967): a class implementing unbbayes.gui.mebn.plugin.NewEditor. -->
