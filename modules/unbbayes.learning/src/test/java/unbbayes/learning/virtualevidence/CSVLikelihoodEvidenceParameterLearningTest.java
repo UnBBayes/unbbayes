@@ -429,6 +429,32 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		assertTable(net, "E", 1 - no, no, 1 - yes, yes);
 	}
 
+	/** A cell without a number is no finding, not the number of the record before (#4282). */
+	@Test
+	public final void anEmptyCellKeepsNoNumberFromTheRecordBefore() throws Exception {
+		for (String record : new String[] { "yes,,0.2", "yes,," }) {
+			assertEquals(record, tested(record).get(0), tested("yes,0.9,0.95", record).get(1), 0.00001f);
+		}
+	}
+
+	/** P(D = yes) for each record, on the same network. */
+	private static java.util.List<Float> tested(String... records) throws Exception {
+		final ProbabilisticNetwork net = net("D", "E", "F", "D>E", "D>F");
+		learn(net, "D,E,F\nyes,0.9,0.8\nyes,0.9,0.7\nyes,0.9,0.9\nno,0.1,0.2\n");
+		final java.util.List<Float> answers = new java.util.ArrayList<Float>();
+		CSVLikelihoodEvidenceTesting testing = new CSVLikelihoodEvidenceTesting() {
+			@Override
+			public void saveEvidence(File file, Graph graph) {
+				answers.add(((ProbabilisticNode) net.getNode("D")).getMarginalAt(1));
+			}
+		};
+		testing.setNet(net);
+		testing.setData(new ByteArrayInputStream(("D,E,F\n" + String.join("\n", records) + "\n").getBytes("UTF-8")));
+		testing.run();
+		assertEquals(answers.toString(), records.length, answers.size());
+		return answers;
+	}
+
 	/** A skipped cell counts neither in the sum nor in the number of records of its clue; NaN is no number from 0 to 1. */
 	@Test
 	public final void aSkippedCellDoesNotCount() throws Exception {
