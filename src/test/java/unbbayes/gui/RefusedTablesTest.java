@@ -283,6 +283,61 @@ public class RefusedTablesTest {
 		}
 	}
 
+	/** The button repairs what is wrong when it is pressed, not what was wrong when the compilation was refused. */
+	@Test
+	public void theButtonAfterUndoDividesByTheTotalThatIsThereNow() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.1f, 0.9f, 0.4f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt("0.9", 1, 2));
+			EdtTestSupport.settle();
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				JButton out = (JButton) inLine("modelRefusalButton");
+				window.getGraphPane().undo();
+				assertEquals(0.4f, values(wet)[3], 0);
+				out.doClick(0); // before the line had time to go
+			});
+			CompilationThread.t.join(60000);
+			EdtTestSupport.settle();
+			assertArrayEquals(new float[] {0.9f, 0.1f, 0.9f / 1.3f, 0.4f / 1.3f}, values(wet), 1e-6f);
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	@Test
+	public void theLineGoesAfterUndoAndAfterItsNodeIsDeleted() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.1f, 0.9f, 0.4f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt("0.9", 1, 2));
+			EdtTestSupport.settle();
+			press();
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+			afterALook();
+			EdtTestSupport.runOnEdt(() -> assertNull("after Undo", inLine("modelRefusalText")));
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				assertNotNull(inLine("modelRefusalText"));
+				window.getGraphPane().selectNode(wet);
+				window.getGraphPane().deleteSelection();
+			});
+			afterALook();
+			EdtTestSupport.runOnEdt(() -> assertNull("its node is gone", inLine("modelRefusalText")));
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	/** Waits until the line has looked at the network again. */
+	private static void afterALook() throws Throwable {
+		Thread.sleep(700);
+		EdtTestSupport.settle();
+	}
+
 	/** @return the part of the line above the canvas with this name, or null while the line isn't there */
 	private Component inLine(String name) {
 		for (Component part : window.getNetWindowEdition().getTableDock().getComponents()) {

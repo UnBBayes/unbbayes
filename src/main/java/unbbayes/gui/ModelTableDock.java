@@ -23,9 +23,8 @@ import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
 
@@ -46,6 +45,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.event.TableModelListener;
 import javax.swing.table.TableModel;
 
@@ -58,7 +58,6 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TableCheck;
-import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -98,16 +97,14 @@ class ModelTableDock extends JPanel {
 	/** the table of a chance node that is shown, or null */
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
-	private final TableModelListener changed = e -> SwingUtilities.invokeLater(() -> {
-		hideRefusal(); // the line speaks of the tables as they were
-		check();
-	});
+	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
 	private Runnable whenChecked = () -> { };
 	/** why the network didn't compile, above the canvas; hidden while there is nothing to say */
 	private final JPanel refusal = new JPanel();
-	/** the tables that the line speaks of, and how many columns were wrong in them; null while there is no line */
-	private Set<Node> refusedNodes;
-	private int refusedColumns;
+	/** whether the network is still as the line found it; null while there is no line */
+	private BooleanSupplier stillSo;
+	/** looks while the line shows: an edit can come from Undo, the canvas or a plug-in, which don't pass here */
+	private final Timer watch = new Timer(300, e -> lookAtRefusal());
 	/** the node whose table is here, or null */
 	private Node owned;
 	/** what {@link #say} shows, or null */
@@ -230,12 +227,10 @@ class ModelTableDock extends JPanel {
 				// only Esc takes a typed number back, also in a table whose cell field doesn't have the focus while typing
 				if (e != null && e.getSource() instanceof JTable && ((JTable) e.getSource()).isEditing()) {
 					((JTable) e.getSource()).getCellEditor().cancelCellEditing();
-				} else {
-					if (refusedNodes != null) {
+				} else if (stillSo != null) {
 					hideRefusal(); // Esc takes the line away first
 				} else {
 					close();
-				}
 				}
 			}
 		});
@@ -366,9 +361,7 @@ class ModelTableDock extends JPanel {
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
 		whenChecked.run();
-		if (refusedNodes != null && wrongColumns(refusedNodes) != refusedColumns) {
-			hideRefusal(); // Fill, Undo or the button changed one of them
-		}
+		lookAtRefusal();
 		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
 			problem.setText("! " + said);
 			problem.getAccessibleContext().setAccessibleName(said); // a screen reader gets the sentence without the sign
@@ -574,13 +567,14 @@ class ModelTableDock extends JPanel {
 	}
 
 	/**
-	 * Says above the canvas why the network didn't compile (#4250). The line goes away with the next change to one of these
-	 * tables, or with Esc.
+	 * Says above the canvas why the network didn't compile (#4250). The line goes away with the next change to the network, or
+	 * with Esc.
 	 *
 	 * @param button the words of the way out, or null when only the user can correct the tables
 	 * @param does what the way out does, for its tooltip; null with no button
+	 * @param unchanged whether the network is still as it was when the compilation was refused
 	 */
-	void showRefusal(TablesRefusedException refused, String text, String button, String does, Runnable wayOut) {
+	void showRefusal(String text, String button, String does, Runnable wayOut, BooleanSupplier unchanged) {
 		refusal.removeAll();
 		JLabel says = new JLabel("! " + text);
 		says.setName("modelRefusalText");
@@ -602,28 +596,33 @@ class ModelTableDock extends JPanel {
 			refusal.add(Box.createHorizontalStrut(UIScale.scale(12)));
 			refusal.add(out);
 		}
-		refusedNodes = new HashSet<Node>(refused.getNodes());
-		refusedColumns = wrongColumns(refusedNodes);
+		stillSo = unchanged;
+		watch.start();
 		refusal.setVisible(true);
 		revalidate();
 		repaint();
 	}
 
-	private static int wrongColumns(Set<Node> nodes) {
-		int wrong = 0;
-		for (Node node : nodes) {
-			wrong += TableCheck.wrongColumnsOf(((ProbabilisticNode) node).getProbabilityFunction()).size();
+	private void lookAtRefusal() {
+		if (stillSo != null && !stillSo.getAsBoolean()) {
+			hideRefusal();
 		}
-		return wrong;
 	}
 
 	private void hideRefusal() {
-		if (refusedNodes != null) {
-			refusedNodes = null;
+		if (stillSo != null) {
+			stillSo = null;
+			watch.stop();
 			refusal.setVisible(false);
 			revalidate();
 			repaint();
 		}
+	}
+
+	@Override
+	public void removeNotify() {
+		watch.stop(); // nothing looks for a window that is gone
+		super.removeNotify();
 	}
 
 	/** Opens the table. @return false if there is no table to open */

@@ -1,5 +1,10 @@
 package unbbayes.gui;
 
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.Node;
+import unbbayes.prs.INode;
+import java.util.ArrayList;
 import java.awt.Component;
 import java.util.Arrays;
 import java.util.List;
@@ -105,11 +110,41 @@ class RefusedTables {
 			button = resource.getString(columns == 1 ? "refusedScaleOne" : "refusedScaleMany");
 			does = whatScalingDoes(refused);
 		}
-		window.getNetWindowEdition().getTableDock().showRefusal(refused, text, button, does, () -> scaleAndCompile(refused));
+		List<Object> found = lookAtNetwork();
+		window.getNetWindowEdition().getTableDock().showRefusal(text, button, does, () -> scaleAndCompile(refused),
+				() -> found.equals(lookAtNetwork()));
 	}
 
+	/** @return what of the network decides whether it can be compiled: the nodes, their states, parents and numbers */
+	private List<Object> lookAtNetwork() {
+		List<Object> ret = new ArrayList<Object>();
+		for (Node node : window.getSingleEntityNetwork().getNodes()) {
+			ret.add(System.identityHashCode(node));
+			ret.add(node.getStatesSize());
+			for (INode parent : node.getParentNodes()) {
+				ret.add(System.identityHashCode(parent));
+			}
+			if (node instanceof ProbabilisticNode) {
+				PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+				for (int i = 0; i < table.tableSize(); i++) {
+					ret.add(table.getValue(i));
+				}
+			}
+		}
+		return ret;
+	}
+
+	/** Repairs the columns that are wrong now, which may be others than the ones that the refusal named, and compiles. */
 	private void scaleAndCompile(TablesRefusedException refused) {
-		window.getGraphPane().makeColumnsAddUpTo1(refused.getColumns());
+		List<TableCheck.Column> wrong = new ArrayList<TableCheck.Column>();
+		for (Node node : window.getSingleEntityNetwork().getNodes()) {
+			if (refused.getNodes().stream().anyMatch(named -> named == node)) {
+				wrong.addAll(TableCheck.wrongColumnsOf(((ProbabilisticNode) node).getProbabilityFunction()));
+			}
+		}
+		if (!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled())) {
+			window.getGraphPane().makeColumnsAddUpTo1(wrong);
+		}
 		window.getNetWindowEdition().getBtnCompile().doClick();
 	}
 
