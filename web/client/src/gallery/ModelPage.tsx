@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAccount } from '../account/AccountProvider';
 import { START_PAGE } from '../account/account';
-import { ServiceError, copyModel, explainServiceError } from '../api';
+import { ServiceError, copyModel, editorUrl, explainServiceError } from '../api';
 import { Canvas } from '../canvas/Canvas';
 import type { Messages } from '../i18n';
 import { NetworkStore } from '../protocol/store';
@@ -16,9 +16,13 @@ export interface ModelPageProps {
   /** `<id>@<version>`. */
   model: string;
   fetcher?: typeof fetch;
+  /** Opens a network that there already is. */
+  open?: (id: string) => void;
 }
 
-export function ModelPage({ messages, model: ref, fetcher = fetch }: ModelPageProps) {
+const openNetwork = (id: string) => location.assign(`${START_PAGE}${editorUrl(id)}`);
+
+export function ModelPage({ messages, model: ref, fetcher = fetch, open = openNetwork }: ModelPageProps) {
   const words = messages.gallery;
   // null while it loads; 'gone' if there is no such model, 'failed' if it could not be asked
   const [loaded, setLoaded] = useState<Model | 'gone' | 'failed' | null>(null);
@@ -60,10 +64,10 @@ export function ModelPage({ messages, model: ref, fetcher = fetch }: ModelPagePr
       </main>
     );
   }
-  return <Shown key={loaded.ref} messages={messages} model={loaded} fetcher={fetcher} />;
+  return <Shown key={loaded.ref} messages={messages} model={loaded} fetcher={fetcher} open={open} />;
 }
 
-function Shown({ messages, model, fetcher }: { messages: Messages; model: Model; fetcher: typeof fetch }) {
+function Shown({ messages, model, fetcher, open }: { messages: Messages; model: Model; fetcher: typeof fetch; open: (id: string) => void }) {
   const { notify, refused, goWith } = useAccount();
   const [socket] = useState(() => staticSocket(model));
   const [store] = useState(
@@ -104,6 +108,8 @@ function Shown({ messages, model, fetcher }: { messages: Messages; model: Model;
       if (event.persisted) {
         busy.current = false;
         setCopying(false);
+        // the button waits again until the answer
+        setOwn(undefined);
         // there is a copy now, or it has changed
         setAsked((n) => n + 1);
       }
@@ -119,6 +125,15 @@ function Shown({ messages, model, fetcher }: { messages: Messages; model: Model;
     busy.current = true;
     setCopying(true);
     try {
+      if (reuse && own?.untouched) {
+        // changed since the page asked, in another tab or on another device: that copy is opened as it is, because the
+        // server reuses only an untouched one and would make a new, blank copy
+        const now = await ownCopy(model.ref, fetcher);
+        if (now && !now.untouched) {
+          open(now.id);
+          return;
+        }
+      }
       const copy = await copyModel(model.ref, fetcher, reuse);
       goWith(evidence ? messages.gallery.copyWithEvidence : messages.gallery.copyWithout, copy.id);
     } catch (error) {
