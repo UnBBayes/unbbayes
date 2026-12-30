@@ -60,7 +60,7 @@ title bar of its own:
 ![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
 
 **Narrow windows.** When the tools no longer fit, the bar gives way in this order: the gaps get smaller, down to 4 px; *Delete* loses its word, as in the Portuguese window below; then the other tools do, except the active one. A shape without
-its word keeps it as tooltip and accessible name. This is measured, not a fixed width, because Portuguese words are longer. When the header no longer fits, the **Knowledge base** button moves into **More**. While the tools are off, the status line says why. Two parts then
+its word keeps it as tooltip and accessible name. This is measured, not a fixed width, because Portuguese words are longer. When the header no longer fits, the **Knowledge base** button's words are cut, and then it shows only its sign, a cylinder; its menu is the same. While the tools are off, the status line says why. Two parts then
 move behind a button, as in [Core 5.0](core-5.md):
 
 | Width | What changes |
@@ -306,14 +306,16 @@ For [#4741](https://github.com/UnBBayes/unbbayes/issues/4741). **Someone who ope
 - **The Knowledge base menu,** under *Evidence for this example*, always. A tick marks the set that is loaded.
 - **Ask,** as cards, while the example has no observations. The cards take the place of the note about missing entities. After the click, the panel stays open with the same node,
   the entity fields fill, and the focus goes to the first of them. When there are observations, the cards are gone and the line says *Uses the 36 observations in the knowledge base.*
+  A line above the cards says that a choice isn't final: *One at a time. You can change it later.*
 - When an example with evidence opens, the status line says *This example comes with evidence.* **Show** opens the menu.
 
-**The sets of an example are situations, so only one is loaded at a time.** Another one takes the place of the one before: its observations and the entities it brought go, and what the model itself
-has stays, such as the time steps T0 to T3 in StarTrek. The result is the same as opening the example again and loading the other set.
+**The sets of an example are situations, so only one is loaded at a time.** The menu says so under its heading: *One at a time: another one replaces it.* The starting point is always **the example as it was opened**: the entities and observations of its file stay,
+such as the time steps T0 to T3 in StarTrek, and everything that came after goes, the set before and what the user added. The result is the same as opening the example again and loading the other set. MFrags, nodes and tables that the user changed stay.
 
 - **If nothing was changed since, there is no question,** because one click brings the old set back.
 - **If the user added, removed or changed anything, or loaded a file too,** a question comes first: *Load "One starship, distance unknown"? It replaces what is loaded, with what you added or
   changed. This can't be undone.* **Replace** or **Cancel**, and Cancel has the focus. *Save evidence…* keeps the work first.
+- **Nothing to lose, no question:** after *Clear evidence…*, or when *Save evidence…* has just written all of it to a file.
 - **A click on the set with the tick** closes the menu if nothing was changed. Otherwise the same question comes, and *Replace* gives the set back as it was.
 
 ![After: the knowledge base menu of a model of your own, with the files in its folder and the one used last](../assets/design/mebn-editor-2/light/31-own-evidence.png#only-light)
@@ -325,6 +327,7 @@ has stays, such as the time steps T0 to T3 in StarTrek. The result is the same a
 - **Used last with this model:** at most five, the newest first, with their folder. A file that is in the first list isn't in the second. UnBBayes remembers this for each model, because evidence for
   another model rarely fits. Files that are gone aren't shown.
 - **A click adds the file to what is there,** as *Load evidence…* does, because one's own evidence is often in several files. Each one that is loaded has a tick.
+- Under each heading a line says it: *Each one adds to what is loaded.*
 - A heading without files isn't shown. A new model that was never saved has neither list.
 - **In Ask,** the same files are cards under the note that a type has no entities, at most three; the menu has the rest.
 
@@ -332,11 +335,12 @@ has stays, such as the time steps T0 to T3 in StarTrek. The result is the same a
 
 - ***Load evidence…* stays,** in the menu, and in Ask as **Load evidence from a file…**. Its window starts in the model's folder; for an example, in the folder of its evidence; for a new model, in the last folder used.
 - **[When a file doesn't fit](#when-a-file-doesnt-fit)** holds for every click here too. For an example's set, the file is compared with the model without the set before it. If the new file can't be read, the old set stays.
-- **An example saved with *Save as…*** keeps its list until the window closes. After that it is a model of the user's own, and the set that was loaded is under *Used last with this model*, with its name, as long as its file is there.
+- **An example saved with *Save as…*** is a model of the user's own from that moment, and its file holds the entities that are there, those of the set and those the user added. So nothing takes them away any more: the example's list goes, its
+  sets are under *Used last with this model*, with their names, as long as their files are there, and a click adds, as with every file there. To go through the situations again, open the example again.
 - **While a question is answered,** the lists are disabled, with the same reason as the rest of the menu.
 - **A triplestore, or a knowledge base without files,** has no lists.
 - **Keyboard and screen reader:** the arrow keys reach every set in the menu, and Tab every card in Ask. A set is read as its name, its line and *loaded*.
-- **In a narrow window,** where the knowledge base is inside *More*, the lists are there too. The classic editor doesn't get them.
+- **In a narrow window,** where the knowledge base's button is only a cylinder, its menu has the lists too. The classic editor doesn't get them.
 - **A long list** scrolls, in the menu and in the panel. Names and lines are cut with *…* and have the whole text as tooltip.
 
 **Where the names come from.** The entry of an example in [`examples.json`](../developer/plugins.md) gets a list:
@@ -352,11 +356,17 @@ has stays, such as the time steps T0 to T3 in StarTrek. The result is the same a
       "name": {"en": "Four starships around ours", "pt": "Quatro naves ao redor da nossa"},
       "description": {"en": "Two are cloaked. Sensors report on three.", "pt": "Duas camufladas, três com relatórios."}
     }
-  ]
+  ],
+  "question": {
+    "text": {"en": "How much danger is our ship ST0 in, at T0?", "pt": "Quanto perigo corre a nossa nave ST0, em T0?"},
+    "node": "DangerToSelf", "arguments": ["ST0", "T0"],
+    "evidence": "mebn/StarTrek/KnowledgeBase_Situation1.plm"
+  }
 }
 ```
 
 - The rules are those of the examples: only files of the plug-in's own folder, a missing file is left out, and Portuguese falls back to English. A Core that doesn't know `evidence` ignores it.
+- **`question`** is [the question to try](#a-question-to-try). Only the editor reads it.
 - **An example in a folder without `examples.json`** shows the evidence files next to it, by file name.
 - **Everything is only read,** so it works in an installed program whose folder can't be written to.
 - **Core has to say which example a window came from.** Today the copy keeps only its title and file name.
@@ -376,6 +386,30 @@ has stays, such as the time steps T0 to T3 in StarTrek. The result is the same a
 | **Hepar II** · Which liver disorder explains the findings? (Qual doença do fígado explica os achados?) | none | | |
 
 `StarTrek_Simple_TwoSTs.ubf` isn't in the list: eight of its nodes have no states, so UnBBayes can't answer a question about it. Its two evidence files fit `StarTrek.ubf`, and are there.
+
+### A question to try
+
+For [#4747](https://github.com/UnBBayes/unbbayes/issues/4747). **An example opens with one question that is ready to ask.**
+
+![After: StarTrek as it opens as an example, with a question to try and its evidence](../assets/design/mebn-editor-2/light/32-example-question.png#only-light)
+![After: StarTrek as it opens as an example, with a question to try and its evidence](../assets/design/mebn-editor-2/dark/32-example-question.png#only-dark)
+
+- **When an example opens,** from the page of a new model, the start page or *File › Open example…*, the MFrag of the question's node is open, and *Ask* is beside it. No node is picked yet, so there are no entity fields.
+- **A click on the question** loads its evidence, picks the node and fills the entities in. The focus goes to **Ask**. It doesn't ask by itself, so that people see what a question is made of. If evidence is loaded, [the same rules](#evidence-from-a-list) hold as for its set.
+- **Picking a node, or a set of evidence,** is the other way. The question stays above until the first answer.
+- Below 1000 px, where the inspector is closed, *Ask* doesn't open by itself. **Ask…** opens it, with the question.
+- **Keyboard and screen reader:** the question is a button, read with its line: *How much danger is our ship ST0 in, at T0? With "Four starships around ours".* When the example opens, the focus is on it.
+
+| Example | Question | Pergunta | Asks | Answer |
+|---|---|---|---|---|
+| Star Trek | How much danger is our ship ST0 in, at T0? | Quanto perigo corre a nossa nave ST0, em T0? | `DangerToSelf(ST0, T0)`, with *Four starships around ours* | *Un* 74.4% |
+| Server room | How warm is room R1? | Qual é a temperatura da sala R1? | `Temperature(R1)` | 27.0 °C on average |
+| Vehicle identification | What kind of vehicle is OBJ1? | Que tipo de veículo é OBJ1? | `ObjectType(OBJ1)` | *Tracked* 94.9% |
+| Vehicle identification, with images | What kind of vehicle is OBJ1? | Que tipo de veículo é OBJ1? | `ObjectType(OBJ1)` | *Tracked* 99.7% |
+| Conference in Lahore | Is the conference CONF the target of the attack CONFATK? | A conferência CONF é o alvo do ataque CONFATK? | `IsTarget(CONF, CONFATK)` | *true* 49.8% |
+| Drones for hospitals | Will the material reach hospital HOSP1? | O material chegará ao hospital HOSP1? | `GoalAchievement(HOSP1)` | *C_High* 86.8% |
+
+The answers are what MEBN 1.27.0-SNAPSHOT gives today, for the test; the window doesn't show them before the question. Hepar II has no evidence and no patient, so it has no question. An example without one opens as today, with *Ask* closed.
 
 ### When a file doesn't fit
 
@@ -717,10 +751,60 @@ tabs stay *Knowledge base*, *SSBN algorithm* and *Miscellaneous*.
 
 ## A new model
 
-![After: an empty model](../assets/design/mebn-editor-2/light/11-new.png#only-light)
-![After: an empty model](../assets/design/mebn-editor-2/dark/11-new.png#only-dark)
+For [#4747](https://github.com/UnBBayes/unbbayes/issues/4747). **A new model starts with a page in the style of Core's [start page](core-5.md#start-page):** what an MFrag is, a file to open, what to read, and six models to try.
 
-The empty canvas says what an MFrag is and offers **Add an MFrag** and **Open an example…**. An MFrag with no nodes says
+![After: the page of a new model](../assets/design/mebn-editor-2/light/11-new.png#only-light)
+![After: the page of a new model](../assets/design/mebn-editor-2/dark/11-new.png#only-dark)
+
+- **It is in the place of the canvas and its tools** while the model has no MFrag, in *Model* and in *Map*. There is nothing to draw on, so the tool bar and the zoom come with the first MFrag. The header, the side bar and the menus stay: someone can
+  rename the model or add entity types first.
+- **It goes with the first MFrag,** from here, the tree's menu or a paste, and comes back when the last one is deleted. *Undo* does both too.
+- **Add an MFrag** is first and has the accent outline, with one sentence that says what an MFrag is. Enter on it is enough: it has the focus when a new model opens.
+- **Open a file…** is *File › Open…*. A file can also be dropped on the page.
+
+**Try an example** has six cards of MEBN's own [`examples.json`](#evidence-from-a-list), in its order: Star Trek, Server room, Vehicle identification, the same with images, Conference in Lahore, Drones for hospitals. **All examples…** opens Core's list,
+which has Hepar II and those of other plug-ins too.
+
+- **A card** is one button with a small picture, the name, *8 MFrags* and the example's question, as on the start page.
+- **A click opens the example** with [its question to try](#a-question-to-try) and its evidence.
+- **It takes the place of this model if nobody touched it:** nothing added, renamed or undone, and never saved. Otherwise it gets a tab of its own. The same holds for *Open a file…*.
+- **An example that can't be opened** gives the message that *File › Open* gives, and the page stays.
+
+**The small picture** is the MTheory itself: every MFrag as a frame, and in it the nodes in their shapes and colours, where the file puts them, with their arcs. It has no words. What it shows stands in `examples.json`, so no model is read for the page and it opens as fast as today:
+
+```json
+"size": {"en": "8 MFrags", "pt": "8 MFrags"},
+"picture": {
+  "frames": [[0, 0, 520, 330], [548, 0, 500, 312]],
+  "nodes": [[96, 40, "v"], [258, 262, "r"]],
+  "arcs": [[0, 1]]
+}
+```
+
+- `frames` is new and may be left out. The new kinds are `r` resident, `i` input, `x` context and `v` variable. A Core that doesn't know them shows the card without a picture, as today.
+- The nodes are 18 px wide up to 20 of them, 12 px up to 60, and 9 px above. In such a picture they may touch, which they never do on the canvas.
+- `size` is the text at the right of the name, where Core has *N nodes*. Core's own list shows both too.
+- A test makes the picture from each model again and compares, so that the two can't drift apart.
+
+**Learn** has two links, to the pages in the program's language: *Your first MEBN question, in 15 minutes* ([A first MEBN model and query](../tutorials/mebn.md)) and *Numbers in a MEBN model* ([the guide](../user-guide/mebn-numbers.md)). When the starter tutorial of the new
+editor (#2885) is there, it takes the first place. The links are the only thing here that needs the internet. Without it the browser says so, as on the start page.
+
+**Narrower,** the page follows the start page: three cards side by side from 600 px of room, two from 360 px, one below. When two no longer fit beside the left column, the examples go under it, and the page scrolls.
+
+![After: the page of a new model in a narrow window](../assets/design/mebn-editor-2/light/33-new-narrow.png#only-light)
+![After: the page of a new model in a narrow window](../assets/design/mebn-editor-2/dark/33-new-narrow.png#only-dark)
+
+![After: the page of a new model in Portuguese](../assets/design/mebn-editor-2/light-pt/11-new.png#only-light)
+![After: the page of a new model in Portuguese](../assets/design/mebn-editor-2/dark-pt/11-new.png#only-dark)
+
+**Keyboard and screen reader,** as on the start page: Tab goes through the left column and then the cards, Enter or Space opens, the focus has its ring, and a card is read as its name, its size and its question, not its picture.
+
+**What Core opens for it.** The start page's cards, links, small pictures and their arrangement are private to Core today. They become one part that takes the words, the actions and one plug-in's examples. Core's own start page is built from the same part, so the two always look alike.
+The start pages of other plug-ins, such as MEBN Learning, can use it later; that isn't part of this.
+
+**If Core's part isn't there,** because it is late or an older Core runs the plug-in, a new model has what is built now: a small card with **Add an MFrag** and **Open an example…**. So this page never holds the release.
+
+An MFrag with no nodes says
 *Add a resident node to say what this MFrag defines.*
 
 ## Plug-ins
@@ -938,6 +1022,7 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 | 4 | Tool bar and *More nodes*; the MFrag canvas and its shapes; the inspector for resident, input, context and variable nodes, with *States › Edit…* and the condition editor, as a second pull request (#2878) | 2, 3 | TL |
 | 5 | Entities, findings and the knowledge base menu, with the plug-in section (#2879), then [loading a file that doesn't fit](#when-a-file-doesnt-fit) (#3388) as a pull request of its own | 3 | auto |
 | 5b | [Evidence from a list](#evidence-from-a-list) (#4741), in two pull requests: Core reads `evidence` and tells the window which example it came from; then the menu, *Ask*, and MEBN's `examples.json`. MEDG's list comes with 11 | 5, 6 | TL |
+| 5c | [The page of a new model](#a-new-model) and [the question to try](#a-question-to-try) (#4747), in two pull requests: Core's start page as a part that plug-ins can use, with MTheories in small pictures; then the page, the question, and the pictures and questions in MEBN's `examples.json` | 5b | TL |
 | 6 | Query panel and `QueryRun`, with a test that saving a `.ubf` makes no knowledge base call (#2880) | 3 | TL |
 | 6b | Cancel in the default algorithm, which then says it can be cancelled. Algorithms that extend it don't inherit that claim | Agreed with Table scale | TL |
 | 7 | Results view and display names (#2881) | 6 | auto |
@@ -951,7 +1036,7 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 **When this page merges,** 1, 1b and 2 can start side by side; 1b merges after 1, whose tests guard it. 6b starts once Table scale agrees.
 
 **Smallest version to release:** 1 to 7 with 1b, 5b and 6b, then 11 and 12. If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
-options dialog instead. Piece 3 tests all three.
+options dialog instead. Piece 3 tests all three. If 5c is late, a new model has the small card that is built now.
 
 ### Core controls
 
@@ -1089,6 +1174,14 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | in Documents/Exercises · (screen reader) loaded | em Documentos/Exercícios · carregadas |
 | (Ask) Load evidence for this example · In this model's folder: · Used last with this model: · Load evidence from a file… | Carregue evidências deste exemplo · Na pasta deste modelo: · Usadas por último com este modelo: · Carregar evidências de um arquivo… |
 | (status line) This example comes with evidence. · Show | Este exemplo vem com evidências. · Mostrar |
+| One at a time: another one replaces it. · Each one adds to what is loaded. | Uma de cada vez: outra toma o lugar dela. · Cada uma se soma ao que já está carregado. |
+| One at a time. You can change it later. | Uma de cada vez. Você pode trocar depois. |
+| Try this question · With "{0}". · Or choose what you want to know | Experimente esta pergunta · Com "{0}". · Ou escolha o que quer saber |
+| Start · Add an MFrag | Começar · Adicionar uma MFrag |
+| An MFrag describes one piece of what you know, such as how a sensor report depends on the ship it saw. A model is a set of MFrags. | Uma MFrag descreve uma parte do que você sabe, como a relação entre o relatório de um sensor e a nave que ele viu. Um modelo é um conjunto de MFrags. |
+| Open a file… · Or drop it anywhere in this window | Abrir um arquivo… · Ou solte-o em qualquer lugar desta janela |
+| Learn · Your first MEBN question, in 15 minutes · Numbers in a MEBN model | Aprender · Sua primeira pergunta em MEBN, em 15 minutos · Números em um modelo MEBN |
+| Try an example · All examples… · {0} MFrags | Experimente um exemplo · Todos os exemplos… · {0} MFrags |
 | Load "{0}"? It replaces what is loaded, with what you added or changed. This can't be undone. · Replace · Cancel | Carregar "{0}"? Isto substitui o que está carregado, com o que você adicionou ou mudou. Não dá para desfazer. · Substituir · Cancelar |
 | Knowledge base loaded: 16 entities, 36 observations. | Base de conhecimento carregada: 16 entidades, 36 observações. |
 | {0} observations have another value in the file · Which values do you want? The other {0} observations in {1} are loaded either way. | {0} observações têm outro valor no arquivo · Quais valores você quer? As outras {0} observações de {1} são carregadas de qualquer forma. |
@@ -1187,12 +1280,17 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - A plug-in that hasn't moved still works in the classic editor, and the new one says so once.
 - Closing the window during a query frees it once the engine ends.
 - A test shows that no knowledge base call runs on the interface thread during a run.
-- Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01`, `05`, `27` and `30` also in Portuguese.
+- Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01`, `05`, `11`, `27` and `30` also in Portuguese.
 - No node covers another in any MFrag of the example models, and opening one and closing it leaves the file as it was.
 - With twelve placed nodes and two of them on one spot, the other ten don't move, unless one is in the way.
 - **Evidence from a list:** a test opens StarTrek as an example, loads *One starship, distance unknown* from the list, asks HarmPotential(ST4, T1) and gets *true* 59.5%. With *Four starships around ours* instead, it is 85.0%. No
   file window opens. The test runs with an examples folder that can't be written to.
 - Going from one set to another gives the same entities, observations and answers as opening the example again and loading the other set. The question comes only when something was added, removed or changed.
+- Open StarTrek as an example, load a set, add the entity ST9 and load another set: after *Replace*, ST9 is gone. The same with *Save as…* before the other set: no question, ST9 and the first set stay, and the other set is added.
+- **A new model:** each of the six cards opens its example, and its question gives the answer of the [table](#a-question-to-try). The test reads the table's numbers from the engine, and compares each small picture with its model.
+- The page is there for a model without MFrags, goes with the first one, and comes back after *Undo*. An example opened from an untouched new model leaves no empty model behind; one opened after a type was added leaves it as it was.
+- The page opens as fast as the small card did, within 50 ms on the same machine, and reads no model. Without the internet everything works except the two links.
+- With a Core that doesn't have the part, a new model has the small card, and nothing fails.
 - A test reads every `examples.json` in the repository: each file of evidence is there, loads without a line left out, and has a name and a line in both languages. Every evidence file next to a listed example is in the list.
 - The starter tutorial (#2885) loads the evidence from the list.
 - After any load, no node has two values for the same entities, and each line that wasn't loaded is in the list. The tests have a true/false node and a node with states, each with another value than the model's and with two values inside
@@ -1227,14 +1325,16 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D15 | A number is observed in the model, and the question is asked again | A field in Beliefs, which would count the whole step and give another answer than the same value in the evidence |
 | D16 | One wide step: twice as many steps | Core's *Add steps there*, which sets ends at fixed values. In a model they would hold for every room, and be right for one. Steps that Core adds by itself (#3439) stay on its copy |
 | D17 | Undo brings back the observations too | Undo for the node alone, which would leave the evidence poorer than before |
-| D18 | An example's evidence is a list of names, and one set takes the place of another | Adding the second to the first, which mixes two situations; or file names, which say nothing to someone who didn't make them |
+| D18 | An example's evidence is a list of names, and one set takes the place of another, until the model is saved as the user's own | Adding the second to the first, which mixes two situations; or file names, which say nothing to someone who didn't make them |
+| D19 | A new model has a page like the start page, in the place of the canvas and its tools | The small card alone, which shows nobody what a model looks like; or the start page as a window before the editor, one more thing to close |
+| D20 | The question to try fills *Ask* in, and the user asks | Asking at once, which shows an answer but not how to ask |
 
 ## About the pictures
 
 They are painted off screen by `tools/design-mockups/MebnEditor2Mockups.java` on `DesignKit.java`, the parts every module's
 mockups share. The model, findings and probabilities are what UnBBayes 4.50.0 with MEBN 1.23.0 gives for `examples/mebn/StarTrek`
 with `KnowledgeBase_Situation1.plm`; `17` is painted by `CoreFamilyMockups.java`, and its beliefs after the added
-observation come from the same network. In `07` and `31`, the files are made up. In `20`, two observations were changed to make them differ from the file. In `21`, the new script was translated by hand by the design note's rules, because the translator doesn't exist yet, and
+observation come from the same network. In `07` and `31`, the files are made up. The small pictures in `11` and `33` are drawn by `MTheoryMockups.java` from the example models: `mtheories.txt` has every node, place and arc, as MEBN reads them. In `20`, two observations were changed to make them differ from the file. In `21`, the new script was translated by hand by the design note's rules, because the translator doesn't exist yet, and
 the 419,904 numbers are 4 states × (6 species × 3 kinds of harm)⁴. `22` is the example of the numeric nodes page, for any machine.
 `23` to `29` are painted by `MebnNumberMockups.java` and show `examples/mebn/ServerRoom`. The answer in `27` is that of MEBN 1.26.0 on UnBBayes 4.53.0, with *Reading(S3) = 29.3* added. The numbers in `28` are the engine's, for a table with the average of five readings.
 The states in `24` and the end at 25 °C in `25` are made up. The plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions

@@ -14,7 +14,7 @@ import unbbayes.gui.Theme;
  * shipped. The model, the findings and the query's answer are what UnBBayes 4.50.0 with MEBN 1.23.0 shows for the
  * repository's {@code examples/mebn/StarTrek} (StarTrek.ubf, KnowledgeBase_Situation1.plm, DangerToSelf(ST0, T0));
  * the PR-OWL 2 and MEDG screens use {@code VehicleIdentification} and {@code fisher.ubf}. Illustrative: the elapsed
- * time while a query runs, and the empty new MTheory.
+ * time while a query runs, and the empty new MTheory. The small pictures of the examples are drawn from the models by {@link MTheoryMockups}.
  *
  * <pre>
  * export JAVA_TOOL_OPTIONS="-javaagent:.../window-placement.jar -Dapple.awt.UIElement=true"
@@ -25,7 +25,7 @@ import unbbayes.gui.Theme;
  */
 public class MebnEditor2Mockups extends JComponent {
 
-	static final int W = 1280, H = 780;
+	static final int W = 1280, H = 780, NARROW = 640;
 
 	static String t(String en, String pt) {
 		return DesignKit.t(en, pt);
@@ -55,13 +55,14 @@ public class MebnEditor2Mockups extends JComponent {
 				return x;
 			});
 			s.put("07-query-problem", () -> editor(own(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No evidence loaded.", "Nenhuma evidência carregada.")));
-			s.put("30-example-evidence", () -> editor(example(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(3),
-					t("This example comes with evidence.  Show", "Este exemplo vem com evidências.  Mostrar")));
+			s.put("30-example-evidence", () -> editor(example(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(3), comes()));
 			s.put("31-own-evidence", MebnEditor2Mockups::ownMenu);
+			s.put("32-example-question", () -> editor(example(), 0, modelTab(""), canvas(dangerToSelf(null)), queryPanel(4), comes()));
 			s.put("08-results", () -> results(false));
 			s.put("09-map", MebnEditor2Mockups::map);
 			s.put("10-options", MebnEditor2Mockups::options);
-			s.put("11-new", MebnEditor2Mockups::fresh);
+			s.put("11-new", () -> fresh(false));
+			s.put("33-new-narrow", () -> fresh(true));
 			s.put("15-states", () -> editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), statesInspector(), kbLoaded()));
 			s.put("16-condition", () -> editor(star(), 0, modelTab("not"), canvas(dangerToSelf("not")), conditionInspector(), kbLoaded()));
 			s.put("12-prowl2", MebnEditor2Mockups::prowl2);
@@ -80,11 +81,15 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("29-number-limits", MebnNumberMockups::limits);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
-					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
+					DesignKit.paint(v.get(), k.contains("narrow") ? NARROW : W, H, new File(a[0], k + ".png"));
 				}
 			});
 		});
 		System.exit(0);
+	}
+
+	static String comes() {
+		return t("This example comes with evidence.  Show", "Este exemplo vem com evidências.  Mostrar");
 	}
 
 	static String kbLoaded() {
@@ -92,6 +97,12 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	// ---- the window ----
+
+	/** The page of a new model is there: nothing to draw on, so no tools and no zoom. */
+	static boolean starting;
+
+	/** Below 800 px: the side bar is behind List, and the knowledge base is only its sign. */
+	static boolean narrow;
 
 	/** What the chrome needs to know about a document. */
 	record Doc(String title, String kb, String[] pluginTabs, DesignKit.Kind[] pluginTools) {
@@ -162,6 +173,25 @@ public class MebnEditor2Mockups extends JComponent {
 		JComponent query = DesignKit.primary(t("Ask…", "Perguntar…"));
 		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Map", "Mapa"), t("Beliefs", "Crenças")), DesignKit.push(),
 				DesignKit.menu(d.kb), DesignKit.menu(t("More", "Mais")), running ? disabled(query) : query);
+		if (narrow) {
+			JButton base = DesignKit.menu("");
+			base.setIcon(DesignKit.icon(34, 16, g -> {
+				g.setColor(DesignKit.p.text());
+				g.setStroke(new BasicStroke(1.5f));
+				g.draw(new Ellipse2D.Double(1, 1, 13, 5));
+				g.draw(new Line2D.Double(1, 3.5, 1, 12.5));
+				g.draw(new Line2D.Double(14, 3.5, 14, 12.5));
+				g.draw(new Arc2D.Double(1, 10, 13, 5, 180, 180, Arc2D.OPEN));
+				g.draw(new Arc2D.Double(1, 5.5, 13, 5, 180, 180, Arc2D.OPEN));
+				g.translate(20, 1);
+				DesignKit.chevron().paintIcon(null, g, 0, 0);
+			}));
+JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(t("Details", "Detalhes")), more = DesignKit.menu(t("More", "Mais"));
+			for (JButton button : new JButton[] { list, details, more, (JButton) query, base }) {
+				button.setMargin(new Insets(2, 7, 2, 7));
+			}
+			r = DesignKit.row(4, list, DesignKit.segments(mode, t("Model", "Modelo"), t("Map", "Mapa"), t("Beliefs", "Crenças")), details, DesignKit.push(), base, more, query);
+		}
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		if (d.pluginTabs != null) {
 			x.add(DesignKit.pad(DesignKit.tabs(0, d.pluginTabs), 0, 6, 0, 0), BorderLayout.NORTH);
@@ -199,22 +229,26 @@ public class MebnEditor2Mockups extends JComponent {
 
 	static JComponent editor(Doc d, int mode, JComponent side, JComponent centre, JComponent right, String status) {
 		JPanel mid = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
-		if (mode == 0) {
+		if (mode == 0 && !starting) {
 			mid.add(insertBar(d), BorderLayout.NORTH);
 		}
 		mid.add(centre);
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		x.add(header(d, mode), BorderLayout.NORTH);
 		JPanel l = DesignKit.filled(new BorderLayout(), DesignKit.panel());
-		l.add(side);
-		x.add(DesignKit.width(DesignKit.edge(l, 0, 0, 0, 1), DesignKit.pt ? 268 : 252), BorderLayout.WEST);
+		if (side != null) {
+			l.add(side);
+		}
+		if (side != null) {
+			x.add(DesignKit.width(DesignKit.edge(l, 0, 0, 0, 1), DesignKit.pt ? 268 : 252), BorderLayout.WEST);
+		}
 		x.add(mid);
 		if (right != null) {
 			JPanel r = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 			r.add(right);
 			x.add(DesignKit.width(DesignKit.edge(r, 0, 1, 0, 0), 284), BorderLayout.EAST);
 		}
-		x.add(DesignKit.status(status, mode == 0 ? "100%" : null), BorderLayout.SOUTH);
+		x.add(DesignKit.status(status, mode == 0 && !starting ? "100%" : null), BorderLayout.SOUTH);
 		return frame(d, x);
 	}
 
@@ -424,14 +458,24 @@ public class MebnEditor2Mockups extends JComponent {
 	/** @param state 0 ready, 1 building, 2 a type has no entities, in a model of one's own; 3 the same in an example that comes with evidence */
 	static JComponent queryPanel(int state) {
 		List<JComponent> c = new ArrayList<>();
-		c.add(DesignKit.strong(t("What do you want to know?", "O que você quer saber?")));
+		if (state == 4) { // an example that was just opened: no node is chosen yet, so there are no entities to choose either
+			c.add(DesignKit.strong(t("Try this question", "Experimente esta pergunta")));
+			c.add(DesignKit.gap(6));
+			c.add(card(t("How much danger is our ship ST0 in, at T0?", "Quanto perigo corre a nossa nave ST0, em T0?"), t("With “Four starships around ours”.", "Com “Quatro naves ao redor da nossa”."), true));
+			c.add(DesignKit.gap(18));
+		}
+		c.add(DesignKit.strong(state == 4 ? t("Or choose what you want to know", "Ou escolha o que quer saber") : t("What do you want to know?", "O que você quer saber?")));
 		c.add(DesignKit.gap(6));
 		c.add(DesignKit.search(t("Filter nodes", "Filtrar nós")));
 		c.add(DesignKit.gap(6));
 		for (String s : new String[] { "CloakMode(st)", "DangerToOthers(s, t)", "DangerToSelf(s, t)", "DistFromOwn(st, t)", "HarmPotential(st, t)", "IsOwnStarship(st)" }) {
-			c.add(DesignKit.item(0, DesignKit.glyph(R), s, null, s.startsWith("DangerToSelf")));
+			c.add(DesignKit.item(0, DesignKit.glyph(R), s, null, state != 4 && s.startsWith("DangerToSelf")));
 		}
-		c.add(DesignKit.gap(16));
+		c.add(DesignKit.gap(state == 3 ? 10 : 16));
+		if (state == 4) {
+			sets(c);
+			return inspector(null, t("Ask a question", "Fazer uma pergunta"), c.toArray(new JComponent[0]));
+		}
 		c.add(DesignKit.strong(t("For which entities?", "Para quais entidades?")));
 		c.add(DesignKit.gap(8));
 		c.add(DesignKit.caption("s · Starship"));
@@ -449,18 +493,9 @@ public class MebnEditor2Mockups extends JComponent {
 		c.add(DesignKit.caption("t · TimeStep"));
 		c.add(DesignKit.gap(3));
 		c.add(time);
-		c.add(DesignKit.gap(14));
+		c.add(DesignKit.gap(state == 3 ? 10 : 14));
 		if (state == 3) {
-			c.add(DesignKit.strong(t("Load evidence for this example", "Carregue evidências deste exemplo")));
-			c.add(DesignKit.gap(6));
-			for (String[] e : starEvidence()) {
-				c.add(card(e[0], e[1]));
-				c.add(DesignKit.gap(6));
-			}
-			c.add(DesignKit.gap(4));
-			c.add(DesignKit.link(t("Load evidence from a file…", "Carregar evidências de um arquivo…")));
-			c.add(DesignKit.gap(12));
-			c.add(DesignKit.row(8, disabled(DesignKit.primary(t("Ask", "Perguntar"))), DesignKit.push()));
+			sets(c);
 		} else if (state == 2) {
 			c.add(DesignKit.note(t("<b>This model has no Starship entities yet.</b> Load evidence, or add them in the Entities tab.",
 					"<b>Este modelo ainda não tem entidades de Starship.</b> Carregue evidências ou adicione-as na aba Entidades."), 178, true));
@@ -494,11 +529,32 @@ public class MebnEditor2Mockups extends JComponent {
 		return inspector(null, t("Ask a question", "Fazer uma pergunta"), c.toArray(new JComponent[0]));
 	}
 
+	/** The sets of evidence of an example, and what is below them. */
+	private static void sets(List<JComponent> c) {
+		c.add(DesignKit.strong(t("Load evidence for this example", "Carregue evidências deste exemplo")));
+		c.add(DesignKit.gap(1));
+		c.add(DesignKit.caption(t("One at a time. You can change it later.", "Uma de cada vez. Você pode trocar depois.")));
+		c.add(DesignKit.gap(6));
+		for (String[] e : starEvidence()) {
+			c.add(card(e[0], e[1]));
+			c.add(DesignKit.gap(6));
+		}
+		c.add(DesignKit.gap(2));
+		c.add(DesignKit.link(t("Load evidence from a file…", "Carregar evidências de um arquivo…")));
+		c.add(DesignKit.gap(9));
+		c.add(DesignKit.row(8, disabled(DesignKit.primary(t("Ask", "Perguntar"))), DesignKit.push()));
+	}
+
 	/** One set of evidence in the query panel: a button that loads it, drawn like an example on the start page. */
 	static JComponent card(String name, String line) {
-		DesignKit.Rounded x = new DesignKit.Rounded(DesignKit.p.canvas(), DesignKit.outline(), 8);
+		return card(name, line, false);
+	}
+
+	/** @param main the first thing to do here: it has the outline of the start page's first card */
+	static JComponent card(String name, String line, boolean main) {
+		DesignKit.Rounded x = new DesignKit.Rounded(DesignKit.p.canvas(), main ? DesignKit.p.accent() : DesignKit.outline(), 8);
 		x.setLayout(new BorderLayout());
-		x.add(line == null ? DesignKit.strong(name) : DesignKit.column(DesignKit.strong(name), DesignKit.gap(1), DesignKit.wrapped(line, 178, DesignKit.CAPTION, DesignKit.p.mutedText())));
+		x.add(line == null ? DesignKit.strong(name) : DesignKit.column(main ? DesignKit.wrapped("<b>" + name + "</b>", 178, DesignKit.BODY, DesignKit.p.text()) : DesignKit.strong(name), DesignKit.gap(1), DesignKit.wrapped(line, 178, DesignKit.CAPTION, DesignKit.p.mutedText())));
 		return DesignKit.wide(DesignKit.pad(x, 7, 10, 7, 10));
 	}
 
@@ -1138,7 +1194,7 @@ public class MebnEditor2Mockups extends JComponent {
 	/** The knowledge base menu, open, in an example: what is loaded, the evidence that comes with it, and everything that loads, saves or clears. */
 	static JComponent kbMenu() {
 		Doc d = new Doc(example().title, star().kb, null, null);
-		List<JComponent> c = new ArrayList<>(List.of(heading(t("Evidence for this example", "Evidências deste exemplo"))));
+		List<JComponent> c = new ArrayList<>(List.of(heading(t("Evidence for this example", "Evidências deste exemplo"), t("One at a time: another one replaces it.", "Uma de cada vez: outra toma o lugar dela."))));
 		for (String[] e : starEvidence()) {
 			c.add(evidence(e[0], e[1], c.size() == 1, c.size() == 2));
 		}
@@ -1148,8 +1204,9 @@ public class MebnEditor2Mockups extends JComponent {
 
 	/** The same menu in a model of one's own, with nothing loaded: the files next to it, and those used last with it. */
 	static JComponent ownMenu() {
-		List<JComponent> c = List.of(heading(t("In this model's folder", "Na pasta deste modelo")), evidence("fleet-monday.plm", null, false, true), evidence("fleet-tuesday.plm", null, false, false),
-				line(), heading(t("Used last with this model", "Usadas por último com este modelo")), evidence("exercise.plm", t("in Documents/Exercises", "em Documentos/Exercícios"), false, false));
+		String adds = t("Each one adds to what is loaded.", "Cada uma se soma ao que já está carregado.");
+		List<JComponent> c = List.of(heading(t("In this model's folder", "Na pasta deste modelo"), adds), evidence("fleet-monday.plm", null, false, true), evidence("fleet-tuesday.plm", null, false, false),
+				line(), heading(t("Used last with this model", "Usadas por último com este modelo"), adds), evidence("exercise.plm", t("in Documents/Exercises", "em Documentos/Exercícios"), false, false));
 		return menu(editor(own(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), residentInspector(), t("No evidence loaded.", "Nenhuma evidência carregada.")), t("4 entities, no observations", "4 entidades, nenhuma observação"),
 				null, c);
 	}
@@ -1172,8 +1229,9 @@ public class MebnEditor2Mockups extends JComponent {
 		return over(base, menu, 796, 70, 326, menu.getPreferredSize().height, false);
 	}
 
-	static JComponent heading(String s) {
-		return DesignKit.wide(DesignKit.pad(DesignKit.column(DesignKit.caption(s)), 3, 12, 3, 12));
+	/** What a list has, and what a click on one of its rows does to the evidence that is loaded. */
+	static JComponent heading(String s, String what) {
+		return DesignKit.wide(DesignKit.pad(DesignKit.column(DesignKit.section(s), DesignKit.gap(1), DesignKit.caption(what)), 3, 12, 4, 12));
 	}
 
 	/** One set of evidence in the menu: its name, a line about it, and a tick when it is loaded. */
@@ -1238,26 +1296,87 @@ public class MebnEditor2Mockups extends JComponent {
 
 	// ---- first use ----
 
-	static JComponent fresh() {
+	/** The six examples of the page, in the order of MEBN's {@code examples.json}: the model, its name and its question. */
+	static String[][] examples() {
+		return new String[][] { { "StarTrek", "Star Trek", t("Which starships are a danger?", "Quais naves são um perigo?") },
+				{ "ServerRoom", t("Server room", "Sala de servidores"), t("How warm is each room, and which sensor is broken?", "Qual é a temperatura de cada sala, e qual sensor está com defeito?") },
+				{ "VehicleIdentification", t("Vehicle identification", "Identificação de veículos"), t("What kind of vehicle did the sensor see?", "Que tipo de veículo o sensor viu?") },
+				{ "VehicleIdentification_extended", t("Vehicle identification, with images", "Identificação de veículos, com imagens"), t("The same, with reports from images and the weather.", "O mesmo, com relatórios de imagens e o tempo.") },
+				{ "LahoreBombing", t("Conference in Lahore", "Conferência em Lahore"), t("Is an attack planned, and where?", "Há um ataque planejado, e onde?") },
+				{ "UAVCriticalMaterialTransportation", t("Drones for hospitals", "Drones para hospitais"), t("Will critical material reach each hospital?", "O material crítico chegará a cada hospital?") } };
+	}
+
+	/** An example's card, as on Core's start page: the MTheory drawn small, then its name and its question. */
+	static JComponent example(String[] e, int wide) {
+		long frags = MTheoryMockups.read(e[0], 1).size();
+		JPanel x = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 9);
+		x.setLayout(new BorderLayout(0, 8));
+		x.add(DesignKit.pref(MTheoryMockups.small(e[0]), wide - 28, 185), BorderLayout.NORTH);
+		JLabel count = DesignKit.caption(frags + " MFrags");
+		JPanel top = DesignKit.panel(new BorderLayout(8, 0));
+		count.setVerticalAlignment(SwingConstants.TOP);
+		JLabel name = DesignKit.wrapped("<b>" + e[1] + "</b>", (int) ((wide - 28 - count.getPreferredSize().width - 10) / 1.3), DesignKit.BODY, DesignKit.p.text());
+		name.setVerticalAlignment(SwingConstants.TOP);
+		top.add(name);
+		top.add(count, BorderLayout.EAST);
+		JPanel words = DesignKit.panel(new BorderLayout(0, 3)); // at the top, so that the names of a row stand in one line
+		words.add(top, BorderLayout.NORTH);
+		JLabel question = DesignKit.wrapped(e[2], (int) ((wide - 28) / 1.3), DesignKit.CAPTION, DesignKit.p.mutedText());
+		question.setVerticalAlignment(SwingConstants.TOP);
+		words.add(question);
+		x.add(words);
+		return DesignKit.pad(x, 11, 14, 11, 14);
+	}
+
+	/** One of the two ways to begin, as on Core's start page; the first one is what most people came for. */
+	static JComponent begin(Icon icon, String title, String line, boolean main, int wide) {
+		JPanel x = new DesignKit.Rounded(DesignKit.panel(), main ? DesignKit.p.accent() : DesignKit.outline(), 9);
+		x.setLayout(new BorderLayout(12, 0));
+		x.add(new JLabel(icon), BorderLayout.WEST);
+		x.add(DesignKit.column(DesignKit.strong(title), DesignKit.gap(2), DesignKit.wrapped(line, (int) ((wide - 28 - 12 - icon.getIconWidth()) / 1.3), DesignKit.CAPTION, DesignKit.p.mutedText())));
+		return DesignKit.wide(DesignKit.pad(x, 11, 14, 11, 14));
+	}
+
+	/** A new model: the page in the style of Core's start page, in the place of the tools and the canvas (#4747). */
+	static JComponent fresh(boolean small) {
 		Doc d = new Doc(t("New_MTheory", "Nova_MTheory"), t("Knowledge base: empty", "Base: vazia"), null, null);
-		JComponent side = side(0, DesignKit.column(DesignKit.item(0, null, t("New_MTheory", "Nova_MTheory"), t("no MFrags", "sem MFrags"), true)));
-		JPanel c = new JPanel(new GridBagLayout()) {
-			@Override
-			protected void paintComponent(Graphics g0) {
-				Graphics2D g = DesignKit.aa(g0);
-				DesignKit.grid(g, getWidth(), getHeight());
-				g.dispose();
+		int left = small ? NARROW - 48 - 24 : 300, columns = small ? 2 : 3, right = small ? left : W - (DesignKit.pt ? 268 : 252) - 48 - 300 - 44 - 26, wide = (right - 14 * (columns - 1)) / columns;
+		JComponent start = DesignKit.column(DesignKit.section(t("Start", "Começar")), DesignKit.gap(12),
+				begin(DesignKit.glyph(M), t("Add an MFrag", "Adicionar uma MFrag"), t("An MFrag describes one piece of what you know, such as how a sensor report depends on the ship it saw. A model is a set of MFrags.",
+						"Uma MFrag descreve uma parte do que você sabe, como a relação entre o relatório de um sensor e a nave que ele viu. Um modelo é um conjunto de MFrags."), true, left),
+				DesignKit.gap(8), begin(unbbayes.gui.SvgIcons.lucide("folder-open"), t("Open a file…", "Abrir um arquivo…"), t("Or drop it anywhere in this window", "Ou solte-o em qualquer lugar desta janela"), false, left), DesignKit.gap(28),
+				DesignKit.section(t("Learn", "Aprender")), DesignKit.gap(8), DesignKit.link(t("Your first MEBN question, in 15 minutes", "Sua primeira pergunta em MEBN, em 15 minutos")), DesignKit.gap(6),
+				DesignKit.link(t("Numbers in a MEBN model", "Números em um modelo MEBN")));
+		List<JComponent> rows = new ArrayList<>();
+		String[][] all = examples();
+		for (int i = 0; i < all.length; i += columns) {
+			JPanel row = DesignKit.panel(new GridLayout(1, columns, 14, 0));
+			for (int k = i; k < Math.min(i + columns, all.length); k++) {
+				row.add(example(all[k], wide));
 			}
-		};
-		DesignKit.Rounded card = new DesignKit.Rounded(DesignKit.panel(), DesignKit.p.nodeBorder(), 14);
-		card.setLayout(new BorderLayout());
-		card.add(DesignKit.column(DesignKit.text(t("Start with an MFrag", "Comece com uma MFrag"), Font.BOLD, DesignKit.TITLE, DesignKit.p.text()), DesignKit.gap(6),
-				DesignKit.wrapped(t("An MFrag describes one piece of what you know, such as how a sensor report depends on the ship it saw. A model is a set of MFrags.",
-						"Uma MFrag descreve uma parte do que você sabe, como a relação entre o relatório de um sensor e a nave que ele viu. Um modelo é um conjunto de MFrags."), 330, DesignKit.BODY, DesignKit.p.mutedText()),
-				DesignKit.gap(18), DesignKit.row(10, DesignKit.primary(t("Add an MFrag", "Adicionar uma MFrag")), DesignKit.button(t("Open an example…", "Abrir um exemplo…")), DesignKit.push())));
-		DesignKit.pad(card, 24, 26, 24, 26);
-		c.add(card);
-		return editor(d, 0, side, c, null, t("Ready.", "Pronto."));
+			rows.add(row);
+			rows.add(DesignKit.gap(14));
+		}
+		JPanel list = DesignKit.panel(new BorderLayout(0, 12));
+		list.add(DesignKit.row(0, DesignKit.section(t("Try an example", "Experimente um exemplo")), DesignKit.push(), DesignKit.link(t("All examples…", "Todos os exemplos…"))), BorderLayout.NORTH);
+		list.add(DesignKit.all(rows));
+		JPanel page = DesignKit.filled(null, DesignKit.p.canvas());
+		page.add(start);
+		page.add(list);
+		page.setLayout(new BorderLayout() {
+			@Override
+			public void layoutContainer(Container c) {
+				int x = small ? 24 : Math.max(24, (c.getWidth() - left - 44 - right) / 2);
+				start.setBounds(x, 36, left, start.getPreferredSize().height);
+				list.setBounds(small ? x : x + left + 44, small ? 36 + start.getPreferredSize().height + 28 : 36, right, list.getPreferredSize().height);
+			}
+		});
+		JComponent side = small ? null : side(0, DesignKit.column(DesignKit.item(0, null, t("New_MTheory", "Nova_MTheory"), t("no MFrags", "sem MFrags"), true)));
+		starting = true;
+		narrow = small;
+		JComponent x = editor(d, 0, side, page, null, t("Ready.", "Pronto."));
+		starting = narrow = false;
+		return x;
 	}
 
 	// ---- plug-ins on the same chrome ----
