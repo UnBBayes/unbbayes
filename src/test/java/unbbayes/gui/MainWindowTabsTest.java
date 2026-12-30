@@ -22,6 +22,7 @@ import java.awt.event.ContainerListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import com.formdev.flatlaf.util.UIScale;
 import java.util.prefs.Preferences;
 import unbbayes.draw.NodeStyle;
 import java.awt.geom.Point2D;
@@ -376,6 +377,35 @@ public class MainWindowTabsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("tool bar, tabs, and the editor's four", 6, frame.keyParts().length));
 		focus(buttons[0]);
 		roundBothWays(buttons[0], "an editor's own parts");
+	}
+
+	@Test
+	public void belowEightHundredTheToolBarHasPicturesOnlyAndTheWindowStopsAtTheSmallestOne() throws Throwable {
+		open("new");
+		int[] wide = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(1200, 700);
+			frame.setVisible(true);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(UIScale.scale(new Dimension(640, 400)), frame.getMinimumSize());
+			wide[0] = wordsShown(frame.keyParts()[0]);
+			assertTrue(wide[0] > 0);
+			frame.setSize(780, 700);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals(0, wordsShown(frame.keyParts()[0])));
+	}
+
+	private static int wordsShown(Container bar) {
+		int shown = 0;
+		for (Component tool : bar.getComponents()) {
+			if (tool instanceof WordTool && ((WordTool) tool).isWordShown()) {
+				shown++;
+			}
+		}
+		return shown;
 	}
 
 	@Test
