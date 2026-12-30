@@ -19,6 +19,8 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.ResourceBundle;
 
+import javax.swing.JComponent;
+import javax.swing.JPanel;
 import javax.swing.AbstractButton;
 import javax.swing.Icon;
 import javax.swing.JDialog;
@@ -122,6 +124,16 @@ public class MainWindowTabsTest {
 		return null;
 	}
 
+	private static Component named(Container c, String name) {
+		for (Component child : c.getComponents()) {
+			Component found = name.equals(child.getName()) ? child : child instanceof Container ? named((Container) child, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	private static Component titleBar(JInternalFrame window) {
 		return ((BasicInternalFrameUI) window.getUI()).getNorthPane();
 	}
@@ -164,6 +176,46 @@ public class MainWindowTabsTest {
 			}
 		}
 		return null;
+	}
+
+	@Test
+	public void f6GoesThroughTheToolBarTheTabsAndThePartsOfTheWindowInFront() throws Throwable {
+		open("new");
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(1200, 800);
+			frame.setVisible(true);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			PartKeys keys = PartKeys.install(new JPanel(), frame::keyParts);
+			JComponent[] parts = frame.keyParts();
+			assertEquals("tool bar, tabs, list, canvas, table, panel", 6, parts.length);
+			Component at = keys.move(null, 1);
+			for (int part = 0; part < 3; part++) {
+				assertTrue("part " + part, SwingUtilities.isDescendingFrom(at, parts[part]));
+				at = keys.move(at, 1);
+			}
+			assertSame("the canvas itself, not the tools above it", second.getGraphPane(), at);
+			assertNotNull(frame.getRootPane().getActionMap().get("nextPart"));
+		});
+		EdtTestSupport.runOnEdt(() -> ((AbstractButton) named(second, "seeBeliefs")).doClick(0));
+		boolean[] shown = new boolean[1];
+		for (long end = System.currentTimeMillis() + 60000; !shown[0] && System.currentTimeMillis() < end; Thread.sleep(20)) {
+			EdtTestSupport.runOnEdt(() -> shown[0] = !second.isCompiling() && second.getBeliefs().isOpen()
+					&& !second.getBeliefs().getUpdates().isRunning());
+		}
+		assertTrue("Beliefs opened", shown[0]);
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JComponent[] parts = frame.keyParts();
+			assertEquals("tool bar, tabs, list, cards, panel", 5, parts.length);
+			PartKeys keys = PartKeys.install(new JPanel(), frame::keyParts);
+			Component at = keys.move(null, 1);
+			for (int part = 0; part < 3; part++) {
+				at = keys.move(at, 1);
+			}
+			assertSame("the cards themselves", second.getBeliefs().getCanvas(), at);
+		});
 	}
 
 	@Test

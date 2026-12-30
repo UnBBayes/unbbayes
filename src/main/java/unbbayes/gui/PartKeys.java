@@ -8,6 +8,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.JComboBox;
@@ -28,13 +29,19 @@ import javax.swing.ToolTipManager;
  */
 public final class PartKeys {
 
-	private final JComponent[] parts;
+	/**
+	 * A part with this client property hands the focus to that component on the first visit, instead of its first control:
+	 * the canvas, not the tools above it.
+	 */
+	public static final String FIRST = "PartKeys.first";
+
+	private final Supplier<JComponent[]> current;
 	/** Where the focus was in each part. Weak, so that a part's old content isn't kept. */
 	private final WeakHashMap<Component, Integer> last = new WeakHashMap<Component, Integer>();
 	private int clock;
 
-	private PartKeys(JComponent[] parts) {
-		this.parts = parts;
+	private PartKeys(Supplier<JComponent[]> current) {
+		this.current = current;
 	}
 
 	/**
@@ -45,7 +52,17 @@ public final class PartKeys {
 	 * @return the keys, which nothing has to keep
 	 */
 	public static PartKeys install(JComponent window, JComponent... parts) {
-		PartKeys keys = new PartKeys(parts.clone());
+		JComponent[] copy = parts.clone();
+		return install(window, () -> copy);
+	}
+
+	/**
+	 * The same for a window whose parts change, such as the main window with its tabs.
+	 *
+	 * @param current gives the parts of the moment, in their order; asked at every press
+	 */
+	public static PartKeys install(JComponent window, Supplier<JComponent[]> current) {
+		PartKeys keys = new PartKeys(current);
 		keys.on(window, KeyStroke.getKeyStroke(KeyEvent.VK_F6, 0), "nextPart", 1);
 		keys.on(window, KeyStroke.getKeyStroke(KeyEvent.VK_F6, InputEvent.SHIFT_DOWN_MASK), "previousPart", -1);
 		return keys;
@@ -68,6 +85,7 @@ public final class PartKeys {
 
 	/** @return what gets the focus after this component, one part further; null if no part can have it */
 	Component move(Component from, int step) {
+		JComponent[] parts = current.get();
 		int at = -1;
 		for (int i = 0; i < parts.length; i++) {
 			if (from != null && SwingUtilities.isDescendingFrom(from, parts[i])) {
@@ -99,7 +117,14 @@ public final class PartKeys {
 				latest = c;
 			}
 		}
-		return latest != null ? latest : firstControl(part);
+		if (latest != null) {
+			return latest;
+		}
+		Object first = part.getClientProperty(FIRST);
+		if (first instanceof Component && shows((Component) first) && ((Component) first).isFocusable()) {
+			return (Component) first;
+		}
+		return firstControl(part);
 	}
 
 	/**

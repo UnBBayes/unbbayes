@@ -42,12 +42,10 @@ public final class TableKeys {
 			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "numberBelow");
 			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), "numberAfter");
 			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK), "numberBefore");
-			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_F6, 0), "leaveTable");
 		}
 		action(table, "numberBelow", () -> below(table));
 		action(table, "numberAfter", () -> along(table, 1));
 		action(table, "numberBefore", () -> along(table, -1));
-		action(table, "leaveTable", () -> table.transferFocus());
 	}
 
 	/**
