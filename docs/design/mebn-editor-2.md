@@ -858,14 +858,16 @@ From 2.0 on, adding, renaming and deleting are steps too ([#4820](https://github
 | Renamed a node, a variable, an MFrag or the model | The name, with every table, formula and input node that follows it, and the text of an open table | rename of {0} to {1} | mudança de nome de {0} para {1} |
 | Wrote a description | One visit to the field, not each letter | description of {0} | descrição de {0} |
 | Gave a colour, or took it away | One choice | colour of {0} · colour of {0} nodes | cor de {0} · cor de {0} nós |
-| Changed a number's values, unit, steps or distribution, or an observation | As [today](#taking-a-numbers-change-back) | values of {0}, … | valores de {0}, … |
-| Added, removed or ordered states, or changed the kind of values | One change in *States* | values of {0} | valores de {0} |
+| Changed a number's values, unit, steps or distribution | As [today](#taking-a-numbers-change-back) | values of {0}, … | valores de {0}, … |
+| Added or removed an observation, of a number or of a node with states | One press of *Add* or *Remove* | observation of {0} | observação de {0} |
+| Added, removed or ordered states, set *Globally exclusive*, or changed the kind of values | One change in *States* | values of {0} | valores de {0} |
 | *Apply* in a table | One press | table of {0} | tabela de {0} |
 | Added a node or an MFrag | One click with the tool. Giving it a name is the next step | new node {0} · new input node · new context node · new MFrag {0} | novo nó {0} · novo nó de entrada · novo nó de contexto · nova MFrag {0} |
 | Drew an arc | One arc | arc {0} → {1} | arco {0} → {1} |
 | Deleted | One press of *Delete*, whatever was selected, with all that went away or changed with it | deletion of {0} · deletion of {0} elements · deletion of arc {0} → {1} | exclusão de {0} · exclusão de {0} elementos · exclusão do arco {0} → {1} |
 | *Cut* and *Paste* | One each. *Paste* takes along a variable that it had to add | cut of {0} · cut of {0} nodes · paste of {0} · paste of {0} nodes | recorte de {0} · recorte de {0} nós · colagem de {0} · colagem de {0} nós |
-| Changed arguments, a variable's type, a condition, or what an input node stands for | One change | arguments of {0} · type of {0} · condition in {0} · input node {0} | argumentos de {0} · tipo de {0} · condição em {0} · nó de entrada {0} |
+| Changed a condition, or what an input node stands for | One change | condition in {0} · input node {0} | condição em {0} · nó de entrada {0} |
+| Changed arguments, aliases or a variable's type | One change | arguments of {0} · aliases of {0} · type of {0} | argumentos de {0} · apelidos de {0} · tipo de {0} |
 
 - **A long name is cut** with … so that the menu's line has at most 40 letters after *Undo*. The status line has the whole name.
 - **"Spacing", not "distribution":** in this program a distribution is always one of probabilities.
@@ -882,7 +884,7 @@ From 2.0 on, adding, renaming and deleting are steps too ([#4820](https://github
 - **From *Beliefs*** Undo goes to *Model*, or to *Evidence* for an observation. The beliefs are marked as out of date, as after any change.
 - **It comes back as it was:** its place, colour, description, arguments, states, table (with text that wasn't applied yet), arcs in both directions, observations, its place in the lists,
   and every formula, table and input node that used it. No copy with another name.
-- **The status line** says *Undone: deletion of CloakMode.* After Redo it says again what the step said, *Deleted CloakMode(st).*, as today. After each step it offers **Undo**, until the next change. It is read aloud, like every result.
+- **The status line** says *Undone: deletion of CloakMode.* After Redo it says again what the step said, *Deleted CloakMode(st).*, as today, with **Undo** beside it. A step offers **Undo** there until the next change. After an Undo the line offers nothing: *Redo* is in *Edit*. It is read aloud, like every result.
 - **During a question** *Undo* and *Redo* wait, like the other changes ([Asking a question](#asking-a-question)).
 
 ### The question before deleting
@@ -896,7 +898,8 @@ The question stays although Undo exists, because the loss can be in an MFrag tha
 | Question | Its last line today | Its last line with Undo |
 |---|---|---|
 | *Delete {0}?* · *Delete {0} elements?* | *This can't be undone.* | *Undo brings everything back.* |
-| The same, when other nodes use it | *The model can still be saved, but these nodes will say something else. Delete anyway?* | *Undo brings everything back.* The title has already asked, so it isn't asked twice |
+| The same, when other nodes lose an argument or are left empty | *The model can still be saved, but these nodes will say something else. Delete anyway?* | *Undo brings everything back.* The title has already asked, so it isn't asked twice |
+| The same, when a condition's formula names it | *These formulas will be incomplete, and the model may not be saved until you change or delete them. Delete anyway?* | *These formulas will be incomplete, and the model may not be saved until you change or delete them. Undo brings everything back.* The warning about saving stays, because it holds until the user does one or the other |
 | *Delete {0} and all its nodes?* (an MFrag) | *This can't be undone.* | Then *You lose:* with at most five lines, the tables and nodes elsewhere that use its nodes, and *Undo brings everything back.* |
 | Arguments, states and types, where they ask | *This can't be undone.* | *Undo brings everything back.* |
 | A [plug-in's node](#plug-ins) is among them, *Identity node* too | *This can't be undone.* | Always asks, and says *This can't be undone, because {0} is a plug-in's node.* |
@@ -920,7 +923,7 @@ In Portuguese:
 | Loading, replacing or clearing evidence; another knowledge base | The knowledge base itself changes, and it can be a program outside UnBBayes | The question of today where something is lost |
 | What a plug-in changes, and its nodes | The editor can't know everything a plug-in keeps | For a node, the question above |
 | Links to an ontology (PR-OWL 2) | They live in the ontology | A node that has such a link comes back with it. If it can't, the question says *This can't be undone.* |
-| Entities and their instances | In MEBN 2.1 (#4920) | The question of today |
+| Entities, their types and order, and their instances | In MEBN 2.1 (#4920) | The question of today |
 
 - **These actions empty the list,** because the steps before them may no longer fit. If there were any, the status line adds *Earlier changes can't be undone any more.* after its own message.
 - An action that isn't a step yet does the same. The release notes list what has no Undo.
@@ -930,14 +933,15 @@ In Portuguese:
 | Part | Steps | Release |
 |---|---|---|
 | 1 | Nodes moved by hand, aligned and spaced; the places know their MFrag | 2.0 |
-| 2 | Names, descriptions, colours; states and *Apply* in a table, which the step for a number can hold already | 2.0 |
+| 2 | Names, descriptions, colours; states, *Apply* in a table and the observations of a node with states, which the step for a number can hold already | 2.0 |
 | 3 | Nothing on screen: a node that is kept and put back with all its links | 2.0 |
 | 4 | Adding and deleting nodes and arcs, *Cut* and *Paste* | 2.0 |
 | 5 | Adding and deleting an MFrag | 2.0 |
 | 6 | Entities and instances ([#4920](https://github.com/UnBBayes/unbbayes/issues/4920)) | 2.1 |
-| 7 | Arguments, types, conditions and what an input node stands for | 2.0 if it is ready, else 2.1. Until then they empty the list, and the status line says so |
+| 7 | Conditions, and what an input node stands for: the next thing a user does after adding such a node | 2.0, proposed |
+| 8 | Arguments, aliases and a variable's type | 2.0 if it is ready, else 2.1. Until then they empty the list, and the status line says so |
 
-The numbers are those of #4820; 7 is new. None of them holds the first release candidate. Each part changes the last line of its own questions.
+The numbers are those of #4820; 7 and 8 are new. None of them holds the first release candidate. Each part changes the last line of its own questions.
 
 ## Options
 
@@ -1250,12 +1254,12 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 | 11 | PR-OWL 2 and MEDG on the new extension points (#2217, #2218) | 4, 5 | TL |
 | 12 | Tutorials and pictures, in English and Portuguese (#2885) | what ships | auto |
 | 13 | Numbers (#4151), in [five parts](#in-which-order) | 4, 5, 7 | TL |
-| 14 | [Undo](#undo) for adding, renaming and deleting (#4820), in [parts](#parts-in-order); 1 to 5 before the final 2.0 | 13 | TL |
+| 14 | [Undo](#undo) for adding, renaming and deleting (#4820), in [parts](#parts-in-order); 1 to 5 and 7 before the final 2.0 | 13 | TL |
 
 **When this page merges,** 1, 1b and 2 can start side by side; 1b merges after 1, whose tests guard it. 6b starts once Table scale agrees.
 
 **Smallest version to release:** 1 to 7 with 1b, 5b and 6b, then 12 (the tutorials that people start with, #2885), parts 1 to 3 of 13 (the
-numbers, #4151), parts 1 to 5 of 14 ([Undo](#undo), not needed for a release candidate), #3281 (the options) and the switch (#2967). If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
+numbers, #4151), parts 1 to 5 and 7 of 14 ([Undo](#undo), not needed for a release candidate), #3281 (the options) and the switch (#2967). If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
 options dialog instead. Piece 3 tests all three. If 5c is late, *New* opens an empty model with the small card that is built now. If 8b is
 late, the classic editor, one setting away, has its MTheory view.
 
@@ -1381,6 +1385,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Undo brings everything back. (in its place, once the change is a step of Undo) | Desfazer traz tudo de volta. |
 | Delete {0} and all its nodes? | Excluir {0} e todos os seus nós? |
 | These input nodes stand for {0}, and will be empty: · These context nodes have {0} in their formulas: | Estes nós de entrada representam {0} e vão ficar vazios: · Estes nós de contexto têm {0} em suas fórmulas: |
+| These formulas will be incomplete, and the model may not be saved until you change or delete them. | Estas fórmulas ficarão incompletas, e talvez não seja possível salvar o modelo até que você as altere ou exclua. |
 | This can't be undone, because {0} is a plug-in's node. | Não dá para desfazer, porque {0} é um nó de plug-in. |
 | Earlier changes can't be undone any more. | As mudanças anteriores não podem mais ser desfeitas. |
 | Ordered (such as time steps) · To change this, delete its entities first. | Ordenado (como passos de tempo) · Para mudar isto, exclua antes as entidades dele. |
@@ -1556,7 +1561,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - With uncertain evidence on *Cooling(R1)*, a question about *Temperature(R1)* stops with the sentence above, and *Show the evidence* leads to it.
 - Each number is written as the language writes it, and *29,3* and *29.3* are the same observation in both languages.
 - Each interface pull request has the designer's `Design: ok`.
-- **Undo:** for each step in [the table](#the-steps-and-their-names) and every example model, Undo gives the same model and the same saved file as before, and Redo the same as after the step. For deleting, a question gives the same answer as before.
+- **Undo:** for each step in [the table](#the-steps-and-their-names) and every example model, Undo gives the same model and the same saved file as before, and Redo the same as after the step. For deleting, a question gives the same answer as before. A state that was new to the model is gone from it after Undo.
 - No question says *Undo brings everything back.* for a change that Undo can't take back, and none says *This can't be undone.* for one that it can.
 - Undo after a change in another MFrag shows that MFrag, with what came back selected.
 
