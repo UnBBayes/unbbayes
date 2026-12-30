@@ -243,7 +243,7 @@ public class ConstructionController {
 	 */
 	public ConstructionController(File file, MainController controller,
 			int classei, boolean cbg) throws InvalidParentException {
-		int classex = 0;
+		Node classVariable = null;
 		try {
 			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
@@ -257,9 +257,8 @@ public class ConstructionController {
 			variablesVector = new ArrayList<Node>();
 			variables = new ArrayList<Node>();
 			makeVariablesVector(cols);
-			Node classVariable = chooseColumns(true);
+			classVariable = chooseColumns(true);
 			filterVariablesVector(rows);
-			classex = variables.indexOf(classVariable);
 			matrix = new int[rows][variables.size()];
 			makeMatrix(cols, rows);
 
@@ -276,6 +275,7 @@ public class ConstructionController {
 				.getController();
 		String[] pamp = ordenationController.getPamp();
 		variables = ordenationController.getVariables();
+		int classex = variables.indexOf(classVariable); // after the user may have reordered them (#3432)
 		new AlgorithmController(variables, matrix, vector, caseNumber, pamp, compacted, classex);
 		
 		// following commented code was migrated to above AlgorithmController

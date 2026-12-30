@@ -23,6 +23,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
 import javax.swing.JToolBar;
@@ -112,26 +113,38 @@ public class ClassVariableColumnsGuiTest {
 	/** The place of the class variable among all columns is past the end of those left. */
 	@Test(timeout = 120000)
 	public void tanUsesTheLastColumnAsTheClassWhenOneBeforeItIsLeftOut() throws Exception {
-		learn(false, "age,smoking,secret,cancer", "cancer", "secret");
+		learn(false, "age,smoking,secret,cancer", "cancer", "secret", false);
 	}
 
 	@Test(timeout = 120000)
 	public void banUsesTheLastColumnAsTheClassWhenOneBeforeItIsLeftOut() throws Exception {
-		learn(true, "age,smoking,secret,cancer", "cancer", "secret");
+		learn(true, "age,smoking,secret,cancer", "cancer", "secret", false);
 	}
 
 	/** The old place holds another variable, so nothing failed and the class was wrong. */
 	@Test(timeout = 120000)
 	public void tanKeepsTheClassWhenAnotherColumnWouldTakeItsPlace() throws Exception {
-		learn(false, "secret,age,cancer,smoking", "age", "secret");
+		learn(false, "secret,age,cancer,smoking", "age", "secret", false);
 	}
 
 	@Test(timeout = 120000)
 	public void banKeepsTheClassWhenAnotherColumnWouldTakeItsPlace() throws Exception {
-		learn(true, "secret,age,cancer,smoking", "age", "secret");
+		learn(true, "secret,age,cancer,smoking", "age", "secret", false);
 	}
 
-	private void learn(final boolean ban, String header, final String classVariable, final String leftOut) throws Exception {
+	/** BAN's ordering window reorders the variables, the class variable among them. */
+	@Test(timeout = 120000)
+	public void banKeepsTheClassWhenItIsMovedInTheOrder() throws Exception {
+		learn(true, "age,smoking,secret,cancer", "cancer", "secret", true);
+	}
+
+	@Test(timeout = 120000)
+	public void banKeepsTheFirstColumnAsTheClassWhenItIsMovedInTheOrder() throws Exception {
+		learn(true, "secret,age,cancer,smoking", "age", "secret", true);
+	}
+
+	private void learn(final boolean ban, String header, final String classVariable, final String leftOut, boolean move)
+			throws Exception {
 		StringBuilder rows = new StringBuilder(header).append('\n');
 		for (int i = 0; i < 40; i++) {
 			rows.append("y").append(i % 2).append(",y").append(i / 2 % 2).append(",y").append(i / 4 % 2).append(",y")
@@ -187,7 +200,20 @@ public class ClassVariableColumnsGuiTest {
 		clickLater(button(variables, LearningWindows.text("ok")));
 
 		if (ban) { // TAN has no window for the algorithm
-			clickLater(button(waitFor("OrdenationWindow"), LearningWindows.text("continue")));
+			final JDialog order = waitFor("OrdenationWindow");
+			if (move) {
+				onEdt(new Callable<Void>() {
+					public Void call() {
+						JList<?> list = find(order, JList.class, null);
+						list.setSelectedValue(classVariable, false);
+						int at = list.getSelectedIndex();
+						find(order, AbstractButton.class, LearningWindows.text(at > 0 ? "up" : "down")).doClick(0);
+						assertEquals(at > 0 ? at - 1 : 1, list.getSelectedIndex());
+						return null;
+					}
+				});
+			}
+			clickLater(button(order, LearningWindows.text("continue")));
 		}
 		final JDialog structure = waitFor(LearningPNEditionDialog.class.getSimpleName());
 		clickLater(onEdt(new Callable<AbstractButton>() {
