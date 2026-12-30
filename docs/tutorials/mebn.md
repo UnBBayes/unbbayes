@@ -100,7 +100,7 @@ The MTheory knows no starship yet. The first button right of **KB: Default** is 
 it, open `KnowledgeBase_Situation1.plm`, and UnBBayes says it loaded.
 
 A message also names each entity of your own file whose name can't be used. The knowledge base keeps some words for itself, such as
-`type`, so those aren't loaded. `true`, `false` and names with `#` are loaded, but a question that reaches one of them fails. A line about a name such as `?7` isn't loaded: it is a variable there,
+`type`, so those aren't loaded. `true`, `false` and names with a `:` before a `#`, such as `a:#7`, are loaded, but a question that reaches one of them fails. A line about a name such as `?7` isn't loaded: it is a variable there,
 and would hold for every entity.
 
 Two entities can't have instances with the same name, such as a town `N1` and a region `N1`. A file that has one is refused, with

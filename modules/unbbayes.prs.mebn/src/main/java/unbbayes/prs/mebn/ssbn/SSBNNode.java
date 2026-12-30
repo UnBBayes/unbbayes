@@ -984,6 +984,15 @@ public class SSBNNode implements INode {
 	
 	
 	/**
+	 * @return an entity's name as a node's name has it: a full address, such as an OWL entity's {@code http://site/onto#ST1}, is cut to what
+	 *         follows its {@code #}. Any other name is kept whole: {@code #} is a sign of a name like any other (#4424)
+	 */
+	public static String localName(String entity) {
+		int hash = entity.indexOf('#');
+		return hash >= 0 && entity.lastIndexOf(':', hash) >= 0 ? entity.substring(hash + 1) : entity;
+	}
+
+	/**
 	 * Returns the name of the node -> which is the same of resident's and
 	 * its current arguments (entity instances) separated by underscore, with no
 	 * spaces. E.g. HarmPotential_ST4_T0
@@ -998,13 +1007,7 @@ public class SSBNNode implements INode {
 				name += "_";
 			}
 			
-			//TODO Temporary... change
-			if(ovi.getEntity().getInstanceName().contains("#")){
-				int index = ovi.getEntity().getInstanceName().indexOf("#"); 
-				name += ovi.getEntity().getInstanceName().substring(index + 1); 
-			}else{
-				name += ovi.getEntity().getInstanceName();
-			}
+			name += localName(ovi.getEntity().getInstanceName());
 		}
 		name += "";
 		

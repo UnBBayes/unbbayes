@@ -105,7 +105,7 @@ Conhecimento** (*Load Knowledge Base*): clique nele, abra `KnowledgeBase_Situati
 que carregou.
 
 Uma mensagem também diz quais entidades do seu próprio arquivo têm um nome que não pode ser usado. A base de conhecimento guarda
-algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `#` são carregados, mas uma consulta que
+algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `:` antes de um `#`, como `a:#7`, são carregados, mas uma consulta que
 chega a um deles falha. Uma linha sobre um nome como `?7` não é carregada: ali ele é uma variável
 e valeria para todas as entidades.
 
