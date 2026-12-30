@@ -17,6 +17,7 @@ A ZIP can hold more than one plug-in: the MEBN one also holds the UBF reader and
 own. Someone who installs the ZIP by hand gets all of them, so the app gets all of them too. assemble writes folders.tsv
 into <plugins>: one line per plug-in folder, with its id, its version and the ZIP it comes from.
 """
+import fnmatch
 import glob
 import hashlib
 import os
@@ -153,8 +154,10 @@ def assemble(zips, plugins, published=False):
             raise Problem("%s does not hold the plug-in %s" % (name, plugin))
         # a ZIP built from the checkout carries the new MEBN editor (#2967); the MEBN published today rightly has none
         if plugin == MEBN and not published:
-            lacking = [f for f in ("plugin.xml", "%s-%s.jar" % (EDITOR, versions[plugin]))
-                       if "%s/%s" % (EDITOR, f) not in contents(path).get(EDITOR, {})]
+            held = contents(path).get(EDITOR, {})
+            # the jar's name has the Maven version, which may say -SNAPSHOT where the descriptor doesn't
+            lacking = [f for f, pattern in (("plugin.xml", "plugin.xml"), ("its jar", EDITOR + "-*.jar"))
+                       if not fnmatch.filter(held, "%s/%s" % (EDITOR, pattern))]
             if lacking:
                 raise Problem("%s lacks the new MEBN editor (%s/%s): package the module %s before MEBN's ZIP is made, as "
                               "build-plugins.sh does" % (name, EDITOR, " and ".join(lacking), EDITOR))

@@ -203,17 +203,21 @@ class PluginsTest(unittest.TestCase):
 
     # the new MEBN editor in a ZIP built from the checkout (#2967)
 
-    def built(self, folders):
+    def built(self, folders, version="2.0.0-SNAPSHOT"):
         self.write("announce/plugins.tsv", "unbbayes.prs.mebn\tsupported\t-\n")
         os.makedirs(self.path("zips"), exist_ok=True)
         make_zip(self.path("zips/unbbayes.prs.mebn-2.0.0-SNAPSHOT-dist.zip"),
-                 {"unbbayes.prs.mebn-2.0.0-SNAPSHOT": ("unbbayes.prs.mebn", "2.0.0-SNAPSHOT")},
+                 {"unbbayes.prs.mebn-" + version: ("unbbayes.prs.mebn", version)},
                  {"%s/%s" % (folder, name): text for folder, files in folders.items() for name, text in files.items()})
         plugins.assemble(self.path("zips"), self.path("plugins"))
 
     EDITOR = "unbbayes.prs.mebn.editor"
     DESCRIPTOR = plugin_xml("unbbayes.prs.mebn.editor", "2.0.0-SNAPSHOT")
     JAR = "unbbayes.prs.mebn.editor-2.0.0-SNAPSHOT.jar"
+
+    def test_the_editors_jar_may_say_snapshot_where_the_descriptor_does_not(self):
+        self.built({self.EDITOR: {"plugin.xml": plugin_xml(self.EDITOR, "2.0.0"), self.JAR: "jar"}}, version="2.0.0")
+        self.assertIn(self.EDITOR, plugins.in_folder(self.path("plugins")))
 
     def test_a_built_mebn_zip_with_the_editor_is_taken(self):
         self.built({self.EDITOR: {"plugin.xml": self.DESCRIPTOR, self.JAR: "jar"}})
@@ -223,7 +227,7 @@ class PluginsTest(unittest.TestCase):
         self.refused("lacks the new MEBN editor", lambda: self.built({}))
 
     def test_a_built_mebn_zip_without_the_editors_jar_is_refused(self):
-        self.refused(self.JAR, lambda: self.built({self.EDITOR: {"plugin.xml": self.DESCRIPTOR}}))
+        self.refused("its jar", lambda: self.built({self.EDITOR: {"plugin.xml": self.DESCRIPTOR}}))
 
     def test_the_published_mebn_needs_no_editor(self):
         self.write("announce/plugins.tsv", "unbbayes.prs.mebn\tsupported\t-\n")
