@@ -445,6 +445,9 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 //			isInterCausalRelation = true;
 //		}
 
+		// true if the tables rule out the main state of the destination where the origin is in its main state (#4865)
+		boolean isRuledOut = false;
+
 		// use InCliqueConditionalProbabilityExtractor to get CPT instead
 		InCliqueConditionalProbabilityExtractor extractor = getConditionalProbabilityExtractor();
 
@@ -526,6 +529,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				calculator.setWrappedAlgorithm(getWrappedObject());
 				PotentialTable cliqueTable = calculator
 						.getApproximateJointProbability(originInBackup, destinationInBackup);
+				isRuledOut = isRuledOut(calculator, originInBackup, originState, destinationInBackup, destinationState);
 
 				// conditional probability extractor requires
 				// joint table to be inside a clique
@@ -700,12 +704,47 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 		// the Bayes factor
 		float bayesFactor = numerator / denominator;
+		if (isRuledOut) {
+			// not the millionth that the approximation puts in the place of a zero
+			numerator = 0f;
+		}
 		if (numerator == 0f) {
 			bayesFactor = 0f;
 		}
 
 		// Return the log of Bayes factor.
 		return (float) (Math.log(bayesFactor) / Math.log(2));
+	}
+
+	/**
+	 * The approximate joint probability puts a millionth in the place of each zero, so that a condition that can't be
+	 * still has a conditional probability. This asks the approximation again with the zeros left as they are.
+	 *
+	 * @return true if the joint probability of the two states is exactly 0 although the origin can be in its state.
+	 *         False also where the origin can't: then only the millionth says anything about the arc.
+	 */
+	private static boolean isRuledOut(ApproximateMutualInformationAlgorithmWrapper calculator, ProbabilisticNode origin,
+			int originState, ProbabilisticNode destination, int destinationState) {
+		float virtualZero = calculator.getVirtualZeroProb();
+		calculator.setVirtualZeroProb(0f);
+		PotentialTable joint;
+		try {
+			joint = calculator.getApproximateJointProbability(origin, destination);
+		} finally {
+			calculator.setVirtualZeroProb(virtualZero);
+		}
+		int originIndex = joint.getVariableIndex(origin);
+		int destinationIndex = joint.getVariableIndex(destination);
+		double both = 0;
+		double originOnly = 0;
+		for (int cell = 0; cell < joint.tableSize(); cell++) {
+			int[] states = joint.getMultidimensionalCoord(cell);
+			if (states[originIndex] == originState) {
+				originOnly += joint.getValue(cell);
+				both += states[destinationIndex] == destinationState ? joint.getValue(cell) : 0;
+			}
+		}
+		return both == 0 && originOnly > 0;
 	}
 
 	/**
