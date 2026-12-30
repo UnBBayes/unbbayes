@@ -100,6 +100,8 @@ explanation fields), and `potential` blocks (`data`, `normal`).
 
 The note *learned from a file* is the attribute `UnBBayes_LearnedFromFile` of the `net` block, with a JSON text in ASCII.
 
+**Notes** of a node or of the network are the attribute `UnBBayes_Notes`, one quoted string with `\n` for a line break, in the `node`, `decision` or `utility` block or in the `net` block. An explanation node keeps its text in `%descricao` instead. Without notes nothing is written, older versions open the file with a warning for each note and skip it, and the other formats don't keep it.
+
 **Tables of counts** (Dirichlet parameters) are the ones that the network attribute `UnBBayes_Count_Tables` names, for example
 in [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net). From UnBBayes 5.0, `NetIO` divides
 each column by its sum when it opens the file, and a column of zeros becomes an even split. So the editor shows probabilities.

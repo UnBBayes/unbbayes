@@ -1,5 +1,9 @@
 package unbbayes.prs.mebn.ssbn;
 
+import unbbayes.prs.Graph;
+import unbbayes.io.BaseIO;
+import java.io.IOException;
+import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -72,6 +76,9 @@ public final class NumberNetwork {
 	private final long maxTableCells;
 	private final BooleanSupplier cancelled;
 	/** by the node in the network */
+	/** More observed numbers than this are only counted. */
+	private static final int MOST_NAMES = 5;
+
 	private final Map<Node, SSBNNode> nodes = new IdentityHashMap<Node, SSBNNode>();
 	private final Map<Node, Lpd2Numbers> scripts = new IdentityHashMap<Node, Lpd2Numbers>();
 	/** a helper node says in which range a number is; by the number and the ranges, so that several nodes can use it */
@@ -494,6 +501,11 @@ public final class NumberNetwork {
 				node.setProbNode((ProbabilisticNode) evidence.copyOf(node.getProbNode()));
 			}
 		}
+		for (Node node : copy.getNodes()) {
+			if (node instanceof ProbabilisticNode && isObserved(node)) {
+				((ProbabilisticNode) node).setValuesUsed(usedParents(node).keySet().toArray(new String[0]));
+			}
+		}
 		Set<Node> hidden = new LinkedHashSet<Node>();
 		for (Node helper : ssbn.getHelperNodes()) {
 			hidden.add(evidence.copyOf(helper));
@@ -679,17 +691,88 @@ public final class NumberNetwork {
 	}
 
 	/**
+	 * Saves the network of the question. One table of it can hold what several observed numbers say, and the tables of the others nothing, so for the
+	 * file each of these nodes gets a table of its own (#4212). Where that can't make the file right, the file is right only with the number entered:
+	 * those nodes say so in the file, if the format keeps the explanation of a node.
+	 * @return what to tell the user, or null if the file is right with any of its observed numbers
+	 */
+	public String save(BaseIO io, File file, Graph network) throws IOException {
+		Map<ProbabilisticNode, float[]> used = new IdentityHashMap<ProbabilisticNode, float[]>();
+		List<ProbabilisticNode> needed = new ArrayList<ProbabilisticNode>();
+		List<String> names = new ArrayList<String>();
+		Map<ProbabilisticNode, String> texts = new IdentityHashMap<ProbabilisticNode, String>();
+		Map<ProbabilisticNode, Integer> types = new IdentityHashMap<ProbabilisticNode, Integer>();
+		try {
+			Map<ProbabilisticNode, float[]> tables = getOwnTables();
+			Set<Node> inTables = getUsedInTables();
+			for (ProbabilisticNode node : getObservedNumbers().keySet()) {
+				float[] own = tables.get(node);
+				if (own == null || inTables.contains(node)) {
+					needed.add(node);
+					names.add(node.getDescription() + " = " + node.getStateAt(0));
+				}
+				if (own != null) {
+					PotentialTable table = node.getProbabilityFunction();
+					used.put(node, new float[table.tableSize()]);
+					for (int i = 0; i < own.length; i++) {
+						used.get(node)[i] = table.getValue(i);
+						table.setValue(i, own[i]);
+					}
+				}
+			}
+			if (needed.isEmpty()) {
+				io.save(file, network);
+				return null;
+			}
+			Collections.sort(names);
+			String all = String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())));
+			if (names.size() > MOST_NAMES) {
+				all = text("AndMore", all, names.size() - MOST_NAMES);
+			}
+			for (ProbabilisticNode node : needed) {
+				texts.put(node, node.getExplanationDescription());
+				types.put(node, node.getInformationType());
+				node.setExplanationDescription(text("SavedWithObservedNumbers", all, " "));
+				node.setInformationType(Node.EXPLANATION_TYPE); // a .net file keeps the text of such nodes only
+			}
+			io.save(file, network);
+			return text("SavedWithObservedNumbers", all, "\n");
+		} finally {
+			texts.forEach(ProbabilisticNode::setExplanationDescription);
+			types.forEach(ProbabilisticNode::setInformationType);
+			used.forEach((node, cells) -> {
+				for (int i = 0; i < cells.length; i++) {
+					node.getProbabilityFunction().setValue(i, cells[i]);
+				}
+			});
+		}
+	}
+
+	/**
 	 * An observed number has only two states in {@link SSBN#getNetwork()}, and a table. But its formula may use the value of other numbers, and then the
 	 * answers about them are only close.
 	 * @return for a node with states, a formula that uses the same values, so that the core can find that out. It says nothing about the node's
 	 *         probabilities. Null if the number uses no value of another number that isn't observed
+	 * @deprecated the node of an observed number says it itself now: {@link ProbabilisticNode#getValuesUsed()}
 	 */
+	@Deprecated
 	public NumericPart getUsedValues(Node observedNumber) {
-		NumericPart part = originals.get(observedNumber).getNumericPart();
-		if (part == null) {
+		Map<String, NumericType> types = usedParents(observedNumber);
+		if (types.isEmpty()) {
 			return null;
 		}
+		String sum = types.keySet().stream().map(name -> "`" + name + "`").collect(Collectors.joining(" + "));
+		return NumericPart.discrete(NumericParser.discrete("bernoulli(" + sum + ")", Arrays.asList("true", "false"),
+				ParentTypes.of(types, Collections.<String, List<String>>emptyMap())));
+	}
+
+	/** @return the numbers above an observed number whose value its table uses and doesn't know, by name, with their types */
+	private Map<String, NumericType> usedParents(Node observedNumber) {
 		Map<String, NumericType> types = new LinkedHashMap<String, NumericType>();
+		NumericPart part = originals.get(observedNumber).getNumericPart();
+		if (part == null) {
+			return types;
+		}
 		for (ParentReference named : part.getDistribution().getParents()) {
 			for (INode parent : observedNumber.getParentNodes()) { // numbers that are only compared aren't there: they have a helper
 				if (parent.getName().equals(named.getName()) && isNumber((Node) parent) && !isObserved((Node) parent)) {
@@ -697,12 +780,7 @@ public final class NumberNetwork {
 				}
 			}
 		}
-		if (types.isEmpty()) {
-			return null;
-		}
-		String sum = types.keySet().stream().map(name -> "`" + name + "`").collect(Collectors.joining(" + "));
-		return NumericPart.discrete(NumericParser.discrete("bernoulli(" + sum + ")", Arrays.asList("true", "false"),
-				ParentTypes.of(types, Collections.<String, List<String>>emptyMap())));
+		return types;
 	}
 
 	/** @return whether the probabilities of this node are exact */

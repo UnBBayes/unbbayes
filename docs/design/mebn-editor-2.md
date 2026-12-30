@@ -47,7 +47,7 @@ main window around the editor (Core 5.0).
 | **Header** | The view switch **Model · Map · Beliefs**; on the right, **Knowledge base**, **More** (Save as picture…, Options…) and **Ask…** | *Beliefs* is enabled once a question has been answered. The knowledge base button always says what is loaded. |
 | **Side bar**, left | Four text tabs: **Model, Variables, Entities, Evidence**, each with a filter and a list | 252 px, resizable; it grows to fit its tab names. Counts are plain muted text. |
 | **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Arc**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity node*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
-| **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit**; **Arrange** in the title line | The legend hides when the canvas is less than 400 px high. |
+| **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit**; **Arrange** in the title line | The legend is at the bottom, 20 px from the left like the title. It takes two lines where one doesn't fit, as in Portuguese. It hides when the canvas is less than 400 px high, and while a node is under it (#4767): it has no background, and the words would cross. |
 | **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. Narrow windows differ, see below. |
 | **Status line** | The result of the last action | Success never opens a dialog. |
 
@@ -95,6 +95,7 @@ new roles in Core's `CanvasPalette`, so no shape class holds a colour of its own
 - **States line:** up to four states, then *+ n more*. **Names:** the node grows to 250 px, then wraps to two lines, then ends in an
   ellipsis with the full name as tooltip. `NodeCardSize` doesn't do this (it sizes belief cards), so it is a new helper;
   it belongs in Core because the Bayesian network canvas needs the same rule.
+- **An input node says *from* and the name of its node's MFrag,** also when that is the MFrag it is in, as in the [picture with MEDG](#plug-ins).
 - **Clicking *from Starship_MFrag*** opens that MFrag with the node selected. The inspector's **Open in Starship_MFrag** does
   the same without a mouse.
 
@@ -725,7 +726,7 @@ on the right.
 - **Numbers never round to certainty.** One decimal, as in Core: *0.0%* and *100.0%* only for exactly 0 and 1; *<0.1%* and *>99.9%* for what is close to them. A percentage outside a card
   always names its state.
 - The cards are Core's belief cards, without the dot for the kind of a node, because here all are of one kind. An observation updates them at once.
-- **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. **More › Show log** has it after each question and after each
+- **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. In *Beliefs*, **More › Show log** has it after each question and after each
   observation that is added or taken back: *The probability of the evidence is 0.042%.* · *A probabilidade das evidências é 0,042%.* When a number was observed there is none, as in the classic window, and the log says why, in Core's words:
   *There is no probability here, because one exact value of Reading(S1) has none.*
 - Going back to *Model* keeps the result. When the model or the evidence changes, the status line says *The model has changed
@@ -972,7 +973,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | Back to editing the model | **Model** |
 | The orange warning button | *3 warnings while building this network*, above the network, with **Show** |
 | Save the network · save it as an image | **Save network…** · **Save as picture…** |
-| Preview · print · log · warnings | **More › Print…**, **More › Show log**; warnings show as a count in the status line that opens the list |
+| Preview · print · log · warnings | **More › Print…**; in *Beliefs* also **More › Show log**, as it is the log of a question. Warnings are [a line above the network](#beliefs) there, not a count in the status line |
 | **MTheory view:** every MFrag with all its nodes | *Map*, **Full MTheory** ([#4745](https://github.com/UnBBayes/unbbayes/issues/4745)) |
 | **MTheory view:** print it | **More › Print…** prints [what the picture has](#a-picture-for-a-paper), on one page |
 | **MTheory view:** show or hide each MFrag's title, body and round border | Removed. A frame always has its name and its line. **Show** hides the variables or the states, and the tree hides or shows an MFrag |
@@ -1164,7 +1165,7 @@ Piece 2 adds these to Core as new classes that nothing in 4.x uses, marked as no
 | **Text tabs** | Selected (bold, 3 px accent underline), other (muted), hover, focus ring; tabs that don't fit go to **⋯** | 8 px sides, 9 px above and below; 6 px sides when space is short |
 | **Tool with a shape and a word** | Active (accent line, selection fill, bold), idle, hover, focus ring, disabled (42% opacity), shape only | 7 px sides, 5 px above and below; 6 px from shape to word; 8 px corners |
 | **Inspector column** | Open, closed, over the canvas in narrow windows | 284 px, resizable; 14 px sides; title row with ✕ |
-| **Status line** | Text, text with a value on the right, warning count that opens a list | 12 px text; 5 px above, 6 below, 12 at the sides; a 1 px line in `divider()` above it |
+| **Status line** | Text, text with a value on the right, warning count that opens a list (this editor doesn't use the count) | 12 px text; 5 px above, 6 below, 12 at the sides; a 1 px line in `divider()` above it |
 
 The neutral bars on the belief card are **not** here: they change what 4.x shows, so they belong to Core 5.0's design.
 

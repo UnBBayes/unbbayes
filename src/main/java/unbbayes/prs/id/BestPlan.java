@@ -1,5 +1,6 @@
 package unbbayes.prs.id;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -235,7 +236,7 @@ public final class BestPlan {
 		private final int maxResults;
 		private final BestPlan plan;
 		/** From each node to its copy. */
-		private final Map<Node, Node> copies = new HashMap<Node, Node>();
+		private final Map<Node, Node> copies = new LinkedHashMap<Node, Node>();
 		/** Stops before any table is made if the diagram is too large. */
 		private final JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm() {
 			@Override
@@ -431,7 +432,7 @@ public final class BestPlan {
 		 */
 		private Set<Node> after(DecisionNode decision) {
 			List<DecisionNode> fromHere = open.subList(open.indexOf(decision), open.size());
-			Set<Node> ret = new HashSet<Node>(fromHere.subList(1, fromHere.size()));
+			Set<Node> ret = new LinkedHashSet<Node>(fromHere.subList(1, fromHere.size()));
 			List<Node> queue = new ArrayList<Node>(fromHere);
 			while (!queue.isEmpty()) {
 				for (INode child : queue.remove(queue.size() - 1).getChildNodes()) {

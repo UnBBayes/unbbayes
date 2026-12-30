@@ -1425,6 +1425,9 @@ public class UnBBayesFrame extends JFrame {
 		String problem = writeModule(module, file, own);
 		if (problem == null && module instanceof NetworkWindow) {
 			saveQuestions.saved((NetworkWindow) module);
+			if (WindowStyle.current() == WindowStyle.NEW && ((NetworkWindow) module).notesLeftOut(fileOnDisk(file))) {
+				((NetworkWindow) module).setStatus(resource.getString("notesNotKept"));
+			}
 		}
 		if (problem != null && !file.equals(before)) {
 			module.setFile(before);
@@ -1690,6 +1693,7 @@ public class UnBBayesFrame extends JFrame {
 		for (String part : parts) {
 			names.add(resource.getString(part.endsWith("/size") || part.equals("net/node size") ? "notKeptSize"
 					: part.endsWith("/counts") ? "notKeptCounts"
+					: part.endsWith("/notes") ? "notKeptNotes"
 					: part.endsWith("/" + NetworkContent.DISTRIBUTION) ? "notKeptDistribution"
 					: part.endsWith("/position") ? "notKeptPosition" // the NET reader moves nodes at 0 or less
 					: "notKeptOther"));

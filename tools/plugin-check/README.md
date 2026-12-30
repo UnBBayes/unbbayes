@@ -19,6 +19,21 @@ For each module that `modules/pom.xml` builds, the script:
    - JPF's integrity check reports no error;
    - every class its extensions name loads through the plug-in's own class loader.
 
+### Both plug-in loaders (#2395)
+
+```sh
+tools/plugin-check/check-plugins.sh --loader both   # also jpf or own; without it, UnBBayes' default loader
+```
+
+With `both`, each download is checked once with JPF's loader and once with ours, and the two must agree: the verdict,
+which plug-ins start, the file that every class named by a `plugin.xml` or seen in more than one place comes from, and
+what `getResource` and `getResources` give for resources in more than one place. A difference prints
+`DIFF plug-in …, class …: loader jpf gives …; loader own gives …` and fails the check, also for a known failure. One more
+download holds every ZIP together. To compare on Java 25 too, run it again with `JAVA_HOME` pointing there.
+
+`--loader together` is the light form that pull requests use, to save CI time: each ZIP is checked with the default
+loader alone, and the two loaders are compared only in the download with every ZIP. The nightly Build runs `both`.
+
 It prints `OK`, `FAIL` with the reasons, or `SKIP` (a ZIP without `plugin.xml`, i.e. a stand-alone program),
 and lists modules that produce no ZIP. It exits 1 if a plug-in fails. On a laptop it takes under 20 seconds
 after Maven has its dependencies. CI runs it in the `plugins` job of `.github/workflows/build.yml`.
@@ -38,9 +53,9 @@ depends on class-path order. Any jar in two versions fails the check:
   the code needs and exclude the other in the module's `pom.xml`, as the Protégé and PR-OWL 2 RL modules do
   for `activation` and `org.osgi.core`.
 
-It also fails if a ZIP or the core's download holds the MEBN 2.0 editor (`modules/unbbayes.prs.mebn.editor`), as a jar of
-its own or inside another UnBBayes jar. The editor is built and tested with the other modules, but ships only with
-MEBN 2.0 (#2877). The release that ships it takes this check out.
+It also fails if MEBN's ZIP lacks the MEBN 2.0 editor (`modules/unbbayes.prs.mebn.editor`: its descriptor and its jar in a
+folder of their own), if the two name different major versions of the core, or if the editor's classes are anywhere else,
+in another ZIP or inside another UnBBayes jar (#2967).
 
 ## Known failures
 

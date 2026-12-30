@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import unbbayes.prs.undo.ExplanationEdit;
+import unbbayes.io.NetIO;
+import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CompoundEdit;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -3068,6 +3071,49 @@ public class GraphPane extends UCanvas {
 		node.setColorRGB(rgb);
 		return NodeColorEdit.between(node, before, unbbayes.util.ResourceController.newInstance()
 				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::showColours);
+	}
+
+	/**
+	 * Sets the notes of a node, or of the network for no node, as one step of <i>Undo</i> (issue #2986).
+	 *
+	 * @param node the node, or null for the network's own notes
+	 */
+	void setNotes(Node node, String notes) {
+		String name = resource.getString("notesEdit");
+		if (node != null) {
+			ExplanationEdit.State before = ExplanationEdit.capture(node);
+			node.setExplanationDescription(notes);
+			ExplanationEdit edit = ExplanationEdit.between(node, before, name, this::update);
+			if (edit != null) {
+				record(edit);
+			}
+			return;
+		}
+		Network network = (Network) controller.getGraph();
+		Object before = network.getProperty(NetIO.NOTES);
+		network.addProperty(NetIO.NOTES, notes);
+		record(new AbstractUndoableEdit() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void undo() {
+				super.undo();
+				network.addProperty(NetIO.NOTES, before == null ? "" : before);
+				update();
+			}
+
+			@Override
+			public void redo() {
+				super.redo();
+				network.addProperty(NetIO.NOTES, notes);
+				update();
+			}
+
+			@Override
+			public String getPresentationName() {
+				return name;
+			}
+		});
 	}
 
 	/**

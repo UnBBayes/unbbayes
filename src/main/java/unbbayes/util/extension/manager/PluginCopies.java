@@ -19,6 +19,7 @@ import org.java.plugin.registry.PluginRegistry;
 import org.java.plugin.registry.Version;
 
 import unbbayes.util.Debug;
+import unbbayes.util.extension.loader.OwnPluginRegistry;
 
 /**
  * Chooses which copy of each plug-in is loaded, when the plug-in folders hold more than one (#3421).
@@ -44,12 +45,22 @@ final class PluginCopies {
 		private final PluginPrerequisite needed;
 		private final int madeFor;
 		private final boolean newer;
+		private final String unsupportedForm;
+
+		/** Our own loader doesn't support something in its manifest (#2395). */
+		private Reason(String unsupportedForm) {
+			this.needed = null;
+			this.madeFor = 0;
+			this.newer = false;
+			this.unsupportedForm = unsupportedForm;
+		}
 
 		/** It needs something that isn't there or can't be used. */
 		private Reason(PluginPrerequisite needed) {
 			this.needed = needed;
 			this.madeFor = 0;
 			this.newer = false;
+			this.unsupportedForm = null;
 		}
 
 		/** It was made for another major version of UnBBayes. */
@@ -57,6 +68,12 @@ final class PluginCopies {
 			this.needed = null;
 			this.madeFor = madeFor;
 			this.newer = madeFor > running;
+			this.unsupportedForm = null;
+		}
+
+		/** @return what our loader doesn't support in the manifest, or null if it was refused for another reason */
+		String getUnsupportedForm() {
+			return unsupportedForm;
 		}
 
 		/** @return what the copy needs and doesn't get, or null if it was made for another UnBBayes */
@@ -66,7 +83,7 @@ final class PluginCopies {
 
 		/** @return whether the copy was made for another major version of UnBBayes */
 		boolean isOtherMajor() {
-			return needed == null;
+			return needed == null && unsupportedForm == null;
 		}
 
 		/** @return the major version of UnBBayes that the copy was made for, if {@link #isOtherMajor()} */
@@ -293,7 +310,7 @@ final class PluginCopies {
 		boolean refused = false;
 		for (Map.Entry<String, Chosen> each : chosen.entrySet()) {
 			if (each.getValue().hasOthers() && !isRegistered(registry, each.getKey())) {
-				each.getValue().next(null);
+				each.getValue().next(unsupported(registry, each.getKey()));
 				refused = true;
 			}
 		}
@@ -304,7 +321,7 @@ final class PluginCopies {
 		for (Map.Entry<String, Chosen> each : chosen.entrySet()) {
 			each.getValue().unusable = !each.getValue().hasOthers()
 					&& (unmet.containsKey(each.getKey()) || !isRegistered(registry, each.getKey()));
-			each.getValue().reason = unmet.get(each.getKey());
+			each.getValue().reason = unmet.containsKey(each.getKey()) ? unmet.get(each.getKey()) : unsupported(registry, each.getKey());
 		}
 		markRefused(chosen, registry, unmet);
 		unmet.keySet().removeIf(id -> !chosen.containsKey(id) || !chosen.get(id).hasOthers());
@@ -321,6 +338,12 @@ final class PluginCopies {
 			chosen.get(id).next(unmet.get(id));
 		}
 		return true;
+	}
+
+	/** @return the reason if our own loader left the plug-in out for the form of its manifest, otherwise null */
+	private static Reason unsupported(PluginRegistry registry, String id) {
+		String form = registry instanceof OwnPluginRegistry ? ((OwnPluginRegistry) registry).getUnsupported().get(id) : null;
+		return form == null || registry.isPluginDescriptorAvailable(id) ? null : new Reason(form);
 	}
 
 	/** The framework leaves out a manifest with a mistake, such as the same import twice, without an error. */

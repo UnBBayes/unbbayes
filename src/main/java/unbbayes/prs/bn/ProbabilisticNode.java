@@ -218,6 +218,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	 * each. A value that is observed of such a number later doesn't change that, because nothing calculates the table again: don't
 	 * name a number whose value was already known when the table was computed. It changes no probability and isn't saved; copies of the node keep it. Parents are found by these
 	 * names, so tell them again if one is renamed.
+	 * The mark also stays when the node gets another table by hand: whoever replaces the table clears it with no names.
 	 *
 	 * @param parentNames the names of the parents whose values, not known exactly, the table uses; none for an ordinary table
 	 * @since 5.0

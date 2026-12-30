@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,6 +24,8 @@ final class KeptObservation {
 	/** The state, or the states that the node is not in; null for uncertain evidence. */
 	private final Set<String> states;
 	private final boolean not;
+	/** Whether it was one state that the node isn't in, held as weights and not as a finding (#2989). */
+	private final boolean oneAsWeights;
 	/** The number of each state, or null if the evidence isn't uncertain. */
 	private final Map<String, Float> numbers;
 	/** What was observed of a number; else null. An edit of its scale can leave it without an answer, and then the next update refuses it. */
@@ -31,6 +34,7 @@ final class KeptObservation {
 	KeptObservation(Node node, Observation observation) {
 		float[] likelihood = observation.getLikelihood();
 		not = observation.isNot();
+		oneAsWeights = observation.getExcluded().size() == 1 && !observation.equals(Observation.isNot(observation.getState()));
 		number = observation.getNumber() == null ? null : observation;
 		if (number != null) {
 			states = null;
@@ -50,16 +54,17 @@ final class KeptObservation {
 		}
 	}
 
-	private KeptObservation(Set<String> states, boolean not, Map<String, Float> numbers) {
+	private KeptObservation(Set<String> states, boolean not, boolean oneAsWeights, Map<String, Float> numbers) {
 		this.states = states;
 		this.not = not;
+		this.oneAsWeights = oneAsWeights;
 		this.numbers = numbers;
 		this.number = null;
 	}
 
 	/** @return whether it is entered as numbers, whose meaning depends on the algorithm: likelihoods or new probabilities (#2989) */
 	boolean isWithNumbers() {
-		return numbers != null || number == null && states.size() > 1;
+		return numbers != null || number == null && (states.size() > 1 || oneAsWeights);
 	}
 
 	/** @return the same observation after the node's states got other names, from the old name to the new one (#3814) */
@@ -70,11 +75,11 @@ final class KeptObservation {
 		if (numbers == null) {
 			Set<String> renamed = new LinkedHashSet<String>();
 			states.forEach(state -> renamed.add(names.getOrDefault(state, state)));
-			return new KeptObservation(renamed, not, null);
+			return new KeptObservation(renamed, not, oneAsWeights, null);
 		}
 		Map<String, Float> renamed = new LinkedHashMap<String, Float>();
 		numbers.forEach((name, number) -> renamed.put(names.getOrDefault(name, name), number));
-		return new KeptObservation(null, not, renamed);
+		return new KeptObservation(null, not, oneAsWeights, renamed);
 	}
 
 	/**
@@ -96,8 +101,16 @@ final class KeptObservation {
 					found.add(i);
 				}
 			}
-			return found.isEmpty() || not && found.size() == node.getStatesSize() ? null
-					: not ? Observation.isNoneOf(found) : Observation.is(found.get(0));
+			if (found.isEmpty() || not && found.size() == node.getStatesSize()) {
+				return null;
+			}
+			if (!oneAsWeights) {
+				return not ? Observation.isNoneOf(found) : Observation.is(found.get(0));
+			}
+			float[] ruledOut = new float[node.getStatesSize()];
+			Arrays.fill(ruledOut, 1);
+			found.forEach(state -> ruledOut[state] = 0);
+			return Observation.ofWeights(ruledOut);
 		}
 		float[] likelihood = new float[node.getStatesSize()];
 		Set<String> names = new HashSet<String>();
@@ -114,13 +127,13 @@ final class KeptObservation {
 	@Override
 	public boolean equals(Object other) {
 		return other instanceof KeptObservation && Objects.equals(states, ((KeptObservation) other).states)
-				&& not == ((KeptObservation) other).not && Objects.equals(numbers, ((KeptObservation) other).numbers)
+				&& not == ((KeptObservation) other).not && oneAsWeights == ((KeptObservation) other).oneAsWeights && Objects.equals(numbers, ((KeptObservation) other).numbers)
 				&& Objects.equals(number, ((KeptObservation) other).number);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(states, not, numbers, number);
+		return Objects.hash(states, not, oneAsWeights, numbers, number);
 	}
 
 	@Override

@@ -1,5 +1,6 @@
 package unbbayes.prs.bn;
 
+import java.util.LinkedHashSet;
 import java.awt.Color;
 import java.util.AbstractList;
 import java.util.ArrayList;
@@ -195,7 +196,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	private String virtualNodePrefix = "V_";
 
 	/** Only for an algorithm without a network; see {@link #getVirtualNodesToCliquesAndSeparatorsMap()}. */
-	private Map<INode, Collection<IRandomVariable>> virtualNodesToCliquesAndSeparatorsMap = new HashMap<INode, Collection<IRandomVariable>>();
+	private Map<INode, Collection<IRandomVariable>> virtualNodesToCliquesAndSeparatorsMap = new LinkedHashMap<INode, Collection<IRandomVariable>>();
 
 	/**
 	 * Greater than zero while the listeners' {@link IInferenceAlgorithmListener#onBeforePropagate(IInferenceAlgorithm)}
@@ -2164,7 +2165,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @return {total cells, largest clique cells}, each at most {@link Long#MAX_VALUE}
 	 */
 	private static long[] eliminationCliqueCells(List<INode> order) {
-		Map<INode, Integer> position = new HashMap<INode, Integer>();
+		Map<INode, Integer> position = new LinkedHashMap<INode, Integer>();
 		for (int i = 0; i < order.size(); i++) {
 			position.put(order.get(i), i);
 		}
@@ -2204,7 +2205,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// remove utility nodes from auxNodes
 		{
-			Set<Node> nodesToRemove = new HashSet<Node>();
+			Set<Node> nodesToRemove = new LinkedHashSet<Node>();
 			for (Node node : auxNodes) {
 				if (node.getType() == Node.UTILITY_NODE_TYPE) {
 					nodesToRemove.add(node);
@@ -2543,11 +2544,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		Map<Node, List<Integer>> separatorsByEquality = null;
 		Map<Node, List<Integer>> cliquesByEquality = null;
 		if (usesNodeEquality(net.getNodes(), cliqueList, separatorList)) {
-			separatorsByEquality = new HashMap<Node, List<Integer>>();
+			separatorsByEquality = new LinkedHashMap<Node, List<Integer>>();
 			for (int s = 0; s < separatorList.size(); s++) {
 				index(separatorsByEquality, separatorList.get(s).getNodesList(), s);
 			}
-			cliquesByEquality = new HashMap<Node, List<Integer>>();
+			cliquesByEquality = new LinkedHashMap<Node, List<Integer>>();
 			for (int c = 0; c < numCliques; c++) {
 				index(cliquesByEquality, cliqueList.get(c).getNodesList(), c);
 			}
@@ -2800,7 +2801,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (int i = 1; i < numNodes; i++) {
 			List<Node> adjacents = nodesInClique.get(i).getAdjacents();
 			// neighbors is our own copy; a long list is searched as a set, or this takes most of a wide network's compilation (#2617)
-			neighbors.retainAll(adjacents.size() > 16 ? new HashSet<Node>(adjacents) : adjacents);
+			neighbors.retainAll(adjacents.size() > 16 ? new LinkedHashSet<Node>(adjacents) : adjacents);
 		}
 		neighbors.remove(nodeWithMaxIndex);
 
@@ -2829,7 +2830,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		IndexedOrder(List<INode> nodes) {
 			this.nodes = nodes;
-			this.positions = new HashMap<INode, Integer>(nodes.size() * 2);
+			this.positions = new LinkedHashMap<INode, Integer>(nodes.size() * 2);
 			for (int i = 0; i < nodes.size(); i++) {
 				positions.putIfAbsent(nodes.get(i), i);
 			}
@@ -3016,7 +3017,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// pairwise test was most of the time of a large net's compilation once associateCliques was fast.
 		Map<Node, List<Integer>> cliquesByEquality = null;
 		if (usesNodeEquality(net.getNodes(), generatedCliques, Collections.<Separator>emptyList())) {
-			cliquesByEquality = new HashMap<Node, List<Integer>>();
+			cliquesByEquality = new LinkedHashMap<Node, List<Integer>>();
 			for (int j = 0; j < numCliques; j++) {
 				index(cliquesByEquality, generatedCliques.get(j).getNodesList(), j);
 			}
@@ -3624,7 +3625,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	private final Map<TreeVariable, float[]> newProbabilities = new LinkedHashMap<TreeVariable, float[]>();
 
 	/** The same for new probabilities that depend on other nodes: a table, as it was given. */
-	private final Map<TreeVariable, NumbersWithCondition> numbersWithCondition = new HashMap<TreeVariable, NumbersWithCondition>();
+	private final Map<TreeVariable, NumbersWithCondition> numbersWithCondition = new LinkedHashMap<TreeVariable, NumbersWithCondition>();
 
 	/** New probabilities of a node for each state of other nodes. */
 	private static final class NumbersWithCondition {
@@ -3688,7 +3689,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		if (!(getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor) || getNet() == null) {
 			return false;
 		}
-		Set<Node> nodes = new HashSet<Node>(newProbabilities.keySet());
+		Set<Node> nodes = new LinkedHashSet<Node>(newProbabilities.keySet());
 		for (Node node : getNet().getNodes()) {
 			if (node instanceof TreeVariable && ((TreeVariable) node).hasLikelihood()) {
 				nodes.add(node);
@@ -3750,10 +3751,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		List<TreeVariable> dependent = new ArrayList<TreeVariable>();
 		// first those that were propagated before, then the new ones, so that the last one in the list was entered last
 		Set<INode> virtualNodes = getVirtualNodesToCliquesAndSeparatorsMap().keySet();
-		Map<TreeVariable, List<INode>> dependsOn = new HashMap<TreeVariable, List<INode>>();
-		Set<INode> withVirtualNode = new HashSet<INode>();
+		Map<TreeVariable, List<INode>> dependsOn = new LinkedHashMap<TreeVariable, List<INode>>();
+		Set<INode> withVirtualNode = new LinkedHashSet<INode>();
 		// a state chosen later on the same node takes the place of the numbers
-		Set<TreeVariable> withState = new HashSet<TreeVariable>();
+		Set<TreeVariable> withState = new LinkedHashSet<TreeVariable>();
 		for (INode virtualNode : virtualNodes) {
 			List<INode> parents = virtualNode.getParentNodes();
 			TreeVariable node = (TreeVariable) parents.get(0);
@@ -4226,7 +4227,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// prepare a collection containing the clique of virtual node and
 		// respective separator, so that we can store them and delete them from
 		// JT when prompted
-		Set<IRandomVariable> sepAndCliqueSet = new HashSet<IRandomVariable>();
+		Set<IRandomVariable> sepAndCliqueSet = new LinkedHashSet<IRandomVariable>();
 		sepAndCliqueSet.add(cliqueOfVirtualNode);
 		sepAndCliqueSet.add(separatorOfVirtualCliqueAndParents);
 
@@ -4284,8 +4285,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			return;
 		}
 		// stash the new likelihoods, because the reset retracts them
-		Map<TreeVariable, float[]> likelihoods = new HashMap<TreeVariable, float[]>();
-		Map<TreeVariable, List<INode>> likelihoodParents = new HashMap<TreeVariable, List<INode>>();
+		Map<TreeVariable, float[]> likelihoods = new LinkedHashMap<TreeVariable, float[]>();
+		Map<TreeVariable, List<INode>> likelihoodParents = new LinkedHashMap<TreeVariable, List<INode>>();
 		for (TreeVariable node : pending) {
 			likelihoods.put(node, node.getLikelihood());
 			likelihoodParents.put(node, new ArrayList<INode>(node.getLikelihoodParents()));
@@ -4844,14 +4845,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		 * Fill the findings. Will store elements in evidences which were hard
 		 * evidences
 		 */
-		Map<INode, List<Float>> hardEvidenceEntry = new HashMap<INode, List<Float>>();
+		Map<INode, List<Float>> hardEvidenceEntry = new LinkedHashMap<INode, List<Float>>();
 
 		/*
 		 * Will store elements in evidences which were not negative hard
 		 * evidences (because negative evidences will set states to 0%, and
 		 * shall not be delete node from net)
 		 */
-		Map<INode, List<Float>> entriesToBeDeleted = new HashMap<INode, List<Float>>();
+		Map<INode, List<Float>> entriesToBeDeleted = new LinkedHashMap<INode, List<Float>>();
 
 		List<TreeVariable> nodesToResetEvidenceAtTheEnd = new ArrayList<TreeVariable>(
 				evidences.size()); // TreeVariable#resetEvidence() will be
@@ -5685,7 +5686,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			 * node to clique/separators). It cannot be a tree map, because
 			 * cliques are not comparable.
 			 */
-			Map<IRandomVariable, IRandomVariable> oldCliqueToNewCliqueMap = new HashMap<>();
+			Map<IRandomVariable, IRandomVariable> oldCliqueToNewCliqueMap = new LinkedHashMap<>();
 
 			// copy cliques if there are cliques to copy
 			if (originalNet.getJunctionTree() != null
@@ -6025,7 +6026,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// prepare a map which will be used as an argument to the method to
 		// calclulate the joint probability
-		Map<ProbabilisticNode, Integer> nodesAndStatesForJointProb = new HashMap<ProbabilisticNode, Integer>();
+		Map<ProbabilisticNode, Integer> nodesAndStatesForJointProb = new LinkedHashMap<ProbabilisticNode, Integer>();
 
 		// keep track of how many states the nodes have
 		int numStatesNode1 = probNode1.getStatesSize();
@@ -6335,7 +6336,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		LearnedFromFile.setText(ret, LearnedFromFile.textOf(getNetwork())); // the cliques' tables have the file's numbers (#3408)
 
 		// create a node for each clique
-		Map<Clique, ProbabilisticNode> cliqueToNodeMap = new HashMap<Clique, ProbabilisticNode>();
+		Map<Clique, ProbabilisticNode> cliqueToNodeMap = new LinkedHashMap<Clique, ProbabilisticNode>();
 		for (Clique clique : junctionTree.getCliques()) {
 
 			ProbabilisticNode node = new ProbabilisticNode();

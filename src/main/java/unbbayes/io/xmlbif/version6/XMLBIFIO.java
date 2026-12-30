@@ -1,6 +1,7 @@
 package unbbayes.io.xmlbif.version6;
 
 //by young 
+import java.util.LinkedHashSet;
 import java.awt.Color;
 import java.io.File;
 import java.io.FileInputStream;
@@ -243,7 +244,7 @@ public class XMLBIFIO {
 		}
 		// Every declared parent must be a current parent, and none may repeat. Sizes are equal,
 		// so this also means every current parent is declared.
-		Set<Node> seen = new HashSet<Node>();
+		Set<Node> seen = new LinkedHashSet<Node>();
 		for (Node parent : ordered) {
 			if (parent == null || !currentParents.contains(parent) || !seen.add(parent)) {
 				return logParentMismatch(childNode, parentList);

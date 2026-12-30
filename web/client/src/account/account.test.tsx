@@ -87,6 +87,10 @@ describe('what the address says after a sign-in', () => {
   it('comes back to the path and the network only', () => {
     expect(returnTo({ pathname: '/', search: '?network=abc&x=1' })).toBe('/?network=abc');
     expect(returnTo({ pathname: '/account', search: '' })).toBe('/account');
+    // a model's page that asks to open a copy asks again after the sign-in; nowhere else is it kept (#1339)
+    expect(returnTo({ pathname: '/g/asia@1', search: '?copy=1&x=2' })).toBe('/g/asia@1?copy=1');
+    expect(returnTo({ pathname: '/g/asia@1', search: '?copy=2' })).toBe('/g/asia@1');
+    expect(returnTo({ pathname: '/', search: '?copy=1' })).toBe('/');
   });
 });
 

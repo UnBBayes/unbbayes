@@ -203,7 +203,7 @@ public class ExplanationActionTest extends ActionTestSupport {
 				"{'name': 'Disease', 'explanation': true, 'phrases': [{'node': 'Test', 'type': 'na', 'phrase': 'a'},"
 						+ " {'node': 'Test', 'type': 'trigger', 'phrase': 'b'}]}");
 		fails(ActionException.INVALID_ARGUMENTS, "set_explanation",
-				"{'name': 'Disease', 'explanation': false, 'description': 'text'}");
+				"{'name': 'Disease', 'explanation': false, 'phrases': [{'node': 'Test', 'type': 'na', 'phrase': 'a'}]}");
 		StringBuilder longText = new StringBuilder();
 		for (int i = 0; i <= SetExplanation.MAX_DESCRIPTION; i++) {
 			longText.append('x');
@@ -211,5 +211,20 @@ public class ExplanationActionTest extends ActionTestSupport {
 		fails(ActionException.TOO_LARGE, "set_explanation",
 				"{'name': 'Disease', 'explanation': true, 'description': '" + longText + "'}");
 		assertNull(explanationOf("Disease"));
+	}
+
+	/** A plain node's text is its notes (#2986): making a node plain, also one that already is, keeps it. */
+	@Test
+	public void makingANodePlainKeepsItsText() throws Exception {
+		buildDiseaseTest();
+		session.getNetwork().getNode("Disease").setExplanationDescription("from the registry");
+		ok("set_explanation", "{'name': 'Disease', 'explanation': false}");
+		assertEquals("from the registry", session.getNetwork().getNode("Disease").getExplanationDescription());
+
+		ok("set_explanation", "{'name': 'Disease', 'explanation': true, 'description': 'why'}");
+		ok("set_explanation", "{'name': 'Disease', 'explanation': false}");
+		assertEquals("why", session.getNetwork().getNode("Disease").getExplanationDescription());
+		ok("set_explanation", "{'name': 'Disease', 'explanation': false, 'description': 'from the registry'}");
+		assertEquals("from the registry", session.getNetwork().getNode("Disease").getExplanationDescription());
 	}
 }

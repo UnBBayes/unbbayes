@@ -19,6 +19,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -56,6 +57,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.WindowAnswer;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
@@ -64,10 +66,12 @@ import unbbayes.draw.UShape;
 import unbbayes.gui.BeliefCanvas;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.Theme;
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.actions.NumberAnswer;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
@@ -99,6 +103,14 @@ public class BeliefsViewTest {
 	public void open() throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		Locale.setDefault(Locale.ENGLISH);
+		if (System.getProperty("pictures") != null) { // pictures show the program as it looks
+			Locale.setDefault(new Locale(System.getProperty("pictures.language", "en")));
+			System.setProperty(Theme.PROPERTY, System.getProperty("pictures.look", "light"));
+			on(() -> {
+				Theme.installAtStartup();
+				return null;
+			});
+		}
 		usual = BeliefsView.remembered;
 		BeliefsView.remembered = Preferences.userRoot().node("unbbayes-test-beliefs-" + System.nanoTime());
 		openWindow();
@@ -289,6 +301,102 @@ public class BeliefsViewTest {
 	}
 
 	// ---- the answer ----
+
+	@Test
+	public void aNumberShowsCoresPanelInThePlaceOfStates() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			Node temperature = null, cooling = null;
+			for (Node node : answer().getNodes()) {
+				temperature = answer().nameOf(node).equalsIgnoreCase("Temperature(R1)") ? node : temperature;
+				cooling = answer().nameOf(node).equalsIgnoreCase("Cooling(R1)") ? node : cooling;
+			}
+			beliefs().choose(temperature);
+			beliefs().observe(cooling, 0);
+			beliefs().choose(temperature);
+			layOut(editor);
+			assertTrue(((Component) part("beliefsNumber")).isVisible());
+			assertFalse(((Component) part("beliefsBars")).isVisible());
+			assertTrue(beliefs().textOf(temperature), beliefs().textOf(temperature).contains("\u00b0C"));
+			assertFalse("Core's panel has the name", ((Component) part("beliefsNode")).isVisible());
+			picture("number");
+			Node reading = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Reading(S1)")).findFirst().get();
+			beliefs().choose(reading);
+			layOut(editor);
+			assertFalse(((Component) part("beliefsBars")).isVisible());
+			assertTrue(((Component) part("beliefsValue")).isVisible());
+			assertFalse(beliefs().textOf(reading), beliefs().textOf(reading).contains("%"));
+			picture("observed");
+			beliefs().choose(answer().getAsked());
+			layOut(editor);
+			assertTrue(((Component) part("beliefsBars")).isVisible());
+			picture("state");
+			return null;
+		});
+	}
+
+	/**
+	 * Above some size Core calculates a number on another thread and tells its listeners; the view's lists show it then. A network
+	 * that large takes half a minute to ask, so the number is taken out of Core's answer and put back.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	public void aNumberThatTakesLongerShowsWhenItIsReady() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			Node reading = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Reading(S3)")).findFirst().get();
+			WindowAnswer known = answer().getNumbers().getAnswer();
+			Map<Node, NumberAnswer> numbers = (Map<Node, NumberAnswer>) fieldOf(known, "numbers");
+			NumberAnswer later = numbers.remove(reading);
+			beliefs().choose(reading);
+			beliefs().choose(answer().getAsked()); // its Depends on has the number
+			layOut(editor);
+			assertTrue(rows("beliefsParents").toString(), isLater(reading));
+			numbers.put(reading, later);
+			((List<Runnable>) fieldOf(known, "numberListeners")).forEach(Runnable::run);
+			layOut(editor);
+			assertFalse(rows("beliefsParents").toString(), isLater(reading));
+			return null;
+		});
+	}
+
+	private static Object fieldOf(WindowAnswer answer, String name) throws Exception {
+		Field field = WindowAnswer.class.getDeclaredField(name);
+		field.setAccessible(true);
+		return field.get(answer);
+	}
+
+	/** @return whether the chosen node's parents still wait for this number */
+	private boolean isLater(Node node) {
+		return rows("beliefsParents").stream().anyMatch(row -> row.startsWith(answer().nameOf(node)) && row.contains("\u2026"));
+	}
+
+	private static void invalidate(Container parent) {
+		parent.invalidate();
+		for (Component child : parent.getComponents()) {
+			if (child instanceof Container) {
+				invalidate((Container) child);
+			}
+		}
+	}
+
+	/** Paints the window to a file of the folder that the property {@code pictures} names, to look at it. */
+	private void picture(String name) throws Exception {
+		String where = System.getProperty("pictures");
+		if (where != null) {
+			for (int twice = 0; twice < 2; twice++) { // sizes from before the texts were set are still kept here
+				invalidate(editor);
+				layOut(editor);
+			}
+			BufferedImage image = new BufferedImage(editor.getWidth(), editor.getHeight(), BufferedImage.TYPE_INT_RGB);
+			editor.printAll(image.getGraphics());
+			ImageIO.write(image, "png", new File(where, name + ".png"));
+		}
+	}
 
 	@Test
 	public void theViewOpensOnTheAnswerAndItsParents() throws Exception {

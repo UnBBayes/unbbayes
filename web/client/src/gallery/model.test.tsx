@@ -112,6 +112,65 @@ describe('a gallery model page', () => {
     await waitFor(() => expect(screen.queryByText(messages.gallery.beliefsNotLoaded)).toBeNull());
   });
 
+  it('offers the copy there is, and another one beside a changed copy', async () => {
+    const posted: unknown[] = [];
+    const ok = ((url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).startsWith('/api/networks?from=base-rate')) {
+        return Promise.resolve(Response.json([{ id: 'mine', from: 'base-rate@1', lastChange: '2027-01-14T10:05:00Z', untouched: false }]));
+      }
+      if (init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)));
+        return Promise.resolve(new Response('', { status: 503 }));
+      }
+      return service(Response.json(served))(url, init);
+    }) as typeof fetch;
+    render(<ModelPage messages={messages} model="base-rate@1" fetcher={ok} />);
+    expect((await screen.findByRole('link', { name: messages.gallery.openYourCopy })).getAttribute('href')).toContain('network=mine');
+    fireEvent.click(screen.getByRole('button', { name: messages.gallery.makeAnotherCopy }));
+    await waitFor(() => expect(posted).toEqual([{ from: 'base-rate@1', reuse: false }]));
+  });
+
+  it('opens the copy that was untouched when the page asked, if it has been changed since, and makes none', async () => {
+    let untouched = true;
+    const posted: string[] = [];
+    const opened: string[] = [];
+    const ok = ((url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).startsWith('/api/networks?from=')) {
+        return Promise.resolve(Response.json([{ id: 'mine', from: 'base-rate@1', lastChange: '2027-01-14T10:05:00Z', untouched }]));
+      }
+      if (init?.method === 'POST') {
+        posted.push(String(init.body));
+        return Promise.resolve(new Response('', { status: 503 }));
+      }
+      return service(Response.json(served))(url, init);
+    }) as typeof fetch;
+    render(<ModelPage messages={messages} model="base-rate@1" fetcher={ok} open={(id) => opened.push(id)} />);
+    const button = await screen.findByRole('button', { name: messages.gallery.openYourCopy });
+    untouched = false;
+    fireEvent.click(button);
+    await waitFor(() => expect(opened).toEqual(['mine']));
+    expect(posted).toEqual([]);
+  });
+
+  it('asks "Open a copy?" for a link with ?copy=1, and closing it makes nothing', async () => {
+    const posted: string[] = [];
+    const ok = ((url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posted.push(String(init.body));
+      }
+      return service(Response.json(served))(url, init);
+    }) as typeof fetch;
+    history.replaceState(null, '', '/g/base-rate@1?copy=1');
+    render(<ModelPage messages={messages} model="base-rate@1" fetcher={ok} />);
+    const question = await screen.findByRole('dialog');
+    expect(question.textContent).toContain('Test = positive');
+    fireEvent.keyDown(question, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(location.search).toBe('');
+    expect(posted).toEqual([]);
+    history.replaceState(null, '', '/');
+  });
+
   it('offers no analysis of a model among the commands', async () => {
     render(<ModelPage messages={messages} model="base-rate@1" fetcher={service()} />);
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${messages.paletteOpen}`) }));

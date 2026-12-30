@@ -1924,8 +1924,11 @@ public class MEBNEditor extends JPanel {
 		knowledgeBase.remember();
 		String question = node.getName() + (names.isEmpty() ? "" : "(" + String.join(", ", names) + ")");
 		int observations = evidence.count();
+		MultiEntityBayesianNetwork askedOf = getModel();
+		Answer[] shown = new Answer[1];
 		QueryRun asked = new QueryRun(fileName == null ? getModel().getName() : fileName, model, query,
-				result -> answered(question, query, observations, result), clock);
+				// its numbers need a second calculation, which must not freeze the window (the model can't change meanwhile)
+				result -> shown[0] = Answer.of(result, query, askedOf), result -> answered(question, query, observations, result, shown[0]), clock);
 		if (!asked.start()) {
 			queryPanel.showState(); // it says who asks
 			return;
@@ -1973,7 +1976,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** The engine has ended, so the model can change again. */
-	private void answered(String question, Query query, int observations, QueryRun.Result result) {
+	private void answered(String question, Query query, int observations, QueryRun.Result result, Answer answer) {
 		seconds.stop();
 		run = null;
 		setEditingPaused(false);
@@ -1992,7 +1995,7 @@ public class MEBNEditor extends JPanel {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
 		} else {
-			showAnswer(question, query, observations, result.answer);
+			showAnswer(question, observations, result.answer, answer);
 		}
 		if (title != null) {
 			queryPanel.showFailure(title, text, log, table);
@@ -2011,8 +2014,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** Shows the network in the <i>Beliefs</i> view. What the view can't show, a network with decisions, gets a window of its own. */
-	private void showAnswer(String question, Query query, int observations, SSBN result) {
-		Answer answer = Answer.of(result, query, getModel());
+	private void showAnswer(String question, int observations, SSBN result, Answer answer) {
 		if (answer == null) {
 			openInWindow(question, result);
 			return;

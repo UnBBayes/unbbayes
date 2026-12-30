@@ -65,6 +65,12 @@ public class Authorizer {
 
 	/** What a caller wants to do with a network. */
 	public enum Need {
+		/**
+		 * See it as it is now, and no more: no export, no copy, no earlier version. For whoever may {@link #READ}, and for
+		 * the teacher of a homework copy (#3892, design docs/design/web-homework.md §10). Fails closed: a call that asks for
+		 * anything else does not let the teacher in.
+		 */
+		LOOK,
 		/** Open, query or export it, as it is now. */
 		READ,
 		/**
@@ -94,12 +100,21 @@ public class Authorizer {
 	private final boolean enabled;
 	private static final Members NO_MEMBERS = (networkId, user) -> Optional.empty();
 
+	private static final Teachers NO_TEACHERS = (networkId, user) -> false;
+
 	private final LinkGrants links;
 	private final Members members;
 	private final NetworkService networks;
 	/** When legacy networks stop opening by their link; null while no date is set, and with sign-in off. */
 	private final Instant graceEnd;
 	private volatile InstantSource clock = InstantSource.system();
+	/** Set where homework is switched on; nobody is anybody's teacher elsewhere. */
+	private volatile Teachers teachers = NO_TEACHERS;
+
+	@Autowired(required = false)
+	void setTeachers(Teachers teachers) {
+		this.teachers = teachers;
+	}
 
 	@Autowired
 	Authorizer(AuthProperties auth, NetworkService networks, ObjectProvider<LinkGrants> links, ObjectProvider<Members> members) {
@@ -187,7 +202,7 @@ public class Authorizer {
 		}
 		if (allowed(caller, networkId, ownership, need, token)) {
 			requireScope(caller, scopeOf(need));
-			if (need == Need.READ) {
+			if (need == Need.READ || need == Need.LOOK) {
 				checkNotCleanedUp(caller, networkId);
 			}
 			return;
@@ -237,9 +252,20 @@ public class Authorizer {
 		}
 	}
 
+	/**
+	 * Refuses a caller who may not {@link Need#LOOK look} at this version of a network; an earlier one takes
+	 * {@link Need#HISTORY}, as for {@link #requireVersion}.
+	 */
+	public void requireLook(Caller caller, String networkId, Long version, String token) {
+		require(caller, networkId, Need.LOOK, token);
+		if (version != null && version < networks.version(networkId)) {
+			require(caller, networkId, Need.HISTORY, token);
+		}
+	}
+
 	/** The scope a token needs for this. */
 	private static String scopeOf(Need need) {
-		return need == Need.READ || need == Need.HISTORY ? Caller.READ : Caller.WRITE;
+		return need == Need.LOOK || need == Need.READ || need == Need.HISTORY ? Caller.READ : Caller.WRITE;
 	}
 
 	/** Refuses a token without this scope. */
@@ -300,6 +326,10 @@ public class Authorizer {
 			return true;
 		}
 		return switch (need) {
+			// a script is never anybody's teacher: the first version gives tokens nothing of homework
+			case LOOK -> allowed(caller, networkId, ownership, Need.READ, token)
+					|| enabled && caller.kind() == Caller.Kind.USER && !caller.isToken()
+							&& teachers.teaches(UUID.fromString(caller.principalId()), networkId);
 			case READ -> ownership.state() == Ownership.State.LEGACY
 					|| ownership.equals(Ownership.TOKEN_ONLY) && networks.holdsOwnerToken(networkId, token)
 					|| grant(caller, networkId, ownership).isPresent();

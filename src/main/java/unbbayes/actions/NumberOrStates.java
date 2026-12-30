@@ -1,5 +1,6 @@
 package unbbayes.actions;
 
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -166,7 +167,7 @@ public final class NumberOrStates {
 	/** As {@link #toNumber}, the other way round. The table says that the first state is certain, as in a new node. */
 	public static UndoableEdit toStates(Network network, ProbabilisticNode node, List<String> states, Map<ProbabilisticNode, NumericPart> below,
 			String name, Runnable refresh) {
-		Map<ProbabilisticNode, NumericPart> none = new HashMap<ProbabilisticNode, NumericPart>(below);
+		Map<ProbabilisticNode, NumericPart> none = new LinkedHashMap<ProbabilisticNode, NumericPart>(below);
 		none.put(node, null);
 		UndoableEdit ordinary = NumericEdit.change(network, none, name, refresh);
 		NodeEdit.State before = NodeEdit.capture(network, node);

@@ -3,6 +3,7 @@
  */
 package unbbayes.prs.bn.cpt.impl;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -149,7 +150,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 		
 		// this implementation does not allow a node conditioned to itself, or the conditions to contain the same node twice. Check it by finding duplicates
 		if (!parentNodes.isEmpty()) {
-			Set<INode> setToCheckDuplicates = new HashSet<INode>();
+			Set<INode> setToCheckDuplicates = new LinkedHashSet<INode>();
 			setToCheckDuplicates.add(mainNode);
 			for (INode condition : parentNodes) {
 				if (setToCheckDuplicates.contains(condition)) {
@@ -181,7 +182,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 		if (clique == null) {
 			if (net instanceof SingleEntityNetwork) {
 				// Note: parentNodes != null && mainNode != null at this point
-				Set<INode> nodes = new HashSet<INode>(parentNodes);
+				Set<INode> nodes = new LinkedHashSet<INode>(parentNodes);
 				nodes.add(mainNode);
 				nodes.remove(null);	// do not allow null content
 				clique = this.getCliqueContainingAllNodes((SingleEntityNetwork) net, nodes);
@@ -550,9 +551,9 @@ public class InCliqueConditionalProbabilityExtractor implements
 	 * If empty, there is no clique containing mainNode and includedParentNodes simultaneously.
 	 */
 	private Set<INode> getValidConditionNodesRec(INode mainNode, List<INode> includedParentNodes, Clique currentClique, Set<Clique> visitedCliques) {
-		Set<INode> ret = new HashSet<INode>();
+		Set<INode> ret = new LinkedHashSet<INode>();
 		if (visitedCliques == null) {
-			visitedCliques = new HashSet<Clique>();
+			visitedCliques = new LinkedHashSet<Clique>();
 		} else if (visitedCliques.contains(currentClique)) {
 			return ret;
 		}
@@ -603,10 +604,10 @@ public class InCliqueConditionalProbabilityExtractor implements
 		} catch (Exception e) {
 			Debug.println(getClass(), e.getMessage(),e);
 		}
-		Set<INode> ret = new HashSet<INode>();	// use set, so that no repetition is allowed
+		Set<INode> ret = new LinkedHashSet<INode>();	// use set, so that no repetition is allowed
 		if (net != null && (net instanceof SingleEntityNetwork)) {
 			// prepare input arguments
-			Set<INode> nodes = new HashSet<INode>();
+			Set<INode> nodes = new LinkedHashSet<INode>();
 			if (includedParentNodes != null) {
 				nodes.addAll(includedParentNodes);
 			}
