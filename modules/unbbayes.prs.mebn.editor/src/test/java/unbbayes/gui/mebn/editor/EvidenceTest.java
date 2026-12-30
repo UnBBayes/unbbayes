@@ -1223,6 +1223,29 @@ public class EvidenceTest {
 	}
 
 	@Test
+	public void theTickedSetComesBackAsItWasAfterAChangeWasSaved() throws Exception {
+		File saved = new File(folder.getRoot(), "saved.plm");
+		on(() -> {
+			giveSets(SITUATION);
+			choose("exampleEvidence0");
+		});
+		String[] asLoaded = new String[1];
+		on(() -> {
+			asLoaded[0] = held();
+			editor.getController().getModelController().createEntityInstance(
+					(ObjectEntity) model.getObjectEntityContainer().getListEntityInstances().stream()
+							.filter(one -> one.getName().equals("ST0")).findFirst().get().getInstanceOf(), "Mine");
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> saved);
+			choose("saveEvidence");
+		});
+		on(() -> choose("exampleEvidence0"));
+		on(() -> {
+			assertEquals(asLoaded[0], held());
+			assertTrue("all of it is in the file: " + asked, asked.isEmpty());
+		});
+	}
+
+	@Test
 	public void theExamplesSetsReplaceOneAnotherWithoutAsking() throws Exception {
 		File second = new File(FOLDER, "KnowledgeBase_Simple_HP_ST4_T1.plm");
 		String[] held = new String[2];

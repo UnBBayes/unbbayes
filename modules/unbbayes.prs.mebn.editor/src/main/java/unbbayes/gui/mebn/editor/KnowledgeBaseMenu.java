@@ -111,6 +111,8 @@ class KnowledgeBaseMenu {
 	private AsOpened kept;
 	/** The set that is loaded, or null. */
 	private File set;
+	/** What the model held right after that set was loaded; saving moves {@link #kept} on, not this. */
+	private AsOpened asSet;
 
 	KnowledgeBaseMenu(Words words, ModelController commands, Entities entities, Evidence evidence, Component window, Host host) {
 		this.words = words;
@@ -257,7 +259,7 @@ class KnowledgeBaseMenu {
 		work("loadFailed", () -> {
 			AsOpened now = AsOpened.of(commands.getModel());
 			boolean changed = !now.equals(kept);
-			if (!changed && one.file.equals(set)) {
+			if (one.file.equals(set) && now.equals(asSet)) {
 				return;
 			}
 			if (changed && entities.count() + evidence.count() > 0
@@ -291,6 +293,7 @@ class KnowledgeBaseMenu {
 				} else {
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
+					asSet = kept;
 					loaded.clear();
 					loaded.add("\"" + one.name + "\""); // the set as the list names it, not its file
 					host.modelChanged();
