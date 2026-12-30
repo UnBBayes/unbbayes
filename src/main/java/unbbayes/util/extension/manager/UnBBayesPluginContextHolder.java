@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import org.java.plugin.ObjectFactory;
 import org.java.plugin.PluginLifecycleException;
 import org.java.plugin.PluginManager;
 import org.java.plugin.PluginManager.PluginLocation;
@@ -39,6 +38,7 @@ import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.install.PluginInstaller;
 import unbbayes.util.extension.install.PluginStart;
+import unbbayes.util.extension.loader.PluginLoaders;
 
 
 /**
@@ -111,7 +111,7 @@ public class UnBBayesPluginContextHolder {
 		if (this.getPluginCoreID() == null) {
 			this.setPluginCoreID("unbbayes.util.extension.core");
 		}
-		this.setPluginManager(ObjectFactory.newInstance().createManager());
+		this.setPluginManager(PluginLoaders.newManager());
 	}
 	
 	/**
@@ -182,7 +182,7 @@ public class UnBBayesPluginContextHolder {
 				boolean hasCore = copies.has(getPluginCoreID());
 				addPlugins(ownPlugins, copies, locations, hasCore); // after the installed ones, which win if the version is the same
 				addPlugins(userPlugins, copies, locations, hasCore);
-				Supplier<PluginRegistry> registries = () -> ObjectFactory.newInstance().createRegistry();
+				Supplier<PluginRegistry> registries = () -> PluginLoaders.newRegistry();
 				List<PluginDescriptor> running = new ArrayList<PluginDescriptor>(getPluginManager().getRegistry().getPluginDescriptors());
 				Map<String, PluginCopies.Chosen> atNextStart = copies.choose(registries, !running.isEmpty());
 				Map<String, PluginCopies.Chosen> chosen = running.isEmpty() ? atNextStart : chooseBeside(running, copies, registries);

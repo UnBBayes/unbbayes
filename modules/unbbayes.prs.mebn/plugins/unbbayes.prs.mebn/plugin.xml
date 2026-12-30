@@ -284,6 +284,10 @@
     <extension-point id="EditorKnowledgeBaseSection">
         <parameter-def id="class"/>
     </extension-point>
+    <!-- The MEBN 2.0 editor itself (#2967): a class implementing unbbayes.gui.mebn.plugin.NewEditor. -->
+    <extension-point id="NewEditor">
+        <parameter-def id="class"/>
+    </extension-point>
     
     <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="MEBN">
         <parameter id="class" value="unbbayes.gui.mebn.MEBNNetworkWindow" />

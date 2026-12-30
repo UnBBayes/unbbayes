@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.java.plugin.PathResolver;
+import org.java.plugin.registry.Extension;
 import org.java.plugin.registry.ExtensionPoint;
 import org.java.plugin.registry.Identity;
 import org.java.plugin.registry.IntegrityCheckReport;
@@ -237,12 +238,38 @@ public class OwnPluginRegistry implements PluginRegistry {
 
 	@Override
 	public IntegrityCheckReport checkIntegrity(PathResolver pathResolver) {
-		throw Unsupported.method("PluginRegistry.checkIntegrity");
+		return checkIntegrity(pathResolver, false);
 	}
 
+	/**
+	 * A shorter check than JPF's: imports that are missing or have the wrong version, and extensions that don't fit their
+	 * point. The path resolver isn't used: whether each library is there isn't checked.
+	 *
+	 * @param includeRegistrationReport whether to add what was left out when the plug-ins were registered
+	 */
 	@Override
-	public IntegrityCheckReport checkIntegrity(PathResolver pathResolver, boolean includeRegistrationReport) {
-		throw Unsupported.method("PluginRegistry.checkIntegrity");
+	public synchronized IntegrityCheckReport checkIntegrity(PathResolver pathResolver, boolean includeRegistrationReport) {
+		OwnReport found = new OwnReport();
+		for (PluginDescriptor plugin : plugins.values()) {
+			for (PluginPrerequisite needed : plugin.getPrerequisites()) {
+				if (!needed.matches()) {
+					found.add(IntegrityCheckReport.Error.UNSATISFIED_PREREQUISITE, plugin, "Plug-in " + plugin.getId()
+							+ " needs plug-in " + needed.getPluginId() + ", which is missing or has another version");
+				}
+			}
+			for (Extension extension : plugin.getExtensions()) {
+				if (!extension.isValid()) {
+					found.add(IntegrityCheckReport.Error.INVALID_EXTENSION, extension,
+							"Extension " + extension.getUniqueId() + " doesn't fit its extension point");
+				}
+			}
+		}
+		if (includeRegistrationReport) {
+			for (IntegrityCheckReport.ReportItem item : report.getItems()) {
+				found.add(item.getCode(), item.getSource(), item.getMessage());
+			}
+		}
+		return found;
 	}
 
 	/** The problems only: the manifests and extensions that were left out, each with its reason. */

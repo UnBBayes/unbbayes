@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- The editor of MEBN 2.0 (#2967). It comes in the ZIP of the MEBN plug-in. -->
+<plugin id="unbbayes.prs.mebn.editor" version="2.0.0">
+    <requires>
+        <!-- newer controls of the core than the MEBN plug-in needs, so an older core runs MEBN with the classic editor alone -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.55.0" match="compatible"/>
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="2.0.0" match="greater-or-equal"/>
+    </requires>
+    <runtime>
+        <library id="unbbayes.prs.mebn.editor" path="unbbayes.prs.mebn.editor-2.0.0-SNAPSHOT.jar" type="code">
+        	<export prefix="*"/>
+        </library>
+    </runtime>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="NewEditor" id="MEBN2Editor">
+        <parameter id="class" value="unbbayes.gui.mebn.editor.MEBN2Editor" />
+    </extension>
+</plugin>

@@ -12,6 +12,7 @@ import java.util.Map;
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
 
+import unbbayes.prs.mebn.extension.IDecisionSSBNGenerator;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.NetworkController;
@@ -64,7 +65,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * @deprecated use {@link SSIDGenerator}. This class stops with an error if a utility node depends on a decision (#4241).
  */
 @Deprecated
-public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISSBNGenerator {
+public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISSBNGenerator, IDecisionSSBNGenerator {
 	
 	private INetworkMediator mediator = null;
 	private ISSBNGenerator delegator;

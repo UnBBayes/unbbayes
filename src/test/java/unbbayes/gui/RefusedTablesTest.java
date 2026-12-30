@@ -5,7 +5,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNotNull;
 
+import javax.swing.JButton;
+import javax.swing.text.JTextComponent;
+import javax.swing.AbstractButton;
+import java.awt.Container;
+import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -224,5 +230,163 @@ public class RefusedTablesTest {
 				+ "In the table of Wet, the column Rain = no has a negative number. In all, 2 columns in this table are marked.\n\n"
 				+ "Correct the numbers in the table.\n[Show the table]"), messages);
 		assertArrayEquals(new float[] {0.9f, 0.9f, 1.2f, -0.2f}, values(wet), 0f);
+	}
+
+	/** In the new window there is no message: the table opens, and a line above the canvas has the way out (#2987). */
+	@Test
+	public void theNewWindowHasALineAboveTheCanvas() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(rain, 0f, 0f);
+			compile();
+			assertEquals("no message", 0, messages.size());
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals("Not compiled: 2 columns in 2 tables don't add up to 1",
+						((JTextComponent) inLine("modelRefusalText")).getText().trim());
+				JButton out = (JButton) inLine("modelRefusalButton");
+				assertEquals("Make them add up to 1 and compile", out.getText());
+				assertFalse("never the default", out.isDefaultCapable());
+				out.doClick(0);
+			});
+			CompilationThread.t.join(60000);
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertTrue(window.isCompiled());
+				assertNull("the line is gone", inLine("modelRefusalText"));
+			});
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	@Test
+	public void theLineGoesWithTheNextChangeAndWithEsc() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.9f, 1.2f, -0.2f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals("Not compiled: a table needs correcting",
+						((JTextComponent) inLine("modelRefusalText")).getText().trim());
+				assertNull("only the user can correct it", inLine("modelRefusalButton"));
+				window.getTable().getTable().setValueAt("0.1", 1, 1);
+			});
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> assertNull(inLine("modelRefusalText")));
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				assertNotNull(inLine("modelRefusalText"));
+				ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+				dock.getActionMap().get("closeTable").actionPerformed(null);
+				assertNull("Esc takes the line first", inLine("modelRefusalText"));
+				assertTrue("and leaves the table", dock.isOpen());
+			});
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	/** The button repairs what is wrong when it is pressed, not what was wrong when the compilation was refused. */
+	@Test
+	public void theButtonAfterUndoDividesByTheTotalThatIsThereNow() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.1f, 0.9f, 0.4f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt("0.9", 1, 2));
+			EdtTestSupport.settle();
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				JButton out = (JButton) inLine("modelRefusalButton");
+				window.getGraphPane().undo();
+				assertEquals(0.4f, values(wet)[3], 0);
+				out.doClick(0); // before the line had time to go
+			});
+			CompilationThread.t.join(60000);
+			EdtTestSupport.settle();
+			assertArrayEquals(new float[] {0.9f, 0.1f, 0.9f / 1.3f, 0.4f / 1.3f}, values(wet), 1e-6f);
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	@Test
+	public void theLineGoesAfterUndoAndAfterItsNodeIsDeleted() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.1f, 0.9f, 0.4f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt("0.9", 1, 2));
+			EdtTestSupport.settle();
+			press();
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+			afterALook();
+			EdtTestSupport.runOnEdt(() -> assertNull("after Undo", inLine("modelRefusalText")));
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				assertNotNull(inLine("modelRefusalText"));
+				window.getGraphPane().selectNode(wet);
+				window.getGraphPane().deleteSelection();
+			});
+			afterALook();
+			EdtTestSupport.runOnEdt(() -> assertNull("its node is gone", inLine("modelRefusalText")));
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	/** Waits until the line has looked at the network again. */
+	private static void afterALook() throws Throwable {
+		Thread.sleep(700);
+		EdtTestSupport.settle();
+	}
+
+	/** The line's × takes it away, and so does Esc after the table was closed. */
+	@Test
+	public void theLineHasItsOwnCloseAndEscWorksWithTheTableClosed() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.1f, 0.9f, 0.4f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> {
+				ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+				assertFalse("the line has the only way out", named(dock, "modelTableRepair").isVisible());
+				((AbstractButton) inLine("modelRefusalClose")).doClick(0);
+				assertNull(inLine("modelRefusalText"));
+				assertTrue("back when the line is gone", named(dock, "modelTableRepair").isVisible());
+			});
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+				((AbstractButton) named(dock, "modelTableClose")).doClick(0);
+				assertTrue(dock.getActionMap().get("closeTable").isEnabled());
+				dock.getActionMap().get("closeTable").actionPerformed(null);
+				assertNull(inLine("modelRefusalText"));
+			});
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	/** @return the part of the line above the canvas with this name, or null while the line isn't there */
+	private Component inLine(String name) {
+		UpdateLine line = window.getNetWindowEdition().getTableDock().getRefusalLine();
+		Component in = line.isVisible() ? named(line, name) : null;
+		return in != null && in.isVisible() ? in : null;
+	}
+
+	private static Component named(Component in, String name) {
+		if (name.equals(in.getName())) {
+			return in;
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				Component found = named(child, name);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 }

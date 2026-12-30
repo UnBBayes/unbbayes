@@ -49,3 +49,16 @@ test('a model that is not there is said so', async ({ page }) => {
   await page.goto('/g/nothing@1');
   await expect(page.getByRole('heading', { name: "This model isn't in the gallery" })).toBeVisible();
 });
+
+test('a model whose beliefs could not be loaded says so, and Try again loads them', async ({ page }) => {
+  let down = true;
+  await page.route('**/api/gallery/*/actions/query', (route) => (down ? route.fulfill({ status: 503, body: '' }) : route.continue()));
+  await page.goto('/g/asia@1');
+  await expect(page.getByText("We couldn't load the beliefs.")).toBeVisible();
+  await expect(page.getByText('503')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/model-no-beliefs.png' });
+  down = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText("We couldn't load the beliefs.")).toBeHidden();
+  await expect(page.getByTestId('node-X')).toContainText('11.0%');
+});

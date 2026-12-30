@@ -17,6 +17,7 @@ import unbbayes.draw.NamesPreference;
 import unbbayes.gui.WindowStyle;
 import unbbayes.gui.StepNames;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticTable;
 
@@ -204,6 +205,10 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		 */ 
 		for (int i = 0; i < rows; i++) {
 			data[i][0] = node.getStateAt(i);
+		}
+		// a utility has one row, of values: in the new window it says so instead of the name of the state (#2987)
+		if (node instanceof UtilityNode && WindowStyle.current() == WindowStyle.NEW) {
+			data[0][0] = CptTableModel.resource("modelTableValue");
 		}
 		
 		// Constructing the table so far.

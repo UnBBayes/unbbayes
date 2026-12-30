@@ -3,9 +3,15 @@
 import type { SocketLike } from '../protocol/store';
 import type { Model } from './model';
 
-export function staticSocket(model: Model): SocketLike {
-  const { doc } = model;
-  const socket: SocketLike = {
+export function staticSocket(first: Model): SocketLike & { update(model: Model): void } {
+  let model = first;
+  const { doc } = first;
+  const socket: SocketLike & { update(model: Model): void } = {
+    // the same model read again, for the beliefs that could not be loaded the first time
+    update(next) {
+      model = next;
+      say({ type: 'beliefs', networkId: doc.networkId, version: doc.version, ...model.beliefs });
+    },
     send(data) {
       const sent = JSON.parse(data) as { type: string; action?: string; clientOpId?: string };
       if (sent.type !== 'op') {

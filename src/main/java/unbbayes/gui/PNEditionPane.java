@@ -166,6 +166,8 @@ public class PNEditionPane extends JPanel {
 
 	/** The canvas with the tools above it, and room for the table below; null in today's window. */
 	private JPanel canvasPlace;
+	/** what holds the canvas in {@link #canvasPlace}, under the tools */
+	private JPanel canvasHolder;
 
 	private final JButton btnPrintNet;
 
@@ -2137,6 +2139,14 @@ public class PNEditionPane extends JPanel {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
 			tableDock = new ModelTableDock(canvasPlace, resource);
+			canvasHolder = new JPanel(new BorderLayout());
+			// the line that says why the network didn't compile stands between the tools and the canvas
+			canvasPlace.add(tableDock.getRefusalLine().above(canvasHolder), BorderLayout.CENTER);
+			tableDock.setWhenRefused(shown -> {
+				if (modelHeader != null) {
+					modelHeader.setSeeBeliefsMain(!shown);
+				}
+			});
 			tableDock.setRepair(columns -> netWindow.getGraphPane().makeColumnsAddUpTo1(columns));
 			tableDock.setFill((node, entry) -> {
 				checkIfFilterIsOn();
@@ -2145,7 +2155,11 @@ public class PNEditionPane extends JPanel {
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
 			modelColumns.getAboutNode().setTableOpener(netWindow::openTable);
-			tableDock.setWhenChecked(modelColumns.getAboutNode()::tableChanged);
+			ModelColumns columns = modelColumns;
+			tableDock.setWhenChecked(() -> {
+				columns.getAboutNode().tableChanged(); // what the panel says about the table
+				columns.lookLater();
+			});
 			Component above = centerPanel.getTopComponent();
 			if (above != null) { // the constructor put the empty table there
 				centerPanel.setTopComponent(null);
@@ -2155,11 +2169,11 @@ public class PNEditionPane extends JPanel {
 			modelColumns.findIn(this);
 			modelHeader.follow(modelColumns);
 		}
-		Component before = ((BorderLayout) canvasPlace.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+		Component before = ((BorderLayout) canvasHolder.getLayout()).getLayoutComponent(BorderLayout.CENTER);
 		if (before != null && before != canvas) {
-			canvasPlace.remove(before);
+			canvasHolder.remove(before);
 		}
-		canvasPlace.add(canvas, BorderLayout.CENTER);
+		canvasHolder.add(canvas, BorderLayout.CENTER);
 		if (centerPanel.getBottomComponent() != modelColumns) {
 			centerPanel.setBottomComponent(modelColumns);
 		}
@@ -2168,7 +2182,7 @@ public class PNEditionPane extends JPanel {
 
 	/** @return whether the canvas is in this pane now, and not in another one */
 	boolean hasCanvas(Component canvas) {
-		return canvas.getParent() == centerPanel || canvasPlace != null && canvas.getParent() == canvasPlace;
+		return canvas.getParent() == centerPanel || canvasHolder != null && canvas.getParent() == canvasHolder;
 	}
 
 	/** @return the list of the nodes, the canvas and the node's panel, or null in today's window */

@@ -24,6 +24,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
 
@@ -44,6 +45,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.event.TableModelListener;
 import javax.swing.table.TableModel;
 
@@ -56,6 +58,8 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TableCheck;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * The middle of <i>Model</i> in the window of Core 5.0 (#2987): the canvas, and under it the table of the node that is selected.
@@ -93,7 +97,24 @@ class ModelTableDock extends JPanel {
 	/** the table of a chance node that is shown, or null */
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
-	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
+	private final TableModelListener changed = e -> SwingUtilities.invokeLater(() -> {
+		hideRefusal(); // the line speaks of the table as it was
+		check();
+	});
+	/** why the network didn't compile, above the canvas; hidden while there is nothing to say */
+	private final UpdateLine refusal;
+	/** what the button of that line does */
+	private Runnable wayOut;
+	/** the node whose table offers the same way out as the line, or null */
+	private Node onlyWrong;
+	/** told when the line comes and goes */
+	private Consumer<Boolean> whenRefused = shown -> { };
+	/** whether the network is still as the line found it; null while there is no line */
+	private BooleanSupplier stillSo;
+	/** looks while the line shows: an edit can come from Undo, the canvas or a plug-in, which don't pass here */
+	private final Timer watch = new Timer(300, e -> lookAtRefusal());
+	/** the node whose table is here, or null */
+	private Node owned;
 	/** what {@link #say} shows, or null */
 	private String said;
 	private final KeyEventDispatcher nextKey = e -> {
@@ -125,6 +146,13 @@ class ModelTableDock extends JPanel {
 		super(new BorderLayout());
 		this.canvas = canvas;
 		this.words = words;
+		refusal = UpdateLine.closable(words, () -> {
+			endEditing();
+			Runnable out = wayOut;
+			hideRefusal();
+			out.run();
+		}, this::hideRefusal);
+		refusal.setNames("modelRefusal");
 		split = new JSplitPane(JSplitPane.VERTICAL_SPLIT) {
 			private static final long serialVersionUID = 1L;
 
@@ -202,7 +230,7 @@ class ModelTableDock extends JPanel {
 
 			@Override
 			public boolean isEnabled() {
-				return open; // while it is closed, Esc is for whoever else wants it
+				return open || stillSo != null; // else Esc is for whoever else wants it
 			}
 
 			@Override
@@ -210,6 +238,8 @@ class ModelTableDock extends JPanel {
 				// only Esc takes a typed number back, also in a table whose cell field doesn't have the focus while typing
 				if (e != null && e.getSource() instanceof JTable && ((JTable) e.getSource()).isEditing()) {
 					((JTable) e.getSource()).getCellEditor().cancelCellEditing();
+				} else if (stillSo != null) {
+					hideRefusal(); // Esc takes the line away first
 				} else {
 					close();
 				}
@@ -337,6 +367,7 @@ class ModelTableDock extends JPanel {
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
 		whenChecked.run();
+		lookAtRefusal();
 		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
 			problem.setText("! " + said);
 			problem.getAccessibleContext().setAccessibleName(said); // a screen reader gets the sentence without the sign
@@ -358,7 +389,7 @@ class ModelTableDock extends JPanel {
 		}
 		List<TableCheck.Column> wrong = numbers == null ? Collections.emptyList() : TableCheck.wrongColumnsOf(numbers);
 		problem.setVisible(!wrong.isEmpty());
-		repair.setVisible(!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled()));
+		repair.setVisible(!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled()) && !(stillSo != null && owned == onlyWrong));
 		if (!wrong.isEmpty()) {
 			problem.setText("! " + problemText(wrong));
 			problem.setForeground(CanvasPalette.current().warning());
@@ -409,12 +440,8 @@ class ModelTableDock extends JPanel {
 				JPanel under = new JPanel(new BorderLayout());
 				under.add(totals, BorderLayout.NORTH);
 				String paste = words.getString("modelTablePasteWorks");
-				JLabel hint = new JLabel(numbers.getVariableAt(0).getStatesSize() == 2
+				JLabel hint = hintOf(numbers.getVariableAt(0).getStatesSize() == 2
 						? words.getString("modelTableTypeFills") + " " + paste : paste);
-				hint.setName("modelTableHint");
-				hint.setToolTipText(hint.getText()); // whole, also when the window cuts it
-				hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
-				hint.setForeground(CanvasPalette.current().mutedText());
 				if (calculated() == null) {
 					under.add(hint, BorderLayout.SOUTH);
 				}
@@ -433,6 +460,26 @@ class ModelTableDock extends JPanel {
 		}
 	}
 
+	/** Says under a table that has no probabilities what its cells are, for a utility and for a decision. */
+	private void explain(Node owner) {
+		String key = owner instanceof UtilityNode ? "modelTableValuesMean"
+				: owner instanceof DecisionNode ? "modelTableDecisionMean" : null;
+		if (key == null) {
+			return;
+		}
+		JLabel hint = hintOf(words.getString(key));
+		place.add(hint, BorderLayout.SOUTH);
+	}
+
+	private static JLabel hintOf(String text) {
+		JLabel hint = new JLabel(text);
+		hint.setName("modelTableHint");
+		hint.setToolTipText(text); // whole, also when the window cuts it
+		hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
+		hint.setForeground(CanvasPalette.current().mutedText());
+		return hint;
+	}
+
 	/** A paged table builds a new table for each page: when this one leaves the area, the one that took its place is followed. */
 	private void followNextPage(JTable table) {
 		Component area = content;
@@ -448,6 +495,7 @@ class ModelTableDock extends JPanel {
 							forgetTables();
 							askForItsRows(area);
 							follow(area);
+							explain(owned);
 							check();
 							place.revalidate();
 						}
@@ -495,6 +543,10 @@ class ModelTableDock extends JPanel {
 			place.add(content, BorderLayout.CENTER);
 			follow(content);
 		}
+		owned = owner;
+		if (content != null) {
+			explain(owned);
+		}
 		check();
 		title.setText(owner == null ? "" : titleOf(owner));
 		title.setToolTipText(owner == null ? null : title.getText()); // whole, also when the line cuts it
@@ -528,6 +580,72 @@ class ModelTableDock extends JPanel {
 		String key = owner.getType() == Node.UTILITY_NODE_TYPE ? "modelTableOfValues"
 				: owner.getType() == Node.DECISION_NODE_TYPE ? "modelTableOfOptions" : "modelTableOf";
 		return MessageFormat.format(words.getString(key), NamesPreference.fullNameOf(owner));
+	}
+
+	/**
+	 * Says above the canvas why the network didn't compile (#4250). The line goes away with the next change to the network, with
+	 * its &times; or with Esc.
+	 *
+	 * @param button the words of the way out, or null when only the user can correct the tables
+	 * @param does what the way out does, for its tooltip; null with no button
+	 * @param only the one node whose table is wrong, or null when there are more
+	 * @param unchanged whether the network is still as it was when the compilation was refused
+	 */
+	void showRefusal(String text, String button, String does, Node only, Runnable out, BooleanSupplier unchanged) {
+		refusal.setSentence(text, button, does);
+		wayOut = out;
+		onlyWrong = button == null ? null : only;
+		stillSo = unchanged;
+		watch.start();
+		setRefusalShown(true);
+	}
+
+	/** @return the line that says why the network didn't compile, which whoever holds the canvas puts above it */
+	UpdateLine getRefusalLine() {
+		return refusal;
+	}
+
+	/** @param action told whether the line shows, each time that changes */
+	void setWhenRefused(Consumer<Boolean> action) {
+		whenRefused = action;
+	}
+
+	private void setRefusalShown(boolean shown) {
+		refusal.setVisible(shown);
+		whenRefused.accept(shown);
+		if (refusal.getParent() != null) {
+			refusal.getParent().revalidate();
+			refusal.getParent().repaint();
+		}
+		check(); // the title's line leaves out its button while the line has the same one
+	}
+
+	private void lookAtRefusal() {
+		if (stillSo != null && !stillSo.getAsBoolean()) {
+			hideRefusal();
+		}
+	}
+
+	private void hideRefusal() {
+		if (stillSo != null) {
+			stillSo = null;
+			watch.stop();
+			setRefusalShown(false);
+		}
+	}
+
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		if (stillSo != null) {
+			watch.start(); // the line was on screen before, and may be out of date by now
+		}
+	}
+
+	@Override
+	public void removeNotify() {
+		watch.stop(); // nothing looks for a window that is gone
+		super.removeNotify();
 	}
 
 	/** Opens the table. @return false if there is no table to open */

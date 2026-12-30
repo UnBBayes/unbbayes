@@ -136,6 +136,8 @@ public class Resources extends GuiResources {
 		{"nonNegativeError" , "Only non-negative numbers are allowed"},
 		
 		{"isPolymorphismEnabled" , "Enable node aliases/polymorphism (beta)"},
+		{"openInClassicEditor" , "Open models in the classic editor"},
+		{"openInClassicEditorToolTip" , "Counts for the models that you open or create from now on."},
 		
 		{"btnEquivalentPolymorphicNodeTip" , "Edit node aliases (polymorphism)"},
 		{"AliasTitle" , "Aliases (polymorphism)"},

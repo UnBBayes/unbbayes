@@ -2,11 +2,16 @@ package unbbayes.web.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +26,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import unbbayes.web.WebServerApplication;
 import unbbayes.web.auth.MockProvider.Person;
+import unbbayes.web.homework.HomeworkCopies;
+import unbbayes.web.limits.Limits;
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Op;
+import unbbayes.web.network.OpLog;
+import unbbayes.web.network.OpResult;
+import unbbayes.web.network.Ownership;
 
 /**
  * Giving a network as homework (#3892) over real HTTP, and that nothing of it answers while it is off. Each later part of
@@ -35,7 +47,9 @@ class HomeworkTest {
 	@BeforeAll
 	static void startWithHomework() {
 		on = SpringApplication.run(new Class<?>[] { WebServerApplication.class },
-				OFF.arguments("--spring.profiles.active=postgres", "--unbbayes.web.homework.enabled=true"));
+				OFF.arguments("--spring.profiles.active=postgres", "--unbbayes.web.homework.enabled=true",
+						// one test browser starts a whole set of copies within a minute
+						"--unbbayes.web.limits.guest.create-per-minute=60"));
 		base = "http://localhost:" + on.getEnvironment().getRequiredProperty("local.server.port");
 	}
 
@@ -63,6 +77,14 @@ class HomeworkTest {
 		HttpResponse<String> done = browser.script("POST", "/api/v1/networks/" + id + "/actions/batch",
 				new JSONObject().put("actions", actions).toString());
 		assertEquals(200, done.statusCode(), done.body());
+	}
+
+	/** An edit of a guest's network: the API's paths don't know guests, and the editor edits over its connection. */
+	private static void addNode(String id, String name) {
+		NetworkService networks = on.getBean(NetworkService.class);
+		OpResult done = networks.submit(id, new Op("test", UUID.randomUUID().toString(), networks.version(id), "add_node",
+				node(name).getJSONObject("args"))).join();
+		assertTrue(done.isAccepted(), done.message());
 	}
 
 	private static JSONObject call(String action, JSONObject args) {
@@ -115,6 +137,10 @@ class HomeworkTest {
 			HttpResponse<String> nothing = teacher.script(ask[0], "/api/nothing-x" + ask[1], ask[2]);
 			assertEquals(nothing.statusCode(), answer.statusCode(), ask[0] + " " + answer.body());
 			assertFalse(answer.body().contains("Week 3"));
+		}
+		for (String path : List.of("/open", "/start")) {
+			HttpResponse<String> answer = teacher.script("POST", "/api/homework" + path, "{\"code\":\"x\",\"name\":\"Carla\"}");
+			assertEquals(teacher.script("POST", "/api/nothing-x" + path, "{}").statusCode(), answer.statusCode(), answer.body());
 		}
 		assertFalse(teacher.send("GET", "/v3/api-docs", null).body().contains("homework"));
 	}
@@ -227,5 +253,250 @@ class HomeworkTest {
 		int before = kept();
 		assertEquals(204, teacher.script("DELETE", "/api/account", null).statusCode());
 		assertEquals(before - 1, kept());
+	}
+
+	private static String linkOf(TestBrowser teacher, String network) throws Exception {
+		HttpResponse<String> made = give(teacher, words(network));
+		assertEquals(201, made.statusCode(), made.body());
+		return new JSONObject(made.body()).getString("code");
+	}
+
+	private static TestBrowser guest() throws Exception {
+		TestBrowser guest = new TestBrowser(base);
+		guest.account();
+		return guest;
+	}
+
+	private static JSONObject open(TestBrowser browser, String link) throws Exception {
+		HttpResponse<String> answer = browser.script("POST", "/api/homework/open", new JSONObject().put("code", link).toString());
+		assertEquals(200, answer.statusCode(), answer.body());
+		return new JSONObject(answer.body());
+	}
+
+	private static HttpResponse<String> start(TestBrowser browser, String link, String name) throws Exception {
+		return browser.script("POST", "/api/homework/start", new JSONObject().put("code", link).put("name", name).toString());
+	}
+
+	private static String copy(TestBrowser browser, String link, String name) throws Exception {
+		HttpResponse<String> made = start(browser, link, name);
+		assertEquals(201, made.statusCode(), made.body());
+		return new JSONObject(made.body()).getString("network");
+	}
+
+	private static String table(TestBrowser browser, String network) throws Exception {
+		HttpResponse<String> answer = browser.script("POST", "/api/v1/networks/" + network + "/actions/get_cpt",
+				"{\"node\":\"Rain\"}");
+		assertEquals(200, answer.statusCode(), answer.body());
+		return new JSONObject(answer.body()).getJSONObject("data").toString();
+	}
+
+	@Test
+	void whoeverHasTheLinkGetsACopyOfTheirOwn() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String network = network(teacher);
+		edit(teacher, network, new JSONArray().put(node("Rain")).put(call("set_cpt", new JSONObject().put("node", "Rain")
+				.put("rows", new JSONArray().put(new JSONObject().put("given", new JSONObject())
+						.put("probabilities", new JSONArray().put(0.2).put(0.8))))
+				.put("source", "literature").put("reference", "Lima 2026"))));
+		String link = linkOf(teacher, network);
+
+		TestBrowser student = guest();
+		assertEquals("open", open(student, link).getString("state"));
+		assertEquals("Prof. Lima", open(student, link).getString("teacher"));
+		assertEquals(0, open(student, link).getJSONArray("mine").length());
+		assertEquals("400 invalid_arguments", code(start(student, link, "  ")));
+		assertEquals("400 invalid_arguments", code(start(student, link, "x".repeat(41))));
+		assertEquals("404 unknown_network", code(start(student, "nonsense", "Carla")));
+
+		String copy = copy(student, link, " Carla ");
+		assertEquals("Carla", open(student, link).getJSONArray("mine").getJSONObject(0).getString("name"));
+		assertEquals(200, student.send("GET", "/api/networks/" + copy, null).statusCode());
+		assertEquals(404, teacher.send("GET", "/api/networks/" + copy, null).statusCode(), "looking comes later");
+		assertEquals(404, guest().send("GET", "/api/networks/" + copy, null).statusCode());
+		addNode(copy, "Mine");
+
+		// copies don't count towards a guest's three networks
+		for (int i = 0; i < 3; i++) {
+			network(student);
+		}
+		assertEquals(401, student.script("POST", "/api/networks", "{\"name\":\"Fourth\"}").statusCode());
+		for (int i = 0; i < 4; i++) {
+			copy(student, link, "Carla " + i);
+		}
+		assertEquals("full_here", open(student, link).getString("state"));
+		assertEquals("400 not_allowed", code(start(student, link, "Sixth")));
+
+		TestBrowser signed = signedIn("Bia");
+		String own = copy(signed, link, "Bia");
+		assertEquals(200, signed.send("GET", "/api/networks/" + own, null).statusCode());
+		assertEquals(1, open(signed, link).getJSONArray("mine").length());
+		String table = table(signed, own);
+		assertTrue(table.contains("Lima 2026"), table);
+		on.getBean(NetworkService.class).close(own); // read again from the log
+		assertEquals(table, table(signed, own), "the sources are still there");
+	}
+
+	@Test
+	void theCopiesOfARunningHomeworkAreKeptAndTheNamesGoWithTheList() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		String id = lists(teacher).getJSONObject(0).getString("id");
+		TestBrowser student = guest();
+		String copy = copy(student, link, "Carla");
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		OpLog log = on.getBean(OpLog.class);
+		Instant later = Instant.now().plus(Duration.ofDays(1)); // by then nothing was edited since
+		assertFalse(log.unchangedSince(Ownership.State.GUEST, later).contains(copy));
+
+		HomeworkCopies copies = on.getBean(HomeworkCopies.class);
+		copies.setClock(InstantSource.fixed(Instant.now().plus(Duration.ofDays(20))));
+		try {
+			assertEquals("ended", open(student, link).getString("state"));
+			assertEquals("400 not_allowed", code(start(student, link, "Late")));
+		} finally {
+			copies.setClock(InstantSource.system());
+		}
+
+		assertEquals(204, teacher.script("DELETE", "/api/homework/" + id, null).statusCode());
+		assertEquals("404 unknown_network", code(start(student, link, "Carla")));
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM homework_copy WHERE network_id = ? AND homework_id IS NULL "
+				+ "AND student_name IS NULL AND keep_until < now() + interval '31 days'", Integer.class, copy));
+		assertEquals(200, student.send("GET", "/api/networks/" + copy, null).statusCode(), "the copy stays");
+		jdbc.update("UPDATE homework_copy SET keep_until = now() - interval '1 second' WHERE network_id = ?", copy);
+		assertTrue(log.unchangedSince(Ownership.State.GUEST, later).contains(copy), "then it is a guest's network like any");
+	}
+
+	@Test
+	void homeworkTakesAtMostItsShare() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		TestBrowser student = guest();
+		String copy = copy(student, link, "Carla");
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		OpLog log = on.getBean(OpLog.class);
+		List<String> others = new ArrayList<>();
+		for (int i = 0; i < on.getBean(Limits.class).networks() / 2; i++) {
+			String id = UUID.randomUUID().toString();
+			log.create(id, Ownership.ofGuest("someone"));
+			jdbc.update("INSERT INTO homework_copy (network_id, started_at, keep_until) VALUES (?, now(), now())", id);
+			others.add(id);
+		}
+		try {
+			HttpResponse<String> refused = start(guest(), link, "Davi");
+			assertTrue(refused.body().contains("There is no room for another copy right now."), refused.body());
+			addNode(copy, "Still"); // the copies there are open and take edits
+			network(teacher); // and other networks are still made
+		} finally {
+			others.forEach(id -> {
+				jdbc.update("DELETE FROM homework_copy WHERE network_id = ?", id);
+				log.delete(id);
+			});
+		}
+	}
+
+	@Test
+	void aCopyOfAGalleryModelKeepsItsSourceAndIsNotTheStudentsOwnCopy() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		HttpResponse<String> model = teacher.script("POST", "/api/networks", "{\"from\":\"asia@1\"}");
+		assertEquals(201, model.statusCode(), model.body());
+		String link = linkOf(teacher, new JSONObject(model.body()).getString("id"));
+
+		TestBrowser student = signedIn("Bia");
+		String copy = copy(student, link, "Bia");
+		assertEquals("asia@1",
+				new JSONObject(student.send("GET", "/api/networks/" + copy, null).body()).getString("from"));
+		HttpResponse<String> own = student.script("POST", "/api/networks", "{\"from\":\"asia@1\"}");
+		assertEquals(201, own.statusCode(), "opening the model makes another network: " + own.body());
+		assertNotEquals(copy, new JSONObject(own.body()).getString("id"));
+	}
+
+	@Test
+	void aCopyThatChangesHandsIsNoLongerHomework() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		TestBrowser student = signedIn("Bia");
+		String copy = copy(student, link, "Bia");
+		signedIn("Caio Entrega");
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		UUID to = jdbc.queryForObject("SELECT id FROM users WHERE display_name = 'Caio Entrega'", UUID.class);
+		jdbc.update("INSERT INTO network_members (network_id, user_id, role, added_at) VALUES (?, ?, 'editor', now())", copy,
+				to);
+
+		HttpResponse<String> gone = student.script("DELETE", "/api/account",
+				new JSONObject().put("handOver", new JSONObject().put(copy, to.toString())).toString());
+
+		assertEquals(204, gone.statusCode(), gone.body());
+		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM homework_copy WHERE network_id = ?", Integer.class, copy));
+	}
+
+	@Test
+	void anAccountsCopyWhoseListIsGoneTakesNoShare() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		OpLog log = on.getBean(OpLog.class);
+		signedIn("Dora Mantem");
+		UUID dora = jdbc.queryForObject("SELECT id FROM users WHERE display_name = 'Dora Mantem'", UUID.class);
+		List<String> kept = new ArrayList<>();
+		for (int i = 0; i < on.getBean(Limits.class).networks() / 2; i++) {
+			String id = UUID.randomUUID().toString();
+			log.create(id, Ownership.ofUser(dora));
+			jdbc.update("INSERT INTO homework_copy (network_id, started_at, keep_until) VALUES (?, now(), now())", id);
+			kept.add(id);
+		}
+		try {
+			copy(guest(), link, "Davi");
+		} finally {
+			kept.forEach(id -> {
+				jdbc.update("DELETE FROM homework_copy WHERE network_id = ?", id);
+				log.delete(id);
+			});
+		}
+	}
+
+	@Test
+	void aChangedLastDayMovesHowLongACopyIsKept() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		String id = lists(teacher).getJSONObject(0).getString("id");
+		copy(guest(), link, "Edu");
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		String days = "SELECT max(keep_until - h.ends_at) = interval '30 days' FROM homework_copy c "
+				+ "JOIN homework h ON h.id = c.homework_id WHERE h.id = ?::uuid";
+		assertTrue(jdbc.queryForObject(days, Boolean.class, id));
+		assertEquals(200, teacher.script("PATCH", "/api/homework/" + id, "{\"due\":\"" + day(50) + "\"}").statusCode());
+		assertTrue(jdbc.queryForObject(days, Boolean.class, id));
+	}
+
+	@Test
+	void theTypedNameIsNotInTheCopysLog() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		for (TestBrowser student : List.of(guest(), signedIn("Fabi Aluna"))) {
+			String copy = copy(student, link, "Zuleica");
+
+			assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM op WHERE network_id = ? AND position('Zuleica' IN "
+					+ "author || client_op_id || coalesce(args::text, '') || coalesce(result::text, '')) > 0", Integer.class, copy));
+			assertTrue(jdbc.queryForObject("SELECT author FROM op WHERE network_id = ?", String.class, copy)
+					.matches("(user|guest):.+"));
+		}
+	}
+
+	/** A condition for switching homework on (Uber TL on #3892): trouble is answered with the switch, not a rollback. */
+	@Test
+	void copiesStillOpenAndAreKeptWithTheSwitchOff() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		TestBrowser student = guest();
+		String copy = copy(student, link, "Gil");
+
+		TestBrowser later = new TestBrowser(); // the same browser, at the server with the switch off and the same database
+		later.cookies.putAll(student.cookies);
+
+		assertEquals(200, later.send("GET", "/api/networks/" + copy, null).statusCode());
+		assertFalse(OFF.context.getBean(OpLog.class)
+				.unchangedSince(Ownership.State.GUEST, Instant.now().plus(Duration.ofDays(8))).contains(copy),
+				"the 7-day rule leaves it");
 	}
 }
