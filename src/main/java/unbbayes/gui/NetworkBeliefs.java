@@ -454,6 +454,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			observeOnly(there);
 		}
 		updates.update(); // what was observed before Beliefs opened counts, also if the next observations wait
+		boolean nothingLeftOut = leftOut.isEmpty();
 		sayLeftOut(); // now, so that what is said below stays in the status line
 		Map<String, KeptObservation> dropped = steps.takeDropped();
 		if (!dropped.isEmpty()) {
@@ -463,6 +464,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		if (numbersGone) {
 			say(words.getString("uncertainTakenBack"));
+		} else if (nothingLeftOut && there.isEmpty() && dropped.isEmpty() && !refusedNow && !updates.isRunning()
+				&& steps.getLastSaid() == null /* an undone step was said already */
+				&& window.getController().getInferenceAlgorithm().getStatusNotice() == null) {
+			// after Compile there is no step to name: only how it was calculated, not "Total Time" (#2992)
+			List<String> parts = new ArrayList<String>();
+			parts.add(calculatedBy(window.getController().getInferenceAlgorithm(), evidence.getCompilationMillis() / 1e3));
+			parts.addAll(window.getController().getSENController().getSignTexts());
+			say(String.join(" \u00b7 ", parts));
 		}
 		if (!fitted) {
 			fitted = true;
@@ -1150,9 +1159,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			if (notice != null) {
 				parts.add(notice.text());
 			} else if (!parts.isEmpty()) {
-				parts.add(MessageFormat.format(words.getString("calculatedBy"), algorithm.getClass() == JunctionTreeAlgorithm.class
-						? words.getString("calculatedJunctionTree") : algorithm.getName(),
-						secondsText(updates.getUpdateNanos() / 1e9, Locale.getDefault())));
+				parts.add(calculatedBy(algorithm, updates.getUpdateNanos() / 1e9));
 			}
 		}
 		if (!parts.isEmpty()) {
@@ -1161,6 +1168,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (!parts.isEmpty()) {
 			say(String.join(" \u00b7 ", parts), notice == null ? null : notice.explanation());
 		}
+	}
+
+	/** @return <i>junction tree, 0.02 s</i>: the algorithm and the time it took */
+	private String calculatedBy(IInferenceAlgorithm algorithm, double seconds) {
+		return MessageFormat.format(words.getString("calculatedBy"), algorithm.getClass() == JunctionTreeAlgorithm.class
+				? words.getString("calculatedJunctionTree") : algorithm.getName(), secondsText(seconds, Locale.getDefault()));
 	}
 
 	/** @return <i>0.02</i>, <i>&lt;0.01</i> for less, and one decimal from 10 seconds on */

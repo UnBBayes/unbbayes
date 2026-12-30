@@ -145,6 +145,8 @@ public class OpenExampleTest {
 				SwingUtilities.invokeAndWait(() -> {
 					assertTrue(example.getName(), window.getBeliefs() != null && window.getBeliefs().isOpen());
 					assertFalse(example.getName() + " has no change to save", window.hasUnsavedChanges());
+					String line = window.getStatus().getText();
+					assertTrue(example.getName() + ": " + line, line.matches("(junction tree|\u00e1rvore de jun\u00e7\u00e3o), <?[0-9.,]+ s.*"));
 				});
 			}
 		} finally {
