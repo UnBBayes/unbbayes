@@ -102,6 +102,9 @@ class ModelTableDock extends JPanel {
 	private PotentialTable numbers;
 	/** what the title line has for this table before <i>Fill</i>: the buttons of its tabs, and its pages */
 	private final JPanel extras = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
+	/** the title line, and the line under it that the pages take when what is wrong needs their room */
+	private final JPanel head;
+	private final JPanel second = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
 	private final TableModelListener changed = e -> SwingUtilities.invokeLater(() -> {
 		hideRefusal(); // the line speaks of the table as it was
@@ -187,7 +190,15 @@ class ModelTableDock extends JPanel {
 		close.getAccessibleContext().setAccessibleName(words.getString("modelTableClose"));
 		close.putClientProperty("JButton.buttonType", "toolBarButton");
 		close.addActionListener(e -> close());
-		JPanel head = new JPanel(new BorderLayout(UIScale.scale(8), 0));
+		head = new JPanel(new BorderLayout(UIScale.scale(8), 0)) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void doLayout() {
+				placePages();
+				super.doLayout();
+			}
+		};
 		head.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
 		problem.setName("modelTableProblem");
 		problem.addPropertyChangeListener("text", e -> problem.setToolTipText(problem.getText())); // whole, when it is cut
@@ -228,6 +239,7 @@ class ModelTableDock extends JPanel {
 		line.add(repair);
 		head.add(line, BorderLayout.CENTER);
 		head.add(end, BorderLayout.EAST);
+		head.add(second, BorderLayout.SOUTH);
 		place.add(head, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
 		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
@@ -486,7 +498,7 @@ class ModelTableDock extends JPanel {
 			return;
 		}
 		PagedGUIPotentialTableImpl paged = (PagedGUIPotentialTableImpl) pages;
-		CasePager pager = new CasePager(paged, words, this, () -> SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> {
+		CasePager pager = new CasePager(paged, words, this, this::takeTyped, () -> SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> {
 			JTable now = paged.getTable(); // once the new page is followed
 			if (now.getRowCount() > 0 && now.getColumnCount() > 1) {
 				now.changeSelection(0, 1, false, false);
@@ -503,11 +515,57 @@ class ModelTableDock extends JPanel {
 		});
 	}
 
+	/**
+	 * Gives the pages a line of their own when what is wrong and its button don't fit whole beside them, with room for
+	 * the title, and brings them back when they do.
+	 */
+	private void placePages() {
+		Component pages = pagesIn(extras);
+		boolean below = pages == null;
+		if (below) {
+			pages = pagesIn(second);
+		}
+		if (pages == null || head.getWidth() == 0) {
+			return;
+		}
+		int beside = UIScale.scale(120) + pages.getPreferredSize().width + fill.getPreferredSize().width;
+		for (Component said : new Component[] {problem, repair}) {
+			beside += said.isVisible() ? UIScale.scale(12) + said.getPreferredSize().width : 0;
+		}
+		for (Component other : extras.getComponents()) {
+			beside += other != pages && other.isVisible() ? UIScale.scale(8) + other.getPreferredSize().width : 0;
+		}
+		beside += UIScale.scale(80); // the x, and the room around and between
+		if (below == head.getWidth() < beside) {
+			return;
+		}
+		Component moved = pages;
+		JPanel to = below ? extras : second;
+		SwingUtilities.invokeLater(() -> { // not while the line is laid out
+			if (moved.getParent() == (to == extras ? second : extras)) {
+				to.add(moved, 0);
+				head.revalidate();
+				split.revalidate();
+				place.repaint();
+			}
+		});
+	}
+
+	private static Component pagesIn(JPanel line) {
+		for (Component each : line.getComponents()) {
+			if (each instanceof CasePager) {
+				return each;
+			}
+		}
+		return null;
+	}
+
 	/** Takes away the pages; the buttons of the tabs stay with their content. */
 	private void forgetPages() {
-		for (Component extra : extras.getComponents()) {
-			if (extra instanceof CasePager) {
-				extras.remove(extra);
+		for (JPanel line : new JPanel[] {extras, second}) {
+			Component pages = pagesIn(line);
+			if (pages != null) {
+				line.remove(pages);
 			}
 		}
 		for (String name : new String[] {"previousCases", "nextCases"}) {
@@ -518,7 +576,7 @@ class ModelTableDock extends JPanel {
 	/** Puts the buttons of the content's tabs on the title line. */
 	private void showTabs(Component in) {
 		if (in instanceof JTabbedPane) {
-			extras.add(new TabButtons((JTabbedPane) in, () -> {
+			extras.add(new TabButtons((JTabbedPane) in, words.getString("modelTableViews"), () -> {
 				split.revalidate();
 				place.repaint();
 			}));
@@ -779,6 +837,21 @@ class ModelTableDock extends JPanel {
 		if (content != null) {
 			endEditing(content);
 		}
+	}
+
+	/**
+	 * Takes the number that is being typed in a table, before another one takes its place.
+	 *
+	 * @return false when the number was refused, and the title line says why
+	 */
+	private boolean takeTyped(JTable table) {
+		if (!table.isEditing()) {
+			return true;
+		}
+		unsay();
+		check();
+		endEditing();
+		return said == null;
 	}
 
 	/** Ends the editing of a cell of the table that is here, without what was typed. */

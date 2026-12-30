@@ -1,6 +1,8 @@
 package unbbayes.gui;
 
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
@@ -8,6 +10,7 @@ import java.text.NumberFormat;
 import java.text.ParseException;
 import java.util.ResourceBundle;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 
 import javax.swing.AbstractAction;
 import javax.swing.Box;
@@ -16,6 +19,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 
@@ -37,8 +41,13 @@ final class CasePager extends JPanel {
 	/** run after another page was built, to bring the keyboard to it */
 	private final transient Runnable turned;
 
+	/** takes the number that is being typed; false when it was refused, and then the page stays */
+	private final transient Predicate<JTable> taken;
+
 	/** @param keys where Alt and the arrows turn the page: the panel that holds the table */
-	CasePager(PagedGUIPotentialTableImpl pages, ResourceBundle words, JComponent keys, Runnable turned) {
+	CasePager(PagedGUIPotentialTableImpl pages, ResourceBundle words, JComponent keys, Predicate<JTable> taken,
+			Runnable turned) {
+		this.taken = taken;
 		this.pages = pages;
 		this.turned = turned;
 		setName("modelTablePages");
@@ -69,12 +78,12 @@ final class CasePager extends JPanel {
 		add(field("modelPagePerPage", perPage, whole.format(CasesPerPage.get()), whole, this::setCasesOnAPage));
 
 		key(keys, KeyEvent.VK_LEFT, "previousCases", () -> {
-			if (previous.isEnabled()) {
+			if (previous.isEnabled() && pages.getTable().isShowing()) { // not under a plug-in's tab
 				turn(-1);
 			}
 		});
 		key(keys, KeyEvent.VK_RIGHT, "nextCases", () -> {
-			if (next.isEnabled()) {
+			if (next.isEnabled() && pages.getTable().isShowing()) {
 				turn(1);
 			}
 		});
@@ -86,12 +95,18 @@ final class CasePager extends JPanel {
 
 	/** @param step 1 for the next page, -1 for the one before */
 	void turn(int step) {
+		if (!taken.test(pages.getTable())) { // a new page is a new table
+			return;
+		}
 		pages.setCurrentPageCell(pages.getCurrentPageCell() + step * pages.getPageSize());
 		turned.run();
 	}
 
 	/** Opens the page that has this case; a number that is too large opens the last one. */
 	private void showCase(int number) {
+		if (!taken.test(pages.getTable())) {
+			return;
+		}
 		int states = states();
 		int cases = pages.getPotentialTable().tableSize() / states;
 		int perPage = pages.getPageSize() / states;
@@ -100,6 +115,9 @@ final class CasePager extends JPanel {
 	}
 
 	private void setCasesOnAPage(int number) {
+		if (!taken.test(pages.getTable())) {
+			return;
+		}
 		CasesPerPage.set(number);
 		int states = states();
 		pages.setPageSize((int) Math.min((long) CasesPerPage.get() * states, pages.getPotentialTable().tableSize()));
@@ -127,6 +145,24 @@ final class CasePager extends JPanel {
 		field.setName(name);
 		field.setMaximumSize(field.getPreferredSize());
 		label.setLabelFor(field);
+		// left without Enter, or with Esc, it says the page's number again
+		field.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusLost(FocusEvent e) {
+				if (!e.isTemporary()) {
+					field.setText(text);
+				}
+			}
+		});
+		field.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "pageNumber");
+		field.getActionMap().put("pageNumber", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				field.setText(text);
+			}
+		});
 		field.addActionListener(e -> {
 			int number;
 			try {

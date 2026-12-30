@@ -1,7 +1,7 @@
 package unbbayes.gui;
 
 import unbbayes.gui.table.CasesPerPage;
-import javax.swing.JToggleButton;
+import javax.swing.AbstractButton;
 import javax.swing.JTabbedPane;
 import javax.swing.JPanel;
 import javax.swing.JButton;
@@ -14,6 +14,7 @@ import javax.swing.Action;
 import javax.swing.JViewport;
 import javax.swing.JScrollPane;
 import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.FocusListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -434,6 +435,46 @@ public class ModelTableDockTest {
 			EdtTestSupport.runOnEdt(() -> window.getNetWindowEdition().showColumn(34));
 			settle();
 			EdtTestSupport.runOnEdt(() -> assertEquals("case 35 on the last page", 9, window.getTable().getTable().getSelectedColumn()));
+			EdtTestSupport.runOnEdt(() -> {
+				JTextField first = (JTextField) named(dock().getPlace(), "modelPageFirst");
+				String said = first.getText();
+				first.setText("500");
+				first.getActionMap().get("pageNumber").actionPerformed(null);
+				assertEquals("Esc", said, first.getText());
+				first.setText("500");
+				for (FocusListener each : first.getFocusListeners()) {
+					each.focusLost(new FocusEvent(first, FocusEvent.FOCUS_LOST));
+				}
+				assertEquals("left without Enter", said, first.getText());
+			});
+			int[] lines = new int[2];
+			EdtTestSupport.runOnEdt(() -> {
+				lines[0] = pagesLine();
+				frame.setSize(700, 700);
+				frame.validate();
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertTrue("a line of their own, under the title", pagesLine() > lines[0]);
+				frame.setSize(1900, 900);
+				frame.validate();
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> assertEquals("back on the title line", lines[0], pagesLine()));
+			EdtTestSupport.runOnEdt(() -> {
+				typeInCell("abc"); // no number: refused, so the page stays
+				((JButton) named(dock().getPlace(), "modelPagePrevious")).doClick(0);
+			});
+			settle();
+			assertPage("27", "to 36 of 36");
+			EdtTestSupport.runOnEdt(() -> {
+				typeInCell("0.9");
+				((JButton) named(dock().getPlace(), "modelPagePrevious")).doClick(0);
+			});
+			settle();
+			assertPage("17", "to 26 of 36");
+			EdtTestSupport.runOnEdt(() -> assertEquals("what was being typed counts", 0.9f,
+					((ProbabilisticNode) node("Result")).getProbabilityFunction().getValue(26 * 2), 0.0001f));
 			EdtTestSupport.runOnEdt(() -> type("modelPagePerPage", "36"));
 			settle();
 			assertPage("1", "to 36 of 36");
@@ -451,6 +492,20 @@ public class ModelTableDockTest {
 			assertTrue(rest, Arrays.stream(pages.getComponents())
 					.anyMatch(part -> part instanceof JLabel && rest.equals(((JLabel) part).getText())));
 		});
+	}
+
+	/** @return how far down the pages stand in the table's area */
+	private int pagesLine() {
+		Component pages = named(dock().getPlace(), "modelTablePages");
+		return SwingUtilities.convertPoint(pages, 0, pages.getHeight() / 2, dock().getPlace()).y / 20;
+	}
+
+	/** Types a number in the first cell of the table, without Enter. */
+	private void typeInCell(String text) {
+		JTable table = window.getTable().getTable();
+		table.changeSelection(0, 1, false, false);
+		assertTrue(table.editCellAt(0, 1));
+		((JTextField) table.getEditorComponent()).setText(text);
 	}
 
 	private void type(String field, String text) {
@@ -483,14 +538,14 @@ public class ModelTableDockTest {
 			assertTrue(named(dock().getPlace(), "modelTableFill").isVisible());
 			assertEquals(1, count(dock().getPlace(), ColumnTotals.class));
 			low[0] = dock().getPlace().getHeight();
-			((JToggleButton) named(dock().getPlace(), "modelTableTab1")).doClick(0);
+			((AbstractButton) named(dock().getPlace(), "modelTableTab1")).doClick(0);
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse("no Fill for a plug-in's table", named(dock().getPlace(), "modelTableFill").isVisible());
 			assertEquals(1, count(dock().getPlace(), ColumnTotals.class));
 			assertTrue(dock().getPlace().getHeight() + " after " + low[0], dock().getPlace().getHeight() > low[0]);
-			((JToggleButton) named(dock().getPlace(), "modelTableTab0")).doClick(0);
+			((AbstractButton) named(dock().getPlace(), "modelTableTab0")).doClick(0);
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> assertTrue(named(dock().getPlace(), "modelTableFill").isVisible()));
@@ -738,6 +793,7 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> {
 			JTable table = window.getTable().getTable();
 			table.changeSelection(0, 1, false, false); // the editor is only there for a selected cell
+			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1));
 			((JTextField) table.getEditorComponent()).setText("0.25");
 			((AbstractButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
@@ -1136,6 +1192,7 @@ public class ModelTableDockTest {
 			assertEquals(0.1f, tableOf("D").getValue(1), 1e-6f);
 			JTable table = window.getTable().getTable();
 			table.changeSelection(0, 1, false, false);
+			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1));
 			Object right = ((JComponent) table.getEditorComponent()).getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
 			assertFalse("after F2 the arrow moves inside the number", String.valueOf(right).startsWith("cell"));
@@ -1204,6 +1261,7 @@ public class ModelTableDockTest {
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
 			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
 			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1)); // as F2
 			JTextField field = (JTextField) table.getEditorComponent();
@@ -1336,6 +1394,7 @@ public class ModelTableDockTest {
 	/** Leaves the first number of the table being typed. */
 	private void type(String text) {
 		JTable table = window.getTable().getTable();
+		table.changeSelection(0, 1, false, false);
 		table.changeSelection(0, 1, false, false);
 		assertTrue(table.editCellAt(0, 1));
 		((JTextField) table.getEditorComponent()).setText(text);

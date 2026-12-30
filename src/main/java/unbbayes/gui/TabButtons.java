@@ -6,11 +6,9 @@ import java.awt.Graphics;
 import java.awt.Insets;
 
 import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
-import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 
@@ -22,28 +20,35 @@ final class TabButtons extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	/** @param resized run after another tab was chosen */
-	TabButtons(JTabbedPane tabs, Runnable resized) {
+	/**
+	 * @param accessibleName what a screen reader calls the switch
+	 * @param resized        run after another tab was chosen
+	 */
+	TabButtons(JTabbedPane tabs, String accessibleName, Runnable resized) {
 		setName("modelTableTabs");
 		setLayout(new BoxLayout(this, BoxLayout.LINE_AXIS));
-		ButtonGroup group = new ButtonGroup();
-		JToggleButton[] buttons = new JToggleButton[tabs.getTabCount()];
-		for (int i = 0; i < buttons.length; i++) {
-			int tab = i;
-			buttons[i] = new JToggleButton(tabs.getTitleAt(i), i == tabs.getSelectedIndex());
-			buttons[i].setName("modelTableTab" + i);
-			buttons[i].setToolTipText(tabs.getToolTipTextAt(i));
-			buttons[i].putClientProperty("JButton.buttonType", "toolBarButton");
-			buttons[i].addActionListener(e -> tabs.setSelectedIndex(tab));
-			group.add(buttons[i]);
-			add(buttons[i]);
+		setVisible(tabs.getTabCount() > 1); // the table alone needs no switch
+		if (tabs.getTabCount() == 0) {
+			return;
 		}
-		setVisible(buttons.length > 1); // the table alone needs no button
+		String[] names = new String[tabs.getTabCount()];
+		for (int i = 0; i < names.length; i++) {
+			names[i] = tabs.getTitleAt(i);
+		}
+		// the same switch as Model and Beliefs
+		ViewSwitch chosen = new ViewSwitch(accessibleName, names);
+		for (int i = 0; i < names.length; i++) {
+			chosen.setNameAt(i, "modelTableTab" + i);
+			chosen.setEnabledAt(i, true, tabs.getToolTipTextAt(i));
+		}
+		chosen.setSelectedIndex(Math.max(0, tabs.getSelectedIndex()));
+		chosen.addChangeListener(e -> tabs.setSelectedIndex(chosen.getSelectedIndex()));
+		add(chosen);
 		// on the model: whoever rebuilds the tabs takes the listeners of the pane away for a while
 		tabs.getModel().addChangeListener(e -> {
 			int shown = tabs.getSelectedIndex();
-			if (shown >= 0 && shown < buttons.length) {
-				buttons[shown].setSelected(true);
+			if (shown >= 0 && shown < names.length) {
+				chosen.setSelectedIndex(shown);
 				SwingUtilities.invokeLater(() -> {
 					tabs.revalidate();
 					resized.run();

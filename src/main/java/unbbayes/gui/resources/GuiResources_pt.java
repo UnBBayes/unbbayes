@@ -135,6 +135,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodePanelValuesOne","1 caso: {0}"},
 		{"modelTableValue","Valor"},
 		{"modelTableValuesMean","Qualquer número. Quanto maior, melhor: um custo é um número abaixo de zero."},
+			{ "modelTableViews", "Vis\u00E3o da tabela" },
 			{ "modelPageCases", "Casos" },
 			{ "modelPageTo", "a {0} de {1}" },
 			{ "modelPagePerPage", "Casos por p\u00E1gina" },
