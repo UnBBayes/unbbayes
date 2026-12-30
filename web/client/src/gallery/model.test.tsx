@@ -98,6 +98,20 @@ describe('a gallery model page', () => {
     expect(screen.getByRole('complementary', { name: messages.gallery.aboutTitle })).toBeTruthy();
   });
 
+  it('says so when the beliefs could not be loaded, and tries again', async () => {
+    let down = true;
+    // a new one for each request: an answer's body can be read only once
+    const ok = ((url: RequestInfo | URL, init?: RequestInit) => service(Response.json(served))(url, init)) as typeof fetch;
+    const fetcher = ((url: RequestInfo | URL, init?: RequestInit) =>
+      down && String(url).endsWith('/actions/query') ? Promise.resolve(new Response('', { status: 503 })) : ok(url, init)) as typeof fetch;
+    render(<ModelPage messages={messages} model="base-rate@1" fetcher={fetcher} />);
+    expect(await screen.findByText(messages.gallery.beliefsNotLoaded)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('503');
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: messages.gallery.tryAgain }));
+    await waitFor(() => expect(screen.queryByText(messages.gallery.beliefsNotLoaded)).toBeNull());
+  });
+
   it('offers no analysis of a model among the commands', async () => {
     render(<ModelPage messages={messages} model="base-rate@1" fetcher={service()} />);
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${messages.paletteOpen}`) }));
