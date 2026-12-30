@@ -138,6 +138,7 @@ public class SoftEvidenceDialogBuilder extends LikelihoodEvidenceDialogBuilder {
 			}
 		}
 		
+		keepNodeUnlessConfirmed(ret, nodeToAddLikelihood);
 		this.fillDialog(ret, graph, nodeToAddLikelihood);
 		this.fillDialogActionListeners(ret, graph, nodeToAddLikelihood);
 		
@@ -412,9 +413,11 @@ public class SoftEvidenceDialogBuilder extends LikelihoodEvidenceDialogBuilder {
 
 
 	/* (non-Javadoc)
-	 * @see unbbayes.gui.LikelihoodEvidenceDialogBuilder#buildLikelihoodEvidenceDialogComponentListener(unbbayes.prs.Graph, unbbayes.prs.INode, javax.swing.JTable, javax.swing.JOptionPane)
+	 * @see unbbayes.gui.LikelihoodEvidenceDialogBuilder#buildLikelihoodEvidenceDialogComponentListener(unbbayes.prs.Graph, unbbayes.prs.INode, unbbayes.gui.table.IGUIPotentialTable, javax.swing.JOptionPane)
 	 */
-	protected ComponentListener buildLikelihoodEvidenceDialogComponentListener(Graph graph, final INode nodeToAddLikelihood, JTable table, JOptionPane optPane) {
+	@Override
+	protected ComponentListener buildLikelihoodEvidenceDialogComponentListener(Graph graph, final INode nodeToAddLikelihood,
+			IGUIPotentialTable table, JOptionPane optPane) {
 		return new ComponentListener() {
 			public void componentShown(ComponentEvent e) {}
 			public void componentResized(ComponentEvent e) {}
