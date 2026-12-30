@@ -174,8 +174,7 @@ final class LearnPage extends JPanel {
 			String focused = Ui.focusedIn(below);
 			below.removeAll();
 			if (state != StepState.DONE) {
-				below.add(state == StepState.RUNNING ? Ui.card(false, Ui.text(words.getString("waitTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(4),
-						Ui.wrapped(words.getString(own ? "waitOwn" : "waitCheck"), TEXT_WIDTH, Ui.BODY, Ui.palette().text())) : stopped(state));
+				below.add(state == StepState.RUNNING ? waiting(own) : stopped(state));
 			}
 			Component again = focused == null || focused.isEmpty() ? null : Ui.named(below, focused);
 			if (again != null) {
@@ -187,6 +186,16 @@ final class LearnPage extends JPanel {
 		}
 		revalidate();
 		repaint();
+	}
+
+	/** While the run goes on: what becomes of it when the tab or UnBBayes closes (#4872), and what it does. */
+	private JComponent waiting(boolean own) {
+		JComponent tab = Ui.wrapped(words.getString("closingTab"), TEXT_WIDTH, Ui.BODY, Ui.palette().mutedText()), quit = Ui.wrapped(
+				words.getString("closingQuit"), TEXT_WIDTH, Ui.BODY, Ui.palette().mutedText());
+		tab.setName("closingTab");
+		quit.setName("closingQuit");
+		return Ui.column(tab, quit, Ui.gap(10), Ui.card(false, Ui.text(words.getString("waitTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()),
+				Ui.gap(4), Ui.wrapped(words.getString(own ? "waitOwn" : "waitCheck"), TEXT_WIDTH, Ui.BODY, Ui.palette().text())));
 	}
 
 	/** Whether <i>Run again</i> can do something: not when the program would refuse, or when nobody knows what to run. */

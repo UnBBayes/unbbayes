@@ -647,6 +647,8 @@ public class SetupPageTest extends OwnTablesCase {
 			return null;
 		});
 		until(() -> w.getModel().getRun() == StepState.RUNNING);
+		assertNotNull("what becomes of the run when the tab closes", on(() -> Ui.named(w, "closingTab")));
+		assertNotNull("and when UnBBayes quits", on(() -> Ui.named(w, "closingQuit")));
 		click("step.check.setup");
 		assertNull("it is still going", moreData());
 		assertTrue(held.delete());

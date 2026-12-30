@@ -1458,7 +1458,7 @@ public final class LearningWindow extends JPanel {
 		edit.setName("edit");
 		edit.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				host.openLearned(folder.learned());
+				host.openLearned(folder.learned(), model.getSource());
 			}
 		});
 		main = Ui.primary(review.say("ask"));
@@ -1649,7 +1649,7 @@ public final class LearningWindow extends JPanel {
 		edit.setName("edit");
 		edit.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				host.openLearned(folder.learned());
+				host.openLearned(folder.learned(), model.getSource());
 			}
 		});
 		main = Ui.primary(words.getString("compare.ask.ask"));
@@ -1669,7 +1669,7 @@ public final class LearningWindow extends JPanel {
 		both.setName("openBoth");
 		both.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				host.showCheck(folder);
+				host.showCheck(folder, model.getSource());
 			}
 		});
 		main = Ui.primary(words.getString("compare.again"));

@@ -356,7 +356,7 @@ public class LearnMTheoryDialog extends JDialog {
 		case DONE:
 			status.setText(resource.getString("statusDone"));
 			results = new ResultsView(frame, resource);
-			results.show(outcome.getFolder());
+			results.show(outcome.getFolder(), new File(mtheoryField.getText().trim()).getName().replaceFirst("(?i)\\.ubf$", ""));
 			break;
 		case MISSING:
 			StringBuilder files = new StringBuilder();

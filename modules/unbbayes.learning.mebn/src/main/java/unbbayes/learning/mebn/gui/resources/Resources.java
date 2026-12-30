@@ -54,8 +54,8 @@ public class Resources extends ListResourceBundle {
 					+ "Then restart UnBBayes, or choose the program with Browse in this dialog.<br>"
 					+ "The tutorial''s first step explains it: {0}</html>" },
 			{ "tutorialUrl", "https://unbbayes.org/unbbayes/tutorials/mebn-learning-gui/#what-you-need" },
-			{ "originalTitle", "Original: {0}" },
-			{ "learnedTitle", "Learned: {0}" },
+			{ "originalTitle", "{0}, original" },
+			{ "learnedTitle", "{0}, learned" },
 			{ "reportTitle", "Comparison report: {0}" },
 			{ "openFailed", "Could not open {0}: {1}" },
 			// the MEBN Learning window (#3017)
@@ -177,6 +177,8 @@ public class Resources extends ListResourceBundle {
 			{ "learningOwn", "Learning from your tables" },
 			{ "learningCheck", "Checking the learner" },
 			{ "whileRuns", "You can keep using UnBBayes while this runs." },
+			{ "closingTab", "You can close this tab: learning goes on, and the run is under Recent." },
+			{ "closingQuit", "If you quit UnBBayes, learning stops. The finished steps are kept, and Run again goes on from there." },
 			{ "learningStopped", "Learning stopped" },
 			{ "learningDone", "Learning finished" },
 			{ "checkStopped", "The check stopped" },
@@ -1032,6 +1034,7 @@ public class Resources extends ListResourceBundle {
 			{ "review.save.data.columns.one", "the column you learned" },
 			{ "review.save.data.yours", "<b>These are your rows.</b> Look through the file before you share it." },
 			{ "review.save.data.open", "In the MEBN editor, open the model, then the data with Load Knowledge Base." },
+			{ "review.save.data.openNew", "In the MEBN editor, open the model. Then choose Knowledge base \u203a Load evidence\u2026" },
 			{ "review.save.data.needsNewer", "It needs the MEBN plug-in 1.26.0 or later." },
 			{ "review.save.data.slow", "With this many rows, a question in the MEBN editor can take a minute, or several with many columns." },
 			{ "review.save.data.first.same", "So that no two names are the same, all rows of {0} get the table in front, such as {1}." },
