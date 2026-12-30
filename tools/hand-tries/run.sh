@@ -35,6 +35,9 @@ tries() {
 		timeout 900 "$EXE"
 }
 
+# the runner's own console window would cover the app
+powershell.exe -NoProfile -Command '(New-Object -ComObject Shell.Application).MinimizeAll()'
+
 status=0
 tries 100 || status=1
 tries 150 -Dsun.java2d.uiScale=1.5 || status=1

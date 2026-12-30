@@ -120,6 +120,17 @@ public final class HandTries {
 		}
 		File fresh = new File(untouched, example.getName());
 
+		onEdt(() -> { // the app's window in front, as large as the screen
+			for (java.awt.Frame one : java.awt.Frame.getFrames()) {
+				if (one.isShowing()) {
+					one.setExtendedState(java.awt.Frame.MAXIMIZED_BOTH);
+					one.toFront();
+				}
+			}
+			return null;
+		});
+		settle();
+
 		step("opens-in-todays-editor", () -> {
 			open(example);
 			waitFor("today's editor", () -> find(c -> "Open MEBN Options".equals(tip(c))));
@@ -407,6 +418,7 @@ public final class HandTries {
 		step("save-and-close-while-asking", () -> {
 			ask("DangerToSelf");
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
+			say("still answering at the save: " + onEdt(() -> named("queryStop") != null));
 			picture("saved-while-asking");
 			click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
 			closeEditor();
@@ -478,12 +490,13 @@ public final class HandTries {
 
 	/** Closes the editor's window with the button of its title bar; the inspector has a Close of its own. */
 	private static void closeEditor() throws Exception {
+		// today's editor has no name; the new one has, whichever of its views shows
 		Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class,
-				named("mfragCanvas") != null ? named("mfragCanvas") : find(c -> "Open MEBN Options".equals(tip(c)))));
+				named("mebnEditor") != null ? named("mebnEditor") : find(c -> "Open MEBN Options".equals(tip(c)))));
 		click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c))
 				&& javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.plaf.basic.BasicInternalFrameTitlePane.class, c) != null)));
 		waitFor("the editor to close",
-				() -> named("mfragCanvas") == null && find(c -> "Open MEBN Options".equals(tip(c))) == null ? Boolean.TRUE : null);
+				() -> named("mebnEditor") == null && find(c -> "Open MEBN Options".equals(tip(c))) == null ? Boolean.TRUE : null);
 	}
 
 	private static Component menuItem(String words) {
