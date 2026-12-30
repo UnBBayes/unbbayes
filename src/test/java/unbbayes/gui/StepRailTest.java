@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static unbbayes.gui.EdtTestSupport.runOnEdt;
 
 import java.awt.Component;
+import java.awt.GraphicsEnvironment;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 import javax.swing.JButton;
+import javax.swing.JFrame;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
@@ -59,6 +61,37 @@ public class StepRailTest {
 	private static void press(JButton button, int key) {
 		Object name = button.getInputMap().get(KeyStroke.getKeyStroke(key, 0));
 		button.getActionMap().get(name).actionPerformed(new ActionEvent(button, ActionEvent.ACTION_PERFORMED, "key"));
+	}
+
+	@Test
+	public void theOneLineTakesTheFocusOfAStep() throws Throwable {
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
+		final StepRail[] rail = new StepRail[1];
+		final JFrame[] window = new JFrame[1];
+		runOnEdt(() -> {
+			rail[0] = rail();
+			window[0] = new JFrame();
+			window[0].add(rail[0]);
+			window[0].pack();
+			window[0].setVisible(true);
+		});
+		try {
+			runOnEdt(() -> step(rail[0], 0).requestFocus());
+			Assume.assumeTrue("The window can't take the focus here", focusOn(step(rail[0], 0)));
+			runOnEdt(() -> rail[0].setCompact(true));
+			assertTrue(focusOn((JButton) rail[0].getComponent(4)));
+			runOnEdt(() -> rail[0].setCompact(false));
+			assertTrue(focusOn(step(rail[0], 1)));
+		} finally {
+			runOnEdt(window[0]::dispose);
+		}
+	}
+
+	private static boolean focusOn(JButton button) throws InterruptedException {
+		for (int i = 0; i < 100 && !button.isFocusOwner(); i++) {
+			Thread.sleep(20);
+		}
+		return button.isFocusOwner();
 	}
 
 	@Test

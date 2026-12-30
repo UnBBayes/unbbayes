@@ -1,11 +1,13 @@
 package unbbayes.gui;
 
 import java.awt.BasicStroke;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.KeyboardFocusManager;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
@@ -143,11 +145,16 @@ public class StepRail extends JPanel {
 	 * for the list; the design asks for it below 800 pixels.
 	 */
 	public void setCompact(boolean compact) {
+		Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		boolean focused = owner != null && isAncestorOf(owner);
 		this.compact = compact;
 		for (StepButton button : steps) {
 			button.setVisible(!compact);
 		}
 		summary.setVisible(compact);
+		if (focused) { // what had it may be hidden now
+			(compact ? summary : steps.get(current)).requestFocusInWindow();
+		}
 		pad();
 		revalidate();
 		repaint();

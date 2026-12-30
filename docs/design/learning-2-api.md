@@ -1,6 +1,6 @@
 # Learning 2.0: the API without windows
 
-**Status:** In review — **Issues:** #3130 (this note and the classes), #3131 and #3132 (what they do) — **Updated:** 2026-12-24 — **Owner:** Learning team
+**Status:** Built, as a preview — **Issues:** #3130 (this note and the classes), #3131 and #3132 (what they do) — **Updated:** 2026-12-30 — **Owner:** Learning team
 
 ## Problem
 

@@ -1,0 +1,192 @@
+package unbbayes.learning.gui.page;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.TreeSet;
+
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+
+import org.junit.Test;
+
+import unbbayes.gui.StepRail;
+
+/** The page of Learning 2.0 (#1155): the start page, the frame around the steps, and going back. */
+public class LearningStartPageTest {
+
+	private final List<String> did = new ArrayList<String>();
+
+	private static final class Step implements LearningStep {
+		private final String name;
+		private final JTextField field = new JTextField("kept");
+		private String line, problem;
+		private Runnable changed;
+
+		Step(String name) {
+			this.name = name;
+		}
+
+		@Override
+		public String name() {
+			return name;
+		}
+
+		@Override
+		public JComponent component() {
+			return field;
+		}
+
+		@Override
+		public String line() {
+			return line;
+		}
+
+		@Override
+		public String problem() {
+			return problem;
+		}
+
+		@Override
+		public void onChange(Runnable run) {
+			changed = run;
+		}
+	}
+
+	private LearningPage page(StartTask... tasks) {
+		ResourceBundle words = ResourceBundle.getBundle(PageResources.class.getName(), Locale.ENGLISH);
+		return new LearningPage(words, Arrays.asList(tasks), () -> did.add("help"));
+	}
+
+	private static <T extends Component> T named(Container in, Class<T> type, String name) {
+		for (Component child : in.getComponents()) {
+			if (type.isInstance(child) && name.equals(child.getName())) {
+				return type.cast(child);
+			}
+			if (child instanceof Container) {
+				T found = named((Container) child, type, name);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static JButton button(Container in, String name) {
+		return named(in, JButton.class, name);
+	}
+
+	@Test
+	public void theStartPageShowsOnlyTheTasksItIsGiven() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			LearningPage page = page(new StartTask("network", "Learn a network", "From a table.", "Choose a data file",
+					LearningPage.networkPicture(), () -> did.add("network")));
+			assertEquals("Learning", page.getTitle());
+			assertTrue(page.isOnStart());
+			assertEquals(-1, page.getStep());
+			assertNull(button(page, "start.update"));
+			JButton start = button(page, "start.network");
+			assertEquals("Learn a network. From a table.", start.getAccessibleContext().getAccessibleDescription());
+			start.doClick(0);
+			button(page, "help").doClick(0);
+			assertEquals(Arrays.asList("network", "help"), did);
+			for (String name : new String[] { "startPage", "back", "next", "resume" }) {
+				assertFalse(name, button(page, name).isVisible());
+			}
+		});
+	}
+
+	@Test
+	public void theStepsGoForwardAndBackAndLoseNothing() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			LearningPage page = page();
+			Step data = new Step("Data"), variables = new Step("Variables"), learn = new Step("Learn");
+			data.line = "rows.txt";
+			page.start(Arrays.asList(data, variables, learn), "rows.txt");
+			assertEquals("Learning: rows.txt", page.getTitle());
+			assertEquals(0, page.getStep());
+			assertFalse(button(page, "back").isVisible());
+			assertEquals("Continue to Variables", button(page, "next").getText());
+
+			data.problem = "Choose a file.";
+			data.changed.run();
+			assertFalse(button(page, "next").isEnabled());
+			page.open(1);
+			assertEquals("a step with a problem keeps the next one shut", 0, page.getStep());
+			data.problem = null;
+			data.changed.run();
+
+			data.field.setText("changed by the person");
+			button(page, "next").doClick(0);
+			assertEquals(1, page.getStep());
+			page.open(2);
+			assertEquals(2, page.getStep());
+			assertFalse("no step after the last", button(page, "next").isVisible());
+			button(page, "back").doClick(0);
+			button(page, "back").doClick(0);
+			assertEquals(0, page.getStep());
+			assertEquals("changed by the person", data.field.getText());
+			assertSame(data.field, data.component());
+
+			StepRail rail = named(page, StepRail.class, "stepRail");
+			assertEquals(StepRail.State.DONE, rail.getState(1));
+			page.open(2);
+			assertEquals("a step that was done opens again", 2, page.getStep());
+		});
+	}
+
+	@Test
+	public void theStartPageKeepsTheTask() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			LearningPage page = page();
+			page.start(Arrays.asList(new Step("Data"), new Step("Variables")), null);
+			page.open(1);
+			button(page, "startPage").doClick(0);
+			assertTrue(page.isOnStart());
+			assertEquals("Learning", page.getTitle());
+			assertTrue(button(page, "resume").isVisible());
+			button(page, "resume").doClick(0);
+			assertFalse(page.isOnStart());
+			assertEquals(1, page.getStep());
+		});
+	}
+
+	@Test
+	public void aNarrowPageHasTheStepsInOneLine() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			LearningPage page = page();
+			page.start(Collections.singletonList(new Step("Data")), null);
+			StepRail rail = named(page, StepRail.class, "stepRail");
+			page.setSize(1200, 700);
+			page.doLayout();
+			assertFalse(rail.isCompact());
+			page.setSize(500, 700);
+			page.doLayout();
+			assertTrue(rail.isCompact());
+			page.setSize(1200, 700);
+			page.doLayout();
+			assertFalse(rail.isCompact());
+		});
+	}
+
+	@Test
+	public void bothLanguagesHaveTheSameWords() {
+		ResourceBundle english = new PageResources(), portuguese = new PageResources_pt();
+		assertEquals(new TreeSet<String>(english.keySet()), new TreeSet<String>(portuguese.keySet()));
+		assertFalse(portuguese.getString("startQuestion").equals(english.getString("startQuestion")));
+	}
+}

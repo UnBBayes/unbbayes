@@ -3,19 +3,31 @@
  */
 package unbbayes.learning.gui.extension;
 
+import java.awt.Desktop;
+import java.awt.Dimension;
+import java.beans.PropertyVetoException;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.util.Collections;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
+import javax.swing.JDesktopPane;
 import javax.swing.JFileChooser;
+import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
 
 import unbbayes.controller.FileHistoryController;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.WindowStyle;
 import unbbayes.io.BaseIO;
 import unbbayes.io.OwnerAwareFileExtensionIODelegator;
 import unbbayes.learning.ConstructionController;
+import unbbayes.learning.gui.page.LearningPage;
+import unbbayes.learning.gui.page.PageResources;
+import unbbayes.learning.gui.page.StartTask;
 import unbbayes.learning.io.LearningDataSetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -38,6 +50,9 @@ public class LearningModule extends UnBBayesModule implements
 	private File netFileFromUnBBayesFrame = null;
 	
 	private ResourceBundle resource = null;
+
+	/** The Learning page, when this module is a tab of the new window; else null. */
+	private LearningPage page;
 
 	/**
 	 * Default constructor
@@ -169,6 +184,11 @@ public class LearningModule extends UnBBayesModule implements
 	 */
 	public void setUnbbayesFrame(UnBBayesFrame unbbayesFrame) {
 		super.setUnbbayesFrame(unbbayesFrame);
+		// the new window shows one page in a tab (#1155); a data file that was opened goes straight on, as before
+		if (unbbayesFrame != null && WindowStyle.current() == WindowStyle.NEW && this.getNetFileFromUnBBayesFrame() == null) {
+			showPage();
+			return;
+		}
 		try {
 			// this is a workaround to trigger file choosers only when we know
 			// UnBBayesFrame is available.
@@ -190,14 +210,81 @@ public class LearningModule extends UnBBayesModule implements
 		this.dispose();
 	}
 
+	/** Puts the page in this window's tab, or brings the tab that already has it to the front. */
+	private void showPage() {
+		JDesktopPane desktop = getUnbbayesFrame().getDesktop();
+		for (JInternalFrame other : desktop.getAllFrames()) {
+			if (other instanceof LearningModule && other != this && ((LearningModule) other).page != null) {
+				desktop.remove(this);
+				dispose();
+				front(other);
+				return;
+			}
+		}
+		ResourceBundle words = ResourceBundle.getBundle(PageResources.class.getName(), Locale.getDefault(),
+				PageResources.class.getClassLoader());
+		StartTask network = new StartTask("network", words.getString("learnNetworkTitle"),
+				words.getString("learnNetworkText"), words.getString("chooseData"), LearningPage.networkPicture(), () -> {
+					try {
+						triggerFileChooser(null);
+					} catch (Throwable t) {
+						showError(t);
+					}
+				});
+		page = new LearningPage(words, Collections.singletonList(network), () -> browse(words.getString("helpAddress")));
+		page.addPropertyChangeListener(LearningPage.TITLE, e -> setTitle(page.getTitle()));
+		setTitle(page.getTitle());
+		// Save stays off in this tab: there is no network to save here
+		putClientProperty(UnBBayesModule.SAVE_OFF, words.getString("saveOff"));
+		setContentPane(page);
+		setResizable(true);
+		setClosable(true);
+		setMaximizable(true);
+		Dimension room = desktop.getSize();
+		setSize(room.width > 0 ? room.width : 900, room.height > 0 ? room.height : 600);
+		setVisible(true);
+		front(this);
+	}
+
+	private static void front(JInternalFrame frame) {
+		try {
+			if (frame.isIcon()) {
+				frame.setIcon(false);
+			}
+			frame.moveToFront();
+			frame.setSelected(true);
+		} catch (PropertyVetoException e) {
+			// another window keeps the focus
+		}
+	}
+
+	private void browse(String address) {
+		try {
+			Desktop.getDesktop().browse(new URI(address));
+		} catch (Exception e) {
+			JOptionPane.showMessageDialog(getUnbbayesFrame(), address);
+		}
+	}
+
+	private void showError(Throwable t) {
+		t.printStackTrace();
+		JOptionPane.showMessageDialog(getUnbbayesFrame(), t.getMessage(), resource.getString("error"),
+				JOptionPane.ERROR_MESSAGE);
+	}
+
+	/** @return the page, or null when this module is not a tab */
+	public LearningPage getPage() {
+		return page;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
 	 * @see javax.swing.JComponent#setVisible(boolean)
 	 */
 	public void setVisible(boolean flag) {
-		// this is allways invisible
-		super.setVisible(false);
+		// invisible, unless this module has the page
+		super.setVisible(flag && page != null);
 	}
 
 	/**
