@@ -276,10 +276,10 @@ function ReadingSections({ doc, node, messages }: { doc: NetworkDoc; node: Netwo
       {node.explanation && (
         <section>
           <h2>{messages.explanationHeading}</h2>
-          <p>{node.explanation.description}</p>
+          <p className="panel-typed">{node.explanation.description}</p>
           <ul className="explanation-phrases">
             {node.explanation.phrases.map((phrase) => (
-              <li key={phrase.node}>
+              <li key={phrase.node} className="panel-typed">
                 {phrase.node} ({messages.evidenceTypeName(phrase.type)}): {phrase.phrase}
               </li>
             ))}

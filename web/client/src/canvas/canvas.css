@@ -447,6 +447,11 @@ button.belief-soft:hover {
 
 .panel-reading dd {
   margin: 0 0 0.5rem;
+}
+
+/* what was typed in a textarea keeps its line breaks when it is shown as text */
+.panel-reading dd,
+.panel-typed {
   white-space: pre-wrap;
 }
 
