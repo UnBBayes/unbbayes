@@ -10,6 +10,7 @@ Number	Request ID	Summary
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
+1	4741		unbbayes.gui.OpenedExample (new): what a window knows of the example it was opened from. An entry of a plug-in's examples.json can list the evidence that comes with it, in "evidence".
 
 UNBBAYES VERSION 4.54.2
 -----------------------------

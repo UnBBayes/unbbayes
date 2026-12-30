@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.55.0" date="unreleased" description="Changes after 4.54.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="4741">
+				For plug-in authors: the examples.json of an example can list the evidence that comes with it, and the window of an opened example says which one it is (unbbayes.gui.OpenedExample). (4741)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3946">
 				Plug-in MEBN 1.26.0: Saving a model no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names. (3946)
 			</action>

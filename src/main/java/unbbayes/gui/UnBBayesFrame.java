@@ -3582,6 +3582,8 @@ public class UnBBayesFrame extends JFrame {
 					if (mod != null) {
 						if (example == null) {
 							mod.setFile(currentFile);
+						} else {
+							mod.putClientProperty(OpenedExample.PROPERTY, new OpenedExample(example.getFile(), example.getEvidence()));
 						}
 						addWindow(mod);
 						showLoadWarnings(mod, currentFile);

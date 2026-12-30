@@ -112,6 +112,26 @@ public class OpenExampleTest {
 		return all(frame.getDesktop(), StartArea.class).get(0);
 	}
 
+	/** The window of an example knows which one it is and what evidence comes with it, from anything inside it (#4741). */
+	@Test
+	public void theWindowKnowsItsExample() throws Exception {
+		File examples = folder.newFolder("examples");
+		java.nio.file.Files.copy(new File("release-examples", "bn/net/asia.net").toPath(), new File(examples, "asia.net").toPath());
+		assertTrue(new File(examples, "seen.txt").createNewFile());
+		java.nio.file.Files.write(new File(examples, ExampleLibrary.LIST_FILE).toPath(), ("{\"examples\": [{\"file\": \"asia.net\","
+				+ " \"evidence\": [{\"file\": \"seen.txt\", \"name\": {\"en\": \"Seen\"}}]}]}").getBytes("UTF-8"));
+		Example example = ExampleLibrary.read(examples, OPENABLE, Locale.ENGLISH).get(0);
+		openFrame();
+		SwingUtilities.invokeAndWait(() -> {
+			frame.openExample(example);
+			UnBBayesModule window = (UnBBayesModule) frame.getDesktop().getSelectedFrame();
+			OpenedExample opened = OpenedExample.of(window.getContentPane());
+			assertEquals(example.getFile(), opened.getFile());
+			assertEquals("Seen", opened.getEvidence().get(0).getName());
+			assertNull("not on the desktop itself", OpenedExample.of(frame.getDesktop()));
+		});
+	}
+
 	/** One click on the start area opens Chest clinic as a copy; the area is back once the window closes. */
 	@Test
 	public void oneClickOpensACopy() throws Exception {
