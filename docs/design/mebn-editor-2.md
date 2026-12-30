@@ -915,7 +915,7 @@ An MFrag with no nodes says
 ![After: the editor with the PR-OWL 2 plug-in](../assets/design/mebn-editor-2/light/12-prowl2.png#only-light)
 ![After: the editor with the PR-OWL 2 plug-in](../assets/design/mebn-editor-2/dark/12-prowl2.png#only-dark)
 
-**PR-OWL 2** keeps its tabs above the editor, as text: *MTheory, OWL 2 entities, Imports, Properties to nodes*. They
+**PR-OWL 2** has a page of its own, [PR-OWL 2 in the MEBN editor](prowl2.md), which is newer than this picture. It keeps its tabs above the editor, as text: *MTheory, OWL 2 entities, Imports, Properties to nodes*. They
 appear only when a plug-in adds one. They stay above the editor, because each one replaces the whole window below it, as today. Its extra side bar tabs join the four text tabs; tabs that no longer fit move into a
 **⋯** menu at the end of the row.
 
