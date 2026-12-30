@@ -581,7 +581,6 @@ public class MEBNEditor extends JPanel {
 			if (beliefs.getAnswer() == null) {
 				say(words.get("ready")); // not what the map said
 			}
-			beliefs.shown();
 			sayBeliefs();
 			showColumnButtons();
 			sayZoom();
@@ -2070,6 +2069,7 @@ public class MEBNEditor extends JPanel {
 		if (beliefs.getAnswer() == null) {
 			return; // the page says where the answer is
 		}
+		beliefs.shown(); // the steps of a number may be others now, after Undo too
 		if (beliefsStale) {
 			status.setText(words.get("beliefsStale"), words.get("askAgain"), () -> askAgain(true));
 		} else {
@@ -2161,6 +2161,9 @@ public class MEBNEditor extends JPanel {
 			NodeNumber more = new NodeNumber(number.getType(), steps, number.getOwnEdges());
 			if (partHost.editNode(node, words.get("stepSteps", node.getName()), null, () -> nodeEdits.getNumbers().change(node, more),
 					words.get("stepsNow", node.getName(), steps))) {
+				// the question of the answer that shows, not one asked since that was cancelled or failed
+				askedNode = answeredNode;
+				askedNames = answeredNames;
 				MEBNEditor.this.askAgain(true);
 			}
 		}
