@@ -3508,19 +3508,32 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 
-	/** Whether the node is in more than one clique of the model: those of uncertain evidence don't count. */
+	/**
+	 * Whether the node is in more than one table of the model: then taking it out of each table by itself is not exact.
+	 * Cliques of uncertain evidence don't count. Nor does a clique whose nodes are all in another one, such as the one
+	 * left when a child of the node is absorbed: after a propagation it says nothing that the other one doesn't.
+	 */
 	private boolean isInSeveralCliques(Node node) {
-		int count = 0;
+		List<List<Node>> tables = new ArrayList<List<Node>>();
 		for (Clique clique : getNet().getJunctionTree().getCliquesContainingAllNodes(Collections.singletonList((INode) node), Integer.MAX_VALUE)) {
-			boolean ofEvidence = false;
-			for (Node member : clique.getNodesList()) {
-				ofEvidence |= getNet().isEvidenceNode(member);
+			List<Node> members = clique.getNodesList();
+			boolean adds = true;
+			for (Node member : members) {
+				adds &= !getNet().isEvidenceNode(member);
 			}
-			if (!ofEvidence) {
-				count++;
+			for (Iterator<List<Node>> iterator = tables.iterator(); adds && iterator.hasNext();) {
+				List<Node> table = iterator.next();
+				if (table.containsAll(members)) {
+					adds = false;
+				} else if (members.containsAll(table)) {
+					iterator.remove();
+				}
+			}
+			if (adds) {
+				tables.add(members);
 			}
 		}
-		return count > 1;
+		return tables.size() > 1;
 	}
 
 	/** Removing a node with children changes the tables of the children, which the tree doesn't know (#4482). */
@@ -4856,12 +4869,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				+ ", is likely to be specifying a negative finding, but could not infer from it which state to set to 0%.");
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see
-	 * unbbayes.util.extension.bn.inference.IPermanentEvidenceInferenceAlgorithm
-	 * #setAsPermanentEvidence(java.util.Map, boolean)
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * A node with uncertain evidence, or none, that is in more than one clique of the model stays in the network even
+	 * if {@code isToDeleteNode} is true (#4482). A clique whose nodes are all in another one doesn't count.
 	 */
 	public void setAsPermanentEvidence(Map<INode, List<Float>> evidences,
 			boolean isToDeleteNode) {

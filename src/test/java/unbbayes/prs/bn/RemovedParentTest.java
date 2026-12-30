@@ -7,12 +7,14 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
 
+import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 
@@ -79,6 +81,57 @@ public class RemovedParentTest {
 		}
 	}
 
+	/** A clique left over by an absorbed child is not a second table: the parent then goes, and that is exact. */
+	@Test
+	public void aParentGoesAfterItsChildWasAbsorbed() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("D to E and F");
+		Node parent = node(net, "D", 3);
+		Node child = node(net, "E", 3);
+		Node other = node(net, "F", 3);
+		net.addEdge(new Edge(parent, child));
+		net.addEdge(new Edge(parent, other));
+		for (Node each : net.getNodes()) {
+			PotentialTable table = ((ProbabilisticNode) each).getProbabilityFunction();
+			for (int i = 0; i < table.tableSize(); i++) {
+				table.setValue(i, (1 + (i % 3 + i / 3) % 3) / 6f);
+			}
+		}
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		algorithm.setAsPermanentEvidence(Collections.singletonMap((INode) child, probabilities(child, Evidence.UNCERTAIN)), true);
+		algorithm.setAsPermanentEvidence(Collections.singletonMap((INode) parent, probabilities(parent, Evidence.UNCERTAIN)), true);
+		assertNull(net.getNode("D"));
+	}
+
+	/** First a child, then its parent, each in its own call. */
+	@Test
+	public void aChildAndThenItsParent() throws Exception {
+		for (Evidence evidence : Evidence.values()) {
+			for (long seed = 4482; seed < 4482 + NETWORKS; seed++) {
+				ProbabilisticNetwork net = InferenceHuntSupport.randomNet(seed, 7, 2, 3, 3);
+				ProbabilisticNetwork whole = InferenceHuntSupport.randomNet(seed, 7, 2, 3, 3);
+				JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+				JunctionTreeAlgorithm expected = new JunctionTreeAlgorithm(whole);
+				algorithm.run();
+				expected.run();
+				Node child = null;
+				for (Node node : net.getNodes()) {
+					if (!node.getParents().isEmpty()) {
+						child = node;
+					}
+				}
+				List<Node> chosen = new ArrayList<Node>();
+				chosen.add(child);
+				chosen.add((Node) child.getParents().get(0));
+				for (Node node : chosen) {
+					algorithm.setAsPermanentEvidence(Collections.singletonMap((INode) node,
+							evidence == Evidence.NONE ? null : probabilities(node, evidence)), true);
+				}
+				compareAfterTwoFindingsAndReset(seed, evidence, chosen, whole, expected, net, algorithm);
+			}
+		}
+	}
+
 	private static void check(Evidence evidence, int absorbed) throws Exception {
 		int stayed = 0;
 		for (long seed = 4482; seed < 4482 + NETWORKS; seed++) {
@@ -109,29 +162,46 @@ public class RemovedParentTest {
 				}
 			}
 
-			// two later findings, then reset(): the permanent evidence stays
-			List<String> later = others(net, chosen);
-			for (int i = 0; i < 2; i++) {
-				enter(whole, chosen, evidence);
-				((ProbabilisticNode) net.getNode(later.get(i))).addFinding(0);
-				for (int j = 0; j <= i; j++) {
-					((ProbabilisticNode) whole.getNode(later.get(j))).addFinding(0);
-				}
-				algorithm.propagate();
-				expected.propagate();
-				assertSame(seed + ", finding " + (i + 1), whole, net);
-				expected.reset();
-			}
-			algorithm.reset();
-			enter(whole, chosen, evidence);
-			expected.propagate();
-			assertSame(seed + ", after reset()", whole, net);
+			compareAfterTwoFindingsAndReset(seed, evidence, chosen, whole, expected, net, algorithm);
 		}
 		if (evidence == Evidence.CERTAIN) {
 			assertEquals(0, stayed);
 		} else {
 			assertTrue("some nodes had to stay: " + stayed, stayed > 0);
 		}
+	}
+
+	private static ProbabilisticNode node(ProbabilisticNetwork net, String name, int states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		for (int i = 0; i < states; i++) {
+			node.appendState("s" + i);
+		}
+		node.getProbabilityFunction().addVariable(node);
+		net.addNode(node);
+		return node;
+	}
+
+	private static void compareAfterTwoFindingsAndReset(long seed, Evidence evidence, List<Node> chosen,
+			ProbabilisticNetwork whole, JunctionTreeAlgorithm expected, ProbabilisticNetwork net,
+			JunctionTreeAlgorithm algorithm) throws Exception {
+		// two later findings, then reset(): the permanent evidence stays
+		List<String> later = others(net, chosen);
+		for (int i = 0; i < 2; i++) {
+			enter(whole, chosen, evidence);
+			((ProbabilisticNode) net.getNode(later.get(i))).addFinding(0);
+			for (int j = 0; j <= i; j++) {
+				((ProbabilisticNode) whole.getNode(later.get(j))).addFinding(0);
+			}
+			algorithm.propagate();
+			expected.propagate();
+			assertSame(seed + ", finding " + (i + 1), whole, net);
+			expected.reset();
+		}
+		algorithm.reset();
+		enter(whole, chosen, evidence);
+		expected.propagate();
+		assertSame(seed + ", after reset()", whole, net);
 	}
 
 	private static void enter(ProbabilisticNetwork whole, List<Node> chosen, Evidence evidence) {
