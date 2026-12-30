@@ -713,6 +713,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"waitUpdating","Atualizando\u2026"},
         {"waitSeconds","{0,choice,1#1 segundo|1<{0} segundos} at\u00e9 agora."},
         {"waitThenBeliefs","Cren\u00e7as abre quando terminar."},
+        {"observationsFromFile","{0,choice,1#1 observa\u00e7\u00e3o|1<{0} observa\u00e7\u00f5es} do arquivo"},
         {"calculatedBy","{0}, {1} s"},
         {"calculatedJunctionTree","\u00e1rvore de jun\u00e7\u00e3o"},
         {"beliefsNotCounted","Estas crenças ainda não contam com as suas evidências."},
