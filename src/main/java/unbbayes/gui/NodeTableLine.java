@@ -3,8 +3,8 @@ package unbbayes.gui;
 import java.awt.Component;
 import java.awt.Font;
 import java.text.MessageFormat;
-import java.text.NumberFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
 
@@ -20,6 +20,7 @@ import javax.swing.SwingUtilities;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.table.TableNumber;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -91,7 +92,8 @@ final class NodeTableLine extends JPanel {
 				low = Math.min(low, table.getValue(i));
 				high = Math.max(high, table.getValue(i));
 			}
-			size.setText(MessageFormat.format(words.getString("nodePanelRange"), inCases, number(low), number(high)));
+			size.setText(table.tableSize() == 1 ? MessageFormat.format(words.getString("nodePanelValuesOne"), number(low))
+					: MessageFormat.format(words.getString("nodePanelRange"), inCases, number(low), number(high)));
 		} else {
 			size.setText(MessageFormat.format(words.getString(wrong.isEmpty() ? "nodePanelSizeAddsUp" : "nodePanelSize"),
 					shown.getStatesSize(), inCases));
@@ -129,6 +131,8 @@ final class NodeTableLine extends JPanel {
 	}
 
 	private static String number(float value) {
-		return NumberFormat.getNumberInstance().format(value).replace('-', '\u2212');
+		// as the table writes it: no digit is rounded away, so 0.0004 doesn't read 0
+		String exact = TableNumber.exact(value, Locale.getDefault());
+		return exact.startsWith("-") ? "\u2212" + exact.substring(1) : exact;
 	}
 }

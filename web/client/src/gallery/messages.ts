@@ -32,6 +32,7 @@ export interface GalleryMessages {
   citation: string;
   copyCitation: string;
   citationCopied: string;
+  beliefsNotLoaded: string;
   /** Opens the same window as `open`, from the line about files. */
   fromUrl: string;
   /** Below the start page's models: how many more the window has. */
@@ -120,6 +121,7 @@ const en: GalleryMessages = {
   citation: 'Citation',
   copyCitation: 'Copy the citation',
   citationCopied: 'Citation copied.',
+  beliefsNotLoaded: "We couldn't load the beliefs.",
   fromUrl: 'From a URL…',
   more: (count) => `There are ${count} more models, and you can open a file from any address.`,
   close: 'Close',
@@ -210,6 +212,7 @@ const pt: GalleryMessages = {
   citation: 'Citação',
   copyCitation: 'Copiar a citação',
   citationCopied: 'Citação copiada.',
+  beliefsNotLoaded: 'Não foi possível carregar as crenças.',
   fromUrl: 'De uma URL…',
   more: (count) => `Há mais ${count} modelos, e você pode abrir um arquivo de qualquer endereço.`,
   close: 'Fechar',

@@ -41,6 +41,8 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.util.PercentText;
+import unbbayes.util.ResourceController;
 
 /**
  * Follows <i>Your first model in the new MEBN editor</i> (docs/tutorials/mebn-editor.md and docs/pt/mebn-editor.md) with the
@@ -65,6 +67,11 @@ public class MebnEditorTutorialTest {
 			this.flu = flu;
 			this.fever = fever;
 		}
+
+		/** @return a probability of the answer as this language writes it, with one decimal */
+		String written(double probability) {
+			return String.format(locale, "%.1f%%", probability * 100);
+		}
 	}
 
 	private static final Page ENGLISH = new Page("tutorials/mebn-editor.md", "", Locale.ENGLISH, "Flu", "Patient", "HasFlu", "Fever");
@@ -72,6 +79,8 @@ public class MebnEditorTutorialTest {
 			"TemGripe", "Febre");
 
 	private final Locale before = Locale.getDefault();
+	/** The program's own language, which it keeps from its first use: each page sets it, or the second one gets the first's. */
+	private final Locale programs = ResourceController.newInstance().getDefaultLocale();
 	private final String theme = System.getProperty(Theme.PROPERTY);
 	/** The look of the tests that run after this one in the same process: the page's theme must not stay. */
 	private final LookAndFeel look = UIManager.getLookAndFeel();
@@ -87,6 +96,7 @@ public class MebnEditorTutorialTest {
 	@After
 	public void close() throws Exception {
 		Locale.setDefault(before);
+		ResourceController.newInstance().setDefaultLocale(programs);
 		if (theme == null) {
 			System.clearProperty(Theme.PROPERTY);
 		} else {
@@ -124,6 +134,7 @@ public class MebnEditorTutorialTest {
 		List<String> scripts = scripts(page);
 		assertEquals("the page has a script for each node", 2, scripts.size());
 		Locale.setDefault(page.locale);
+		ResourceController.newInstance().setDefaultLocale(page.locale);
 		System.setProperty(Theme.PROPERTY, look);
 		on(() -> {
 			Theme.installAtStartup();
@@ -247,6 +258,8 @@ public class MebnEditorTutorialTest {
 				}
 			}
 			assertEquals(expected, answer.beliefIn(node, yes), 1e-4);
+			assertEquals("written as the page writes it", page.written(expected), new PercentText(1, ResourceController.newInstance()
+					.getDefaultLocale()).format(answer.beliefIn(node, yes)));
 			return null;
 		});
 	}

@@ -58,11 +58,31 @@ final class UpdateLine extends JPanel {
 	/** Whether the button was used, so that the keyboard has to go somewhere else when the line goes. */
 	private boolean used;
 
+	/** the &times; after the button, or null on a line that can't be taken away */
+	private final JButton away;
+
 	/**
+	 * The line of <i>Beliefs</i>.
+	 *
 	 * @param update     what the button does
 	 * @param updateCopy what <i>Update a copy</i> does
 	 */
 	UpdateLine(ResourceBundle words, Runnable update, Runnable updateCopy) {
+		this(words, update, updateCopy, null);
+	}
+
+	/**
+	 * A line that can be taken away, with a &times; after its button and no <i>Update a copy</i>: the one above the canvas of
+	 * <i>Model</i> (#2987).
+	 *
+	 * @param action what the button does
+	 * @param close  what the &times; does
+	 */
+	static UpdateLine closable(ResourceBundle words, Runnable action, Runnable close) {
+		return new UpdateLine(words, action, null, close);
+	}
+
+	private UpdateLine(ResourceBundle words, Runnable update, Runnable updateCopy, Runnable close) {
 		super(new BorderLayout(UIScale.scale(12), 0));
 		setName("updateLine");
 		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(16), UIScale.scale(8), UIScale.scale(16)));
@@ -96,11 +116,25 @@ final class UpdateLine extends JPanel {
 		middle.setOpaque(false);
 		GridBagConstraints beside = new GridBagConstraints();
 		beside.insets = new Insets(0, UIScale.scale(12), 0, 0);
-		middle.add(keys, beside);
+		if (close == null) { // the other line has neither the keys nor Update a copy, also not hidden ones
+			middle.add(keys, beside);
+		}
 		middle.add(button, beside);
-		middle.add(copy, beside);
+		if (close == null) {
+			middle.add(copy, beside);
+		}
+		away = close == null ? null : new JButton("\u00d7");
+		if (away != null) {
+			away.getAccessibleContext().setAccessibleName(words.getString("modelRefusalClose"));
+			away.setToolTipText(words.getString("modelRefusalClose"));
+			away.putClientProperty("JButton.buttonType", "toolBarButton");
+			away.addActionListener(e -> close.run());
+			GridBagConstraints last = new GridBagConstraints();
+			last.insets = new Insets(0, 0, 0, UIScale.scale(12));
+			middle.add(away, last);
+		}
 		JLabel mark = new JLabel("!"); // so that the colour isn't the only sign
-		mark.setName("updateMark");
+		mark.setName(close == null ? "updateMark" : "modelRefusalMark");
 		mark.setFont(mark.getFont().deriveFont(Font.BOLD));
 		mark.setVerticalAlignment(SwingConstants.CENTER);
 		mark.getAccessibleContext().setAccessibleName("");
@@ -108,6 +142,17 @@ final class UpdateLine extends JPanel {
 		add(place, BorderLayout.CENTER);
 		add(middle, BorderLayout.EAST);
 		setVisible(false);
+	}
+
+	/** The line has its own gap before the first of them: a second one would cost the text room. */
+	private void firstWithoutGap(java.awt.Component first) {
+		GridBagLayout layout = (GridBagLayout) middle.getLayout();
+		for (java.awt.Component part : middle.getComponents()) {
+			GridBagConstraints beside = layout.getConstraints(part);
+			beside.insets = new Insets(0, part == first ? 0 : UIScale.scale(12), 0, 0);
+			layout.setConstraints(part, beside);
+		}
+		middle.revalidate();
 	}
 
 	/**
@@ -122,9 +167,37 @@ final class UpdateLine extends JPanel {
 		getAccessibleContext().setAccessibleName(what + rest);
 		button.setText(name);
 		keys.setVisible(byKey);
+		firstWithoutGap(byKey ? keys : button);
 		copy.setVisible(false);
 		middle.setComponentZOrder(keys, 0);
 		button.putClientProperty("FlatLaf.style", byKey ? ModelHeader.MAIN_CHOICE : null); // the other one changes the network for good
+	}
+
+	/**
+	 * Says one sentence, all of it in the normal weight.
+	 *
+	 * @param name what the button says, or null for no button
+	 * @param does what the button does, for its tooltip
+	 */
+	void setSentence(String sentence, String name, String does) {
+		text.setWords(sentence, "", "");
+		getAccessibleContext().setAccessibleName(sentence);
+		button.setText(name);
+		button.setToolTipText(does);
+		button.setVisible(name != null);
+		button.setDefaultCapable(false); // it changes numbers that the user typed
+		keys.setVisible(false);
+		copy.setVisible(false);
+	}
+
+	/** Gives the line and its parts the names by which they are found. */
+	void setNames(String line) {
+		setName(line);
+		text.setName(line + "Text");
+		button.setName(line + "Button");
+		if (away != null) {
+			away.setName(line + "Close");
+		}
 	}
 
 	/**
@@ -139,6 +212,7 @@ final class UpdateLine extends JPanel {
 		copy.putClientProperty("FlatLaf.style", not == null ? ModelHeader.MAIN_CHOICE : null);
 		keys.setVisible(not == null);
 		middle.setComponentZOrder(button, 0); // Update here, which can't be undone, isn't where the blue button usually is
+		firstWithoutGap(button);
 	}
 
 	/** Remembers that the keyboard is on the button, before something else takes it. */

@@ -26,6 +26,7 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
@@ -37,6 +38,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JPopupMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JTextField;
@@ -121,8 +123,77 @@ public class ModelTableDockTest {
 		EdtTestSupport.settle();
 	}
 
+	/** A utility has values, not probabilities: one row, what the numbers mean, and in its panel how far they go (#2987). */
+	@Test
+	public void aUtilityShowsItsValuesAndWhatTheyMean() throws Throwable {
+		open("new", new FlatLightLaf(), drilling());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Payoff"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertEquals("Value", table.getValueAt(table.getRowCount() - 1, 0));
+			assertFalse("a label, not the state's name", table.isCellEditable(table.getRowCount() - 1, 0));
+			String state = node("Payoff").getStateAt(0);
+			table.getModel().setValueAt("-250", table.getRowCount() - 1, 0); // as a paste does
+			assertEquals(state, node("Payoff").getStateAt(0));
+			assertEquals("Value", table.getValueAt(table.getRowCount() - 1, 0));
+			assertFalse("nothing to fill", named(dock(), "modelTableFill").isVisible());
+			assertEquals("Any number. More is better, so a cost is a number below zero.",
+					((JLabel) named(dock(), "modelTableHint")).getText());
+			window.getGraphPane().selectNode(node("Payoff"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from \u221270 to 200",
+				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "tableSize"))
+						.getText()));
+		EdtTestSupport.runOnEdt(() -> assertEquals("one part says Values, not two", 1,
+				shownWith(window.getNetWindowEdition().getModelColumns().getNodeFields(), "Values")));
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.setValueAt("-90", table.getRowCount() - 1, 1);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from \u221290 to 200",
+				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "tableSize"))
+						.getText()));
+	}
+
+	/** A decision has options and no numbers, and the line under them says so. */
+	@Test
+	public void aDecisionShowsItsOptionsAndSaysThatItHasNoProbabilities() throws Throwable {
+		open("new", new FlatLightLaf(), drilling());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Drill"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1, window.getTable().getTable().getColumnCount());
+			assertEquals("A decision has no probabilities: you decide. Beliefs shows which option is best.",
+					((JLabel) named(dock(), "modelTableHint")).getText());
+		});
+	}
+
+	private static ProbabilisticNetwork drilling() throws Exception {
+		return (ProbabilisticNetwork) new NetIO()
+				.load(new File(ModelTableDockTest.class.getResource("/testCases/id/oil-wildcatter.net").toURI()));
+	}
+
 	private static ProbabilisticNetwork asia() throws Exception {
 		return (ProbabilisticNetwork) new NetIO().load(new File(ModelTableDockTest.class.getResource("/testCases/asia.net").toURI()));
+	}
+
+	/** @return how many labels that show in there read this */
+	private static int shownWith(Component in, String text) {
+		if (!in.isVisible()) {
+			return 0;
+		}
+		int found = in instanceof JLabel && text.equals(((JLabel) in).getText()) ? 1 : 0;
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				found += shownWith(child, text);
+			}
+		}
+		return found;
 	}
 
 	private Node node(String name) {

@@ -61,6 +61,12 @@ Abra **Arquivo > Novo...** (*File > New...*): **MEBN** tem seu próprio ícone, 
 ![Arquivo > Novo... com BN e MEBN e seus ícones](../assets/tutorials/mebn-pt/light/00-menu.png#only-light)
 ![Arquivo > Novo... com BN e MEBN e seus ícones](../assets/tutorials/mebn-pt/dark/00-menu.png#only-dark)
 
+### O editor novo
+
+A partir do MEBN 2.0, o plug-in traz também um editor novo. Ele só é usado quando você o escolhe: nas **Opções para MEBN**, na aba
+**Diversos**, desmarque **Abrir os modelos no editor clássico**. Os modelos que você abrir ou criar a partir de então usam o editor novo. Os
+passos abaixo usam o clássico ([#2967](https://github.com/UnBBayes/unbbayes/issues/2967)).
+
 ## O modelo
 
 A pasta do plug-in tem o exemplo `examples/mebn/StarTrek/`

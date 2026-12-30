@@ -1027,6 +1027,7 @@ public class NetworkBeliefsTest {
 	public static final class Changing extends JunctionTreeAlgorithm { // a copy makes its own
 		private Function<Changing, List<INode>> answer = Changing::observed;
 		private boolean newProbabilities;
+		private boolean unnormalized;
 		private volatile int updates;
 		private volatile RuntimeException refusal;
 		private static volatile boolean failNextCompile;
@@ -1058,6 +1059,11 @@ public class NetworkBeliefsTest {
 		@Override
 		public boolean takesNewProbabilities() {
 			return newProbabilities;
+		}
+
+		@Override
+		public boolean isAlgorithmWithNormalization() {
+			return !unnormalized;
 		}
 
 		@Override
@@ -1926,6 +1932,21 @@ public class NetworkBeliefsTest {
 			assertEquals(before, networkWindows());
 			assertEquals(1, observed().size());
 			assertEquals(0, algorithm.updates);
+		});
+	}
+
+	/** Absorption is built on the algorithm of the most probable explanation, and gives probabilities all the same. */
+	@Test
+	public void anAlgorithmThatChangesTheNetworkIsNoExplanation() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Changing absorption = new Changing();
+		absorption.unnormalized = true;
+		switchToChanging(absorption);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().isOpen());
+			assertNotNull(find(window, "updateCopy"));
 		});
 	}
 

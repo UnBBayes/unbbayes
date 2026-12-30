@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The MEBN 2.0 editor (#2206), built piece by piece (#2877 is the window). It ships with MEBN 2.0 and in no ZIP of MEBN 1.x:
-  it makes no plug-in ZIP (assembly.skipAssembly below), and tools/plugin-check/check-plugins.sh fails if another module's
-  ZIP holds it.
+  The MEBN 2.0 editor (#2206), built piece by piece (#2877 is the window). It ships with MEBN 2.0, inside the MEBN plug-in's ZIP
+  (#2967, unbbayes.prs.mebn/dist.xml): it makes no ZIP of its own (assembly.skipAssembly below), and
+  tools/plugin-check/check-plugins.sh fails if MEBN's ZIP lacks it or another one holds it.
   Build and test:  mvn -B test -f modules/pom.xml -pl unbbayes.prs.mebn.editor -am
 -->
 <project>
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.prs.mebn.editor</artifactId>
-	<name>MEBN 2.0 editor (not released yet)</name>
+	<name>MEBN 2.0 editor</name>
 	<version>2.0.0-SNAPSHOT</version>
-	<description>The new editor of MEBN models, part of UnBBayes. Not released yet: it ships with MEBN 2.0.</description>
+	<description>The new editor of MEBN models, part of UnBBayes. It ships with MEBN 2.0, in the MEBN plug-in's ZIP.</description>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<inceptionYear>2026</inceptionYear>
 	<licenses>
@@ -35,6 +35,8 @@
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- the jar is inside MEBN's ZIP, which the same commit always builds the same (#3058) -->
+		<project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
 		<!-- nothing to deploy before MEBN 2.0 -->
 		<maven.deploy.skip>true</maven.deploy.skip>
 		<!-- and no plug-in ZIP: check-plugins.sh runs the assembly plug-in in every module -->
@@ -71,7 +73,22 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- the plug-in's descriptor, to target/plugin: MEBN's ZIP takes it from there, only when this module was built -->
+			<resource>
+				<directory>src/main/plugin</directory>
+				<targetPath>../plugin</targetPath>
+			</resource>
+		</resources>
 		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<version>3.5.1</version>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>

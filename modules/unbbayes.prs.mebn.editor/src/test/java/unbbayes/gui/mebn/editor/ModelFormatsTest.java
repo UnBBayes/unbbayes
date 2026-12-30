@@ -33,10 +33,12 @@ import org.semanticweb.owlapi.model.IRI;
 
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.prs.Graph;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
@@ -155,6 +157,39 @@ public class ModelFormatsTest {
 		File saved = folder.newFile("trek.ubf");
 		on(() -> window.getIO().save(saved, window.getPersistingGraph()));
 		assertTrue(UbfIO.readDeclaredUbfVersion(saved) < 2);
+	}
+
+	/**
+	 * The classic editor's window that this one opens saves in the file's format without a question (#2218): after
+	 * <i>Open in the classic editor</i>, and when a model needs the classic editor. It is saved as the main window saves.
+	 */
+	@Test
+	public void theClassicEditorsWindowKeepsTheFormat() throws Exception {
+		MEBNEditorWindow button = open(VEHICLES);
+		MEBNEditorWindow needs = empty();
+		File first = folder.newFile("button.ubf"), second = folder.newFile("needs.ubf");
+		on(() -> {
+			saveAndClose(button.classicWindow(), first);
+			Graph loaded = needs.getIO().load(VEHICLES);
+			MultiEntityBayesianNetwork model = (MultiEntityBayesianNetwork) loaded;
+			MFrag mfrag = new MFrag("Trip_MFrag", model);
+			model.addDomainMFrag(mfrag);
+			mfrag.addResidentNode(new DecisionModelOpensInClassicEditorTest.ClassicOnlyNode("Go", mfrag));
+			// the classic window draws the current MFrag, and can draw only nodes of plug-ins that are installed
+			model.setCurrentMFrag(model.getDomainMFragList().get(0));
+			saveAndClose((MEBNNetworkWindow) needs.open(model, VEHICLES), second);
+		});
+		DecisionModelOpensInClassicEditorTest.closeMessages();
+		assertEquals(2, UbfIO.readDeclaredUbfVersion(first), 0);
+		assertEquals(2, UbfIO.readDeclaredUbfVersion(second), 0);
+	}
+
+	private static void saveAndClose(MEBNNetworkWindow classic, File file) throws Exception {
+		try {
+			classic.getIO().save(file, classic.getPersistingGraph()); // two formats write .ubf: no question
+		} finally {
+			classic.dispose();
+		}
 	}
 
 	/** As the readers of plug-ins that are older than UbfIO's rule about versions. */

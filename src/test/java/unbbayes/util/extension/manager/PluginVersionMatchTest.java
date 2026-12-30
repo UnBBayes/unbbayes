@@ -17,12 +17,40 @@ import org.java.plugin.PluginManager;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.Parameter;
+import org.junit.runners.Parameterized.Parameters;
+
+import unbbayes.util.extension.loader.TinyPlugins;
 
 /**
  * How JPF decides whether a plug-in fits the installed core (issue #1434). {@code docs/design/versioning.md} section 6
  * relies on {@code match="compatible"}: a 5.0 core refuses a plug-in made for 4.x when it loads, with a clear message.
  */
+@RunWith(Parameterized.class)
 public class PluginVersionMatchTest {
+
+	/** Each test runs with JPF's loader and with ours (#2395). */
+	@Parameters(name = "{0}")
+	public static Object[] loaders() {
+		return new Object[] { "jpf", "own" };
+	}
+
+	@Parameter
+	public String pluginLoader;
+
+	@Before
+	public void chooseTheLoader() {
+		TinyPlugins.use(pluginLoader);
+	}
+
+	@After
+	public void leaveTheLoader() {
+		TinyPlugins.reset();
+	}
 
 	private static final String CORE = "unbbayes.util.extension.core";
 

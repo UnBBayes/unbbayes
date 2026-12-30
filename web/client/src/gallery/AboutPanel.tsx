@@ -14,8 +14,8 @@ export function AboutPanel({ messages, about, onClose }: { messages: Messages; a
   const words = messages.gallery;
   const { notify } = useAccount();
   const cited = useRef<HTMLParagraphElement>(null);
-  // this page's own catalogue has these two in Portuguese too
-  const known = findModel(about.id);
+  // this page's own catalogue has these two in Portuguese too; it describes version 1, so a later one shows the server's
+  const known = about.version === 1 ? findModel(about.id) : undefined;
   const licence = known ? words.licenceText[known.licence] : about.licence;
   const changes = known?.differs?.[words.and === 'e' ? 'pt' : 'en'] ?? about.changes;
   const copyCitation = async () => {
