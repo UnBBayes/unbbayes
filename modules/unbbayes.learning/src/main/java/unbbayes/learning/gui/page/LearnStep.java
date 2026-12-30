@@ -21,6 +21,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -110,7 +111,8 @@ public class LearnStep implements LearningStep {
 
 	/**
 	 * @param words the page's words
-	 * @param data  a new builder with the data and the chosen variables of the steps before; asked for each time
+	 * @param data  a new builder with the data and the chosen variables of the steps before; asked for each time, and
+	 *              null while no data is read
 	 */
 	public LearnStep(ResourceBundle words, Supplier<LearningRequest.Builder> data) {
 		this.words = words;
@@ -141,7 +143,11 @@ public class LearnStep implements LearningStep {
 			return MessageFormat.format(words.getString("fieldWrong"), words.getString("setting." + wrong.name()),
 					message(choices.wrong(wrong)));
 		}
-		LearningProblem problem = LearnChoices.stops(request());
+		LearningRequest request = request();
+		if (request == null) {
+			return words.getString("problem.NO_ROWS");
+		}
+		LearningProblem problem = LearnChoices.stops(request);
 		if (problem == null) {
 			return null;
 		}
@@ -154,9 +160,13 @@ public class LearnStep implements LearningStep {
 		changed = run;
 	}
 
-	/** @return the request of the choices as they are now; meaningful only while {@link #problem()} is null */
+	/**
+	 * @return the request of the choices as they are now, meaningful only while {@link #problem()} is null; null while no
+	 *         data is read
+	 */
 	public LearningRequest request() {
-		return choices.applyTo(data.get()).build();
+		LearningRequest.Builder builder = data.get();
+		return builder == null ? null : choices.applyTo(builder).build();
 	}
 
 	/** Reads the data again, after an earlier step changed. */
@@ -350,7 +360,8 @@ public class LearnStep implements LearningStep {
 	}
 
 	private List<String> variables() {
-		return data.get().build().getVariables();
+		LearningRequest.Builder builder = data.get();
+		return builder == null ? Collections.<String>emptyList() : builder.build().getVariables();
 	}
 
 	/** @param pressed the button that was pressed, which keeps the focus while it is on; null for the keys */
@@ -416,11 +427,11 @@ public class LearnStep implements LearningStep {
 
 	private void show() {
 		CanvasPalette palette = CanvasPalette.current();
-		LearningRequest request = data.get().build();
-		List<String> variables = request.getVariables();
+		LearningRequest.Builder builder = data.get();
+		List<String> variables = variables();
 		choices.gapsStopTheCheck = false;
 		for (String variable : variables) {
-			if (request.getData().getMissingCount(variable) > 0) {
+			if (builder.build().getData().getMissingCount(variable) > 0) {
 				choices.gapsStopTheCheck = true;
 			}
 		}
@@ -441,7 +452,7 @@ public class LearnStep implements LearningStep {
 		moreMethods.setVisible(!otherChosen);
 		moreMethods.setText(words.getString(showOthers ? "fewerMethods" : "moreMethods"));
 
-		orderCard.setVisible(k2);
+		orderCard.setVisible(k2 && !variables.isEmpty());
 		if (k2) {
 			showOrder(variables, palette);
 		}
