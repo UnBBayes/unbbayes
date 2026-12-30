@@ -344,7 +344,8 @@ public final class PosteriorBounds {
 						ranges.get(r.getNode(), r.getRow()), r.toString()));
 			}
 		}
-		if (!(sum(engine.masses(endTables(engine, rowAt, credal, false))) > 0)) {
+		// asked as possible or not: with many findings their probability itself rounds to 0
+		if (!engine.possible(endTables(engine, rowAt, credal, false))) {
 			throw new BoundsRefusedException(BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO,
 					credal.isEmpty() ? "the evidence has probability zero: these findings can't all be true in this network"
 							: "the evidence has probability zero under some tables in the ranges: narrow the ranges, "

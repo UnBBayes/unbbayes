@@ -299,6 +299,18 @@ public class PosteriorBoundsTest {
 				.getLower(0), TOL);
 	}
 
+	/** Many findings that are all possible are not refused, however small their probability together (#4626). */
+	@Test
+	public void manyUnlikelyFindingsInALeftOutPartAreNotRefused() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("unlikely");
+		ProbabilisticNode q = twoStates(net, "Q", null, 0.3f, 0.7f);
+		Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+		for (int i = 0; i < 1100; i++) {
+			findings.put(twoStates(net, "F" + i, null, 0.01f, 0.99f), 0);
+		}
+		assertEquals(0.3, PosteriorBounds.compute(net, q, findings, RowRanges.none()).getLower(0), TOL);
+	}
+
 	/**
 	 * The search of #4275: in random networks with tables of 0 and 1, findings that can't all be true are always refused,
 	 * whatever node is asked about, and findings that can give the same bounds as with every table kept.
