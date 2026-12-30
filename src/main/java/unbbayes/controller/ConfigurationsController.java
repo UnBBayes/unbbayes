@@ -24,6 +24,18 @@ public class ConfigurationsController {
 	
 	private ConfigurationsController(){
 		configurations = new Configurations(); 
+		// the reading code is told where the user's choice of reader is kept
+		unbbayes.io.ReaderChoices.setStore(new unbbayes.io.ReaderChoices.Store() {
+			@Override
+			public String get(String file) {
+				return getConfigurations().getReader(file);
+			}
+
+			@Override
+			public void set(String file, String id) {
+				getConfigurations().setReader(file, id);
+			}
+		});
 	}
 	
 	public static ConfigurationsController getInstance(){

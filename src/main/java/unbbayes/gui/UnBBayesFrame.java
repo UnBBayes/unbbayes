@@ -3655,7 +3655,7 @@ public class UnBBayesFrame extends JFrame {
 				try {
 					// loading network
 					if (asks) {
-						ConfigurationsController.getInstance().getConfigurations().askAgain(currentFile.toString());
+						unbbayes.io.ReaderChoices.askAgain(currentFile);
 					}
 					UnBBayesModule mod = example == null ? controller.loadNet(currentFile, selectedModule)
 							: loadCopy(currentFile, selectedModule, example.getName());

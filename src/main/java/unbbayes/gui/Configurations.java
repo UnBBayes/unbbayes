@@ -29,27 +29,8 @@ public class Configurations implements Serializable{
 
 	/** The reader that the user chose for a file, by {@link unbbayes.io.BaseIO#getReaderId()}; kept with the recent files. */
 	private Map<String, String> readers;
-	/** The file that <i>File &gt; Open as</i> is opening, which asks again. */
-	private transient String askAgain;
-
-	/** The reader of each file opened by a choice in this run, remembered or not. */
-	private transient Map<String, String> inUse;
 
 	public Configurations(){
-	}
-
-	/** @return the id of the reader that was chosen for the file in this run, or else the remembered one; or null */
-	public String getReaderInUse(String file) {
-		String id = inUse == null ? null : inUse.get(file);
-		return id == null ? getReader(file) : id;
-	}
-
-	/** Keeps, for this run only, the reader that the file was opened with. */
-	public void setReaderInUse(String file, String id) {
-		if (inUse == null) {
-			inUse = new HashMap<String, String>();
-		}
-		inUse.put(file, id);
 	}
 
 	/** @return the id of the reader that the user chose for the file, or null */
@@ -67,20 +48,6 @@ public class Configurations implements Serializable{
 		} else {
 			readers.put(file, id);
 		}
-	}
-
-	/** The next {@link #takeAskAgain(String)} of the file says yes. */
-	public void askAgain(String file) {
-		askAgain = file;
-	}
-
-	/** @return whether the user asked to choose the reader of the file again; only once */
-	public boolean takeAskAgain(String file) {
-		boolean yes = file.equals(askAgain);
-		if (yes) {
-			askAgain = null;
-		}
-		return yes;
 	}
 
 	public boolean isEagleLoaderEnable() {

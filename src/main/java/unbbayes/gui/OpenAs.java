@@ -22,7 +22,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
 import javax.swing.UIManager;
 
-import unbbayes.controller.ConfigurationsController;
+import unbbayes.io.ReaderChoices;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.io.BaseIO;
 import unbbayes.io.DneIO;
@@ -113,9 +113,8 @@ public final class OpenAs {
 			}
 			try {
 				Graph graph = chosen.load(file);
-				Configurations settings = ConfigurationsController.getInstance().getConfigurations();
-				settings.setReader(file.toString(), question.remember() ? chosen.getReaderId() : null);
-				settings.setReaderInUse(file.toString(), chosen.getReaderId());
+				ReaderChoices.remember(file, question.remember() ? chosen.getReaderId() : null);
+				ReaderChoices.used(file, chosen.getReaderId());
 				return new Read(chosen, graph);
 			} catch (IOException | RuntimeException | LinkageError e) {
 				if (readers.size() == 1) {

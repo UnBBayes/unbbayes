@@ -19,6 +19,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.controller.ConfigurationsController;
+import unbbayes.io.ReaderChoices;
 
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
@@ -85,7 +86,7 @@ public class OpenAsTest {
 	@Before
 	@After
 	public void forget() {
-		ConfigurationsController.getInstance().getConfigurations().setReader(file.toString(), null);
+		ReaderChoices.remember(file, null);
 	}
 
 	@Test
@@ -137,12 +138,11 @@ public class OpenAsTest {
 
 	@Test
 	public void theChoiceIsRememberedForTheFileAndOpenAsAsksAgain() throws Exception {
-		Configurations settings = ConfigurationsController.getInstance().getConfigurations();
-		settings.setReader(file.toString(), null);
+		ReaderChoices.remember(file, null);
 		OpenAs.read(file, question(), (text, readers) -> readers.get(0));
-		assertEquals(one.getReaderId(), settings.getReader(file.toString()));
+		assertEquals(one.getReaderId(), ReaderChoices.remembered(file));
 		assertSame("no question the next time", one.read, delegator().load(file));
-		settings.askAgain(file.toString());
+		ReaderChoices.askAgain(file);
 		MoreThanOneCompatibleIOException again = question();
 		assertEquals(2, again.getIOs().size());
 		assertSame("the one in use", one, again.getCurrentIO());
@@ -152,7 +152,7 @@ public class OpenAsTest {
 		one.failure = "gone";
 		MoreThanOneCompatibleIOException several = question();
 		assertSame(one, several.getFailedIO());
-		assertNull("forgotten", settings.getReader(file.toString()));
+		assertNull("forgotten", ReaderChoices.remembered(file));
 	}
 
 	@Test
@@ -161,7 +161,25 @@ public class OpenAsTest {
 			@Override public BaseIO ask(String text, List<BaseIO> readers) { return readers.get(0); }
 			@Override public boolean remember() { return false; }
 		});
-		assertNull(ConfigurationsController.getInstance().getConfigurations().getReader(file.toString()));
+		assertNull(ReaderChoices.remembered(file));
+	}
+
+	/** A save over a remembered file must not leave the old reader for what was written. */
+	@Test
+	public void writingTheFileReplacesARememberedReaderOnly() {
+		ReaderChoices.used(file, "writer");
+		assertNull("nothing was remembered, so nothing is", ReaderChoices.remembered(file));
+		ReaderChoices.remember(file, one.getReaderId());
+		ReaderChoices.used(file, "writer");
+		assertEquals("writer", ReaderChoices.remembered(file));
+	}
+
+	/** The application keeps the choices in its settings, where they are saved with the recent files. */
+	@Test
+	public void theChoiceIsKeptInTheSettings() {
+		ConfigurationsController controller = ConfigurationsController.getInstance();
+		ReaderChoices.remember(file, "kept");
+		assertEquals("kept", controller.getConfigurations().getReader(file.toString()));
 	}
 
 	/** The core's reader has a plain name; the first button is selected; a name is never read as HTML; a long text wraps. */
