@@ -30,6 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import java.util.function.Supplier;
+
 import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
 import javax.swing.JPopupMenu;
@@ -2285,6 +2287,102 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		});
 	}
 
+	/**
+	 * As {@code zoomToFit(1)}, for a file that opens or a view that is shown for the first time (#2994). In a window so small
+	 * that the whole network couldn't be read, although it could in one of {@link CanvasZoom#ROOMY}, the network shows at
+	 * 100% with scroll bars instead, from its top left.
+	 *
+	 * @param keepInView where on the canvas something is that has to be in view, asked at the new zoom; it may give null
+	 */
+	public void zoomToOpen(final Supplier<Rectangle> keepInView) {
+		navigate(new Runnable() {
+			public void run() {
+				Rectangle content = getContentBounds();
+				JViewport viewport = getScrollViewport();
+				if (content == null || viewport == null || CanvasZoom.fitZoom(content, roomToFit(viewport)) >= CanvasZoom.READABLE
+						|| CanvasZoom.fitZoom(content, CanvasZoom.ROOMY) < CanvasZoom.READABLE) {
+					applyZoomToFit(1);
+					return;
+				}
+				applyZoom(1.0, null);
+				JScrollPane pane = paneWithBarsAsNeeded();
+				if (pane != null) {
+					coverOnly(content, pane);
+				}
+				Point origin = canvasOriginInView(viewport);
+				Point topLeft = new Point(content.x - CanvasZoom.FIT_MARGIN + origin.x, content.y - CanvasZoom.FIT_MARGIN + origin.y);
+				viewport.setViewPosition(CanvasZoom.clampViewPosition(topLeft, viewport.getViewSize(), viewport.getExtentSize()));
+				Rectangle kept = keepInView.get();
+				if (kept == null) {
+					kept = firstNodeIfNoneIsSeen(viewport.getViewRect(), origin);
+				}
+				if (kept != null) {
+					bringIntoView(viewport, kept, origin);
+				}
+			}
+		});
+	}
+
+	/**
+	 * Scrolls no further than it takes to see {@code room}, or its top left if it is larger than the view. The viewport is
+	 * moved itself: {@link #scrollRectToVisible} would stop at one that is between the canvas and the scroll pane.
+	 */
+	private static void bringIntoView(JViewport viewport, Rectangle room, Point origin) {
+		Point at = viewport.getViewPosition();
+		Dimension extent = viewport.getExtentSize();
+		int x = room.x + origin.x;
+		int y = room.y + origin.y;
+		Point wanted = new Point(Math.min(x, Math.max(at.x, x + room.width - extent.width)),
+				Math.min(y, Math.max(at.y, y + room.height - extent.height)));
+		viewport.setViewPosition(CanvasZoom.clampViewPosition(wanted, viewport.getViewSize(), extent));
+	}
+
+	/**
+	 * The top left of a network can be empty.
+	 *
+	 * @return the room of the topmost node, the leftmost of several, if no node is whole in {@code view}; else null
+	 */
+	private Rectangle firstNodeIfNoneIsSeen(Rectangle view, Point origin) {
+		Rectangle seen = new Rectangle(view);
+		seen.translate(-origin.x, -origin.y);
+		Rectangle first = null;
+		for (Rectangle node : getNodeBounds()) {
+			if (seen.contains(node)) {
+				return null;
+			}
+			if (first == null || node.y < first.y || node.y == first.y && node.x < first.x) {
+				first = node;
+			}
+		}
+		if (first == null) {
+			return null;
+		}
+		Rectangle around = new Rectangle(first);
+		around.grow(CanvasZoom.FIT_MARGIN, CanvasZoom.FIT_MARGIN);
+		return around;
+	}
+
+	/** @return where each node that can be seen is, at 100% */
+	protected List<Rectangle> getNodeBounds() {
+		List<Rectangle> nodes = new ArrayList<Rectangle>();
+		for (Component c : getComponents()) {
+			if (c instanceof INodeHolderShape && c.isVisible()) {
+				nodes.add(c.getBounds());
+			}
+		}
+		return nodes;
+	}
+
+	/** @return the size that a network has to fit into: with no scroll bars their room counts too */
+	private Dimension roomToFit(JViewport viewport) {
+		JScrollPane pane = paneWithBarsAsNeeded();
+		if (pane == null) {
+			return viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
+		}
+		Insets border = pane.getInsets();
+		return new Dimension(pane.getWidth() - border.left - border.right, pane.getHeight() - border.top - border.bottom);
+	}
+
 	private void applyZoomToFit(double largest) {
 		Rectangle content = getContentBounds();
 		JViewport viewport = getScrollViewport();
@@ -2296,12 +2394,8 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			}
 			return;
 		}
-		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
 		JScrollPane pane = paneWithBarsAsNeeded();
-		if (pane != null) { // none will show, so their room counts too
-			Insets border = pane.getInsets();
-			extent = new Dimension(pane.getWidth() - border.left - border.right, pane.getHeight() - border.top - border.bottom);
-		}
+		Dimension extent = roomToFit(viewport);
 		applyZoom(Math.min(largest, CanvasZoom.fitZoom(content, extent)), null);
 		if (pane != null) {
 			coverOnly(content, pane);

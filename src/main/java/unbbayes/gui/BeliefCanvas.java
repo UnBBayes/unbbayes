@@ -28,6 +28,9 @@ import java.util.Set;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.Function;
+import java.util.function.Supplier;
+
+import java.util.stream.Collectors;
 
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
@@ -655,6 +658,13 @@ public class BeliefCanvas extends UCanvas {
 		super.zoomToFit(largest);
 	}
 
+	/** Opens without the room of a moved card too. */
+	@Override
+	public void zoomToOpen(Supplier<Rectangle> keepInView) {
+		reach = getReach();
+		super.zoomToOpen(keepInView);
+	}
+
 	/** A change of the look and feel changes the fonts, and so the cards. */
 	@Override
 	public void updateUI() {
@@ -915,6 +925,11 @@ public class BeliefCanvas extends UCanvas {
 		Point shift = shift();
 		all.translate(shift.x, shift.y);
 		return all;
+	}
+
+	@Override
+	protected List<Rectangle> getNodeBounds() {
+		return nodes.stream().filter(this::shows).map(this::boxOf).collect(Collectors.toList());
 	}
 
 	private Node nodeAt(Point point) {

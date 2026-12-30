@@ -1074,7 +1074,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	}
 
 	/**
-	 * Shows the whole network once the canvas has its size, never above 100% (#2985). A window gets its size in several steps
+	 * Shows the whole network once the canvas has its size, never above 100% (#2985), or in a small window part of it at 100%
+	 * (#2994). A window gets its size in several steps
 	 * while it opens, so it fits at each of them, until the size has stayed the same for a moment or somebody zooms.
 	 */
 	private void fitWhenOpened() {
@@ -1089,7 +1090,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 					return;
 				}
 				if (jspGraph.isShowing()) {
-					graphPane.zoomToFit(1);
+					graphPane.zoomToOpen(() -> null); // nothing is selected yet
 					fitted[0] = graphPane.getZoom();
 				}
 				end.setRepeats(false);
