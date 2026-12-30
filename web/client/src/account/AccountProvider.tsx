@@ -71,6 +71,8 @@ export interface AccountContextValue {
   openKeep: () => void;
   /** This network moved to the account by its own banner (#1349). It is not offered any more. */
   claimed: (id: string) => void;
+  /** False while a window of the account is open or may still open, so that no other question is asked behind it. */
+  mayAsk: boolean;
   /** Leaves this text for the page that is loaded next, and loads it: the network's, or this page again. */
   goWith: (notice: string | Notice, networkId?: string) => void;
   /** The Share dialog of the open network should open as soon as it is the account's and connected (#1349). */
@@ -97,6 +99,7 @@ export interface AccountContextValue {
 const nothing: AccountContextValue = {
   state: 'off',
   account: null,
+  mayAsk: true,
   refresh: () => Promise.resolve(null),
   openSignIn: () => undefined,
   notify: () => undefined,
@@ -218,6 +221,8 @@ export function AccountProvider({
   const [claimable, setClaimable] = useState<Claimable[]>([]);
   /** The networks the dialog that offers to keep them is open for. */
   const [keeping, setKeeping] = useState<Claimable[] | null>(null);
+  /** The networks to keep were asked for after a sign-in, and the answer has not come. */
+  const [offering, setOffering] = useState(false);
   const [keptTimes, setKeptTimes] = useState(0);
   const [legacyLinks, setLegacyLinks] = useState<ServiceInfo['legacyLinks'] | null>(null);
   const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
@@ -304,10 +309,12 @@ export function AccountProvider({
         };
         if (greeting) {
           waiting = setTimeout(greet, GREETING_MS);
+          setOffering(true);
         }
         // not worth a message if it fails: the next page asks again
         void fetchClaimable(fetcher).then((networks) => {
           if (current) {
+            setOffering(false);
             setClaimable(networks);
             const offer = greeting !== null && networks.length > 0;
             setKeeping(offer ? networks : null);
@@ -320,7 +327,10 @@ export function AccountProvider({
               greet();
             }
           }
-        }, greet);
+        }, () => {
+          setOffering(false);
+          greet();
+        });
       }
       if (!outcome) {
         return;
@@ -410,6 +420,7 @@ export function AccountProvider({
       // after a sign-out in this page they are a guest's again
       claimable: account?.signedIn ? claimable : [],
       openKeep: () => setKeeping(claimable),
+      mayAsk: state !== 'unknown' && !offering && !dialog && !(keeping && account?.signedIn),
       claimed: (id) => {
         setClaimable((networks) => networks.filter((n) => n.id !== id));
         setKeptTimes((n) => n + 1);
@@ -445,7 +456,7 @@ export function AccountProvider({
     }),
     // go and reload are new functions on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, account, refresh, words, openWindow, setNotice, metLimit, refused, claimable, accountDeleted, accountGave, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
+    [state, account, offering, dialog, keeping, refresh, words, openWindow, setNotice, metLimit, refused, claimable, accountDeleted, accountGave, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
   );
 
   const closeKeep = () => {

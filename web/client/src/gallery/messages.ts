@@ -47,6 +47,7 @@ export interface GalleryMessages {
   askWhy: string;
   askEvidence: (evidence: string) => string;
   askGuest: string;
+  askSignIn: string;
   onlyLook: string;
   openCopyAsk: string;
   /** Opens the same window as `open`, from the line about files. */
@@ -149,7 +150,8 @@ const en: GalleryMessages = {
   askTitle: (name) => `Open a copy of "${name}"?`,
   askWhy: 'Everybody works in their own copy. The model stays as it is.',
   askEvidence: (evidence) => `It starts with this evidence: ${evidence}.`,
-  askGuest: 'As a guest, you keep a copy for 7 days after your last edit, in this browser only. To keep it longer, sign in.',
+  askGuest: 'As a guest, you keep a copy for 7 days after your last edit, in this browser only.',
+  askSignIn: 'To keep it longer, sign in.',
   onlyLook: 'Only look',
   openCopyAsk: 'Open a copy…',
   fromUrl: 'From a URL…',
@@ -254,7 +256,8 @@ const pt: GalleryMessages = {
   askTitle: (name) => `Abrir uma cópia de "${name}"?`,
   askWhy: 'Cada pessoa trabalha na própria cópia. O modelo continua como está.',
   askEvidence: (evidence) => `Ela começa com esta evidência: ${evidence}.`,
-  askGuest: 'Como visitante, você fica com uma cópia por 7 dias depois da sua última edição, só neste navegador. Para ficar com ela por mais tempo, entre na sua conta.',
+  askGuest: 'Como visitante, você fica com uma cópia por 7 dias depois da sua última edição, só neste navegador.',
+  askSignIn: 'Para ficar com ela por mais tempo, entre na sua conta.',
   onlyLook: 'Só ver',
   openCopyAsk: 'Abrir uma cópia…',
   fromUrl: 'De uma URL…',
