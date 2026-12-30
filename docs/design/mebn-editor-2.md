@@ -894,6 +894,10 @@ editor (#2885) is there, it takes the first place. The links are the only thing 
 **Keyboard and screen reader,** as on the start page: Tab goes through the left column and then the cards, Enter or Space opens, the focus has its ring, and a card is read as its name, its size and its question, not its picture.
 
 **What Core opens for it.** The start page's cards, links, small pictures and their arrangement are private to Core today. They become one part that takes the words, the actions and one plug-in's examples. Core's own start page is built from the same part, so the two always look alike.
+
+Core also needs **a tab that isn't a model**, for this page: no *Save*, no question when it closes, and only one of it, so opening it again goes to its tab. Today only *Start* is such a tab, and it can't be closed.
+
+**MEDG's and PR-OWL 2's own entries in *New*** open an empty model of their kind, as now. The page is only for MEBN's entry, because its button makes a plain MEBN model.
 The start pages of other plug-ins, such as MEBN Learning, can use it later; that isn't part of this.
 
 **A model without an MFrag** can still happen: its last one was deleted, or *Undo* took it back. It keeps its tab, its header and its side bar, and has in the place of the canvas what is built now: a small card with **Add an MFrag** and **Open an example…**.
@@ -1224,7 +1228,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | The last question is still finishing. Editing resumes when it ends. | A última pergunta ainda está terminando. A edição volta quando ela acabar. |
 | StarTrek.ubf is answering a question. | StarTrek.ubf está respondendo a uma pergunta. |
 | PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
-| Open models in the classic editor | Abrir modelos no editor clássico |
+| Open models in the classic editor · Counts for the models that you open or create from now on. | Abrir os modelos no editor clássico · Vale para os modelos que você abrir ou criar daqui em diante. |
 | Which knowledge base should hold the evidence? | Qual base de conhecimento deve guardar as evidências? |
 | Maximum number of nodes · Allow uncertain conditions | Número máximo de nós · Permitir condições incertas |
 | When the evidence doesn't say whether a condition holds, its probability is used. Only for a condition that is a single true-or-false node. | Quando as evidências não dizem se uma condição vale, a probabilidade dela é usada. Só para uma condição que é um único nó de verdadeiro ou falso. |
