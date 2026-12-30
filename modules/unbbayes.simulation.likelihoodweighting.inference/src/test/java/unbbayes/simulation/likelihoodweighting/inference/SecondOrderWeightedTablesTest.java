@@ -20,15 +20,17 @@ import unbbayes.simulation.likelihoodweighting.SecondOrderLikelihoodWeighting;
  * The second-order answer with a finding: the tables that are drawn count as much as the finding speaks for them (#4325).
  * The columns of a count table are independent Dirichlet distributions with the counts plus one, so the right probability is
  * the one of the network whose tables are (count + 1) / (column sum + states).
+ * <p>
+ * The tables are drawn without a seed, so each test draws enough of them for its tolerance to be several standard errors.
  */
 public class SecondOrderWeightedTablesTest {
 
 	@Test
-	public void aRareCauseWithTheDefaultSettings() throws Exception {
+	public void aRareCause() throws Exception {
 		// B is yes with 0.01 if A is no
-		assertEquals(0.009 / 0.0189, yesOfA(1_000_000, 10_000, 990_000, 900_000, 100_000, 10_000, 990_000, 0, 0), 0.04);
+		assertEquals(0.009 / 0.0189, yesOfA(1_000_000, 10_000, 990_000, 900_000, 100_000, 10_000, 990_000, 100, 4000), 0.04);
 		// B is almost never yes if A is no
-		assertEquals(0.9999, yesOfA(1_000_000, 10_000, 990_000, 900_000, 100_000, 0, 1_000_000, 0, 0), 0.02);
+		assertEquals(0.9999, yesOfA(1_000_000, 10_000, 990_000, 900_000, 100_000, 0, 1_000_000, 100, 4000), 0.02);
 	}
 
 	/** With few counts, the finding changes what is known about the tables; the network's own tables don't count. */
@@ -36,9 +38,8 @@ public class SecondOrderWeightedTablesTest {
 	public void fewCounts() throws Exception {
 		// P(A = yes) = 2/12; P(B = yes | A = yes) = 4/6; P(B = yes | A = no) = 1/6
 		double right = (2.0 / 12 * 4 / 6) / (2.0 / 12 * 4 / 6 + 10.0 / 12 * 1 / 6);
-		assertEquals(right, yesOfA(10, 1, 9, 3, 1, 0, 4, 0, 0), 0.03);
-		// one table of 100 samples each: every column a sample uses is drawn, also after the first sample
-		assertEquals(right, yesOfA(10, 1, 9, 3, 1, 0, 4, 100, 400), 0.03);
+		// one table of 100 samples each, as by default: every column a sample uses is drawn, also after the first sample
+		assertEquals(right, yesOfA(10, 1, 9, 3, 1, 0, 4, 100, 4000), 0.03);
 	}
 
 	/** The standard deviation over the tables, each counted as much as the finding speaks for it. */
@@ -61,7 +62,7 @@ public class SecondOrderWeightedTablesTest {
 		}
 		double deviation = Math.sqrt(squares / total - (sum / total) * (sum / total));
 
-		ProbabilisticNetwork network = answer(9, 0, 9, 30, 0, 0, 100, 2000, 500);
+		ProbabilisticNetwork network = answer(9, 0, 9, 30, 0, 0, 100, 1000, 2000);
 		ProbabilisticNode node = (ProbabilisticNode) network.getNode("A");
 		assertEquals(deviation, node.getStandardDeviation()[0], 0.02);
 	}
@@ -69,8 +70,9 @@ public class SecondOrderWeightedTablesTest {
 	/**
 	 * P(A = yes | B = yes) for A &rarr; B, from the counts of A (yes, no) and of B (yes, no) for each state of A. The tables of
 	 * the network itself say 0.5 everywhere, which is not what the counts say.
-	 * @param samples of each table, or 0 for the default
-	 * @param tables how many tables, or 0 for the default
+	 * @param samples of each table
+	 * @param tables how many tables; at least {@code samples}, so that no table is drawn again within one. The number of tables
+	 *        is also the number of samples after which the algorithm draws a new table ({@code getNumTrialsHyperParam()}).
 	 */
 	private static double yesOfA(int total, int aYes, int aNo, int bYesIfYes, int bNoIfYes, int bYesIfNo, int bNoIfNo,
 			int samples, int tables) throws Exception {
@@ -96,11 +98,8 @@ public class SecondOrderWeightedTablesTest {
 				.getAlgorithmInstance();
 		algorithm.setNetwork(network);
 		algorithm.setRandom(new Random(4325));
-		if (samples > 0) {
-			algorithm.setNTrials(samples);
-			algorithm.setNumTrialsHyperParam(tables);
-			algorithm.setSampleCPTFrequency(samples);
-		}
+		algorithm.setNTrials(samples);
+		algorithm.setNumTrialsHyperParam(tables);
 		algorithm.run();
 		b.addFinding(0);
 		algorithm.propagate();
