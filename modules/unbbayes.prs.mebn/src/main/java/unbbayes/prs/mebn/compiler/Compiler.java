@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.compiler;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -2826,6 +2827,7 @@ public class Compiler implements ICompiler {
 			if (isOverSeveralVariables()) {
 				return evaluateCombinations(sameOVMemo);
 			}
+			Set<Object> matches = hasParentUnderSeveralNames(parentsList) ? new HashSet<Object>() : null;
 			while (hasMoreCombination) {
 				// TODO the test below might be dangerous in multithread application...?
 				if (isSameOVsameEntity(sameOVMemo)) { // only evaluates same entities for same OVs
@@ -2833,7 +2835,7 @@ public class Compiler implements ICompiler {
 						boolean evaluation = this.getBooleanExpressionTree().evaluate();
 						ret = ret || evaluation;
 						if (evaluation) {
-							this.increaseValidParentSetCount();
+							countMatch(matches, parentsList, sameOVMemo);
 							// we cant return immediately because we should count "cardinality"
 						}
 					} else {	// if ALL, then AND
@@ -2841,7 +2843,7 @@ public class Compiler implements ICompiler {
 						if (ret == false) {
 							return false;
 						}
-						this.increaseValidParentSetCount();
+						countMatch(matches, parentsList, sameOVMemo);
 					}
 					expressionWasEvaluated = true; // there was a valid header, so, the return value is valid
 //				} else {
@@ -2889,6 +2891,50 @@ public class Compiler implements ICompiler {
 			return false;
 		}
 		
+		/** Whether a parent is offered under two names or more, as T(s, x) and T(t, x) when s and t are the same entity. */
+		private boolean hasParentUnderSeveralNames(List<TempTableHeader> leaves) {
+			for (TempTableHeader leaf : leaves) {
+				if (leaf.isKnownValue() || leaf.evaluationList == null) {
+					continue;
+				}
+				Set<Integer> parents = new HashSet<Integer>();
+				for (EntityAndArguments state : leaf.evaluationList) {
+					if (state.parent >= 0 && !parents.add(state.parent)) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+		
+		/**
+		 * Counts the combination that the leaves are at, for CARDINALITY. One parent is one match, whatever number of names it has (#4725):
+		 * two combinations are the same if they take the same parents for the same entities of the set's variables.
+		 * @param matches those counted so far; null if no parent has two names, so that each combination is a match of its own
+		 */
+		private void countMatch(Set<Object> matches, List<TempTableHeader> leaves, SameOVMemo memo) {
+			if (matches != null) {
+				List<Integer> parents = new ArrayList<Integer>();
+				Map<String, String> entities = new HashMap<String, String>();
+				for (TempTableHeader leaf : leaves) {
+					if (leaf.isKnownValue()) {
+						continue;
+					}
+					EntityAndArguments state = leaf.getCurrentEntityAndArguments();
+					parents.add(state.parent);
+					for (OVInstance each : state.arguments) {
+						if (memo.varSetNames.contains(each.getOv().getName())) {
+							entities.put(each.getOv().getName(), each.getEntity().getInstanceName());
+						}
+					}
+				}
+				if (!matches.add(Arrays.asList(parents, entities))) {
+					return;
+				}
+			}
+			this.increaseValidParentSetCount();
+		}
+		
 		/** Whether the entities have to belong together (#4192): the set has two variables or more, without the node's own arguments. */
 		private boolean isOverSeveralVariables() {
 			unbbayes.prs.mebn.ssbn.Combinations combinations = this.currentSSBNNode.getCombinations();
@@ -2907,6 +2953,7 @@ public class Compiler implements ICompiler {
 			List<TempTableHeader> leaves = this.getParents();
 			boolean ret = !this.isAny();
 			List<int[]> accepted = memo.getAccepted();
+			Set<Object> matches = hasParentUnderSeveralNames(leaves) ? new HashSet<Object>() : null;
 			for (int[] states : accepted) {
 				for (int i = 0; i < states.length; i++) {
 					if (states[i] >= 0) {
@@ -2915,7 +2962,7 @@ public class Compiler implements ICompiler {
 				}
 				boolean holds = this.getBooleanExpressionTree().evaluate();
 				if (holds) {
-					this.increaseValidParentSetCount();
+					countMatch(matches, leaves, memo);
 				}
 				ret = this.isAny() ? ret || holds : ret && holds;
 				if (!ret && !this.isAny()) {
