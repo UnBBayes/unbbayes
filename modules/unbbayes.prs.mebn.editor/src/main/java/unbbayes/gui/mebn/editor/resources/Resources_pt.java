@@ -447,6 +447,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"newPageAddLine", "Uma MFrag descreve uma parte do que voc\u00ea sabe, como a rela\u00e7\u00e3o entre o relat\u00f3rio de um sensor e a nave que ele viu. Um modelo \u00e9 um conjunto de MFrags."},
 			{"newPageOpen", "Abrir um arquivo\u2026"},
 			{"newPageOpenLine", "Ou solte-o em qualquer lugar desta janela"},
+			{"newPageStarter", "Monte seu primeiro modelo"},
 			{"newPageTutorial", "Primeira pergunta em MEBN, em 15 minutos"},
 			{"newPageNumbers", "N\u00fameros em um modelo MEBN"},
 			{"savePicture", "Salvar como imagem\u2026"},
