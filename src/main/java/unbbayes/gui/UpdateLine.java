@@ -23,8 +23,9 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.util.Shortcuts;
 
 /**
- * The line above the cards of <i>Beliefs</i> that says what an update does, when it changes the network for good, with <i>Update here</i>
- * (#2989; "An update that changes the network for good" in {@code docs/design/core-5.md}). The button isn't the default one and has no key.
+ * The line above the cards of <i>Beliefs</i> that says what an update does, when it changes the network for good, with <i>Update a copy</i>
+ * and <i>Update here</i> (#2989, #3001; "An update that changes the network for good" in {@code docs/design/core-5.md}). <i>Update here</i>
+ * isn't the default one and has no key.
  */
 final class UpdateLine extends JPanel {
 
@@ -33,6 +34,9 @@ final class UpdateLine extends JPanel {
 	private final WrappedText text = new WrappedText(false);
 
 	private final JButton button = new JButton();
+	/** <i>Update a copy</i>, the safe way for an update that changes the network. */
+	private final JButton copy = new JButton();
+	private final Runnable updateCopy;
 	/** The keys of <i>Update now</i>, in the muted colour. */
 	private final JLabel keys = new JLabel(Shortcuts.isMac() ? "\u2318\u21a9" : "Ctrl+Enter") {
 		private static final long serialVersionUID = 1L;
@@ -52,8 +56,11 @@ final class UpdateLine extends JPanel {
 	/** Whether the button was used, so that the keyboard has to go somewhere else when the line goes. */
 	private boolean used;
 
-	/** @param update what the button does */
-	UpdateLine(ResourceBundle words, Runnable update) {
+	/**
+	 * @param update     what the button does
+	 * @param updateCopy what <i>Update a copy</i> does
+	 */
+	UpdateLine(ResourceBundle words, Runnable update, Runnable updateCopy) {
 		super(new BorderLayout(UIScale.scale(12), 0));
 		setName("updateLine");
 		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(16), UIScale.scale(8), UIScale.scale(16)));
@@ -75,12 +82,21 @@ final class UpdateLine extends JPanel {
 			used = true;
 			update.run();
 		});
+		this.updateCopy = updateCopy;
+		copy.setName("updateCopy");
+		copy.setText(words.getString("updateCopy"));
+		copy.addActionListener(e -> {
+			used = true;
+			this.updateCopy.run();
+		});
+		copy.setVisible(false);
 		keys.setName("updateKeys");
 		JPanel middle = new JPanel(new GridBagLayout()); // the button keeps its height beside a text of three lines
 		middle.setOpaque(false);
 		GridBagConstraints beside = new GridBagConstraints();
 		beside.insets = new Insets(0, 0, 0, UIScale.scale(12));
 		middle.add(keys, beside);
+		middle.add(copy, beside);
 		middle.add(button);
 		JLabel mark = new JLabel("!"); // so that the colour isn't the only sign
 		mark.setName("updateMark");
@@ -105,17 +121,31 @@ final class UpdateLine extends JPanel {
 		getAccessibleContext().setAccessibleName(what + rest);
 		button.setText(name);
 		keys.setVisible(byKey);
+		copy.setVisible(false);
 		button.putClientProperty("FlatLaf.style", byKey ? ModelHeader.MAIN_CHOICE : null); // the other one changes the network for good
+	}
+
+	/**
+	 * Offers <i>Update a copy</i> before the other button, after {@link #setText}. It is the blue one, with the keys, when it can be done.
+	 *
+	 * @param not why it can't, or null
+	 */
+	void offerCopy(String not) {
+		copy.setVisible(true);
+		copy.setEnabled(not == null);
+		copy.setToolTipText(not);
+		copy.putClientProperty("FlatLaf.style", not == null ? ModelHeader.MAIN_CHOICE : null);
+		keys.setVisible(not == null);
 	}
 
 	/** Remembers that the keyboard is on the button, before something else takes it. */
 	void keepKeyboard() {
-		used |= button.isFocusOwner();
+		used |= button.isFocusOwner() || copy.isFocusOwner();
 	}
 
 	/** @return whether the keyboard is on the button or the button was used since the last call */
 	boolean takeUsed() {
-		boolean was = used || button.isFocusOwner();
+		boolean was = used || button.isFocusOwner() || copy.isFocusOwner();
 		used = false;
 		return was;
 	}

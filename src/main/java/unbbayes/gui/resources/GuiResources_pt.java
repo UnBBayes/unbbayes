@@ -735,6 +735,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"refusedRange","{0} é {1}"},
         {"refusedStateNot","{0} não é \u201c{1}\u201d"},
         {"refusedUncertain","Evidência incerta de {0}"},
+        {"updateCopy","Atualizar uma c\u00f3pia"},
+        {"updateCopyNotPossible","N\u00e3o foi poss\u00edvel atualizar a c\u00f3pia: o algoritmo n\u00e3o pode ser usado nela."},
         {"refusedImpossible","{0} contradiz o que você observou. Não foi adicionado."},
         {"refusedTooUnlikely","{0} pode acontecer, mas é improvável demais para calcular com o que você observou. Não foi adicionado."},
         {"observationsDropped","Observações retiradas por uma edição em Modelo: {0}"},

@@ -881,7 +881,7 @@ public class NetworkBeliefsTest {
 	}
 
 	/** Like absorption: an update deletes the nodes with a state observed. What it says before that is up to the test. */
-	private static final class Changing extends JunctionTreeAlgorithm {
+	public static final class Changing extends JunctionTreeAlgorithm { // a copy makes its own
 		private Function<Changing, List<INode>> answer = Changing::observed;
 		private boolean newProbabilities;
 		private volatile int updates;
@@ -920,6 +920,7 @@ public class NetworkBeliefsTest {
 			}
 			List<INode> gone = observed();
 			super.propagate();
+			JunctionTreeAlgorithm.checkEvidence(this); // before anything goes
 			gone.forEach(node -> getNet().removeNode((Node) node));
 		}
 	}
@@ -1695,6 +1696,59 @@ public class NetworkBeliefsTest {
 			node.getProbabilityFunction().setValue(i, cells[i]);
 		}
 		return node;
+	}
+
+	/** <i>Update a copy</i> updates a copy, and leaves this network and its waiting evidence as they were (#3001). */
+	@Test
+	public void updateACopyLeavesTheNetworkAsItWas() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		List<NetworkWindow> before = networkWindows();
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateCopy")).doClick(0));
+		await(() -> networkWindows().size() == before.size() + 1
+				&& networkWindows().stream().anyMatch(w -> !before.contains(w) && w.getSingleEntityNetwork().getNode("X") == null));
+		EdtTestSupport.runOnEdt(() -> {
+			assertNotNull(node("X"));
+			assertEquals(1, observed().size());
+			assertTrue(beliefs().getUpdates().isOutOfDate());
+		});
+	}
+
+	/** <i>Open a copy</i> takes what waits for such an update along (#3001). */
+	@Test
+	public void aCopyHasTheEvidenceThatWaits() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		NetworkWindow[] copy = new NetworkWindow[1];
+		EdtTestSupport.runOnEdt(() -> copy[0] = window.getUnbbayesFrame().openCopy(window));
+		await(() -> !copy[0].isCompiling() && copy[0].getBeliefs() != null
+				&& copy[0].getBeliefs().getUpdates().getObservations().size() == 1);
+	}
+
+	/** Evidence that can't all be true: no copy stays, and this window says why (#3001). */
+	@Test
+	public void anImpossibleUpdateOfACopyOpensNone() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("L", 0);
+		click("E", 1);
+		List<NetworkWindow> before = networkWindows();
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateCopy")).doClick(0));
+		await(() -> word("updateImpossible").equals(window.getStatus().getText()));
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before, networkWindows());
+			assertEquals(2, observed().size());
+		});
+	}
+
+	private List<NetworkWindow> networkWindows() {
+		return Arrays.stream(window.getUnbbayesFrame().getDesktop().getAllFrames()).filter(NetworkWindow.class::isInstance)
+				.map(NetworkWindow.class::cast).collect(Collectors.toList());
 	}
 
 	@Test
@@ -3439,6 +3493,9 @@ public class NetworkBeliefsTest {
 			picture(look, "old-");
 			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(true));
 			await(() -> !beliefs().getUpdates().isOutOfDate());
+			switchToChanging(new Changing());
+			click("B", 0);
+			picture(look, "copy-");
 		}
 	}
 
