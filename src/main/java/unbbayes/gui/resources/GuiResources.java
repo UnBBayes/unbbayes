@@ -137,6 +137,7 @@ public class GuiResources extends ListResourceBundle {
 		{"nodePanelValuesOne","1 case: {0}"},
 		{"modelTableValue","Value"},
 		{"modelTableValuesMean","Any number. More is better, so a cost is a number below zero."},
+		{"modelTableFromData","These numbers come from the data and can't be changed here."},
 		{"modelTableDecisionMean","A decision has no probabilities: you decide. Beliefs shows which option is best."},
 		{"nodePanelEdit","Edit\u2026"},
         {"nodePanelTable","Probability table"},

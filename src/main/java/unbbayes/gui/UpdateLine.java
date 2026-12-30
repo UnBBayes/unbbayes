@@ -125,12 +125,13 @@ final class UpdateLine extends JPanel {
 		}
 		away = close == null ? null : new JButton("\u00d7");
 		if (away != null) {
+			// this one stands in one column with the &times; of the table under the canvas, which is this far from the edge
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(16), UIScale.scale(8), UIScale.scale(8)));
 			away.getAccessibleContext().setAccessibleName(words.getString("modelRefusalClose"));
 			away.setToolTipText(words.getString("modelRefusalClose"));
 			away.putClientProperty("JButton.buttonType", "toolBarButton");
 			away.addActionListener(e -> close.run());
 			GridBagConstraints last = new GridBagConstraints();
-			last.insets = new Insets(0, 0, 0, UIScale.scale(12));
 			middle.add(away, last);
 		}
 		JLabel mark = new JLabel("!"); // so that the colour isn't the only sign

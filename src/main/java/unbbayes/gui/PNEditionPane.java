@@ -197,7 +197,8 @@ public class PNEditionPane extends JPanel {
 	/** This is a pane to edit conditional probability functions */
 	private JComponent cpfPane;
 
-	private boolean useFloatingColumn = false;
+	// the window of Core 5.0 keeps the names beside a wide table while it scrolls, unless Options say otherwise (#2987)
+	private boolean useFloatingColumn = WindowStyle.current() == WindowStyle.NEW;
 
 	private JButton btnSearchNode;
 
@@ -974,7 +975,15 @@ public class PNEditionPane extends JPanel {
 		    frozenTable.setRowHeight(table.getTable().getRowHeight()); // each name stays beside its numbers
 		    frozenTable.setEnabled(CptTableModel.statesRefusal(tableOwner) == null);
 		    frozenTable.setToolTipText(CptTableModel.statesRefusal(tableOwner));
-		    if (NumericNodes.isNumber(tableOwner)) {
+		    if (WindowStyle.current() == WindowStyle.NEW) {
+		    	int width = keptColumnWidth(frozenTable, headerValues, cornerTable);
+		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
+		    	names.setPreferredWidth(width);
+		    	names.setWidth(width); // it is read below, before the first layout
+		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(width);
+		    	// each name of a node stands beside its own row of the heading
+		    	cornerTable.setRowHeight(Math.max(1, table.getTable().getTableHeader().getPreferredSize().height / header.getRowCount()));
+		    } else if (NumericNodes.isNumber(tableOwner)) {
 		    	fitFirstColumn(frozenTable);
 		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
 		    	names.setWidth(names.getPreferredWidth()); // it is read below, before the first layout
@@ -1388,6 +1397,17 @@ public class PNEditionPane extends JPanel {
 					+ cells.getColumnModel().getColumnMargin());
 		}
 		names.setPreferredWidth(width);
+	}
+
+	/**
+	 * @return how wide the column that stays in place has to be for the names of the states and of the nodes above (#2987). A
+	 *         very long name is cut, so that the numbers keep their room
+	 */
+	private static int keptColumnWidth(JTable states, List<Object> nodeNames, JTable corner) {
+		fitFirstColumn(states);
+		FontMetrics font = corner.getFontMetrics(corner.getFont().deriveFont(Font.BOLD));
+		int width = nodeNames.stream().mapToInt(name -> font.stringWidth(String.valueOf(name))).max().orElse(0) + UIScale.scale(20);
+		return Math.min(UIScale.scale(320), Math.max(states.getColumnModel().getColumn(0).getPreferredWidth(), width));
 	}
 
 	/** Makes the first column wide enough for the names of the nodes above, but at most twice as wide as it was (issue #2804). */
