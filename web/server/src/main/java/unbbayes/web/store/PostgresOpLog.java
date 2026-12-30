@@ -194,7 +194,9 @@ public class PostgresOpLog implements OpLog {
 	/** {@link #UNCHANGED}, for the networks of one kind. */
 	private static String unchanged(Ownership.State state) {
 		return switch (state) {
-			case GUEST -> "n.owner_guest IS NOT NULL AND " + UNCHANGED;
+			// a copy of a homework that runs isn't deleted for not being edited (#3892)
+			case GUEST -> "n.owner_guest IS NOT NULL AND NOT EXISTS (SELECT 1 FROM homework_copy c WHERE c.network_id = n.id "
+					+ "AND c.keep_until > now()) AND " + UNCHANGED;
 			case LEGACY -> "n.state = 'legacy' AND " + UNCHANGED;
 			case PRIVATE -> throw new IllegalArgumentException("an account's networks do not expire");
 		};
@@ -470,6 +472,16 @@ public class PostgresOpLog implements OpLog {
 	}
 
 	@Override
+	public boolean isHomeworkCopy(String networkId) {
+		try {
+			return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM homework_copy WHERE network_id = ?)",
+					Boolean.class, networkId));
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read network " + networkId, e);
+		}
+	}
+
+	@Override
 	public long countOwned(Ownership owner) {
 		if (owner.needsToken()) {
 			// counting those networks would count strangers'
@@ -479,7 +491,9 @@ public class PostgresOpLog implements OpLog {
 			Long n = owner.ownerUser() != null
 					? jdbc.queryForObject("SELECT count(*) FROM network WHERE deleted_at IS NULL AND owner_user_id = ?",
 							Long.class, owner.ownerUser())
-					: jdbc.queryForObject("SELECT count(*) FROM network WHERE deleted_at IS NULL AND owner_guest = ?",
+					// a guest's copies of homework don't count (#3892)
+					: jdbc.queryForObject("SELECT count(*) FROM network n WHERE deleted_at IS NULL AND owner_guest = ? "
+							+ "AND NOT EXISTS (SELECT 1 FROM homework_copy c WHERE c.network_id = n.id)",
 							Long.class, owner.ownerGuest());
 			return n == null ? 0 : n;
 		} catch (DataAccessException e) {

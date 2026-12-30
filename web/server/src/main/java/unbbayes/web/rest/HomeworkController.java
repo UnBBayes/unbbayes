@@ -1,6 +1,7 @@
 package unbbayes.web.rest;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,13 +20,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.actions.ActionException;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
+import unbbayes.web.auth.GuestCookies;
 import unbbayes.web.homework.ConditionalOnHomework;
+import unbbayes.web.homework.HomeworkCopies;
 import unbbayes.web.homework.HomeworkLists;
 import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Ownership;
 
 /**
  * Giving a network as homework, and the teacher's homework (#3892, design docs/design/web-homework.md §2). For the editor
@@ -55,18 +60,40 @@ public class HomeworkController {
 		}
 	}
 
+	/** The code of a homework's link: what follows {@code #}. */
+	public record Link(String code) {
+	}
+
+	/** The code and the name the student types. */
+	public record Start(String code, String name) {
+	}
+
+	/** A homework as somebody with its link sees it; {@code state} says whether a copy can be started. */
+	public record OfferView(String title, String task, String teacher, String due, String timeZone, String endsAt, String state,
+			List<HomeworkCopies.Mine> mine) {
+		static OfferView of(HomeworkCopies.Offer offer) {
+			HomeworkLists.Homework it = offer.homework();
+			return new OfferView(it.title(), it.task(), it.teacher(), it.due().toString(), it.timeZone().getId(),
+					it.endsAt().toString(), offer.state().name().toLowerCase(Locale.ROOT), offer.mine());
+		}
+	}
+
 	private final Authorizer authorizer;
+	private final HomeworkCopies copies;
+	private final GuestCookies guests;
 	private final NetworkService networks;
 	private final HomeworkLists lists;
 
 	private final long timeoutSeconds;
 
-	HomeworkController(Authorizer authorizer, NetworkService networks, HomeworkLists lists,
-			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
+	HomeworkController(Authorizer authorizer, NetworkService networks, HomeworkLists lists, HomeworkCopies copies,
+			GuestCookies guests, @Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
 		this.timeoutSeconds = timeoutSeconds;
 		this.authorizer = authorizer;
 		this.networks = networks;
 		this.lists = lists;
+		this.copies = copies;
+		this.guests = guests;
 	}
 
 	@PostMapping(path = LISTS, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -82,6 +109,37 @@ public class HomeworkController {
 		NetworkService.Given network = NetworkController.await(networks.given(request.network()), timeoutSeconds);
 		HomeworkLists.Homework made = call(() -> lists.give(owner, network, words));
 		return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(HomeworkView.of(made));
+	}
+
+	/** Somebody with the link asks what it leads to; its code is in the body, so that no log of addresses has it. */
+	@PostMapping(path = LISTS + "/open", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<OfferView> open(@RequestBody Link request, HttpServletRequest http) {
+		Caller caller = caller(http);
+		Ownership mine = caller.kind() == Caller.Kind.USER || caller.kind() == Caller.Kind.GUEST
+				? authorizer.ownershipFor(caller) : null;
+		HomeworkCopies.Offer offer = copies.open(request.code(), mine).orElseThrow(HomeworkController::noSuchLink);
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(OfferView.of(offer));
+	}
+
+	/** Starts a copy. Without an account it is this browser's, as every network of a guest. */
+	@PostMapping(path = LISTS + "/start", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<HomeworkCopies.Mine> start(@RequestBody Start request, HttpServletRequest http,
+			HttpServletResponse response) {
+		// nothing is made, not even a guest, for a link that leads nowhere
+		copies.open(request.code(), null).orElseThrow(HomeworkController::noSuchLink);
+		Caller caller = guests.orNewGuest(caller(http), http, response);
+		Ownership owner = call(() -> authorizer.ownershipFor(caller));
+		if (owner.needsToken()) {
+			throw ApiException.of(NetworkService.NOT_ALLOWED, "a copy of homework is a person's", "Sign in first.");
+		}
+		String client = networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For"));
+		HomeworkCopies.Mine made = call(() -> copies.start(request.code(), request.name(), client, owner))
+				.orElseThrow(HomeworkController::noSuchLink);
+		return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(made);
+	}
+
+	private static ApiException noSuchLink() {
+		return ApiException.of(NetworkService.UNKNOWN_NETWORK, "this link doesn't work", null);
 	}
 
 	@GetMapping(path = LISTS, produces = MediaType.APPLICATION_JSON_VALUE)

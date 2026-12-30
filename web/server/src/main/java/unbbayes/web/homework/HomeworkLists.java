@@ -148,12 +148,21 @@ public class HomeworkLists {
 		jdbc.update("UPDATE homework SET title = ?, task = ?, teacher_name = ?, due = ?, time_zone = ?, ends_at = ?"
 				+ " WHERE owner_user_id = ? AND id = ?", checked.title(), checked.task(), checked.teacher(),
 				Date.valueOf(checked.due()), checked.zone().getId(), Timestamp.from(checked.endsAt()), owner, id);
+		// a copy is kept from the last day on, so it moves with that day
+		jdbc.update("UPDATE homework_copy SET keep_until = ? WHERE homework_id = ?",
+				Timestamp.from(checked.endsAt().plus(HomeworkCopies.KEPT_AFTER_END)), id);
 		return find(owner, id);
 	}
 
 	/** Deletes one of the account's homework; false if it has none with this id. */
 	public boolean delete(UUID owner, UUID id) {
-		return jdbc.update("DELETE FROM homework WHERE owner_user_id = ? AND id = ?", owner, id) > 0;
+		return transaction.execute(status -> {
+			// the typed names go with the list, and a copy is kept 30 days from now at most (design §9)
+			jdbc.update("UPDATE homework_copy SET student_name = NULL, keep_until = LEAST(keep_until, ?) WHERE homework_id IN "
+					+ "(SELECT id FROM homework WHERE owner_user_id = ? AND id = ?)",
+					Timestamp.from(clock.instant().plus(HomeworkCopies.KEPT_AFTER_END)), owner, id);
+			return jdbc.update("DELETE FROM homework WHERE owner_user_id = ? AND id = ?", owner, id) > 0;
+		});
 	}
 
 	private record Checked(String title, String task, String teacher, LocalDate due, ZoneId zone, Instant endsAt) {
@@ -202,6 +211,24 @@ public class HomeworkLists {
 
 	private static ActionException invalid(String message) {
 		return new ActionException(ActionException.INVALID_ARGUMENTS, message, null);
+	}
+
+	/** A homework and whose it is, for its link. */
+	record Linked(Homework homework, UUID owner) {
+	}
+
+	Optional<Linked> byCode(String code) {
+		if (code == null) {
+			return Optional.empty();
+		}
+		return jdbc.query("SELECT " + COLUMNS + ", owner_user_id FROM homework WHERE code = ?",
+				(rs, row) -> new Linked(homework(rs), rs.getObject("owner_user_id", UUID.class)), code).stream().findFirst();
+	}
+
+	/** What the homework keeps of its network. */
+	NetworkService.Given given(UUID id) {
+		return jdbc.queryForObject("SELECT network_name, content, from_gallery FROM homework WHERE id = ?",
+				(rs, row) -> new NetworkService.Given(rs.getString(1), rs.getBytes(2), rs.getString(3)), id);
 	}
 
 	private static String orElse(String value, String other) {
