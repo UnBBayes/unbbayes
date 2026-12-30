@@ -72,7 +72,7 @@ public class BoundsPanelTest {
 	private NetworkWindow window;
 
 	/** Builds the disease and test network with or without ranges and saves it; returns the .net file. */
-	private File saveNetwork(boolean withRanges) {
+	static File saveNetwork(File folder, boolean withRanges) {
 		ActionRegistry actions = ActionRegistry.standard();
 		NetworkSession session = new NetworkSession();
 		String range = withRanges ? ", 'source': 'literature', 'reference': 'study', 'range': [0.005, 0.02]" : "";
@@ -90,7 +90,7 @@ public class BoundsPanelTest {
 			ActionResult result = actions.run(session, call[0], new JSONObject(call[1].replace('\'', '"')));
 			assertTrue(call[0] + ": " + result, result.isOk());
 		}
-		File file = new File(folder.getRoot(), withRanges ? "ranged.net" : "plain.net");
+		File file = new File(folder, withRanges ? "ranged.net" : "plain.net");
 		assertTrue(actions.run(session, "save_network", new JSONObject().put("path", file.getAbsolutePath())).isOk());
 		assertEquals("a side file only with ranges", withRanges, new File(file.getPath() + ".provenance.json").isFile());
 		return file;
@@ -199,7 +199,7 @@ public class BoundsPanelTest {
 	 */
 	@Test
 	public void aPropagatedFindingChangesTheBounds() throws Exception {
-		openAndCompile(saveNetwork(true));
+		openAndCompile(saveNetwork(folder.getRoot(), true));
 		ActionResult prior = waitForAnswer("{}");
 		assertEquals(0.005, prior.getData().getJSONArray("lower").getDouble(0), 1e-4);
 		assertEquals(0.02, prior.getData().getJSONArray("upper").getDouble(0), 1e-4);
@@ -228,7 +228,7 @@ public class BoundsPanelTest {
 	 */
 	@Test
 	public void theBoundsWaitForThePropagation() throws Exception {
-		openAndCompile(saveNetwork(true));
+		openAndCompile(saveNetwork(folder.getRoot(), true));
 		waitForAnswer("{}");
 		assertBeliefInsideItsBounds("before the finding");
 		doubleClickState("Test", "positive", false);
@@ -278,7 +278,7 @@ public class BoundsPanelTest {
 	 */
 	@Test
 	public void likelihoodEvidenceIsInTheBounds() throws Exception {
-		openAndCompile(saveNetwork(true));
+		openAndCompile(saveNetwork(folder.getRoot(), true));
 		waitForAnswer("{}");
 		String before = call(() -> panel().getShown()).getData().getJSONArray("upper").toString();
 		onEdt(() -> {
@@ -302,7 +302,7 @@ public class BoundsPanelTest {
 	/** A "not" finding (Ctrl + double-click) is refused with the reason, never read as a hard finding. */
 	@Test
 	public void aNotFindingIsRefusedByName() throws Exception {
-		openAndCompile(saveNetwork(true));
+		openAndCompile(saveNetwork(folder.getRoot(), true));
 		waitForAnswer("{}");
 		doubleClickState("Test", "positive", true);
 		propagate();
@@ -315,7 +315,7 @@ public class BoundsPanelTest {
 	/** The copy behind the display keeps a number, so its bounds are refused here as the action refuses them (#2803, part 6). */
 	@Test
 	public void aNumberIsRefusedByName() throws Exception {
-		File file = saveNetwork(true);
+		File file = saveNetwork(folder.getRoot(), true);
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(file);
 		ProbabilisticNode size = new ProbabilisticNode();
 		size.setName("Size");
@@ -345,7 +345,7 @@ public class BoundsPanelTest {
 	 */
 	@Test
 	public void aNetworkWithoutRangesHidesTheDisplay() throws Exception {
-		openAndCompile(saveNetwork(false));
+		openAndCompile(saveNetwork(folder.getRoot(), false));
 		doubleClickState("Test", "positive", false);
 		Thread.sleep(500); // give a wrong background answer time to arrive
 		EdtTestSupport.settle();
@@ -361,7 +361,7 @@ public class BoundsPanelTest {
 	 */
 	@Test
 	public void theEvidenceTreeStaysInSight() throws Exception {
-		openAndCompile(saveNetwork(true));
+		openAndCompile(saveNetwork(folder.getRoot(), true));
 		waitForAnswer("{}");
 		assertTreeInSight("after compiling", 6);
 		doubleClickState("Test", "positive", false);
@@ -385,7 +385,7 @@ public class BoundsPanelTest {
 	 */
 	@Test
 	public void aLongMessageInASmallWindowLeavesTheTreeInSight() throws Exception {
-		openAndCompile(saveNetwork(true));
+		openAndCompile(saveNetwork(folder.getRoot(), true));
 		waitForAnswer("{}");
 		onEdt(() -> {
 			frame.setSize(1000, 700);
