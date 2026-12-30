@@ -107,7 +107,7 @@ public class EvidenceTest {
 		});
 	}
 
-	/** PowerLoom is one for the whole program. */
+	/** The user's own record of evidence files, put back after each test. */
 	private Preferences remembered;
 
 	@After
@@ -119,6 +119,7 @@ public class EvidenceTest {
 		}
 	}
 
+	/** PowerLoom is one for the whole program. */
 	@After
 	public void emptyTheKnowledgeBase() throws Exception {
 		if (editor != null && editor.getController().getModelController().getKnowledgeBaseInUse() instanceof PowerLoomKB) {
@@ -1306,7 +1307,7 @@ public class EvidenceTest {
 			}
 			editor.openAsk();
 			editor.getQueryPanel().setNode(editor.getModel().getDomainResidentNode("SRDistance"));
-assertEquals("under the note that a type has no entities", 1,
+			assertEquals("under the note that a type has no entities", 1,
 					all(editor.getQueryPanel(), "queryExample").size());
 			press(all(editor.getQueryPanel(), "queryExample").get(0));
 		});

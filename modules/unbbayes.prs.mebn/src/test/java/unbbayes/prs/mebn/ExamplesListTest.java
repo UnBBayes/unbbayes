@@ -22,7 +22,7 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 
-/** The plug-in's {@code examples.json}: the examples the start page lists, and the evidence that comes with each (#4741). */
+/** The plug-in's {@code examples.json}: the examples <i>File &#8250; Open Example</i> lists, and the evidence that comes with each (#4741). */
 public class ExamplesListTest {
 
 	private static final File TOP = new File("examples");
