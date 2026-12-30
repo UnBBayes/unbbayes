@@ -286,6 +286,58 @@ public class MainToolBarTest {
 		});
 	}
 
+	@Test
+	public void theClassicWindowSwitchesSaveWithItsWindowsToo() throws Throwable {
+		open("classic", new FlatLightLaf());
+		NetworkWindow[] network = new NetworkWindow[1];
+		NoFormatModule[] other = new NoFormatModule[1];
+		EdtTestSupport.runOnEdt(() -> {
+			assertClassicSave(true, null);
+			network[0] = addAsia();
+			network[0].setSelected(true);
+			assertClassicSave(true, null);
+			other[0] = new NoFormatModule();
+			other[0].setSize(200, 100);
+			frame.addWindow(other[0]);
+			other[0].setVisible(true);
+			other[0].setSelected(true);
+			assertClassicSave(false, words.getString("saveOffNoFile"));
+			network[0].setSelected(true);
+			assertClassicSave(true, null);
+			other[0].setSelected(true);
+			other[0].dispose();
+			network[0].setSelected(true);
+			assertClassicSave(true, null);
+		});
+	}
+
+	/** Checks the classic window's two <i>File</i> entries and its tool bar button. */
+	private void assertClassicSave(boolean on, String reason) {
+		int found = 0;
+		for (Component item : menu("fileMenu").getMenuComponents()) {
+			if (item instanceof JMenuItem) {
+				String text = ((JMenuItem) item).getText();
+				if (words.getString("saveItem").equals(text) || words.getString("fileSaveAs").equals(text)
+						|| words.getString("saveAsItem").equals(text)) {
+					found++;
+					assertEquals(text, on, item.isEnabled());
+					assertEquals(text, reason, ((JMenuItem) item).getToolTipText());
+				}
+			}
+		}
+		assertEquals(2, found);
+		int buttons = 0;
+		for (Component c : frame.getJtbFile().getComponents()) {
+			if (c instanceof JButton && (words.getString("saveToolTip").equals(((JButton) c).getToolTipText())
+					|| reason != null && reason.equals(((JButton) c).getToolTipText())
+					|| !c.isEnabled())) {
+				buttons++;
+				assertEquals("button", on, c.isEnabled());
+			}
+		}
+		assertEquals(1, buttons);
+	}
+
 	/** Checks the tool bar's <i>Save</i> and, with the <i>File</i> menu open, both of its entries. */
 	private void assertSave(boolean on, String tooltip) {
 		assertEquals(on, tool("saveItem").isEnabled());

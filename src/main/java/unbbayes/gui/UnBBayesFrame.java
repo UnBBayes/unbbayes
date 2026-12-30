@@ -1,5 +1,10 @@
 package unbbayes.gui;
 
+import javax.swing.event.InternalFrameListener;
+import javax.swing.event.InternalFrameEvent;
+import javax.swing.event.InternalFrameAdapter;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerAdapter;
 import com.formdev.flatlaf.util.UIScale;
 import java.awt.Rectangle;
 import java.awt.Insets;
@@ -144,6 +149,8 @@ public class UnBBayesFrame extends JFrame {
 	private JButton openNet;
 
 	private JButton saveNet;
+	/** <i>Save</i> and <i>Save as</i> of the <i>File</i> menu, which the classic window switches with its windows. */
+	private JMenuItem saveMenuItem, saveAsMenuItem;
 
 	// private JButton learn;
 	private JButton metal;
@@ -648,11 +655,67 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	boolean canSaveWindowInFront() {
 		JInternalFrame selected = getSelectedWindow();
+		if (selected != null && selected.isClosed()) {
+			return false;
+		}
 		if (selected instanceof CasesWindow) {
 			return true;
 		}
 		return selected instanceof UnBBayesModule && !(selected instanceof PageWindow)
 				&& ((UnBBayesModule) selected).getIO() != null;
+	}
+
+	/**
+	 * The classic window has no menu listener and no timer that would look at the window in front, so <i>Save</i> follows
+	 * the windows as they are selected and closed (#4871).
+	 */
+	private void followSaveWithWindows() {
+		final InternalFrameListener follow = new InternalFrameAdapter() {
+			public void internalFrameActivated(InternalFrameEvent e) {
+				switchSave();
+			}
+
+			public void internalFrameDeactivated(InternalFrameEvent e) {
+				switchSave();
+			}
+
+			public void internalFrameClosed(InternalFrameEvent e) {
+				switchSave();
+			}
+		};
+		desktop.addContainerListener(new ContainerAdapter() {
+			public void componentAdded(ContainerEvent e) {
+				if (e.getChild() instanceof JInternalFrame) {
+					JInternalFrame window = (JInternalFrame) e.getChild();
+					window.removeInternalFrameListener(follow); // it comes back after it was an icon
+					window.addInternalFrameListener(follow);
+					switchSave();
+				}
+			}
+
+			public void componentRemoved(ContainerEvent e) {
+				switchSave();
+			}
+		});
+		switchSave();
+	}
+
+	/**
+	 * Switches the classic window's <i>Save</i> entries and button on or off for the window in front. With no window they
+	 * stay on, as they always have there.
+	 */
+	private void switchSave() {
+		JInternalFrame selected = getSelectedWindow();
+		boolean on = selected == null || selected.isClosed() || canSaveWindowInFront();
+		String reason = on ? null : saveOffReason();
+		for (AbstractButton save : new AbstractButton[] { saveMenuItem, saveAsMenuItem }) {
+			save.setEnabled(on);
+			save.setToolTipText(reason);
+		}
+		if (saveNet != null) {
+			saveNet.setEnabled(on);
+			saveNet.setToolTipText(reason != null ? reason : resource.getString("saveToolTip"));
+		}
 	}
 
 	/**
@@ -2280,6 +2343,8 @@ public class UnBBayesFrame extends JFrame {
 		// newMEBN.addActionListener(alNewMEBN);
 		// newOOBN.addActionListener(alNewOOBN);
 		openItem.addActionListener(alOpen);
+		saveMenuItem = saveItem;
+		saveAsMenuItem = saveAsItem;
 		saveItem.addActionListener(alSave);
 		saveAsItem.addActionListener(alSaveAs);
 		exitItem.addActionListener(alExit);
@@ -2997,6 +3062,8 @@ public class UnBBayesFrame extends JFrame {
 			createMainToolBar();
 			return;
 		}
+
+		followSaveWithWindows();
 
 		// add their buttons
 		jtbNew.add(newNet);

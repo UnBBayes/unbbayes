@@ -1423,7 +1423,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 * @see unbbayes.gui.IPersistenceAwareWindow#getIO()
 	 */
 	public BaseIO getIO() {
-		return this.getController().getBaseIO();
+		// a subclass made with the empty constructor has no controller, and nothing to save with
+		return this.getController() == null ? null : this.getController().getBaseIO();
 	}
 
 	/*
