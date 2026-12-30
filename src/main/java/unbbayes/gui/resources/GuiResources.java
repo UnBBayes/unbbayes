@@ -652,6 +652,7 @@ public class GuiResources extends ListResourceBundle {
         {"undoNotUpdate","This update can't be undone."},
         {"moreAtOnceNot","Not with this algorithm: each update changes the network."},
         {"uncertainTakenBack","Uncertain evidence taken back"},
+        {"nodeSelected","selected"},
         {"listDecisions","Decisions"},
         {"listDepends","depends"},
         {"evidenceTitle","Evidence"},

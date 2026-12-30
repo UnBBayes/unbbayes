@@ -839,7 +839,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (several.size() > 1) {
 			details.setNodes(several);
 			panel.setTitle(null, canvas.getSelectionText());
-			list.getNodeList().setSelectedNode(null);
+			list.setSelectedNode(null);
 			return;
 		}
 		details.setNode(node);
@@ -848,9 +848,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		} else {
 			panel.setTitle(null, window.getSingleEntityNetwork().getName());
 		}
-		if (list.getNodeList().getSelectedNode() != node) {
-			list.getNodeList().setSelectedNode(node);
-		}
+		list.setSelectedNode(node);
 	}
 
 	// ---- texts

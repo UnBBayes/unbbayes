@@ -429,6 +429,10 @@ public class NetworkBeliefsTest {
 			for (int i = 0; i < nodes.getSize(); i++) {
 				assertFalse("a decision isn't listed twice", nodes.getElementAt(i) instanceof DecisionNode);
 			}
+			beliefs().choose(network.getNode("Drill"));
+			assertEquals("the selected decision says so", Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends, selected"), namesOf(decisions));
+			beliefs().choose(network.getNode("Seismic"));
+			assertEquals(Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends"), namesOf(decisions));
 			beliefs().getList().getNodeList().getFilterField().setText("Drill?");
 			assertEquals("but the filter finds it", 1, beliefs().getList().getNodeList().getList().getModel().getSize());
 		});

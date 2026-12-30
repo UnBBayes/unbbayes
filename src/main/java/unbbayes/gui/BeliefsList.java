@@ -132,6 +132,14 @@ final class BeliefsList extends JPanel {
 		return decisions;
 	}
 
+	/** Shows which node is selected, in whichever part has its row. */
+	void setSelectedNode(Node node) {
+		decisions.setSelected(node);
+		if (nodes.getSelectedNode() != node) {
+			nodes.setSelectedNode(node);
+		}
+	}
+
 	/** @return a new menu <i>List</i> */
 	JPopupMenu menu() {
 		JPopupMenu menu = new JPopupMenu();
