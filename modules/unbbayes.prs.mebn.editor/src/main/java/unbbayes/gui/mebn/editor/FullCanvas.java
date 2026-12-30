@@ -32,6 +32,8 @@ class FullCanvas extends UCanvas {
 	private transient List<FullFrame> frames = new ArrayList<FullFrame>();
 	private transient List<Rectangle> places = new ArrayList<Rectangle>();
 	private MFrag selected;
+	/** What <i>Show</i> has ticked. */
+	private boolean variables = true, states = true;
 
 	FullCanvas(Words words, MapCanvas.Listener listener) {
 		this.words = words;
@@ -46,7 +48,7 @@ class FullCanvas extends UCanvas {
 		List<Dimension> sizes = new ArrayList<Dimension>();
 		for (MFrag mfrag : mfrags) {
 			if (!hidden.contains(mfrag)) {
-				FullFrame frame = new FullFrame(mfrag, words);
+				FullFrame frame = new FullFrame(mfrag, words, variables, states);
 				frames.add(frame);
 				sizes.add(frame.getSize());
 			}
@@ -62,6 +64,20 @@ class FullCanvas extends UCanvas {
 		describe();
 		revalidate();
 		repaint();
+	}
+
+	boolean showsVariables() {
+		return variables;
+	}
+
+	boolean showsStates() {
+		return states;
+	}
+
+	/** What the frames have from the next {@link #show} on. */
+	void setContent(boolean withVariables, boolean withStates) {
+		variables = withVariables;
+		states = withStates;
 	}
 
 	/** Marks an MFrag's frame. @param mfrag null for none */

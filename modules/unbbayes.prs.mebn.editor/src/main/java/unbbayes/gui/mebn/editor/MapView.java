@@ -11,6 +11,7 @@ import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -270,6 +271,10 @@ class MapView extends JPanel {
 			});
 			menu.add(item);
 		}
+		if (isFull()) {
+			addBox(menu, "fullVariables", full.showsVariables(), on -> full.setContent(on, full.showsStates()));
+			addBox(menu, "fullStates", full.showsStates(), on -> full.setContent(full.showsVariables(), on));
+		}
 		if (menu.getComponentCount() > 0) {
 			menu.addSeparator();
 		}
@@ -286,6 +291,18 @@ class MapView extends JPanel {
 		menu.addSeparator();
 		addShowAll(menu);
 		return menu;
+	}
+
+	/** A box of the full MTheory: the menu stays open, so that the drawing shows at once what the box does. */
+	private void addBox(JPopupMenu menu, String key, boolean ticked, Consumer<Boolean> action) {
+		JCheckBoxMenuItem item = new JCheckBoxMenuItem(words.get(key), ticked);
+		item.setName(key);
+		item.putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", Boolean.TRUE);
+		item.addActionListener(e -> {
+			action.accept(item.isSelected());
+			open(mfrags);
+		});
+		menu.add(item);
 	}
 
 	private void addShowAll(JPopupMenu menu) {

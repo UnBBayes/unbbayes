@@ -34,7 +34,7 @@ public class FullFrameTest {
 			for (Node node : nodes) {
 				before.add(node.getPosition().x + " " + node.getPosition().y + " " + node.getWidth() + " " + node.getHeight());
 			}
-			FullFrame frame = new FullFrame(mfrag, words);
+			FullFrame frame = new FullFrame(mfrag, words, true, true);
 			Rectangle whole = new Rectangle(frame.getSize());
 			List<Rectangle> bodies = new ArrayList<>();
 			for (int i = 0; i < nodes.size(); i++) {
@@ -55,4 +55,20 @@ public class FullFrameTest {
 			g.dispose();
 		}
 	}
+	/** With both boxes of <i>Show</i> empty, the variables are one line and a resident node has its name alone. */
+	@Test
+	public void withoutVariablesAndStatesTheFrameIsSmaller() throws Exception {
+		MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		MFrag mfrag = starTrek.getDomainMFragList().stream().filter(one -> "DangerToSelf_MFrag".equals(one.getName())).findFirst().get();
+		Words words = new Words();
+		FullFrame all = new FullFrame(mfrag, words, true, true);
+		FullFrame less = new FullFrame(mfrag, words, false, false);
+		assertEquals("s, st: Starship \u00b7 t: TimeStep", less.getVariablesLine());
+		assertEquals(null, all.getVariablesLine());
+		assertEquals(null, less.bodyOf(mfrag.getOrdinaryVariableList().get(0)));
+		assertTrue(less.getSize().height < all.getSize().height);
+		Node resident = mfrag.getResidentNodeList().get(0);
+		assertTrue(less.bodyOf(resident).height < all.bodyOf(resident).height);
+	}
+
 }

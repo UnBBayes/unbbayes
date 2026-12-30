@@ -427,6 +427,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"fullContextsMany", "{0} n\u00f3s de contexto"},
 			{"fullVariablesOne", "1 vari\u00e1vel"},
 			{"fullVariablesMany", "{0} vari\u00e1veis"},
+			{"fullVariables", "Vari\u00e1veis"},
+			{"fullStates", "Estados"},
 			{"mapShow", "Mostrar"},
 			{"mapInputs", "Entradas"},
 			{"mapConditions", "Condi\u00e7\u00f5es"},

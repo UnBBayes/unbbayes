@@ -13,7 +13,9 @@ import java.awt.Shape;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +26,7 @@ import unbbayes.draw.UCanvas;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.OrdinaryVariable;
 
 /**
  * One MFrag of the full MTheory (#4745): a frame with its name, all its nodes in the shapes of <i>Model</i> and at the places they
@@ -34,6 +37,7 @@ class FullFrame {
 	/** Between the frame's line and its nodes, at 100%. */
 	static final int PADDING = 20;
 	private static final int TITLE = 30;
+	private static final int LINE = 16;
 	private static final int ROUND = 12;
 	private static final double HEAD = 8;
 
@@ -43,18 +47,27 @@ class FullFrame {
 	/** Where each node's body is, from the frame's corner. */
 	private final Map<MFragNodeShape, Point> at = new IdentityHashMap<>();
 	private final Dimension size;
+	/** The line under the name that stands for the variables when their nodes are left out; null when they are drawn. */
+	private final String variables;
 
-	FullFrame(MFrag mfrag, Words words) {
+	/**
+	 * @param variables whether the ordinary variables are nodes; else one line under the MFrag's name says them
+	 * @param states    whether a resident node names its states
+	 */
+	FullFrame(MFrag mfrag, Words words, boolean variables, boolean states) {
 		this.mfrag = mfrag;
 		UCanvas canvas = new UCanvas();
 		List<Node> nodes = new ArrayList<Node>();
 		nodes.addAll(mfrag.getResidentNodeList());
 		nodes.addAll(mfrag.getInputNodeList());
 		nodes.addAll(mfrag.getContextNodeList());
-		nodes.addAll(mfrag.getOrdinaryVariableList());
+		if (variables) {
+			nodes.addAll(mfrag.getOrdinaryVariableList());
+		}
+		this.variables = variables || mfrag.getOrdinaryVariableList().isEmpty() ? null : said(mfrag);
 		List<Rectangle> bodies = new ArrayList<>();
 		for (Node node : nodes) {
-			MFragNodeShape shape = new MFragNodeShape(canvas, node, words, null);
+			MFragNodeShape shape = new MFragNodeShape(canvas, node, words, null, states);
 			shapes.add(shape);
 			shapeOf.put(node, shape);
 			bodies.add(shape.getBody());
@@ -64,11 +77,38 @@ class FullFrame {
 		for (int i = 0; i < bodies.size(); i++) {
 			all = i == 0 ? new Rectangle(bodies.get(0)) : all.union(bodies.get(i));
 		}
+		int top = TITLE + (this.variables == null ? 0 : LINE);
 		for (int i = 0; i < bodies.size(); i++) {
-			at.put(shapes.get(i), new Point(bodies.get(i).x - all.x + PADDING, bodies.get(i).y - all.y + TITLE + PADDING));
+			at.put(shapes.get(i), new Point(bodies.get(i).x - all.x + PADDING, bodies.get(i).y - all.y + top + PADDING));
 		}
 		int titleWide = canvas.getFontMetrics(titleFont()).stringWidth(mfrag.getName());
-		size = new Dimension(Math.max(all.width, titleWide) + 2 * PADDING, all.height + TITLE + 2 * PADDING);
+		if (this.variables != null) {
+			titleWide = Math.max(titleWide, canvas.getFontMetrics(lineFont()).stringWidth(this.variables));
+		}
+		size = new Dimension(Math.max(all.width, titleWide) + 2 * PADDING, all.height + top + 2 * PADDING);
+	}
+
+	/** @return the variables with their types, those of a type together: <i>s, st: Starship &middot; t: TimeStep</i> */
+	private static String said(MFrag mfrag) {
+		Map<String, List<String>> types = new LinkedHashMap<String, List<String>>();
+		List<OrdinaryVariable> drawn = new ArrayList<OrdinaryVariable>(mfrag.getOrdinaryVariableList());
+		// in the order in which their nodes are read: from the top, and from the left
+		drawn.sort(Comparator.<OrdinaryVariable>comparingDouble(one -> one.getPosition().y).thenComparingDouble(one -> one.getPosition().x));
+		for (OrdinaryVariable variable : drawn) {
+			types.computeIfAbsent(String.valueOf(variable.getValueType()), type -> new ArrayList<String>()).add(variable.getName());
+		}
+		List<String> parts = new ArrayList<String>();
+		types.forEach((type, names) -> parts.add(String.join(", ", names) + ": " + type));
+		return String.join(" \u00b7 ", parts);
+	}
+
+	/** @return the line that stands for the variables, or null; for tests */
+	String getVariablesLine() {
+		return variables;
+	}
+
+	private static Font lineFont() {
+		return titleFont().deriveFont(Font.PLAIN, titleFont().getSize2D() - 2);
 	}
 
 	MFrag getMFrag() {
@@ -106,6 +146,11 @@ class FullFrame {
 		g.setFont(titleFont());
 		FontMetrics title = g.getFontMetrics();
 		g.drawString(mfrag.getName(), PADDING, (TITLE - title.getHeight()) / 2 + title.getAscent() + 4);
+		if (variables != null) {
+			g.setColor(palette.mutedText());
+			g.setFont(lineFont());
+			g.drawString(variables, PADDING, TITLE + g.getFontMetrics().getAscent());
+		}
 		for (Edge arc : mfrag.getEdges()) {
 			paintArc(g, shapeOf.get(arc.getOriginNode()), shapeOf.get(arc.getDestinationNode()), palette);
 		}
