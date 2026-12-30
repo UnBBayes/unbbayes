@@ -1,5 +1,7 @@
 package unbbayes.draw;
 
+import java.awt.event.KeyListener;
+import java.awt.event.KeyAdapter;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.AbstractAction;
@@ -332,7 +334,6 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 					if (now == null) {
 						return;
 					}
-					getAccessibleContext().setAccessibleName(now.describe(edge));
 					if (!isSelectedState()) {
 						getCanvas().setShapeStateAll(STATE_NONE, null);
 						UShapeLine.this.setState(STATE_SELECTED, null);
@@ -344,15 +345,32 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			});
 			getActionMap().put("open", new AbstractAction() {
 				public void actionPerformed(ActionEvent e) {
-					if (getCanvas().getArcKeys() != null) {
+					// the focus may stay on an arc that was deselected by a click elsewhere
+					if (getCanvas().getArcKeys() != null && isSelectedState()) {
 						getCanvas().getArcKeys().open(edge);
 					}
 				}
 			});
-			getActionMap().put("remove", new AbstractAction() {
-				public void actionPerformed(ActionEvent e) {
-					if (getCanvas().getArcKeys() != null) {
-						getCanvas().getArcKeys().remove(edge);
+			// the canvas's keys (Delete, copy and paste, find, Ctrl/Cmd-click) work also while an arc has the focus
+			addKeyListener(new KeyAdapter() {
+				@Override
+				public void keyPressed(KeyEvent e) {
+					for (KeyListener each : getCanvas().getKeyListeners()) {
+						each.keyPressed(e);
+					}
+				}
+
+				@Override
+				public void keyReleased(KeyEvent e) {
+					for (KeyListener each : getCanvas().getKeyListeners()) {
+						each.keyReleased(e);
+					}
+				}
+
+				@Override
+				public void keyTyped(KeyEvent e) {
+					for (KeyListener each : getCanvas().getKeyListeners()) {
+						each.keyTyped(e);
 					}
 				}
 			});
@@ -363,19 +381,25 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		bound.clear();
 		if (keys != null) {
 			bound.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "open");
-			bound.put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "remove");
-			bound.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), "remove");
-			getAccessibleContext().setAccessibleName(keys.describe(edge));
 		}
 	}
 
 	@Override
 	public AccessibleContext getAccessibleContext() {
+		if (getCanvas() == null || getCanvas().getArcKeys() == null) {
+			return super.getAccessibleContext(); // as before: none
+		}
 		if (accessible == null) {
 			accessible = new AccessibleJComponent() {
 				@Override
 				public AccessibleRole getAccessibleRole() {
 					return AccessibleRole.LABEL;
+				}
+
+				@Override
+				public String getAccessibleName() {
+					ArcKeys keys = getCanvas().getArcKeys();
+					return keys == null || edge == null ? null : keys.describe(edge); // as the arc is now
 				}
 			};
 		}

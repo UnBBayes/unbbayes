@@ -10,6 +10,7 @@ import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -128,6 +129,72 @@ public class ArcKeysTest {
 	}
 
 	@Test
+	public void aDeselectedArcThatKeepsTheFocusIsLeftAlone() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			canvas.setArcKeys(keys);
+			focus(across);
+			canvas.setShapeStateAll(UShape.STATE_NONE, null);
+			press(across, KeyEvent.VK_DELETE);
+			press(across, KeyEvent.VK_ENTER);
+			assertFalse(heard.toString(), heard.toString().contains("remove") || heard.toString().contains("open"));
+		});
+	}
+
+	@Test
+	public void deleteAsksForEverySelectedArcAlsoWithANodeSelected() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			canvas.setArcKeys(keys);
+			UShape c = node("C", 20, 20);
+			UShapeLine other = arc(c, node("D", 500, 20));
+			UShape lone = node("E", 260, 300);
+			across.setState(UShape.STATE_SELECTED, null);
+			other.setState(UShape.STATE_SELECTED, null);
+			press(across, KeyEvent.VK_DELETE);
+			assertTrue(heard.toString(), heard.contains("remove From A to B") && heard.contains("remove From C to D"));
+			heard.clear();
+			lone.setState(UShape.STATE_SELECTED, null);
+			press(across, KeyEvent.VK_DELETE);
+			assertTrue(heard.toString(), heard.contains("remove From A to B") && heard.contains("remove From C to D"));
+			assertEquals("the node is the canvas's", null, lone.getParent());
+			assertEquals("an arc that the caller kept stays", canvas, across.getParent());
+		});
+	}
+
+	@Test
+	public void removingTheSelectedArcTellsTheCaller() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			canvas.setArcKeys(keys);
+			focus(across);
+		});
+		SwingUtilities.invokeAndWait(() -> canvas.remove(across));
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals("[selected From A to B, selected null]", heard.toString());
+			canvas.addShape(across);
+			across.setState(UShape.STATE_NONE, null);
+			across.setState(UShape.STATE_SELECTED, null);
+		});
+		SwingUtilities.invokeAndWait(() -> assertEquals("told again after an undo", "selected From A to B",
+				heard.get(heard.size() - 1)));
+	}
+
+	@Test
+	public void theCanvasKeysWorkWhileAnArcHasTheFocus() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			List<Integer> typed = new ArrayList<Integer>();
+			canvas.addKeyListener(new KeyAdapter() {
+				@Override
+				public void keyPressed(KeyEvent e) {
+					typed.add(e.getKeyCode());
+				}
+			});
+			assertEquals("no name without arc keys", null, across.getAccessibleContext());
+			canvas.setArcKeys(keys);
+			press(across, KeyEvent.VK_F);
+			assertEquals("[" + KeyEvent.VK_F + "]", typed.toString());
+		});
+	}
+
+	@Test
 	public void aDashedArcHasGapsAndIsStillClicked() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			int solid = coloured();
@@ -222,9 +289,16 @@ public class ArcKeysTest {
 		}
 	}
 
+	/** Delete goes to the arc's key listeners, Enter to its binding, as Swing sends them. */
 	private static void press(UShapeLine arc, int key) {
+		KeyEvent event = new KeyEvent(arc, KeyEvent.KEY_PRESSED, 0, 0, key, KeyEvent.CHAR_UNDEFINED);
+		for (java.awt.event.KeyListener each : arc.getKeyListeners()) {
+			each.keyPressed(event);
+		}
 		Object action = arc.getInputMap().get(KeyStroke.getKeyStroke(key, 0));
-		arc.getActionMap().get(action).actionPerformed(new ActionEvent(arc, ActionEvent.ACTION_PERFORMED, ""));
+		if (action != null) {
+			arc.getActionMap().get(action).actionPerformed(new ActionEvent(arc, ActionEvent.ACTION_PERFORMED, ""));
+		}
 	}
 
 	private UShape node(String name, int x, int y) {

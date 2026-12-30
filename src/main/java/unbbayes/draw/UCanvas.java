@@ -1028,6 +1028,55 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 	}
 
+	/** Delete: with arc keys the caller removes each selected arc, so that it can be undone, and the canvas the rest. */
+	private void deleteSelection() {
+		List<UShapeLine> arcs = new ArrayList<UShapeLine>();
+		boolean others = false;
+		if (arcKeys != null) {
+			for (UShape shape : getSelectedShapes()) {
+				if (shape instanceof UShapeLine) {
+					arcs.add((UShapeLine) shape);
+				} else {
+					others = true;
+				}
+			}
+		}
+		if (arcs.isEmpty()) {
+			DeleteSelectedShape();
+			return;
+		}
+		for (UShapeLine arc : arcs) {
+			arcKeys.remove(arc.getEdge());
+		}
+		if (others) {
+			for (UShapeLine arc : arcs) {
+				arc.setState(UShape.STATE_NONE, null); // one that the caller kept stays
+			}
+			DeleteSelectedShape();
+		}
+	}
+
+	@Override
+	public void remove(int index) {
+		Component gone = getComponent(index);
+		boolean focused = arcKeys != null && gone.isFocusOwner();
+		super.remove(index);
+		if (arcKeys != null && gone instanceof UShapeLine) {
+			arcSelectionChanged(); // the selected one may be gone
+			if (focused) {
+				requestFocusInWindow(); // not on to the next arc, which would select it
+			}
+		}
+	}
+
+	@Override
+	public void removeAll() {
+		super.removeAll();
+		if (arcKeys != null) {
+			arcSelectionChanged();
+		}
+	}
+
 	/** Tells the caller of the arcs which one is selected now, once the selection has settled, if that is another one. */
 	void arcSelectionChanged() {
 		SwingUtilities.invokeLater(() -> {
@@ -1628,12 +1677,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 		// Delete, or Backspace (the "delete" key on Mac keyboards), removes the selection
 		if (Shortcuts.isDeleteKey(arg0.getKeyCode())) {
-			UShape selected = arcKeys == null ? null : getSelectedShape();
-			if (selected instanceof UShapeLine) {
-				arcKeys.remove(((UShapeLine) selected).getEdge()); // the caller's arcs are the caller's to remove
-				return;
-			}
-			DeleteSelectedShape();
+			deleteSelection();
 //			Debug.println("Delete");
 		}
 	}
