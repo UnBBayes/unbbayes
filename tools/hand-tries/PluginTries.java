@@ -106,7 +106,6 @@ public final class PluginTries {
 				try {
 					before.onExit().get(30, java.util.concurrent.TimeUnit.SECONDS);
 				} catch (java.util.concurrent.TimeoutException e) {
-					whereItHangs(pid);
 					check(false, "the process of the step before has ended");
 				}
 			}
@@ -285,21 +284,6 @@ public final class PluginTries {
 			}
 			return null;
 		});
-	}
-
-	/** Says what a process that should have ended is doing: its state, and where each of its threads stands. */
-	private static void whereItHangs(long pid) throws Exception {
-		String jdk = System.getenv("PLUGIN_TRIES_JAVA");
-		String jstack = jdk == null ? "jstack" : new File(new File(jdk).getParentFile(), MAC ? "jstack" : "jstack.exe").getPath();
-		String[][] commands = MAC ? new String[][] { { "ps", "-o", "pid,ppid,stat,etime,command", "-p", String.valueOf(pid) }, { jstack, String.valueOf(pid) } }
-				: new String[][] { { jstack, String.valueOf(pid) } };
-		for (String[] command : commands) {
-			File said = new File(out, "hang.txt");
-			ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(said);
-			builder.environment().remove("JAVA_TOOL_OPTIONS"); // or the tool would take a step of the trial
-			builder.start().waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
-			HandTries.say(new String(Files.readAllBytes(said.toPath()), StandardCharsets.UTF_8));
-		}
 	}
 
 	private static void verdict(String what, boolean passed) throws Exception {
