@@ -17,6 +17,10 @@ import org.java.plugin.registry.PluginDescriptor;
 import unbbayes.gui.PageWindow;
 import unbbayes.gui.StartPage;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.controller.mebn.IMEBNMediator;
+import unbbayes.gui.mebn.EditorChoice;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.extension.MEBNWindowBuilder;
 import unbbayes.gui.util.DocsBrowser;
 import unbbayes.io.BaseIO;
 import unbbayes.prs.Graph;
@@ -58,10 +62,7 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 		addInternalFrameListener(new InternalFrameAdapter() {
 			@Override
 			public void internalFrameActivated(InternalFrameEvent e) {
-				if (page != null && !focused) {
-					focused = true;
-					EventQueue.invokeLater(page::focusFirst);
-				}
+				focusOnce();
 			}
 		});
 	}
@@ -82,6 +83,18 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 					examples(), frame);
 			add(page, BorderLayout.CENTER);
 			revalidate();
+			// the main window selects the frame as it adds it, before there is a page to activate
+			if (isSelected()) {
+				focusOnce();
+			}
+		}
+	}
+
+	/** Gives the keys to <i>Add an MFrag</i> the first time the page is in front. */
+	private void focusOnce() {
+		if (page != null && !focused) {
+			focused = true;
+			EventQueue.invokeLater(page::focusFirst);
 		}
 	}
 
@@ -97,8 +110,15 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 		}
 	}
 
-	/** Makes a new model with its first MFrag, in a window beside this page. */
+	/** Makes a new model with its first MFrag, in a window beside this page, in the editor the user has chosen by now. */
 	private void addMFrag() {
+		if (EditorChoice.isClassic()) {
+			MEBNNetworkWindow classic = (MEBNNetworkWindow) new MEBNWindowBuilder().buildUnBBayesModule();
+			getUnbbayesFrame().addWindow(classic);
+			classic.setVisible(true);
+			((IMEBNMediator) classic.getController()).insertDomainMFrag();
+			return;
+		}
 		MEBNEditorWindow window = new MEBNEditorWindow();
 		getUnbbayesFrame().addWindow(window);
 		window.setVisible(true);
