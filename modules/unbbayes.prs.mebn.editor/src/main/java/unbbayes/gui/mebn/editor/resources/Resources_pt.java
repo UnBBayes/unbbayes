@@ -718,6 +718,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"builtArcsMany", "{0} arcos"},
 			{"beliefsNodeGone", "{0} n\u00e3o est\u00e1 mais no modelo."},
 			{"beliefsEntityGone", "{0} n\u00e3o est\u00e1 mais na base de conhecimento."},
+			{"beliefsNotKept", "N\u00e3o foi poss\u00edvel adicionar de novo o que voc\u00ea adicionou para {0}."},
+			{"chooseEntities", "Escolha antes uma entidade para cada argumento."},
 			{"beliefsStale", "O modelo mudou depois desta resposta."},
 			{"print", "Imprimir\u2026"},
 			{"showLog", "Mostrar log"},

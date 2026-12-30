@@ -275,6 +275,11 @@ public class MEBNEditor extends JPanel {
 	/** What the last question was about, to ask it again. */
 	private transient ResidentNode askedNode;
 	private List<String> askedNames = Collections.emptyList();
+	/** Whether the question being started is asked again at once, so that what the user added to its answer is kept. */
+	private boolean keepsAdded;
+	/** The question of the answer in <i>Beliefs</i>; it isn't the last one started after a question that gave no answer. */
+	private transient ResidentNode answeredNode;
+	private transient List<String> answeredNames;
 	/** Whether the model or its evidence has changed since the answer. */
 	private boolean beliefsStale;
 	/** What the canvas and the inspector show, to see what changed. */
@@ -1922,6 +1927,9 @@ public class MEBNEditor extends JPanel {
 
 	/** @param names an entity for each argument of the node */
 	private void ask(ResidentNode node, List<String> names) {
+		boolean keeps = keepsAdded && node == answeredNode && names.equals(answeredNames);
+		keepsAdded = false;
+		List<String> entities = new ArrayList<String>(names);
 		if (run != null || !typedInModel()) {
 			return;
 		}
@@ -1934,7 +1942,18 @@ public class MEBNEditor extends JPanel {
 		Answer[] shown = new Answer[1];
 		QueryRun asked = new QueryRun(fileName == null ? getModel().getName() : fileName, model, query,
 				// its numbers need a second calculation, which must not freeze the window (the model can't change meanwhile)
-				result -> shown[0] = Answer.of(result, query, askedOf), result -> answered(question, query, observations, result, shown[0]), clock);
+				result -> shown[0] = Answer.of(result, query, askedOf), result -> {
+					// read now, not at the press: the old answer can be clicked while the question runs
+					Map<String, String> added = keeps && beliefs.getAnswer() != null ? beliefs.getAnswer().addedByName() : null;
+					answered(question, query, observations, result, shown[0]);
+					if (shown[0] != null && beliefs.getAnswer() == shown[0]) {
+						answeredNode = node;
+						answeredNames = entities;
+						if (added != null) {
+							addAgain(added);
+						}
+					}
+				}, clock);
 		if (!asked.start()) {
 			queryPanel.showState(); // it says who asks
 			return;
@@ -2061,8 +2080,21 @@ public class MEBNEditor extends JPanel {
 		if (askedNode != null && getModel().getDomainResidentNode(askedNode.getName()) == askedNode) {
 			queryPanel.setQuestion(askedNode, askedNames);
 			if (now) {
+				keepsAdded = true;
 				queryPanel.askNow();
+				keepsAdded = false; // nothing was asked
 			}
+		}
+	}
+
+	/** Puts what the user had added to the last answer on the new one, and says what it can't take. */
+	private void addAgain(Map<String, String> added) {
+		if (added.isEmpty()) {
+			return;
+		}
+		List<String> left = beliefs.addAgain(added);
+		if (!left.isEmpty()) {
+			status.setText(words.get("beliefsNotKept", String.join(", ", left)));
 		}
 	}
 
@@ -2106,7 +2138,7 @@ public class MEBNEditor extends JPanel {
 			}
 			String gone = goneFrom(node, entities); // deleted or renamed since the question
 			if (gone != null) {
-				status.setText(words.get("beliefsEntityGone", gone), words.get("askAgain"), () -> MEBNEditor.this.askAgain(false));
+				status.setText(words.get("beliefsEntityGone", gone), words.get("askAgainOpens"), () -> MEBNEditor.this.askAgain(false));
 				return;
 			}
 			header.views.setSelectedIndex(0);

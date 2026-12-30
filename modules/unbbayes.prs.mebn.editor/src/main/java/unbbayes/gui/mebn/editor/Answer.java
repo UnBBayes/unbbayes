@@ -439,6 +439,15 @@ final class Answer {
 		return new ArrayList<Node>(added.keySet());
 	}
 
+	/** @return the state that the user observed here of each node, by the node's name, in the order they were added */
+	Map<String, String> addedByName() {
+		Map<String, String> states = new LinkedHashMap<String, String>();
+		for (Map.Entry<Node, Integer> one : added.entrySet()) {
+			states.put(nameOf(one.getKey()), one.getKey().getStateAt(one.getValue()));
+		}
+		return states;
+	}
+
 	/** @return the state that was observed, here or in the knowledge base; null for none, and for an uncertain observation */
 	String observedState(Node node) {
 		Integer state = added.get(node);

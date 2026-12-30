@@ -75,10 +75,10 @@ public final class NumberNetwork {
 	/** the largest table that MEBN fills; 0 or less for no limit */
 	private final long maxTableCells;
 	private final BooleanSupplier cancelled;
-	/** by the node in the network */
 	/** More observed numbers than this are only counted. */
 	private static final int MOST_NAMES = 5;
 
+	/** by the node in the network */
 	private final Map<Node, SSBNNode> nodes = new IdentityHashMap<Node, SSBNNode>();
 	private final Map<Node, Lpd2Numbers> scripts = new IdentityHashMap<Node, Lpd2Numbers>();
 	/** a helper node says in which range a number is; by the number and the ranges, so that several nodes can use it */
