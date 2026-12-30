@@ -438,7 +438,7 @@ public class Resources extends ListResourceBundle {
 			{"mapKind", "Drawing"},
 			{"mapCards", "Cards"},
 			{"moveFrame", "Move frame"},
-			{"framesArranged", "The frames are arranged."},
+			{"framesArranged", "Frames arranged."},
 			{"mapFull", "Full MTheory"},
 			{"fullInputsOne", "1 input"},
 			{"fullInputsMany", "{0} inputs"},
