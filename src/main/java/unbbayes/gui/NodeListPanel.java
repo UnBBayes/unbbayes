@@ -760,6 +760,8 @@ public class NodeListPanel extends JPanel {
 		private Font plain, bold;
 		private boolean chosen;
 		private String wholeName = "";
+		/** The width the name is measured against, as laid out. */
+		private int room;
 		private transient Node node;
 
 		Row() {
@@ -824,15 +826,14 @@ public class NodeListPanel extends JPanel {
 			Dimension size = shortName.getPreferredSize();
 			shortName.setPreferredSize(new Dimension(Math.min(size.width, values == null ? getWidth() / 3 : getWidth() / 2), size.height));
 			super.doLayout();
+			room = name.getWidth() - (name.getIcon() == null ? 0 : name.getIcon().getIconWidth() + name.getIconTextGap());
 			// bold never costs a name: where only the bold one would be cut, it stays plain (#2989)
-			name.setFont(chosen && name.getFontMetrics(bold).stringWidth(wholeName) <= roomForName() ? bold : plain);
+			name.setFont(chosen && name.getFontMetrics(bold).stringWidth(wholeName) <= room ? bold : plain);
 			if (names != null) { // the label itself cuts a text at its end
-				name.setText(NodeStyle.fitInTheMiddle(name.getFontMetrics(name.getFont()), wholeName, roomForName()));
+				name.setText(NodeStyle.fitWithRoomToSpare(name.getFontMetrics(name.getFont()), wholeName, room));
+				// the label ends inside the gap before the value: where the screen is scaled, the text is drawn wider than measured
+				name.setSize(name.getWidth() + UIScale.scale(4), name.getHeight());
 			}
-		}
-
-		private int roomForName() {
-			return name.getWidth() - (name.getIcon() == null ? 0 : name.getIcon().getIconWidth() + name.getIconTextGap());
 		}
 
 		/** The list lays its rows out only in a window that shows, and it is also painted without one, for pictures. */
@@ -847,7 +848,7 @@ public class NodeListPanel extends JPanel {
 			setSize(width, getPreferredSize().height);
 			doLayout();
 			FontMetrics metrics = name.getFontMetrics(name.getFont());
-			return metrics.stringWidth(wholeName) > roomForName()
+			return metrics.stringWidth(wholeName) > room
 					|| shortName.getFontMetrics(shortName.getFont()).stringWidth(shortName.getText()) > shortName.getWidth()
 							- (shortName.getIcon() == null ? 0 : shortName.getIcon().getIconWidth() + shortName.getIconTextGap());
 		}

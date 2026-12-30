@@ -426,6 +426,9 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			Container decisions = beliefs().getList().getDecisions();
 			assertEquals(Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends"), namesOf(decisions));
+			List<String> tips = tipsOf(decisions);
+			assertTrue("the words of the card's title line: " + tips, tips.get(0).endsWith(GuiWords.of("beliefCardExpectedValue"))
+					&& tips.get(1).endsWith(GuiWords.of("beliefCardForEachResult")));
 			ListModel<Node> nodes = beliefs().getList().getNodeList().getList().getModel();
 			for (int i = 0; i < nodes.getSize(); i++) {
 				assertFalse("a decision isn't listed twice", nodes.getElementAt(i) instanceof DecisionNode);
@@ -437,6 +440,18 @@ public class NetworkBeliefsTest {
 			beliefs().getList().getNodeList().getFilterField().setText("Drill?");
 			assertEquals("but the filter finds it", 1, beliefs().getList().getNodeList().getList().getModel().getSize());
 		});
+	}
+
+	private static List<String> tipsOf(Container container) {
+		List<String> tips = new ArrayList<String>();
+		for (Component each : container.getComponents()) {
+			if (each instanceof AbstractButton) {
+				tips.add(((AbstractButton) each).getToolTipText((MouseEvent) null));
+			} else if (each instanceof Container) {
+				tips.addAll(tipsOf((Container) each));
+			}
+		}
+		return tips;
 	}
 
 	private static List<String> namesOf(Container container) {
@@ -3002,7 +3017,8 @@ public class NetworkBeliefsTest {
 		await(() -> !beliefs().getUpdates().isRunning());
 		assertNotNull(observed().get(node("X")).getLikelihood());
 		assertEquals("knowUncertain", chosen());
-		assertEquals(Collections.singletonList(nameOf("X") + ", " + GuiWords.of("beliefCardUncertain")), evidence());
+		assertEquals("its panel is open, so its row says that it is selected",
+				Collections.singletonList(nameOf("X") + ", " + GuiWords.of("beliefCardUncertain") + ", " + GuiWords.of("nodeSelected")), evidence());
 		assertEquals(0.198, belief("X", 0), 0.001);
 	}
 
