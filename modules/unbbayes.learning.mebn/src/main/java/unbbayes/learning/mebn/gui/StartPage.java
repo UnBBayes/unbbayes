@@ -399,8 +399,8 @@ final class StartPage extends JPanel {
 		sqlite.setEnabled(!off);
 		return Ui.card(false, Ui.text(words.getString("ownTitle"), Font.BOLD, 20f, Ui.palette().text()), Ui.gap(6),
 				Ui.flowing(Ui.escape(words.getString("ownText")), Font.PLAIN, Ui.BODY, Ui.palette().text()), Ui.gap(10), new TablesToModel(), Ui.gap(14),
-				off ? Ui.column(Ui.row(8, folder, sqlite), Ui.gap(6), Ui.caption(missing ? whenOn() : format("needsVersion", OWN_DATA_SINCE)))
-						: Ui.column(Ui.row(8, folder, sqlite), Ui.gap(6), example), Ui.gap(9),
+				off ? Ui.column(Ui.wrapping(8, folder, sqlite), Ui.gap(6), Ui.caption(missing ? whenOn() : format("needsVersion", OWN_DATA_SINCE)))
+						: Ui.wrapping(8, folder, sqlite, example), Ui.gap(9),
 				Ui.flowing(Ui.escape(words.getString("ownNote")), Font.PLAIN, Ui.SMALL, Ui.palette().mutedText()));
 	}
 

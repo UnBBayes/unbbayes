@@ -172,6 +172,76 @@ final class Ui {
 		return p;
 	}
 
+	/** A {@link #row} that goes on in another line below when it doesn't fit the width, as buttons do with a wider font. */
+	static JPanel wrapping(final int gap, final JComponent... parts) {
+		final JPanel p = new JPanel(null) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void setBounds(int x, int y, int width, int height) {
+				boolean other = width != getWidth();
+				super.setBounds(x, y, width, height);
+				if (other) { // as a flowing text: the height depends on it
+					revalidate();
+					SwingUtilities.invokeLater(this::revalidate);
+				}
+			}
+
+			@Override
+			public Dimension getMinimumSize() {
+				int widest = 0;
+				for (JComponent c : parts) {
+					widest = Math.max(widest, c.getPreferredSize().width);
+				}
+				return new Dimension(widest, getPreferredSize().height);
+			}
+
+			@Override
+			public Dimension getPreferredSize() {
+				int line = -gap;
+				for (JComponent c : parts) {
+					line += gap + c.getPreferredSize().width;
+				}
+				return new Dimension(line, flow(getWidth() > 0 ? getWidth() : line, false, gap, parts));
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+
+			@Override
+			public void doLayout() {
+				flow(getWidth(), true, gap, parts);
+			}
+		};
+		p.setOpaque(false);
+		for (JComponent c : parts) {
+			p.add(c);
+		}
+		p.setAlignmentX(0);
+		return p;
+	}
+
+	/** @return the height of the parts in lines of that width, each in the middle of its line */
+	private static int flow(int width, boolean place, int gap, JComponent[] parts) {
+		int y = 0;
+		for (int from = 0, to; from < parts.length; from = to) {
+			int across = parts[from].getPreferredSize().width, high = parts[from].getPreferredSize().height;
+			for (to = from + 1; to < parts.length && across + gap + parts[to].getPreferredSize().width <= width; to++) {
+				across += gap + parts[to].getPreferredSize().width;
+				high = Math.max(high, parts[to].getPreferredSize().height);
+			}
+			for (int i = from, x = 0; place && i < to; i++) {
+				Dimension size = parts[i].getPreferredSize();
+				parts[i].setBounds(x, y + (high - size.height) / 2, size.width, size.height);
+				x += size.width + gap;
+			}
+			y += high + (to < parts.length ? 6 : 0);
+		}
+		return y;
+	}
+
 	static JComponent push() {
 		return (JComponent) Box.createHorizontalGlue();
 	}
