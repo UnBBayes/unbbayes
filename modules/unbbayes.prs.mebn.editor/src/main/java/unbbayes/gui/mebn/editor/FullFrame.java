@@ -72,6 +72,17 @@ class FullFrame {
 			shapeOf.put(node, shape);
 			bodies.add(shape.getBody());
 		}
+		List<Node> everyNode = new ArrayList<Node>(mfrag.getResidentNodeList());
+		everyNode.addAll(mfrag.getInputNodeList());
+		everyNode.addAll(mfrag.getContextNodeList());
+		everyNode.addAll(mfrag.getOrdinaryVariableList());
+		if (NodeRows.isUnplaced(everyNode)) { // the rows that Model gives nodes that nobody has placed
+			List<Dimension> sizes = new ArrayList<>();
+			for (Rectangle body : bodies) {
+				sizes.add(body.getSize());
+			}
+			bodies = NodeRows.of(nodes, sizes, 0);
+		}
 		bodies = NodeSpread.separate(bodies, new ArrayList<Rectangle>()); // no node over another, as in Model
 		Rectangle all = new Rectangle();
 		for (int i = 0; i < bodies.size(); i++) {

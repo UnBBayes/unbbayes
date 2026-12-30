@@ -38,6 +38,8 @@ class FullCanvas extends UCanvas {
 	private transient List<FullFrame> frames = new ArrayList<FullFrame>();
 	private transient List<Rectangle> places = new ArrayList<Rectangle>();
 	private MFrag selected;
+	/** The MFrag whose frame the pointer pressed: it is under the pointer, so selecting it scrolls nothing. */
+	private MFrag pointed;
 	/** Where each frame was put, once the user moved one; null while <i>Arrange</i>'s places hold. */
 	private transient Map<MFrag, Point> kept;
 	/** The frame that the pointer drags, or -1, and where in it the pointer is. */
@@ -159,8 +161,11 @@ class FullCanvas extends UCanvas {
 		selected = mfrag;
 		int at = indexOf(mfrag);
 		describe();
-		if (at >= 0) {
-			scrollRectToVisible(places.get(at));
+		if (mfrag != pointed) {
+			pointed = null;
+			if (at >= 0) {
+				scrollRectToVisible(places.get(at));
+			}
 		}
 		repaint();
 	}
@@ -248,6 +253,7 @@ class FullCanvas extends UCanvas {
 	public void mousePressed(MouseEvent e) {
 		requestFocusInWindow();
 		int at = frameAt(e.getPoint());
+		pointed = at < 0 ? null : frames.get(at).getMFrag();
 		if (at >= 0 && frames.get(at).getMFrag() != selected) {
 			listener.select(frames.get(at).getMFrag());
 		}
@@ -307,6 +313,7 @@ class FullCanvas extends UCanvas {
 
 	@Override
 	public void keyPressed(KeyEvent e) {
+		pointed = null; // from the keyboard on, the selected frame is brought into view
 		int from = indexOf(selected);
 		if (e.getModifiersEx() == InputEvent.ALT_DOWN_MASK && from >= 0) {
 			int right = e.getKeyCode() == KeyEvent.VK_LEFT ? -1 : e.getKeyCode() == KeyEvent.VK_RIGHT ? 1 : 0;

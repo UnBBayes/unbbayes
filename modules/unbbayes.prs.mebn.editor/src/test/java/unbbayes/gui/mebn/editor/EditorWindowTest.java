@@ -530,6 +530,56 @@ public class EditorWindowTest {
 			}
 		}
 	}
+	/** A press on a frame scrolls nothing, or a drag would jump; a choice made elsewhere brings its frame into view. */
+	@Test
+	public void aPressOnAFrameDoesNotScrollTheFullMTheory() throws Exception {
+		on(() -> {
+			button("viewMap").doClick();
+			return null;
+		});
+		on(() -> {
+			((unbbayes.gui.ViewSwitch) find(editor, "mapKind")).setSelectedIndex(1);
+			main.validate();
+			return null;
+		});
+		FullCanvas full = on(() -> (FullCanvas) find(editor, "fullCanvas"));
+		javax.swing.JViewport port = (javax.swing.JViewport) full.getParent();
+		on(() -> {
+			full.setZoom(1);
+			main.validate();
+			port.setViewPosition(new java.awt.Point(0, 0));
+			return null;
+		});
+		unbbayes.prs.mebn.MFrag partly = on(() -> editor.getModel().getDomainMFragList().stream()
+				.filter(one -> full.placeOf(one).intersects(port.getViewRect()) && !port.getViewRect().contains(full.placeOf(one))
+						&& one != editor.getController().getCurrentMFrag())
+				.findFirst().get());
+		on(() -> {
+			java.awt.Rectangle seen = full.placeOf(partly).intersection(port.getViewRect());
+			full.mousePressed(new java.awt.event.MouseEvent(full, java.awt.event.MouseEvent.MOUSE_PRESSED, 0, 0, seen.x + 3,
+					seen.y + 3, 1, false, java.awt.event.MouseEvent.BUTTON1));
+			return null;
+		});
+		on(() -> null); // the selection arrives one event later
+		on(() -> {
+			assertEquals(partly, editor.getController().getCurrentMFrag());
+			assertEquals("the press scrolled nothing", new java.awt.Point(0, 0), port.getViewPosition());
+			full.mouseReleased(new java.awt.event.MouseEvent(full, java.awt.event.MouseEvent.MOUSE_RELEASED, 0, 0, 0, 0, 1, false,
+					java.awt.event.MouseEvent.BUTTON1));
+			java.awt.Rectangle far = null;
+			for (unbbayes.prs.mebn.MFrag mfrag : editor.getModel().getDomainMFragList()) {
+				if (!port.getViewRect().intersects(full.placeOf(mfrag))) {
+					far = full.placeOf(mfrag);
+					full.select(mfrag); // as a choice in the tree does
+					break;
+				}
+			}
+			assertNotNull("a frame outside the window", far);
+			assertTrue("its frame came into view", port.getViewRect().intersects(far));
+			return null;
+		});
+	}
+
 	/** The Map's second drawing has every MFrag as a frame, and a frame that is chosen is the MFrag of the editor (#4745). */
 	@Test
 	public void theFullMTheoryShowsEveryMFrag() throws Exception {

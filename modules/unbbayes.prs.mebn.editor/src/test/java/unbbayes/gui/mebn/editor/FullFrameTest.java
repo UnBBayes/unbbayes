@@ -71,4 +71,26 @@ public class FullFrameTest {
 		assertTrue(less.bodyOf(resident).height < all.bodyOf(resident).height);
 	}
 
+	/** Nodes that nobody has placed are in rows, as in Model: variables at the top, residents at the bottom. */
+	@Test
+	public void nodesWithoutPlacesAreInRows() throws Exception {
+		MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		MFrag mfrag = starTrek.getDomainMFragList().stream().filter(one -> "DangerToSelf_MFrag".equals(one.getName())).findFirst().get();
+		List<Node> nodes = new ArrayList<Node>(mfrag.getResidentNodeList());
+		nodes.addAll(mfrag.getInputNodeList());
+		nodes.addAll(mfrag.getContextNodeList());
+		nodes.addAll(mfrag.getOrdinaryVariableList());
+		for (Node node : nodes) {
+			node.setPosition(100, 100);
+		}
+		FullFrame frame = new FullFrame(mfrag, new Words(), true, true);
+		int resident = frame.bodyOf(mfrag.getResidentNodeList().get(0)).y;
+		for (Node input : mfrag.getInputNodeList()) {
+			assertTrue("the inputs are above the resident", frame.bodyOf(input).y < resident);
+		}
+		List<?> variables = mfrag.getOrdinaryVariableList();
+		assertTrue(variables.size() > 1);
+		assertEquals("the variables are one row", frame.bodyOf((Node) variables.get(0)).y, frame.bodyOf((Node) variables.get(1)).y);
+	}
+
 }

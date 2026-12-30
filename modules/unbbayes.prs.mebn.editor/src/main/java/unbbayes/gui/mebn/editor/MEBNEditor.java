@@ -3498,7 +3498,6 @@ public class MEBNEditor extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		/** A row of nodes goes on in another one when it is wider than the canvas, but never when it is narrower than this. */
-		private static final int LEAST_ROW = 600;
 		/** The space between the outermost nodes and the edge of the canvas when an MFrag is opened. */
 		private static final int BESIDE_NODES = NodeRows.MARGIN - UShape.GAP;
 
@@ -3664,58 +3663,19 @@ public class MEBNEditor extends JPanel {
 			repaint();
 		}
 
-		/** More than half of the nodes have the same place as another one: nobody has placed them. */
 		private boolean isUnplaced(List<MFragNodeShape> shapes) {
-			Map<Object, Integer> at = new HashMap<>();
-			for (MFragNodeShape shape : shapes) {
-				at.merge(Arrays.asList(shape.getNode().getPosition().x, shape.getNode().getPosition().y), 1, Integer::sum);
-			}
-			int shared = 0;
-			for (int nodes : at.values()) {
-				shared += nodes > 1 ? nodes : 0;
-			}
-			return 2 * shared > shapes.size();
-		}
-
-		/** The row of a node's kind. A plug-in's decision or utility node goes with the residents, another type where its arcs allow. */
-		private int rowOf(Node node) {
-			switch (node instanceof IMEBNPluginNode ? Part.OTHER : Part.of(node)) { // a plug-in's class can extend a resident's
-			case VARIABLE:
-				return NodeRows.VARIABLES;
-			case CONTEXT:
-				return NodeRows.CONTEXT;
-			case INPUT:
-				return NodeRows.INPUTS;
-			case OTHER:
-				if (node.getType() == Node.DECISION_NODE_TYPE || node.getType() == Node.UTILITY_NODE_TYPE
-						|| !node.getParents().isEmpty()) {
-					return NodeRows.RESIDENTS;
-				}
-				return node.getChildren().isEmpty() ? NodeRows.CONTEXT : NodeRows.INPUTS;
-			default:
-				return NodeRows.RESIDENTS;
-			}
+			return NodeRows.isUnplaced(shapes.stream().map(MFragNodeShape::getNode).collect(Collectors.toList()));
 		}
 
 		private List<Rectangle> rows(List<? extends UShape> shapes) {
+			List<Node> nodes = new ArrayList<>();
 			List<Dimension> sizes = new ArrayList<>();
-			int[] kinds = new int[shapes.size()];
-			Map<Node, Integer> index = new IdentityHashMap<>();
 			for (UShape shape : shapes) {
-				kinds[sizes.size()] = rowOf(shape.getNode());
-				index.put(shape.getNode(), sizes.size());
+				nodes.add(shape.getNode());
 				sizes.add(shape instanceof MFragNodeShape ? ((MFragNodeShape) shape).getBody().getSize() : shape.getSize());
 			}
-			List<int[]> arcs = new ArrayList<>();
-			for (UShape shape : shapes) {
-				for (Node child : shape.getNode().getChildren()) {
-					if (index.containsKey(child)) {
-						arcs.add(new int[] {index.get(shape.getNode()), index.get(child)});
-					}
-				}
-			}
-			return NodeRows.arrange(sizes, kinds, arcs, Math.max(LEAST_ROW, canvasScroll == null ? 0
-					: canvasScroll.getWidth())); // not the viewport's, which changes when a bar comes
+			return NodeRows.of(nodes, sizes, canvasScroll == null ? 0
+					: canvasScroll.getWidth()); // not the viewport's, which changes when a bar comes
 		}
 
 		private List<MFragNodeShape> nodeShapes() {
