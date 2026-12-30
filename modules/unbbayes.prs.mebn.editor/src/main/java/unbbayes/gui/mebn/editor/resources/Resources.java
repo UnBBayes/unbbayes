@@ -657,6 +657,7 @@ public class Resources extends ListResourceBundle {
 			{"tableToKnowOne", "1 thing to know"},
 			{"tableToKnowMany", "{0} things to know"},
 			{"tableByPlugin", "A plug-in reads this table. It is checked when you click Apply."},
+			{"tableRowOverOne", "Line {0}: the probabilities add up to {1}, not to 1."},
 			{"tableRefused", "The table can't be read."},
 			{"tableSide", "What to insert, and the check"},
 			{"tabInsert", "Insert"},

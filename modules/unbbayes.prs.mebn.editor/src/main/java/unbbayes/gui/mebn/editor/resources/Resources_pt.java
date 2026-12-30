@@ -657,6 +657,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"tableToKnowOne", "1 aviso"},
 			{"tableToKnowMany", "{0} avisos"},
 			{"tableByPlugin", "Um plug-in l\u00ea esta tabela. Ela \u00e9 conferida quando voc\u00ea clica em Aplicar."},
+			{"tableRowOverOne", "Linha {0}: as probabilidades somam {1}, e n\u00e3o 1."},
 			{"tableRefused", "N\u00e3o foi poss\u00edvel ler a tabela."},
 			{"tableSide", "O que inserir e a confer\u00eancia"},
 			{"tabInsert", "Inserir"},
