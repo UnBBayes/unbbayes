@@ -1,10 +1,13 @@
 package unbbayes.prs.mebn.ssbn;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import unbbayes.actions.CompileCost;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.util.Debug;
 
@@ -150,6 +153,57 @@ public final class SSBNTableBudget {
 				throw new SSBNTableTooLargeException(message, name(node), parents, cells, budget);
 			}
 		}
+	}
+
+	/**
+	 * As {@link #checkJunctionTree}, before any table is filled: on a network with the SSBN's nodes, states and arcs, and no tables. The
+	 * arcs into a node whose table is not its states times its parents' (a chain, a search, a number) are left out, so the estimate is never
+	 * too high; {@link #checkJunctionTree} still sees the finished network.
+	 *
+	 * @param ssbn   the SSBN after the structure step
+	 * @param chains the chains of the SSBN; null for none
+	 * @param budget the budget; 0 or less for none
+	 */
+	static void checkJunctionTreeToBe(SSBN ssbn, CountingChains chains, long budget) throws SSBNTableTooLargeException {
+		if (budget <= 0 || ssbn == null || ssbn.getSimpleSsbnNodeList() == null) {
+			return;
+		}
+		ProbabilisticNetwork net = new ProbabilisticNetwork("size");
+		Map<Object, ProbabilisticNode> nodes = new IdentityHashMap<Object, ProbabilisticNode>();
+		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+			nodes.put(node, emptyNode(net, name(node), states(node)));
+		}
+		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+			if (node.getSearch() != null || NumberNetwork.usesNumbers(node) || chains != null && chains.getChain(node) != null) {
+				continue;
+			}
+			ProbabilisticNode child = nodes.get(node);
+			for (SimpleSSBNNode parent : node.getParents()) {
+				if (nodes.containsKey(parent)) {
+					child.getParents().add(nodes.get(parent));
+				}
+			}
+			if (node.getContextParents() != null) {
+				for (SimpleContextNodeFatherSSBNNode context : node.getContextParents()) {
+					if (!nodes.containsKey(context)) {
+						nodes.put(context, emptyNode(net, "context" + nodes.size(), states(context)));
+					}
+					child.getParents().add(nodes.get(context));
+				}
+			}
+		}
+		checkJunctionTree(net, budget);
+	}
+
+	/** @return a node of the network, with a number of states and no table */
+	private static ProbabilisticNode emptyNode(ProbabilisticNetwork net, String name, long states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		for (long i = 0; i < states; i++) {
+			node.appendState(String.valueOf(i));
+		}
+		net.addNode(node);
+		return node;
 	}
 
 	/** @return the sentence that says why a refused node has no chain (#2593), after a space */

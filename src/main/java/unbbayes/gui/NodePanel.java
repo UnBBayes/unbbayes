@@ -8,6 +8,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
@@ -21,7 +22,6 @@ import javax.swing.JPanel;
 import unbbayes.gui.table.CptTableModel;
 import javax.swing.JButton;
 import java.util.List;
-import java.util.Locale;
 import java.util.ArrayList;
 import java.awt.BorderLayout;
 import javax.swing.JTextArea;
@@ -42,8 +42,6 @@ import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.id.DecisionNode;
-import unbbayes.gui.table.TableNumber;
-import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.id.UtilityNode;
 
 /**
@@ -67,6 +65,7 @@ final class NodePanel extends JPanel {
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
 	private final JPanel states = column();
 	private final NodeAppearance appearance;
+	private final NodeTableLine table;
 	private final JLabel statesTitle = new JLabel();
 	private final JButton statesEdit = NodeValueList.link("");
 	private final JPanel statesList = column();
@@ -86,6 +85,7 @@ final class NodePanel extends JPanel {
 	NodePanel(GraphPane canvas, ResourceBundle words) {
 		this.canvas = canvas;
 		appearance = new NodeAppearance(canvas, words);
+		table = new NodeTableLine(words);
 		this.words = words;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
@@ -112,12 +112,13 @@ final class NodePanel extends JPanel {
 		states.add(statesList);
 		states.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(states);
-		about.add(left(appearance));
-		about.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(left(dependsTitle));
 		about.add(Box.createVerticalStrut(UIScale.scale(6)));
 		about.add(depends);
 		about.add(arcHint);
+		about.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(left(table));
+		about.add(left(appearance));
 		add(about);
 		networkName.setName("networkName");
 		networkSize.setName("networkSize");
@@ -144,6 +145,16 @@ final class NodePanel extends JPanel {
 	/** @return the shape of the node's kind, as the list of the nodes shows it */
 	Icon shapeOf(Node shown) {
 		return NodeShape.of(shown);
+	}
+
+	/** @param opener opens the table of a node, for <i>Edit table</i> */
+	void setTableOpener(Consumer<Node> opener) {
+		table.setOpener(opener);
+	}
+
+	/** Call it when a number of a table was changed: the line about the table says what it is like now. */
+	void tableChanged() {
+		table.show(node);
 	}
 
 	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
@@ -205,6 +216,7 @@ final class NodePanel extends JPanel {
 		}
 		about.setVisible(node != null);
 		appearance.show(node);
+		table.show(node);
 		networkName.setVisible(node == null && selected <= 1);
 		networkSize.setVisible(node == null && selected <= 1);
 		if (node == null) {
@@ -242,11 +254,10 @@ final class NodePanel extends JPanel {
 		repaint();
 	}
 
-	/** Shows the node's states: their names on one line, or a field for each. A utility has values instead. */
+	/** Shows the node's states: their names on one line, or a field for each. A utility has none. */
 	private void showStates() {
-		states.setVisible(true);
+		states.setVisible(!(node instanceof UtilityNode));
 		if (node instanceof UtilityNode) {
-			showValues((UtilityNode) node);
 			return;
 		}
 		boolean decision = node instanceof DecisionNode;
@@ -291,29 +302,6 @@ final class NodePanel extends JPanel {
 			}
 		});
 		statesList.add(left(add));
-	}
-
-	/** A utility has values instead of states: how many cases there are, and the lowest and the highest value (#2987). */
-	private void showValues(UtilityNode utility) {
-		statesTitle.setText(words.getString("nodePanelValues"));
-		statesTitle.setFont(PartButton.font(Font.BOLD, 13f));
-		statesEdit.setVisible(false);
-		stateFields.clear();
-		removeButtons.clear();
-		statesList.removeAll();
-		PotentialTable values = utility.getProbabilityFunction();
-		float lowest = values.getValue(0);
-		float highest = lowest;
-		for (int i = 1; i < values.tableSize(); i++) {
-			lowest = Math.min(lowest, values.getValue(i));
-			highest = Math.max(highest, values.getValue(i));
-		}
-		Locale locale = Locale.getDefault();
-		String text = values.tableSize() == 1
-				? MessageFormat.format(words.getString("nodePanelValuesOne"), TableNumber.exact(lowest, locale))
-				: MessageFormat.format(words.getString("nodePanelValuesRange"), values.tableSize(),
-						TableNumber.exact(lowest, locale), TableNumber.exact(highest, locale));
-		statesList.add(note("valuesRange", text));
 	}
 
 	private JPanel stateRow(int index) {

@@ -104,6 +104,9 @@ public class SSBNWarning {
 	/** The Bayes-Ball Algorithm made the network, and it can miss a finding or a parent (#4204). It comes with each of its answers. */
 	public final static int BAYES_BALL = 0x000A; 
 
+	/** The findings couldn't be checked together, so some that don't bear on the question may contradict each other (#4652). */
+	public final static int FINDINGS_NOT_CHECKED = 0x000B; 
+
 	/** More names than this are only counted. */
 	private static final int MOST_NAMES = 5;
 
@@ -269,6 +272,9 @@ public class SSBNWarning {
 
 		case BAYES_BALL:
 			return resource.getString("bayesBall");
+
+		case FINDINGS_NOT_CHECKED:
+			return resource.getString("findingsNotChecked");
 		default: 
 				return ""; 
 		
@@ -342,6 +348,10 @@ public class SSBNWarning {
 
 		case BAYES_BALL:
 			explanation.append(resource.getString("bayesBallAdvice"));
+			break; 
+
+		case FINDINGS_NOT_CHECKED:
+			explanation.append(resource.getString("findingsNotCheckedAdvice"));
 			break; 
 		default: 
 			break; 

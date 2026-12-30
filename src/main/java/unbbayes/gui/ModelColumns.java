@@ -46,6 +46,11 @@ final class ModelColumns extends EditorColumns {
 		this(canvas, middle, new NodeListPanel(words), new SidePanel(), words);
 	}
 
+	/** @return what the panel says about the selected node */
+	NodePanel getAboutNode() {
+		return about;
+	}
+
 	private ModelColumns(GraphPane canvas, Component middle, NodeListPanel nodes, SidePanel nodePanel, ResourceBundle words) {
 		super(nodes, middle, nodePanel, words);
 		this.canvas = canvas;

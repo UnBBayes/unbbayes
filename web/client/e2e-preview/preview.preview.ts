@@ -336,38 +336,39 @@ test('first five minutes: no alert nobody asked for', async ({ page }, testInfo)
   expect(seen, 'alerts that appeared in the first five minutes').toEqual([]);
 });
 
-// Back from the editor to the start page (#2162). A browser may restore the start page from its back/forward cache
-// exactly as it was left, "Working…" with every button disabled. Playwright's Chromium switches that cache off, so this
-// test turns it back on; it asserts the page really was restored (pageshow with persisted=true), so it cannot pass by
-// reloading. Chromium only: it is the browser whose cache this models, and the other two behave as their own.
+// Back from the editor to the start page, and Forward again (#2162, #4678). A browser may restore the start page from
+// its back/forward cache exactly as it was left, "Working…" with every button disabled, or load it anew, as Chromium does
+// for a page sent with no-store (#4622). The flow asserts what a person needs either way; the restored page itself is
+// covered by the client test in App.test.tsx. Chromium only, with its back/forward cache on, as people have it:
+// Playwright switches it off, so the test starts a browser of its own.
 test.describe('Back to the start page', () => {
-  test('the start page restored by Back is usable, not stuck on Working…', async ({ browserName, baseURL }, testInfo) => {
-    test.skip(browserName !== 'chromium', 'back/forward cache is modelled in Chromium only');
+  test('after Back the start page is usable, and after Forward an edit made just before is there', async ({ browserName, baseURL }, testInfo) => {
+    test.skip(browserName !== 'chromium', "the browser with its cache on is Chromium's");
     await reserveCreations(1);
     // a browser of its own, started without the flag that switches the cache off, so the other tests are unchanged
     const browser = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'], channel: testInfo.project.use.channel });
     const ownContext = await browser.newContext({ baseURL: baseURL! });
     const page = await ownContext.newPage();
-    await page.addInitScript(() => {
-      window.addEventListener('pageshow', (event) => {
-        (window as unknown as { __restored: boolean[] }).__restored ??= [];
-        (window as unknown as { __restored: boolean[] }).__restored.push(event.persisted);
-      });
-    });
     await page.goto('/');
     await page.getByRole('button', { name: 'New network', exact: true }).click();
     await page.waitForURL(/\?network=/);
     await connected(page);
 
+    // a node, and Back at once
+    await page.getByRole('button', { name: /^Chance node/ }).click();
+    await page.locator('.react-flow__pane').click({ position: { x: 300, y: 200 } });
+    await expect(page.getByTestId('node-Node1')).toBeVisible();
+
     // a page restored from the cache fires no load event, so wait for the navigation to commit only
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((u) => !u.search.includes('network='), { waitUntil: 'commit' });
-    // the first pageshow after Back must be a restore from the cache, or this test proves nothing
-    await expect
-      .poll(() => page.evaluate(() => (window as unknown as { __restored?: boolean[] }).__restored ?? []))
-      .toContain(true);
-    await expect(page.getByText('Working…')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'New network', exact: true })).toBeEnabled();
+    await expect(page.getByText('Working…')).toHaveCount(0);
+
+    await page.goForward({ waitUntil: 'commit' });
+    await page.waitForURL(/\?network=/, { waitUntil: 'commit' });
+    await connected(page);
+    await expect(page.getByTestId('node-Node1')).toBeVisible();
     await harvest(ownContext);
     await browser.close();
   });

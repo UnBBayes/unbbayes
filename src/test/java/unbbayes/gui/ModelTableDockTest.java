@@ -26,6 +26,7 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
@@ -143,16 +144,18 @@ public class ModelTableDockTest {
 			window.getGraphPane().selectNode(node("Payoff"));
 		});
 		settle();
-		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from -70 to 200",
-				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "valuesRange"))
+		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from \u221270 to 200",
+				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "tableSize"))
 						.getText()));
+		EdtTestSupport.runOnEdt(() -> assertEquals("one part says Values, not two", 1,
+				shownWith(window.getNetWindowEdition().getModelColumns().getNodeFields(), "Values")));
 		EdtTestSupport.runOnEdt(() -> {
 			JTable table = window.getTable().getTable();
 			table.setValueAt("-90", table.getRowCount() - 1, 1);
 		});
 		settle();
-		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from -90 to 200",
-				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "valuesRange"))
+		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from \u221290 to 200",
+				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "tableSize"))
 						.getText()));
 	}
 
@@ -177,6 +180,20 @@ public class ModelTableDockTest {
 
 	private static ProbabilisticNetwork asia() throws Exception {
 		return (ProbabilisticNetwork) new NetIO().load(new File(ModelTableDockTest.class.getResource("/testCases/asia.net").toURI()));
+	}
+
+	/** @return how many labels that show in there read this */
+	private static int shownWith(Component in, String text) {
+		if (!in.isVisible()) {
+			return 0;
+		}
+		int found = in instanceof JLabel && text.equals(((JLabel) in).getText()) ? 1 : 0;
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				found += shownWith(child, text);
+			}
+		}
+		return found;
 	}
 
 	private Node node(String name) {

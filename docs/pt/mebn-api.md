@@ -613,7 +613,9 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
 - **Erros têm códigos.** Um nó, entidade ou estado desconhecido, uma evidência que contradiz o arquivo de situação
   ou uma SSBN que não pode ser montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi. Evidências
   que o modelo exclui (com probabilidade zero, a pergunta não tem posterior) dão `IMPOSSIBLE_EVIDENCE`, com a pergunta
-  e as evidências na mensagem; antes do MEBN 1.23.0 essa pergunta era respondida com tudo zero. Uma
+  e as evidências na mensagem; antes do MEBN 1.23.0 essa pergunta era respondida com tudo zero. Desde o MEBN 2.0.0, todas as
+  evidências são conferidas em conjunto, também as que não pesam na pergunta; se essa conferência for grande demais para
+  calcular, a pergunta é respondida e um aviso diz isso. Uma
   pergunta com evidências também é calculada em precisão dupla, porque muitas evidências que se contradizem podem deixar o
   `float32` errado sem nenhum sinal. Onde os dois diferem mais de 1e-5, ou o `float32` dá 0 para um estado que é
   possível, a resposta é a da precisão dupla, e o `getPrecision()` dela diz `float64`. (Sem evidências, um estado ainda

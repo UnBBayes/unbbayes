@@ -2148,17 +2148,18 @@ public class PNEditionPane extends JPanel {
 				}
 			});
 			tableDock.setRepair(columns -> netWindow.getGraphPane().makeColumnsAddUpTo1(columns));
-			tableDock.setWhenChecked(() -> {
-				if (modelColumns != null) {
-					modelColumns.lookLater();
-				}
-			});
 			tableDock.setFill((node, entry) -> {
 				checkIfFilterIsOn();
 				netWindow.getGraphPane().fillTable(node, entry);
 			});
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
+			modelColumns.getAboutNode().setTableOpener(netWindow::openTable);
+			ModelColumns columns = modelColumns;
+			tableDock.setWhenChecked(() -> {
+				columns.getAboutNode().tableChanged(); // what the panel says about the table
+				columns.lookLater();
+			});
 			Component above = centerPanel.getTopComponent();
 			if (above != null) { // the constructor put the empty table there
 				centerPanel.setTopComponent(null);
