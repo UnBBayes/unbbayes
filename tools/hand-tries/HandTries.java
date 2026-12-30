@@ -140,6 +140,9 @@ public final class HandTries {
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
 			check(mfrag() != null, "an MFrag is shown");
+			// the screen is small: maximized, as a user would
+			Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
+			click(waitFor("Maximize", () -> find(frame, c -> "Maximize".equals(tip(c)))));
 		});
 
 		step("draw-node-and-arc", () -> {
@@ -202,6 +205,144 @@ public final class HandTries {
 			check(zoom.get() > back, "Ctrl and the wheel zoom in");
 			click(waitFor("Fit", () -> named("zoomFit")));
 		});
+
+		Object[] made = new Object[1];
+		step("inspector-new-resident", () -> {
+			int count = nodes(mfrag()).size();
+			click(waitFor("the resident tool", () -> named("toolResident")));
+			clickAt(emptySpot(mfrag()));
+			waitFor("one node more", () -> nodes(mfrag()).size() == count + 1 ? Boolean.TRUE : null);
+			press(KeyEvent.VK_ESCAPE);
+			Object node = nodes(mfrag()).get(count);
+			made[0] = call(node, "getName");
+			clickAt(centre(node));
+			inspector("nodeName");
+		});
+
+		step("inspector-states", () -> {
+			click(inspector("editStates"));
+			for (String state : new String[] { "low", "high" }) {
+				Component field = waitFor("the new state's field", () -> {
+					Component found = named("newState");
+					return found == null ? null : find(found, c -> c instanceof JTextComponent);
+				});
+				click(field);
+				type(state);
+				click(waitFor("Add", () -> named("addState")));
+			}
+			waitFor("two states", () -> ((List<?>) call(node(made[0]), "getPossibleValueLinkList")).size() == 2 ? Boolean.TRUE : null);
+			picture("states-page");
+			click(waitFor("back", () -> named("back")));
+		});
+
+		step("inspector-arguments", () -> {
+			int before = ((List<?>) call(node(made[0]), "getOrdinaryVariableList")).size();
+			click(inspector("editArguments"));
+			click(waitFor("Add argument", () -> named("addArgument")));
+			click(waitFor("a variable to add",
+					() -> find(c -> c instanceof javax.swing.JMenuItem && ((javax.swing.JMenuItem) c).getText().contains("\u00b7"))));
+			waitFor("one argument more",
+					() -> ((List<?>) call(node(made[0]), "getOrdinaryVariableList")).size() == before + 1 ? Boolean.TRUE : null);
+			picture("arguments-page");
+			click(waitFor("back", () -> named("back")));
+		});
+
+		step("inspector-description", () -> {
+			click(inspector("description"));
+			type("tried by hand");
+			clickAt(emptySpot(mfrag()));
+			waitFor("the description",
+					() -> "tried by hand".equals(call(node(made[0]), "getDescription")) ? Boolean.TRUE : null);
+		});
+
+		step("inspector-appearance", () -> {
+			clickAt(centre(node(made[0])));
+			click(inspector("colour"));
+			click(inspector("colourBlue"));
+		});
+
+		step("save-and-read-again", () -> {
+			int count = nodes(mfrag()).size();
+			int arcs = edges(mfrag()).size();
+			String shown = (String) call(mfrag(), "getName");
+			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
+			Thread.sleep(2000);
+			Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
+			click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c)))));
+			waitFor("the editor to close", () -> named("mfragCanvas") == null ? Boolean.TRUE : null);
+			open(example);
+			waitFor("the new editor", () -> named("mfragCanvas"));
+			Object mfrag = null;
+			for (Object one : (List<?>) call(model(), "getDomainMFragList")) {
+				if (shown.equals(call(one, "getName"))) {
+					mfrag = one;
+				}
+			}
+			check(mfrag != null, shown + " is read again");
+			check(nodes(mfrag).size() == count, "it has " + count + " nodes: " + nodes(mfrag).size());
+			check(edges(mfrag).size() == arcs, "it has " + arcs + " arcs: " + edges(mfrag).size());
+			Object node = null;
+			for (Object one : nodes(mfrag)) {
+				if (made[0].equals(call(one, "getName"))) {
+					node = one;
+				}
+			}
+			check(node != null, made[0] + " is read again");
+			check(((List<?>) call(node, "getPossibleValueLinkList")).size() == 2, "with its two states");
+			check("tried by hand".equals(call(node, "getDescription")), "with its description");
+		});
+
+		step("save-picture", () -> {
+			click(waitFor("More", () -> named("more")));
+			click(waitFor("Save as picture", () -> menuItem("Save as picture\u2026")));
+			javax.swing.JFileChooser chooser = (javax.swing.JFileChooser) waitFor("the chooser",
+					() -> find(c -> c instanceof javax.swing.JFileChooser));
+			File[] chosen = new File[1];
+			Component field = waitFor("its name field", () -> find(chooser, c -> c instanceof JTextComponent));
+			String name = onEdt(() -> ((JTextComponent) field).getText());
+			chosen[0] = new File(onEdt(() -> chooser.getCurrentDirectory()), name);
+			click(field);
+			press(KeyEvent.VK_ENTER);
+			waitFor("the picture " + chosen[0], () -> chosen[0].length() > 0 ? Boolean.TRUE : null);
+			say("picture saved: " + chosen[0] + ", " + chosen[0].length() + " bytes");
+		});
+
+		step("load-evidence", () -> {
+			click(waitFor("Knowledge base", () -> named("knowledgeBase")));
+			click(waitFor("Load evidence", () -> menuItem("Load evidence\u2026")));
+			choose(new File(example.getParentFile(), "KnowledgeBase_Situation1.plm"));
+			waitFor("observations", () -> findings() > 0 ? Boolean.TRUE : null);
+			say("observations: " + findings());
+		});
+
+		step("ask", () -> {
+			click(waitFor("Ask", () -> named("ask")));
+			waitFor("what to ask", () -> named("queryNodes"));
+		});
+	}
+
+	private static Component menuItem(String words) {
+		return find(c -> c instanceof javax.swing.JMenuItem && words.equals(((javax.swing.JMenuItem) c).getText()));
+	}
+
+	/** A control of the inspector, brought into sight; the panel is opened first if it is folded. */
+	private static Component inspector(String name) throws Exception {
+		if (onEdt(() -> named("nodeName") == null && named("back") == null)) {
+			click(waitFor("Details", () -> named("details")));
+		}
+		Component[] found = new Component[1];
+		onEdt(() -> {
+			// hidden below the fold counts too: scrolled to before it is looked for in sight
+			for (Window window : Window.getWindows()) {
+				found[0] = found[0] != null || !window.isShowing() ? found[0] : find(window, c -> name.equals(c.getName()));
+			}
+			if (found[0] != null) {
+				((JComponent) found[0]).scrollRectToVisible(new java.awt.Rectangle(found[0].getSize()));
+			}
+			return null;
+		});
+		settle();
+		return waitFor(name, () -> named(name));
 	}
 
 	// ---- the model, by reflection: the plug-in's classes are not the agent's
@@ -225,6 +366,30 @@ public final class HandTries {
 	private static Object mfrag() {
 		Component editor = named("mebnEditor");
 		return editor == null ? null : call(call(editor, "getController"), "getCurrentMFrag");
+	}
+
+	private static Object model() {
+		Component editor = named("mebnEditor");
+		return editor == null ? null : call(editor, "getModel");
+	}
+
+	private static Object node(Object name) {
+		for (Object node : nodes(mfrag())) {
+			if (name.equals(call(node, "getName"))) {
+				return node;
+			}
+		}
+		throw new AssertionError("no node " + name);
+	}
+
+	private static int findings() {
+		int count = 0;
+		for (Object mfrag : (List<?>) call(model(), "getDomainMFragList")) {
+			for (Object resident : (List<?>) call(mfrag, "getResidentNodeList")) {
+				count += ((List<?>) call(resident, "getRandomVariableFindingList")).size();
+			}
+		}
+		return count;
 	}
 
 	private static List<?> nodes(Object mfrag) {
@@ -263,9 +428,9 @@ public final class HandTries {
 		JComponent canvas = (JComponent) named("mfragCanvas");
 		return onEdt(() -> {
 			java.awt.Rectangle seen = canvas.getVisibleRect();
-			for (int y = seen.y + 60; y < seen.y + seen.height - 90; y += 20) {
-				for (int x = seen.x + 90; x < seen.x + seen.width - 90; x += 20) {
-					java.awt.Rectangle room = new java.awt.Rectangle(x - 80, y - 50, 160, 100);
+			for (int y = seen.y + 40; y < seen.y + seen.height - 40; y += 10) {
+				for (int x = seen.x + 70; x < seen.x + seen.width - 70; x += 10) {
+					java.awt.Rectangle room = new java.awt.Rectangle(x - 65, y - 30, 130, 60);
 					boolean free = true;
 					for (Object node : nodes(mfrag)) {
 						Object shape = call(canvas, "getNodeUShape", node);
@@ -286,6 +451,11 @@ public final class HandTries {
 
 	private static void open(File file) throws Exception {
 		press(KeyEvent.VK_CONTROL, KeyEvent.VK_O);
+		choose(file);
+	}
+
+	/** Types a file's path into the chooser that is up and confirms it. */
+	private static void choose(File file) throws Exception {
 		Component field = waitFor("the file chooser's name field", () -> {
 			Component chooser = find(c -> c instanceof javax.swing.JFileChooser);
 			return chooser == null ? null : find(chooser, c -> c instanceof JTextComponent);
