@@ -191,8 +191,10 @@ function saveLeftPanel(open: boolean) {
   }
 }
 
-function Flow({ store, messages, fitView = true, layouter, start, model }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
+function Flow({ store, messages: said, fitView = true, layouter, start, model }: CanvasProps) {
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade, teacher } = useNetwork(store);
+  // a homework's teacher (#3892) is told why they may only look, wherever a viewer is told
+  const messages = useMemo(() => (teacher ? { ...said, account: { ...said.account, viewOnlyWhy: said.account.teacherWhy } } : said), [said, teacher]);
   const { state: signIn, account, metLimit, refused, refresh, notify, explain: explainFailure, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -484,9 +486,9 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
     // once `ready` has said whose it is, and the server who is signed in: that decides whether it is noted (#1349)
     // a model is not one of the person's networks
     if (!model && openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
-      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
+      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member && !teacher ? 'link' : 'own'); // a student's copy is not noted here (#3892)
     }
-  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
+  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, teacher, signInEnded]);
   // one that does not open any more leaves the list (§6); while signed out of it, signing in again may open it
   const gone = signIn === 'on' && (deleted || (ended !== null && ended !== 'signed-out'));
   useEffect(() => {
@@ -1506,7 +1508,8 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
         title={doc?.name ?? messages.title}
         badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
-        onShare={canAskToShare && !model ? share : undefined}
+        onShare={model ? model.copyLink : canAskToShare ? share : undefined}
+        shareLabel={model ? messages.gallery.copyLink : undefined}
         exports={
           doc
             ? [
@@ -1871,7 +1874,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
           onClose={() => setExplained(null)}
         />
       )}
-      {!model && explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {!model && explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} teacher={teacher} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
       {chipOpen && own && onlyOwnerEdits && <OnlyWatchNote messages={messages} beside={chipOpen} onSwitchOff={() => {
         // the chip goes away, so the focus goes to what stands for the same dialog
         document.querySelector<HTMLElement>('.share-open')?.focus();

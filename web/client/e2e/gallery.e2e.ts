@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { jar } from '../playwright.config';
-import { EXAMPLES, waitForEditor } from './helpers';
+import { EXAMPLES, waitForEditor, galleryOff } from './helpers';
 
 const SOURCE = 'https://www.bnlearn.com/**';
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -33,6 +33,7 @@ test('a gallery link opens our own copy after the licence and credit, and the ed
 test('the start page loads no model: a file is read only when somebody opens it', async ({ page }) => {
   const files: string[] = [];
   page.on('request', (r) => /\.net(\.gz)?(\?|$)/.test(r.url()) && files.push(r.url()));
+  await galleryOff(page);
   await page.goto('/');
   // without sign-in there are no tabs: by keyboard to the examples, and from there to the window (#4042)
   await page.getByRole('button', { name: 'Browse the gallery' }).press('Enter');

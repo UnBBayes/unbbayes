@@ -17,6 +17,7 @@ A ZIP can hold more than one plug-in: the MEBN one also holds the UBF reader and
 own. Someone who installs the ZIP by hand gets all of them, so the app gets all of them too. assemble writes folders.tsv
 into <plugins>: one line per plug-in folder, with its id, its version and the ZIP it comes from.
 """
+import fnmatch
 import glob
 import hashlib
 import os
@@ -30,6 +31,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ANNOUNCE = os.path.join(os.path.dirname(HERE), "announce")
 RELEASES = "https://github.com/UnBBayes/unbbayes/releases/download"
 FOLDERS = "folders.tsv"
+# the new MEBN editor has no ZIP of its own: it is a folder of MEBN's (#2967)
+MEBN, EDITOR = "unbbayes.prs.mebn", "unbbayes.prs.mebn.editor"
 
 
 class Problem(Exception):
@@ -149,6 +152,15 @@ def assemble(zips, plugins, published=False):
             files[folder], ids[found_id], versions[found_id] = content, (folder, version), version
         if plugin not in versions:
             raise Problem("%s does not hold the plug-in %s" % (name, plugin))
+        # a ZIP built from the checkout carries the new MEBN editor (#2967); the MEBN published today rightly has none
+        if plugin == MEBN and not published:
+            held = contents(path).get(EDITOR, {})
+            # the jar's name has the Maven version, which may say -SNAPSHOT where the descriptor doesn't
+            lacking = [f for f, pattern in (("plugin.xml", "plugin.xml"), ("its jar", EDITOR + "-*.jar"))
+                       if not fnmatch.filter(held, "%s/%s" % (EDITOR, pattern))]
+            if lacking:
+                raise Problem("%s lacks the new MEBN editor (%s/%s): package the module %s before MEBN's ZIP is made, as "
+                              "build-plugins.sh does" % (name, EDITOR, " and ".join(lacking), EDITOR))
         if published and versions[plugin] != pinned[plugin][0]:
             raise Problem("%s holds version %s, published.tsv says %s" % (name, versions[plugin], pinned[plugin][0]))
     shutil.rmtree(plugins, ignore_errors=True)

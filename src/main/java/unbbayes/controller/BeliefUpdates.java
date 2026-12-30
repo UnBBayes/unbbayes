@@ -92,6 +92,24 @@ public class BeliefUpdates {
 		default void unusable(TreeVariable node, Observation observation, RuntimeException why) {
 		}
 
+		/**
+		 * @return whether the window has something of its own to work out from the beliefs as they count now, such as the best plan.
+		 *         An update then runs for it too, also when the beliefs are up to date
+		 */
+		default boolean isCalculationDue() {
+			return false;
+		}
+
+		/**
+		 * Works that out, so that it doesn't keep the interface thread. Unlike the other methods, it is called on the thread of an
+		 * update, after the beliefs are propagated, while the network holds what counts. The window is closed to input if it takes long.
+		 * @param counted what the beliefs count after this update
+		 * @return what takes over the result, run on the interface thread before {@link #beliefsChanged()}; or null
+		 */
+		default Runnable calculate(Map<TreeVariable, Observation> counted) {
+			return null;
+		}
+
 		/** The update failed. The beliefs stay as they were, and out of date. */
 		void failed(Throwable why);
 	}
@@ -471,7 +489,8 @@ public class BeliefUpdates {
 	 * network ({@link #isNetworkChanging()}).
 	 */
 	public void update() {
-		if (isRunning() || isNetworkChanging() || !isOutOfDate() && !isMissing() && !beforeMissing) {
+		if (isRunning() || isNetworkChanging()
+				|| !isOutOfDate() && !isMissing() && !beforeMissing && !window.isCalculationDue()) {
 			return;
 		}
 		final boolean first = beforeMissing;
@@ -526,6 +545,9 @@ public class BeliefUpdates {
 			}
 			showAnswer(result.numbers);
 			updateNanos = result.nanos;
+			if (result.also != null) {
+				result.also.run();
+			}
 			addedThen = new ArrayList<INode>(EnteredEvidence.addedNodes(network));
 		} else {
 			enterCountedAgain(); // the network may hold a part of what was tried
@@ -593,6 +615,8 @@ public class BeliefUpdates {
 		private final List<Refusal> refusals = new ArrayList<Refusal>();
 		private Throwable failure;
 		private long nanos;
+		/** What {@link Window#calculate} gave. */
+		private Runnable also;
 	}
 
 	private static final class Refusal {
@@ -640,6 +664,14 @@ public class BeliefUpdates {
 			result.refusals.clear();
 		}
 		result.nanos = System.nanoTime() - start;
+		if (result.failure == null) {
+			try {
+				result.also = window.calculate(Collections.unmodifiableMap(result.counted));
+			} catch (Exception | StackOverflowError | OutOfMemoryError e) {
+				result.failure = e;
+				result.refusals.clear();
+			}
+		}
 		return result;
 	}
 

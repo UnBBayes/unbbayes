@@ -85,13 +85,15 @@ export interface ViewOnlyNoteProps {
   name: string | null;
   /** They could edit if the owner had not switched it off. */
   watching?: boolean;
+  /** A homework's teacher (#3892): the server makes them no copy. */
+  teacher?: boolean;
   /** The chip, or what the person tried to use. */
   beside: HTMLElement;
   onClose: () => void;
   fetcher?: typeof fetch;
 }
 
-export function ViewOnlyNote({ messages, networkId, name, watching = false, beside, onClose, fetcher = fetch }: ViewOnlyNoteProps) {
+export function ViewOnlyNote({ messages, networkId, name, watching = false, teacher = false, beside, onClose, fetcher = fetch }: ViewOnlyNoteProps) {
   const words = messages.account;
   const { copying, openCopy } = useOpenCopy(messages, networkId, name, fetcher);
   return (
@@ -99,7 +101,7 @@ export function ViewOnlyNote({ messages, networkId, name, watching = false, besi
       label={words.viewOnly}
       text={whyViewOnly(messages, watching)}
       beside={beside}
-      button={{ label: words.openCopy, busy: copying, run: () => void openCopy().then((went) => went || onClose()) }}
+      button={teacher ? undefined : { label: words.openCopy, busy: copying, run: () => void openCopy().then((went) => went || onClose()) }}
       onClose={onClose}
     />
   );
