@@ -236,6 +236,8 @@ class AccountDeletion {
 		}
 		jdbc.update("DELETE FROM network_members WHERE network_id = ? AND user_id = ?", network, to);
 		jdbc.update("UPDATE share_links SET created_by = ? WHERE network_id = ?", to, network);
+		// a homework copy that changes hands is no longer one: the typed name and the tie go (#3892, design §9)
+		jdbc.update("DELETE FROM homework_copy WHERE network_id = ?", network);
 	}
 
 	/**
@@ -280,6 +282,8 @@ class AccountDeletion {
 		jdbc.update("DELETE FROM share_links WHERE created_by IN " + deleted, args);
 		jdbc.update("DELETE FROM network_members WHERE user_id IN " + deleted, args);
 		// their students' copies stay, without the typed names, and are kept 30 days at most (#3892)
+		// held first, so that a copy being started is either seen below or refused
+		jdbc.queryForList("SELECT id FROM homework WHERE owner_user_id IN " + deleted + " FOR UPDATE", args);
 		jdbc.update("UPDATE homework_copy SET student_name = NULL, keep_until = LEAST(keep_until, now() + interval '30 days') "
 				+ "WHERE homework_id IN (SELECT id FROM homework WHERE owner_user_id IN " + deleted + ")", args);
 		jdbc.update("DELETE FROM homework WHERE owner_user_id IN " + deleted, args);

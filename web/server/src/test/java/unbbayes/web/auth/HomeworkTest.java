@@ -409,4 +409,62 @@ class HomeworkTest {
 		assertEquals(201, own.statusCode(), "opening the model makes another network: " + own.body());
 		assertNotEquals(copy, new JSONObject(own.body()).getString("id"));
 	}
+
+	@Test
+	void aCopyThatChangesHandsIsNoLongerHomework() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		TestBrowser student = signedIn("Bia");
+		String copy = copy(student, link, "Bia");
+		signedIn("Caio Entrega");
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		UUID to = jdbc.queryForObject("SELECT id FROM users WHERE display_name = 'Caio Entrega'", UUID.class);
+		jdbc.update("INSERT INTO network_members (network_id, user_id, role, added_at) VALUES (?, ?, 'editor', now())", copy,
+				to);
+
+		HttpResponse<String> gone = student.script("DELETE", "/api/account",
+				new JSONObject().put("handOver", new JSONObject().put(copy, to.toString())).toString());
+
+		assertEquals(204, gone.statusCode(), gone.body());
+		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM homework_copy WHERE network_id = ?", Integer.class, copy));
+	}
+
+	@Test
+	void anAccountsCopyWhoseListIsGoneTakesNoShare() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		OpLog log = on.getBean(OpLog.class);
+		signedIn("Dora Mantem");
+		UUID dora = jdbc.queryForObject("SELECT id FROM users WHERE display_name = 'Dora Mantem'", UUID.class);
+		List<String> kept = new ArrayList<>();
+		for (int i = 0; i < on.getBean(Limits.class).networks() / 2; i++) {
+			String id = UUID.randomUUID().toString();
+			log.create(id, Ownership.ofUser(dora));
+			jdbc.update("INSERT INTO homework_copy (network_id, started_at, keep_until) VALUES (?, now(), now())", id);
+			kept.add(id);
+		}
+		try {
+			copy(guest(), link, "Davi");
+		} finally {
+			kept.forEach(id -> {
+				jdbc.update("DELETE FROM homework_copy WHERE network_id = ?", id);
+				log.delete(id);
+			});
+		}
+	}
+
+	@Test
+	void aChangedLastDayMovesHowLongACopyIsKept() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		String id = lists(teacher).getJSONObject(0).getString("id");
+		copy(guest(), link, "Edu");
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		String days = "SELECT max(keep_until - h.ends_at) = interval '30 days' FROM homework_copy c "
+				+ "JOIN homework h ON h.id = c.homework_id WHERE h.id = ?::uuid";
+		assertTrue(jdbc.queryForObject(days, Boolean.class, id));
+		assertEquals(200, teacher.script("PATCH", "/api/homework/" + id, "{\"due\":\"" + day(50) + "\"}").statusCode());
+		assertTrue(jdbc.queryForObject(days, Boolean.class, id));
+	}
 }

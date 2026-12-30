@@ -51,6 +51,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * order. It was only ever stored for networks that lost nothing by that. Format 1 (without {@code defaultTables}) is
  * not read: a snapshot of another format is skipped, and the network loads from its op log, which is exact. Not kept: the session's undo history, which the service
  * does not use (undo is refused as an op).
+ * <p>
+ * A homework copy's import op holds such a content and nothing else (#3892), so formats {@value #FORMAT_2} and
+ * {@value #FORMAT} must stay readable for as long as copies exist.
  */
 public final class NetworkSnapshots {
 

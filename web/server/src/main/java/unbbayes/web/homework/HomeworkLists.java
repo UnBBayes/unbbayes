@@ -157,6 +157,8 @@ public class HomeworkLists {
 	/** Deletes one of the account's homework; false if it has none with this id. */
 	public boolean delete(UUID owner, UUID id) {
 		return transaction.execute(status -> {
+			// held first, so that a copy being started is either seen below or refused
+			jdbc.queryForList("SELECT id FROM homework WHERE owner_user_id = ? AND id = ? FOR UPDATE", owner, id);
 			// the typed names go with the list, and a copy is kept 30 days from now at most (design §9)
 			jdbc.update("UPDATE homework_copy SET student_name = NULL, keep_until = LEAST(keep_until, ?) WHERE homework_id IN "
 					+ "(SELECT id FROM homework WHERE owner_user_id = ? AND id = ?)",

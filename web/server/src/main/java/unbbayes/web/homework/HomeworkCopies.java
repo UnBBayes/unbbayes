@@ -9,9 +9,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import unbbayes.actions.ActionException;
 import unbbayes.web.limits.Limits;
@@ -61,15 +61,18 @@ public class HomeworkCopies {
 	private final HomeworkLists lists;
 	private final NetworkService networks;
 	private final Limits limits;
+	private final TransactionTemplate transaction;
 	/** One teacher's starts run one at a time, so the limits hold; there is one server (login ADR §2). */
 	private final Object[] locks = new Object[16];
 	private volatile InstantSource clock = InstantSource.system();
 
-	HomeworkCopies(JdbcTemplate jdbc, HomeworkLists lists, NetworkService networks, Limits limits) {
+	HomeworkCopies(JdbcTemplate jdbc, HomeworkLists lists, NetworkService networks, Limits limits,
+			TransactionTemplate transaction) {
 		this.jdbc = jdbc;
 		this.lists = lists;
 		this.networks = networks;
 		this.limits = limits;
+		this.transaction = transaction;
 		for (int i = 0; i < locks.length; i++) {
 			locks[i] = new Object();
 		}
@@ -117,21 +120,38 @@ public class HomeworkCopies {
 			if (!made.isAccepted()) {
 				throw new ActionException(made.code(), made.message(), made.hint());
 			}
-			Instant now = clock.instant();
 			try {
-				jdbc.update("INSERT INTO homework_copy (network_id, homework_id, student_name, started_at, keep_until) "
-						+ "VALUES (?, ?, ?, ?, ?)", made.networkId(), found.homework().id(), typed, Timestamp.from(now),
-						Timestamp.from(found.homework().endsAt().plus(KEPT_AFTER_END)));
-			} catch (DataIntegrityViolationException e) {
-				// the teacher deleted the list meanwhile: a network without its tie must not stay
-				networks.delete(made.networkId());
-				return Optional.empty();
+				if (!tie(made.networkId(), found.homework().id(), typed)) {
+					// the teacher deleted the list meanwhile: a network without its tie must not stay
+					networks.delete(made.networkId());
+					return Optional.empty();
+				}
 			} catch (DataAccessException e) {
 				networks.delete(made.networkId());
 				throw e;
 			}
 			return Optional.of(new Mine(made.networkId(), typed));
 		}
+	}
+
+	/**
+	 * Ties a new network to its homework, holding the homework's row, so that a teacher's change or delete comes wholly
+	 * before or after; the copy is kept from the last day as it is now.
+	 *
+	 * @return false if the homework is gone
+	 */
+	private boolean tie(String network, UUID homework, String name) {
+		return transaction.execute(status -> {
+			List<Timestamp> endsAt = jdbc.queryForList("SELECT ends_at FROM homework WHERE id = ? FOR SHARE", Timestamp.class,
+					homework);
+			if (endsAt.isEmpty()) {
+				return false;
+			}
+			jdbc.update("INSERT INTO homework_copy (network_id, homework_id, student_name, started_at, keep_until) "
+					+ "VALUES (?, ?, ?, ?, ?)", network, homework, name, Timestamp.from(clock.instant()),
+					Timestamp.from(endsAt.get(0).toInstant().plus(KEPT_AFTER_END)));
+			return true;
+		});
 	}
 
 	private static String checked(String name) throws ActionException {
@@ -175,9 +195,12 @@ public class HomeworkCopies {
 	 * out everybody else (Uber TL on #3892). Only a new copy is refused: the copies there are open and take edits.
 	 */
 	private void requireShare() {
-		long copies = jdbc.queryForObject("SELECT count(*) FROM homework_copy", Long.class);
+		// an account's copy whose list is gone is that account's network like any other, and takes no share
+		String counted = "FROM homework_copy c JOIN network n ON n.id = c.network_id "
+				+ "WHERE c.homework_id IS NOT NULL OR n.owner_guest IS NOT NULL";
+		long copies = jdbc.queryForObject("SELECT count(*) " + counted, Long.class);
 		long bytes = jdbc.queryForObject("SELECT coalesce(sum(coalesce(octet_length(args), 0) + coalesce(octet_length(result), "
-				+ "0)), 0) FROM op WHERE network_id IN (SELECT network_id FROM homework_copy)", Long.class);
+				+ "0)), 0) FROM op WHERE network_id IN (SELECT c.network_id " + counted + ")", Long.class);
 		if (copies >= limits.networks() / 2 || bytes >= limits.storageBytes() / 2) {
 			throw new LimitExceededException(NetworkService.NETWORK_LIMIT, NO_ROOM, "Try again in a few days.");
 		}
