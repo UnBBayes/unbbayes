@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CompletionException;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -74,6 +76,30 @@ class GivenNetworkTest {
 		log.broken = true; // the network is open and still shows as before
 		CompletionException refused = assertThrows(CompletionException.class, () -> service.given(id).join());
 		assertEquals(ActionException.UNSUPPORTED_FORMAT, ((ActionException) refused.getCause()).getCode());
+	}
+
+	@Test
+	void aNetworkTooLargeToGiveIsRefusedBeforeItsLogIsReplayed() {
+		String many = service.create();
+		run(many, "new_network", "{\"name\":\"Many\"}");
+		for (int i = 0; i <= NetworkService.GIVEN_NODES; i++) {
+			run(many, "add_node", "{\"name\":\"n" + i + "\",\"states\":[\"yes\",\"no\"]}");
+		}
+		// one table of 20^5 = 3.2 million cells
+		String wide = service.create();
+		run(wide, "new_network", "{\"name\":\"Wide\"}");
+		String states = IntStream.range(0, 20).mapToObj(i -> "\"s" + i + "\"").collect(Collectors.joining(",", "[", "]"));
+		for (int i = 0; i < 5; i++) {
+			run(wide, "add_node", "{\"name\":\"w" + i + "\",\"states\":" + states + "}");
+		}
+		for (int i = 1; i < 5; i++) {
+			run(wide, "add_edge", "{\"from\":\"w" + i + "\",\"to\":\"w0\"}");
+		}
+		log.broken = true; // a replay would now fail, with another answer
+		for (String id : List.of(many, wide)) {
+			CompletionException refused = assertThrows(CompletionException.class, () -> service.given(id).join());
+			assertEquals(ActionException.TOO_LARGE, ((ActionException) refused.getCause()).getCode());
+		}
 	}
 
 	/** A log that, once {@link #broken}, holds an action no session can run. */

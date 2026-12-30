@@ -62,6 +62,9 @@ import unbbayes.io.LoadWarning;
 import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.RateLimiter;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.web.CoreSetup;
 import unbbayes.web.limits.Limits;
@@ -916,8 +919,12 @@ public class NetworkService {
 		CompletableFuture<Given> ret = new CompletableFuture<>();
 		onExecutor(networkId, null, net -> {
 			try {
+				// first, and cheap: what comes next takes memory in proportion to the tables, of which an open network may
+				// have many times what a homework may
+				requireGivable(net.session);
 				// a session of its own, from the whole log: a snapshot holds no table sources
 				NetworkSession copy = replay(networkId, newSession(), 0, net.version);
+				requireGivable(copy); // the log may hold more than the open network does
 				// what is given must be what the owner sees, which may have been loaded from a snapshot
 				if (!withoutEvidence(copy).equals(withoutEvidence(net.session))) {
 					ret.completeExceptionally(notAsSeen());
@@ -954,19 +961,37 @@ public class NetworkService {
 				"Export it, import the file as a new network, and give that one.");
 	}
 
-	/** What {@link #given} keeps of {@code session}, which it changes. */
-	private Given keep(NetworkSession session, String fromGallery) throws ActionException, IOException {
+	/** Refuses a network with more nodes, or more cells in its tables, than a homework may have, from its sizes alone. */
+	private static void requireGivable(NetworkSession session) throws ActionException {
 		ProbabilisticNetwork network = session.requireNetwork();
 		if (network.getNodeCount() > GIVEN_NODES) {
 			throw new ActionException(ActionException.TOO_LARGE, "a network with more than " + GIVEN_NODES
 					+ " nodes can't be given as homework", "This one has " + network.getNodeCount() + ".");
 		}
+		long cells = 0;
+		for (Node node : network.getNodes()) {
+			if (node instanceof IRandomVariable variable && variable.getProbabilityFunction() instanceof PotentialTable table) {
+				cells += table.tableSize();
+			}
+		}
+		if (cells > GIVEN_CELLS) {
+			throw tooManyCells();
+		}
+	}
+
+	private static ActionException tooManyCells() {
+		return new ActionException(ActionException.TOO_LARGE, "a network whose tables have more than " + GIVEN_CELLS
+				+ " cells can't be given as homework", "Use fewer parents per node or fewer states.");
+	}
+
+	/** What {@link #given} keeps of {@code session}, which it changes. */
+	private Given keep(NetworkSession session, String fromGallery) throws ActionException, IOException {
+		ProbabilisticNetwork network = session.requireNetwork();
 		actions.run(session, "clear_evidence", new JSONObject());
 		fit(session, GIVEN_NODES, Math.min(GIVEN_CELLS, limits.compileCells()));
 		ActionResult compiled = actions.run(session, "compile", new JSONObject());
 		if (!compiled.isOk() && ActionException.TOO_LARGE.equals(compiled.getError().getCode())) {
-			throw new ActionException(ActionException.TOO_LARGE, "a network whose tables have more than " + GIVEN_CELLS
-					+ " cells can't be given as homework", "Use fewer parents per node or fewer states.");
+			throw tooManyCells();
 		}
 		String content = codec.encodeWithSources(session, this::newSession);
 		if (content == null) {
