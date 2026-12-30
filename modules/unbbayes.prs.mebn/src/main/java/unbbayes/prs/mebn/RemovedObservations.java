@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 
 /**
  * The observations that the user removed or changed in a model, for a knowledge base that keeps observations of its own, such as
@@ -71,8 +72,12 @@ public final class RemovedObservations {
 	private boolean isRedefined(Removed one) {
 		ResidentNode node = one.finding.getNode();
 		Entity state = one.finding.getState();
-		return model.getDomainResidentNodes().stream().noneMatch(other -> other == node) || !argumentTypes(node).equals(one.arguments)
-				|| !(state instanceof ObjectEntityInstance) && !node.getPossibleValueListIncludingEntityInstances().contains(state);
+		if (model.getDomainResidentNodes().stream().noneMatch(other -> other == node) || !argumentTypes(node).equals(one.arguments)
+				|| NumberFindings.refusal(node, state) != null) { // a number for a node with states, or the other way round
+			return true;
+		}
+		return !NumberFindings.isNumber(node) && !(state instanceof ObjectEntityInstance) && !(state instanceof SoftEvidenceEntity)
+				&& !node.getPossibleValueListIncludingEntityInstances().contains(state);
 	}
 
 	private static List<Object> argumentTypes(ResidentNode node) {

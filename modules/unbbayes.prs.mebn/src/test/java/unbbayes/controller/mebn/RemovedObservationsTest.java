@@ -17,6 +17,9 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.entity.NumberEntity;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.RemovedObservations;
@@ -127,6 +130,16 @@ public class RemovedObservationsTest {
 		File file = plm("(ASSERT (STARSHIP_LABEL ST1))", "(ASSERT (= (STARSHIPCLASS ST1) FRIGATE))");
 		loadFindings(controller.readFindings(file));
 		assertEquals(Arrays.asList("Cruiser"), removed());
+	}
+
+	@Test
+	public void aRemovedNumberIsRecordedToo() {
+		ResidentNode mass = model.getDomainResidentNode("StarshipClass");
+		mass.getRandomVariableFindingList().clear();
+		controller.makeNumber(mass, new NodeNumber(NumericType.parse("Real").withUnit("km")));
+		controller.addFinding(mass, ship, NumberEntity.of(3));
+		remove();
+		assertEquals(1, RemovedObservations.of(model).get().size());
 	}
 
 	@Test
