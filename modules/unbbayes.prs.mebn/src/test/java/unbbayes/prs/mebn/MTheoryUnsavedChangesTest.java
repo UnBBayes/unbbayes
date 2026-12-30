@@ -84,6 +84,7 @@ public class MTheoryUnsavedChangesTest {
 		counts("a new MFrag", () -> controller.insertMFrag());
 		counts("an MFrag's name", () -> controller.renameMFrag(danger, "Renamed_MFrag"));
 		counts("a moved node", () -> node.setPosition(node.getPosition().getX() + 1, node.getPosition().getY()));
+		counts("the place of an MFrag's frame", () -> danger.setMapPosition(new java.awt.geom.Point2D.Double(40, 60)));
 		counts("a node's size", () -> node.setSize(node.getWidth() + 1, node.getHeight()));
 		counts("a node's colour", () -> node.setColor(Color.RED));
 		counts("a node's description", () -> node.setDescription("new"));

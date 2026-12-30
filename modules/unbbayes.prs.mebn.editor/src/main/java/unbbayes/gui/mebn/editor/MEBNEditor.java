@@ -730,8 +730,8 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void placed(FrameStep step) {
+			// only the layout changes: no number can differ, so neither the answer nor the plug-ins are told
 			Runnable show = () -> {
-				controller.editedByStep();
 				if (isMap()) {
 					map.read(getModel().getDomainMFragList());
 					markOnMap();
@@ -745,7 +745,6 @@ public class MEBNEditor extends JPanel {
 			}
 			step.setThen(show);
 			canvas.addStep(step);
-			controller.editedByStep();
 			if (step.isArrange()) {
 				canvas.offerUndo(words.get("framesArranged"));
 			}

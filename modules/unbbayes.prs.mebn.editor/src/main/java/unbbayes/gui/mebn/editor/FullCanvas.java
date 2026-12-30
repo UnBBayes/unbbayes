@@ -43,6 +43,8 @@ class FullCanvas extends UCanvas {
 	/** The frame that the pointer drags, or -1, and where in it the pointer is. */
 	private int dragged = -1;
 	private Point grip;
+	/** Where the dragged frame was when it was pressed. */
+	private Point start;
 	private boolean moved;
 	/** What <i>Show</i> has ticked. */
 	private boolean variables = true, states = true;
@@ -108,8 +110,16 @@ class FullCanvas extends UCanvas {
 		setModelPreferredSize(size, size);
 	}
 
-	/** Puts a frame at a place that is free, and from now on every frame has a saved place. */
-	private void put(int at, Point place) {
+	/**
+	 * Puts a frame at a place that is free, and from now on every frame has a saved place. A frame that ends where it was
+	 * changes nothing.
+	 */
+	private void put(int at, Point from, Point place) {
+		if (place.equals(from)) {
+			places.get(at).setLocation(from);
+			repaint();
+			return;
+		}
 		List<MFrag> shown = shownMFrags();
 		Map<MFrag, Point2D> before = FrameStep.placesOf(shown);
 		places.get(at).setLocation(place);
@@ -277,6 +287,7 @@ class FullCanvas extends UCanvas {
 			if (frames.get(at).nodeAt(in) == null) { // a frame is moved by its name or a free place in it
 				dragged = at;
 				grip = in;
+				start = places.get(at).getLocation();
 				moved = false;
 			}
 		}
@@ -286,7 +297,7 @@ class FullCanvas extends UCanvas {
 	@Override
 	public void mouseReleased(MouseEvent e) {
 		if (dragged >= 0 && moved) {
-			put(dragged, FramePacking.nearestFree(places.get(dragged), others(dragged)));
+			put(dragged, start, FramePacking.nearestFree(places.get(dragged), others(dragged)));
 		}
 		dragged = -1;
 		menu(e);
@@ -335,7 +346,7 @@ class FullCanvas extends UCanvas {
 			int down = e.getKeyCode() == KeyEvent.VK_UP ? -1 : e.getKeyCode() == KeyEvent.VK_DOWN ? 1 : 0;
 			if (right != 0 || down != 0) {
 				e.consume();
-				put(from, FramePacking.step(places.get(from), right, down, STEP, others(from)));
+				put(from, places.get(from).getLocation(), FramePacking.step(places.get(from), right, down, STEP, others(from)));
 			}
 			return;
 		}

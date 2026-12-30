@@ -86,6 +86,8 @@ final class MTheoryContent {
 	private void addMFrag(MFrag mfrag) {
 		String key = "MFrag " + mfrag.getName();
 		put(key, Arrays.asList(text(mfrag.getDescription()), text(mfrag.getLabel())));
+		put("drawn/" + key, mfrag.getMapPosition() == null ? ""
+				: Arrays.asList(mfrag.getMapPosition().getX(), mfrag.getMapPosition().getY()));
 		for (OrdinaryVariable variable : mfrag.getOrdinaryVariableList()) {
 			addNode(key + "/variable ", variable,
 					variable.getValueType() == null ? "" : variable.getValueType().getName());

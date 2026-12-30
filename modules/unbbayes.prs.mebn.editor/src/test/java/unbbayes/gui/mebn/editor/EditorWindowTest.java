@@ -616,16 +616,42 @@ public class EditorWindowTest {
 			assertEquals("Redo arranges them again", tall, full.getContentBounds());
 			unbbayes.prs.mebn.MFrag mfrag = editor.getModel().getDomainMFragList().get(0);
 			full.select(mfrag);
+			editor.getModel().markSaved();
 			java.awt.Rectangle before = full.placeOf(mfrag);
 			full.keyPressed(new java.awt.event.KeyEvent(full, java.awt.event.KeyEvent.KEY_PRESSED, 0,
 					java.awt.event.InputEvent.ALT_DOWN_MASK, java.awt.event.KeyEvent.VK_DOWN, java.awt.event.KeyEvent.CHAR_UNDEFINED));
 			java.awt.Rectangle after = full.placeOf(mfrag);
 			assertTrue("Alt with an arrow moves the frame", after.y > before.y && after.x == before.x);
 			assertEquals("the move is saved in the model", after.getLocation(), mfrag.getMapPosition());
+			assertTrue("closing now asks to save", editor.getModel().hasUnsavedChanges());
+			try {
+				java.lang.reflect.Field stale = MEBNEditor.class.getDeclaredField("beliefsStale");
+				stale.setAccessible(true);
+				assertEquals("a move changes no number", false, stale.get(editor));
+				java.lang.reflect.Field edited = EditorController.class.getDeclaredField("edited");
+				edited.setAccessible(true);
+				assertEquals("and is not told as a change of the model", false, edited.get(editor.getController()));
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
 			editor.getCanvas().undo();
 			assertEquals("Undo takes the frame back", before, full.placeOf(mfrag));
 			editor.getCanvas().redo();
 			assertEquals("Redo moves it again", after, full.placeOf(mfrag));
+			unbbayes.prs.mebn.MFrag first = editor.getModel().getDomainMFragList().stream()
+					.min(java.util.Comparator.comparingInt(one -> full.placeOf(one).x)).get();
+			full.select(first);
+			java.util.function.Supplier<String> drawn = () -> editor.getModel().getDomainMFragList().stream()
+					.map(one -> full.placeOf(one).toString()).collect(java.util.stream.Collectors.joining());
+			String was;
+			int presses = 0;
+			do { // to the left edge, where the last press moves nothing
+				was = drawn.get();
+				full.keyPressed(new java.awt.event.KeyEvent(full, java.awt.event.KeyEvent.KEY_PRESSED, 0,
+						java.awt.event.InputEvent.ALT_DOWN_MASK, java.awt.event.KeyEvent.VK_LEFT, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+			} while (!was.equals(drawn.get()) && ++presses < 200);
+			editor.getCanvas().undo();
+			assertTrue("a key that moved nothing added no step, so Undo takes a real move back", !was.equals(drawn.get()));
 			unbbayes.prs.Node node = mfrag.getResidentNodeList().get(0);
 			java.awt.Rectangle frame = full.placeOf(mfrag);
 			java.awt.Rectangle body = new FullFrame(mfrag, new Words(), true, true).bodyOf(node);
