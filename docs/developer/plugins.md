@@ -220,6 +220,9 @@ the plug-in's name. To give them names, add `examples/examples.json` (UTF-8):
 ```
 
 - They show in the order of the list. Files that are not on it, such as data files, stay hidden.
+- An entry can name the evidence that comes with it, in `evidence`: a list, each with `file`, `name` and `description` as
+  above. A plug-in's window reads it with `unbbayes.gui.OpenedExample.of(component)`, which also says where the example is
+  (new in core 4.55.0).
 - `file` is relative to `examples/` and must be inside it. For a model made of several files, name their folder.
 - An entry that names no such file is left out. Without a list, or with one that is not valid JSON, every file UnBBayes can
   open shows by its file name.

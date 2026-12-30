@@ -23,7 +23,9 @@ import unbbayes.util.Debug;
  * Portuguese:
  * <pre>{"examples": [{"file": "bn/net/asia.net", "name": {"en": "Chest clinic", "pt": "..."},
  *   "description": {"en": "Is it cancer, tuberculosis or bronchitis?", "pt": "..."}, "nodes": 8}]}</pre>
- * {@code nodes}, how many nodes it has, can be left out.
+ * {@code nodes}, how many nodes it has, can be left out, and so can {@code evidence}: a list of evidence that comes with the
+ * example, each with a {@code file}, a {@code name} and a {@code description} of the same kind (#4741). Such a file follows the
+ * rules of {@code file}: one that is missing or outside the folder is left out.
  * {@code file} is inside the folder, and may itself be a folder for a model made of several files. Files that are not on
  * the list are not shown. A folder without a list, or with one that cannot be read, shows every file UnBBayes can open, by
  * file name. Nothing here throws: one bad list never hides the other examples.
@@ -41,6 +43,7 @@ final class ExampleLibrary {
 
 		private final int nodes;
 		private final ExamplePicture picture;
+		private List<OpenedExample.Evidence> evidence = Collections.emptyList();
 
 		Example(File file, String name, String description) {
 			this(file, name, description, 0);
@@ -56,6 +59,11 @@ final class ExampleLibrary {
 			this.name = name;
 			this.description = description;
 			this.nodes = nodes;
+		}
+
+		/** @return the sets of evidence that its list names for it; empty if it names none */
+		List<OpenedExample.Evidence> getEvidence() {
+			return evidence;
 		}
 
 		/** @return the small picture of its network, or null if its list has none */
@@ -143,18 +151,45 @@ final class ExampleLibrary {
 		for (int i = 0; i < entries.length(); i++) {
 			JSONObject entry = entries.optJSONObject(i);
 			String path = (entry == null) ? "" : entry.optString("file");
-			File file = new File(folder, path);
-			// a list only names files of its own folder: one from elsewhere (../, a link) is not an example of this plug-in
-			if (path.isEmpty() || !file.exists() || !file.getCanonicalPath().startsWith(top)) {
+			File file = ofFolder(folder, top, path);
+			if (file == null) {
 				Debug.println(ExampleLibrary.class, "Ignored entry " + (i + 1) + " of " + list
 						+ ": no such file in this folder: " + path);
 				continue;
 			}
 			String name = text(entry, "name", locale);
-			examples.add(new Example(file, name.isEmpty() ? file.getName() : name, text(entry, "description", locale),
-					entry.optInt("nodes"), ExamplePicture.of(entry.optJSONObject("picture"))));
+			Example example = new Example(file, name.isEmpty() ? file.getName() : name, text(entry, "description", locale),
+					entry.optInt("nodes"), ExamplePicture.of(entry.optJSONObject("picture")));
+			example.evidence = evidence(folder, top, list, entry.optJSONArray("evidence"), locale);
+			examples.add(example);
 		}
 		return examples;
+	}
+
+	/**
+	 * @return the file at the path in the folder, or null if there is none. A list only names files of its own folder: one
+	 *         from elsewhere (../, a link) is not of this plug-in
+	 */
+	private static File ofFolder(File folder, String top, String path) throws IOException {
+		File file = new File(folder, path);
+		return path.isEmpty() || !file.exists() || !file.getCanonicalPath().startsWith(top) ? null : file;
+	}
+
+	private static List<OpenedExample.Evidence> evidence(File folder, String top, File list, JSONArray entries, Locale locale)
+			throws IOException {
+		List<OpenedExample.Evidence> evidence = new ArrayList<OpenedExample.Evidence>();
+		for (int i = 0; entries != null && i < entries.length(); i++) {
+			JSONObject entry = entries.optJSONObject(i);
+			String path = (entry == null) ? "" : entry.optString("file");
+			File file = ofFolder(folder, top, path);
+			if (file == null || !file.isFile()) {
+				Debug.println(ExampleLibrary.class, "Ignored evidence of " + list + ": no such file in this folder: " + path);
+				continue;
+			}
+			String name = text(entry, "name", locale);
+			evidence.add(new OpenedExample.Evidence(file, name.isEmpty() ? file.getName() : name, text(entry, "description", locale)));
+		}
+		return evidence;
 	}
 
 	/** @return the text in the user's language, else in English, else empty */

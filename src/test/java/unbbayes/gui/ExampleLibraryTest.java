@@ -118,6 +118,26 @@ public class ExampleLibraryTest {
 		assertEquals("Inside", examples.get(0).getName());
 	}
 
+	/** The evidence of an entry keeps the list's order and language; a file that is missing or outside the folder is left out. */
+	@Test
+	public void anEntryListsItsEvidence() throws IOException {
+		write("plugin/examples/a.net", "");
+		write("plugin/examples/one.plm", "");
+		write("plugin/examples/two.plm", "");
+		write("plugin/secret.plm", "");
+		write("plugin/examples/examples.json", "{\"examples\": [{\"file\": \"a.net\", \"evidence\": ["
+				+ "{\"file\": \"two.plm\", \"name\": {\"en\": \"Two\", \"pt\": \"Dois\"}, \"description\": {\"en\": \"Both.\"}},"
+				+ " {\"file\": \"../secret.plm\"}, {\"file\": \"gone.plm\"}, {\"file\": \".\"}, 7, {\"file\": \"one.plm\"}]}]}");
+		List<OpenedExample.Evidence> evidence = ExampleLibrary
+				.read(new File(folder.getRoot(), "plugin/examples"), OPENABLE, new Locale("pt", "BR")).get(0).getEvidence();
+		assertEquals(2, evidence.size());
+		assertEquals("Dois", evidence.get(0).getName());
+		assertEquals("Both.", evidence.get(0).getDescription());
+		assertEquals("two.plm", evidence.get(0).getFile().getName());
+		assertEquals("one.plm", evidence.get(1).getName());
+		assertEquals("", evidence.get(1).getDescription());
+	}
+
 	/** An example made of several files is one entry that names their folder. */
 	@Test
 	public void anEntryCanBeAFolder() throws IOException {
