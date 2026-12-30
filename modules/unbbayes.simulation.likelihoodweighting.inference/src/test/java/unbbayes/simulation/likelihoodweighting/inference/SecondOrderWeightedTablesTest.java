@@ -25,6 +25,12 @@ import unbbayes.simulation.likelihoodweighting.SecondOrderLikelihoodWeighting;
  */
 public class SecondOrderWeightedTablesTest {
 
+	/** The tables are few here, 100, so the answer varies: the tolerance is several times that. */
+	@Test
+	public void aRareCauseWithTheDefaultSettings() throws Exception {
+		assertEquals(0.009 / 0.0189, yesOfA(1_000_000, 10_000, 990_000, 900_000, 100_000, 10_000, 990_000, 0, 0), 0.15);
+	}
+
 	@Test
 	public void aRareCause() throws Exception {
 		// B is yes with 0.01 if A is no
@@ -70,7 +76,7 @@ public class SecondOrderWeightedTablesTest {
 	/**
 	 * P(A = yes | B = yes) for A &rarr; B, from the counts of A (yes, no) and of B (yes, no) for each state of A. The tables of
 	 * the network itself say 0.5 everywhere, which is not what the counts say.
-	 * @param samples of each table
+	 * @param samples of each table, or 0 for the default settings
 	 * @param tables how many tables; at least {@code samples}, so that no table is drawn again within one. The number of tables
 	 *        is also the number of samples after which the algorithm draws a new table ({@code getNumTrialsHyperParam()}).
 	 */
@@ -98,8 +104,10 @@ public class SecondOrderWeightedTablesTest {
 				.getAlgorithmInstance();
 		algorithm.setNetwork(network);
 		algorithm.setRandom(new Random(4325));
-		algorithm.setNTrials(samples);
-		algorithm.setNumTrialsHyperParam(tables);
+		if (samples > 0) {
+			algorithm.setNTrials(samples);
+			algorithm.setNumTrialsHyperParam(tables);
+		}
 		algorithm.run();
 		b.addFinding(0);
 		algorithm.propagate();

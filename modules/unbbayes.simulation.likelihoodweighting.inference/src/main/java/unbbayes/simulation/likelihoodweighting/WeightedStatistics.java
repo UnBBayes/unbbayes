@@ -38,7 +38,11 @@ class WeightedStatistics extends DescriptiveStatistics {
 		return sum / total; // NaN without values, as the superclass says
 	}
 
-	/** The unbiased weighted variance: with equal weights, the ordinary one. 0 for one value. */
+	/**
+	 * The mean squared distance from the mean, each value counted with its weight. It is divided by the total weight: the
+	 * correction for few values divides by almost nothing when one table holds nearly all the weight, and then gives a
+	 * probability a standard deviation above 0.5.
+	 */
 	@Override
 	public double getVariance() {
 		if (weights.isEmpty()) {
@@ -46,17 +50,13 @@ class WeightedStatistics extends DescriptiveStatistics {
 		}
 		double mean = getMean();
 		double total = 0;
-		for (double weight : weights) {
-			total += weight;
-		}
 		double squares = 0;
-		double freedom = 0; // the total minus the sum of the squared weights over the total
 		for (int i = 0; i < weights.size(); i++) {
 			double difference = getElement(i) - mean;
 			squares += weights.get(i) * difference * difference;
-			freedom += weights.get(i) * ((total - weights.get(i)) / total);
+			total += weights.get(i);
 		}
-		return freedom > 0 ? squares / freedom : 0;
+		return squares / total;
 	}
 
 	@Override
