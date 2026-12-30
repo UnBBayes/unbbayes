@@ -104,6 +104,12 @@ public class TableFillTest {
 	}
 
 	@Test
+	public void showsEnoughDigitsForASmallShareAndForWhatIsNearlyAll() {
+		assertEquals("Column 1 becomes 0.99999, 1E-5.",
+				TableFill.SHARE.describe(table(new float[] { 0.99999f, 0 }), words));
+	}
+
+	@Test
 	public void partsTheNumbersWithASemicolonWhereTheCommaIsTheDecimalMark() {
 		Locale.setDefault(Locale.forLanguageTag("pt-BR"));
 		assertEquals("Column 1 becomes 0,3; 0,35; 0,35.", TableFill.SHARE.describe(table(new float[] { 0.3f, 0, 0 }), words));

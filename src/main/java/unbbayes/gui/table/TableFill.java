@@ -6,6 +6,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 
@@ -78,12 +79,19 @@ public enum TableFill {
 		}
 		List<String> numbers = new ArrayList<String>();
 		for (float value : only.getValue()) {
-			numbers.add(format.format(value));
+			numbers.add(numberOf(value));
 		}
 		// with a decimal comma, a comma between the numbers couldn't be told from the one inside them
 		boolean comma = format instanceof DecimalFormat && ((DecimalFormat) format).getDecimalFormatSymbols().getDecimalSeparator() == ',';
 		return MessageFormat.format(words.getString("tableFillShareOne"), only.getKey() + 1,
 				String.join(comma ? "; " : ", ", numbers));
+	}
+
+	/** @return the number as a cell shows it, with all its digits where that would read as 1 and it isn't 1 */
+	private static String numberOf(float value) {
+		Locale locale = Locale.getDefault();
+		String shown = TableNumber.show(value, locale);
+		return value != 1 && shown.equals(TableNumber.show(1, locale)) ? TableNumber.exact(value, locale) : shown;
 	}
 
 	/** Changes the numbers of the table. It does nothing where {@link #offReason} has a reason. */
