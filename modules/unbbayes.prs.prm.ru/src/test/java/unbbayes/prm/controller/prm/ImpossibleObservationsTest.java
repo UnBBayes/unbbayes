@@ -8,6 +8,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -96,6 +97,35 @@ public class ImpossibleObservationsTest {
 			String message = expected.getMessage();
 			assertTrue(message, message.startsWith(Texts.get("impossibleObservations")));
 			assertTrue(message, message.contains("PERSON m X = a") && message.contains("PERSON r X = b"));
+		}
+	}
+
+	/** A database can give thousands of observations: the message lists the first ones and counts the rest. */
+	@Test
+	public void aLongListOfObservationsIsCutShort() throws Exception {
+		List<String> statements = new ArrayList<String>();
+		statements.add("CREATE TABLE PERSON (ID VARCHAR(5) NOT NULL PRIMARY KEY, MOTHER VARCHAR(5), X VARCHAR(5))");
+		statements.add("ALTER TABLE PERSON ADD CONSTRAINT FK_M FOREIGN KEY (MOTHER) REFERENCES PERSON (ID)");
+		statements.add("INSERT INTO PERSON VALUES ('p0', NULL, 'b')");
+		int ancestors = PrmCompiler.LISTED_OBSERVATIONS + 4;
+		for (int i = 1; i <= ancestors; i++) {
+			String id = i == ancestors ? "r" : "p" + i;
+			statements.add("INSERT INTO PERSON VALUES ('" + id + "', 'p" + (i - 1) + "', 'a')");
+		}
+		open(statements.toArray(new String[0]));
+		Attribute type = attribute("PERSON");
+		PrmController prm = new PrmController();
+		ParentRel rel = rel(type, type, "PERSON.X PERSON.ID PERSON.MOTHER PERSON.X");
+		prm.addParent(rel);
+		prm.setCPD(type, new PotentialTable[] { table(null, .5f, .5f), table(rel, 1, 0, 0, 1) });
+		try {
+			compile(prm, "PERSON");
+			fail("the values are impossible");
+		} catch (ImpossibleEvidenceException expected) {
+			String[] lines = expected.getMessage().split("\n");
+			// why, the columns, the listed observations, how many more
+			assertEquals(expected.getMessage(), PrmCompiler.LISTED_OBSERVATIONS + 3, lines.length);
+			assertEquals(MessageFormat.format(Texts.get("moreObservations"), 5), lines[lines.length - 1]);
 		}
 	}
 
