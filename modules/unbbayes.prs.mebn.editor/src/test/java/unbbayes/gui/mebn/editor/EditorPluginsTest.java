@@ -955,7 +955,7 @@ public class EditorPluginsTest {
 		open(null);
 		on(() -> editor.useKnowledgeBaseOfModel());
 		on(() -> assertNull(editor.getController().getModelController().getKnowledgeBaseInUse()));
-		on(() -> assertEquals("The model opened with MEBN's own knowledge base.", said()));
+		on(() -> assertEquals("The model's facts aren't used.", said()));
 	}
 
 	/** No false note: the first plug-in's failure is made good by the second's knowledge base. */
@@ -982,7 +982,7 @@ public class EditorPluginsTest {
 		on(() -> {
 			JComponent text = (JComponent) all(editor, "noteText0").get(0);
 			assertTrue(text.getAccessibleContext().getAccessibleName()
-					.startsWith("MEBN's own knowledge base."));
+					.startsWith("Facts not used."));
 		});
 	}
 

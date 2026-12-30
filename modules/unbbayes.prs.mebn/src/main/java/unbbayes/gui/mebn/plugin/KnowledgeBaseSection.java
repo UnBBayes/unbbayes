@@ -69,4 +69,12 @@ public interface KnowledgeBaseSection {
 	default String getSaveTooltip(KnowledgeBase knowledgeBase) {
 		return null;
 	}
+
+	/**
+	 * @return what to ask before evidence is saved in a knowledge base that has no file to choose, such as when that writes over
+	 *         a file at once; null to ask nothing
+	 */
+	default String getSaveQuestion(KnowledgeBase knowledgeBase) {
+		return null;
+	}
 }

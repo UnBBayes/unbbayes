@@ -18,6 +18,7 @@ public class ReadingWarningsResources_pt extends ListResourceBundle {
 			{"noteHeading", "Faltando no arquivo"},
 			{"noteDetails", "Detalhes"},
 			{"knowledgeBaseThisOntology", "Base: esta ontologia"},
+			{"knowledgeBaseSaveQuestion", "Salvar as evid\u00eancias no arquivo da ontologia do modelo? O arquivo \u00e9 reescrito na hora, e o anterior n\u00e3o \u00e9 guardado."},
 			{"noteOrder", "Pôr em ordem"},
 			{"note.TypeWithoutParent", "{0} foi lido sem o tipo acima dele."},
 			{"note.TypesReadWithoutTheirLinks", "{0} foram lidos como tipos separados. Não salve o modelo por cima do arquivo original."},

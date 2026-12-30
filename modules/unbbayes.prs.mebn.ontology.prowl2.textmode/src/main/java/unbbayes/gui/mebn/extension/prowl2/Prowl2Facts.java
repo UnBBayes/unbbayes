@@ -65,4 +65,12 @@ public class Prowl2Facts implements KnowledgeBaseSection {
 	public List<String> getDetails(KnowledgeBase knowledgeBase) {
 		return Collections.emptyList();
 	}
+
+	/** Saving writes the model's ontology file at once, without keeping the old one. */
+	@Override
+	public String getSaveQuestion(KnowledgeBase knowledgeBase) {
+		return ResourceController.newInstance()
+				.getBundle(ReadingWarningsResources.class.getName(), Locale.getDefault(), Prowl2Facts.class.getClassLoader())
+				.getString("knowledgeBaseSaveQuestion");
+	}
 }
