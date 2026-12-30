@@ -405,6 +405,17 @@ the server keeps that record. So the script asks for it with `SIGN_IN=on`, and `
 3. Start it once more with `ACCOUNT_PURGE=delete`. A minute after a visit, `SELECT count(*) FROM users WHERE deleted_at IS NOT NULL` in the Neon console, **on the copy,**
    counts one less. The script refuses all this on the live database.
 
+## Homework
+
+[Homework](../design/web-homework.md) is off until `UNBBAYES_WEB_HOMEWORK_ENABLED=true`, and needs sign-in. It isn't ready
+to be turned on yet. Once it has been on and students have copies:
+
+- **With trouble in homework, turn the switch off; don't go back.** The copies still open and are still kept with it off.
+- **Never go back to a version from before homework** while copies exist. It can't open them, and it deletes a guest's
+  copy that wasn't edited for `guest.kept-for` (7 days), as any network of a guest.
+- **Don't shorten `unbbayes.web.auth.guest-cookie-lifetime`.** A guest's cookie has to outlive the copy. The server checks
+  that only while homework is on ([how long it must last](web-limits.md)).
+
 ## Turning sign-in on: deleting comes with it
 
 A release deploy keeps the running service's settings, so a service from before Web 1.2.0 still has
