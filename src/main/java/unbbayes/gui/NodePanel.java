@@ -40,6 +40,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
@@ -322,7 +323,8 @@ final class NodePanel extends JPanel {
 		if (getRefused() != null) {
 			return false;
 		}
-		canvas.recordingNodeEdit(node, "moveStateEdit", () -> canvas.getController().moveState(node, from, to));
+		canvas.recordingStateMove(node, StateOrder.moving(node.getStatesSize(), from, to),
+				() -> canvas.getController().moveState(node, from, to));
 		canvas.update();
 		refreshFields();
 		show(node);

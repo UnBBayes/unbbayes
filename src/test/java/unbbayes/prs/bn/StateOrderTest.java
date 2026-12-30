@@ -113,6 +113,7 @@ public class StateOrderTest {
 		net.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + "weather", counts);
 		weather.addFinding(1);
 		NodeEdit.State state = NodeEdit.capture(net, weather);
+		state.moves(StateOrder.moving(3, 1, 2));
 		StateOrder.apply(net, weather, StateOrder.moving(3, 1, 2));
 		NodeEdit edit = NodeEdit.between(state, "Move", null, null);
 		edit.undo();
@@ -125,6 +126,31 @@ public class StateOrderTest {
 		assertEquals(2, weather.getEvidence());
 		assertEquals(0.3f, counts.getValue(2), 0);
 		assertEquals(was, dry(grass.getProbabilityFunction()));
+	}
+
+	/** Renaming by place, as the Assistant's set_states does, is no move, even when the names are only swapped. */
+	@Test
+	public void undoOfSwappedNamesLeavesTheCountsAndTheFindingWhereTheyAre() {
+		PotentialTable counts = (PotentialTable) before.getProbabilityFunction().clone();
+		counts.setValue(0, 90);
+		counts.setValue(1, 10);
+		net.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + "before", counts);
+		before.addFinding(0);
+		NodeEdit.State state = NodeEdit.capture(net, before);
+		before.setStateAt("b", 0);
+		before.setStateAt("a", 1);
+		NodeEdit edit = NodeEdit.between(state, "Set states", null, null);
+		for (int turn = 0; turn < 2; turn++) {
+			edit.undo();
+			assertEquals("a", before.getStateAt(0));
+			assertEquals(90f, counts.getValue(0), 0);
+			assertEquals(0, before.getEvidence());
+			assertEquals(0.3f, before.getProbabilityFunction().getValue(0), 0);
+			edit.redo();
+			assertEquals("b", before.getStateAt(0));
+			assertEquals(90f, counts.getValue(0), 0);
+			assertEquals(0, before.getEvidence());
+		}
 	}
 
 	@Test

@@ -2954,6 +2954,25 @@ public class GraphPane extends UCanvas {
 				Collections.singletonMap(node, before.getStates()));
 	}
 
+	/**
+	 * As {@link #recordingNodeEdit}, for a change that moves the node's states to other places, so that <i>Undo</i> moves them
+	 * back with their numbers (#2986).
+	 *
+	 * @param order for each new place, the old place of its state
+	 */
+	void recordingStateMove(Node node, int[] order, Runnable change) {
+		endTableEditing();
+		NodeEdit.State before = captureNodeForUndo(node);
+		if (before != null) {
+			before.moves(order);
+		}
+		try {
+			change.run();
+		} finally {
+			recordNodeEdit(before, "moveStateEdit", null);
+		}
+	}
+
 	/** Does an entry of the menu <i>Fill</i> with a node's table, as one step of Undo, and draws the table again. */
 	void fillTable(Node node, TableFill entry) {
 		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();

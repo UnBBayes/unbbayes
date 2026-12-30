@@ -50,6 +50,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 		private final List<String> states;
 		private final NodeGroupSnapshot.TableState tables;
 
+		/** What the change after this state was taken does to the order of the states; null if it moves none. */
+		private int[] order;
+		/** What {@link #restore} has to do to the order of the states; null for none. */
+		private int[] move;
+
 		private State(Network network, Node node) {
 			this.network = network;
 			this.node = node;
@@ -64,6 +69,16 @@ public class NodeEdit extends AbstractUndoableEdit {
 			owners.add(node);
 			owners.addAll(node.getChildren());
 			this.tables = NodeGroupSnapshot.captureTables(owners);
+		}
+
+		/**
+		 * Says that the change about to be made moves the node's states to other places (#2986). Only the names don't tell
+		 * that from renaming them, which leaves the numbers, the counts and a finding where they are.
+		 *
+		 * @param order for each new place, the old place of its state, as for {@link StateOrder}
+		 */
+		public void moves(int[] order) {
+			this.order = order.clone();
 		}
 
 		/** The node this state belongs to. */
@@ -123,10 +138,9 @@ public class NodeEdit extends AbstractUndoableEdit {
 				observed = node.getStateAt(variable.getEvidence());
 				negative = variable.isNegativeFinding();
 			}
-			// states that only changed places go back with their numbers and counts, not by being renamed (#2986)
-			int[] order = variable == null ? null : orderOf(node, states);
-			if (order != null) {
-				StateOrder.apply(network, variable, order);
+			// states that were moved are moved back, with their numbers and counts, instead of being renamed (#2986)
+			if (move != null) {
+				StateOrder.apply(network, variable, move);
 			}
 			// add or drop states at the end, as the + and − buttons do, so tables resize the
 			// same way; a node that refuses (e.g. a utility node) would loop forever
@@ -149,7 +163,7 @@ public class NodeEdit extends AbstractUndoableEdit {
 					node.setStateAt(states.get(i), i);
 				}
 			}
-			if (countBefore != states.size() || order != null) {
+			if (countBefore != states.size() || move != null) {
 				// what SENController.insertState/removeState do for continuous children
 				for (Node child : node.getChildren()) {
 					if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
@@ -167,30 +181,6 @@ public class NodeEdit extends AbstractUndoableEdit {
 			// now every table has the saved size again: put the saved values back
 			tables.restore();
 		}
-	}
-
-	/** @return the order that gives the node's states as {@code wanted}, or null if they aren't the same states moved */
-	private static int[] orderOf(Node node, List<String> wanted) {
-		int size = wanted.size();
-		if (node.getStatesSize() != size) {
-			return null;
-		}
-		int[] order = new int[size];
-		boolean[] used = new boolean[size];
-		boolean moved = false;
-		for (int i = 0; i < size; i++) {
-			int old = 0;
-			while (old < size && (used[old] || !State.equal(node.getStateAt(old), wanted.get(i)))) {
-				old++;
-			}
-			if (old == size) {
-				return null;
-			}
-			used[old] = true;
-			order[i] = old;
-			moved |= old != i;
-		}
-		return moved ? order : null;
 	}
 
 	/**
@@ -243,6 +233,14 @@ public class NodeEdit extends AbstractUndoableEdit {
 	 */
 	public static NodeEdit between(State before, String name, Object burstKey, Runnable refresh) {
 		State now = new State(before.network, before.node);
+		if (before.order != null) {
+			// restoring the state before takes the states back, restoring the state after moves them again
+			now.move = before.order;
+			before.move = new int[before.order.length];
+			for (int place = 0; place < before.order.length; place++) {
+				before.move[before.order[place]] = place;
+			}
+		}
 		if (now.sameAs(before)) {
 			return null;
 		}
