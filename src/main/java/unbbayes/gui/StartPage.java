@@ -22,16 +22,20 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 
 import javax.accessibility.AccessibleRole;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
 import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -45,6 +49,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.ExampleLibrary.Example;
+import unbbayes.util.ResourceController;
 
 /**
  * The start page of Core 5.0 (#2992, <i>Start page</i> in {@code docs/design/core-5.md}): new, open, what plug-ins make, the
@@ -53,8 +58,11 @@ import unbbayes.gui.ExampleLibrary.Example;
  * <p>
  * The recent files are read again each time the page shows. Whether they still exist is found out in the background, because a
  * network drive that is away can take many seconds to answer.
+ * <p>
+ * A plug-in makes a page of its own from the same parts with
+ * {@link #StartPage(List, List, File, UnBBayesFrame)}: its cards, its links and its examples, without recent files (#4747).
  */
-class StartPage extends JPanel {
+public class StartPage extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
@@ -69,6 +77,41 @@ class StartPage extends JPanel {
 	private static final int THREE_COLUMNS = 600, TWO_COLUMNS = 360;
 	/** How far a recent file's row goes beyond the column at each side, for its fill under the pointer. */
 	private static final int ROW_SIDE = 8;
+
+	/** A card of the <i>Start</i> column. */
+	public static final class Choice {
+		private final String icon, name, line;
+		private final Consumer<JComponent> run;
+
+		/**
+		 * @param icon a Lucide icon that UnBBayes has, such as {@code folder-open}
+		 * @param name what the card does
+		 * @param line a sentence about it, which wraps; may be empty
+		 * @param run  what a click does
+		 */
+		public Choice(String icon, String name, String line, Runnable run) {
+			this(icon, name, line, card -> run.run());
+		}
+
+		/** For a card that shows something next to itself. */
+		private Choice(String icon, String name, String line, Consumer<JComponent> run) {
+			this.icon = icon;
+			this.name = name;
+			this.line = line;
+			this.run = run;
+		}
+	}
+
+	/** A link of the <i>Learn</i> list. */
+	public static final class LearnLink {
+		private final String text;
+		private final Runnable run;
+
+		public LearnLink(String text, Runnable run) {
+			this.text = text;
+			this.run = run;
+		}
+	}
 
 	/** A file that was opened. */
 	static final class Recent {
@@ -119,6 +162,9 @@ class StartPage extends JPanel {
 
 	private final transient Actions actions;
 	private final transient List<Example> examples;
+	/** The cards and the links of the left column. The first card is the main one. */
+	private final transient List<Choice> choices;
+	private final transient List<LearnLink> links;
 	private final ResourceBundle words;
 	private final Locale locale;
 	private final Body body = new Body();
@@ -129,13 +175,39 @@ class StartPage extends JPanel {
 
 	/** @param examples the app's own examples; may be empty */
 	StartPage(List<Example> examples, Actions actions, ResourceBundle words, Locale locale) {
+		this(words.getString("startTab"), coreChoices(actions, words), Arrays.asList(
+				new LearnLink(words.getString("startFirstNetwork"), actions::firstNetwork),
+				new LearnLink(words.getString("startWhatsNew"), actions::whatsNew)), examples, actions, words, locale);
+	}
+
+	/**
+	 * A plug-in's page, laid out as the start page is: its cards and links at the left, and its examples in pictures at the
+	 * right, under <i>All examples…</i>, which shows every list. Without examples it offers the online gallery.
+	 *
+	 * @param name     the page's name for a screen reader, such as the title of its window
+	 * @param choices  the cards, the main one first
+	 * @param links    pages to learn from
+	 * @param examples the plug-in's examples folder; its {@code examples.json} says what is shown, the first six of them
+	 * @param frame    the window that opens them
+	 */
+	public StartPage(String name, List<Choice> choices, List<LearnLink> links, File examples, UnBBayesFrame frame) {
+		this(name, choices, links, ExampleLibrary.read(examples, Collections.<String> emptyList(),
+				ResourceController.newInstance().getDefaultLocale()), pluginActions(frame),
+				ResourceController.newInstance().getBundle(unbbayes.gui.resources.GuiResources.class.getName()),
+				ResourceController.newInstance().getDefaultLocale());
+	}
+
+	private StartPage(String name, List<Choice> choices, List<LearnLink> links, List<Example> examples, Actions actions,
+			ResourceBundle words, Locale locale) {
 		super(new java.awt.BorderLayout());
+		this.choices = choices;
+		this.links = links;
 		this.examples = examples.subList(0, Math.min(EXAMPLES, examples.size()));
 		this.actions = actions;
 		this.words = words;
 		this.locale = locale;
 		setFocusable(true); // the keys come here when the tab is chosen, and Tab goes on to the first card
-		getAccessibleContext().setAccessibleName(words.getString("startTab"));
+		getAccessibleContext().setAccessibleName(name);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -145,6 +217,66 @@ class StartPage extends JPanel {
 		setNews(null, null, null);
 		add(news, java.awt.BorderLayout.SOUTH);
 		refresh();
+	}
+
+	private static List<Choice> coreChoices(Actions actions, ResourceBundle words) {
+		return Arrays.asList(
+				new Choice("file-plus", words.getString("startNewNetwork"), words.getString("startNewNetworkLine"),
+						actions::newNetwork),
+				new Choice("folder-open", words.getString("startOpenFile"), words.getString("startOpenFileLine"),
+						actions::openFile),
+				new Choice("puzzle", words.getString("startOtherKinds"), words.getString("startOtherKindsLine"),
+						(Consumer<JComponent>) card -> actions.otherKinds().show(card, 0, card.getHeight())));
+	}
+
+	/** What a plug-in's page asks of the window: its cards and links do the rest, and it has no recent files. */
+	private static Actions pluginActions(UnBBayesFrame frame) {
+		return new Actions() {
+			public void newNetwork() {
+			}
+
+			public void openFile() {
+			}
+
+			public JPopupMenu otherKinds() {
+				return new JPopupMenu();
+			}
+
+			public List<Recent> recentFiles() {
+				return Collections.emptyList();
+			}
+
+			public void openRecent(File file) {
+			}
+
+			public void removeRecent(File file) {
+			}
+
+			public void openExample(Example example) {
+				frame.openExample(example);
+			}
+
+			public void allExamples() {
+				frame.showExamples();
+			}
+
+			public void gallery() {
+				frame.showGallery();
+			}
+
+			public void firstNetwork() {
+			}
+
+			public void whatsNew() {
+			}
+		};
+	}
+
+	/** Gives the keys to the main card, as for a page that has just opened. */
+	public void focusFirst() {
+		if (!body.start.isEmpty()) {
+			body.start.get(0).requestFocusInWindow();
+		}
 	}
 
 	/**
@@ -314,14 +446,11 @@ class StartPage extends JPanel {
 			learn.clear();
 			cards.clear();
 			startHeading = heading("startHeading");
-			start.add(put(new Card("file-plus", words.getString("startNewNetwork"), "",
-					words.getString("startNewNetworkLine"), true, actions::newNetwork)));
-			start.add(put(new Card("folder-open", words.getString("startOpenFile"), "",
-					words.getString("startOpenFileLine"), false, actions::openFile)));
-			Card kinds = new Card("puzzle", words.getString("startOtherKinds"), "",
-					words.getString("startOtherKindsLine"), false, null);
-			kinds.addActionListener(e -> actions.otherKinds().show(kinds, 0, kinds.getHeight()));
-			start.add(put(kinds));
+			for (Choice choice : choices) {
+				Card card = put(new Card(choice.icon, choice.name, "", choice.line, start.isEmpty(), null));
+				card.addActionListener(e -> choice.run.accept(card));
+				start.add(card);
+			}
 			List<Recent> files = actions.recentFiles();
 			recentHeading = files.isEmpty() ? null : heading("startRecent");
 			for (Recent file : files.subList(0, Math.min(RECENT, files.size()))) {
@@ -329,9 +458,10 @@ class StartPage extends JPanel {
 				put(row.remove);
 				recent.add(row);
 			}
-			learnHeading = heading("startLearn");
-			learn.add(put(new Link(words.getString("startFirstNetwork"), AccessibleRole.HYPERLINK, actions::firstNetwork)));
-			learn.add(put(new Link(words.getString("startWhatsNew"), AccessibleRole.HYPERLINK, actions::whatsNew)));
+			learnHeading = links.isEmpty() ? null : heading("startLearn");
+			for (LearnLink link : links) {
+				learn.add(put(new Link(link.text, AccessibleRole.HYPERLINK, link.run)));
+			}
 			examplesHeading = heading("startTryExample");
 			none = null;
 			if (examples.isEmpty()) {
@@ -418,7 +548,9 @@ class StartPage extends JPanel {
 				}
 				y += scaled(28);
 			}
-			y = put(learnHeading, x, y, width, place) + scaled(4);
+			if (learnHeading != null) {
+				y = put(learnHeading, x, y, width, place) + scaled(4);
+			}
 			for (Link link : learn) {
 				y = put(link, x - scaled(Link.SIDE), y, width + scaled(Link.SIDE), place);
 			}
