@@ -1299,7 +1299,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					for (int i = net.getNodes().size() - 1; i >= 0; i--) {
 						net.getNodeIndexes().put(
 								net.getNodes().get(i).getName(),
-								new Integer(i));
+								Integer.valueOf(i));
 					}
 				}
 			}

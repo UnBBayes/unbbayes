@@ -1577,7 +1577,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 
 	public void delShape(UShape shape) {
-		shape.finalize();
+		shape.detach();
 		this.remove(shape);
 	}
 

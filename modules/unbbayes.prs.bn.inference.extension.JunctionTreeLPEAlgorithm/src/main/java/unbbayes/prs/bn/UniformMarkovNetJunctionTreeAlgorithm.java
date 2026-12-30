@@ -104,7 +104,7 @@ public class UniformMarkovNetJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 						net.getNodeIndexes().clear();
 					}
 					for (int i = net.getNodes().size()-1; i>=0; i--) {
-						net.getNodeIndexes().put(net.getNodes().get(i).getName(), new Integer(i));				
+						net.getNodeIndexes().put(net.getNodes().get(i).getName(), Integer.valueOf(i));				
 					}
 				}
 			}

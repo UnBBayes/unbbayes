@@ -100,7 +100,7 @@ public class AssetNetwork extends ProbabilisticNetwork {
 	public void addNode(Node node) {
 		 nodeList.add(node);
 	    // Set its index and add the listener to make sure it is always updated.
-	    nodeIndexes.put(node.getName(), new Integer(nodeList.size()-1));
+	    nodeIndexes.put(node.getName(), Integer.valueOf(nodeList.size()-1));
 	    // do not add listener
 //	    node.addNodeNameChangedListener(nodeNameChangedListener);
 	}
@@ -243,7 +243,7 @@ public class AssetNetwork extends ProbabilisticNetwork {
 	    	getNodeIndexes().clear();
 	    	for (int indexOfNode = 0; indexOfNode < getNodes().size(); indexOfNode++) {
 	    		Node node = getNodes().get(indexOfNode);
-	    		getNodeIndexes().put(node.getName(), new Integer(indexOfNode));
+	    		getNodeIndexes().put(node.getName(), Integer.valueOf(indexOfNode));
 	    	}
 	    	
 	    	// remove edges containing nodeToRemove
