@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.editor;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -85,11 +86,19 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	private Point placed;
 	private Point pressedAt;
 
+	/** Off in a drawing that leaves the states of resident nodes out. */
+	private final boolean states;
+
 	MFragNodeShape(UCanvas canvas, Node node, Words words, Host host) {
+		this(canvas, node, words, host, true);
+	}
+
+	MFragNodeShape(UCanvas canvas, Node node, Words words, Host host, boolean states) {
 		super(canvas, node, (int) node.getPosition().x, (int) node.getPosition().y, node.getWidth(), node.getHeight());
 		this.host = host;
 		this.words = words;
 		part = Part.of(node);
+		this.states = states;
 		fit();
 		placed = getLocation();
 	}
@@ -108,7 +117,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 			ResidentNode home = homeOf(getNode());
 			return home == null ? null : words.get("from", home.getMFrag().getName());
 		}
-		if (part != Part.RESIDENT) {
+		if (part != Part.RESIDENT || !this.states) {
 			return null;
 		}
 		if (NodeEdits.isNumber((ResidentNode) getNode())) {
@@ -153,7 +162,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		String whole = detailOf(Integer.MAX_VALUE);
 		detail = detailOf(STATES_NAMED);
 		// the count is never cut: fewer states are named until it fits
-		for (int named = STATES_NAMED - 1; part == Part.RESIDENT && named >= 0
+		for (int named = STATES_NAMED - 1; states && part == Part.RESIDENT && named >= 0
 				&& small.stringWidth(detail) > NodeNameFit.MAX_WIDTH - insets; named--) {
 			detail = detailOf(named);
 		}
@@ -205,7 +214,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 
 	// ---- how it looks ----
 
-	private Shape outline() {
+	Shape outline() {
 		return NodeLook.outline(part, GAP, GAP, getWidth() - 2 * GAP - 1, getHeight() - 2 * GAP - 1);
 	}
 
@@ -297,6 +306,11 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	/** @return where the node is drawn on the canvas, without the margin around it */
 	Rectangle getBody() {
 		return new Rectangle(getX() + GAP, getY() + GAP, getWidth() - 2 * GAP, getHeight() - 2 * GAP);
+	}
+
+	/** Gives the body this size at least; it stays where its corner is. */
+	void atLeast(Dimension body) {
+		setSize(Math.max(getWidth(), body.width + 2 * GAP), Math.max(getHeight(), body.height + 2 * GAP));
 	}
 
 	/** The canvas shows the node here, so that it covers no other. The model isn't told. */

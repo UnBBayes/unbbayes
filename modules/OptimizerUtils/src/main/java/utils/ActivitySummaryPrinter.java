@@ -246,7 +246,7 @@ public class ActivitySummaryPrinter {
 			
 			// extract the users in same peer group, but with no system alert
 			List<Integer> usersInSameGroup = new ArrayList<Integer>(peerGroupToUserMap.get(groupId));
-			usersInSameGroup.remove(new Integer(userId));	// do not consider the current user itself
+			usersInSameGroup.remove(Integer.valueOf(userId));	// do not consider the current user itself
 			// peer groups supposedly have size larger than 3 (actually, smallest peer group should have size around 7), 
 			// so it should contain at least 2 users other than current user 
 			if (usersInSameGroup.size() < 2) {

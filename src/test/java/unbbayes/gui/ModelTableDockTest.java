@@ -285,10 +285,63 @@ public class ModelTableDockTest {
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(window.getGraphPane().isShowing());
+			window.getNetWindowEdition().getBtnCompile().doClick(0);
+		});
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("back from the compiled view, the focus is on the table", window.getTable().getTable(),
+					KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
 			((JButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> assertTrue("closed, the network is back", window.getGraphPane().isShowing()));
+	}
+
+	/** Back from Beliefs with the table docked, the focus is where it was: the table, else the network. */
+	@Test
+	public void backFromBeliefsTheFocusIsWhereItWas() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("E"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getTable().getTable().requestFocusInWindow());
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getTable().getTable(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().requestFocusInWindow());
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getGraphPane(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+		// from the table to the network by way of another control: the network was used last
+		EdtTestSupport.runOnEdt(() -> window.getTable().getTable().requestFocusInWindow());
+		settle();
+		EdtTestSupport.runOnEdt(() -> named(window, "seeBeliefs").requestFocusInWindow());
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().requestFocusInWindow());
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getGraphPane(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+		// and with no table open
+		EdtTestSupport.runOnEdt(() -> ((JButton) named(dock().getPlace(), "modelTableClose")).doClick(0));
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getGraphPane(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+	}
+
+	private void beliefsAndBack() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> ((JButton) named(window, "seeBeliefs")).doClick(0));
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		settle();
+		settle();
 	}
 
 	private static ProbabilisticNetwork drilling() throws Exception {
@@ -329,6 +382,8 @@ public class ModelTableDockTest {
 			int needed = names.getFontMetrics(names.getFont().deriveFont(Font.BOLD))
 					.stringWidth("Quality of the seismic structure 1");
 			assertTrue("as wide as the names above", scroll.getRowHeader().getWidth() >= needed);
+			assertEquals("no other colour under the names", scroll.getViewport().getBackground(),
+					scroll.getRowHeader().getView().getBackground());
 			JTable corner = (JTable) scroll.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER);
 			assertEquals("a row of names for each row of the heading",
 					window.getTable().getTable().getTableHeader().getPreferredSize().height,

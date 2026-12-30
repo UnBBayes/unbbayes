@@ -1018,6 +1018,21 @@ public class MFrag implements Graph{
 		this.getProperties().clear();
 	}
 
+	private java.awt.geom.Point2D.Double mapPosition;
+
+	/**
+	 * @return where the MFrag's frame is in the drawing of the full MTheory, at 100%; null if nobody placed it, and it is then
+	 *         arranged each time (#4745). Only a .ubf file keeps it.
+	 */
+	public java.awt.geom.Point2D getMapPosition() {
+		return mapPosition == null ? null : (java.awt.geom.Point2D) mapPosition.clone();
+	}
+
+	/** @param position where the MFrag's frame is in the drawing of the full MTheory, at 100%; null to have it arranged */
+	public void setMapPosition(java.awt.geom.Point2D position) {
+		mapPosition = position == null ? null : new java.awt.geom.Point2D.Double(position.getX(), position.getY());
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.prs.Graph#getProperty(java.lang.String)

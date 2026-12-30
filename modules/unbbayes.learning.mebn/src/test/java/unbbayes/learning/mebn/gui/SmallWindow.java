@@ -24,8 +24,8 @@ import javax.swing.SwingUtilities;
  */
 final class SmallWindow {
 
-	/** What is left for the pages of a window as wide as the screen, inside its frame. */
-	private static final int[] WIDTHS = { 1008, 895 };
+	/** What is left for the pages of a window as wide as the screen, inside its frame; 984 is a window of 1,000 (#3317). */
+	private static final int[] WIDTHS = { 1008, 984, 895 };
 	private static final int HEIGHT = 660;
 	private static final String LONG = "Saved as C:\\Users\\Maria\\Documents\\" + String.join("\\", Collections.nCopies(12, "houses and towns")) + ".ubf";
 
@@ -56,7 +56,27 @@ final class SmallWindow {
 		List<String> wrong = new ArrayList<String>();
 		int seen = buttons(w, w, wrong);
 		assertTrue(page + " has buttons", seen > 1);
+		if (width >= 984) {
+			sideways(w, wrong); // no page scrolls sideways from a window of 1,000 on
+		}
 		assertEquals(page, Collections.emptyList(), wrong);
+	}
+
+	private static void sideways(Container c, List<String> wrong) {
+		for (Component x : c.getComponents()) {
+			if (!x.isVisible()) {
+				continue;
+			}
+			if (x instanceof Container) {
+				sideways((Container) x, wrong);
+			}
+		}
+		if (c instanceof JViewport && ((JViewport) c).getView() instanceof StartPage.Sheet) {
+			Component view = ((JViewport) c).getView();
+			if (view.getWidth() > c.getWidth()) {
+				wrong.add("a page scrolls sideways: " + view.getWidth() + " in " + c.getWidth());
+			}
+		}
 	}
 
 	private static int buttons(Container c, LearningWindow w, List<String> wrong) {

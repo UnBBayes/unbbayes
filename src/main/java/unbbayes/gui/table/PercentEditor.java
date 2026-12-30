@@ -84,7 +84,7 @@ public class PercentEditor extends DefaultCellEditor {
 		if (o instanceof Float || o instanceof Double) {
 			return o;
 		} else if (o instanceof Number) {
-			return new Float(((Number) o).floatValue());
+			return Float.valueOf(((Number) o).floatValue());
 		} else {
 			try {
 				return percentFormat.parseObject(o.toString());

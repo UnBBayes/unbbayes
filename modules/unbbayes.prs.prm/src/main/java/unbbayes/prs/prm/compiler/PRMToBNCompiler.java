@@ -3,8 +3,10 @@
  */
 package unbbayes.prs.prm.compiler;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -12,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 import unbbayes.controller.prm.IDatabaseController;
+import unbbayes.gui.prm.resources.Texts;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -166,6 +169,8 @@ public class PRMToBNCompiler implements IPRMCompiler,
 			JunctionTreeAlgorithm.checkEvidence(bnCompilationAlgorithm);
 		} catch (ImpossibleEvidenceException e) {
 			throw e; // the window shows its message
+		} catch (UnknownStateException e) {
+			throw e; // the window shows its message
 		} catch (Exception e) {
 			// ignore any exception, because we can still show the uncompiled BN
 			e.printStackTrace();
@@ -242,7 +247,10 @@ public class PRMToBNCompiler implements IPRMCompiler,
 
 	/**
 	 * Fill up the findings. This method is called at the end of
-	 * {@link #compile(IDatabaseController, IPRM, Collection)}
+	 * {@link #compile(IDatabaseController, IPRM, Collection)}. A null or empty value means "not known".
+	 * 
+	 * @throws UnknownStateException
+	 *             if a value is not one of its attribute's states. Nothing is corrected silently (#4667).
 	 * 
 	 * @param workingNodes
 	 *            : pairs of {@link PRMNode} and {@link IAttributeValue}.
@@ -252,6 +260,7 @@ public class PRMToBNCompiler implements IPRMCompiler,
 	 */
 	protected void fillFindings(Collection<PRMNode> workingNodes,
 			ProbabilisticNetwork net) {
+		List<String> unknownValues = new ArrayList<String>();
 		// find evidences (nodes containing known values ->
 		// (IAttributeValue#getValue() != null))
 		for (PRMNode workingNode : workingNodes) {
@@ -265,13 +274,48 @@ public class PRMToBNCompiler implements IPRMCompiler,
 			// set up known value
 			TreeVariable bnNode = workingNode.getBnNode();
 			String knownValue = workingNode.getWrappedPrmNode().getValue();
+			if (knownValue.length() == 0) {
+				continue; // an empty cell is a value that is not known
+			}
+			boolean found = false;
 			for (int i = 0; i < bnNode.getStatesSize(); i++) {
 				if (bnNode.getStateAt(i).equals(knownValue)) {
 					bnNode.addFinding(i);
+					found = true;
 					break;
 				}
 			}
+			if (!found && bnNode.getStatesSize() > 0) {
+				unknownValues.add(describeUnknownValue(workingNode, bnNode, knownValue));
+			}
 		}
+		if (!unknownValues.isEmpty()) {
+			Collections.sort(unknownValues); // the nodes come from a hash map
+			StringBuilder message = new StringBuilder();
+			for (String line : unknownValues) {
+				message.append(message.length() == 0 ? "" : "\n").append(line);
+			}
+			throw new UnknownStateException(message.toString());
+		}
+	}
+
+	/**
+	 * @return a line for the user naming the object, the attribute, the value and the states, and the state that was
+	 *         probably meant when only capitals or spaces at the ends differ
+	 */
+	private String describeUnknownValue(PRMNode node, TreeVariable bnNode, String value) {
+		StringBuilder states = new StringBuilder();
+		String meant = null;
+		for (int i = 0; i < bnNode.getStatesSize(); i++) {
+			String state = bnNode.getStateAt(i);
+			states.append(i == 0 ? "" : ", ").append('"').append(state).append('"');
+			if (state.trim().equalsIgnoreCase(value.trim())) {
+				meant = state;
+			}
+		}
+		String line = MessageFormat.format(Texts.get("unknownState"), node.getContainerObject().toString(),
+				node.getAttributeDescriptor().getName(), value, states.toString());
+		return meant == null ? line : line + " " + MessageFormat.format(Texts.get("unknownStateMeant"), meant);
 	}
 
 	/**

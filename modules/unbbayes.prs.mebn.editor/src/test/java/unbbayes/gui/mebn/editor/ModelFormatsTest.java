@@ -116,10 +116,38 @@ public class ModelFormatsTest {
 		Files.copy(plugin.toPath(), new File(plugins, name + "/plugin.xml").toPath());
 	}
 
+	private static MEBNEditor editorIn(Container parent) {
+		for (Component child : parent.getComponents()) {
+			if (child instanceof MEBNEditor) {
+				return (MEBNEditor) child;
+			}
+			MEBNEditor inside = child instanceof Container ? editorIn((Container) child) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
+	}
+
 	/** Opens a file as the main window does. */
 	private MEBNEditorWindow open(File file) throws Exception {
 		on(() -> windows.add((MEBNEditorWindow) empty().openFile(file)));
 		return windows.get(windows.size() - 1);
+	}
+
+	/** The window's wrapper of a format passes on whether the format knows the file by its content (#2223). */
+	@Test
+	public void aFormatIsAskedAboutTheContent() throws Exception {
+		UbfIO sure = new UbfIO() {
+			@Override
+			public boolean recognises(File file) {
+				return true;
+			}
+		};
+		on(() -> {
+			ModelFormats formats = (ModelFormats) empty().getIO();
+			assertTrue(formats.new Format(sure).recognises(new File("model.ubf")));
+		});
 	}
 
 	private MEBNEditorWindow empty() {
@@ -148,6 +176,28 @@ public class ModelFormatsTest {
 		assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
 		MEBNEditorWindow again = open(saved);
 		assertEquals(IRI.create(LINK), property(model(again)));
+	}
+
+	/**
+	 * A link to the ontology is no step of <i>Undo</i>: taking back a later step of the same node leaves it, and the file has
+	 * what the screen shows (#4794).
+	 */
+	@Test
+	public void undoLeavesAChangedPropertyInTheSavedFile() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		File saved = folder.newFile("undone.ubf");
+		on(() -> {
+			MEBNEditor editor = editorIn(window);
+			ResidentNode speed = model(window).getDomainResidentNode("Speed");
+			String table = speed.getTableFunction();
+			IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model(window), speed, IRI.create(LINK));
+			assertTrue(editor.getPartHost().editNode(speed, "distribution", null,
+					() -> speed.setTableFunction("// another"), "Done."));
+			editor.getCanvas().undo();
+			assertEquals(table, speed.getTableFunction());
+			window.getIO().save(saved, window.getPersistingGraph());
+		});
+		assertEquals(IRI.create(LINK), property(model(open(saved))));
 	}
 
 	@Test

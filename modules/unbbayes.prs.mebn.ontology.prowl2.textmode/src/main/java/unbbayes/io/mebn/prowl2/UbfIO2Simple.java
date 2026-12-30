@@ -166,7 +166,7 @@ public class UbfIO2Simple extends UbfIO {
 	@Override
 	public Graph load(File input) throws LoadException, IOException {
 		Graph graph = super.load(input);
-		ReadingWarnings.show(input, this.getLoadWarnings());
+		ReadingWarnings.show(graph, input, this.getLoadWarnings());
 		return graph;
 	}
 

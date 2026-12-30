@@ -155,7 +155,9 @@ final class AnswerFiles {
 						Rectangle now = canvas.getContentBounds(); // Beliefs puts its cards in the middle, which is elsewhere at another zoom
 						g2.translate(margin - now.x, margin - now.y);
 						g2.setClip(now.x - margin, now.y - margin, getWidth(), getHeight());
-						if (canvas instanceof MapCanvas) {
+						if (canvas instanceof FullCanvas) {
+							((FullCanvas) canvas).paintUnmarked(g2);
+						} else if (canvas instanceof MapCanvas) {
 							((MapCanvas) canvas).paintUnmarked(g2);
 						} else {
 							canvas.paintAtActualSize(g2);

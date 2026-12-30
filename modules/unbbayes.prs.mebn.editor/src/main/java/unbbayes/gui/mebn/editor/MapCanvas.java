@@ -54,6 +54,15 @@ class MapCanvas extends UCanvas {
 		/** An MFrag was double-clicked, or <b>Enter</b> was pressed on it. */
 		void open(MFrag mfrag);
 
+		/** Frames of the full MTheory were moved. */
+		default void placed(FrameStep step) {
+		}
+
+		/** A node of the full MTheory was double-clicked. */
+		default void open(MFrag mfrag, Node node) {
+			open(mfrag);
+		}
+
 		/** @param mfrag null beside the cards; the place is at 100%, whatever the zoom */
 		void showMenu(MFrag mfrag, int x, int y);
 	}

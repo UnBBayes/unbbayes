@@ -193,6 +193,31 @@ public class AskBothPageTest extends OwnTablesCase {
 	}
 
 	@Test
+	public void everyPageOfACheckFitsASmallWindow() throws Exception {
+		check();
+		on(() -> {
+			for (Step step : w.getModel().getPath().steps()) {
+				w.show(step);
+				SmallWindow.check(w, "check, " + step.getId());
+			}
+			javax.swing.JComponent ask = (javax.swing.JComponent) Ui.named(w, "step.check.ask");
+			java.awt.event.MouseEvent over = new java.awt.event.MouseEvent(ask, java.awt.event.MouseEvent.MOUSE_MOVED, 0, 0, 1, 1, 0, false);
+			for (int width : new int[] { 1099, 1100 }) {
+				w.setSize(width, 660);
+				w.doLayout();
+				String tip = ask.getToolTipText(over);
+				assertEquals("below 1,100 the pointer names a step that shows its number alone", width < 1100, tip != null);
+				if (tip != null) { // what is displayed: a tag too many leaves it empty
+					javax.swing.text.Document shown = ((javax.swing.text.View) new javax.swing.JLabel(tip).getClientProperty("html")).getDocument();
+					String displayed = shown.getText(0, shown.getLength());
+					assertTrue(displayed, displayed.contains("Ask"));
+				}
+			}
+			return null;
+		});
+	}
+
+	@Test
 	public void itShowsTheAnswersOfTheReportAndAsksWithEvidence() throws Exception {
 		check();
 		click("step.check.ask");

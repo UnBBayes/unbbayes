@@ -239,7 +239,11 @@ public class UShape extends JComponent implements ActionListener,
 
 	}
 
-	public void finalize() {
+	/**
+	 * Called when this shape leaves the canvas, so that no other shape keeps a reference to it. There is nothing to let go
+	 * here; an arc overrides it. It replaces {@code finalize()}, which a later Java removes (#3122).
+	 */
+	public void detach() {
 
 	}
 

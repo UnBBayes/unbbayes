@@ -65,7 +65,7 @@ public class TableImplementation extends TableObject{
 		Set<Integer> keysInteger = new TreeSet<Integer>();
 		
 		for (String key : getUmpstProject().getMapRules().keySet()) {
-			keysInteger.add(new Integer(key));
+			keysInteger.add(Integer.valueOf(key));
 		}
 		
 		int i = 0;
@@ -123,7 +123,7 @@ public class TableImplementation extends TableObject{
                         
                         Set<Integer> keysInteger = new TreeSet<Integer>();                		
                 		for (String key : getUmpstProject().getMapRules().keySet()) {
-                			keysInteger.add(new Integer(key));
+                			keysInteger.add(Integer.valueOf(key));
                 		}
                 		
                 		for (Integer keyInteger : keysInteger) {

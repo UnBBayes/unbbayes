@@ -16,6 +16,7 @@ import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.prefs.Preferences;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -24,6 +25,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JFileChooser;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -42,6 +45,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
@@ -88,6 +92,8 @@ public class EvidenceTest {
 	public void open() throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		model = new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf"));
+		remembered = EvidenceFiles.remembered;
+		EvidenceFiles.remembered = Preferences.userRoot().node("unbbayes-test-evidence-window");
 		on(() -> {
 			editor = new MEBNEditor(model, null, Locale.ENGLISH);
 			editor.setConfirm(question -> {
@@ -99,6 +105,18 @@ public class EvidenceTest {
 			layOut(editor);
 			editor.getSideBar().setSelectedIndex(3);
 		});
+	}
+
+	/** The user's own record of evidence files, put back after each test. */
+	private Preferences remembered;
+
+	@After
+	public void forgetTheFiles() throws Exception {
+		if (remembered != null) {
+			Preferences mine = EvidenceFiles.remembered;
+			EvidenceFiles.remembered = remembered; // first: nothing reads a removed node
+			mine.removeNode();
+		}
 	}
 
 	/** PowerLoom is one for the whole program. */
@@ -903,6 +921,44 @@ public class EvidenceTest {
 		});
 	}
 
+	@Test
+	public void aSectionNamesTheCommandsThatLoadAndSave() throws Exception {
+		on(() -> {
+			Words words = new Words(Locale.ENGLISH);
+			unbbayes.controller.mebn.ModelController commands = editor.getController().getModelController();
+			Entities entities = new Entities(commands, words);
+			KnowledgeBaseMenu menu = new KnowledgeBaseMenu(words, commands, entities, new Evidence(commands, entities, words),
+					editor, new Host() {
+						@Override
+						public boolean canLoadAndSave(KnowledgeBase knowledgeBase) {
+							return true;
+						}
+
+						@Override
+						public String getLoadName(KnowledgeBase knowledgeBase, String usual) {
+							return usual.replace("\u2026", "");
+						}
+
+						@Override
+						public String getLoadTooltip(KnowledgeBase knowledgeBase) {
+							return "The facts are already here.";
+						}
+
+						@Override
+						public String getSaveName(KnowledgeBase knowledgeBase, String usual) {
+							return "Save the model with its evidence";
+						}
+					});
+			JPopupMenu shown = menu.menu();
+			AbstractButton load = (AbstractButton) all(shown, "loadEvidence").get(0);
+			AbstractButton save = (AbstractButton) all(shown, "saveEvidence").get(0);
+			assertEquals("Load evidence", load.getText());
+			assertEquals("The facts are already here.", load.getToolTipText());
+			assertEquals("Save the model with its evidence", save.getText());
+			assertNull(save.getToolTipText());
+		});
+	}
+
 	/** An editor whose knowledge base is only read. */
 	private class Host implements KnowledgeBaseMenu.Host, KnowledgeBaseSection {
 
@@ -1223,6 +1279,140 @@ public class EvidenceTest {
 		});
 	}
 
+	/** As an installed example: its evidence is loaded from the list, from a folder that can't be written to (#4741). */
+	@Test
+	public void theAnswerAfterASetIsLoadedFromAFolderThatCannotBeWritten() throws Exception {
+		File installed = folder.newFolder("installed");
+		File set = new File(installed, "KnowledgeBase_Simple_HP_ST4_T1.plm");
+		Files.copy(new File(FOLDER, set.getName()).toPath(), set.toPath());
+		assertTrue(set.setReadOnly() && installed.setWritable(false));
+		try {
+			on(() -> {
+				giveSets(set);
+				editor.setOpenAnswer(answer -> { });
+				choose("exampleEvidence0");
+			});
+			on(() -> {
+				assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+				editor.openAsk();
+				editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode("HarmPotential"), Arrays.asList("ST4", "T1"));
+				editor.getQueryPanel().askNow();
+			});
+			for (long end = System.currentTimeMillis() + 60000; QueryRun.getCurrent() != null;) {
+				assertTrue("no answer in a minute", System.currentTimeMillis() < end);
+				Thread.sleep(20);
+			}
+			on(() -> {
+				Answer answer = editor.getBeliefs().getAnswer();
+				TreeVariable asked = (TreeVariable) answer.getAsked();
+				int yes = 0;
+				while (!"true".equalsIgnoreCase(asked.getStateAt(yes))) {
+					yes++;
+				}
+				assertEquals(0.595, answer.beliefIn(asked, yes), 0.0005);
+			});
+		} finally {
+			installed.setWritable(true);
+		}
+	}
+
+	@Test
+	public void aModelOfTheUsersOwnListsTheFilesBesideItAndTheyAdd() throws Exception {
+		File mine = folder.newFile("mine.ubf");
+		File beside = new File(folder.getRoot(), "situation.plm");
+		Files.copy(SITUATION.toPath(), beside.toPath());
+		on(() -> {
+			MEBNEditorWindow window = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			window.setFile(mine);
+			editor = window.getEditor();
+			editor.setWarn(warned::add);
+			assertEquals(1, all(editor.knowledgeBaseMenu(), "ownEvidence0").size());
+			assertFalse(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+			JFileChooser[] shown = new JFileChooser[1];
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> {
+				shown[0] = chooser;
+				return null;
+			});
+			editor.getKnowledgeBase().load();
+			assertEquals("the file window starts in the model's folder", folder.getRoot().getCanonicalFile(),
+					shown[0].getCurrentDirectory().getCanonicalFile());
+			// no sensor report, so SRDistance can't be asked about until the file brings them
+			ObjectEntityContainer container = editor.getModel().getObjectEntityContainer();
+			for (ObjectEntityInstance one : new ArrayList<>(container.getListEntityInstances())) {
+				if (one.getName().startsWith("R")) {
+					container.removeEntityInstance(one);
+				}
+			}
+			editor.openAsk();
+			editor.getQueryPanel().setNode(editor.getModel().getDomainResidentNode("SRDistance"));
+			assertEquals("under the note that a type has no entities", 1,
+					all(editor.getQueryPanel(), "queryExample").size());
+			press(all(editor.getQueryPanel(), "queryExample").get(0));
+		});
+		on(() -> {
+			assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+			assertTrue(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+			assertFalse("the cards go once every type has entities",
+					all(editor.getQueryPanel(), "queryExamples").get(0).isVisible());
+		});
+	}
+
+	/** The model's own time steps stay, and still the file that brought the rest has no tick once that is gone. */
+	@Test
+	public void theTickGoesWhenWhatTheFileBroughtIsDeleted() throws Exception {
+		File mine = folder.newFile("mine.ubf");
+		Files.copy(SITUATION.toPath(), new File(folder.getRoot(), "situation.plm").toPath());
+		on(() -> {
+			MEBNEditorWindow window = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			window.setFile(mine);
+			editor = window.getEditor();
+			editor.setWarn(warned::add);
+			ObjectEntityContainer container = editor.getModel().getObjectEntityContainer();
+			for (ObjectEntityInstance one : new ArrayList<>(container.getListEntityInstances())) {
+				if (one.getName().startsWith("R")) {
+					container.removeEntityInstance(one);
+				}
+			}
+			editor.getKnowledgeBase().add(new File(folder.getRoot(), "situation.plm"));
+		});
+		on(() -> {
+			assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+			assertTrue(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+			// by hand: the sensor reports the file brought, and every observation
+			for (ResidentNode node : editor.getModel().getDomainResidentNodes()) {
+				for (RandomVariableFinding finding : new ArrayList<>(node.getRandomVariableFindingList())) {
+					node.removeRandomVariableFinding(finding);
+				}
+			}
+			ObjectEntityContainer container = editor.getModel().getObjectEntityContainer();
+			for (ObjectEntityInstance one : new ArrayList<>(container.getListEntityInstances())) {
+				if (one.getName().startsWith("R")) {
+					container.removeEntityInstance(one);
+				}
+			}
+			assertFalse(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+		});
+	}
+
+	@Test
+	public void theSetThatIsLoadedKeepsItsTickAfterSaveAs() throws Exception {
+		File saved = folder.newFile("mine.ubf");
+		MEBNEditorWindow[] window = new MEBNEditorWindow[1];
+		on(() -> {
+			window[0] = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			window[0].setFile(null); // as an example's window opens
+			editor = window[0].getEditor();
+			editor.setWarn(warned::add);
+			giveSets(SITUATION);
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			window[0].setFile(saved);
+			assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+			assertTrue(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
+		});
+	}
+
 	@Test
 	public void theTickedSetComesBackAsItWasAfterAChangeWasSaved() throws Exception {
 		File saved = new File(folder.getRoot(), "saved.plm");
@@ -1255,7 +1445,7 @@ public class EvidenceTest {
 			editor.getQueryPanel().refresh();
 			assertEquals(1, all(editor.getQueryPanel(), "queryExample").size());
 			assertEquals("Load evidence from a file\u2026",
-					((AbstractButton) all(editor.getQueryPanel(), "queryLoad").get(0)).getText());
+					all(editor.getQueryPanel(), "queryLoad").get(0).getAccessibleContext().getAccessibleName());
 			press(all(editor.getQueryPanel(), "queryExample").get(0));
 		});
 		on(() -> {

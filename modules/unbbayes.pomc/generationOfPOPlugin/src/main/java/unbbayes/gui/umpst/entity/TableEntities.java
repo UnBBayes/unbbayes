@@ -67,7 +67,7 @@ public class TableEntities extends TableObject{
 		Set<Integer> keysInteger = new TreeSet<Integer>(); 
 		
 		for (String key: getUmpstProject().getMapEntity().keySet()){
-			keysInteger.add(new Integer(key)); 
+			keysInteger.add(Integer.valueOf(key)); 
 		}
 		
 		TreeSet<Integer> sortedKeys = new TreeSet<Integer>(keysInteger);

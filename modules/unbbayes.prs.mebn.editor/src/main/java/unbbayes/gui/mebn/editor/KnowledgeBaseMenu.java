@@ -6,8 +6,12 @@ import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
 import java.io.UncheckedIOException;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -85,6 +89,10 @@ class KnowledgeBaseMenu {
 		private final File file;
 		private final String name;
 		private final String description;
+		/** Whether the description says the file's folder. */
+		private boolean ofFolder;
+		/** Whether what the file says is loaded. */
+		private boolean loaded;
 
 		ExampleSet(File file, String name, String description) {
 			this.file = file;
@@ -102,6 +110,10 @@ class KnowledgeBaseMenu {
 
 		File file() {
 			return file;
+		}
+
+		boolean isLoaded() {
+			return loaded;
 		}
 	}
 
@@ -122,6 +134,11 @@ class KnowledgeBaseMenu {
 	private final AsOpened opened;
 	/** What was there when nothing would be lost by replacing it: as opened, as a set left it, or as saved. */
 	private AsOpened kept;
+	/**
+	 * The files that were loaded since the evidence was cleared or a set replaced it, each with what it brought: a file has
+	 * a tick while some of that is there, whatever took the rest away.
+	 */
+	private final Map<File, Set<Object>> loadedFiles = new HashMap<File, Set<Object>>();
 	/** The set that is loaded, or null. */
 	private File set;
 	/** What the model held right after that set was loaded; saving moves {@link #kept} on, not this. */
@@ -138,11 +155,27 @@ class KnowledgeBaseMenu {
 		kept = opened;
 	}
 
+	/** A list of evidence with its heading and the line that says what a click does. */
+	static final class Group {
+		final String heading, line;
+		final List<ExampleSet> sets;
+
+		private Group(String heading, String line, List<ExampleSet> sets) {
+			this.heading = heading;
+			this.line = line;
+			this.sets = sets;
+		}
+	}
+
 	/** What the knowledge base and the plug-in's section say. */
 	private static class Said {
 		/** The section's title and details; empty without a section. */
 		private final List<String> lines = new ArrayList<String>();
 		private boolean hasSection, loadsAndSaves, loadsFiles, savesFiles;
+		/** The endings of the files that can be loaded. */
+		private String[] endings;
+		/** The names and tooltips of the commands, as the section says them. */
+		private String loadName, loadTip, saveName, saveTip;
 	}
 
 	/** What was said before the question that is being answered. */
@@ -172,7 +205,23 @@ class KnowledgeBaseMenu {
 		}
 		said.loadsAndSaves = asksToLoadAndSave(section, used);
 		said.loadsFiles = hasFiles(used, true);
+		// no knowledge base is made yet: the one that would be, PowerLoom, reads these
+		said.endings = used == null ? new String[] { "plm" } : said.loadsFiles ? used.getSupportedLocalFileExtension(true) : null;
 		said.savesFiles = hasFiles(used, false);
+		String load = words.get(said.loadsFiles ? "loadEvidence" : "loadEvidenceNoFile");
+		String save = words.get(said.savesFiles ? "saveEvidence" : "saveEvidenceNoFile");
+		said.loadName = load;
+		said.saveName = save;
+		if (section != null && said.loadsAndSaves) {
+			try {
+				said.loadName = section.getLoadName(used, load);
+				said.loadTip = section.getLoadTooltip(used);
+				said.saveName = section.getSaveName(used, save);
+				said.saveTip = section.getSaveTooltip(used);
+			} catch (RuntimeException | LinkageError e) {
+				host.failed(e);
+			}
+		}
 		return said;
 	}
 
@@ -198,9 +247,10 @@ class KnowledgeBaseMenu {
 			menu.addSeparator();
 			if (said.loadsFiles) {
 				addExampleSets(menu);
+				addOwnFiles(menu);
 			}
-			item(menu, "loadEvidence", said.loadsFiles ? "loadEvidence" : "loadEvidenceNoFile", this::load);
-			item(menu, "saveEvidence", said.savesFiles ? "saveEvidence" : "saveEvidenceNoFile", this::save);
+			named(item(menu, "loadEvidence", "loadEvidence", this::load), said.loadName, said.loadTip);
+			named(item(menu, "saveEvidence", "saveEvidence", this::save), said.saveName, said.saveTip);
 		}
 		// not only with files: what was added in the editor is cleared too
 		item(menu, "clearEvidence", "clearEvidence", this::clear).setEnabled(entities.count() + evidence.count() > 0);
@@ -210,6 +260,11 @@ class KnowledgeBaseMenu {
 			Pause.apply(menu, host.paused());
 		}
 		return menu;
+	}
+
+	private static void named(JMenuItem item, String name, String tooltip) {
+		item.setText(name);
+		item.setToolTipText(tooltip);
 	}
 
 	/** <i>Evidence for this example</i>: one item for each set, with a tick on the one that is loaded. */
@@ -233,6 +288,85 @@ class KnowledgeBaseMenu {
 		menu.addSeparator();
 	}
 
+	/** <i>In this model's folder</i> and <i>Used last with this model</i>: one item for each file; a click adds it. */
+	private void addOwnFiles(JPopupMenu menu) {
+		List<Group> groups = ownGroups("inFolder", "usedLast");
+		int number = 0;
+		for (Group group : groups) {
+			addLine(menu, group.heading, Font.BOLD, false);
+			addLine(menu, group.line, Font.PLAIN, true);
+			for (ExampleSet one : group.sets) {
+				JCheckBoxMenuItem item = new JCheckBoxMenuItem(twoLines(one, false), one.loaded);
+				item.setName("ownEvidence" + number++);
+				item.getAccessibleContext().setAccessibleName(one.name);
+				item.getAccessibleContext().setAccessibleDescription(one.description);
+				item.setToolTipText(one.file.getPath());
+				item.addActionListener(e -> add(one.file));
+				menu.add(item);
+			}
+			menu.addSeparator();
+		}
+	}
+
+	/**
+	 * @param inFolder the key of the heading of the files in the model's folder
+	 * @param usedLast the key of the heading of those used last
+	 * @return the lists of a model of the user's own that have files; none for an example, a model that was never saved,
+	 *         or a knowledge base without files
+	 */
+	List<Group> ownGroups(String inFolder, String usedLast) {
+		List<Group> groups = new ArrayList<Group>();
+		File model = modelFile();
+		if (model == null || host.paused() != null && before == null) {
+			return groups; // or the knowledge base would be asked while a question uses it
+		}
+		Said said = said();
+		if (!said.loadsFiles) {
+			return groups;
+		}
+		List<File> folder = EvidenceFiles.inFolder(model, said.endings);
+		List<ExampleSet> inIt = new ArrayList<ExampleSet>();
+		for (File file : folder) {
+			inIt.add(new ExampleSet(file, file.getName(), ""));
+		}
+		// the sets of an example that was saved as this model are used with it, and keep their names
+		List<ExampleSet> used = new ArrayList<ExampleSet>();
+		List<File> listed = new ArrayList<File>(folder);
+		for (File file : EvidenceFiles.usedLast(model, folder)) {
+			ExampleSet last = new ExampleSet(file, file.getName(),
+					words.get("inPath", EvidenceFiles.said(file.getParentFile())));
+			last.ofFolder = true;
+			used.add(last);
+			listed.add(file);
+		}
+		for (ExampleSet one : examples.get()) {
+			File file = one.file.getAbsoluteFile();
+			int at = 0;
+			while (at < used.size() && !used.get(at).file.equals(file)) {
+				at++;
+			}
+			if (at < used.size()) {
+				used.set(at, new ExampleSet(file, one.name, one.description));
+			} else if (used.size() < EvidenceFiles.MOST && file.isFile() && !listed.contains(file)) {
+				used.add(new ExampleSet(file, one.name, one.description));
+			}
+		}
+		Set<Object> there = AsOpened.of(commands.getModel()).items();
+		for (List<ExampleSet> list : Arrays.asList(inIt, used)) {
+			for (ExampleSet one : list) {
+				Set<Object> brought = loadedFiles.get(one.file);
+				one.loaded = brought != null && !Collections.disjoint(brought, there);
+			}
+		}
+		if (!inIt.isEmpty()) {
+			groups.add(new Group(words.get(inFolder), words.get("eachAdds"), inIt));
+		}
+		if (!used.isEmpty()) {
+			groups.add(new Group(words.get(usedLast), words.get("eachAdds"), used));
+		}
+		return groups;
+	}
+
 	/** @return the sets to offer: none once the model has a file of the user's own */
 	List<ExampleSet> exampleSets() {
 		return hasFile() ? Collections.<ExampleSet>emptyList() : examples.get();
@@ -242,12 +376,38 @@ class KnowledgeBaseMenu {
 	 * @return the set's name, and under it what it says, in the size and colour of the line that says one set at a time
 	 */
 	static String twoLines(ExampleSet set, boolean boldName) {
+		// a card's text wraps at its spaces; a file's name and folder have none, so there they are cut to the card
+		int longest = !boldName ? LONGEST : set.name.equals(set.file.getName()) ? ON_A_CARD : Integer.MAX_VALUE;
+		String name = cut(set.name, false, longest);
+		if (boldName && set.loaded) {
+			name = "\u2713 " + name; // a card has no tick of its own
+		}
+		return twoLines(name, set.ofFolder ? EvidenceFiles.cutBetweenFolders(set.description, longest)
+				: cut(set.description, false, longest), boldName);
+	}
+
+	/** @return a menu item's two lines: the name, and under it what it says, muted and smaller */
+	static String twoLines(String title, String says, boolean boldName) {
 		JLabel muted = Look.plain("");
 		Look.theme(muted, Font.PLAIN, -1, true);
-		String name = html(set.name);
-		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (set.description.isEmpty() ? ""
+		String name = html(title);
+		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (says.isEmpty() ? ""
 				: String.format("<br><span style='font-weight: normal; font-size: %dpt; color: #%06x'>", muted.getFont().getSize(),
-						muted.getForeground().getRGB() & 0xffffff) + html(set.description) + "</span>");
+						muted.getForeground().getRGB() & 0xffffff) + html(says) + "</span>");
+	}
+
+	/** The most characters of a name or line of a list; the whole text is its tooltip. */
+	private static final int LONGEST = 56;
+
+	/** The same for a file on a card in <i>Ask</i>, which is narrower. */
+	private static final int ON_A_CARD = 28;
+
+	/** @param start whether the start goes rather than the end */
+	static String cut(String text, boolean start, int longest) {
+		if (text.length() <= longest) {
+			return text;
+		}
+		return start ? "\u2026" + text.substring(text.length() - longest + 1) : text.substring(0, longest - 1) + "\u2026";
 	}
 
 	private static String html(String text) {
@@ -256,12 +416,17 @@ class KnowledgeBaseMenu {
 
 	/** @return whether the model has a file of its own, as after <i>Save as</i>: then it is the user's, not the example */
 	private boolean hasFile() {
+		return modelFile() != null;
+	}
+
+	/** @return the model's own file; null for an example and a model that was never saved */
+	private File modelFile() {
 		for (Component c = window; c != null; c = c.getParent()) {
 			if (c instanceof UnBBayesModule) {
-				return ((UnBBayesModule) c).getFile() != null;
+				return ((UnBBayesModule) c).getFile();
 			}
 		}
-		return false;
+		return null;
 	}
 
 	/** @return the sets of the example that the window was opened from */
@@ -323,6 +488,9 @@ class KnowledgeBaseMenu {
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
 					asSet = kept;
+					loadedFiles.clear();
+					brought(one.file, opened);
+					remember(one.file);
 					loaded.clear();
 					loaded.add("\"" + one.name + "\""); // the set as the list names it, not its file
 					host.modelChanged();
@@ -419,10 +587,20 @@ class KnowledgeBaseMenu {
 	}
 
 	void load() {
+		load(null);
+	}
+
+	/** Adds what the file says to what is there. */
+	void add(File file) {
+		load(file);
+	}
+
+	/** @param given the file; null to ask for one, if the knowledge base loads from files */
+	private void load(File given) {
 		work("loadFailed", () -> {
 			KnowledgeBase base = commands.getKnowledgeBase();
-			File file = null;
-			if (base.supportsLocalFile(true)) {
+			File file = given;
+			if (file == null && base.supportsLocalFile(true)) {
 				file = choose.apply(chooser(base, true), true);
 				if (file == null) {
 					return;
@@ -443,16 +621,34 @@ class KnowledgeBaseMenu {
 					return;
 				}
 			}
+			AsOpened before = AsOpened.of(commands.getModel());
 			try {
 				commands.loadFindings(load, choice);
 				if (source != null) {
 					loaded.add(source);
+					brought(file, before);
+					remember(file);
 				}
 			} finally {
 				host.modelChanged(); // also when it stopped halfway: what it loaded is in the model
 			}
 			sayLoaded(load, source);
 		});
+	}
+
+	/** Notes what the file that was just loaded brought to what was there before; if nothing new, all that it met. */
+	private void brought(File file, AsOpened before) {
+		Set<Object> brought = AsOpened.of(commands.getModel()).items();
+		Set<Object> all = new HashSet<Object>(brought);
+		brought.removeAll(before.items());
+		loadedFiles.put(file.getAbsoluteFile(), brought.isEmpty() ? all : brought);
+	}
+
+	private void remember(File used) {
+		File model = modelFile();
+		if (model != null) {
+			EvidenceFiles.remember(model, used);
+		}
 	}
 
 	private void sayLoaded(FindingsLoad load, String source) {
@@ -511,6 +707,7 @@ class KnowledgeBaseMenu {
 			work("clearFailed", () -> {
 				commands.clearFindings();
 				loaded.clear();
+				loadedFiles.clear();
 				set = null;
 				kept = AsOpened.of(commands.getModel());
 				host.modelChanged();
@@ -529,7 +726,7 @@ class KnowledgeBaseMenu {
 	}
 
 	private JFileChooser chooser(KnowledgeBase base, boolean toLoad) {
-		JFileChooser chooser = new JFileChooser(FileHistoryController.getInstance().getCurrentDirectory());
+		JFileChooser chooser = new JFileChooser(toLoad ? loadFolder() : FileHistoryController.getInstance().getCurrentDirectory());
 		chooser.setName(toLoad ? "loadEvidenceFile" : "saveEvidenceFile");
 		chooser.setDialogTitle(words.get(toLoad ? "loadEvidence" : "saveEvidence").replace("\u2026", ""));
 		String[] endings = base.getSupportedLocalFileExtension(toLoad);
@@ -538,6 +735,17 @@ class KnowledgeBaseMenu {
 			chooser.setFileFilter(new SimpleFileFilter(endings, description == null ? String.join(", ", endings) : description));
 		}
 		return chooser;
+	}
+
+	/** @return the model's folder; for an example, that of its evidence; else the folder used last */
+	private File loadFolder() {
+		File model = modelFile();
+		if (model != null) {
+			return model.getAbsoluteFile().getParentFile();
+		}
+		List<ExampleSet> sets = examples.get();
+		return sets.isEmpty() ? FileHistoryController.getInstance().getCurrentDirectory()
+				: sets.get(0).file.getAbsoluteFile().getParentFile();
 	}
 
 	private File ask(JFileChooser chooser, boolean toLoad) {

@@ -87,6 +87,10 @@ public interface EditorContext {
 	/** @return whether nobody may change the model now, because a question about it is being answered */
 	boolean isEditingPaused();
 
+	/** Shows the side bar's list of entities, where their types and their order are. An editor without one does nothing. */
+	default void showEntities() {
+	}
+
 	/**
 	 * @param listener is told of changes until it is removed, the editor closes, or the user reloads the plug-ins. A reload
 	 *                 makes new objects for tabs, tools and panels, and gives each node the context again, so add it there

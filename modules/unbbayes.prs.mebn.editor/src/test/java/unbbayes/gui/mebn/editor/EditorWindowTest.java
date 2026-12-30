@@ -530,6 +530,139 @@ public class EditorWindowTest {
 			}
 		}
 	}
+	/** A press on a frame scrolls nothing, or a drag would jump; a choice made elsewhere brings its frame into view. */
+	@Test
+	public void aPressOnAFrameDoesNotScrollTheFullMTheory() throws Exception {
+		on(() -> {
+			button("viewMap").doClick();
+			return null;
+		});
+		on(() -> {
+			((unbbayes.gui.ViewSwitch) find(editor, "mapKind")).setSelectedIndex(1);
+			main.validate();
+			return null;
+		});
+		FullCanvas full = on(() -> (FullCanvas) find(editor, "fullCanvas"));
+		javax.swing.JViewport port = (javax.swing.JViewport) full.getParent();
+		on(() -> {
+			full.setZoom(1);
+			main.validate();
+			port.setViewPosition(new java.awt.Point(0, 0));
+			return null;
+		});
+		unbbayes.prs.mebn.MFrag partly = on(() -> editor.getModel().getDomainMFragList().stream()
+				.filter(one -> full.placeOf(one).intersects(port.getViewRect()) && !port.getViewRect().contains(full.placeOf(one))
+						&& one != editor.getController().getCurrentMFrag())
+				.findFirst().get());
+		on(() -> {
+			java.awt.Rectangle seen = full.placeOf(partly).intersection(port.getViewRect());
+			full.mousePressed(new java.awt.event.MouseEvent(full, java.awt.event.MouseEvent.MOUSE_PRESSED, 0, 0, seen.x + 3,
+					seen.y + 3, 1, false, java.awt.event.MouseEvent.BUTTON1));
+			return null;
+		});
+		on(() -> null); // the selection arrives one event later
+		on(() -> {
+			assertEquals(partly, editor.getController().getCurrentMFrag());
+			assertEquals("the press scrolled nothing", new java.awt.Point(0, 0), port.getViewPosition());
+			full.mouseReleased(new java.awt.event.MouseEvent(full, java.awt.event.MouseEvent.MOUSE_RELEASED, 0, 0, 0, 0, 1, false,
+					java.awt.event.MouseEvent.BUTTON1));
+			java.awt.Rectangle far = null;
+			for (unbbayes.prs.mebn.MFrag mfrag : editor.getModel().getDomainMFragList()) {
+				if (!port.getViewRect().intersects(full.placeOf(mfrag))) {
+					far = full.placeOf(mfrag);
+					full.select(mfrag); // as a choice in the tree does
+					break;
+				}
+			}
+			assertNotNull("a frame outside the window", far);
+			assertTrue("its frame came into view", port.getViewRect().intersects(far));
+			return null;
+		});
+	}
+
+	/** The Map's second drawing has every MFrag as a frame, and a frame that is chosen is the MFrag of the editor (#4745). */
+	@Test
+	public void theFullMTheoryShowsEveryMFrag() throws Exception {
+		on(() -> {
+			button("viewMap").doClick();
+			return null;
+		});
+		on(() -> {
+			((unbbayes.gui.ViewSwitch) find(editor, "mapKind")).setSelectedIndex(1);
+			main.validate();
+			return null;
+		});
+		on(() -> {
+			FullCanvas full = (FullCanvas) find(editor, "fullCanvas");
+			assertEquals(full, editor.getZoomCanvas());
+			for (unbbayes.prs.mebn.MFrag mfrag : editor.getModel().getDomainMFragList()) {
+				java.awt.Rectangle place = full.placeOf(mfrag);
+				assertNotNull(mfrag.getName(), place);
+				assertTrue("all of it is in the window", full.getZoom() * (place.x + place.width) <= full.getParent().getWidth() + 1);
+			}
+			java.awt.Rectangle wide = full.getContentBounds();
+			java.util.List<java.awt.Rectangle> unsaved = new java.util.ArrayList<java.awt.Rectangle>();
+			editor.getModel().getDomainMFragList().forEach(one -> unsaved.add(full.placeOf(one)));
+			MapView view = (MapView) javax.swing.SwingUtilities.getAncestorOfClass(MapView.class, full);
+			((javax.swing.JMenuItem) view.arrangeMenu().getComponent(1)).doClick();
+			java.awt.Rectangle tall = full.getContentBounds();
+			assertTrue("Arrange places the frames in a taller shape", tall.height * wide.width > wide.height * tall.width);
+			editor.getCanvas().undo();
+			for (int i = 0; i < unsaved.size(); i++) {
+				assertEquals("Undo of an Arrange puts the frames where they were", unsaved.get(i),
+						full.placeOf(editor.getModel().getDomainMFragList().get(i)));
+			}
+			editor.getCanvas().redo();
+			assertEquals("Redo arranges them again", tall, full.getContentBounds());
+			unbbayes.prs.mebn.MFrag mfrag = editor.getModel().getDomainMFragList().get(0);
+			full.select(mfrag);
+			editor.getModel().markSaved();
+			java.awt.Rectangle before = full.placeOf(mfrag);
+			full.keyPressed(new java.awt.event.KeyEvent(full, java.awt.event.KeyEvent.KEY_PRESSED, 0,
+					java.awt.event.InputEvent.ALT_DOWN_MASK, java.awt.event.KeyEvent.VK_DOWN, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+			java.awt.Rectangle after = full.placeOf(mfrag);
+			assertTrue("Alt with an arrow moves the frame", after.y > before.y && after.x == before.x);
+			assertEquals("the move is saved in the model", after.getLocation(), mfrag.getMapPosition());
+			assertTrue("closing now asks to save", editor.getModel().hasUnsavedChanges());
+			try {
+				java.lang.reflect.Field stale = MEBNEditor.class.getDeclaredField("beliefsStale");
+				stale.setAccessible(true);
+				assertEquals("a move changes no number", false, stale.get(editor));
+				java.lang.reflect.Field edited = EditorController.class.getDeclaredField("edited");
+				edited.setAccessible(true);
+				assertEquals("and is not told as a change of the model", false, edited.get(editor.getController()));
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+			editor.getCanvas().undo();
+			assertEquals("Undo takes the frame back", before, full.placeOf(mfrag));
+			editor.getCanvas().redo();
+			assertEquals("Redo moves it again", after, full.placeOf(mfrag));
+			unbbayes.prs.mebn.MFrag first = editor.getModel().getDomainMFragList().stream()
+					.min(java.util.Comparator.comparingInt(one -> full.placeOf(one).x)).get();
+			full.select(first);
+			java.util.function.Supplier<String> drawn = () -> editor.getModel().getDomainMFragList().stream()
+					.map(one -> full.placeOf(one).toString()).collect(java.util.stream.Collectors.joining());
+			String was;
+			int presses = 0;
+			do { // to the left edge, where the last press moves nothing
+				was = drawn.get();
+				full.keyPressed(new java.awt.event.KeyEvent(full, java.awt.event.KeyEvent.KEY_PRESSED, 0,
+						java.awt.event.InputEvent.ALT_DOWN_MASK, java.awt.event.KeyEvent.VK_LEFT, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+			} while (!was.equals(drawn.get()) && ++presses < 200);
+			editor.getCanvas().undo();
+			assertTrue("a key that moved nothing added no step, so Undo takes a real move back", !was.equals(drawn.get()));
+			unbbayes.prs.Node node = mfrag.getResidentNodeList().get(0);
+			java.awt.Rectangle frame = full.placeOf(mfrag);
+			java.awt.Rectangle body = new FullFrame(mfrag, new Words(), true, true).bodyOf(node);
+			java.awt.event.MouseEvent twice = new java.awt.event.MouseEvent(full, java.awt.event.MouseEvent.MOUSE_CLICKED, 0, 0,
+					(int) (frame.x + body.getCenterX()), (int) (frame.y + body.getCenterY()), 2, false, java.awt.event.MouseEvent.BUTTON1);
+			full.mouseClicked(twice);
+			assertEquals("the node under the pointer is selected", node, editor.getController().getSelectedNode());
+			return null;
+		});
+	}
+
 	/** Every tab and view, a node's inspector, Ask and an MFrag; with a list, notes the texts of the light theme on each. */
 	private void visit(List<Color> light, java.util.Set<String> found) throws Exception {
 		List<Runnable> steps = new ArrayList<>();

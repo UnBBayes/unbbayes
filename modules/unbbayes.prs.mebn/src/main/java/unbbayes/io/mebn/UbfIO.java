@@ -92,6 +92,7 @@ public class UbfIO implements MebnIO {
 			{"NodeDeclarator" , "Node"},	
 			{"TypeDeclarator" , "Type"},
 			{"PositionDeclarator" , "Position"},	
+			{"MapPositionDeclarator" , "MapPosition"},
 			{"SizeDeclarator" , "Size"},	
 			{"ColorDeclarator" , "Color"},
 			
@@ -489,6 +490,17 @@ public class UbfIO implements MebnIO {
 			if ( this.getToken("NextOrdinalVarDeclarator").equals(st.sval)  )  {
 				if (nextNumber(st)) {
 					mfrag.setOrdinaryVariableNum((int)st.nval);
+				}
+			}
+			
+			if (st.ttype != st.TT_WORD) {
+				continue;
+			}
+			// where the frame is in the drawing of the full MTheory (#4745)
+			if (this.getToken("MapPositionDeclarator").equals(st.sval) && nextNumber(st)) {
+				double x = st.nval;
+				if (nextNumber(st)) {
+					mfrag.setMapPosition(new java.awt.geom.Point2D.Double(x, st.nval));
 				}
 			}
 			
@@ -1137,6 +1149,10 @@ public class UbfIO implements MebnIO {
 					+ this.getToken("AttributionSeparator") + mfrag.getName());
 			out.println(this.getToken("NextOrdinalVarDeclarator")  
 					+ this.getToken("AttributionSeparator") + mfrag.getOrdinaryVariableNum());
+			if (mfrag.getMapPosition() != null) {
+				out.println(this.getToken("MapPositionDeclarator") + this.getToken("AttributionSeparator")
+						+ mfrag.getMapPosition().getX() + this.getToken("ArgumentSeparator") + mfrag.getMapPosition().getY());
+			}
 			
 			// Listing Resident nodes
 			if (mfrag.getResidentNodeList() != null) {

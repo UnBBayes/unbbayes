@@ -437,6 +437,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		SENController evidence = window.getController().getSENController();
 		Map<TreeVariable, Observation> there = readEvidence();
 		String status = window.getStatus().getText();
+		int fromFile = evidence.getFileFindingsInStatus();
 		boolean changing = updates.isNetworkChanging(), numbersGone = newProbabilities != takesNewProbabilities() && steps.forgetNumbers();
 		newProbabilities = takesNewProbabilities();
 		if (changing) {
@@ -460,7 +461,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (!dropped.isEmpty()) {
 			say(MessageFormat.format(words.getString("observationsDropped"), String.join(", ", dropped.keySet())));
 		} else if (!refusedNow && !there.isEmpty() && (updates.isRunning() || window.getController().getInferenceAlgorithm().getStatusNotice() == null)) {
-			say(status); // it says how many findings the file had
+			if (fromFile > 0) { // in the words of this window, not those of Compile (#2992)
+				List<String> parts = new ArrayList<String>();
+				parts.add(MessageFormat.format(words.getString("observationsFromFile"), fromFile));
+				parts.add(calculatedBy(window.getController().getInferenceAlgorithm(), evidence.getCompilationMillis() / 1e3));
+				parts.addAll(evidence.getSignTexts());
+				say(String.join(" \u00b7 ", parts));
+			} else {
+				say(status); // it says what happened to the findings of the file
+			}
 		}
 		if (numbersGone) {
 			say(words.getString("uncertainTakenBack"));
@@ -991,17 +1000,27 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		List<Node> several = canvas.getSelectedNodes();
 		if (several.size() > 1) {
 			details.setNodes(several);
+			panel.getSectionBox().show(window.getPanelSection(), null, true);
 			panel.setTitle(null, canvas.getSelectionText());
 			list.setSelectedNode(null);
 			return;
 		}
 		details.setNode(node);
+		panel.getSectionBox().show(window.getPanelSection(), node, false);
 		if (node != null) {
 			panel.setTitle(NodeShape.of(node), shown.getName(node));
 		} else {
 			panel.setTitle(null, window.getSingleEntityNetwork().getName());
 		}
 		list.setSelectedNode(node);
+	}
+
+	/** Asks the window's {@link PanelSection} again, after {@link NetworkWindow#setPanelSection}. */
+	void panelSectionChanged() {
+		panel.getSectionBox().forget();
+		if (open) {
+			showSelected();
+		}
 	}
 
 	// ---- texts

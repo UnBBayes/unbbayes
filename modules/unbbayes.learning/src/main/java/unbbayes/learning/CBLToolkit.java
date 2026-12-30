@@ -30,7 +30,7 @@ public abstract class CBLToolkit extends LearningToolkit {
 		List linhasFaltantes = new ArrayList();
 		Map<Integer, FrequencyNode> map = new HashMap<Integer, FrequencyNode>();
 		FrequencyNode fNode = new FrequencyNode(ri, rk);
-		map.put(new Integer(0), fNode);
+		map.put(Integer.valueOf(0), fNode);
 		nt = getFullSufficientStatistics(xi.getPos(), xk.getPos(), new ArrayList(), map, nt, linhasFaltantes);
 		if (linhasFaltantes.size() > 0) {
 			Map mapMissing = new HashMap();
@@ -43,7 +43,7 @@ public abstract class CBLToolkit extends LearningToolkit {
 			}
 			map = getSufficientStatistics(xi.getPos(), xk.getPos(), map, mapMissing);
 		}
-		fNode = (FrequencyNode)map.get(new Integer(0));
+		fNode = (FrequencyNode)map.get(Integer.valueOf(0));
 		return getMutualInformation(nt, ri, rk, fNode);
 	}
 
@@ -120,8 +120,8 @@ public abstract class CBLToolkit extends LearningToolkit {
 		Stack<ArrayList<Integer>> stack = new Stack<ArrayList<Integer>>();
 		ArrayList<Integer> peace = new ArrayList<Integer>();
 		/* Inicializa o primeiro elemento da pilha [-1,v1] */
-		peace.add(new Integer(-1));
-		peace.add(new Integer(v1));
+		peace.add(Integer.valueOf(-1));
+		peace.add(Integer.valueOf(v1));
 		stack.push(peace);
 		ArrayList<Integer> parents;
 		ArrayList<ArrayList<Integer>> list;
@@ -163,15 +163,15 @@ public abstract class CBLToolkit extends LearningToolkit {
 			int[] ab = (int[]) as.get(0);
 			as.remove(0);
 			if (ab[0] == u.intValue()) {
-				way.add(new Integer(1));
-				way.add(new Integer(ab[1]));
+				way.add(Integer.valueOf(1));
+				way.add(Integer.valueOf(ab[1]));
 				for (int i = 0; i < parents.size(); i++) {
 					way.add(parents.get(i));
 				}
 				fs.add((ArrayList<Integer>) way.clone());
 			} else if (ab[1] == u.intValue() && direction.intValue() < 0) {
-				way.add(new Integer(-1));
-				way.add(new Integer(ab[0]));
+				way.add(Integer.valueOf(-1));
+				way.add(Integer.valueOf(ab[0]));
 				for (int i = 0; i < parents.size(); i++) {
 					way.add(parents.get(i));
 				}
@@ -442,7 +442,7 @@ public abstract class CBLToolkit extends LearningToolkit {
 		ArrayList<Integer> cs = new ArrayList<Integer>();
 		ArrayList<Object> queue = new ArrayList<Object>();
 		ArrayList<ArrayList<Integer>> fs;
-		cs.add(new Integer(v2));
+		cs.add(Integer.valueOf(v2));
 		queue.add(cs.clone());
 		Integer last;
 		while (queue.size() > 0) {
@@ -465,7 +465,7 @@ public abstract class CBLToolkit extends LearningToolkit {
 		ArrayList cs = new ArrayList();
 		ArrayList queue = new ArrayList();
 		ArrayList fs;
-		cs.add(new Integer(v2));
+		cs.add(Integer.valueOf(v2));
 		queue.add(cs.clone());
 		Integer last;
 		while (queue.size() > 0) {
@@ -496,12 +496,12 @@ public abstract class CBLToolkit extends LearningToolkit {
 			if (peace[0] == ((Integer) cs.get(cs.size() - 1)).intValue()
 					&& !isMember(cs, peace[1])) {
 				ArrayList<Integer> csClone = (ArrayList<Integer>) cs.clone();
-				csClone.add(new Integer(peace[1]));
+				csClone.add(Integer.valueOf(peace[1]));
 				fs.add(csClone);
 			} else if (peace[1] == ((Integer) cs.get(cs.size() - 1)).intValue()
 					&& !isMember(cs, peace[0])) {
 				ArrayList<Integer> csClone = (ArrayList<Integer>) cs.clone();
-				csClone.add(new Integer(peace[0]));
+				csClone.add(Integer.valueOf(peace[0]));
 				fs.add(csClone);
 			}
 		}
@@ -525,9 +525,9 @@ public abstract class CBLToolkit extends LearningToolkit {
 		for (int i = 0; i < esAncMor.size(); i++) {
 			peace = (int[]) esAncMor.get(i);
 			if (peace[0] == v1) {
-				neighbors.add(new Integer(peace[1]));
+				neighbors.add(Integer.valueOf(peace[1]));
 			} else if (peace[1] == v1) {
-				neighbors.add(new Integer(peace[0]));
+				neighbors.add(Integer.valueOf(peace[0]));
 			}
 		}
 		return neighbors;
@@ -755,7 +755,7 @@ public abstract class CBLToolkit extends LearningToolkit {
 			il = dataBase[i][v1];
 			kl = dataBase[i][v2];
 			if (j == -1 || il == -1 || kl == -1) {
-				linhasFaltantes.add(new Integer(i));
+				linhasFaltantes.add(Integer.valueOf(i));
 				continue;
 			}
 			FrequencyNode fn = getFrequencyNode(njik, variablesVector.get(v1).getStatesSize(), variablesVector.get(v2).getStatesSize(), j);
@@ -965,11 +965,11 @@ public abstract class CBLToolkit extends LearningToolkit {
 
 	private FrequencyNode getFrequencyNode(Map njikMissing, int ri, int rk, int j) {
 		FrequencyNode fn;
-		if (!njikMissing.containsKey(new Integer(j))) {
+		if (!njikMissing.containsKey(Integer.valueOf(j))) {
 			fn = new FrequencyNode(ri, rk);
-			njikMissing.put(new Integer(j), fn);
+			njikMissing.put(Integer.valueOf(j), fn);
 		} else {
-			fn = (FrequencyNode) njikMissing.get(new Integer(j));
+			fn = (FrequencyNode) njikMissing.get(Integer.valueOf(j));
 		}
 		return fn;
 	}
@@ -995,29 +995,29 @@ public abstract class CBLToolkit extends LearningToolkit {
 	}
 
 	private double getNj(Map njik, int j) {
-		if (njik.containsKey(new Integer(j))) {
-			return ((FrequencyNode) njik.get(new Integer(j))).getJ();
+		if (njik.containsKey(Integer.valueOf(j))) {
+			return ((FrequencyNode) njik.get(Integer.valueOf(j))).getJ();
 		}
 		return 0;
 	}
 
 	private double getNji(Map njik, int j, int il) {
-		if (njik.containsKey(new Integer(j))) {
-			return ((FrequencyNode) njik.get(new Integer(j))).getNi(il);
+		if (njik.containsKey(Integer.valueOf(j))) {
+			return ((FrequencyNode) njik.get(Integer.valueOf(j))).getNi(il);
 		}
 		return 0;
 	}
 
 	private double getNjk(Map njik, int j, int kl) {
-		if (njik.containsKey(new Integer(j))) {
-			return ((FrequencyNode) njik.get(new Integer(j))).getNk(kl);
+		if (njik.containsKey(Integer.valueOf(j))) {
+			return ((FrequencyNode) njik.get(Integer.valueOf(j))).getNk(kl);
 		}
 		return 0;
 	}
 
 	private double getNjik(Map njik, int j, int il, int kl) {
-		if (njik.containsKey(new Integer(j))) {
-			return ((FrequencyNode) njik.get(new Integer(j))).getNik(il, kl);
+		if (njik.containsKey(Integer.valueOf(j))) {
+			return ((FrequencyNode) njik.get(Integer.valueOf(j))).getNik(il, kl);
 		}
 		return 0;
 	}

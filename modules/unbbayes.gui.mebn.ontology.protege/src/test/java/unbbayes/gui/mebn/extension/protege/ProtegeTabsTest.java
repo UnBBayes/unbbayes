@@ -1,5 +1,8 @@
 package unbbayes.gui.mebn.extension.protege;
 
+import unbbayes.gui.mebn.plugin.ontology.ExampleFact;
+import org.semanticweb.owlapi.model.OWLObjectProperty;
+import org.semanticweb.owlapi.model.OWLDataProperty;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -152,6 +155,48 @@ public class ProtegeTabsTest {
 
 	private static boolean isEmpty(Collection<String> some) {
 		return some == null || some.isEmpty();
+	}
+
+	/** As the panel of a node matches an argument: what was said before goes, whichever side it was. */
+	@Test
+	public void anArgumentIsTheSubjectOrTheValueAndNotBoth() {
+		ProtegeOntology tabs = ProtegeOntology.of(model);
+		ResidentNode node = model.getDomainResidentNodes().stream().filter(one -> !one.getArgumentList().isEmpty()).findFirst().get();
+		Argument argument = node.getArgumentList().get(0);
+		tabs.setSubjectOf(argument, "http://example.org/a#one");
+		tabs.setObjectOf(argument, "http://example.org/a#two");
+		assertTrue(tabs.getSubjectOf(argument) == null || tabs.getSubjectOf(argument).isEmpty());
+		assertEquals("[http://example.org/a#two]", tabs.getObjectOf(argument).toString());
+		tabs.setSubjectOf(argument, "http://example.org/a#three");
+		assertEquals("[http://example.org/a#three]", tabs.getSubjectOf(argument).toString());
+		assertTrue(tabs.getObjectOf(argument) == null || tabs.getObjectOf(argument).isEmpty());
+		tabs.clear(argument);
+	}
+
+	/** The panel shows one fact of the file when it suggests how an argument fits. */
+	@Test
+	public void theExampleFactIsTheFirstOne() {
+		ProtegeOntology tabs = ProtegeOntology.of(model);
+		OWLOntology ontology = ontology();
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		OWLDataFactory factory = manager.getOWLDataFactory();
+		OWLObjectProperty carries = factory.getOWLObjectProperty(IRI.create("http://example.org/a#carries"));
+		OWLDataProperty weighs = factory.getOWLDataProperty(IRI.create("http://example.org/a#weighs"));
+		assertNull(tabs.getExample(carries.getIRI().toString()));
+		List<OWLAxiom> facts = new ArrayList<OWLAxiom>();
+		for (String truck : new String[] {"b", "a"}) {
+			OWLNamedIndividual subject = factory.getOWLNamedIndividual(IRI.create("http://example.org/a#" + truck));
+			facts.add(factory.getOWLObjectPropertyAssertionAxiom(carries, subject,
+					factory.getOWLNamedIndividual(IRI.create("http://example.org/a#load_" + truck))));
+			facts.add(factory.getOWLDataPropertyAssertionAxiom(weighs, subject, 7));
+		}
+		try {
+			facts.forEach(fact -> manager.addAxiom(ontology, fact));
+			assertEquals(new ExampleFact("http://example.org/a#a", "http://example.org/a#load_a"), tabs.getExample(carries.getIRI().toString()));
+			assertEquals(new ExampleFact("http://example.org/a#a", "7"), tabs.getExample(weighs.getIRI().toString()));
+		} finally {
+			facts.forEach(fact -> manager.removeAxiom(ontology, fact));
+		}
 	}
 
 	/** Such as a class that the user adds in <i>OWL 2 entities</i>. */

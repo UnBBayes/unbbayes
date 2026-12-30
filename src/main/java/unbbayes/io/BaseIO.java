@@ -133,4 +133,19 @@ public interface BaseIO {
 	public default boolean keepsLearnedFromFile(File file) {
 		return false;
 	}
+
+	/**
+	 * Says whether this reader is sure, from what is in the file, that the file is one of its own (issue #2223). Where several
+	 * readers take the file's extension, UnBBayes opens it without a question if exactly one of them says so.
+	 * <p>
+	 * A reader looks only at the first few kilobytes, for its own marks, and never changes or locks the file. A failure
+	 * counts as "not sure".
+	 * @param file a file that {@link #supports(File, boolean)} takes for loading
+	 * @return true only if the reader is sure; the default is false
+	 * @throws IOException if the file can't be read
+	 * @since 5.0.0
+	 */
+	public default boolean recognises(File file) throws IOException {
+		return false;
+	}
 }

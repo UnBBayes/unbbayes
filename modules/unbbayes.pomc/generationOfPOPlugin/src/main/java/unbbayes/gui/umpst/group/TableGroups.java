@@ -65,7 +65,7 @@ public class TableGroups extends TableObject{
 		Set<Integer> keysInteger = new TreeSet<Integer>() ; 
 		
 		for (String key: getUmpstProject().getMapGroups().keySet()){
-			keysInteger.add(new Integer(key)); 
+			keysInteger.add(Integer.valueOf(key)); 
 		}
 		
 //		TreeSet<Integer> sortedKeys = new TreeSet<Integer>(keysInteger);

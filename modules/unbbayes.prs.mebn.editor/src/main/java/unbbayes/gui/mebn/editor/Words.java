@@ -22,8 +22,9 @@ class Words {
 
 	/** @param locale a language; tests and pictures choose their own */
 	Words(Locale locale) {
+		// English is the base bundle, which has no name of its own: asking for "en" gives the system's language where it has one
 		this(ResourceController.newInstance().getBundle(unbbayes.gui.mebn.editor.resources.Resources.class.getName(),
-				locale, Words.class.getClassLoader()));
+				"en".equals(locale.getLanguage()) ? Locale.ROOT : locale, Words.class.getClassLoader()));
 	}
 
 	private Words(ResourceBundle bundle) {

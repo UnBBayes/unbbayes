@@ -30,6 +30,7 @@ import org.apache.commons.math3.random.RandomGeneratorFactory;
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 
 import unbbayes.prs.INode;
+import unbbayes.prs.SameName;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticTable;
@@ -923,6 +924,20 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 	}
 	
 	/**
+	 * @param table : table to search.
+	 * @param var : variable of this or of another table.
+	 * @return the variable of the table with the same name as var, or null.
+	 */
+	private static INode findByName(PotentialTable table, INode var) {
+		for (int i = 0; i < table.getVariablesSize(); i++) {
+			if (SameName.same(table.getVariableAt(i), var)) {
+				return table.getVariableAt(i);
+			}
+		}
+		return null;
+	}
+	
+	/**
 	 * Runs a beta binomial simulation in order to simulate the full population from a sub-sampled population and
 	 * calculate conditional probability from simulated population.
 	 * This is useful to incorporate uncertainty to a population read in {@link #getJointProbabilityFromFile(File, boolean, boolean, boolean)}
@@ -948,7 +963,8 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 						+ queryTable + ", joint table = " + fullCountTable);
 		}
 		for (int i = 0; i < queryTable.getVariablesSize(); i++) {
-			if (fullCountTable.getVariableIndex((Node) queryTable.getVariableAt(i)) < 0) {
+			// by name: the two tables are filled from different reads, so their variables are different objects
+			if (findByName(fullCountTable, queryTable.getVariableAt(i)) == null) {
 				throw new IllegalArgumentException("Variables in query table must be a subset of joint table, but variable " 
 						+ queryTable.getVariableAt(i) + " was not found in joint table. Query table = " + queryTable
 						+ ", joint table = " + fullCountTable);
@@ -1022,6 +1038,13 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 			);
 		// the rest is non-alert
 		numAlertSubSample.setValue(indexOfAlertFalse, getStratifiedSampleNumTotal() - numAlertSubSample.getValue(indexOfAlertTrue));
+		
+		// From here on only the query table is read, so take its own alert variable, if it has one.
+		// Until here alertVar was the variable of the full table: another object, with the same name.
+		INode alertInQueryTable = findByName(queryTable, alertVar);
+		if (alertInQueryTable != null) {
+			alertVar = alertInQueryTable;
+		}
 		
 		// make sure these numbers are consistent with queryTable table
 		if (queryTable.getVariableIndex((Node) alertVar) >= 0) {	// if query table contains alert, then do the check

@@ -20,11 +20,11 @@ import unbbayes.prs.INode;
 public interface IMappingArgumentExtractor {
 	
 	/** If {@link #getOWLPropertiesOfArgumentsOfSelectedNode(INode, MultiEntityBayesianNetwork, OWLOntology)} returns a map to this code, the mapping is EXPLICITLY set to "undefined" */
-	public static final Integer UNDEFINED_CODE = new Integer(0);	
+	public static final Integer UNDEFINED_CODE = Integer.valueOf(0);	
 	/** If {@link #getOWLPropertiesOfArgumentsOfSelectedNode(INode, MultiEntityBayesianNetwork, OWLOntology)} returns a map to this code, the mapping was a "isSubjectIn" */
-	public static final Integer SUBJECT_CODE = new Integer(1);
+	public static final Integer SUBJECT_CODE = Integer.valueOf(1);
 	/** If {@link #getOWLPropertiesOfArgumentsOfSelectedNode(INode, MultiEntityBayesianNetwork, OWLOntology)} returns a map to this code, the mapping was a "isObjectIn" */
-	public static final Integer OBJECT_CODE = new Integer(2);
+	public static final Integer OBJECT_CODE = Integer.valueOf(2);
 	
 	/**
 	 * This method obtains all mapped arguments from the selected node.

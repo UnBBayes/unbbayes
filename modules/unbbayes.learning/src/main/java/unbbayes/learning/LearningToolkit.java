@@ -807,7 +807,7 @@ public abstract class LearningToolkit{
 		List<Integer> stateList = new ArrayList<Integer>();
 		for (int i = 0; i < missingVector.length; i++) {
 			if (missingVector[i] == -1) {
-				stateList.add(new Integer(stateVector[i]));
+				stateList.add(Integer.valueOf(stateVector[i]));
 			}
 		}
 		return stateList;
@@ -932,12 +932,12 @@ public abstract class LearningToolkit{
 				array = (List<Integer>) instances.get(k);
 				for (int h = 0; h < tamanho; h++) {
 					if (h == 0) {
-						array.add(new Integer(h));
+						array.add(Integer.valueOf(h));
 						listAux.add(array);
 					} else {
 						arrayAux = SetToolkit.clone(array);
 						arrayAux.remove(array.size() - 1);
-						arrayAux.add(new Integer(h));
+						arrayAux.add(Integer.valueOf(h));
 						listAux.add(arrayAux);
 					}
 				}
@@ -948,7 +948,7 @@ public abstract class LearningToolkit{
 			if (instances.size() == 0) {
 				for (int j = 0; j < tamanho; j++) {
 					array = new ArrayList<>();
-					array.add(new Integer(j));
+					array.add(Integer.valueOf(j));
 					instances.add(array);
 				}
 			}
@@ -972,12 +972,12 @@ public abstract class LearningToolkit{
                      array = (List<Integer>)instances.get(k);
                 for(int h = 0 ; h < getStateSize(aux); h++){
                      if(h == 0){
-                        array.add(new Integer(h));
+                        array.add(Integer.valueOf(h));
                         listAux.add(array);
                      }else{
                         arrayAux = (List<Integer>) SetToolkit.clone(array);
                         arrayAux.remove(array.size()-1);
-                        arrayAux.add(new Integer(h));
+                        arrayAux.add(Integer.valueOf(h));
                         listAux.add(arrayAux);
                      }
                 }
@@ -988,7 +988,7 @@ public abstract class LearningToolkit{
             if(instances.size() == 0){
                  for(int j = 0 ; j < getStateSize(aux); j++){
                          array = new ArrayList<Integer>();
-                         array.add(new Integer(j));
+                         array.add(Integer.valueOf(j));
                          instances.add(array);
                  }
             }
