@@ -39,11 +39,8 @@ Releases are published on GitHub. Below, `<version>` stands for the number on th
     | `unbbayes.bat`, `unbbayes.sh` | launchers for Windows and Linux/macOS |
     | `LICENSE.txt`, `RELEASE.txt` | licence and release notes |
 
-3. Optional: to add a plug-in (MEBN, learning, sampling and others), download its ZIP from the same release
-   page and unzip it into the `plugins/` folder. The release notes list which plug-ins need another one too.
-   If a plug-in needs one you have not installed, UnBBayes shows a notice at startup (once per session) that
-   names the plug-in and the one it needs: unzip that plug-in's ZIP too and restart.
-   UnBBayes 5 doesn't load plug-ins made for UnBBayes 4: the notice names them, and you install their newer ZIPs.
+Plug-ins (MEBN, learning, sampling and others) are added once UnBBayes runs: see
+[Add a plug-in](#4-add-a-plug-in).
 
 Older versions, up to 4.22.18 (2020), are on [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 
@@ -114,6 +111,52 @@ pass it to Java before `-jar`:
 java -Duser.language=pt -jar unbbayes.jar   # português
 java -Duser.language=en -jar unbbayes.jar   # English
 ```
+
+## 4. Add a plug-in
+
+A plug-in adds a kind of model, a way to calculate or a tool. UnBBayes 5 installs, updates and removes them in one
+window: **Plugins > Manage plug-ins…**. It needs the internet.
+
+### Install one
+
+1. Open **Plugins > Manage plug-ins…** and choose **More plug-ins**. To find one, type in **Search plug-ins…**.
+2. Click **Install** beside its name. If the row says *Also installs* or *Also updates*, those come with it.
+3. Click **Restart UnBBayes** when you are ready. The plug-in appears after the restart, and until then **Undo** takes
+   the click back. UnBBayes asks about unsaved work before it closes.
+
+![The plug-in manager at More plug-ins: each plug-in by theme, with one sentence and an Install button](../assets/plugin-manager/light/more.png#only-light)
+![The plug-in manager at More plug-ins: each plug-in by theme, with one sentence and an Install button](../assets/plugin-manager/dark/more.png#only-dark)
+
+Click a plug-in's name to open its page: what it is for, where to find it in UnBBayes, what it needs, its tutorial and
+what is new.
+
+![The page of Gibbs sampling: version, size, where it is, what it needs, what it is for and its tutorial](../assets/plugin-manager/light/page.png#only-light)
+![The page of Gibbs sampling: version, size, where it is, what it needs, what it is for and its tutorial](../assets/plugin-manager/dark/page.png#only-dark)
+
+### Update or remove one
+
+**Installed** lists what you have. When there are newer versions, the box at the top has **Update all**, and each row
+has **Update**. Your models don't change. **Remove** is on the plug-in's page. A plug-in that isn't in use is under
+*Need your attention*, with the reason.
+
+![The plug-in manager at Installed: a box with Update all, the plug-ins that need your attention, then each plug-in by theme](../assets/plugin-manager/light/installed.png#only-light)
+![The plug-in manager at Installed: a box with Update all, the plug-ins that need your attention, then each plug-in by theme](../assets/plugin-manager/dark/installed.png#only-dark)
+
+If you come from UnBBayes 4, a plug-in that you unzipped inside the old UnBBayes folder isn't seen by UnBBayes 5:
+install it again here. [Plug-ins: how UnBBayes finds them](../developer/plugins.md#how-unbbayes-finds-them) has the
+folders.
+
+### By hand
+
+Do this without the internet, for a plug-in that isn't in the window, or with UnBBayes 4.
+
+1. Download the plug-in's ZIP from its release page on GitHub. The release notes list which plug-ins need another one
+   too.
+2. Unzip it into a plug-ins folder, so that you get `plugins/<plug-in>/plugin.xml`:
+    - **UnBBayes 5:** `.unbbayes/5/plugins` in your home folder. **Open my plug-ins folder**, at the bottom of the
+      window above, opens it.
+    - **UnBBayes 4:** the `plugins/` folder of your UnBBayes folder.
+3. Start UnBBayes again. If the plug-in needs one that isn't there, a notice at the start names both.
 
 ## Command-line options
 

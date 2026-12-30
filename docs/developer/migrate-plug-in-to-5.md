@@ -100,12 +100,19 @@ UnBBayes each one is for. Somebody who has both versions installed gets the righ
 mvn package
 ```
 
-If your `pom.xml` doesn't make the ZIP by itself, use `mvn package assembly:single`. Unzip it into the `plugins/` folder of
-UnBBayes 5 and start UnBBayes from a terminal.
+If your `pom.xml` doesn't make the ZIP by itself, use `mvn package assembly:single`. Unzip it into `.unbbayes/5/plugins` in your
+home folder and start UnBBayes 5 from a terminal.
 
 - **It works** if your menu item, file format or algorithm is there, and the terminal doesn't name your plug-in.
 - **The message above names it?** Look at the import again, in the `plugin.xml` *inside the unzipped folder*.
 - **A test of your own may check the old import.** Our hello-world example has one that does.
+
+## How your users install it
+
+UnBBayes 5 has a window to install and update plug-ins, **Plugins > Manage plug-ins…**. It offers only the plug-ins
+that this project publishes. Your users still add yours [by hand](../get-started/install.md#by-hand); the window then
+shows it under *Added by hand*, where they can remove it. An installed copy made for UnBBayes 4 is under *Need your
+attention*, so tell them where to get your new ZIP.
 
 ## The new plug-in loader
 
