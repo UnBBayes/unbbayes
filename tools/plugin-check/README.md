@@ -31,6 +31,9 @@ what `getResource` and `getResources` give for resources in more than one place.
 `DIFF plug-in …, class …: loader jpf gives …; loader own gives …` and fails the check, also for a known failure. One more
 download holds every ZIP together. To compare on Java 25 too, run it again with `JAVA_HOME` pointing there.
 
+`--loader together` is the light form that pull requests use, to save CI time: each ZIP is checked with the default
+loader alone, and the two loaders are compared only in the download with every ZIP. The nightly Build runs `both`.
+
 It prints `OK`, `FAIL` with the reasons, or `SKIP` (a ZIP without `plugin.xml`, i.e. a stand-alone program),
 and lists modules that produce no ZIP. It exits 1 if a plug-in fails. On a laptop it takes under 20 seconds
 after Maven has its dependencies. CI runs it in the `plugins` job of `.github/workflows/build.yml`.

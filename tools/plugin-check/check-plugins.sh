@@ -5,12 +5,14 @@
 # Usage, from the repository root:
 #   tools/plugin-check/check-plugins.sh            # build everything, then check
 #   tools/plugin-check/check-plugins.sh --no-build # check the ZIPs already in */target
-#   ... --loader jpf|own|both                      # which plug-in loader (#2395); without it, UnBBayes' default
+#   ... --loader jpf|own|both|together             # which plug-in loader (#2395); without it, UnBBayes' default
 #
 # With --loader both, each ZIP is checked with each loader on the same installed download, and the two must agree:
 # the verdict, the plug-ins that start, the file that each class named by a plugin.xml or seen in more than one place
 # comes from, and the same for resources. Any difference is printed as DIFF and fails the check, known failure or not.
 # It also installs all the ZIPs together and compares there. Run it with Java 21 and with Java 25 (CI does).
+# --loader together is the light form for every pull request (CI time): each ZIP with the default loader alone, and
+# the comparison only in the download with all the ZIPs. The nightly Build runs both.
 # For each ZIP it prints OK, FAIL (with the reasons) or SKIP (the ZIP has no plugin.xml: a stand-alone
 # program, not a plug-in), then a summary. Exits 1 if any plug-in fails.
 # Plug-ins listed in known-failures.txt (with their issue) are reported as KNOWN and don't fail
@@ -44,7 +46,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 		--no-build) BUILD="" ;;
 		--loader) LOADER="${2:-}"; shift
-			case "$LOADER" in jpf|own|both) ;; *) echo "--loader takes jpf, own or both" >&2; exit 2 ;; esac ;;
+			case "$LOADER" in jpf|own|both|together) ;; *) echo "--loader takes jpf, own, both or together" >&2; exit 2 ;; esac ;;
 		*) echo "unknown argument: $1" >&2; exit 2 ;;
 	esac
 	shift
@@ -175,24 +177,30 @@ done; } | sort -u | sed 's/\./\\./g' | paste -sd '|' -)"
 # The user's plug-in folder is one inside the download, so that what is installed on this computer is never loaded.
 # $3 (jpf or own, else the default) is the loader; with a suffix $4, the files are check$4.out etc. and check$4.report.
 run_check() {
-	local home="$1" jar="$2" loader="$3" suffix="$4" folders=() folder options=() rc=0
+	local home="$1" jar="$2" loader="$3" suffix="$4" report="$5" folders=() folder options=() rc=0
 	while IFS= read -r folder; do folders+=("$folder"); done < "$home/check.args"
 	if [ -n "$loader" ]; then options+=("-Dunbbayes.plugin.loader=$loader"); fi
-	if [ "$LOADER" = both ]; then options+=("-Dplugin.check.report=$home/check$suffix.report"); fi
+	if [ -n "$report" ]; then options+=("-Dplugin.check.report=$home/check$suffix.report"); fi
 	java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dunbbayes.user.plugins="$home/user-plugins" \
 		-Dlog4j.configuration=file:/dev/null ${options[@]+"${options[@]}"} \
 		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" \
 		> "$home/check$suffix.out" 2> "$home/check$suffix.err" || rc=$?
 	echo "$rc" > "$home/check$suffix.rc"
 }
+# Whether the download of this name is checked with both loaders and compared
+compared() {
+	[ "$LOADER" = both ] || { [ "$LOADER" = together ] && [ "$1" = all-together ]; }
+}
 load_check() {
 	local home="$1" jar="$2" rc=0
-	if [ "$LOADER" != both ]; then
-		run_check "$home" "$jar" "$LOADER" ""
+	if ! compared "$(basename "$home")"; then
+		local loader="$LOADER"
+		[ "$loader" != together ] || loader=""
+		run_check "$home" "$jar" "$loader" ""
 		return
 	fi
-	run_check "$home" "$jar" jpf ""
-	run_check "$home" "$jar" own -own
+	run_check "$home" "$jar" jpf "" report
+	run_check "$home" "$jar" own -own report
 	java -Djava.awt.headless=true -cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck \
 		--compare jpf "$home/check.report" own "$home/check-own.report" > "$home/compare.out" 2>&1 || rc=$?
 	echo "$rc" > "$home/compare.rc"
@@ -263,7 +271,7 @@ for zipdir in "$ZIPS"/*/; do
 done
 # Both loaders: every ZIP's plug-ins in one download too, where plug-ins that import each other's classes meet
 all="$WORK/check/all-together"
-if [ "$LOADER" = both ] && [ ${#started[@]} -gt 0 ]; then
+if compared all-together && [ ${#started[@]} -gt 0 ]; then
 	mkdir -p "$WORK/check"; cp -R "$BASE" "$all"
 	: > "$all/check.args"
 	for name in "${started[@]}"; do
@@ -288,7 +296,7 @@ for name in ${started[@]+"${started[@]}"}; do
 	with="$(cat "$home/check.with")"
 	issue="$(known_issue "$(artifact_of "$name")")"
 	differs=""
-	if [ "$LOADER" = both ]; then
+	if compared "$name"; then
 		# no compare.rc: the comparison never got to its end, which is a failure
 		if [ "$(cat "$home/compare.rc" 2>/dev/null || echo 1)" -ne 0 ]; then differs=1; fi
 		sed -n "s/^COMPARED /   $name: compared /p" "$home/compare.out" 2>/dev/null || true

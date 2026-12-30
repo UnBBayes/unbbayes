@@ -582,7 +582,7 @@ jobs:
         run: xvfb-run -a mvn -B test
 
       - name: Check that each plug-in loads from its ZIP on Java 25
-        run: tools/plugin-check/check-plugins.sh --loader both
+        run: tools/plugin-check/check-plugins.sh --loader ${{ github.event_name == 'schedule' && 'both' || 'together' }}
 
       # Nightly only (#1438): the plug-in tutorials' numbers and API programs, as the `plugins` job runs them on Java 21.
       - name: Check the plug-in tutorials on Java 25 (nightly)
@@ -1414,7 +1414,7 @@ jobs:
           central-mirror: 'true'
 
       - name: Check that each plug-in loads from its ZIP
-        run: tools/plugin-check/check-plugins.sh --loader both
+        run: tools/plugin-check/check-plugins.sh --loader ${{ github.event_name == 'schedule' && 'both' || 'together' }}
 
       # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
       # each API tutorial's program runs on its installed ZIP and must print what its page shows.
