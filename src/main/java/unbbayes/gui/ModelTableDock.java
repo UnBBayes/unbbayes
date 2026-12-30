@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
 import java.awt.FlowLayout;
+import javax.swing.JViewport;
 import javax.swing.JTabbedPane;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl;
@@ -198,6 +199,11 @@ class ModelTableDock extends JPanel {
 		split.getAccessibleContext().setAccessibleName(words.getString("modelTableHeight"));
 		split.setContinuousLayout(true);
 		split.setResizeWeight(1); // a taller window gives its room to the canvas
+		split.addHierarchyListener(e -> { // back from another view, such as the compiled one: the table has all of the place
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && alone && split.isShowing()) {
+				SwingUtilities.invokeLater(() -> focusFirstNumber(content)); // else it goes to the List button
+			}
+		});
 		split.setBorder(null);
 
 		title.setName("modelTableTitle");
@@ -485,6 +491,9 @@ class ModelTableDock extends JPanel {
 			TableKeys.install(table);
 			followNextPage(table);
 			followPages(table);
+			JScrollPane numbersPane = (JScrollPane) in;
+			paintUnderNames(numbersPane);
+			numbersPane.getViewport().addPropertyChangeListener("background", e -> paintUnderNames(numbersPane));
 			// Fill, the totals and the line about pasting are about Core's table: what a plug-in's cells mean isn't known here
 			if (numbers != null && !(numbers.getVariableAt(0) instanceof IPluginNode)) {
 				fill.setVisible(true);
@@ -937,6 +946,18 @@ class ModelTableDock extends JPanel {
 			}
 		}
 		return false;
+	}
+
+	/** The column of names ends with its last row; below it stands the colour of the empty place beside it. */
+	private static void paintUnderNames(JScrollPane scroll) {
+		JViewport names = scroll.getRowHeader();
+		if (names != null) {
+			Color empty = scroll.getViewport().getBackground();
+			names.setBackground(empty);
+			if (names.getView() instanceof JViewport) {
+				names.getView().setBackground(empty);
+			}
+		}
 	}
 
 	/** Takes a line that isn't where this class put it for one that the user dragged. */
