@@ -140,7 +140,7 @@ export function GalleryCards({ messages, models, fetcher = fetch, open, go = goT
           <button
             type="button"
             className="ub-button home-card-copy"
-            aria-label={`${changed ? words.openCopyAsk : words.openModelCopy}: ${model.name}`}
+            aria-label={`${opening === model.ref ? words.openingCopy : changed ? words.openCopyAsk : words.openModelCopy}: ${model.name}`}
             aria-disabled={opening !== null}
             onClick={() => (changed ? go(`${START_PAGE}g/${model.ref}?copy=1`) : void openCopy(model.ref))}
           >

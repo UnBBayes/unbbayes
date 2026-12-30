@@ -483,6 +483,5 @@
 .home-card-copy {
   position: relative;
   z-index: 1;
-  margin-top: auto;
-  align-self: flex-start;
+  margin: 6px 14px 0;
 }
