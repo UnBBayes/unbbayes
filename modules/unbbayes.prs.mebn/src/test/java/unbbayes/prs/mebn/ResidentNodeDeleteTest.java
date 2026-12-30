@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -81,14 +83,16 @@ public class ResidentNodeDeleteTest {
 	private static InputNode addEqualInput(MFrag mfrag, ResidentNode child, boolean arcFirst) throws Exception {
 		InputNode first = input(mfrag, "DistFromOwn"), second = new InputNode("Second", mfrag);
 		mfrag.addInputNode(second);
-		if (arcFirst) { // while the two aren't equal yet
+		if (arcFirst) { // while the second one says nothing yet
 			mfrag.addEdge(new Edge(second, child));
 		}
 		second.setInputInstanceOf((ResidentNode) first.getInputInstanceOf());
 		for (int i = 0; i < first.getOrdinaryVariableList().size(); i++) {
 			second.getResidentNodePointer().addOrdinaryVariable(first.getOrdinaryVariableList().get(i), i);
 		}
-		assertEquals(first, second);
+		assertNotEquals("a node is equal only to itself (#37)", first, second);
+		assertSame(first.getInputInstanceOf(), second.getInputInstanceOf());
+		assertEquals(first.getOrdinaryVariableList(), second.getOrdinaryVariableList());
 		if (!arcFirst) {
 			mfrag.addEdge(new Edge(second, child));
 		}
@@ -99,9 +103,9 @@ public class ResidentNodeDeleteTest {
 		return list.stream().anyMatch(one -> one == element);
 	}
 
-	/** Deleting one of two equal input nodes, or only its arc, leaves the other one as it was (#3513). */
+	/** Deleting one of two input nodes that say the same, or only its arc, leaves the other one as it was (#3513). */
 	@Test
-	public void theOtherOfTwoEqualInputNodesStays() throws Exception {
+	public void theOtherOfTwoTwinInputNodesStays() throws Exception {
 		for (int i = 0; i < 8; i++) {
 			boolean second = (i & 1) != 0, onlyTheArc = (i & 2) != 0, arcFirst = (i & 4) != 0;
 			open();
@@ -116,7 +120,7 @@ public class ResidentNodeDeleteTest {
 			} else {
 				gone.delete();
 			}
-			String which = "the second: " + second + ", only the arc: " + onlyTheArc + ", equal after the arcs: " + arcFirst;
+			String which = "the second: " + second + ", only the arc: " + onlyTheArc + ", twins after the arcs: " + arcFirst;
 			assertEquals(which, onlyTheArc, has(mfrag.getInputNodeList(), gone));
 			assertEquals(which, onlyTheArc, has(mfrag.getNodes(), gone));
 			assertEquals(which, onlyTheArc, has(model.getNodes(), gone));
@@ -154,9 +158,9 @@ public class ResidentNodeDeleteTest {
 		return mfrag.getEdges().stream().filter(arc -> arc.getOriginNode() == origin).findFirst().get();
 	}
 
-	/** Two input nodes that say the same are equal, and each has its arc. */
+	/** Two input nodes say the same, and each has its arc. */
 	@Test
-	public void theArcsOfEqualInputNodesGo() throws Exception {
+	public void theArcsOfTwinInputNodesGo() throws Exception {
 		MFrag mfrag = model.getMFragByName("DangerToOthers_MFrag");
 		ResidentNode node = model.getDomainResidentNode("DangerToOthers");
 		addEqualInput(mfrag, node, false);

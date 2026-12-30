@@ -201,9 +201,9 @@ public class FormulaQuestionTest {
 		theFileHasWhatTheWindowShows();
 	}
 
-	/** Two input nodes that say the same are equal. When one of them got another node, the other one was forgotten. */
+	/** Of two input nodes that say the same, one gets another node: deleting the first node must not forget that one. */
 	@Test
-	public void ofTwoEqualInputNodesTheRightOneIsForgotten() throws Exception {
+	public void ofTwoTwinInputNodesTheRightOneIsForgotten() throws Exception {
 		MFrag danger = model.getMFragByName("DangerToSelf_MFrag");
 		ResidentNode species = model.getDomainResidentNode("OperatorSpecies");
 		InputNode first = new InputNode("First", danger);
@@ -212,7 +212,7 @@ public class FormulaQuestionTest {
 			danger.addInputNode(input);
 			input.setInputInstanceOf(species);
 		}
-		assertEquals(first, second);
+		assertEquals(first.getLabel(), second.getLabel());
 		second.setInputInstanceOf(model.getDomainResidentNode("StarshipClass"));
 		assertTrue(first.getLabel(), first.getLabel().startsWith("OperatorSpecies"));
 		new ModelController(model).delete(species);
