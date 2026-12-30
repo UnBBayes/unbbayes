@@ -216,7 +216,8 @@ public class ParametersTabTest {
 		assertEquals(Collections.emptyList(), ParametersFile.apply(ParametersFile.read(shipped), options));
 		assertEquals(new CommandOptions().maxFlips, options.maxFlips);
 		assertEquals(100, options.maxTries);
-		assertEquals(20, options.mcsatSamples);
+		// more samples than Tuffy's 20, which give multiples of 5 % (#4572)
+		assertEquals(1000, options.mcsatSamples);
 		assertEquals(null, options.cwaPreds);
 	}
 
