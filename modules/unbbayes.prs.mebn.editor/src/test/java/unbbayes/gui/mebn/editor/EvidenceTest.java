@@ -1239,6 +1239,43 @@ public class EvidenceTest {
 		});
 	}
 
+	/** As an installed example: its evidence is loaded from the list, from a folder that can't be written to (#4741). */
+	@Test
+	public void theAnswerAfterASetIsLoadedFromAFolderThatCannotBeWritten() throws Exception {
+		File installed = folder.newFolder("installed");
+		File set = new File(installed, "KnowledgeBase_Simple_HP_ST4_T1.plm");
+		Files.copy(new File(FOLDER, set.getName()).toPath(), set.toPath());
+		assertTrue(set.setReadOnly() && installed.setWritable(false));
+		try {
+			on(() -> {
+				giveSets(set);
+				editor.setOpenAnswer(answer -> { });
+				choose("exampleEvidence0");
+			});
+			on(() -> {
+				assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+				editor.openAsk();
+				editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode("HarmPotential"), Arrays.asList("ST4", "T1"));
+				editor.getQueryPanel().askNow();
+			});
+			for (long end = System.currentTimeMillis() + 60000; QueryRun.getCurrent() != null;) {
+				assertTrue("no answer in a minute", System.currentTimeMillis() < end);
+				Thread.sleep(20);
+			}
+			on(() -> {
+				Answer answer = editor.getBeliefs().getAnswer();
+				TreeVariable asked = (TreeVariable) answer.getAsked();
+				int yes = 0;
+				while (!"true".equalsIgnoreCase(asked.getStateAt(yes))) {
+					yes++;
+				}
+				assertEquals(0.595, answer.beliefIn(asked, yes), 0.0005);
+			});
+		} finally {
+			installed.setWritable(true);
+		}
+	}
+
 	@Test
 	public void aModelOfTheUsersOwnListsTheFilesBesideItAndTheyAdd() throws Exception {
 		File mine = folder.newFile("mine.ubf");
