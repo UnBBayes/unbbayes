@@ -233,7 +233,7 @@ public class Resources extends ListResourceBundle {
 			{"clear", "Clear"},
 			{"exampleEvidence", "Evidence for this example"},
 			{"oneAtATime", "One at a time: another one replaces it."},
-			{"replaceEvidence", "Load \"{0}\"? It replaces what is loaded, with what you added or changed. This can''t be undone."},
+			{"replaceEvidence", "Load \"{0}\"?\nIt replaces what is loaded, with what you added or changed.\nThis can''t be undone."},
 			{"clearedNow", "Evidence and entities cleared."},
 			{"filter", "Filter nodes and MFrags"},
 			{"filterNothing", "No nodes or MFrags match \"{0}\"."},

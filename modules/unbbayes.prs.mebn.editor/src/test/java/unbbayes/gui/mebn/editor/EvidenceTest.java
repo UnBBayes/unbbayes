@@ -1207,6 +1207,21 @@ public class EvidenceTest {
 		editor.getKnowledgeBase().setExampleSets(sets);
 	}
 
+	/** After Save as, the model is the user's own: nothing takes its entities and observations away. */
+	@Test
+	public void aWindowWithAFileOfItsOwnHasNoListOfTheExample() throws Exception {
+		File saved = folder.newFile("mine.ubf");
+		on(() -> {
+			MEBNEditorWindow window = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			editor = window.getEditor();
+			giveSets(SITUATION);
+			window.setFile(null); // as an example's window opens
+			assertFalse(all(editor.knowledgeBaseMenu(), "exampleEvidence0").isEmpty());
+			window.setFile(saved);
+			assertTrue(all(editor.knowledgeBaseMenu(), "exampleEvidence0").isEmpty());
+		});
+	}
+
 	@Test
 	public void theExamplesSetsReplaceOneAnotherWithoutAsking() throws Exception {
 		File second = new File(FOLDER, "KnowledgeBase_Simple_HP_ST4_T1.plm");
@@ -1236,6 +1251,7 @@ public class EvidenceTest {
 			choose("exampleEvidence1");
 		});
 		on(() -> {
+			assertTrue(line(), line().contains("From \"Set KnowledgeBase_Simple_HP_ST4_T1.plm\""));
 			assertEquals("nothing of the first set stays", held[1], held());
 			assertTrue(ticked(1));
 			assertTrue("nothing of the user's is lost: " + asked, asked.isEmpty());

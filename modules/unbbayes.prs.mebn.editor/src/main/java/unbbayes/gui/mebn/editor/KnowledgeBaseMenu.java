@@ -6,6 +6,7 @@ import java.awt.Font;
 import java.io.File;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,7 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.OpenedExample;
+import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.prs.mebn.kb.FindingsFile;
@@ -197,7 +199,7 @@ class KnowledgeBaseMenu {
 
 	/** <i>Evidence for this example</i>: one item for each set, with a tick on the one that is loaded. */
 	private void addExampleSets(JPopupMenu menu) {
-		List<ExampleSet> sets = examples.get();
+		List<ExampleSet> sets = hasFile() ? Collections.<ExampleSet>emptyList() : examples.get();
 		if (sets.isEmpty()) {
 			return;
 		}
@@ -219,6 +221,16 @@ class KnowledgeBaseMenu {
 
 	private static String html(String text) {
 		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
+	/** @return whether the model has a file of its own, as after <i>Save as</i>: then it is the user's, not the example */
+	private boolean hasFile() {
+		for (Component c = window; c != null; c = c.getParent()) {
+			if (c instanceof UnBBayesModule) {
+				return ((UnBBayesModule) c).getFile() != null;
+			}
+		}
+		return false;
 	}
 
 	/** @return the sets of the example that the window was opened from */
@@ -280,7 +292,7 @@ class KnowledgeBaseMenu {
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
 					loaded.clear();
-					loaded.add(one.file.getName());
+					loaded.add("\"" + one.name + "\""); // the set as the list names it, not its file
 					host.modelChanged();
 				}
 			}
