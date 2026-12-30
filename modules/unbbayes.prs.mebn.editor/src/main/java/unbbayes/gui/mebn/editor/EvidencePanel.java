@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import javax.swing.SwingUtilities;
+import java.awt.Rectangle;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -153,6 +155,32 @@ class EvidencePanel extends TabPanel {
 		if (number != null) {
 			number.getField().requestFocusInWindow();
 		}
+	}
+
+	/**
+	 * Shows the row of the uncertain observation about these entities, also one past the rows that show at first.
+	 *
+	 * @return the <i>Remove</i> of the row; null if there is no such observation any more
+	 */
+	JComponent removerOf(List<String> entities) {
+		List<RandomVariableFinding> known = evidence.of(node);
+		for (int i = 0; i < known.size(); i++) {
+			ObjectEntityInstance[] about = known.get(i).getArguments();
+			boolean same = Evidence.isUncertain(known.get(i)) && about.length == entities.size();
+			for (int argument = 0; same && argument < about.length; argument++) {
+				same = about[argument].getName().equalsIgnoreCase(entities.get(argument));
+			}
+			if (same) {
+				if (i >= SHOWN && !all) {
+					all = true;
+					refresh();
+				}
+				Row row = (Row) list.getComponent(2 * i); // a gap follows each row
+				SwingUtilities.invokeLater(() -> row.scrollRectToVisible(new Rectangle(row.getSize()))); // once it has a place
+				return row.remove;
+			}
+		}
+		return null;
 	}
 
 	@Override
@@ -465,6 +493,8 @@ class EvidencePanel extends TabPanel {
 
 		private static final long serialVersionUID = 1L;
 
+		private final JButton remove = Look.link("removeObservation", words.get("remove"));
+
 		Row(RandomVariableFinding observation) {
 			super(new BorderLayout(UIScale.scale(6), 0));
 			setName("observation");
@@ -480,7 +510,6 @@ class EvidencePanel extends TabPanel {
 			JLabel state = Look.plain(value);
 			Look.theme(state, Font.BOLD, 0, false);
 			state.setToolTipText(numbers ? evidence.numbersOf(observation) : value);
-			JButton remove = Look.link("removeObservation", words.get("remove"));
 			remove.getAccessibleContext().setAccessibleName(
 					words.get("removeSpoken", about.isEmpty() ? value : about + (numbers ? ": " : " = ") + value));
 			if (numbers) { // a tooltip only helps with a mouse

@@ -451,7 +451,12 @@ public final class NumberNetwork {
 				continue; // not in this network
 			}
 			if (finding.getState() instanceof SoftEvidenceEntity) {
-				throw new ScriptException(text("UncertainFindingWithNumbers", finding.getResidentNode().getName()));
+				String node = finding.getResidentNode().getName();
+				List<String> about = new ArrayList<String>();
+				for (ILiteralEntityInstance entity : finding.getEntityArray()) {
+					about.add(entity.getInstanceName());
+				}
+				throw new UncertainFindingWithNumberException(text("UncertainFindingWithNumbers", node), node, about);
 			}
 			if (finding.getResidentNode().getNumber() != null) {
 				findings.put(finding.getProbNode(), NumericFinding.value(((NumberEntity) finding.getState()).getValue()));
