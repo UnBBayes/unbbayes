@@ -35,6 +35,11 @@ import unbbayes.prs.Node;
  * rows are reported in {@link BoundsResult#getDroppedRows()}. The query node's own table is never
  * left out.
  * <p>
+ * <b>Findings that can't all be true</b> are refused wherever they are in the network, also in a part whose tables are
+ * left out: before anything else is computed, the probability of the evidence is checked over every table it depends
+ * on (those of the observed nodes and of their ancestors), with the ranged rows at their lowest values, which is the
+ * check made on the tables that are kept. A row with a range is judged by its range, not by the numbers it replaces.
+ * <p>
  * <b>Refusals</b> ({@link BoundsRefusedException}): an empty range set, a decision or utility node,
  * evidence on the query node, evidence that may have probability 0 under some tables inside the
  * ranges, and a network too large for the engine.
@@ -295,7 +300,56 @@ public final class PosteriorBounds {
 			// a one-vertex set is a point and multiplies the combinations by 1
 			plan.combinations = saturatingMultiply(plan.combinations, c.vertexCount());
 		}
+		checkFindingsLeftOut(nodes, index, q, observed, kept, allRows, ranges, plan.engine);
 		return plan;
+	}
+
+	/**
+	 * Refuses findings whose probability may be 0 because of tables that are left out of the calculation (issue #4626).
+	 * The probability of the evidence depends on the tables of the observed nodes and of their ancestors, and on no
+	 * other. When one of those is left out, the check on the kept tables doesn't see it, so this one is made over all of
+	 * them.
+	 */
+	private static void checkFindingsLeftOut(List<ProbabilisticNode> nodes, Map<ProbabilisticNode, Integer> index, int query,
+			int[] observed, boolean[] kept, List<RowRanges.RangedRow> rows, RowRanges ranges, MassEngine reduced) {
+		boolean[] behind = new boolean[nodes.size()]; // the observed nodes and their ancestors
+		java.util.ArrayDeque<Integer> pending = new java.util.ArrayDeque<Integer>();
+		for (int i = 0; i < observed.length; i++) {
+			if (observed[i] >= 0) {
+				pending.add(i);
+			}
+		}
+		boolean leftOut = false;
+		while (!pending.isEmpty()) {
+			int v = pending.poll();
+			if (!behind[v]) {
+				behind[v] = true;
+				leftOut |= !kept[v];
+				for (int p = 1; p < reduced.scope(v).length; p++) {
+					pending.add(reduced.scope(v)[p]);
+				}
+			}
+		}
+		if (!leftOut) {
+			return;
+		}
+		MassEngine engine = new MassEngine(nodes, query, observed, behind);
+		List<int[]> rowAt = new ArrayList<int[]>();
+		List<CredalRow> credal = new ArrayList<CredalRow>();
+		for (RowRanges.RangedRow r : rows) {
+			int ni = index.get(r.getNode());
+			if (behind[ni]) {
+				rowAt.add(new int[] { ni, r.getRow() });
+				credal.add(new CredalRow(pointRow(engine, r.getNode(), ni, r.getRow()),
+						ranges.get(r.getNode(), r.getRow()), r.toString()));
+			}
+		}
+		if (!(sum(engine.masses(endTables(engine, rowAt, credal, false))) > 0)) {
+			throw new BoundsRefusedException(BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO,
+					credal.isEmpty() ? "the evidence has probability zero: these findings can't all be true in this network"
+							: "the evidence has probability zero under some tables in the ranges: narrow the ranges, "
+									+ "or use point tables for the rows the evidence depends on");
+		}
 	}
 
 	/** The ordinary posterior of every state of the query node, from the junction tree on a copy. */
