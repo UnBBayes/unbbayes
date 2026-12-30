@@ -175,6 +175,7 @@ public class ProbabilisticNetwork
 		}
 		
 		compileJT(this.getJunctionTreeBuilder().buildJunctionTree(this));
+		forgetRemovedParent();
 		keepProbabilitiesWithoutFindings();
 	}
 
@@ -235,10 +236,17 @@ public class ProbabilisticNetwork
 
 	/**
 	 * @return the name of a node with children that {@link #removeNode(Node)} took out of the junction tree since it
-	 * was compiled, or null. With such a node the tree can't give right probabilities for later findings.
+	 * was compiled, or null. With such a node the tree can't give right probabilities for later findings: an algorithm
+	 * that reuses the tree has to compile normally instead.
 	 */
-	String getParentRemovedSinceCompile() {
+	public String getParentRemovedSinceCompile() {
 		return treeThatLostAParent != null && treeThatLostAParent == getJunctionTree() ? nameOfTheLostParent : null;
+	}
+
+	/** A compilation was made. It can keep the same tree object, so {@link #getParentRemovedSinceCompile()} can't tell. */
+	void forgetRemovedParent() {
+		treeThatLostAParent = null;
+		nameOfTheLostParent = null;
 	}
 
 	/**

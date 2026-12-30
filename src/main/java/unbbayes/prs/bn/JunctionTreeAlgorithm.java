@@ -1660,6 +1660,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			IJunctionTree junctionTree = this.buildJunctionTree(getNet(),
 					nodeEliminationOrder);
 			getNet().setJunctionTree(junctionTree);
+			getNet().forgetRemovedParent(); // also if the builder gave the tree it gave before (#4482)
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
 			putBackVirtualNodes(kept);
