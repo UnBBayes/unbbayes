@@ -91,6 +91,25 @@ public class TableFillTest {
 	}
 
 	@Test
+	public void sharesALittleThatIsLeftAndKeepsASmallNumberThatWasTyped() {
+		PotentialTable little = table(new float[] { 0.999f, 0 });
+		assertNull(TableFill.SHARE.offReason(little, words));
+		TableFill.SHARE.apply(little);
+		assertEquals(0.001, little.getValue(1), 1e-6);
+
+		PotentialTable small = table(new float[] { 5e-7f, 0.6f, 0 });
+		TableFill.SHARE.apply(small);
+		assertEquals(5e-7f, small.getValue(0), 0);
+		assertValues(small, 0, 0.6, 0.4);
+	}
+
+	@Test
+	public void partsTheNumbersWithASemicolonWhereTheCommaIsTheDecimalMark() {
+		Locale.setDefault(Locale.forLanguageTag("pt-BR"));
+		assertEquals("Column 1 becomes 0,3; 0,35; 0,35.", TableFill.SHARE.describe(table(new float[] { 0.3f, 0, 0 }), words));
+	}
+
+	@Test
 	public void makesEveryColumnAddUpTo1() {
 		PotentialTable table = table(new float[] { 1, 3 }, new float[] { 0, 0 });
 		assertNull(TableFill.ADD_UP.offReason(table, words));

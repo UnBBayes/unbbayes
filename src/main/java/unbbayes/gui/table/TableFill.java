@@ -1,5 +1,6 @@
 package unbbayes.gui.table;
 
+import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -13,7 +14,8 @@ import unbbayes.prs.bn.TableCheck;
 
 /**
  * The entries of the menu <i>Fill</i> under the canvas, in the window of Core 5.0 (#2987). Each one works on the whole table of a
- * node. What a column is worth is {@link TableCheck}'s word: a column that adds up to 1 but for rounding is left as it is.
+ * node. <i>Make every column add up to 1</i> goes by {@link TableCheck}: a column that adds up to 1 but for rounding is left as it is.
+ * <i>Share what is left</i> fills the cells that are 0, however little is left.
  */
 public enum TableFill {
 
@@ -26,7 +28,8 @@ public enum TableFill {
 
 	/** more numbers than this don't go on the line of the menu */
 	private static final int MOST_NUMBERS = 6;
-	private static final float ZERO = 1e-6f;
+	/** what is left of a column can be this small and still be only float noise */
+	private static final double NOISE = 1e-6;
 
 	private final String key;
 
@@ -77,7 +80,10 @@ public enum TableFill {
 		for (float value : only.getValue()) {
 			numbers.add(format.format(value));
 		}
-		return MessageFormat.format(words.getString("tableFillShareOne"), only.getKey() + 1, String.join(", ", numbers));
+		// with a decimal comma, a comma between the numbers couldn't be told from the one inside them
+		boolean comma = format instanceof DecimalFormat && ((DecimalFormat) format).getDecimalFormatSymbols().getDecimalSeparator() == ',';
+		return MessageFormat.format(words.getString("tableFillShareOne"), only.getKey() + 1,
+				String.join(comma ? "; " : ", ", numbers));
 	}
 
 	/** Changes the numbers of the table. It does nothing where {@link #offReason} has a reason. */
@@ -108,24 +114,23 @@ public enum TableFill {
 	private static Map<Integer, float[]> shared(PotentialTable table) {
 		int states = states(table);
 		Map<Integer, float[]> ret = new LinkedHashMap<Integer, float[]>();
-		for (TableCheck.Column column : TableCheck.wrongColumnsOf(table)) {
-			if (!column.getKind().canBeScaled() || column.getSum() >= 1) {
-				continue; // a column with more than 1 has nothing left
-			}
+		for (int column = 0; column < table.tableSize() / states; column++) {
 			float[] values = new float[states];
+			double sum = 0;
 			int zeros = 0;
 			for (int i = 0; i < states; i++) {
-				values[i] = table.getValue(column.getIndex() * states + i);
-				zeros += Math.abs(values[i]) <= ZERO ? 1 : 0;
+				values[i] = table.getValue(column * states + i);
+				sum += values[i];
+				zeros += values[i] == 0 ? 1 : 0; // a small number that was typed is not a zero
 			}
-			if (zeros == 0) {
-				continue;
+			if (zeros == 0 || !(1 - sum > NOISE)) {
+				continue; // no cell to fill, or nothing left
 			}
-			float share = (float) ((1 - column.getSum()) / zeros);
+			float share = (float) ((1 - sum) / zeros);
 			for (int i = 0; i < states; i++) {
-				values[i] = Math.abs(values[i]) <= ZERO ? share : values[i];
+				values[i] = values[i] == 0 ? share : values[i];
 			}
-			ret.put(column.getIndex(), values);
+			ret.put(column, values);
 		}
 		return ret;
 	}
