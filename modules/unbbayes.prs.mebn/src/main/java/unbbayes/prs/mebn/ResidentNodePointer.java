@@ -1,6 +1,5 @@
 package unbbayes.prs.mebn;
 
-import java.util.List;
 import java.util.Arrays;
 import java.util.Vector;
 
@@ -34,9 +33,6 @@ public class ResidentNodePointer {
 
 	private int numberArguments;
 
-	/** The resident node's arguments when this pointer was deleted; null while it follows them. */
-	private OrdinaryVariable parametersWhenDeleted[];
-
 	private Node node;
 
 	/**
@@ -62,51 +58,12 @@ public class ResidentNodePointer {
 		buildTypeOfOVList();
 	}
 
-	/**
-	 * Takes this pointer out of the lists of its resident node, of its variables and of the types of its arguments (#3580). It
-	 * keeps its arguments, because a node that was cut can still be pasted.
-	 */
+	/** Takes this pointer out of the lists of its resident node and of the types of its arguments (#3580). */
 	public void delete() {
-		if (parametersWhenDeleted == null) { // from here on the arguments don't follow the resident node's
-			parametersWhenDeleted = residentNode.getOrdinaryVariableList().toArray(new OrdinaryVariable[0]);
-		}
 		residentNode.removeResidentNodePointer(this);
-		for (OrdinaryVariable ov : ordinaryVariableList) {
-			if (ov != null) {
-				ov.removeIsArgumentOfList(this);
-			}
-		}
 		for (Type type : typesOfOrdinaryVariableList) {
 			type.removeUserObject(this);
 		}
-	}
-
-	/**
-	 * A pointer of its own for a pasted formula. It reads this one by the resident node's arguments as they are now, so what
-	 * moved, went or came since this one was deleted is taken into account. A variable that was deleted is left out.
-	 *
-	 * @param owner the node that gets the copy
-	 */
-	public ResidentNodePointer copy(Node owner) throws OVDontIsOfTypeExpected {
-		ResidentNodePointer copy = new ResidentNodePointer(residentNode, owner);
-		List<OrdinaryVariable> parameters = residentNode.getOrdinaryVariableList();
-		for (int i = 0; i < copy.numberArguments; i++) {
-			int old = parametersWhenDeleted == null ? i : positionWhenDeleted(parameters.get(i));
-			OrdinaryVariable argument = old < 0 || old >= numberArguments ? null : ordinaryVariableList[old];
-			if (argument != null && argument.getMFrag().getOrdinaryVariableList().stream().anyMatch(ov -> ov == argument)) {
-				copy.addOrdinaryVariable(argument, i);
-			}
-		}
-		return copy;
-	}
-
-	private int positionWhenDeleted(OrdinaryVariable parameter) {
-		for (int i = 0; i < parametersWhenDeleted.length; i++) {
-			if (parametersWhenDeleted[i] == parameter) { // equals() compares names, which can change
-				return i;
-			}
-		}
-		return -1;
 	}
 
 	/*

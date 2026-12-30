@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Set;
 
 import unbbayes.prs.Node;
-import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -84,32 +83,18 @@ public class NodeFormulaTree{
 		return set; 
 	}
 	
-	/**
-	 * For a formula that is gone: its resident nodes, their types and its variables stop knowing it (#3580). The formula itself
-	 * keeps its arguments, because a node that was cut can still be pasted.
-	 */
+	/** For a formula that is gone: its resident nodes, their types and its variables stop knowing it (#3580). */
 	public void forget() {
 		if (nodeVariable instanceof ResidentNodePointer) {
-			((ResidentNodePointer) nodeVariable).delete();
+			ResidentNodePointer pointer = (ResidentNodePointer) nodeVariable;
+			for (int i = 0; i < pointer.getNumberArguments(); i++) {
+				if (pointer.getArgument(i) != null) {
+					pointer.removeOrdinaryVariable(i);
+				}
+			}
+			pointer.delete();
 		}
 		children.forEach(NodeFormulaTree::forget);
-	}
-
-	/**
-	 * @param owner the node that gets the copy
-	 * @return the same formula with its own pointers, which its resident nodes, their types and its variables know
-	 */
-	public NodeFormulaTree copy(Node owner) throws OVDontIsOfTypeExpected {
-		Object what = nodeVariable;
-		if (nodeVariable instanceof ResidentNodePointer) {
-			what = ((ResidentNodePointer) nodeVariable).copy(owner);
-		}
-		NodeFormulaTree copy = new NodeFormulaTree(name, type, subType, what);
-		copy.mnemonic = mnemonic;
-		for (NodeFormulaTree child : children) {
-			copy.addChild(child.copy(owner));
-		}
-		return copy;
 	}
 
 	/**

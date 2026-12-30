@@ -299,9 +299,6 @@ public class ContextNode extends MultiEntityNode {
 		}
 		
 		mFrag.removeContextNode(this);
-		if (formulaTree != null) {
-			formulaTree.forget();
-		}
 		
 	}
 	

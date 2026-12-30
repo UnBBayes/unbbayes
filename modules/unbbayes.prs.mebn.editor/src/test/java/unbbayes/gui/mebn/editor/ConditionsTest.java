@@ -149,14 +149,14 @@ public class ConditionsTest {
 		}
 		assertEquals("replaced", before, uses());
 		type(named);
-		new ModelController(model).delete(node);
+		new EditorController(model, () -> { }).deleteSelected(node);
 		assertEquals("its context node deleted", before, uses());
 
 		ContextNode other = model.getMFragByName("DangerToSelf_MFrag").getContextNodeList().get(0);
 		int pointers = danger.getAllResidentNodePointers().size();
 		conditions.set(other, conditions.check(named, mfrag));
 		assertEquals(pointers + 1, danger.getAllResidentNodePointers().size());
-		model.removeDomainMFrag(mfrag);
+		new EditorController(model, () -> { }).deleteMFrag(mfrag);
 		assertEquals("its MFrag deleted", pointers, danger.getAllResidentNodePointers().size());
 	}
 

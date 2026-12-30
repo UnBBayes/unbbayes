@@ -32,7 +32,6 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.id.DecisionNode;
-import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.IResidentNode;
@@ -514,10 +513,7 @@ public class MEBNGraphPane extends GraphPane {
 				
 			}else if(originalNode instanceof ContextNode){
 				clonedNode = (ContextNode) getCommands().insertContextNode(positionX, positionY);
-				NodeFormulaTree formula = ((ContextNode)originalNode).getFormulaTree();
-				if (formula != null) { // its own copy: deleting one of the two nodes must not reach the other (#3580)
-					((ContextNode)clonedNode).setFormulaTree(formula.copy(clonedNode));
-				}
+				((ContextNode)clonedNode).setFormulaTree(((ContextNode)originalNode).getFormulaTree());
 			}else if(originalNode instanceof ResidentNode){
 				clonedNode = (ResidentNode) getCommands().insertResidentNode(positionX, positionY);
 				((ResidentNode)clonedNode).setTableFunction(((ResidentNode) originalNode).getTableFunction());

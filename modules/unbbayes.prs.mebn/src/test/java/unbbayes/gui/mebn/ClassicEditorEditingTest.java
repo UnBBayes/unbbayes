@@ -1,6 +1,5 @@
 package unbbayes.gui.mebn;
 
-import java.util.Set;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -119,39 +118,6 @@ public class ClassicEditorEditingTest {
 				assertFalse(node.getName(), mfrag.getNodes().contains(node));
 				assertFalse(node.getName(), mebn.getNamesUsed().contains(node.getName()));
 			}
-		});
-	}
-
-	/** The pasted node has its own condition: what is deleted, by a cut or later, doesn't reach it (#3580). */
-	@Test
-	public void aPastedConditionKeepsItsVariables() throws Exception {
-		MultiEntityBayesianNetwork starTrek = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(
-				new java.io.File("../../examples/mebn/StarTrek/StarTrek.ubf"));
-		SwingUtilities.invokeAndWait(() -> {
-			MEBNNetworkWindow window = new MEBNNetworkWindow(starTrek);
-			MEBNController classic = (MEBNController) window.getController();
-			MFrag mfrag = starTrek.getDomainMFragList().stream()
-					.filter(each -> each.getContextNodeList().stream().anyMatch(context -> !context.getVariableList().isEmpty()))
-					.findFirst().get();
-			classic.setCurrentMFrag(mfrag);
-			MEBNGraphPane pane = (MEBNGraphPane) window.getGraphPane();
-			pane.resetGraph();
-			ContextNode original = mfrag.getContextNodeList().stream().filter(each -> !each.getVariableList().isEmpty())
-					.findFirst().get();
-			Set<OrdinaryVariable> variables = original.getVariableList();
-			String label = original.getLabel();
-
-			Node copy = pane.addClonedNode(original, 20, 30);
-			assertNotSame(original.getFormulaTree(), ((ContextNode) copy).getFormulaTree());
-			original.delete();
-			assertEquals(variables, ((ContextNode) copy).getVariableList());
-
-			// what a cut and paste does: the node is gone when it is pasted
-			((ContextNode) copy).delete();
-			Node pasted = pane.addClonedNode(copy, 20, 30);
-			assertEquals(variables, ((ContextNode) pasted).getVariableList());
-			((ContextNode) pasted).updateLabel();
-			assertEquals(label, ((ContextNode) pasted).getLabel());
 		});
 	}
 

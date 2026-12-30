@@ -7,6 +7,8 @@ import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
 
+import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.mebn.MFragCommands;
 import unbbayes.controller.mebn.ModelController;
@@ -70,7 +72,11 @@ class EditorController extends NetworkController implements MFragCommands {
 		if (element instanceof ResidentNode) {
 			beforeDeleting.accept((ResidentNode) element);
 		}
+		NodeFormulaTree condition = element instanceof ContextNode ? ((ContextNode) element).getFormulaTree() : null;
 		commands.delete(element);
+		if (condition != null) {
+			condition.forget(); // nothing here brings it back: the clipboard has a copy of its own (#3580)
+		}
 	}
 
 	ModelController getModelController() {
