@@ -582,7 +582,7 @@ The [Uber TL ruled](https://github.com/UnBBayes/unbbayes/issues/1438#issuecommen
 ```
 
 - **The width is that of the tab's content,** at the usual font size. It grows with the user's font, so the names go sooner with large text.
-- **A step's number** keeps its place in the focus order, its click and its colours. Its tooltip has the name and the line below it. A screen reader hears the same as in a wide window: name, line and state (*done*, *running*, …).
+- **A step's number** keeps its place in the focus order, its click and its colours. Its tooltip has the name and the line below it. A screen reader hears the same as in a wide window: number, name and state (*done*, *running*, …).
 - **The drawing on the start page** gets smaller with its card, and its words stay whole.
 - **Later, not for 5.0:** below 800 px the steps become one line, *Step 5 of 6: Review*, that opens the list, and what stands at the right goes below. That comes when the plug-in changes to Core's `StepRail` ([#3133](https://github.com/UnBBayes/unbbayes/issues/3133)), so that nobody builds it twice.
 
@@ -598,11 +598,11 @@ A run is a program of its own, and the steps it finished are in the run folder (
 | The user… | What happens | *Recent* says |
 |---|---|---|
 | closes the tab | The run goes on, as today. A click under *Recent* opens its page again | *Running…*, then its result |
-| quits UnBBayes | The run is stopped as with **Cancel**, whether its tab is open or not. Quitting doesn't wait for it | *Cancelled* or *Stopped before it finished*, and its page has **Run again** |
+| quits UnBBayes | The run is stopped as with **Cancel**, whether its tab is open or not. Quitting waits until its end is written down, for 6 seconds at most | *Cancelled* or *Stopped before it finished*, and its page has **Run again** |
 | comes back to a run that failed | Its page says why, as before, and another run can start | *Stopped at: …* |
 
 - **There is no question when the tab closes,** because nothing is lost. There is none when UnBBayes quits either: a run whose tab was closed has no window that could ask.
-- **To build:** today nothing in the plug-in stops the program when UnBBayes quits (read in the code, not tried). It could go on alone while *Recent* says that it stopped, and **Run again** would then start a second one in the same folder. That must not happen.
+- **Quitting stops the run already** (`PipelineRun`, since 0.3.0, #3369), so that nothing goes on unseen and **Run again** can't meet a second program in the same folder. The only thing to build here is the two lines on *Learn*.
 
 ### Words
 
