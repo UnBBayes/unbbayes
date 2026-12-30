@@ -26,6 +26,8 @@ import com.formdev.flatlaf.ui.FlatLineBorder;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.UCanvas;
+import unbbayes.gui.ViewSwitch;
 import unbbayes.prs.mebn.MFrag;
 
 /**
@@ -48,6 +50,9 @@ class MapView extends JPanel {
 		/** The user hid MFrags or shows them again. */
 		void hiddenChanged();
 
+		/** The other drawing of the two shows now. */
+		void kindChanged();
+
 		/** Saves the whole map as a picture. */
 		void savePicture();
 	}
@@ -61,6 +66,9 @@ class MapView extends JPanel {
 	/** By identity: an MFrag's name can change. They stay hidden for as long as the editor is open. */
 	private final Set<MFrag> hidden = Collections.newSetFromMap(new IdentityHashMap<MFrag, Boolean>());
 	private final MapCanvas canvas;
+	private final FullCanvas full;
+	/** <i>Cards</i> or <i>Full MTheory</i>; the choice stays until the window closes. */
+	private final ViewSwitch kind;
 	private final JScrollPane scroll;
 	private final JTextArea meaning = Look.wrapped("");
 	private final JTextArea allHidden;
@@ -80,15 +88,26 @@ class MapView extends JPanel {
 		this.commands = commands;
 		setName("map");
 		canvas = new MapCanvas(words, extras, new CanvasListener());
+		full = new FullCanvas(words, new CanvasListener());
 		scroll = new JScrollPane(canvas);
+		kind = new ViewSwitch(words.get("mapKind"), words.get("mapCards"), words.get("mapFull"));
+		kind.setName("mapKind");
+		kind.setNameAt(0, "mapCards");
+		kind.setNameAt(1, "mapFull");
+		kind.addChangeListener(e -> {
+			scroll.setViewportView(shownCanvas());
+			meaning.setVisible(!isFull());
+			open(this.mfrags);
+			commands.kindChanged();
+		});
 		show = Look.button("mapShow", words.get("mapShow"), null);
 		Look.opensMenu(show);
 		show.addActionListener(e -> showMenu().show(show, 0, show.getHeight()));
 		JButton picture = Look.button("mapSavePicture", words.get("savePicture"), null);
 		picture.addActionListener(e -> commands.savePicture());
-		zoomOut = zoomButton("mapZoomOut", "\u2212", "mapZoomOutHint", canvas::zoomOut);
-		zoomIn = zoomButton("mapZoomIn", "+", "mapZoomInHint", canvas::zoomIn);
-		fit = zoomButton("mapFit", words.get("mapFit"), "mapFitHint", () -> canvas.fit(0));
+		zoomOut = zoomButton("mapZoomOut", "\u2212", "mapZoomOutHint", () -> shownCanvas().zoomOut());
+		zoomIn = zoomButton("mapZoomIn", "+", "mapZoomInHint", () -> shownCanvas().zoomIn());
+		fit = zoomButton("mapFit", words.get("mapFit"), "mapFitHint", this::fit);
 		meaning.setName("mapMeaning");
 		allHidden = Look.wrapped(words.get("mapAllHidden"));
 		allHidden.setName("mapAllHidden");
@@ -96,6 +115,7 @@ class MapView extends JPanel {
 		stage = new Stage();
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
 		buttons.setOpaque(false);
+		buttons.add(kind);
 		buttons.add(show);
 		buttons.add(picture);
 		above.add(meaning, BorderLayout.CENTER);
@@ -141,7 +161,11 @@ class MapView extends JPanel {
 			scroll.doLayout();
 			if (opening && scroll.getViewport().getWidth() > 0) {
 				opening = false;
-				canvas.fit(LEAST_ZOOM);
+				if (isFull()) {
+					full.fit();
+				} else {
+					canvas.fit(LEAST_ZOOM);
+				}
 			}
 			int apart = UIScale.scale(16);
 			Dimension size = zoom.getPreferredSize();
@@ -165,7 +189,7 @@ class MapView extends JPanel {
 
 		@Override
 		public void showMenu(MFrag mfrag, int x, int y) {
-			canvas.showPopup(mfrag == null ? MapView.this.showMenu() : menuOf(mfrag), canvas, x, y);
+			shownCanvas().showPopup(mfrag == null ? MapView.this.showMenu() : menuOf(mfrag), shownCanvas(), x, y);
 		}
 	}
 
@@ -180,7 +204,11 @@ class MapView extends JPanel {
 	void read(List<MFrag> mfrags) {
 		this.mfrags = mfrags;
 		hidden.removeIf(one -> mfrags.stream().noneMatch(mfrag -> mfrag == one)); // it was deleted
-		canvas.show(new MTheoryMap(mfrags), hidden);
+		if (isFull()) { // only the drawing that shows is made
+			full.show(mfrags, hidden);
+		} else {
+			canvas.show(new MTheoryMap(mfrags), hidden);
+		}
 		allHidden.setVisible(!mfrags.isEmpty() && hidden.size() == mfrags.size());
 		say();
 	}
@@ -192,6 +220,24 @@ class MapView extends JPanel {
 	/** Marks an MFrag. @param mfrag null for none */
 	void select(MFrag mfrag) {
 		canvas.select(mfrag);
+		full.select(mfrag);
+	}
+
+	boolean isFull() {
+		return kind.getSelectedIndex() == 1;
+	}
+
+	/** @return the canvas of the drawing that shows */
+	UCanvas shownCanvas() {
+		return isFull() ? full : canvas;
+	}
+
+	private void fit() {
+		if (isFull()) {
+			full.fit();
+		} else {
+			canvas.fit(0);
+		}
 	}
 
 	boolean isShown(MFrag mfrag) {
@@ -214,7 +260,7 @@ class MapView extends JPanel {
 	JPopupMenu showMenu() {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("mapShowMenu");
-		for (MapCanvas.Extra extra : MapCanvas.Extra.values()) {
+		for (MapCanvas.Extra extra : isFull() ? new MapCanvas.Extra[0] : MapCanvas.Extra.values()) {
 			JCheckBoxMenuItem item = new JCheckBoxMenuItem(words.get(extra.key), extras.contains(extra));
 			item.setName(extra.key);
 			item.addActionListener(e -> {
@@ -224,7 +270,9 @@ class MapView extends JPanel {
 			});
 			menu.add(item);
 		}
-		menu.addSeparator();
+		if (menu.getComponentCount() > 0) {
+			menu.addSeparator();
+		}
 		addShowAll(menu);
 		return menu;
 	}
@@ -258,15 +306,19 @@ class MapView extends JPanel {
 
 	/** @return what paints the whole map at 100%, without the dots behind it and the selection, as large as the picture is */
 	JComponent picture() {
-		return AnswerFiles.pictureOf(canvas, UIScale.scale(24));
+		return AnswerFiles.pictureOf(shownCanvas(), isFull() ? FramePacking.MARGIN : UIScale.scale(24));
 	}
 
 	/** @return whether there is something to save as a picture */
 	boolean hasPicture() {
-		return canvas.getContentBounds() != null;
+		return shownCanvas().getContentBounds() != null;
 	}
 
-	/** @return the canvas, for the focus and for tests */
+	FullCanvas getFullCanvas() {
+		return full;
+	}
+
+	/** @return the canvas of the cards, for tests */
 	MapCanvas getCanvas() {
 		return canvas;
 	}

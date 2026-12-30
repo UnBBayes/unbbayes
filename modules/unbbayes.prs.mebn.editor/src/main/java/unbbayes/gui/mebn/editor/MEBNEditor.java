@@ -395,7 +395,7 @@ public class MEBNEditor extends JPanel {
 		view.add(beliefs, BELIEFS);
 		page.add(view, BorderLayout.CENTER);
 		header.views.addChangeListener(e -> showView());
-		for (UCanvas shown : new UCanvas[] { canvas, map.getCanvas(), beliefs.getCanvas() }) {
+		for (UCanvas shown : new UCanvas[] { canvas, map.getCanvas(), map.getFullCanvas(), beliefs.getCanvas() }) {
 			shown.addPropertyChangeListener(UCanvas.ZOOM_PROPERTY, e -> sayZoom());
 		}
 		header.ask.addActionListener(e -> openAsk());
@@ -611,7 +611,7 @@ public class MEBNEditor extends JPanel {
 		if (controller.getCurrentMFrag() == null) {
 			return null;
 		}
-		return isMap() ? map.getCanvas() : canvas;
+		return isMap() ? map.shownCanvas() : canvas;
 	}
 
 	/** The zoom of the shown canvas, on the right of the status line. */
@@ -677,6 +677,12 @@ public class MEBNEditor extends JPanel {
 			select(mfrag);
 			header.views.setSelectedIndex(0);
 			canvas.requestFocusInWindow();
+		}
+
+		@Override
+		public void kindChanged() {
+			markOnMap();
+			sayZoom();
 		}
 
 		@Override

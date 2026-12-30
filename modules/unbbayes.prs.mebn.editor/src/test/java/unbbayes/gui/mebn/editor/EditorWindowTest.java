@@ -527,4 +527,28 @@ public class EditorWindowTest {
 			}
 		}
 	}
+	/** The Map's second drawing has every MFrag as a frame, and a frame that is chosen is the MFrag of the editor (#4745). */
+	@Test
+	public void theFullMTheoryShowsEveryMFrag() throws Exception {
+		on(() -> {
+			button("viewMap").doClick();
+			return null;
+		});
+		on(() -> {
+			((unbbayes.gui.ViewSwitch) find(editor, "mapKind")).setSelectedIndex(1);
+			main.validate();
+			return null;
+		});
+		on(() -> {
+			FullCanvas full = (FullCanvas) find(editor, "fullCanvas");
+			assertEquals(full, editor.getZoomCanvas());
+			for (unbbayes.prs.mebn.MFrag mfrag : editor.getModel().getDomainMFragList()) {
+				java.awt.Rectangle place = full.placeOf(mfrag);
+				assertNotNull(mfrag.getName(), place);
+				assertTrue("all of it is in the window", full.getZoom() * (place.x + place.width) <= full.getParent().getWidth() + 1);
+			}
+			return null;
+		});
+	}
+
 }

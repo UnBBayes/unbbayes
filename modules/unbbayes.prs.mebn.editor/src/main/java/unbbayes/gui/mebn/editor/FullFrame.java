@@ -94,13 +94,13 @@ class FullFrame {
 		return (base == null ? new Font(Font.SANS_SERIF, Font.PLAIN, 13) : base).deriveFont(Font.BOLD);
 	}
 
-	/** Paints the frame with its corner at 0, 0, in the colours of the theme. */
-	void paint(Graphics g0) {
+	/** Paints the frame with its corner at 0, 0, in the colours of the theme. @param marked whether it is the selected one */
+	void paint(Graphics g0, boolean marked) {
 		Graphics2D g = (Graphics2D) g0.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		CanvasPalette palette = CanvasPalette.current();
-		g.setColor(palette.outline());
-		g.setStroke(new BasicStroke(1f));
+		g.setColor(marked ? palette.accent() : palette.outline());
+		g.setStroke(new BasicStroke(marked ? 2f : 1f));
 		g.drawRoundRect(0, 0, size.width - 1, size.height - 1, ROUND, ROUND);
 		g.setColor(palette.text());
 		g.setFont(titleFont());

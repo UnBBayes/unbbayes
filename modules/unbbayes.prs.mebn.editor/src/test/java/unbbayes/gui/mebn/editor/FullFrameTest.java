@@ -51,7 +51,7 @@ public class FullFrameTest {
 			}
 			BufferedImage picture = new BufferedImage(whole.width, whole.height, BufferedImage.TYPE_INT_RGB);
 			Graphics2D g = picture.createGraphics();
-			frame.paint(g);
+			frame.paint(g, false);
 			g.dispose();
 		}
 	}
