@@ -43,7 +43,8 @@ final class SetExplanation extends AbstractAction {
 						+ "its explanation text and phrases, as the desktop's explanation properties do. Each phrase "
 						+ "names another chance node (the evidence), its type (trigger, necessary, complementary, "
 						+ "exclusive or na) and the text; at most one phrase per evidence node. Without description "
-						+ "or phrases the current ones stay; with explanation false both are cleared. Saved in .net "
+						+ "or phrases the current ones stay; with explanation false the phrases are cleared, and the "
+						+ "text stays as the node's notes (a description given then replaces them). Saved in .net "
 						+ "files. Undo puts the old explanation back.",
 				Schema.object().required("name", Schema.string("The chance node"))
 						.required("explanation", Schema.bool("True for an explanation node, false for a plain one"))
@@ -70,10 +71,8 @@ final class SetExplanation extends AbstractAction {
 		boolean explanation = args.optBoolean("explanation", false);
 		String description = args.optString("description");
 		JSONArray phraseArgs = args.optArray("phrases");
-		if (!explanation && ((description != null && !description.isEmpty())
-				|| (phraseArgs != null && phraseArgs.length() > 0))) {
-			throw new ActionException(ActionException.INVALID_ARGUMENTS,
-					"a plain node has no explanation text or phrases",
+		if (!explanation && phraseArgs != null && phraseArgs.length() > 0) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS, "a plain node has no phrases",
 					"Give explanation: true with them, or leave them out.");
 		}
 		if (description != null && description.length() > MAX_DESCRIPTION) {
@@ -100,7 +99,9 @@ final class SetExplanation extends AbstractAction {
 			}
 		} else {
 			node.setInformationType(Node.DESCRIPTION_TYPE);
-			node.setExplanationDescription("");
+			if (description != null) {
+				node.setExplanationDescription(description); // else the text stays: it is where a plain node's notes are (#2986)
+			}
 			node.setPhrasesMap(ExplanationEdit.phraseMap(new ArrayList<ExplanationPhrase>()));
 		}
 		String name = StructureActions.RESOURCES.getString("explanationEdit");
@@ -216,8 +217,9 @@ final class SetExplanation extends AbstractAction {
 	/** The arguments that set {@code state} on the node: also the inverse. */
 	private static JSONObject argsOf(String name, ExplanationEdit.State state) {
 		JSONObject ret = new JSONObject().put("name", name).put("explanation", state.isExplanation());
+		// a plain node has its notes there, so the call that puts it back has to name them too
+		ret.put("description", state.getDescription() == null ? "" : state.getDescription());
 		if (state.isExplanation()) {
-			ret.put("description", state.getDescription() == null ? "" : state.getDescription());
 			ret.put("phrases", phrasesJSON(state.getPhrases()));
 		}
 		return ret;

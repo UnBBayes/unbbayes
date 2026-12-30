@@ -1031,6 +1031,23 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	@Override
+	public boolean isCalculationDue() {
+		return shown.hasDecisions() && !updates.getCounted().equals(shown.planned);
+	}
+
+	/** For a test to hold the calculation of the plan: it runs on the thread of the update, before the plan. */
+	Runnable beforePlan = () -> { };
+
+	@Override
+	public Runnable calculate(Map<TreeVariable, Observation> counted) {
+		if (!shown.hasDecisions()) {
+			return null;
+		}
+		beforePlan.run();
+		return shown.calculatePlan(counted);
+	}
+
+	@Override
 	public void beliefsChanged() {
 		if (!open) {
 			return;
@@ -1253,20 +1270,18 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** After an open decision where the plan can't be calculated. */
 		private final Set<Node> blocked = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 		private String openDecision;
+		/** Whether what follows an open decision has no numbers only until the update has the plan. */
+		private boolean planOnTheWay;
 		/** The decisions that evidence under an open decision leaves without expected values, and why (#3528). */
 		private Map<DecisionNode, MissingUtilities> missing = Collections.emptyMap();
 		/** What the beliefs counted when the plan was calculated; null before it is. */
 		private Map<TreeVariable, Observation> planned;
 
 		private void forget() {
-			planned = null;
+			takePlanAway();
 			beliefs.clear();
 			rankings.clear();
 			observations = Collections.emptyMap();
-			plan = null;
-			blocked.clear();
-			openDecision = null;
-			missing = Collections.emptyMap();
 		}
 
 		private boolean hasDecisions() {
@@ -1274,27 +1289,67 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 
 		/**
-		 * The plan of what follows from the best choice (#627). Where it can't be calculated, what comes after an open decision
-		 * has no numbers: a number that ignores an open decision is never shown.
+		 * The plan of what follows from the best choice (#627), as it is for what the network holds now. It reads the network and
+		 * changes nothing, neither there nor here, so it can run on the thread of an update: it can take seconds (#2993).
+		 *
+		 * @return what puts it here, on the interface thread
 		 */
-		private void readPlan() {
+		private Runnable calculatePlan(Map<TreeVariable, Observation> counted) {
+			BestPlan best = null;
+			Map<DecisionNode, MissingUtilities> without = Collections.emptyMap();
+			boolean failed = false;
+			try {
+				best = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
+				without = MissingUtilities.of(window.getSingleEntityNetwork());
+			} catch (IllegalStateException e) {
+				failed = true;
+			}
+			BestPlan newPlan = best;
+			Map<DecisionNode, MissingUtilities> newMissing = without;
+			boolean none = failed;
+			return () -> {
+				takePlanAway();
+				planned = counted;
+				plan = newPlan;
+				missing = newMissing;
+				if (none) {
+					blockWhatFollows();
+				} else {
+					openDecision = plan.getFirstOpenDecision();
+				}
+			};
+		}
+
+		private void takePlanAway() {
+			planned = null;
 			plan = null;
 			blocked.clear();
 			openDecision = null;
 			missing = Collections.emptyMap();
-			if (!hasDecisions()) {
-				return;
+			planOnTheWay = false;
+		}
+
+		/**
+		 * Until the plan is there, what comes after an open decision has no numbers, and no card says why: there is nothing for the
+		 * user to do. A decision that is made waits too, as the plan may say that its number is missing.
+		 */
+		private void waitForPlan() {
+			blockWhatFollows();
+			if (!blocked.isEmpty()) {
+				getNodes().stream().filter(node -> node instanceof DecisionNode).forEach(blocked::add);
 			}
-			try {
-				plan = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
-				openDecision = plan.getFirstOpenDecision();
-				missing = MissingUtilities.of(window.getSingleEntityNetwork());
-			} catch (IllegalStateException e) {
-				for (Node node : getNodes()) {
-					if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence()) {
-						openDecision = openDecision == null ? node.getName() : openDecision;
-						block(node);
-					}
+			planOnTheWay = true;
+		}
+
+		/**
+		 * Where there is no plan, what comes after an open decision has no numbers: a number that ignores an open decision is never
+		 * shown.
+		 */
+		private void blockWhatFollows() {
+			for (Node node : getNodes()) {
+				if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence()) {
+					openDecision = openDecision == null ? node.getName() : openDecision;
+					block(node);
 				}
 			}
 		}
@@ -1389,7 +1444,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return null;
 			}
 			if (blocked.contains(node)) {
-				return node.getName().equals(openDecision) ? null : decide(decideFirst, openDecision);
+				return planOnTheWay || node.getName().equals(openDecision) ? null : decide(decideFirst, openDecision);
 			}
 			BestPlan.Entry entry = getEntry(node);
 			if (entry == null) {
@@ -1590,11 +1645,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 		private void read() {
 			observations = updates.getObservations();
-			// the plan reads the network, so it is as of the last update too: while the network lacks what was taken back and still counts, it stays
+			// the plan reads the network, so it is as of the last update too: while the network lacks what was taken back and still counts, it stays.
+			// The update works it out (see calculate); only where no update runs here, because it would change the network, this does
 			Map<TreeVariable, Observation> counted = updates.getCounted();
-			if (planned == null || !counted.equals(planned) && updates.getHeld().equals(counted)) {
-				readPlan();
-				planned = counted;
+			if (hasDecisions() && (planned == null || !counted.equals(planned) && updates.getHeld().equals(counted))) {
+				if (updates.isNetworkChanging()) {
+					calculatePlan(counted).run();
+				} else if (planned == null) {
+					takePlanAway();
+					waitForPlan();
+				}
 			}
 			for (Node node : getNodes()) {
 				if (!(node instanceof TreeVariable)) {

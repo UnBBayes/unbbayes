@@ -50,6 +50,16 @@ export interface GalleryMessages {
   askSignIn: string;
   onlyLook: string;
   openCopyAsk: string;
+  /** Copy link: the button of the top bar and its window. */
+  copyLink: string;
+  copyLinkTitle: string;
+  linkToLook: string;
+  linkForClass: string;
+  linkStays: (version: number) => string;
+  linkGuest: string;
+  copyLinkButton: string;
+  linkWasCopied: string;
+  linkNotCopied: string;
   /** Opens the same window as `open`, from the line about files. */
   fromUrl: string;
   /** Below the start page's models: how many more the window has. */
@@ -154,6 +164,15 @@ const en: GalleryMessages = {
   askSignIn: 'To keep it longer, sign in.',
   onlyLook: 'Only look',
   openCopyAsk: 'Open a copy…',
+  copyLink: 'Copy link…',
+  copyLinkTitle: 'Copy a link to this model',
+  linkToLook: 'To look at it',
+  linkForClass: 'For a class: it asks everybody to open their own copy',
+  linkStays: (version) => `Both links stay on version ${version}, even when a newer version is out.`,
+  linkGuest: 'Without an account, a copy is kept for 7 days after its last edit. For a longer course, ask people to sign in first.',
+  copyLinkButton: 'Copy',
+  linkWasCopied: 'Link copied.',
+  linkNotCopied: "The browser didn't allow copying. Select the link and copy it yourself.",
   fromUrl: 'From a URL…',
   more: (count) => `There are ${count} more models, and you can open a file from any address.`,
   close: 'Close',
@@ -260,6 +279,15 @@ const pt: GalleryMessages = {
   askSignIn: 'Para ficar com ela por mais tempo, entre na sua conta.',
   onlyLook: 'Só ver',
   openCopyAsk: 'Abrir uma cópia…',
+  copyLink: 'Copiar link…',
+  copyLinkTitle: 'Copiar um link para este modelo',
+  linkToLook: 'Para ver o modelo',
+  linkForClass: 'Para uma turma: pede que cada pessoa abra a própria cópia',
+  linkStays: (version) => `Os dois links continuam na versão ${version}, mesmo quando sair uma versão mais nova.`,
+  linkGuest: 'Sem conta, uma cópia é mantida por 7 dias depois da última edição. Em um curso mais longo, peça que as pessoas entrem na conta antes.',
+  copyLinkButton: 'Copiar',
+  linkWasCopied: 'Link copiado.',
+  linkNotCopied: 'O navegador não permitiu copiar. Selecione o link e copie você mesmo.',
   fromUrl: 'De uma URL…',
   more: (count) => `Há mais ${count} modelos, e você pode abrir um arquivo de qualquer endereço.`,
   close: 'Fechar',

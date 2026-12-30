@@ -9,7 +9,7 @@ import { ModelQuestion } from './ModelQuestion';
 
 const messages = messagesFor('en');
 const GUEST: Account = { signedIn: false, providers: [{ id: 'google', name: 'Google' }] };
-const model: ModelShown = { version: 1, openCopy: () => undefined, newCopy: () => undefined, ask: () => undefined, own: null, copying: false, evidence: false, about: { evidence: [] } as unknown as ModelShown['about'], retrying: false };
+const model: ModelShown = { version: 1, openCopy: () => undefined, newCopy: () => undefined, ask: () => undefined, copyLink: () => undefined, own: null, copying: false, evidence: false, about: { evidence: [] } as unknown as ModelShown['about'], retrying: false };
 
 afterEach(() => {
   cleanup();
@@ -30,5 +30,23 @@ describe('the question "Open a copy?"', () => {
     expect(location.search).toBe('?copy=1');
     expect(screen.queryByText(messages.gallery.askWhy)).toBeNull();
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('waits for "Keep the networks you made here?" after a sign-in', async () => {
+    const rita: Account = { signedIn: true, id: 'rita', displayName: 'Rita', provider: 'google', providers: [{ id: 'google', name: 'Google' }] };
+    const claimable = { guest: [{ id: 'n1', name: 'Mine', lastChange: '2027-01-14T10:05:00Z' }], owned: [] };
+    const fetcher = ((url: string) =>
+      Promise.resolve(
+        Response.json(url.startsWith('/api/info') ? { service: 's', actions: [], signIn: true } : url.startsWith('/api/account/claimable') ? claimable : rita),
+      )) as typeof fetch;
+    render(
+      <AccountProvider messages={messages} fetcher={fetcher} outcome={{ kind: 'done', provider: 'google' }}>
+        <ModelQuestion messages={messages} name="Asia" model={model} onClose={() => undefined} />
+      </AccountProvider>,
+    );
+    await screen.findByRole('dialog');
+    expect(screen.queryByText(messages.gallery.askWhy)).toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await screen.findByText(messages.gallery.askWhy);
   });
 });
