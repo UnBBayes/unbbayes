@@ -1506,7 +1506,8 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
         title={doc?.name ?? messages.title}
         badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
-        onShare={canAskToShare && !model ? share : undefined}
+        onShare={model ? model.copyLink : canAskToShare ? share : undefined}
+        shareLabel={model ? messages.gallery.copyLink : undefined}
         exports={
           doc
             ? [
