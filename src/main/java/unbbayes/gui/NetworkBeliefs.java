@@ -840,7 +840,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (several.size() > 1) {
 			details.setNodes(several);
 			panel.setTitle(null, canvas.getSelectionText());
-			list.getNodeList().setSelectedNode(null);
+			list.setSelectedNode(null);
 			return;
 		}
 		details.setNode(node);
@@ -849,9 +849,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		} else {
 			panel.setTitle(null, window.getSingleEntityNetwork().getName());
 		}
-		if (list.getNodeList().getSelectedNode() != node) {
-			list.getNodeList().setSelectedNode(node);
-		}
+		list.setSelectedNode(node);
 	}
 
 	// ---- texts
@@ -1449,6 +1447,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		private String getDecisionText(Node node) {
 			List<ChoiceRows.Row> choices = getChoices(node);
 			BestPlan.Entry entry = getEntry(node);
+			if (choices != null && entry != null && entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+				return words.getString("listDepends"); // there is no one best option to name
+			}
 			if (choices == null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
 				return "";
 			}
