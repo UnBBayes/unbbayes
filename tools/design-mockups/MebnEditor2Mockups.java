@@ -54,7 +54,10 @@ public class MebnEditor2Mockups extends JComponent {
 				running = false;
 				return x;
 			});
-			s.put("07-query-problem", () -> editor(new Doc(star().title, t("Knowledge base: empty", "Base: vazia"), null, null), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No evidence loaded.", "Nenhuma evidência carregada.")));
+			s.put("07-query-problem", () -> editor(own(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No evidence loaded.", "Nenhuma evidência carregada.")));
+			s.put("30-example-evidence", () -> editor(example(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(3),
+					t("This example comes with evidence.  Show", "Este exemplo vem com evidências.  Mostrar")));
+			s.put("31-own-evidence", MebnEditor2Mockups::ownMenu);
 			s.put("08-results", () -> results(false));
 			s.put("09-map", MebnEditor2Mockups::map);
 			s.put("10-options", MebnEditor2Mockups::options);
@@ -96,6 +99,24 @@ public class MebnEditor2Mockups extends JComponent {
 
 	static Doc star() {
 		return new Doc("Starship_MTheory — StarTrek.ubf", t("Knowledge base: 36 observations", "Base: 36 observações"), null, null);
+	}
+
+	/** StarTrek as an example that was just opened: a copy without a file, and no evidence yet (#4741). */
+	static Doc example() {
+		return new Doc(t("Star Trek (example)", "Star Trek (exemplo)"), t("Knowledge base: empty", "Base: vazia"), null, null);
+	}
+
+	/** A model of the user's own; its files are made up. */
+	static Doc own() {
+		return new Doc("Starship_MTheory — fleet.ubf", t("Knowledge base: empty", "Base: vazia"), null, null);
+	}
+
+	/** The evidence that comes with StarTrek: a name and a line for each file, as an example on the start page has. */
+	static String[][] starEvidence() {
+		return new String[][] {
+				{ t("Four starships around ours", "Quatro naves ao redor da nossa"), t("Two are cloaked. Sensors report on three.", "Duas camufladas, três com relatórios.") },
+				{ t("One starship, distance unknown", "Uma nave, distância desconhecida"), t("ST4 is in our zone, with a friendly ship.", "ST4 na nossa zona, com uma nave amiga.") },
+				{ t("One starship at phaser range", "Uma nave ao alcance do phaser"), t("ST1 is in our zone, with no friendly ship.", "ST1 na nossa zona, sem nave amiga.") } };
 	}
 
 	static JComponent frame(Doc d, JComponent content) {
@@ -400,7 +421,7 @@ public class MebnEditor2Mockups extends JComponent {
 		return DesignKit.wide(DesignKit.pad(x, 6, 10, 6, 10));
 	}
 
-	/** @param state 0 ready, 1 building, 2 a type has no entities */
+	/** @param state 0 ready, 1 building, 2 a type has no entities, in a model of one's own; 3 the same in an example that comes with evidence */
 	static JComponent queryPanel(int state) {
 		List<JComponent> c = new ArrayList<>();
 		c.add(DesignKit.strong(t("What do you want to know?", "O que você quer saber?")));
@@ -415,20 +436,45 @@ public class MebnEditor2Mockups extends JComponent {
 		c.add(DesignKit.gap(8));
 		c.add(DesignKit.caption("s · Starship"));
 		c.add(DesignKit.gap(3));
-		JComboBox<String> s = DesignKit.combo(state == 2 ? t("No entities yet", "Nenhuma entidade") : "ST0"), time = DesignKit.combo(state == 2 ? t("No entities yet", "Nenhuma entidade") : "T0");
-		s.setEnabled(state == 0);
-		time.setEnabled(state == 0);
+		JComboBox<String> s = DesignKit.combo(state >= 2 ? t("No entities yet", "Nenhuma entidade") : "ST0"), time = DesignKit.combo("T0"); // the model's file has T0 to T3
+		s.setEnabled(state != 1);
+		time.setEnabled(state != 1);
+		if (state >= 2) { // a name can be typed
+			s.setEditable(true);
+			s.setSelectedItem(null);
+			s.putClientProperty("JTextField.placeholderText", t("No entities yet", "Nenhuma entidade"));
+		}
 		c.add(s);
 		c.add(DesignKit.gap(10));
 		c.add(DesignKit.caption("t · TimeStep"));
 		c.add(DesignKit.gap(3));
 		c.add(time);
 		c.add(DesignKit.gap(14));
-		if (state == 2) {
-			c.add(DesignKit.note(t("<b>This model has no Starship or TimeStep entities yet.</b> Load evidence, or add them in the Entities tab.",
-					"<b>Este modelo ainda não tem entidades Starship ou TimeStep.</b> Carregue evidências ou adicione-as na aba Entidades."), 178, true));
-			c.add(DesignKit.gap(10));
-			c.add(DesignKit.row(8, DesignKit.button(t("Load evidence…", "Carregar evidências…")), DesignKit.push()));
+		if (state == 3) {
+			c.add(DesignKit.strong(t("Load evidence for this example", "Carregue evidências deste exemplo")));
+			c.add(DesignKit.gap(6));
+			for (String[] e : starEvidence()) {
+				c.add(card(e[0], e[1]));
+				c.add(DesignKit.gap(6));
+			}
+			c.add(DesignKit.gap(4));
+			c.add(DesignKit.link(t("Load evidence from a file…", "Carregar evidências de um arquivo…")));
+			c.add(DesignKit.gap(12));
+			c.add(DesignKit.row(8, disabled(DesignKit.primary(t("Ask", "Perguntar"))), DesignKit.push()));
+		} else if (state == 2) {
+			c.add(DesignKit.note(t("<b>This model has no Starship entities yet.</b> Load evidence, or add them in the Entities tab.",
+					"<b>Este modelo ainda não tem entidades de Starship.</b> Carregue evidências ou adicione-as na aba Entidades."), 178, true));
+			c.add(DesignKit.gap(12));
+			c.add(DesignKit.caption(t("In this model's folder:", "Na pasta deste modelo:")));
+			c.add(DesignKit.gap(6));
+			for (String e : new String[] { "fleet-monday.plm", "fleet-tuesday.plm" }) {
+				c.add(card(e, null));
+				c.add(DesignKit.gap(6));
+			}
+			c.add(DesignKit.gap(4));
+			c.add(DesignKit.link(t("Load evidence from a file…", "Carregar evidências de um arquivo…")));
+			c.add(DesignKit.gap(12));
+			c.add(DesignKit.row(8, disabled(DesignKit.primary(t("Ask", "Perguntar"))), DesignKit.push()));
 		} else if (state == 1) {
 			JProgressBar b = new JProgressBar();
 			b.setIndeterminate(true);
@@ -446,6 +492,14 @@ public class MebnEditor2Mockups extends JComponent {
 			c.add(DesignKit.row(8, DesignKit.primary(t("Ask", "Perguntar")), DesignKit.push()));
 		}
 		return inspector(null, t("Ask a question", "Fazer uma pergunta"), c.toArray(new JComponent[0]));
+	}
+
+	/** One set of evidence in the query panel: a button that loads it, drawn like an example on the start page. */
+	static JComponent card(String name, String line) {
+		DesignKit.Rounded x = new DesignKit.Rounded(DesignKit.p.canvas(), DesignKit.outline(), 8);
+		x.setLayout(new BorderLayout());
+		x.add(line == null ? DesignKit.strong(name) : DesignKit.column(DesignKit.strong(name), DesignKit.gap(1), DesignKit.wrapped(line, 178, DesignKit.CAPTION, DesignKit.p.mutedText())));
+		return DesignKit.wide(DesignKit.pad(x, 7, 10, 7, 10));
 	}
 
 	// ---- the MFrag canvas ----
@@ -1081,17 +1135,64 @@ public class MebnEditor2Mockups extends JComponent {
 				new String[][] { { "dp", "do" }, { "fs", "os" }, { "es", "os" }, { "os", "sc" }, { "os", "cm" }, { "sc", "hp" }, { "sc", "cm" }, { "do", "hp" } }, null)), null, t("Nodes arranged.  Undo", "Nós organizados.  Desfazer"));
 	}
 
-	/** The knowledge base menu, open: what is loaded, and everything that loads, saves or clears it. */
+	/** The knowledge base menu, open, in an example: what is loaded, the evidence that comes with it, and everything that loads, saves or clears. */
 	static JComponent kbMenu() {
-		JComponent base = editor(star(), 0, findingsTab(), canvas(dangerToSelf(null)), findingInspector(), kbLoaded());
+		Doc d = new Doc(example().title, star().kb, null, null);
+		List<JComponent> c = new ArrayList<>(List.of(heading(t("Evidence for this example", "Evidências deste exemplo"))));
+		for (String[] e : starEvidence()) {
+			c.add(evidence(e[0], e[1], c.size() == 1, c.size() == 2));
+		}
+		return menu(editor(d, 0, findingsTab(), canvas(dangerToSelf(null)), findingInspector(), kbLoaded()), t("16 entities, 36 observations", "16 entidades, 36 observações"),
+				t("From “Four starships around ours”", "De “Quatro naves ao redor da nossa”"), c);
+	}
+
+	/** The same menu in a model of one's own, with nothing loaded: the files next to it, and those used last with it. */
+	static JComponent ownMenu() {
+		List<JComponent> c = List.of(heading(t("In this model's folder", "Na pasta deste modelo")), evidence("fleet-monday.plm", null, false, true), evidence("fleet-tuesday.plm", null, false, false),
+				line(), heading(t("Used last with this model", "Usadas por último com este modelo")), evidence("exercise.plm", t("in Documents/Exercises", "em Documentos/Exercícios"), false, false));
+		return menu(editor(own(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), residentInspector(), t("No evidence loaded.", "Nenhuma evidência carregada.")), t("4 entities, no observations", "4 entidades, nenhuma observação"),
+				null, c);
+	}
+
+	private static JComponent menu(JComponent base, String loaded, String from, List<JComponent> evidence) {
 		DesignKit.Rounded menu = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 8);
 		menu.setLayout(new BorderLayout());
-		menu.add(DesignKit.column(DesignKit.pad(DesignKit.column(DesignKit.strong(t("16 entities, 36 observations", "16 entidades, 36 observações")), DesignKit.gap(2),
-				DesignKit.caption(t("From KnowledgeBase_Situation1.plm", "De KnowledgeBase_Situation1.plm"))), 6, 12, 8, 12), line(),
-				DesignKit.item(4, null, t("Load evidence…", "Carregar evidências…"), null, true), DesignKit.item(4, null, t("Save evidence…", "Salvar evidências…"), null, false),
-				DesignKit.item(4, null, t("Clear evidence…", "Limpar evidências…"), null, false), line(), DesignKit.item(4, null, t("Choose another knowledge base…", "Escolher outra base…"), null, false)));
+		List<JComponent> c = new ArrayList<>();
+		c.add(DesignKit.pad(from == null ? DesignKit.column(DesignKit.strong(loaded)) : DesignKit.column(DesignKit.strong(loaded), DesignKit.gap(2), DesignKit.caption(from)), 6, 12, 8, 12));
+		c.add(line());
+		c.addAll(evidence);
+		c.add(line());
+		for (String s : new String[] { t("Load evidence…", "Carregar evidências…"), t("Save evidence…", "Salvar evidências…"), t("Clear evidence…", "Limpar evidências…") }) {
+			c.add(DesignKit.item(4, null, s, null, false));
+		}
+		c.add(line());
+		c.add(DesignKit.item(4, null, t("Choose another knowledge base…", "Escolher outra base…"), null, false));
+		menu.add(DesignKit.all(c));
 		DesignKit.pad(menu, 6, 4, 6, 4);
-		return over(base, menu, 868, 70, 254, 194, false);
+		return over(base, menu, 796, 70, 326, menu.getPreferredSize().height, false);
+	}
+
+	static JComponent heading(String s) {
+		return DesignKit.wide(DesignKit.pad(DesignKit.column(DesignKit.caption(s)), 3, 12, 3, 12));
+	}
+
+	/** One set of evidence in the menu: its name, a line about it, and a tick when it is loaded. */
+	static JComponent evidence(String name, String line, boolean loaded, boolean selected) {
+		Icon tick = DesignKit.icon(16, 16, g -> {
+			if (loaded) {
+				g.setColor(DesignKit.p.accent());
+				g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				g.draw(new Line2D.Double(3, 8.5, 6.5, 12));
+				g.draw(new Line2D.Double(6.5, 12, 13, 4.5));
+			}
+		});
+		DesignKit.Rounded x = new DesignKit.Rounded(selected ? DesignKit.p.selectionFill() : null, null, 6);
+		x.setLayout(new BorderLayout(6, 0));
+		JLabel mark = new JLabel(tick);
+		mark.setVerticalAlignment(SwingConstants.TOP);
+		x.add(mark, BorderLayout.WEST);
+		x.add(line == null ? DesignKit.strong(name) : DesignKit.column(DesignKit.strong(name), DesignKit.gap(1), DesignKit.caption(line)));
+		return DesignKit.wide(DesignKit.pad(x, 5, 8, 5, 8));
 	}
 
 	static JComponent line() {
