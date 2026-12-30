@@ -211,9 +211,8 @@ public final class AnswerPrecision {
 			for (String name : ((ProbabilisticNode) node).getValuesUsed()) {
 				for (INode each : node.getParentNodes()) {
 					Node parent = (Node) each;
-					NumericFinding finding = known.findings.get(parent);
-					if (parent.getName().equals(name) && isNumber(parent) && (finding == null || !finding.isValue())
-							&& !hasSingleValues(parent)) {
+					// a value that is observed later doesn't recalculate the table, so it doesn't count here
+					if (parent.getName().equals(name) && isNumber(parent) && !hasSingleValues(parent)) {
 						found.add(parent);
 					}
 				}

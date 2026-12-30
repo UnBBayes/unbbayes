@@ -214,11 +214,12 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	/**
 	 * For a node with states and no {@linkplain #getNumericPart() numeric part}, whose table was nevertheless computed from the
 	 * values of numbers above it, as for a node that another program built. {@link unbbayes.prs.bn.numeric.AnswerPrecision} then
-	 * says that answers which depend on this table are close and not exact, unless those numbers were observed or have steps of
-	 * one whole number each. It changes no probability and isn't saved; copies of the node keep it. Parents are found by these
+	 * says that answers which depend on this table are close and not exact, unless those numbers have steps of one whole number
+	 * each. A value that is observed of such a number later doesn't change that, because nothing calculates the table again: don't
+	 * name a number whose value was already known when the table was computed. It changes no probability and isn't saved; copies of the node keep it. Parents are found by these
 	 * names, so tell them again if one is renamed.
 	 *
-	 * @param parentNames the names of the parents whose values the table uses; none for an ordinary table
+	 * @param parentNames the names of the parents whose values, not known exactly, the table uses; none for an ordinary table
 	 * @since 5.0
 	 */
 	public void setValuesUsed(String... parentNames) {

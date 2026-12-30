@@ -411,7 +411,8 @@ public class AnswerPrecisionTest {
 
 		alarm.setValuesUsed("Load");
 		assertApproximate(alarm, load, alarm, NOTHING);
-		assertExact(alarm, observed(load, NumericFinding.value(1)));
+		// nothing calculates the table again, so a value observed later leaves it as it was
+		assertApproximate(alarm, load, alarm, observed(load, NumericFinding.value(1)));
 		assertNull("it isn't a formula of the node", alarm.getNumericPart());
 		assertEquals(Collections.singleton("Load"), ((ProbabilisticNode) alarm.clone(1)).getValuesUsed());
 

@@ -557,10 +557,13 @@ public class SENController {
 	private final WindowAnswer answer = new WindowAnswer();
 
 	/**
-	 * @return whether this very node is in the network of this controller
+	 * @return whether the network of this controller was compiled by it and has this very node
 	 * @since 5.0
 	 */
-	public boolean hasNode(Node node) {
+	public boolean hasCompiled(Node node) {
+		if (!answer.isCompiled()) {
+			return false;
+		}
 		for (Node each : singleEntityNetwork.getNodes()) {
 			if (each == node) {
 				return true;

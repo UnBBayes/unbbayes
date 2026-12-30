@@ -8,8 +8,10 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,6 +20,7 @@ import javax.swing.JLabel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
 
 import org.junit.Test;
 
@@ -66,6 +69,50 @@ public class NumberAnswerPanelTest {
 				|| each instanceof Container && hasQuestion((Container) each));
 	}
 
+	/** More combinations than are calculated at once: the number appears when the other thread is done. */
+	@Test
+	public void aSlowNumberAppearsByItself() throws Exception {
+		ProbabilisticNode first = number("A", "normal(0, 1)", 50);
+		ProbabilisticNode second = number("B", "normal(0, 1)", 50);
+		ProbabilisticNode sum = number("Sum", "normal(A + B + 10, 1)", 32, first, second);
+		NumericTables.compute(network);
+		new JunctionTreeAlgorithm(network).run();
+		SENController controller = new SENController(network, null);
+		List<Runnable> waiting = new ArrayList<Runnable>();
+		controller.getAnswer().setThread(waiting::add);
+		controller.getAnswer().compiled(network);
+
+		NumberAnswerPanel[] panel = new NumberAnswerPanel[1];
+		SwingUtilities.invokeAndWait(() -> {
+			panel[0] = new NumberAnswerPanel(controller);
+			assertTrue(panel[0].showNumber(sum));
+		});
+		assertNull("not calculated yet", controller.getAnswer().getNumber(sum));
+		String before = sentence(panel[0]);
+		waiting.forEach(Runnable::run);
+		SwingUtilities.invokeAndWait(() -> { });
+		String after = sentence(panel[0]);
+		assertFalse(before + " / " + after, before.equals(after));
+		assertTrue(after, after.contains("10"));
+	}
+
+	private static String sentence(Container panel) throws Exception {
+		String[] text = new String[1];
+		SwingUtilities.invokeAndWait(() -> text[0] = ((JTextComponent) find(panel, "knownSentence")).getText());
+		return text[0];
+	}
+
+	private ProbabilisticNode number(String name, String text, int steps, ProbabilisticNode... parents) throws Exception {
+		ProbabilisticNode node = node(name, Arrays.asList("not computed"), parents);
+		Map<String, NumericType> types = new HashMap<String, NumericType>();
+		for (ProbabilisticNode parent : parents) {
+			types.put(parent.getName(), NumericType.REAL);
+		}
+		node.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric(text, NumericType.REAL,
+				ParentTypes.of(types, Collections.<String, List<String>>emptyMap())), Collections.<Double>emptyList(), steps));
+		return node;
+	}
+
 	@Test
 	public void itShowsTheAnswerAndAsksNothing() throws Exception {
 		Locale before = Locale.getDefault();
@@ -84,6 +131,9 @@ public class NumberAnswerPanelTest {
 			SENController controller = new SENController(network, null);
 			controller.getAnswer().setThread(Runnable::run);
 			controller.getAnswer().compiled(network);
+
+			SwingUtilities.invokeAndWait(() -> assertFalse("the controller didn't compile it",
+					new NumberAnswerPanel(new SENController(network, null)).showNumber(heat)));
 
 			SwingUtilities.invokeAndWait(() -> {
 				NumberAnswerPanel panel = new NumberAnswerPanel(controller);

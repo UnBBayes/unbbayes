@@ -15,7 +15,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * Core's own window about a number, without the question what the user knows about it: nothing can be observed here.
  * <p>
  * It is for a program that enters findings in its own way, as MEBN does. Put it where there is room, call {@link #showNumber} for the number to
- * show and {@link #refresh} after each calculation. Use it on the event thread.
+ * show and {@link #refresh} after each calculation; a number that takes longer to calculate appears by itself. Use it on the event thread.
  *
  * @since 5.0
  */
@@ -34,13 +34,14 @@ public final class NumberAnswerPanel extends JPanel {
 		setOpaque(false);
 		panel.setVisible(false);
 		add(panel, BorderLayout.PAGE_START);
+		controller.getAnswer().addNumberListener(this::refresh); // a number that takes longer to calculate
 	}
 
 	/**
 	 * Shows the answer about a number of the controller's network.
 	 *
-	 * @return false if the node isn't a number of the controller's network, or its steps aren't calculated because the network
-	 *         isn't compiled; the panel then shows what it showed before
+	 * @return false if the node isn't a number of the controller's network, or the controller didn't compile that network;
+	 *         the panel then shows what it showed before
 	 */
 	public boolean showNumber(Node node) {
 		if (!canShow(node)) {
@@ -66,6 +67,6 @@ public final class NumberAnswerPanel extends JPanel {
 	}
 
 	private boolean canShow(Node node) {
-		return NumericNodes.isNumber(node) && controller.hasNode(node) && ((ProbabilisticNode) node).getNumericPart().getEdges() != null;
+		return NumericNodes.isNumber(node) && controller.hasCompiled(node) && ((ProbabilisticNode) node).getNumericPart().getEdges() != null;
 	}
 }
