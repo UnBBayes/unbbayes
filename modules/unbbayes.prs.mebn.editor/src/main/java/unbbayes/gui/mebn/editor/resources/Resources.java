@@ -288,6 +288,7 @@ public class Resources extends ListResourceBundle {
 			{"alreadyArranged", "The nodes were already arranged."},
 			{"undo", "Undo"},
 			{"undone", "Undone: {0}."},
+			{"stepRename", "rename of {0} to {1}"},
 			{"stepDescription", "description of {0}"},
 			{"stepColour", "colour of {0}"},
 			{"stepColours", "colour of {0} nodes"},

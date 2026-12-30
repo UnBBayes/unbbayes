@@ -288,6 +288,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"alreadyArranged", "Os n\u00f3s j\u00e1 estavam organizados."},
 			{"undo", "Desfazer"},
 			{"undone", "Desfeito: {0}."},
+			{"stepRename", "mudan\u00e7a de nome de {0} para {1}"},
 			{"stepDescription", "descri\u00e7\u00e3o de {0}"},
 			{"stepColour", "cor de {0}"},
 			{"stepColours", "cor de {0} n\u00f3s"},

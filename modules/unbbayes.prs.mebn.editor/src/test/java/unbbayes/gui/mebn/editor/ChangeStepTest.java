@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
@@ -36,9 +37,10 @@ import unbbayes.prs.Node;
 import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 
-/** A change of a description or a colour is one step of <i>Undo</i> and <i>Redo</i> (#4820). */
+/** A change of a name, a description or a colour is one step of <i>Undo</i> and <i>Redo</i> (#4820). */
 public class ChangeStepTest {
 
 	private static final File EXAMPLES = new File("../unbbayes.prs.mebn/examples/mebn");
@@ -116,6 +118,10 @@ public class ChangeStepTest {
 		assertEquals("redone", after, content());
 	}
 
+	private void rename(Object element, String name) {
+		assertNull(editor.getModelTree().getCommands().rename(element, name));
+	}
+
 	private void describe(Object element, String text) {
 		editor.getPartHost().describe(element, text);
 		editor.getPartHost().described();
@@ -143,12 +149,23 @@ public class ChangeStepTest {
 		String start = content();
 		MFrag mfrag = model.getDomainMFragList().get(0);
 		List<ResidentNode> residents = editor.getController().residents();
+		List<OrdinaryVariable> variables = new ArrayList<>();
+		model.getDomainMFragList().forEach(one -> variables.addAll(one.getOrdinaryVariableList()));
 
 		oneStep(() -> editor.getPartHost().setColour(Collections.singletonList(residents.get(0)), Color.PINK));
 		oneStep(() -> editor.getPartHost().setColour(new ArrayList<Node>(mfrag.getNodes()), Color.ORANGE));
 		oneStep(() -> describe(residents.get(0), "what a node is"));
 		oneStep(() -> describe(mfrag, "what an MFrag is"));
 		oneStep(() -> describe(model, "what a model is"));
+		for (ResidentNode node : residents) {
+			oneStep(() -> rename(node, node.getName() + "X"));
+		}
+		for (OrdinaryVariable variable : variables) {
+			oneStep(() -> rename(variable, variable.getName() + "x"));
+		}
+		oneStep(() -> rename(mfrag, mfrag.getName() + "X"));
+		oneStep(() -> rename(model, model.getName() + "X"));
+
 		String end = content();
 		while (editor.getCanvas().canUndo()) {
 			on(() -> editor.getCanvas().undo());
@@ -283,9 +300,9 @@ public class ChangeStepTest {
 
 	@Test
 	public void aLongNameIsCutInTheMenuAndWholeInTheStatus() {
-		ChangeStep step = new ChangeStep("description of AVeryLongNameOfANodeInTheModel", null, null, null, null, null);
+		ChangeStep step = new ChangeStep("rename of AVeryLongNameOfANode to AnotherVeryLongName", null, null, null, null, null);
 		assertEquals(40, step.getPresentationName().length());
 		assertTrue(step.getPresentationName().endsWith("\u2026"));
-		assertTrue(step.getWholeName().endsWith("InTheModel"));
+		assertTrue(step.getWholeName().endsWith("AnotherVeryLongName"));
 	}
 }

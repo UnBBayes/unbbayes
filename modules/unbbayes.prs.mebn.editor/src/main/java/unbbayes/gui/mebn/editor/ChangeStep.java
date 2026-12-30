@@ -3,7 +3,7 @@ package unbbayes.gui.mebn.editor;
 import javax.swing.undo.AbstractUndoableEdit;
 
 /**
- * A step of <i>Undo</i> for a change of a description or a colour: one way takes it back, the other makes it again. Both
+ * A step of <i>Undo</i> for a change of a name, a description or a colour: one way takes it back, the other makes it again. Both
  * change the same objects that the change did, so that the steps before this one still hold for them.
  */
 class ChangeStep extends AbstractUndoableEdit {
