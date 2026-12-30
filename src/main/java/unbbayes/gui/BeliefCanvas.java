@@ -30,6 +30,8 @@ import java.util.ResourceBundle;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import java.util.stream.Collectors;
+
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JToolTip;
@@ -923,6 +925,11 @@ public class BeliefCanvas extends UCanvas {
 		Point shift = shift();
 		all.translate(shift.x, shift.y);
 		return all;
+	}
+
+	@Override
+	protected List<Rectangle> getNodeBounds() {
+		return nodes.stream().filter(this::shows).map(this::boxOf).collect(Collectors.toList());
 	}
 
 	private Node nodeAt(Point point) {

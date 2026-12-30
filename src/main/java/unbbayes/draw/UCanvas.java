@@ -2274,11 +2274,64 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				Point topLeft = new Point(content.x - CanvasZoom.FIT_MARGIN + origin.x, content.y - CanvasZoom.FIT_MARGIN + origin.y);
 				viewport.setViewPosition(CanvasZoom.clampViewPosition(topLeft, viewport.getViewSize(), viewport.getExtentSize()));
 				Rectangle kept = keepInView.get();
+				if (kept == null) {
+					kept = firstNodeIfNoneIsSeen(viewport.getViewRect(), origin);
+				}
 				if (kept != null) {
-					scrollRectToVisible(kept);
+					bringIntoView(viewport, kept, origin);
 				}
 			}
 		});
+	}
+
+	/**
+	 * Scrolls no further than it takes to see {@code room}, or its top left if it is larger than the view. The viewport is
+	 * moved itself: {@link #scrollRectToVisible} would stop at one that is between the canvas and the scroll pane.
+	 */
+	private static void bringIntoView(JViewport viewport, Rectangle room, Point origin) {
+		Point at = viewport.getViewPosition();
+		Dimension extent = viewport.getExtentSize();
+		int x = room.x + origin.x;
+		int y = room.y + origin.y;
+		Point wanted = new Point(Math.min(x, Math.max(at.x, x + room.width - extent.width)),
+				Math.min(y, Math.max(at.y, y + room.height - extent.height)));
+		viewport.setViewPosition(CanvasZoom.clampViewPosition(wanted, viewport.getViewSize(), extent));
+	}
+
+	/**
+	 * The top left of a network can be empty.
+	 *
+	 * @return the room of the topmost node, the leftmost of several, if no node is whole in {@code view}; else null
+	 */
+	private Rectangle firstNodeIfNoneIsSeen(Rectangle view, Point origin) {
+		Rectangle seen = new Rectangle(view);
+		seen.translate(-origin.x, -origin.y);
+		Rectangle first = null;
+		for (Rectangle node : getNodeBounds()) {
+			if (seen.contains(node)) {
+				return null;
+			}
+			if (first == null || node.y < first.y || node.y == first.y && node.x < first.x) {
+				first = node;
+			}
+		}
+		if (first == null) {
+			return null;
+		}
+		Rectangle around = new Rectangle(first);
+		around.grow(CanvasZoom.FIT_MARGIN, CanvasZoom.FIT_MARGIN);
+		return around;
+	}
+
+	/** @return where each node that can be seen is, at 100% */
+	protected List<Rectangle> getNodeBounds() {
+		List<Rectangle> nodes = new ArrayList<Rectangle>();
+		for (Component c : getComponents()) {
+			if (c instanceof INodeHolderShape && c.isVisible()) {
+				nodes.add(c.getBounds());
+			}
+		}
+		return nodes;
 	}
 
 	/** @return the size that a network has to fit into: with no scroll bars their room counts too */

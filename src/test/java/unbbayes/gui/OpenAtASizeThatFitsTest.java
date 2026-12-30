@@ -12,6 +12,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import javax.imageio.ImageIO;
 import javax.swing.JFrame;
@@ -60,6 +61,10 @@ public class OpenAtASizeThatFitsTest {
 	}
 
 	/** @param spread how many times further apart than in the file the nodes are */
+	/** What a test changes in the network before it opens. */
+	private Consumer<ProbabilisticNetwork> file = network -> {
+	};
+
 	private void open(String style, int spread) throws Throwable {
 		open(style, spread, 1100, 800);
 	}
@@ -75,6 +80,7 @@ public class OpenAtASizeThatFitsTest {
 			for (Node node : net.getNodes()) {
 				node.setPosition(node.getPosition().getX() * spread, node.getPosition().getY() * spread);
 			}
+			file.accept(net);
 			window = new NetworkWindow(net);
 			frame.addWindow(window);
 			window.setVisible(true);
@@ -123,6 +129,27 @@ public class OpenAtASizeThatFitsTest {
 		});
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(this::assertAllInView);
+	}
+
+	/** The top left of a network can be empty: then the topmost node is brought into view. */
+	@Test
+	public void aSmallWindowNeverOpensOnAnEmptyPlace() throws Throwable {
+		file = network -> {
+			// one node at the top, far to the right, and one at the left, far down: the top left has neither
+			int i = 0;
+			for (Node node : network.getNodes()) {
+				node.setPosition(i == 0 ? 1100 : 100 + 30 * i, i == 0 ? 100 : 900);
+				i++;
+			}
+		};
+		open("new", 1, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			GraphPane canvas = window.getGraphPane();
+			assertEquals(1, canvas.getZoom(), 0);
+			Node top = window.getSingleEntityNetwork().getNodes().get(0);
+			Rectangle box = SwingUtilities.convertRectangle(canvas, canvas.getNodeUShape(top).getBounds(), window.getJspGraph().getViewport());
+			assertTrue("the topmost node is in view: " + box, new Rectangle(window.getJspGraph().getViewport().getSize()).contains(box));
+		});
 	}
 
 	@Test
