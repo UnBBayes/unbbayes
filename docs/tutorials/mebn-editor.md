@@ -130,8 +130,8 @@ So far you said what you saw by hand. The examples also come with *evidence*, sa
 3. Under **Evidence for this example**, click **One starship, distance unknown**: the starship ST4 and a friendly ship are
    in your zone.
 
-![The menu Knowledge base with the sets of evidence of the Star Trek example](../assets/tutorials/mebn-editor/light/8-evidence-list.png#only-light)
-![The menu Knowledge base with the sets of evidence of the Star Trek example](../assets/tutorials/mebn-editor/dark/8-evidence-list.png#only-dark)
+    ![The menu Knowledge base with the sets of evidence of the Star Trek example](../assets/tutorials/mebn-editor/light/8-evidence-list.png#only-light)
+    ![The menu Knowledge base with the sets of evidence of the Star Trek example](../assets/tutorials/mebn-editor/dark/8-evidence-list.png#only-dark)
 
 4. Click **Ask…**, choose **HarmPotential(st, t)**, choose **ST4** for `st` and **T1** for `t`, and click **Ask**.
 
