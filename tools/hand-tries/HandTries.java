@@ -130,6 +130,16 @@ public final class HandTries {
 			return null;
 		});
 		settle();
+		// Windows gives the keys to a window that is clicked, not to one that asks: an empty corner of the app
+		clickAt(onEdt(() -> {
+			for (java.awt.Frame one : java.awt.Frame.getFrames()) {
+				if (one.isShowing()) {
+					Point at = one.getLocationOnScreen();
+					return new Point(at.x + 40, at.y + one.getHeight() - 60);
+				}
+			}
+			throw new AssertionError("no window of the app");
+		}));
 
 		step("opens-in-todays-editor", () -> {
 			open(example);
