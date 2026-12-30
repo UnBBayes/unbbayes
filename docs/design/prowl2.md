@@ -1,6 +1,6 @@
 # PR-OWL 2 in the MEBN editor
 
-**Status:** In review. Rommel accepted the direction and three answers on 2026-12-23 ([his answer](https://github.com/UnBBayes/unbbayes/issues/1768#issuecomment-8023749311)) ·
+**Status:** Approved: the direction and three answers by Rommel on 2026-12-23 ([his answer](https://github.com/UnBBayes/unbbayes/issues/1768#issuecomment-8023749311)), the page by [its design review](https://github.com/UnBBayes/unbbayes/pull/4867) on 2026-12-30 ·
 **Issue:** [#4794](https://github.com/UnBBayes/unbbayes/issues/4794) · **Ships with:** Core 5.0, on the day of MEBN 2.0, as its own plug-in version · **Updated:** 2026-12-30
 
 ## Problem
