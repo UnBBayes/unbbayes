@@ -346,7 +346,8 @@ public final class NumberNetwork {
 					: text("NumberTableTooLarge", name, whole(cells), whole(limit), property)
 							+ (steps > 32 ? " " + text("GiveFewerSteps", node.getResidentNode().getName(), "32") : "");
 			SSBNTableTooLargeException tooLarge = new SSBNTableTooLargeException(message, name, node.getParents().size(), cells, limit);
-			if (number && steps <= limit && steps > 32 && cells / steps * 32 <= limit) {
+			if (number && steps <= limit && steps > 32 && cells / steps * 32 <= limit
+					&& node.getResidentNode().getNumber().getOwnEdges().size() < 32) {
 				tooLarge.setFewerSteps(node.getResidentNode(), 32);
 			}
 			throw tooLarge;
@@ -425,7 +426,9 @@ public final class NumberNetwork {
 		}
 		int own = node.getResident() == resident ? 1 : 0;
 		double now = steps(resident.getNumber());
-		for (int steps = 16; steps >= 4; steps /= 2) {
+		// a number keeps the ends of steps that its author asked for, so it can't have fewer steps than those make
+		int ends = resident.getNumber().getOwnEdges().size();
+		for (int steps = 16; steps >= 4 && steps > ends; steps /= 2) {
 			// the edges that the comparisons need can add a few steps, so this leaves some room
 			if (steps < now && cells * Math.pow(steps / now, numbers.size() + own) <= limit / 2.0) {
 				return steps;

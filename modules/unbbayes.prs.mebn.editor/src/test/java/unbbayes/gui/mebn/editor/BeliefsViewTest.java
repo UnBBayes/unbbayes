@@ -808,6 +808,24 @@ public class BeliefsViewTest {
 			assertEquals("S1", ((Entity) ((JComboBox<?>) part("argument")).getSelectedItem()).getName());
 			return null;
 		});
+		NodeNumber[] before = new NodeNumber[1];
+		on(() -> { // ends of steps that the author asked for stay, so fewer steps would not help
+			ResidentNode reading = editor.getModel().getDomainResidentNode("Reading");
+			before[0] = reading.getNumber();
+			List<Double> ends = new ArrayList<Double>();
+			for (int end = 1; end <= 40; end++) {
+				ends.add((double) end);
+			}
+			reading.setNumber(new NodeNumber(before[0].getType(), 64, ends));
+			return null;
+		});
+		ask("Alarm", "R1");
+		on(() -> {
+			assertFalse(part("queryUseSteps").isVisible());
+			assertEquals("What helps: observe some of them.", ((JTextArea) part("queryHelp")).getText());
+			editor.getModel().getDomainResidentNode("Reading").setNumber(before[0]);
+			return null;
+		});
 		ask("Alarm", "R1"); // refused again, with the same button
 		on(() -> {
 			press("queryUseSteps");
