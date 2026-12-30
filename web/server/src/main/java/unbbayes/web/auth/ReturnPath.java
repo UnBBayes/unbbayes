@@ -17,8 +17,11 @@ record ReturnPath(String path, String networkId) {
 	/** The start page, used for anything that is not a valid return path. */
 	static final ReturnPath HOME = new ReturnPath("/", null);
 
-	/** The path, then optionally {@code ?network=} and an id as the server makes them (a lower-case UUID). */
-	private static final Pattern SHAPE = Pattern.compile("(/[A-Za-z0-9/_-]*)"
+	/**
+	 * The path, then optionally {@code ?network=} and an id as the server makes them (a lower-case UUID). Only a
+	 * gallery model's page ({@code /g/<id>@<version>}, #1339) may have an {@code @}.
+	 */
+	private static final Pattern SHAPE = Pattern.compile("(/g/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]{0,5}|/[A-Za-z0-9/_-]*)"
 			+ "(?:\\?network=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?");
 
 	/**

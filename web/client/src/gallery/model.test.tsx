@@ -82,6 +82,16 @@ describe('a gallery model page', () => {
     await waitFor(() => expect(posts()).toHaveLength(2));
   });
 
+  it('offers no analysis of a model among the commands', async () => {
+    render(<ModelPage messages={messages} model="base-rate@1" fetcher={service()} />);
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${messages.paletteOpen}`) }));
+    // the commands are up: fitting the view is one of them
+    expect(await screen.findByRole('option', { name: new RegExp(messages.fitView) })).toBeTruthy();
+    for (const label of [messages.impactTab, messages.separationTab, messages.checkRun, messages.evaluationTab, messages.cmdImpact, messages.cmdSeparation]) {
+      expect(screen.queryByRole('option', { name: new RegExp(label) }), label).toBeNull();
+    }
+  });
+
   it('says so when there is no such model, and offers to try again when the server cannot be asked', async () => {
     const gone = Response.json({ code: 'unknown_network', message: 'no such model' }, { status: 404 });
     const { unmount } = render(<ModelPage messages={messages} model="nothing@1" fetcher={service(gone)} />);

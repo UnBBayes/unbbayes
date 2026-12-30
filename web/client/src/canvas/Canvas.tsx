@@ -1380,10 +1380,12 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
     add('clear-all', messages.clearEvidence, clearEvidence, 'Mod+R', editing && Object.keys(doc.evidence).length > 0);
     add('undo', messages.undo, () => undo(false), 'Mod+Z', editing && history.undoReady);
     add('redo', messages.redo, () => undo(true), 'Mod+Shift+Z', editing && history.redoReady);
-    add('impact', messages.impactTab, () => openAnalysis('impact'));
-    add('separation', messages.separationTab, () => openAnalysis('separation'));
-    add('check', messages.checkRun, () => openAnalysis('check'));
-    add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, doc.nodes.some((n) => n.type === 'chance'));
+    // the analyses ask the server about a network, and a model is not one yet (#3607)
+    const analyses = !model;
+    add('impact', messages.impactTab, () => openAnalysis('impact'), undefined, analyses);
+    add('separation', messages.separationTab, () => openAnalysis('separation'), undefined, analyses);
+    add('check', messages.checkRun, () => openAnalysis('check'), undefined, analyses);
+    add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, analyses && doc.nodes.some((n) => n.type === 'chance'));
     add('left-panel', leftShown ? messages.hideLeftPanel : messages.showLeftPanel, () => {
       toggleLeftPanel();
       if (!leftShown) {
@@ -1414,12 +1416,12 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
       node('soft', messages.softEvidenceOpen, () => setSoftNode(n.name), editing && evidenceNode);
       node('conditional', messages.conditionalOpen, () => setConditionalNode(n.name), editing && evidenceNode);
       node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
-      node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), n.type === 'chance' && doc.evidence[n.name] === undefined);
-      node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
+      node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), analyses && n.type === 'chance' && doc.evidence[n.name] === undefined);
+      node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name), analyses);
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status]);
+  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status, model]);
 
   const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
     : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
