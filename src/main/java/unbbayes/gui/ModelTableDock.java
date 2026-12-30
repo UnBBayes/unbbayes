@@ -588,6 +588,9 @@ class ModelTableDock extends JPanel {
 	}
 
 	private String titleOf(Node owner) {
+		if (owner instanceof IPluginNode) { // what is below need not be a table
+			return NamesPreference.fullNameOf(owner);
+		}
 		String key = owner.getType() == Node.UTILITY_NODE_TYPE ? "modelTableOfValues"
 				: owner.getType() == Node.DECISION_NODE_TYPE ? "modelTableOfOptions" : "modelTableOf";
 		return MessageFormat.format(words.getString(key), NamesPreference.fullNameOf(owner));
