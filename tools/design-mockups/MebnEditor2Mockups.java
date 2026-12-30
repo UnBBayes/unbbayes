@@ -1575,7 +1575,7 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		Doc d = new Doc("MEBN — fisher.ubf", t("Knowledge base: empty", "Base: vazia"), null, new DesignKit.Kind[] { DesignKit.Kind.DECISION, DesignKit.Kind.UTILITY });
 		Frag f = new Frag("MEBN", "FisherMFrag", t("2 residents · 1 decision · 1 utility · 2 inputs · 2 context nodes · 3 variables", "2 residentes · 1 decisão · 1 utilidade · 2 entradas · 2 nós de contexto · 3 variáveis"),
 				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 112), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
-						new N("e", C, "¬ IsFirstTimeStep(t)", null, 455, 178), new N("f", I, "ActualFishVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 180, 262), new N("g", I, "AllowableCatchVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 500, 262),
+						new N("e", C, "¬ IsFirstTimeStep(t)", null, 455, 178), new N("f", I, "ActualFishVolume(sea, tPrev)", t("from FisherMFrag", "de FisherMFrag"), 180, 262), new N("g", I, "AllowableCatchVolume(sea, tPrev)", t("from FisherMFrag", "de FisherMFrag"), 500, 262),
 						new N("h", R, "ActualFishVolume(sea, t)", null, 180, 358), new N("i", R, "ObservedFishVolume(sea, t)", null, 500, 358), new N("j", DesignKit.Kind.DECISION, "AllowableCatchVolume(sea, t)", null, 180, 470),
 						new N("k", DesignKit.Kind.UTILITY, "UtilitySea(sea, t)", null, 500, 470)),
 				new String[][] { { "f", "h" }, { "g", "h" }, { "h", "i" }, { "i", "j" }, { "j", "k" } }, "j");
