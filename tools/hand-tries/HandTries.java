@@ -524,6 +524,10 @@ public final class HandTries {
 			click(waitFor("Ask", () -> named("ask")));
 		}
 		javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
+		// the filter leaves one row: on a small screen the list shows few, and it moves when a node is chosen
+		click(waitFor("the filter", () -> named("queryFilter")));
+		press(KeyEvent.VK_CONTROL, KeyEvent.VK_A);
+		type(asked);
 		int chosen = onEdt(() -> {
 			for (int i = 0; i < tree.getRowCount(); i++) {
 				Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
