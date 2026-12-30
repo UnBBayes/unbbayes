@@ -116,6 +116,12 @@
       "tracking": 1160
     },
     {
+      "id": "prowl2-new-design",
+      "project": "mebn",
+      "name": "PR-OWL 2 · The new design for UnBBayes 5",
+      "column": "Now"
+    },
+    {
       "id": "mebn-1.27.0",
       "project": "mebn",
       "name": "MEBN 1.27.0 · Repairs of wrong and missing answers",
@@ -132,12 +138,6 @@
       "project": "core",
       "name": "Core 5.1 · Fixes and small additions after 5.0",
       "column": "Next"
-    },
-    {
-      "id": "prowl2-new-design",
-      "project": "mebn",
-      "name": "PR-OWL 2 · The new design for UnBBayes 5",
-      "column": "Later"
     },
     {
       "id": "learning-2.1.0",
