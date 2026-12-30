@@ -288,6 +288,8 @@ export class NetworkStore {
   shared: Shared | null = null;
   /** A deleted account gave this network to the one signed in, which has not closed the note about it yet (#3825). */
   given = false;
+  /** A homework's teacher looking at a student's copy (#3892). */
+  teacher = false;
 
   /** True if this browser may look at the network but not change it (#1349). */
   get viewOnly(): boolean {
@@ -1508,6 +1510,7 @@ export class NetworkStore {
         this.linkEnds = message.linkEnds ?? null;
         this.shared = message.shared ?? null;
         this.given = message.given === true;
+        this.teacher = message.teacher === true;
         this.onlyOwnerEdits = message.onlyOwnerEdits === true;
         this.editingHeard++;
         this.maxMessage = message.maxMessage ?? DEFAULT_MAX_MESSAGE;
