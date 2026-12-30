@@ -829,7 +829,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		separationUtil.setShortestPathOnly(true, originalNet);
 		for (INode origEvidence : evidenceNodesInOrigNet) {
 			// skip if evidence is main node
-			if (origEvidence.equals(getMainVariable())) {
+			if (origEvidence == origMainNode) {
 				continue;
 			}
 
@@ -1028,7 +1028,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	 * 
 	 * @return map indicating whether the influence of each evidence influences
 	 *         positively (true) or negatively (false) to the main target node
-	 *         {@link #getMainVariable()}.
+	 *         {@link #getMainVariable()}. The keys are the nodes of {@link #getNetwork()}, not those of its backup.
 	 */
 	public Map<INode, Boolean> getGlobalQualitativeInfluenceDirection() {
 
@@ -1068,7 +1068,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 			if (entry.getValue().stream().anyMatch(edge -> Math.abs(getStrength(edge)) < getStrengthThreshold())) {
 				// map to Boolean null to indicate that
 				// there is active path, but with negligible influence
-				ret.put(entry.getKey(), null);
+				ret.put(((ProbabilisticNetwork) getNetwork()).getNode(entry.getKey().getName()), null);
 			} else {
 				// if there are odd number of negative arc strength,
 				// then the influence is globally negative.
@@ -1078,7 +1078,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 						.filter(edge -> getStrength(edge) < 0f).count();
 				// zero or even numbers indicate positive global influence,
 				// and odd numbers indicate negative global influence
-				ret.put(entry.getKey(), Boolean.valueOf((count % 2) == 0));
+				ret.put(((ProbabilisticNetwork) getNetwork()).getNode(entry.getKey().getName()), Boolean.valueOf((count % 2) == 0));
 			}
 		}
 

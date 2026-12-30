@@ -20,6 +20,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.id.UtilityTable;
 import unbbayes.util.Debug;
@@ -1482,10 +1483,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			
 			// search for arcs that were deleted
 			for (Edge oldEdge : oldNet.getEdges()) {
-				// we know that getEdges() is an ArrayList, and that it uses Object#equals(Object).
-				// the Edge#equals(Edge) uses name comparison of nodes it connects.
-				// This makes this if-clause to work even when the Edge objects are not exactly the same instances (i.e. we can compare node with its clone).
-				if (!newNet.getEdges().contains(oldEdge)) {
+				// the old network is another object with its own nodes, so the arc is looked for by the names of its nodes
+				if (!hasArcBetweenSameNames(newNet, oldEdge)) {
 					// do not consider arcs to/from nodes that were already deleted from junction tree, because they cannot be handled by this algorithm anyway;
 					if ( ( allDeletedNodes.contains(oldEdge.getOriginNode()) && !nodesToDelete.contains(oldEdge.getOriginNode()) )
 							|| ( allDeletedNodes.contains(oldEdge.getDestinationNode()) && !nodesToDelete.contains(oldEdge.getDestinationNode()) )) {
@@ -1499,10 +1498,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 			// search for arcs that were included
 			for (Edge newEdge : newNet.getEdges()) {
-				// we know that getEdges() is an ArrayList, and that it uses Object#equals(Object).
-				// the Edge#equals(Edge) uses name comparison of nodes it connects.
-				// This makes this if-clause to work even when the Edge objects are not exactly the same instances (i.e. we can compare node with its clone).
-				if (!oldNet.getEdges().contains(newEdge)) {
+				if (!hasArcBetweenSameNames(oldNet, newEdge)) {
 					allConsideredEdges.add(newEdge);	// this is a list of all new edges, regardless of whether it overwrites a pre-existing moralization arc or not
 					
 					// we should not consider an edge as "new" if it is just connecting parents that was already "connected" by a "moralization arc" in the old net
@@ -3041,6 +3037,21 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 //    	
 //	}
 
+	/** @return true if the network has an arc between nodes with the names of those of the arc given */
+	private static boolean hasArcBetweenSameNames(ProbabilisticNetwork network, Edge arc) {
+		return network.getEdges().stream().anyMatch(each -> SameName.sameEdge(each, arc));
+	}
+
+	/** Removes the node itself from the list or, if it isn't there, the first one with its name. @return true if one was removed */
+	private static boolean removeByName(List<Node> nodes, INode node) {
+		int index = SameName.indexOf(nodes, node);
+		if (index < 0) {
+			return false;
+		}
+		nodes.remove(index);
+		return true;
+	}
+
 	/**
      * This method identifies which clusters in a maximum subgraph decomposition tree needs to be modified
      * by a new edge/arc.
@@ -3079,16 +3090,17 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
     	
     	// remove node from clusters (and from cliques in original JT)
     	// TODO only check for clusters/cliques associated with node, so that we don't need to iterate on all clusters/cliques
+    	// the node to delete is the one of the previous network, so the trees' own node is looked for by its name
     	for (Clique cluster : decompositionTree.getCliques()) {
     		// remove node from cluster
-    		if (cluster.getNodesList().remove(deletedNode)) { 
+    		if (removeByName(cluster.getNodesList(), deletedNode)) { 
     			// if true, list was changed (it means that cluster contained the node)
     			ret.add(cluster);	// mark this cluster for modification
     			
     			// remove node from separators connected to this cluster
     			Set<Separator> separators = ((JunctionTree)decompositionTree).getSeparatorsMap().get(cluster);
     			for (Separator separator : separators) {
-    				separator.getNodes().remove(deletedNode);
+    				removeByName(separator.getNodes(), deletedNode);
 					// no need to remove from separator table, because they are not filled
 				}
     			
@@ -3101,14 +3113,14 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
     			
     			for (Clique clique : originalCliques) {
     				// remove node from original cliques
-    				if (clique.getNodesList().remove(deletedNode)){
+    				if (removeByName(clique.getNodesList(), deletedNode)){
     					// remove node from clique tables
     					clique.getProbabilityFunction().removeVariable(deletedNode);
     					
     					// Also remove node from separators in original JT;
     					separators = ((JunctionTree)originalJunctionTree).getSeparatorsMap().get(clique);
     					for (Separator separator : separators) {
-    						if (separator.getNodes().remove(deletedNode)) {
+    						if (removeByName(separator.getNodes(), deletedNode)) {
     							// remove node from separator table
     							separator.getProbabilityFunction().removeVariable(deletedNode);
     						}

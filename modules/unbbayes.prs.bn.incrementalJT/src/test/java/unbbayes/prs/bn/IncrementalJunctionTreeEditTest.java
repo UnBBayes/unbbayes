@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -84,6 +85,24 @@ public class IncrementalJunctionTreeEditTest {
 				addChildOfD(net);
 			}
 		});
+	}
+
+	/**
+	 * A removed node leaves the reused tree. The algorithm learns which one from the previous network, whose node is another object
+	 * with the same name (issue #37).
+	 */
+	@Test
+	public void aRemovedNodeLeavesTheTree() throws Exception {
+		CountingIncrementalJunctionTree algorithm = compileEditAndCompare(new Edit() {
+			public void apply(ProbabilisticNetwork net) {
+				net.removeNode(net.getNode("X"));	// the X-ray, a leaf
+			}
+		});
+		for (Clique clique : algorithm.getNet().getJunctionTree().getCliques()) {
+			for (Node node : clique.getNodesList()) {
+				assertFalse("the removed node is still in " + clique, "X".equals(node.getName()));
+			}
+		}
 	}
 
 	private static void addChildOfD(ProbabilisticNetwork net) throws Exception {
