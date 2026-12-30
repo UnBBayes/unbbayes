@@ -74,3 +74,17 @@ test('a model with a changed copy says so, and offers it or another one', async 
   await page.getByRole('button', { name: 'Make another copy' }).click();
   await page.waitForURL(/\?network=/);
 });
+
+test('a link with ?copy=1 asks to open a copy', async ({ page }) => {
+  await page.goto('/g/base-rate@1?copy=1');
+  const question = page.getByRole('dialog');
+  await expect(question).toContainText('Everybody works in their own copy.');
+  await expect(question).toContainText('It starts with this evidence: Test = positive.');
+  await page.screenshot({ path: 'test-results/model-question.png' });
+  await question.getByRole('button', { name: 'Only look' }).click();
+  await expect(question).toBeHidden();
+  await expect(page).not.toHaveURL(/copy=1/);
+  await page.goto('/g/base-rate@1?copy=1');
+  await page.getByRole('dialog').getByRole('button', { name: 'Open a copy' }).click();
+  await page.waitForURL(/\?network=/);
+});

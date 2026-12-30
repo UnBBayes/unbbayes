@@ -1862,7 +1862,12 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
           label={messages.account.viewOnly}
           text={messages.gallery.modelWhy}
           beside={explained}
-          button={{ label: messages.gallery.openModelCopy, busy: model.copying, run: model.openCopy }}
+          // with a changed copy there is something to choose, so it asks first (design §2)
+          button={
+            model.own && !model.own.untouched
+              ? { label: messages.gallery.openCopyAsk, busy: false, run: () => { setExplained(null); model.ask(); } }
+              : { label: messages.gallery.openModelCopy, busy: model.copying, run: model.openCopy }
+          }
           onClose={() => setExplained(null)}
         />
       )}

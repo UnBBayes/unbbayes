@@ -174,5 +174,7 @@ export function readOutcome(url: string): { outcome: Outcome | null; url: string
  */
 export function returnTo(at: { pathname: string; search: string } = location): string {
   const network = new URLSearchParams(at.search).get('network');
-  return (at.pathname.startsWith('/n/') ? START_PAGE : at.pathname) + (network ? `?network=${encodeURIComponent(network)}` : '');
+  // a model's page that asks to open a copy asks again after the sign-in (#1339)
+  const copy = at.pathname.startsWith('/g/') && new URLSearchParams(at.search).get('copy') === '1';
+  return (at.pathname.startsWith('/n/') ? START_PAGE : at.pathname) + (copy ? '?copy=1' : network ? `?network=${encodeURIComponent(network)}` : '');
 }
