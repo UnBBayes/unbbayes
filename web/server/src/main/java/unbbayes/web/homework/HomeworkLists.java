@@ -72,6 +72,26 @@ public class HomeworkLists {
 	}
 
 	/**
+	 * What {@link #give} would refuse, so that it is said before the network is read and compiled. {@link #give} checks
+	 * again, since another request may come in between.
+	 *
+	 * @throws LimitExceededException as {@link #give}
+	 * @throws ActionException        as {@link #give}
+	 */
+	public void check(UUID owner, Words words) throws ActionException {
+		Instant now = clock.instant();
+		check(words, now, now);
+		requireRoom(owner);
+	}
+
+	private void requireRoom(UUID owner) {
+		if (jdbc.queryForObject("SELECT count(*) FROM homework WHERE owner_user_id = ?", Long.class, owner) >= MOST) {
+			throw new LimitExceededException(NetworkService.NOT_ALLOWED,
+					"an account can have " + MOST + " lists of homework at a time", "Delete one you no longer need.");
+		}
+	}
+
+	/**
 	 * Keeps a new homework.
 	 *
 	 * @param network the network as it is given
@@ -86,10 +106,7 @@ public class HomeworkLists {
 		return transaction.execute(status -> {
 			// the account's row is held, so that two requests at once can't both take the last place
 			jdbc.queryForList("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", owner);
-			if (jdbc.queryForObject("SELECT count(*) FROM homework WHERE owner_user_id = ?", Long.class, owner) >= MOST) {
-				throw new LimitExceededException(NetworkService.NOT_ALLOWED,
-						"an account can have " + MOST + " lists of homework at a time", "Delete one you no longer need.");
-			}
+			requireRoom(owner);
 			jdbc.update("INSERT INTO homework (id, owner_user_id, code, title, task, teacher_name, due, time_zone, ends_at,"
 					+ " given_at, network_name, from_gallery, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, owner,
 					code, checked.title(), checked.task(), checked.teacher(), Date.valueOf(checked.due()), checked.zone().getId(),

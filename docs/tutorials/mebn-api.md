@@ -609,7 +609,9 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
 - **Errors have codes.** An unknown node, entity or state, a finding that contradicts the situation file, or an
   SSBN that cannot be built throws a `HeadlessMebnException` whose `getCode()` says which. Findings that the model
   rules out (their probability is zero, so the question has no posterior) are `IMPOSSIBLE_EVIDENCE`, with the
-  question and the findings in the message; before MEBN 1.23.0 such a question was answered with all zeros. A
+  question and the findings in the message; before MEBN 1.23.0 such a question was answered with all zeros. Since MEBN 2.0.0, all the
+  findings are checked together, also those that don't bear on the question; if that check is too large to compute, the
+  question is answered and a warning says so. A
   question with findings is also computed in double precision, because many findings that contradict each other can make
   `float32` wrong with no sign of it. Where the two differ by more than 1e-5, or `float32` gives 0 for a state that is
   possible, the double-precision one is the answer, and its `getPrecision()` says `float64`. (Without findings a state

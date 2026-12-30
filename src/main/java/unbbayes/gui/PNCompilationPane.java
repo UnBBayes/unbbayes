@@ -240,7 +240,11 @@ public class PNCompilationPane extends JPanel {
                 public void actionPerformed(ActionEvent ae) {
                 	checkIfFilterIsOn();
                 	if (isWithCards()) {
-                		beliefs.getUpdates().update();
+                		if (beliefs.getUpdates().isNetworkChanging()) {
+                			beliefs.updateCopy(); // the key of the blue button
+                		} else {
+                			beliefs.getUpdates().update();
+                		}
                 		return;
                 	}
                     controller.propagate();

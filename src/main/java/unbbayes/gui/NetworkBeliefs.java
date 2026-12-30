@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import javax.swing.Action;
+import java.util.function.Consumer;
+import java.beans.PropertyVetoException;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -188,7 +191,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			} else {
 				updates.update();
 			}
-		});
+		}, this::updateCopy);
 		columns = new EditorColumns(list, updateLine.above(scroll), panel, words);
 		panel.addCloseListener(e -> {
 			canvas.setSelectedNode(null);
@@ -529,6 +532,83 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * network, and nothing is observed.
 	 */
 	void updateHere() {
+		updateHere(this::notUpdated);
+	}
+
+	/**
+	 * <i>Update a copy</i>: <i>Open a copy</i> and the update there, in one step. This network stays as it is, and its evidence still waits.
+	 * If the update can't be done, no copy stays, and the line above the canvas says why.
+	 */
+	void updateCopy() {
+		if (window.isCompiling() || !updates.isNetworkChanging() || !updates.isOutOfDate() || !hasTabs()) {
+			return;
+		}
+		NetworkWindow copy;
+		try {
+			copy = window.getUnbbayesFrame().openCopy(window);
+		} catch (NetworkCopy.PartsLostException lost) {
+			say(MessageFormat.format(words.getString("openCopyNotPossible"), String.join(", ", lost.getParts())));
+			return;
+		}
+		copy.onceCompiled(() -> {
+			NetworkBeliefs there = copy.getBeliefs();
+			// the algorithm couldn't be made for the copy, or the copy didn't compile, which the program has said why
+			if (there == null || !copy.isCompiled() || !there.updates.isNetworkChanging()) {
+				closeCopy(copy);
+				say(words.getString("updateCopyNotPossible"));
+				return;
+			}
+			there.updateHere(why -> {
+				closeCopy(copy);
+				say(why);
+			});
+		});
+	}
+
+	/**
+	 * Gives a copy of the window what is observed here while it waits for an update that changes the network: it isn't in the network, so
+	 * <i>Open a copy</i> wouldn't take it over with the rest.
+	 */
+	void giveWaitingTo(NetworkWindow copy) {
+		if (!open || !updates.isNetworkChanging() || !updates.isOutOfDate()) {
+			return;
+		}
+		Map<String, Observation> waiting = new LinkedHashMap<String, Observation>();
+		updates.getObservations().forEach((node, observation) -> waiting.put(node.getName(), observation));
+		copy.onceCompiled(() -> {
+			NetworkBeliefs there = copy.getBeliefs();
+			if (there == null || !copy.isCompiled() || !there.updates.isNetworkChanging()) {
+				return;
+			}
+			Map<TreeVariable, Observation> same = new LinkedHashMap<TreeVariable, Observation>();
+			waiting.forEach((name, observation) -> same.put((TreeVariable) copy.getSingleEntityNetwork().getNode(name), observation));
+			if (there.updates.observeOnly(same)) {
+				there.beliefsChanged();
+			}
+		});
+	}
+
+	private void closeCopy(NetworkWindow copy) {
+		copy.dispose(); // without the question about an unsaved copy
+		try {
+			window.setSelected(true);
+		} catch (PropertyVetoException e) {
+			Debug.println(getClass(), "The first network couldn't be selected again", e);
+		}
+	}
+
+	/** Says on this window why an update, here or in a copy, wasn't done. */
+	private void say(Exception why) {
+		if (why instanceof ImpossibleEvidenceException && !((ImpossibleEvidenceException) why).isTooImprobable()) {
+			say(words.getString("updateImpossible"));
+		} else if (why instanceof TableTooLargeException) {
+			say(words.getString("updateTooLarge"));
+		} else {
+			failed(why);
+		}
+	}
+
+	private void updateHere(Consumer<Exception> notDone) {
 		if (window.isCompiling() || !updates.isNetworkChanging() || !updates.isOutOfDate()) {
 			return;
 		}
@@ -536,7 +616,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		getNodes().forEach(node -> before.put(node, shown.getName(node)));
 		window.getController().getSENController().updateNetwork(updates.getObservations(), why -> {
 			if (why != null) {
-				notUpdated(why);
+				notDone.accept(why);
 				return;
 			}
 			steps.networkUpdated();
@@ -555,13 +635,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		Debug.println(getClass(), "The network wasn't updated", why);
 		updates.enterCountedAgain();
 		beliefsChanged();
-		if (why instanceof ImpossibleEvidenceException && !((ImpossibleEvidenceException) why).isTooImprobable()) {
-			say(words.getString("updateImpossible"));
-		} else if (why instanceof TableTooLargeException) {
-			say(words.getString("updateTooLarge"));
-		} else {
-			failed(why);
-		}
+		say(why);
 	}
 
 	/** @return what is the case while the beliefs are from before the last change */
@@ -588,6 +662,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 					: gone.isEmpty() ? words.getString("updateWrites")
 					: gone.size() == 1 ? words.getString("updateRemovesOne") : MessageFormat.format(words.getString("updateRemoves"), gone.size()),
 					words.getString("updateHere"), false);
+			if (hasTabs()) {
+				OpenCopyAction can = newOpenCopy();
+				can.refresh();
+				updateLine.offerCopy(can.isEnabled() ? null : (String) can.getValue(Action.SHORT_DESCRIPTION));
+			}
 		}
 		updateLine.setVisible(waits);
 	}
@@ -1365,8 +1444,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 
 		private String decide(String pattern, String decision) {
-			String name = getNodes().stream().filter(node -> node.getName().equals(decision)).map(this::getName).findFirst().orElse(decision);
-			return MessageFormat.format(words.getString(pattern), name);
+			return MessageFormat.format(words.getString(pattern), shownName(decision));
 		}
 
 		DecisionWords getDecisionWords(Node node) {
@@ -1422,13 +1500,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 			List<String> choices = new ArrayList<String>();
 			for (Map.Entry<String, String> each : entry.getAssumedChoices().entrySet()) {
-				choices.add(MessageFormat.format(words.getString("assumedChoice"), getName(getNode(each.getKey())), each.getValue()));
+				choices.add(MessageFormat.format(words.getString("assumedChoice"), shownName(each.getKey()), each.getValue()));
 			}
 			String listed = choices.size() < 2 ? String.join("", choices)
 					: MessageFormat.format(words.getString("assumedLast"), String.join(", ", choices.subList(0, choices.size() - 1)),
 							choices.get(choices.size() - 1));
 			String later = entry.getDecision() == null || entry.getStatus() != BestPlan.Status.PROBABILITIES ? null
-					: getName(getNode(entry.getDecision()));
+					: shownName(entry.getDecision());
 			if (later != null) {
 				return choices.isEmpty() ? MessageFormat.format(words.getString("assumesForEachResult"), later)
 						: MessageFormat.format(words.getString("assumesOneThenForEachResult"), listed, later);
@@ -1439,8 +1517,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return MessageFormat.format(words.getString(choices.size() == 1 ? "assumesChoice" : "assumesChoices"), listed);
 		}
 
-		private Node getNode(String name) {
-			return getNodes().stream().filter(each -> each.getName().equals(name)).findFirst().get();
+		/** @return the name to show for the node that the plan calls so, or that name where no node has it any more */
+		private String shownName(String name) {
+			return getNodes().stream().filter(each -> each.getName().equals(name)).map(this::getName).findFirst().orElse(name);
 		}
 
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */

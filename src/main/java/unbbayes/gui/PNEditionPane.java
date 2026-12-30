@@ -2144,6 +2144,8 @@ public class PNEditionPane extends JPanel {
 			});
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
+			modelColumns.getAboutNode().setTableOpener(netWindow::openTable);
+			tableDock.setWhenChecked(modelColumns.getAboutNode()::tableChanged);
 			Component above = centerPanel.getTopComponent();
 			if (above != null) { // the constructor put the empty table there
 				centerPanel.setTopComponent(null);

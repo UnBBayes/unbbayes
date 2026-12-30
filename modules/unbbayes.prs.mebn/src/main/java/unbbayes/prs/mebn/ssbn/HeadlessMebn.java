@@ -611,8 +611,9 @@ public final class HeadlessMebn {
 		/** the SSBN could not be built or has no node for a question (context nodes failed, contradicting finding, engine error) */
 		SSBN_FAILED,
 		/**
-		 * the findings of a question's SSBN have probability zero under the model: the model rules out the values they give,
-		 * alone or together, so no posterior exists. The message names the question and the SSBN's findings (#2731). Checked
+		 * findings have probability zero under the model: the model rules out the values they give, alone or together, so no
+		 * posterior exists. All the findings are checked, also those that don't bear on the question (#4652); when that check is
+		 * too large to compute, the question is answered with a warning. The message names the question and the findings (#2731). Checked
 		 * in double precision, in logarithms, so a probability that is only too small for floats, or for doubles, is not
 		 * reported as zero.
 		 */
@@ -655,6 +656,7 @@ public final class HeadlessMebn {
 		private boolean doublePosterior = false;
 		private boolean nodeTables = false;
 		private Runnable whenReady;
+		private boolean checkFindings = true; // the golden tests switch it off by reflection, to save a second network per question
 
 		/**
 		 * @param whenReady runs once in the call, when the entities of the call and of the knowledge base file are on the model and before
@@ -1107,8 +1109,14 @@ public final class HeadlessMebn {
 				if (opt.whenReady != null) {
 					opt.whenReady.run();
 				}
-				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune, opt.maxCells));
+				LaskeySSBNGenerator generator = newGenerator(opt.prune, opt.maxCells);
+				SSBN ssbn = service.generateSSBN(queries, kb, generator);
+				// Checked on every call: the model, its findings and the knowledge base file may all change between two of them
+				if (opt.checkFindings) {
+					service.checkFindingsTogether(ssbn, kb, generator, null); // before the answers, which take its warning
+				}
 				Result result = answers(ssbn, questions, opt, model, findingsHash);
+				refuseContradictions(ssbn, mebn, questions.get(0)); // after the answers, whose own message is closer to the question
 				result.knowledgeBaseProblems = Collections.unmodifiableList(problems);
 				return result;
 			} catch (HeadlessMebnException e) {
@@ -1158,6 +1166,24 @@ public final class HeadlessMebn {
 				snapshot.restore();
 			}
 		}
+	}
+
+	/** Fails when the model's findings can't all be true, also those that the SSBN of the question lacks (#4652). */
+	private static void refuseContradictions(SSBN ssbn, MultiEntityBayesianNetwork mebn, Question q) throws HeadlessMebnException {
+		if (ssbn == null || !ssbn.isFindingsImpossible()) {
+			return;
+		}
+		List<String> findings = new ArrayList<String>();
+		for (RandomVariableFinding f : FindingsTogether.findings(mebn)) {
+			List<String> arguments = new ArrayList<String>();
+			for (unbbayes.prs.mebn.entity.ObjectEntityInstance entity : f.getArguments()) {
+				arguments.add(entity.getName());
+			}
+			findings.add(f.getNode().getName() + "(" + String.join(",", arguments) + ") = " + f.getState().getName());
+		}
+		throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, "The findings have probability zero under the model, so "
+				+ q.node + "(" + String.join(",", q.arguments) + ") has no posterior: the model rules out "
+				+ (findings.size() == 1 ? "the finding " : "these findings, alone or together: ") + String.join("; ", findings));
 	}
 
 	/**

@@ -154,6 +154,19 @@ public class MEBNQueryService {
 	}
 
 	/**
+	 * To call after {@link #generateSSBN(List, KnowledgeBase, ISSBNGenerator)}, with the same knowledge base: checks that all the findings of
+	 * the model can be true together, also those that don't bear on the queries (#4652). Sets {@link SSBN#isFindingsImpossible()}, or adds a
+	 * warning when that can't be checked. Does nothing for another algorithm than the Default Algorithm.
+	 *
+	 * @param cancelled says whether to stop; null for never
+	 * @throws unbbayes.prs.mebn.ssbn.exception.QueryCancelledException if it stopped
+	 */
+	public void checkFindingsTogether(SSBN answer, KnowledgeBase knowledgeBase, ISSBNGenerator generator, BooleanSupplier cancelled)
+			throws unbbayes.prs.mebn.ssbn.exception.QueryCancelledException {
+		FindingsTogether.check(answer, this, knowledgeBase, generator, cancelled);
+	}
+
+	/**
 	 * Adds a warning for each table of the answer that names a variable its MFrag doesn't have. Such a table compiles, but the evidence
 	 * it should read counts for nothing. Earlier versions left files like that behind when a variable was renamed (#3472).
 	 */

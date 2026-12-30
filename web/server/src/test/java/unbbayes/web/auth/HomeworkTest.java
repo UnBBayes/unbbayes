@@ -216,6 +216,7 @@ class HomeworkTest {
 			assertEquals(201, give(teacher, words(network)).statusCode());
 		}
 		assertEquals("400 not_allowed", code(give(teacher, words(network))), "the eleventh");
+		assertEquals("400 not_allowed", code(give(teacher, words(heavy))), "said before the network is looked at");
 		assertEquals(10, lists(teacher).length());
 	}
 

@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import static org.junit.Assert.assertNotNull;
+import java.util.ResourceBundle;
+import java.text.MessageFormat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -384,6 +387,44 @@ public class NodePanelTest {
 		assertFalse(columns().isPanelOpen());
 		select(net.getNodes().get(1));
 		assertTrue(columns().isPanelOpen());
+	}
+
+	@Test
+	public void theTableLineSaysItsSizeAndWhatIsWrongAndOpensTheTable() throws Throwable {
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		Node node = net.getNode("D");
+		select(node);
+		assertEquals(MessageFormat.format(words.getString("nodePanelSizeAddsUp"), 2,
+				MessageFormat.format(words.getString("nodePanelCases"), 4)), label("tableSize").getText());
+		assertFalse(label("tableProblem").isVisible());
+
+		press("editTable");
+		javax.swing.JTable[] table = new javax.swing.JTable[1];
+		EdtTestSupport.runOnEdt(() -> table[0] = tableIn(window.getNetWindowEdition().getTableDock()));
+		assertNotNull("the table opened under the network", table[0]);
+		EdtTestSupport.runOnEdt(() -> table[0].setValueAt("0.5", table[0].getRowCount() - 1, 1));
+		settle();
+		assertTrue("the panel says it at once", label("tableProblem").isVisible());
+		assertTrue(label("tableProblem").getText().startsWith("! "));
+		assertEquals(MessageFormat.format(words.getString("nodePanelSize"), 2,
+				MessageFormat.format(words.getString("nodePanelCases"), 4)), label("tableSize").getText());
+	}
+
+	private javax.swing.JTextArea label(String name) {
+		return (javax.swing.JTextArea) find(columns().getAboutNode(), name);
+	}
+
+	private static javax.swing.JTable tableIn(Container in) {
+		for (Component each : in.getComponents()) {
+			if (each instanceof javax.swing.JTable && ((javax.swing.JTable) each).getRowCount() > 1) {
+				return (javax.swing.JTable) each;
+			}
+			javax.swing.JTable found = each instanceof Container ? tableIn((Container) each) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	private ModelColumns columns() {

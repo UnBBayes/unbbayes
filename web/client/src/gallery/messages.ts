@@ -22,6 +22,16 @@ export interface GalleryMessages {
   browseModels: string;
   modelFailed: string;
   modelFailedWhy: string;
+  /** The panel "About this model". */
+  about: string;
+  aboutTitle: string;
+  version: string;
+  changes: string;
+  startingEvidence: string;
+  noEvidence: string;
+  citation: string;
+  copyCitation: string;
+  citationCopied: string;
   /** Opens the same window as `open`, from the line about files. */
   fromUrl: string;
   /** Below the start page's models: how many more the window has. */
@@ -101,6 +111,15 @@ const en: GalleryMessages = {
   browseModels: 'Browse the gallery',
   modelFailed: "We couldn't load this model.",
   modelFailedWhy: 'Check your connection and try again.',
+  about: 'About',
+  aboutTitle: 'About this model',
+  version: 'Version',
+  changes: 'Changes',
+  startingEvidence: 'Starting evidence',
+  noEvidence: 'None',
+  citation: 'Citation',
+  copyCitation: 'Copy the citation',
+  citationCopied: 'Citation copied.',
   fromUrl: 'From a URL…',
   more: (count) => `There are ${count} more models, and you can open a file from any address.`,
   close: 'Close',
@@ -182,6 +201,15 @@ const pt: GalleryMessages = {
   browseModels: 'Ver a galeria',
   modelFailed: 'Não foi possível carregar este modelo.',
   modelFailedWhy: 'Verifique sua conexão e tente de novo.',
+  about: 'Sobre',
+  aboutTitle: 'Sobre este modelo',
+  version: 'Versão',
+  changes: 'Alterações',
+  startingEvidence: 'Evidências iniciais',
+  noEvidence: 'Nenhuma',
+  citation: 'Citação',
+  copyCitation: 'Copiar a citação',
+  citationCopied: 'Citação copiada.',
   fromUrl: 'De uma URL…',
   more: (count) => `Há mais ${count} modelos, e você pode abrir um arquivo de qualquer endereço.`,
   close: 'Fechar',
