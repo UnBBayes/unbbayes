@@ -9,6 +9,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 import java.awt.BorderLayout;
 import javax.swing.ListModel;
@@ -528,6 +530,45 @@ public class NetworkBeliefsTest {
 			assertEquals("These numbers assume the best choice: " + earlier.getName() + " = \u201cs1\u201d.",
 					beliefs().getAssumedSentence(later));
 		});
+	}
+
+	private String heard(Node node) {
+		beliefs().choose(node);
+		return beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+	}
+
+	/** While the plan is calculated, nothing asks the user to decide anything, and nothing has a number that may be wrong (#2993). */
+	@Test
+	public void noCardSaysWhatToDoWhileThePlanIsOnItsWay() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("on its way");
+		Node first = addNode(network, new DecisionNode(), "First", 2), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		CountDownLatch release = new CountDownLatch(1);
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				try {
+					release.await(30, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			};
+			beliefs().open(false); // as if it opened for the first time
+			String waiting = heard(after);
+			release.countDown();
+			assertTrue(waiting, waiting.startsWith("After"));
+			assertFalse(waiting, waiting.contains("Decide") || waiting.contains("%"));
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> assertTrue(heard(after), heard(after).startsWith("After, after the best choice. ")));
 	}
 
 	/** Sets the values of the node's table, which gets the node's parents from the arcs. */

@@ -1035,9 +1035,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return shown.hasDecisions() && !updates.getCounted().equals(shown.planned);
 	}
 
+	/** For a test to hold the calculation of the plan: it runs on the thread of the update, before the plan. */
+	Runnable beforePlan = () -> { };
+
 	@Override
 	public Runnable calculate(Map<TreeVariable, Observation> counted) {
-		return shown.hasDecisions() ? shown.calculatePlan(counted) : null;
+		if (!shown.hasDecisions()) {
+			return null;
+		}
+		beforePlan.run();
+		return shown.calculatePlan(counted);
 	}
 
 	@Override
@@ -1263,6 +1270,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** After an open decision where the plan can't be calculated. */
 		private final Set<Node> blocked = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 		private String openDecision;
+		/** Whether what follows an open decision has no numbers only until the update has the plan. */
+		private boolean planOnTheWay;
 		/** The decisions that evidence under an open decision leaves without expected values, and why (#3528). */
 		private Map<DecisionNode, MissingUtilities> missing = Collections.emptyMap();
 		/** What the beliefs counted when the plan was calculated; null before it is. */
@@ -1317,6 +1326,19 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			blocked.clear();
 			openDecision = null;
 			missing = Collections.emptyMap();
+			planOnTheWay = false;
+		}
+
+		/**
+		 * Until the plan is there, what comes after an open decision has no numbers, and no card says why: there is nothing for the
+		 * user to do. A decision that is made waits too, as the plan may say that its number is missing.
+		 */
+		private void waitForPlan() {
+			blockWhatFollows();
+			if (!blocked.isEmpty()) {
+				getNodes().stream().filter(node -> node instanceof DecisionNode).forEach(blocked::add);
+			}
+			planOnTheWay = true;
 		}
 
 		/**
@@ -1422,7 +1444,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return null;
 			}
 			if (blocked.contains(node)) {
-				return node.getName().equals(openDecision) ? null : decide(decideFirst, openDecision);
+				return planOnTheWay || node.getName().equals(openDecision) ? null : decide(decideFirst, openDecision);
 			}
 			BestPlan.Entry entry = getEntry(node);
 			if (entry == null) {
@@ -1631,7 +1653,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 					calculatePlan(counted).run();
 				} else if (planned == null) {
 					takePlanAway();
-					blockWhatFollows(); // until the update that runs has the plan
+					waitForPlan();
 				}
 			}
 			for (Node node : getNodes()) {
