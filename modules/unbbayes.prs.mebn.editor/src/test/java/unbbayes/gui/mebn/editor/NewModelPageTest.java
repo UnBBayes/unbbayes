@@ -5,12 +5,15 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
+import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +32,7 @@ import unbbayes.gui.UnBBayesFrame;
 import unbbayes.gui.mebn.EditorChoice;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.util.extension.UnBBayesModule;
 
 /** The page <i>New MTheory</i> (#4747) in the main window: its card makes a model with an MFrag beside it. Needs a display. */
 public class NewModelPageTest {
@@ -86,6 +90,58 @@ public class NewModelPageTest {
 		}
 	}
 
+	/** New twice, and the tab's close button: there is one page, and closing it asks nothing. */
+	@Test
+	public void thereIsOnePageAndItClosesWithoutAQuestion() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			UnBBayesFrame frame = new MainController().getScreen();
+			try {
+				NewModelPage page = (NewModelPage) new MEBN2Editor().newModel();
+				frame.addWindow(page);
+				page.setVisible(true);
+				int windows = frame.getDesktop().getAllFrames().length;
+				frame.addWindow(new MEBN2Editor().newModel());
+				assertEquals(windows, frame.getDesktop().getAllFrames().length);
+
+				page.doDefaultCloseAction(); // what the close button does; a question would block here
+				assertTrue(page.isClosed());
+			} finally {
+				frame.dispose();
+			}
+		});
+	}
+
+	/** An example's card opens its file through the main window: the model is beside the page, which stays. */
+	@Test
+	public void aFileOpensBesideThePageAndOneThatCannotBeReadLeavesIt() throws Exception {
+		File broken = File.createTempFile("broken", ".ubf");
+		broken.deleteOnExit();
+		SwingUtilities.invokeAndWait(() -> {
+			UnBBayesFrame frame = new MainController().getScreen();
+			try {
+				NewModelPage page = (NewModelPage) new MEBN2Editor().newModel();
+				frame.addWindow(page);
+				page.setVisible(true);
+
+				try {
+					new NewModelPage().openFile(broken);
+					fail("an empty file is no model");
+				} catch (Exception expected) {
+					assertFalse(page.isClosed());
+				}
+
+				UnBBayesModule made = new NewModelPage().openFile(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+				frame.addWindow(made);
+				assertTrue(made instanceof MEBNEditorWindow);
+				assertFalse(page.isClosed());
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			} finally {
+				frame.dispose();
+			}
+		});
+	}
+
 	@Test
 	public void theCardFollowsTheChoiceOfTheClassicEditor() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
@@ -117,6 +173,8 @@ public class NewModelPageTest {
 		assertTrue(NewModelPage.guide(true, java.util.Locale.ENGLISH).toString().endsWith("/user-guide/mebn-numbers/"));
 		assertTrue(NewModelPage.guide(false, new java.util.Locale("pt", "BR")).toString().endsWith("/pt/mebn/"));
 		assertTrue(NewModelPage.guide(true, new java.util.Locale("pt", "BR")).toString().endsWith("/pt/mebn-numeros/"));
+		assertTrue(NewModelPage.starter(java.util.Locale.ENGLISH).toString().endsWith("/tutorials/mebn-editor/"));
+		assertTrue(NewModelPage.starter(new java.util.Locale("pt", "BR")).toString().endsWith("/pt/mebn-editor/"));
 	}
 
 	@Test
