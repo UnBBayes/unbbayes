@@ -8,7 +8,7 @@ import { ServiceError, copyModel, explainServiceError } from '../api';
 import { EXAMPLES } from '../home/examples';
 import type { Messages } from '../i18n';
 import { findModel } from './gallery';
-import { ownCopy, type OwnCopy } from './model';
+import { ownCopy, startsWithEvidence, type OwnCopy } from './model';
 
 /** A model as GET /api/gallery lists it: its newest version. */
 export interface ListedModel {
@@ -64,17 +64,15 @@ export interface GalleryCardsProps {
   messages: Messages;
   models: ListedModel[];
   fetcher?: typeof fetch;
-  /** Opens a network. */
-  open: (networkId: string) => void;
   /** Loads a page of this site; tests replace it. */
   go?: (address: string) => void;
 }
 
 const goTo = (address: string) => location.assign(address);
 
-export function GalleryCards({ messages, models, fetcher = fetch, open, go = goTo }: GalleryCardsProps) {
+export function GalleryCards({ messages, models, fetcher = fetch, go = goTo }: GalleryCardsProps) {
   const words = messages.gallery;
-  const { state, account, notify, refused } = useAccount();
+  const { state, account, notify, refused, goWith } = useAccount();
   const guest = state === 'on' && !account?.signedIn;
   const copies = useOwnCopies(fetcher);
   /** The model whose copy is being opened. */
@@ -105,7 +103,9 @@ export function GalleryCards({ messages, models, fetcher = fetch, open, go = goT
         go(`${START_PAGE}g/${ref}?copy=1`);
         return;
       }
-      open((await copyModel(ref, fetcher)).id);
+      const [copy, evidence] = await Promise.all([copyModel(ref, fetcher), startsWithEvidence(ref, fetcher)]);
+      // the same note as from the model's page (design §5): without it a beginner doesn't see why results have evidence
+      goWith(evidence ? words.copyWithEvidence : words.copyWithout, copy.id);
     } catch (error) {
       busy.current = false;
       setOpening(null);
