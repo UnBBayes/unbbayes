@@ -525,7 +525,10 @@ public final class HandTries {
 		}
 		javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
 		// the filter leaves one row: on a small screen the list shows few, and it moves when a node is chosen
-		click(waitFor("the filter", () -> named("queryFilter")));
+		// focused from inside: a click on it went to the box that had the focus, which the panel had been scrolled to
+		Component filter = waitFor("the filter", () -> named("queryFilter"));
+		onEdt(() -> filter.requestFocusInWindow());
+		settle();
 		press(KeyEvent.VK_CONTROL, KeyEvent.VK_A);
 		type(asked);
 		int chosen = onEdt(() -> {
@@ -546,6 +549,10 @@ public final class HandTries {
 			return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
 		});
 		clickAt(row);
+		if (ADDED || onEdt(() -> tree.getSelectionPath() == null)) {
+			say("clicked " + row + "; the list is at " + onEdt(() -> tree.isShowing() ? tree.getLocationOnScreen() + ", shows "
+					+ tree.getVisibleRect() + " of " + tree.getRowCount() + " rows" : "no place: it does not show"));
+		}
 		check(onEdt(() -> tree.getSelectionPath() != null && asked.equals(call(
 				((javax.swing.tree.DefaultMutableTreeNode) tree.getSelectionPath().getLastPathComponent()).getUserObject(), "getName"))),
 				asked + " is chosen in the list");
