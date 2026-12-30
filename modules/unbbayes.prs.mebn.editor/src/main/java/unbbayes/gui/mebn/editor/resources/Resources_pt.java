@@ -654,7 +654,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"pluginError", "O plug-in n\u00e3o conseguiu fazer isto. A sa\u00edda de erros diz por qu\u00ea."},
 			{"list", "Lista"},
 			{"listHint", "Mostrar ou esconder as partes do modelo"},
-			{"openedInPart", "Aberto em parte: {0} está incompleto. Detalhes diz o que falta."},
+			{"openedInPart", "Aberto em parte: {0}. Detalhes diz o que falta."},
 			{"details", "Detalhes"},
 			{"detailsHint", "Mostrar ou esconder os detalhes do elemento selecionado"},
 			{"tableOf", "Tabela de {0}"},

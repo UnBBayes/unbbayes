@@ -966,7 +966,7 @@ public class EditorPluginsTest {
 			editor.showModelNotes("Model.ubf"); // before the window is laid out, as on opening a file
 			layOut(editor);
 		});
-		on(() -> assertEquals("Opened in part: Model.ubf is incomplete. Details says what is missing.",
+		on(() -> assertEquals("Opened in part: Model.ubf. Details says what is missing.",
 				((unbbayes.gui.StatusLine) find("statusLine")).getText()));
 	}
 
