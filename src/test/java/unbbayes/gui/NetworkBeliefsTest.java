@@ -577,13 +577,17 @@ public class NetworkBeliefsTest {
 		ProbabilisticNetwork network = new ProbabilisticNetwork("no plan");
 		Node before = addNode(network, new ProbabilisticNode(), "Before", 2), first = addNode(network, new DecisionNode(), "First", 2);
 		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		Node second = addNode(network, new DecisionNode(), "Second", 2);
 		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(first, second));
 		network.addEdge(new Edge(after, utility));
+		network.addEdge(new Edge(second, utility));
 		fill(before, .3f, .7f);
 		fill(after, .5f, .5f, .2f, .8f);
-		fill(utility, 10, 0);
+		fill(utility, 10, 0, 5, 2);
 		open(network);
 		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) first, Observation.is(0)));
 		EdtTestSupport.runOnEdt(() -> {
 			beliefs().beforePlan = () -> {
 				throw new OutOfMemoryError("as a large diagram can");
@@ -596,7 +600,8 @@ public class NetworkBeliefsTest {
 		}
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(beliefs().getMostLikelyText(before), beliefs().getMostLikelyText(before).startsWith("s1"));
-			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			assertEquals("", beliefs().getMostLikelyText(first)); // made, and its number can't be trusted without the plan
+			assertTrue(heard(first), heard(first).contains("Decide Second first"));
 		});
 	}
 

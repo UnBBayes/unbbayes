@@ -1308,6 +1308,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				without = MissingUtilities.of(window.getSingleEntityNetwork());
 			} catch (RuntimeException | OutOfMemoryError | StackOverflowError e) { // the beliefs are ready, and stay
 				Debug.println(NetworkBeliefs.class, "There is no best plan", e);
+				best = null; // half a plan would show a number that is wrong
 				failed = true;
 			}
 			BestPlan newPlan = best;
@@ -1335,21 +1336,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			planOnTheWay = false;
 		}
 
-		/**
-		 * Until the plan is there, what comes after an open decision has no numbers, and no card says why: there is nothing for the
-		 * user to do. A decision that is made waits too, as the plan may say that its number is missing.
-		 */
+		/** Until the plan is there, no card says why numbers are missing: there is nothing for the user to do. */
 		private void waitForPlan() {
 			blockWhatFollows();
-			if (!blocked.isEmpty()) {
-				getNodes().stream().filter(node -> node instanceof DecisionNode).forEach(blocked::add);
-			}
 			planOnTheWay = true;
 		}
 
 		/**
 		 * Where there is no plan, what comes after an open decision has no numbers: a number that ignores an open decision is never
-		 * shown.
+		 * shown. While one is open, a decision that is made has none either, as only the plan can tell whether its number holds.
 		 */
 		private void blockWhatFollows() {
 			for (Node node : getNodes()) {
@@ -1357,6 +1352,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 					openDecision = openDecision == null ? node.getName() : openDecision;
 					block(node);
 				}
+			}
+			if (openDecision != null) {
+				getNodes().stream().filter(node -> node instanceof DecisionNode).forEach(blocked::add);
 			}
 		}
 
