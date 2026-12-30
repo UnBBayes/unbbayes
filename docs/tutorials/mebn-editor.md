@@ -1,0 +1,90 @@
+# Your first model in the new MEBN editor
+
+Build a model with two nodes, say what you saw, and ask a question. No earlier knowledge of MEBN is needed.
+
+*Em português: [Seu primeiro modelo no novo editor MEBN](../pt/mebn-editor.md).*
+
+!!! note "MEBN 2.0 isn't out yet"
+    This page is for the new editor that comes with MEBN 2.0. To use MEBN today, follow
+    [the MEBN quick start](../get-started/mebn-quick-start.md). How to get the new editor is added here when 2.0 is published.
+
+<!-- tutorial-test: unbbayes.gui.mebn.editor.MebnEditorTutorialTest -->
+<!-- The test follows these steps in the editor, types the two scripts of this page and checks the answer. It also
+     paints the pictures: -Dtutorial.pictures=<docs/assets/tutorials/mebn-editor>. -->
+
+The model: a patient may have the flu, and the flu usually brings a fever. You see that Ana has a fever. How probable is
+it that Ana has the flu?
+
+A *multi-entity Bayesian network* (MEBN) says this once, for any patient. A piece of such a model is an **MFrag**. A
+**resident** node is something the MFrag gives a probability to, and a **variable** stands for one entity, such as a patient.
+
+## 1. Make a new model
+
+Click the **New MEBN** button on UnBBayes' tool bar. Click **Add an MFrag**. In the panel on the right, type the name `Flu`
+and press Enter.
+
+## 2. Add the type Patient
+
+Open the **Entities** tab on the left and click **Add type**. Type `Patient` and press Enter.
+
+## 3. Add a variable and two nodes
+
+Go back to the **Model** tab. The tools are above the drawing.
+
+1. Click **Variable**, then click on the drawing. In the panel, name it `p`, and check that its **Type** is **Patient**.
+2. Click **Resident**, then click on the drawing. Name the node `HasFlu`. Next to **Arguments**, click **Edit…**, choose `p`,
+   and go back with the arrow at the top of the panel. Its states are already `false`, `true` and `absurd`.
+3. Add a second resident below it, name it `Fever`, and give it the argument `p` too.
+4. Click **Arc** and drag from **HasFlu** to **Fever**.
+
+![The MFrag Flu with the variable p and the nodes HasFlu and Fever, joined by an arc](../assets/tutorials/mebn-editor/light/1-model.png#only-light)
+![The MFrag Flu with the variable p and the nodes HasFlu and Fever, joined by an arc](../assets/tutorials/mebn-editor/dark/1-model.png#only-dark)
+
+## 4. Say how probable each state is
+
+Click **Select**, click **HasFlu**, and click **Edit table**. The table opens under the drawing. Replace what is there with:
+
+```lpd
+lpd2
+{ true: 0.1, false: 0.9 }
+```
+
+Click **Apply**: one patient in ten has the flu. Now click **Fever**, **Edit table**, type this, and click **Apply**:
+
+```lpd
+lpd2
+case {
+  HasFlu(p) -> { true: 0.8, false: 0.2 };
+  else -> { true: 0.05, false: 0.95 }
+}
+```
+
+A patient with the flu has a fever in 80 cases of 100, and one without it in 5. A state that you leave out, `absurd`
+here, gets 0.
+
+![The script of Fever under the drawing, with the words No problems above it](../assets/tutorials/mebn-editor/light/2-table.png#only-light)
+![The script of Fever under the drawing, with the words No problems above it](../assets/tutorials/mebn-editor/dark/2-table.png#only-dark)
+
+Click **Close**, and save the model with **File > Save**.
+
+## 5. Say what you saw
+
+1. In the **Entities** tab, click **Patient**, then **Add entity**. Type `Ana` and press Enter.
+2. Open the **Evidence** tab and click **Fever**.
+3. In the panel, choose **Ana** for `p` and **true** as the value, and click **Add**.
+
+![The panel of Fever with the observation that Ana has a fever](../assets/tutorials/mebn-editor/light/3-evidence.png#only-light)
+![The panel of Fever with the observation that Ana has a fever](../assets/tutorials/mebn-editor/dark/3-evidence.png#only-dark)
+
+## 6. Ask
+
+Click **Ask…** at the top right. Choose **HasFlu(p)**, choose **Ana** for `p`, and click **Ask**.
+
+![The answer: HasFlu(Ana) is true with 64.0 percent](../assets/tutorials/mebn-editor/light/4-answer.png#only-light)
+![The answer: HasFlu(Ana) is true with 64.0 percent](../assets/tutorials/mebn-editor/dark/4-answer.png#only-dark)
+
+**Ana has the flu with 64.0 %.** Before you saw the fever it was 10 %. The fever is 16 times more probable with the flu than
+without it, so it raises the flu a lot; but flu is rare to begin with, so it isn't certain.
+
+To try more: add a patient `Bia`, leave the evidence empty, and ask about her. The answer is 10 %: what you saw about Ana
+says nothing about Bia.
