@@ -635,6 +635,35 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** Without a plan, the sentences name the decision that is made first, wherever it stands in the file (#2993). */
+	@Test
+	public void withoutAPlanTheCardsNameTheFirstDecision() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("later one first");
+		Node second = addNode(network, new DecisionNode(), "Second", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, second));
+		network.addEdge(new Edge(second, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			assertTrue(heard(second), heard(second).contains("Decide First first"));
+		});
+	}
+
 	/** Sets the values of the node's table, which gets the node's parents from the arcs. */
 	private static void fill(Node node, float... values) {
 		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
