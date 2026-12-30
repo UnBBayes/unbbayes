@@ -706,6 +706,45 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		return selectedArcsShown;
 	}
 
+	/** The text of each arc; null for none, as on every canvas until a window asks. */
+	private Function<Edge, String> arcLabels;
+
+	/**
+	 * Writes text on the arcs (#3133), each in a rounded box above every node and arc, in the screen's and in printed and saved
+	 * pictures. A click on a box selects its arc, and the box of a selected arc has the accent colour. Off unless a window
+	 * switches it on. Call it again, or repaint the canvas, when the texts change.
+	 *
+	 * @param labels the text of an arc; null or blank for none on that arc; null for none at all
+	 */
+	public void setArcLabels(Function<Edge, String> labels) {
+		this.arcLabels = labels;
+		repaint();
+	}
+
+	/** @return whether arcs have text, see {@link #setArcLabels(Function)} */
+	public boolean hasArcLabels() {
+		return arcLabels != null;
+	}
+
+	@Override
+	protected void paintChildren(Graphics g) {
+		super.paintChildren(g);
+		if (arcLabels != null) {
+			Graphics2D copy = (Graphics2D) g.create();
+			try {
+				ArcLabels.paint(copy, this, arcLabels);
+			} finally {
+				copy.dispose();
+			}
+		} else {
+			for (Component component : getComponents()) {
+				if (component instanceof UShapeLine) {
+					((UShapeLine) component).labelBox = null;
+				}
+			}
+		}
+	}
+
 	/** Whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)}. */
 	private boolean namesPreferred = false;
 
