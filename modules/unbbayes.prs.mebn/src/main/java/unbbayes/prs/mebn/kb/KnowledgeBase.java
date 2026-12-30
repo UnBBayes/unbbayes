@@ -335,4 +335,16 @@ public interface KnowledgeBase {
 	 * @see #saveFindings(MultiEntityBayesianNetwork, File)
 	 */
 	public String getSupportedLocalFileDescription(boolean isLoad);
+
+	/**
+	 * Takes out observations that the user removed or changed, so that they no longer count and are not saved. It is called right
+	 * before a question and before saving, only when there are any. A knowledge base that has nothing but what the model gives it
+	 * needs nothing here.
+	 *
+	 * @param mebn    the model that has them no more
+	 * @param removed the observations, as the model had them
+	 */
+	public default void takeOutRemovedFindings(MultiEntityBayesianNetwork mebn, List<RandomVariableFinding> removed) {
+	}
+
 }

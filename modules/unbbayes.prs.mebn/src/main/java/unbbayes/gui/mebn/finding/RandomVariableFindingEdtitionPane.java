@@ -186,7 +186,7 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 					if(residentSelected != null){
 						if(instanceSelected!=null){
 							for(RandomVariableFinding instaSelected: instanceSelected)
-								residentSelected.removeRandomVariableFinding(instaSelected); 
+								mebnController.removeFinding(instaSelected); 
 							instanceSelected = new ArrayList<RandomVariableFinding>(); 
 							showRandomVariableInstanceListPane(residentSelected); 
 						}

@@ -263,6 +263,7 @@ public final class FindingsLoad {
 	/** The types of each entity, by its name in small letters: the model's, then the file's too. */
 	private final Map<String, Set<ObjectEntity>> types = new LinkedHashMap<String, Set<ObjectEntity>>();
 	private Content before, after;
+	private final List<RandomVariableFinding> allRead = new ArrayList<RandomVariableFinding>();
 	/** The file; null for a knowledge base that isn't in one. */
 	private FindingsFile source;
 	/** The names of the entities that the file has, by the name in small letters: the first way it writes each. */
@@ -765,6 +766,7 @@ public final class FindingsLoad {
 		Map<String, List<RandomVariableFinding>> read = new LinkedHashMap<String, List<RandomVariableFinding>>();
 		for (ResidentNode node : nodes) {
 			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				allRead.add(finding); // before the ones with two values are left out
 				read.computeIfAbsent(key(finding), k -> new ArrayList<RandomVariableFinding>()).add(finding);
 			}
 		}
@@ -842,6 +844,20 @@ public final class FindingsLoad {
 	/** @return whether the model had findings of its own */
 	public boolean hadFindings() {
 		return before.findings.values().stream().anyMatch(own -> !own.isEmpty());
+	}
+
+	/** @return every observation that was read, also those that are left out */
+	public List<RandomVariableFinding> getRead() {
+		return Collections.unmodifiableList(allRead);
+	}
+
+	/** @return the model's observations that {@link #apply(Choice)} replaces with the file's */
+	public List<RandomVariableFinding> getReplaced(Choice choice) {
+		List<RandomVariableFinding> replaced = new ArrayList<RandomVariableFinding>();
+		if (choice == Choice.REPLACE) {
+			differences.forEach(difference -> replaced.addAll(difference.here));
+		}
+		return replaced;
 	}
 
 	/**

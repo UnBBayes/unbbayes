@@ -60,6 +60,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.extension.IPluginNode;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
@@ -1562,6 +1563,11 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 * unbbayes.controller.mebn.IMEBNMediator#removeEntityInstance(unbbayes.prs.mebn
 	 * .entity.ObjectEntityInstance)
 	 */
+	/** @see ModelController#removeFinding(RandomVariableFinding) */
+	public void removeFinding(RandomVariableFinding finding) {
+		modelController.removeFinding(finding);
+	}
+
 	public void removeEntityInstance(ObjectEntityInstance entity) {
 		modelController.removeEntityInstance(entity);
 	}
@@ -1942,6 +1948,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			// the lock is released when the engine ends, before the answer is shown
 			try (EngineLock.Hold hold = modelController.holdForQuery()) {
 				// use the public method instead
+				modelController.takeOutRemovedFindings();
 				this.resetKnowledgeBase();
 
 				logUsedMemory();
@@ -2118,6 +2125,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		try {
 			mebnEditionPane.setStatus(resource.getString("statusGeneratingSSBN"));
 			this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
+			modelController.takeOutRemovedFindings();
 			modelController.resetKnowledgeBase();
 		} catch (RuntimeException | Error e) {
 			hold.close();

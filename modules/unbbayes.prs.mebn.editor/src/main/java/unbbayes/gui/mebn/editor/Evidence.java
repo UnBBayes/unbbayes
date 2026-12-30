@@ -221,6 +221,6 @@ class Evidence {
 	}
 
 	void remove(RandomVariableFinding observation) {
-		observation.getNode().getRandomVariableFindingList().removeIf(one -> one == observation);
+		commands.removeFinding(observation);
 	}
 }
