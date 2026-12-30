@@ -187,6 +187,7 @@ public class MainMenusTest {
 			for (Component entry : file.getMenuComponents()) {
 				if (entry instanceof JMenuItem) {
 					assertNull(((JMenuItem) entry).getIcon());
+					assertTrue(((JMenuItem) entry).getText() + " has a letter", ((JMenuItem) entry).getMnemonic() != 0);
 					assertTrue(((JMenuItem) entry).getText() + " has a letter of its own",
 							letters.add(((JMenuItem) entry).getMnemonic()));
 				}

@@ -102,7 +102,12 @@ public class FileExtensionIODelegator implements BaseIO {
 				sure = onlySureOne(compatibleIOs, input);
 			}
 			if (sure == null) {
-				throw new MoreThanOneCompatibleIOException(compatibleIOs);
+				MoreThanOneCompatibleIOException several = new MoreThanOneCompatibleIOException(compatibleIOs);
+				if (askAgain) {
+					BaseIO now = remembered(compatibleIOs, settings.getReaderInUse(input.toString()));
+					several.currentIO = now != null ? now : onlySureOne(compatibleIOs, input);
+				}
+				throw several;
 			}
 			try {
 				Graph read = sure.load(input);
@@ -269,6 +274,15 @@ public class FileExtensionIODelegator implements BaseIO {
 
 	public class MoreThanOneCompatibleIOException extends IOException {
 		private BaseIO failedIO;
+		private BaseIO currentIO;
+
+		/**
+		 * @return the reader in use, when the user asked to choose again; null if not known or not asked again
+		 * @since 5.0.0
+		 */
+		public BaseIO getCurrentIO() {
+			return currentIO;
+		}
 
 		/**
 		 * @return the reader that the content picked and that then could not read the file; null if none was tried

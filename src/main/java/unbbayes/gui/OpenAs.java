@@ -12,8 +12,10 @@ import java.util.ResourceBundle;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
@@ -51,6 +53,10 @@ public final class OpenAs {
 	public interface Question {
 		BaseIO ask(String text, List<BaseIO> readers);
 
+		/** The reader that reads the file now, to be selected when the user asks to choose again. */
+		default void inUse(BaseIO reader) {
+		}
+
 		/** @return whether the user wants the last choice kept for the file */
 		default boolean remember() {
 			return true;
@@ -72,9 +78,16 @@ public final class OpenAs {
 	public static Question dialog(Component parent) {
 		JCheckBox remember = new JCheckBox(text("openAsRemember"), true);
 		return new Question() {
+			private BaseIO inUse;
+
+			@Override
+			public void inUse(BaseIO reader) {
+				inUse = reader;
+			}
+
 			@Override
 			public BaseIO ask(String text, List<BaseIO> readers) {
-				return OpenAs.ask(parent, text, readers, remember);
+				return OpenAs.ask(parent, text, readers, inUse, remember);
 			}
 
 			@Override
@@ -89,6 +102,7 @@ public final class OpenAs {
 		List<BaseIO> readers = new ArrayList<BaseIO>(several.getIOs());
 		BaseIO failed = several.getFailedIO();
 		Throwable reason = several.getCause();
+		question.inUse(several.getCurrentIO());
 		while (true) {
 			String text = failed == null ? text("openAsMessage", file.getName())
 					: text(readers.size() == 1 ? "openAsFailedOne" : "openAsFailed", displayName(failed), file.getName(), reasonOf(reason));
@@ -98,8 +112,9 @@ public final class OpenAs {
 			}
 			try {
 				Graph graph = chosen.load(file);
-				ConfigurationsController.getInstance().getConfigurations().setReader(file.toString(),
-						question.remember() ? chosen.getReaderId() : null);
+				Configurations settings = ConfigurationsController.getInstance().getConfigurations();
+				settings.setReader(file.toString(), question.remember() ? chosen.getReaderId() : null);
+				settings.setReaderInUse(file.toString(), chosen.getReaderId());
 				return new Read(chosen, graph);
 			} catch (IOException | RuntimeException | LinkageError e) {
 				if (readers.size() == 1) {
@@ -135,8 +150,11 @@ public final class OpenAs {
 		return values.length == 0 ? words.getString(key) : MessageFormat.format(words.getString(key), values);
 	}
 
-	/** The text and one radio button for each reader; the first, which is the core's if it takes the file, is selected. */
-	static JPanel panel(String text, List<BaseIO> readers, List<JRadioButton> buttons) {
+	/**
+	 * The text and one radio button for each reader. The one in use is selected, else the first, which is the core's if
+	 * it takes the file.
+	 */
+	static JPanel panel(String text, List<BaseIO> readers, BaseIO inUse, List<JRadioButton> buttons) {
 		JTextArea words = new JTextArea(text, 0, 40); // not a label: a file name is never read as HTML
 		words.setLineWrap(true);
 		words.setWrapStyleWord(true);
@@ -150,36 +168,52 @@ public final class OpenAs {
 		choices.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
 		ButtonGroup group = new ButtonGroup();
 		for (BaseIO reader : readers) {
-			JRadioButton button = new JRadioButton(displayName(reader), buttons.isEmpty());
+			JRadioButton button = new JRadioButton(displayName(reader), readers.contains(inUse) ? reader == inUse : buttons.isEmpty());
 			button.putClientProperty("html.disable", Boolean.TRUE);
 			group.add(button);
 			buttons.add(button);
 			choices.add(button);
 		}
-		buttons.get(0).getAccessibleContext().setAccessibleDescription(text); // the text can't have the focus
+		selected(buttons).getAccessibleContext().setAccessibleDescription(text); // the text can't have the focus
 		JPanel panel = new JPanel(new BorderLayout());
 		panel.add(words, BorderLayout.NORTH);
 		panel.add(choices, BorderLayout.CENTER);
 		return panel;
 	}
 
-	/** The check box, apart from the choices: it says something about all of them. */
+	static JRadioButton selected(List<JRadioButton> buttons) {
+		for (JRadioButton button : buttons) {
+			if (button.isSelected()) {
+				return button;
+			}
+		}
+		return buttons.get(0);
+	}
+
+	/** The check box, apart from the choices because it says something about all of them, and how to choose again. */
 	static JPanel below(JCheckBox remember) {
 		JPanel below = new JPanel(new BorderLayout());
 		below.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
-		below.add(remember);
+		below.add(remember, BorderLayout.NORTH);
+		JLabel again = new JLabel(text("openAsAgain"));
+		again.setForeground(UIManager.getColor("Label.disabledForeground"));
+		Icon box = UIManager.getIcon("CheckBox.icon");
+		int indent = remember.getInsets().left + (box == null ? 0 : box.getIconWidth()) + remember.getIconTextGap();
+		again.setBorder(BorderFactory.createEmptyBorder(2, indent, 0, 0)); // under the box's words
+		below.add(again, BorderLayout.SOUTH);
+		remember.getAccessibleContext().setAccessibleDescription(again.getText());
 		return below;
 	}
 
-	private static BaseIO ask(Component parent, String text, List<BaseIO> readers, JCheckBox remember) {
+	private static BaseIO ask(Component parent, String text, List<BaseIO> readers, BaseIO inUse, JCheckBox remember) {
 		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
-		JPanel panel = panel(text, readers, buttons);
+		JPanel panel = panel(text, readers, inUse, buttons);
 		panel.add(below(remember), BorderLayout.SOUTH);
 		Object[] options = { text("openAsOpen"), text("openAsCancel") };
 		JOptionPane pane = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null, options, options[0]) {
 			@Override
 			public void selectInitialValue() {
-				buttons.get(0).requestFocusInWindow(); // the selected choice, not a button, has the keyboard
+				selected(buttons).requestFocusInWindow(); // the selected choice, not a button, has the keyboard
 			}
 		};
 		JDialog dialog = pane.createDialog(parent, text("openAsTitle"));

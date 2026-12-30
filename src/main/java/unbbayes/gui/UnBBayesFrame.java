@@ -2165,6 +2165,7 @@ public class UnBBayesFrame extends JFrame {
 		OpenFileUsingModulesActionListener alOpenAs = new OpenFileUsingModulesActionListener(null);
 		alOpenAs.asks = true;
 		openAsItem.addActionListener(alOpenAs);
+		openAsItem.setMnemonic(OpenAs.text("openAsItemMn").charAt(0));
 		galleryItem.setMnemonic(resource.getString("galleryOpenItemMn").charAt(0));
 		galleryItem.addActionListener(ev -> showGallery());
 		JMenuItem exampleItem = new JMenuItem(resource.getString("exampleOpenItem"));

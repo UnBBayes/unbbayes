@@ -143,7 +143,12 @@ public class OpenAsTest {
 		assertEquals(one.getReaderId(), settings.getReader(file.toString()));
 		assertSame("no question the next time", one.read, delegator().load(file));
 		settings.askAgain(file.toString());
-		assertEquals(2, question().getIOs().size());
+		MoreThanOneCompatibleIOException again = question();
+		assertEquals(2, again.getIOs().size());
+		assertSame("the one in use", one, again.getCurrentIO());
+		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
+		OpenAs.panel("?", again.getIOs(), again.getIOs().get(1), buttons);
+		assertSame("it is selected, not the first", buttons.get(1), OpenAs.selected(buttons));
 		one.failure = "gone";
 		MoreThanOneCompatibleIOException several = question();
 		assertSame(one, several.getFailedIO());
@@ -166,9 +171,9 @@ public class OpenAsTest {
 		readers.add(new NetIO());
 		readers.add(new Reader("<html>x"));
 		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
-		int one = OpenAs.panel("short", readers, buttons).getPreferredSize().height;
+		int one = OpenAs.panel("short", readers, null, buttons).getPreferredSize().height;
 		String text = String.join(" ", Collections.nCopies(40, "words"));
-		assertTrue(OpenAs.panel(text, readers, new ArrayList<JRadioButton>()).getPreferredSize().height > one);
+		assertTrue(OpenAs.panel(text, readers, null, new ArrayList<JRadioButton>()).getPreferredSize().height > one);
 		assertEquals(OpenAs.text("openAsNet"), buttons.get(0).getText());
 		assertTrue(buttons.get(0).isSelected());
 		assertEquals(Boolean.TRUE, buttons.get(1).getClientProperty("html.disable"));

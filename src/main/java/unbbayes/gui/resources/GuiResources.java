@@ -1495,6 +1495,8 @@ public class GuiResources extends ListResourceBundle {
 		{"openAsFailed", "{1} couldn''t be opened as {0}{2}. How should UnBBayes read it instead?"},
 		{"openAsFailedOne", "{1} couldn''t be opened as {0}{2}. Open it this way instead?"},
 		{"openAsRemember", "Remember for this file"},
+		{"openAsAgain", "To choose again: File › Open as…"},
+		{"openAsItemMn", "A"},
 		{"openAsOpen", "Open"},
 		{"openAsCancel", "Cancel"},
 		{"openAsStatus", "Opened as {0}."},

@@ -1495,6 +1495,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"openAsFailed", "N\u00e3o foi poss\u00edvel abrir {1} como {0}{2}. De que outro modo o UnBBayes deve ler o arquivo?"},
 		{"openAsFailedOne", "N\u00e3o foi poss\u00edvel abrir {1} como {0}{2}. Abrir deste outro modo?"},
 		{"openAsRemember", "Lembrar para este arquivo"},
+		{"openAsAgain", "Para escolher de novo: Arquivo › Abrir como…"},
+		{"openAsItemMn", "O"},
 		{"openAsOpen", "Abrir"},
 		{"openAsCancel", "Cancelar"},
 		{"openAsStatus", "Aberto como {0}."},
