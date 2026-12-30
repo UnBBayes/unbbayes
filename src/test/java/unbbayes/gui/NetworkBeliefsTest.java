@@ -1621,10 +1621,17 @@ public class NetworkBeliefsTest {
 			algorithm.refusal = why[i];
 			updateHere();
 			String expected = word(said[i]);
+			int step = i;
 			EdtTestSupport.runOnEdt(() -> {
 				assertEquals(expected, window.getStatus().getText());
 				assertEquals(8, beliefs().getNodes().size());
 				assertEquals(1, observed().size());
+				if (why[step] instanceof ImpossibleEvidenceException) { // the line that says why stands in its place (#3001)
+					Container line = (Container) find(beliefs(), "beliefsRefusal");
+					assertTrue(line.isVisible());
+					assertFalse(beliefs().getUpdateLine().isVisible());
+					named(line, "beliefsRefusalClose").doClick(0);
+				}
 				assertTrue(beliefs().getUpdateLine().isVisible());
 				assertEquals(before, belief("L", 0), 0);
 				assertFalse(node("X").hasEvidence());
@@ -2248,6 +2255,82 @@ public class NetworkBeliefsTest {
 			assertFalse(node("E").hasEvidence());
 			assertEquals(before, belief("B", 0), 0);
 		});
+	}
+
+	/**
+	 * Why something wasn't added also stands in a line above the canvas. It goes with its &times;, Esc, another selected node and the next
+	 * observation; and the second click of a double-click lands on nothing (#3001).
+	 */
+	@Test
+	public void aRefusalHasALineAboveTheCanvas() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("L", 0);
+		click("E", 1, 2, 0); // E is yes whenever L is
+		Container line = (Container) find(beliefs(), "beliefsRefusal");
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(line.isVisible());
+			assertEquals(window.getStatus().getText().split(" \u00b7 ")[0], line.getAccessibleContext().getAccessibleName());
+			assertEquals("the second click observed nothing", 1, observed().size());
+			named(line, "beliefsRefusalClose").doClick(0);
+			assertFalse(line.isVisible());
+		});
+		click("E", 1);
+		click("A", -1);
+		EdtTestSupport.runOnEdt(() -> assertFalse("another node", line.isVisible()));
+		click("E", 1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(line.isVisible());
+			javax.swing.Action escape = beliefs().getActionMap().get("hideNotice");
+			assertTrue(escape.isEnabled());
+			escape.actionPerformed(null);
+			assertFalse(line.isVisible());
+			assertFalse(escape.isEnabled());
+		});
+		click("E", 1);
+		click("S", 0);
+		EdtTestSupport.runOnEdt(() -> assertFalse("the next observation", line.isVisible()));
+
+	}
+
+	/** Every observation that is left out is named: at most five, and the tooltip has them all (#3001). */
+	@Test
+	public void everyObservationLeftOutIsNamed() throws Throwable {
+		open(star(7, i -> new float[] {1, 0, 0, 1})); // each report says what T is
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		click("T", 0);
+		click("R0", 1);
+		click("R1", 1);
+		update();
+		Container line = (Container) find(beliefs(), "beliefsRefusal");
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(MessageFormat.format(GuiWords.of("refusedSeveralImpossible"), 2,
+					refusedState("R0") + ", " + refusedState("R1")), line.getAccessibleContext().getAccessibleName());
+			assertTrue(window.getStatus().getText().startsWith(line.getAccessibleContext().getAccessibleName()));
+			assertEquals(1, observed().size());
+		});
+		for (int i = 0; i < 7; i++) {
+			click("R" + i, 1);
+		}
+		update();
+		EdtTestSupport.runOnEdt(() -> {
+			String said = line.getAccessibleContext().getAccessibleName();
+			assertTrue(said, said.contains(refusedState("R4") + " " + MessageFormat.format(GuiWords.of("refusedAndMore"), 2)));
+			assertFalse(said, said.contains(refusedState("R5")));
+			String all = ((JComponent) find(line, "beliefsRefusalText")).getToolTipText();
+			assertTrue(all, all.contains(refusedState("R6")));
+		});
+	}
+
+	private void update() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.settle();
+	}
+
+	private String refusedState(String node) {
+		return MessageFormat.format(GuiWords.of("refusedState"), nameOf(node), "n");
 	}
 
 	/** From 10 states on, a field filters the bars and the answers; what is chosen stays, and another node empties it (#3001). */
@@ -3375,6 +3458,41 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		assertEquals(Collections.singleton(node("A")), observed().keySet());
 		assertTrue(window.getStatus().getText(), window.getStatus().getText().endsWith(": X"));
+	}
+
+	/** Both can happen as Beliefs opens. Neither message takes the place of the other. */
+	@Test
+	public void aDroppedObservationIsSaidAlsoWithARefusedOne() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("A", 0);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			window.changeToPNEditionPane();
+			window.getGraphPane().selectNode(node("X"));
+			window.getGraphPane().deleteSelection();
+			PotentialTable chances = ((ProbabilisticNode) node("A")).getProbabilityFunction();
+			chances.setValue(0, 0f);
+			chances.setValue(1, 1f);
+		});
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getStatus().getText(), window.getStatus().getText().endsWith(": X"));
+			Container line = (Container) find(beliefs(), "beliefsRefusal");
+			assertTrue(line.isVisible());
+			assertTrue(((javax.swing.text.JTextComponent) find(line, "beliefsRefusalText")).getText().contains("Visit to Asia?"));
+		});
+	}
+
+	/** Such as one whose update needs too large a table. */
+	@Test
+	public void anUnusableObservationHasTheLineToo() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().unusable((TreeVariable) node("X"), observed().get(node("X")),
+				new TableTooLargeException(1L << 40)));
+		EdtTestSupport.runOnEdt(() -> assertTrue(((Container) find(beliefs(), "beliefsRefusal")).isVisible()));
 	}
 
 	@Test

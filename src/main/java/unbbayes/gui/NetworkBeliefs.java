@@ -108,6 +108,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private final BeliefsList list;
 	private final EditorColumns columns;
 	private final UpdateLine updateLine;
+	/** The line above the canvas that says why an observation wasn't added. */
+	private final UpdateLine refusal;
+	/** How many of the left out observations are named. */
+	private static final int NAMED = 5;
+	/** What was left out since this was last said: each as it is named, and the sentence for it alone. */
+	private final List<LeftOut> leftOut = new ArrayList<>();
+	/** The selection when the line came: another one takes it away. */
+	private List<Node> selectedAtRefusal;
 
 	/** Whether <i>Beliefs</i> shows, with the cards. */
 	private boolean open;
@@ -200,7 +208,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				updates.update();
 			}
 		}, this::updateCopy);
-		JComponent middle = updateLine.above(KeysLine.beliefs(canvas, words).under(scroll));
+		refusal = UpdateLine.closable(words, () -> { }, () -> {
+			hideRefusal();
+			canvas.requestFocusInWindow(); // the keyboard was on the line
+		});
+		refusal.setNames("beliefsRefusal");
+		JComponent middle = refusal.above(updateLine.above(KeysLine.beliefs(canvas, words).under(scroll)));
 		middle.putClientProperty(PartKeys.FIRST, canvas);
 		columns = new EditorColumns(list, middle, panel, words);
 		panel.addCloseListener(e -> {
@@ -248,12 +261,28 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 			@Override
 			public boolean isEnabled() {
-				return notice != null; // otherwise the key is free for something else
+				return notice != null || refusal.isVisible(); // otherwise the key is free for something else
 			}
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
+				hideRefusal();
 				hideNotice();
+			}
+		});
+		// in the panel, Esc takes the line first: these are nearer to the keyboard than the panel's own Esc, which closes it
+		details.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "hideRefusal");
+		details.getActionMap().put("hideRefusal", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled() {
+				return refusal.isVisible();
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				hideRefusal();
 			}
 		});
 		window.addPropertyChangeListener(NetworkWindow.PERCENT_TEXT, e -> {
@@ -424,6 +453,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			observeOnly(there);
 		}
 		updates.update(); // what was observed before Beliefs opened counts, also if the next observations wait
+		sayLeftOut(); // now, so that what is said below stays in the status line
 		Map<String, KeptObservation> dropped = steps.takeDropped();
 		if (!dropped.isEmpty()) {
 			say(MessageFormat.format(words.getString("observationsDropped"), String.join(", ", dropped.keySet())));
@@ -445,6 +475,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		window.getGraphPane().closeFilter();
 		canvas.setShownOnly(null, Collections.emptyList()); // at once: the filter's window tells it later
 		hideNotice();
+		hideRefusal();
 		steps.forgetLastSaid();
 		compilation = window.getController().getSENController().getCompilations();
 	}
@@ -611,7 +642,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** Says on this window why an update, here or in a copy, wasn't done. */
 	private void say(Exception why) {
 		if (why instanceof ImpossibleEvidenceException && !((ImpossibleEvidenceException) why).isTooImprobable()) {
-			say(words.getString("updateImpossible"));
+			sayRefused(words.getString("updateImpossible"));
 		} else if (why instanceof TableTooLargeException) {
 			say(words.getString("updateTooLarge"));
 		} else {
@@ -679,7 +710,23 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				updateLine.offerCopy(can.isEnabled() ? null : (String) can.getValue(Action.SHORT_DESCRIPTION));
 			}
 		}
-		updateLine.setVisible(waits);
+		updateLine.setVisible(waits && !refusal.isVisible()); // the refusal takes its place
+	}
+
+	/** Says above the canvas and in the status line why an observation wasn't added. */
+	private void sayRefused(String sentence) {
+		refusal.setSentence(sentence, null, null);
+		selectedAtRefusal = canvas.getSelectedNodes();
+		refusal.setVisible(true);
+		showUpdateLine();
+		say(sentence);
+	}
+
+	private void hideRefusal() {
+		if (refusal.isVisible()) {
+			refusal.setVisible(false);
+			showUpdateLine();
+		}
 	}
 
 	UpdateLine getUpdateLine() {
@@ -912,6 +959,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (!canvas.getSelectedNodes().equals(selectedAtNotice)) {
 			hideNotice();
 		}
+		if (!canvas.getSelectedNodes().equals(selectedAtRefusal)) {
+			hideRefusal();
+		}
 		if (!canvas.isPressed()) { // otherwise it opens with a click: a drag leaves the panel as it is, so that the canvas keeps its width
 			openPanel();
 		}
@@ -1068,6 +1118,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return;
 		}
 		hideNotice();
+		hideRefusal();
 		shown.read();
 		canvas.beliefsChanged();
 		refresh();
@@ -1132,7 +1183,71 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
 		refusedNow = true;
 		tellThePanel(node, observation, why);
-		say(BeliefUpdates.getReason(node, observation, why));
+		leaveOut(node, observation, BeliefUpdates.getReason(node, observation, why), false);
+	}
+
+	/** An observation that was left out. */
+	private static final class LeftOut {
+		private final String name, alone;
+		private final boolean impossible, inLine;
+
+		private LeftOut(String name, String alone, boolean impossible, boolean inLine) {
+			this.name = name;
+			this.alone = alone;
+			this.impossible = impossible;
+			this.inLine = inLine;
+		}
+	}
+
+	/** Collects what is left out of one update, so that all of it is said at once. */
+	private void leaveOut(TreeVariable node, Observation observation, String alone, boolean impossible) {
+		if (leftOut.isEmpty()) {
+			SwingUtilities.invokeLater(this::sayLeftOut); // the others of this update come now, before that
+		}
+		// a number that was just typed has the sentence beside its field
+		boolean inLine = observation.getNumber() == null || !numbers.asking;
+		leftOut.add(new LeftOut(nameOfLeftOut(node, observation), alone, impossible, inLine));
+	}
+
+	private String nameOfLeftOut(TreeVariable node, Observation observation) {
+		String name = shown.getName(node);
+		if (observation.getNumber() != null) {
+			return MessageFormat.format(words.getString(observation.getNumber().isValue() ? "refusedNumber" : "refusedRange"), name,
+					NumberTexts.observedCaption(observation.getNumber(), ((ProbabilisticNode) node).getNumericPart().getType()));
+		} else if (observation.getLikelihood() != null) {
+			return MessageFormat.format(words.getString("refusedUncertain"), name);
+		} else if (observation.getExcluded().size() > 1) {
+			return name + ": " + getExcludedText(node, observation);
+		}
+		return MessageFormat.format(words.getString(observation.isNot() ? "refusedStateNot" : "refusedState"), name,
+				node.getStateAt(observation.getState()));
+	}
+
+	private void sayLeftOut() {
+		if (leftOut.isEmpty()) {
+			return;
+		}
+		List<LeftOut> all = new ArrayList<>(leftOut);
+		leftOut.clear();
+		if (all.size() == 1) {
+			if (all.get(0).inLine) {
+				sayRefused(all.get(0).alone);
+			} else {
+				say(all.get(0).alone);
+			}
+			return;
+		}
+		String key = all.stream().allMatch(each -> each.impossible) ? "refusedSeveralImpossible" : "refusedSeveral";
+		List<String> names = all.stream().map(each -> each.name).collect(Collectors.toList());
+		String every = MessageFormat.format(words.getString(key), all.size(), String.join(", ", names));
+		if (all.size() > NAMED) {
+			String first = String.join(", ", names.subList(0, NAMED)) + " "
+					+ MessageFormat.format(words.getString("refusedAndMore"), all.size() - NAMED);
+			sayRefused(MessageFormat.format(words.getString(key), all.size(), first));
+			refusal.setTip(every);
+		} else {
+			sayRefused(every);
+		}
 	}
 
 	/** The panel of a number says it beside the field. */
@@ -1147,19 +1262,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 		refusedNow = true;
 		tellThePanel(node, observation, why);
-		String name = shown.getName(node), what;
-		if (observation.getNumber() != null) {
-			what = MessageFormat.format(words.getString(observation.getNumber().isValue() ? "refusedNumber" : "refusedRange"), name,
-					NumberTexts.observedCaption(observation.getNumber(), ((ProbabilisticNode) node).getNumericPart().getType()));
-		} else if (observation.getLikelihood() != null) {
-			what = MessageFormat.format(words.getString("refusedUncertain"), name);
-		} else if (observation.getExcluded().size() > 1) {
-			what = name + ": " + getExcludedText(node, observation);
-		} else {
-			what = MessageFormat.format(words.getString(observation.isNot() ? "refusedStateNot" : "refusedState"), name,
-					node.getStateAt(observation.getState()));
-		}
-		say(MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"), what));
+		String sentence = MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"),
+				nameOfLeftOut(node, observation));
+		leaveOut(node, observation, sentence, !why.isTooImprobable());
 	}
 
 	@Override
