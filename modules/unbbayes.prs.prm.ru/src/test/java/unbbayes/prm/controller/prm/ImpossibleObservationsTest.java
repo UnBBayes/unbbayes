@@ -103,11 +103,31 @@ public class ImpossibleObservationsTest {
 	/** A database can give thousands of observations: the message lists the first ones and counts the rest. */
 	@Test
 	public void aLongListOfObservationsIsCutShort() throws Exception {
+		String[] lines = messageOfAChain(PrmCompiler.LISTED_OBSERVATIONS + 5);
+		// why, the columns, the listed observations, how many more
+		assertEquals(PrmCompiler.LISTED_OBSERVATIONS + 3, lines.length);
+		assertEquals(MessageFormat.format(Texts.get("moreObservations"), 5), lines[lines.length - 1]);
+	}
+
+	/** "and 1 more" would take the line that the observation itself needs, so all are listed. */
+	@Test
+	public void oneMoreThanTheLimitIsListed() throws Exception {
+		String[] lines = messageOfAChain(PrmCompiler.LISTED_OBSERVATIONS + 1);
+		assertEquals(PrmCompiler.LISTED_OBSERVATIONS + 3, lines.length);
+		assertTrue(lines[lines.length - 1], lines[lines.length - 1].startsWith("PERSON "));
+	}
+
+	/**
+	 * @param observed how many persons to observe, each the child of the one before; the first one's value rules out the
+	 *            others'
+	 * @return the lines of the message
+	 */
+	private String[] messageOfAChain(int observed) throws Exception {
 		List<String> statements = new ArrayList<String>();
 		statements.add("CREATE TABLE PERSON (ID VARCHAR(5) NOT NULL PRIMARY KEY, MOTHER VARCHAR(5), X VARCHAR(5))");
 		statements.add("ALTER TABLE PERSON ADD CONSTRAINT FK_M FOREIGN KEY (MOTHER) REFERENCES PERSON (ID)");
 		statements.add("INSERT INTO PERSON VALUES ('p0', NULL, 'b')");
-		int ancestors = PrmCompiler.LISTED_OBSERVATIONS + 4;
+		int ancestors = observed - 1;
 		for (int i = 1; i <= ancestors; i++) {
 			String id = i == ancestors ? "r" : "p" + i;
 			statements.add("INSERT INTO PERSON VALUES ('" + id + "', 'p" + (i - 1) + "', 'a')");
@@ -120,12 +140,9 @@ public class ImpossibleObservationsTest {
 		prm.setCPD(type, new PotentialTable[] { table(null, .5f, .5f), table(rel, 1, 0, 0, 1) });
 		try {
 			compile(prm, "PERSON");
-			fail("the values are impossible");
+			throw new AssertionError("the values are impossible");
 		} catch (ImpossibleEvidenceException expected) {
-			String[] lines = expected.getMessage().split("\n");
-			// why, the columns, the listed observations, how many more
-			assertEquals(expected.getMessage(), PrmCompiler.LISTED_OBSERVATIONS + 3, lines.length);
-			assertEquals(MessageFormat.format(Texts.get("moreObservations"), 5), lines[lines.length - 1]);
+			return expected.getMessage().split("\n");
 		}
 	}
 

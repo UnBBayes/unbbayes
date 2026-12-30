@@ -148,7 +148,7 @@ public class PrmCompiler {
 		return resultNet;
 	}
 
-	/** How many observations the message lists before it only counts them: a database can give thousands. */
+	/** How many observations the message lists before it only counts the rest (two or more): a database can give thousands. */
 	static final int LISTED_OBSERVATIONS = 20;
 
 	/**
@@ -171,12 +171,13 @@ public class PrmCompiler {
 		Collections.sort(observations);
 		StringBuilder message = new StringBuilder(Texts.get(tooImprobable ? "tooImprobable" : "impossibleObservations"));
 		message.append('\n').append(MessageFormat.format(Texts.get("observedColumns"), String.join(", ", columns)));
-		for (int i = 0; i < observations.size() && i < LISTED_OBSERVATIONS; i++) {
+		// a single one more is listed: its line is as long as the count of what is left out
+		int listed = observations.size() > LISTED_OBSERVATIONS + 1 ? LISTED_OBSERVATIONS : observations.size();
+		for (int i = 0; i < listed; i++) {
 			message.append('\n').append(observations.get(i));
 		}
-		if (observations.size() > LISTED_OBSERVATIONS) {
-			message.append('\n').append(
-					MessageFormat.format(Texts.get("moreObservations"), observations.size() - LISTED_OBSERVATIONS));
+		if (observations.size() > listed) {
+			message.append('\n').append(MessageFormat.format(Texts.get("moreObservations"), observations.size() - listed));
 		}
 		return message.toString();
 	}
