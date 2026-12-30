@@ -262,6 +262,26 @@ public class MarginalOpinionEstimatorImplTest {
 		}
 	}
 
+	/**
+	 * With no state above one case, all is uncertainty: from 0 cases, or just below 0 by sampling noise, a state used to
+	 * come out as certain.
+	 */
+	@Test
+	void testAlmostNoCases() {
+		MarginalOpinionEstimatorImpl toTest = (MarginalOpinionEstimatorImpl) MarginalOpinionEstimatorImpl.getInstance();
+		// the variance of a node with no case at all, and 1 % more and less
+		for (double factor : new double[] { 0.99, 1, 1.01 }) {
+			List<StatisticalSummary> stats = new ArrayList<>();
+			for (double mean : new double[] { 0.2, 0.3, 0.5 }) {
+				double half = Math.sqrt(factor * mean * (1 - mean) / 2);
+				stats.add(new SummaryStatisticsOf(mean - half, mean + half).summary);
+			}
+			IOpinionDTO opinion = toTest.getOpinion(null, stats);
+			assertEquals(List.of(0f, 0f, 0f), opinion.getMarginals(), "factor " + factor);
+			assertEquals(1f, opinion.getEpistemicUncertainty(), 0f, "factor " + factor);
+		}
+	}
+
 	/** A belief above 1 is rounded to 1, and the others to 0; it used to become 0 itself. */
 	@Test
 	void testBeliefAboveOne() {

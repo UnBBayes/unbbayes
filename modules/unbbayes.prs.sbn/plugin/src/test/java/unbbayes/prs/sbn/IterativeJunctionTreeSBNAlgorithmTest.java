@@ -146,6 +146,31 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 		assertEquals(0.02f, few[2], 0.01f);
 	}
 
+	/**
+	 * The child of an uncertain parent doesn't follow a Dirichlet distribution exactly. Its belief plus its part of the
+	 * uncertainty is still the mean of the samples (#4662).
+	 */
+	@Test
+	final void propagateShowsTheMeansForTheChildOfAnUncertainParent() throws Exception {
+		File file = File.createTempFile("child", ".net");
+		file.deleteOnExit();
+		java.nio.file.Files.writeString(file.toPath(), "net { node_size = (0 0); name = \"N\"; tree = \"(P,C)\"; "
+				+ "UnBBayes_Count_Tables = \"P,C\"; }\n"
+				+ "node P { label = \"P\"; position = (10 10); states = (\"a\" \"b\"); }\n"
+				+ "node C { label = \"C\"; position = (10 90); states = (\"x\" \"y\" \"z\"); }\n"
+				+ "potential (P) { data = (20.0 30.0 ); }\n"
+				+ "potential (C | P) { data = ((30.0 10.0 10.0 ) (10.0 10.0 30.0 )); }\n");
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(file);
+		IterativeJunctionTreeSBNAlgorithm algorithm = compile(net);
+		algorithm.propagate();
+		TreeVariable child = (TreeVariable) net.getNode("C");
+		double[] expected = { 0.4 * 0.6 + 0.6 * 0.2, 0.2, 0.4 * 0.2 + 0.6 * 0.6 };
+		float uncertainty = child.getMarginalAt(3);
+		for (int state = 0; state < 3; state++) {
+			assertEquals(expected[state], child.getMarginalAt(state) + uncertainty / 3, 0.025, "state " + state);
+		}
+	}
+
 	/** A finding still gives 100 % without uncertainty, for two states and for three. */
 	@Test
 	final void propagateWithAFindingShowsItAsCertain() throws Exception {

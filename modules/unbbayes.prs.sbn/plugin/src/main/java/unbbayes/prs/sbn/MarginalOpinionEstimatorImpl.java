@@ -306,6 +306,10 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 					marginals.add((float) stat.getMean());
 				}
 				opinion = new OpinionDTO(marginals, 0f);
+			} else if (alphas.stream().noneMatch(alpha -> alpha > 1f)) {
+				// Almost nothing is known: no state has more than one case. Beliefs calculated from so few can come out
+				// as certain, where the number of cases is 0 or (by sampling noise) just below it.
+				opinion = new OpinionDTO(new ArrayList<>(Collections.nCopies(marginalStats.size(), 0f)), 1f);
 			} else {
 				// calculate opinion beliefs from alphas
 				opinion = calculateMultinomialOpinionBeliefsAndUncertainty(alphas);
@@ -334,7 +338,7 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	 * variance into its share, however many cases there are (#4662).
 	 * 
 	 * @param marginalStats : mean and variance of each state
-	 * @return the alpha parameters, or null if no state varies (there is no finite number of cases then)
+	 * @return the alpha parameters, or null if no state varies or the number of cases isn't a finite number
 	 */
 	private List<Float> calculateDirichletAlphaParameter(List<StatisticalSummary> marginalStats) {
 
@@ -348,10 +352,10 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 			spread += stat.getMean() * (1 - stat.getMean());
 			variance += stat.getVariance();
 		}
-		if (variance <= 0) {
+		double cases = spread / variance - 1;
+		if (!(variance > 0) || !Double.isFinite(cases)) {
 			return null;
 		}
-		double cases = spread / variance - 1;
 
 		List<Float> alphas = new ArrayList<>(marginalStats.size());
 		for (StatisticalSummary stat : marginalStats) {
