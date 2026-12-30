@@ -51,6 +51,19 @@ public class ArcKeepsTradeDependenceTest {
 		assertJoint();
 	}
 
+	/** After these arcs, an old clique of the other questions fits in no clique of a tree compiled from the arcs alone. */
+	@Test
+	public void arcsAmongOtherQuestionsThatNeedASecondCompilationKeepTheDependence() {
+		for (long question = 11; question <= 14; question++) {
+			engine.addQuestion(null, new Date(), question, 2, null);
+		}
+		long[][] arcs = { { 12, 13 }, { 10, 11 }, { 10, 14 }, { 11, 12 }, { 13, 14 }, { 10, 12 } };
+		for (long[] arc : arcs) {
+			addArc(arc[0], arc[1]);
+			assertJoint();
+		}
+	}
+
 	private void addArc(long parent, long child) {
 		engine.addQuestionAssumption(null, new Date(), child, Collections.singletonList(parent), null);
 	}
