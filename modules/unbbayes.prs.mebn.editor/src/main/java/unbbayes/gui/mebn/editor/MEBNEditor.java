@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.NodeNumber;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -1957,6 +1958,7 @@ public class MEBNEditor extends JPanel {
 							addAgain(added);
 						}
 					}
+					beliefs.shown(); // a question that failed leaves the old answer, and its steps may be others by now
 				}, clock);
 		if (!asked.start()) {
 			queryPanel.showState(); // it says who asks
@@ -2067,6 +2069,7 @@ public class MEBNEditor extends JPanel {
 		if (beliefs.getAnswer() == null) {
 			return; // the page says where the answer is
 		}
+		beliefs.shown(); // the steps of a number may be others now, after Undo too
 		if (beliefsStale) {
 			status.setText(words.get("beliefsStale"), words.get("askAgain"), () -> askAgain(true));
 		} else {
@@ -2132,6 +2135,37 @@ public class MEBNEditor extends JPanel {
 			header.views.setSelectedIndex(0);
 			leaveAsk(false); // the inspector shows the node
 			canvas.quietly(() -> open(node));
+		}
+
+		@Override
+		public void openAccuracy(ResidentNode node) {
+			if (mfragOf(node) == null) {
+				status.setText(words.get("beliefsNodeGone", node.getName()));
+				return;
+			}
+			header.views.setSelectedIndex(0);
+			leaveAsk(false);
+			canvas.quietly(() -> open(node));
+			selectionChanged();
+			openInspector(true);
+			parts.open(AccuracyPage::new, node);
+		}
+
+		@Override
+		public void useSteps(ResidentNode node, int steps) {
+			NodeNumber number = mfragOf(node) == null ? null : node.getNumber();
+			if (number == null) {
+				status.setText(words.get("beliefsNodeGone", node.getName()));
+				return;
+			}
+			NodeNumber more = new NodeNumber(number.getType(), steps, number.getOwnEdges());
+			if (partHost.editNode(node, words.get("stepSteps", node.getName()), null, () -> nodeEdits.getNumbers().change(node, more),
+					words.get("stepsNow", node.getName(), steps))) {
+				// the question of the answer that shows, not one asked since that was cancelled or failed
+				askedNode = answeredNode;
+				askedNames = answeredNames;
+				MEBNEditor.this.askAgain(true);
+			}
 		}
 
 		@Override

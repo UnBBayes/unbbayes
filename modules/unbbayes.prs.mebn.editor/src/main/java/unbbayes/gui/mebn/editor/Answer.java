@@ -349,6 +349,26 @@ final class Answer {
 				: NumberNetwork.text("CloseNotExact", nameOf(precision.getChild()), nameOf(precision.getParent()), precision.getParent().getStatesSize());
 	}
 
+	/** @return the number whose <i>Accuracy</i> says how close the answer about a node is; null if it is exact, or no page says it */
+	ResidentNode accuracyNode(Node node) {
+		if (!isApproximate(node)) {
+			return null;
+		}
+		AnswerPrecision precision = numbers.getAnswer().getPrecision(node);
+		Node used = !precision.isExact() && precision.getParent() != null ? precision.getParent() : isNumber(node) ? node : null;
+		ResidentNode resident = used == null ? null : residentOf(used);
+		return resident == null || resident.getNumber() == null ? null : resident;
+	}
+
+	/** @return whether nearly all of the answer about a number is in one step, so that it can be far off */
+	boolean isInOneStep(Node node) {
+		if (numbers == null || !isNumber(node) || numbers.getAnswer().getObserved(node) != null) {
+			return false;
+		}
+		unbbayes.actions.NumberAnswer number = numbers.getAnswer().getNumber(node);
+		return number != null && number.getWideStep() != null;
+	}
+
 	/** @return the network, for saving it and for its window */
 	ProbabilisticNetwork getNetwork() {
 		return network;

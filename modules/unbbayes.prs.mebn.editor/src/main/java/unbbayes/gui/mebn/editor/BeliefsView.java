@@ -81,6 +81,12 @@ class BeliefsView extends JPanel {
 		/** Opens the form of an observation of the node, with these entities chosen: what a number needs, which is measured. */
 		void addObservation(ResidentNode node, List<String> entities);
 
+		/** Opens the page <i>Accuracy</i> of a number. */
+		void openAccuracy(ResidentNode node);
+
+		/** Gives a number another number of steps, as one step of <i>Undo</i>, and asks again with what was added. */
+		void useSteps(ResidentNode node, int steps);
+
 		/** The columns have opened or closed. */
 		void columnsChanged();
 	}
@@ -152,6 +158,18 @@ class BeliefsView extends JPanel {
 	private final transient List<String> evidenceLines = new ArrayList<String>();
 	/** How an observation of the chosen number is added. */
 	private final JPanel measured = column();
+	/** <i>Accuracy…</i>, below why an answer is close. */
+	private final JPanel accuracy = column();
+	/** <i>Use 128 steps and ask</i>, when most of the answer about a number is in one step. */
+	private final JPanel moreSteps = column();
+	private final JTextArea moreStepsText = Look.wrapped("");
+	private final JButton useSteps = Look.button("beliefsUseSteps", "", null);
+	/** the numbers that these two are about */
+	private transient ResidentNode accurate, wide;
+	/** the steps that the button says, so that a click does that and nothing else */
+	private int nextSteps;
+	/** the node that the panel is about, for those two */
+	private transient Node inPanel;
 	private final JLabel knowTitle = new JLabel();
 	private transient NumberAnswerPanel numberPanel;
 	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
@@ -329,6 +347,15 @@ class BeliefsView extends JPanel {
 		numberPart.setName("beliefsNumber");
 		numberPart.setOpaque(false);
 		close.setName("beliefsClose");
+		JButton page = Look.link("beliefsAccuracy", words.get("beliefsAccuracy"));
+		page.addActionListener(e -> host.openAccuracy(accurate));
+		accuracy.add(page);
+		accuracy.setVisible(false);
+		moreStepsText.setName("beliefsMoreSteps");
+		useSteps.setText(words.get("beliefsUseSteps", 2)); // hidden until an answer needs it
+		useSteps.addActionListener(e -> host.useSteps(wide, nextSteps));
+		addTo(moreSteps, moreStepsText, space(6), useSteps, space(8));
+		moreSteps.setVisible(false);
 		value.setName("beliefsValue");
 		value.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(6), 0));
 		knowTitle.setText(words.get("beliefsKnowTitle"));
@@ -338,7 +365,7 @@ class BeliefsView extends JPanel {
 				answer.entitiesOf(canvas.getSelectedNode())));
 		addTo(measured, space(20), knowTitle, space(4), addObservation);
 		close.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(8), 0));
-		addTo(details, name, space(12), value, bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, measured, space(20), dependsHead, space(4), dependsNone, depends);
+		addTo(details, name, space(12), value, bars, numberPart, moreSteps, close, accuracy, missedHere, changed, fromKnowledgeBase, space(10), buttons, measured, space(20), dependsHead, space(4), dependsNone, depends);
 		panel.setName("beliefsPanel");
 		panel.setContent(details);
 		panel.addCloseListener(e -> columns().setPanelOpen(false));
@@ -481,6 +508,8 @@ class BeliefsView extends JPanel {
 		numberPart.removeAll();
 		numberPanel = null;
 		close.setVisible(false);
+		accuracy.setVisible(false);
+		moreSteps.setVisible(false);
 		evidence.setGroups(Collections.<NodeValueList.Group>emptyList());
 		depends.setGroups(Collections.<NodeValueList.Group>emptyList());
 	}
@@ -715,8 +744,11 @@ class BeliefsView extends JPanel {
 		// a number can't be observed in the answer\u0027s network, whose steps were chosen without that value
 		measured.setVisible(number && !observed && !answer.isKnown(node) && answer.residentOf(node) != null);
 		String why = answer.whyClose(node);
-		close.setText(why == null ? "" : why);
+		close.setText(why == null ? "" : words.get("beliefsCloseTitle") + "\n" + why);
 		close.setVisible(why != null);
+		accurate = answer.accuracyNode(node);
+		accuracy.setVisible(accurate != null);
+		showMoreSteps(node);
 		String numbers = "";
 		for (NewProbabilities each : answer.getMissed()) {
 			numbers = each.getNode() == node ? missedNumbers.about(each, answer.nameOf(node)) : numbers;
@@ -942,6 +974,31 @@ class BeliefsView extends JPanel {
 
 	void showLog() {
 		files.showText(words.get("showLog"), log(), question());
+	}
+
+	private static int mostStepsNext(ResidentNode node) {
+		return Math.min(NumberEdits.MOST_STEPS, 2 * node.getNumber().getWantedBins());
+	}
+
+	/** Fills <i>Use 128 steps and ask</i> again, because the steps of the number may have been changed since. */
+	void shown() {
+		if (answer != null && inPanel != null) {
+			showMoreSteps(inPanel);
+		}
+	}
+
+	private void showMoreSteps(Node node) {
+		inPanel = node;
+		wide = answer.isInOneStep(node) ? answer.residentOf(node) : null;
+		// a number given in shares has their steps, and its page has Steps off
+		boolean more = wide != null && wide.getNumber() != null && wide.getNumber().getWantedBins() < NumberEdits.MOST_STEPS
+				&& !NumberEdits.hasShares(wide);
+		if (more) {
+			nextSteps = mostStepsNext(wide);
+			moreStepsText.setText(words.get("beliefsStepsUndo", wide.getName(), nextSteps, wide.getNumber().getWantedBins()));
+			useSteps.setText(words.get("beliefsUseSteps", nextSteps));
+		}
+		moreSteps.setVisible(more);
 	}
 
 	/** The log has the probability of the evidence after the question and after each observation that is added or taken back. */

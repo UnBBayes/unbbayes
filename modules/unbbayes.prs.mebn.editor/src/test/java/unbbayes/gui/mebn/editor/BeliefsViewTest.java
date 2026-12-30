@@ -738,6 +738,47 @@ public class BeliefsViewTest {
 		});
 	}
 
+	@Test
+	public void useMoreStepsAsksTheQuestionThatShowsAndFollowsUndo() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			press("beliefsAccuracy");
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("2");
+			steps.postActionEvent();
+			return null;
+		});
+		ask("Temperature", "R1");
+		on(() -> { // another question, cancelled: the answer about the temperature stays
+			editor.openAsk();
+			editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode("Alarm"), Arrays.asList("R1"));
+			press("askNow");
+			press("queryStop");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			editor.getHeader().views.setSelectedIndex(2);
+			press("beliefsUseSteps");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals("Temperature(R1)", answer().nameOf(answer().getAsked()));
+			assertEquals("Use 8 steps and ask", ((JButton) part("beliefsUseSteps")).getText());
+			editor.getCanvas().undo();
+			return null;
+		});
+		on(() -> { // the window shows the change in a later event
+			assertEquals(2, editor.getModel().getDomainResidentNode("Temperature").getNumber().getWantedBins());
+			assertEquals("Use 4 steps and ask", ((JButton) part("beliefsUseSteps")).getText());
+			assertTrue(((JTextArea) part("beliefsMoreSteps")).getText().endsWith("in place of 2. Undo brings the 2 back."));
+			return null;
+		});
+	}
+
 	/** Copies a file, with one text in it replaced. */
 	private static void copy(File from, File to, String name, String old, String with) throws Exception {
 		String text = new String(Files.readAllBytes(new File(from, name).toPath()), StandardCharsets.UTF_8);
@@ -866,6 +907,43 @@ public class BeliefsViewTest {
 			((JTextField) part("number", JTextField.class)).setText("28");
 			press("addObservation");
 			assertEquals(before, countObservations());
+			return null;
+		});
+	}
+
+	@Test
+	public void anAnswerInOneStepIsAskedAgainWithTwiceTheSteps() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(((JTextArea) part("beliefsClose")).getText().startsWith("\u2248 Close, not exact"));
+			press("beliefsAccuracy");
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("2");
+			steps.postActionEvent();
+			return null;
+		});
+		ask("Temperature", "R1");
+		on(() -> {
+			assertTrue(status(), answer().isInOneStep(answer().getAsked()));
+			picture("one-step");
+			JButton use = (JButton) part("beliefsUseSteps");
+			assertEquals("Use 4 steps and ask", use.getText());
+			assertEquals("This changes the model: Temperature gets 4 steps in place of 2. Undo brings the 2 back.",
+					((JTextArea) part("beliefsMoreSteps")).getText());
+			press("beliefsAccuracy"); // to the page, where the steps are changed, and back
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("3");
+			steps.postActionEvent();
+			editor.getHeader().views.setSelectedIndex(2);
+			assertEquals("Use 6 steps and ask", use.getText());
+			use.doClick();
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(6, answer().residentOf(answer().getAsked()).getNumber().getWantedBins());
 			return null;
 		});
 	}

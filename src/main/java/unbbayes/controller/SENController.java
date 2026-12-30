@@ -1262,7 +1262,7 @@ public class SENController {
 	/** @return whether {@link #addStepsThere} can do something: nearly all of the answer is in one step, and the steps can change */
 	public boolean canAddStepsThere(ProbabilisticNode number) {
 		double[] wide = answer.getWideStep(number);
-		if (wide == null || !screen.isCompiled() || !(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) || steps.isEmpty()
+		if (wide == null || screen == null || !screen.isCompiled() || !(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) || steps.isEmpty()
 				|| steps.get(step).isAboutSteps() || !NumberOrStates.canChangeSteps(number)) {
 			return false;
 		}
