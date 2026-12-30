@@ -109,6 +109,9 @@ algumas palavras para si, como `type`, e essas não são carregadas. `true`, `fa
 chega a um deles falha. Uma linha sobre um nome como `?7` não é carregada: ali ele é uma variável
 e valeria para todas as entidades.
 
+Duas entidades não podem ter instâncias com o mesmo nome, como uma cidade `N1` e uma região `N1`. Um arquivo que as tem é
+recusado, com uma mensagem que diz o nome e os dois tipos: mude um dos dois.
+
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/light/02-kb-loaded.png#only-light)
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/dark/02-kb-loaded.png#only-dark)
 

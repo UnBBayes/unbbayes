@@ -200,7 +200,6 @@ public class FindingsLoadTest {
 				"(ASSERT (ISOWNSTARSHIP ST1 Z1))",
 				"(ASSERT (= (COLOUR ST1) RED))",
 				"(ASSERT (= (STARSHIPCLASS ST77) CRUISER))",
-				"(ASSERT (STARSHIP_LABEL Z1))",
 				"(ASSERT (= (OPERATORSPECIES ST1) ABSURD))"));
 		assertEquals(Arrays.asList(
 				"[4] StarshipClass(ST1) = TUGBOAT: not one of its states",
@@ -209,11 +208,24 @@ public class FindingsLoadTest {
 				"[7] IsOwnStarship(ST1, Z1) = true: IsOwnStarship takes 1 argument, not 2",
 				"[8] COLOUR(ST1) = RED: this model has no node COLOUR",
 				"[9] ST77 was added: no line declares it",
-				"[10] Z1: Z1 isn't a Starship",
-				"[11] OperatorSpecies(ST1) = ABSURD: not one of its states"), problems(load));
-		assertEquals(7, load.getProblems().stream().filter(FindingsLoad.Problem::isLeftOut).count());
+				"[10] OperatorSpecies(ST1) = ABSURD: not one of its states"), problems(load));
+		assertEquals(6, load.getProblems().stream().filter(FindingsLoad.Problem::isLeftOut).count());
 		assertEquals(1, load.countObservations());
 		assertEquals(Arrays.asList("ST77=Cruiser"), of(model, "StarshipClass"));
+	}
+
+	/** Leaving the second declaration out would answer without the entity, so nothing of such a file is loaded (#4413). */
+	@Test
+	public void aFileThatDeclaresOneNameForTwoTypesIsRefused() throws Exception {
+		String before = content(model);
+		try {
+			load(file("(ASSERT (STARSHIP_LABEL ST1))", "(ASSERT (ZONE_LABEL Z1))", "(ASSERT (STARSHIP_LABEL Z1))"));
+			fail("it was loaded");
+		} catch (FindingsLoad.SharedNameException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("Z1") && e.getMessage().contains("Zone")
+					&& e.getMessage().contains("Starship"));
+		}
+		assertEquals(before, content(model));
 	}
 
 	@Test

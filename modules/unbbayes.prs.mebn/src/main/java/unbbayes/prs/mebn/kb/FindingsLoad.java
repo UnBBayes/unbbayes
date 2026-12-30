@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.kb;
 
 import java.io.File;
+import java.text.MessageFormat;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import unbbayes.util.ResourceController;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -318,6 +320,58 @@ public final class FindingsLoad {
 		return new ArrayList<Problem>(unusable.values());
 	}
 
+	/** A file that gives one name to entities of two types (#4413). */
+	public static final class SharedNameException extends UBIOException {
+		private static final long serialVersionUID = 1L;
+
+		SharedNameException(String message) {
+			super(message);
+		}
+	}
+
+	/**
+	 * Refuses a file that would give one name to entities of two types, in itself or with the model's: an entity is known by its name
+	 * alone, so one of the two would be lost, and questions would get wrong numbers with no message (#4413). Capitals don't tell names
+	 * apart.
+	 *
+	 * @param model  the model the file is loaded into
+	 * @param source the lines of the file, as {@link KnowledgeBase#readFindings(File)} gave them
+	 * @throws SharedNameException with a message that names the entity and both types
+	 */
+	public static void refuseSharedNames(MultiEntityBayesianNetwork model, FindingsFile source) throws UBIOException {
+		ObjectEntityContainer entities = model.getObjectEntityContainer();
+		Map<String, ObjectEntity> labels = new HashMap<String, ObjectEntity>(); // a type, by its label as the file writes it
+		Map<String, ObjectEntity> typeOf = new HashMap<String, ObjectEntity>(); // a type of an entity, by the entity's name
+		for (ObjectEntity type : entities.getListEntity()) {
+			labels.put(key(type.getType().getName()), type);
+			for (ObjectEntityInstance instance : type.getInstanceList()) {
+				typeOf.put(key(instance.getName()), type);
+			}
+		}
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			labels.remove(key(node.getName()));
+		}
+		for (Statement statement : source.getStatements()) {
+			if (statement.isVariable() || statement.getName() == null || statement.getArguments().size() != 1
+					|| !"true".equals(statement.getValue())) {
+				continue;
+			}
+			ObjectEntity type = labels.get(key(statement.getName()));
+			String entity = statement.getArguments().get(0);
+			if (type == null) {
+				continue;
+			}
+			ObjectEntity other = typeOf.put(key(entity), type);
+			// an entity of a type is of the types above it too
+			if (other != null && !entities.getDescendantsAndSelf(other).contains(type)
+					&& !entities.getDescendantsAndSelf(type).contains(other)) {
+				throw new SharedNameException(MessageFormat.format(ResourceController.newInstance()
+						.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName()).getString("sharedEntityName"), entity,
+						other.getName(), type.getName()));
+			}
+		}
+	}
+
 	/**
 	 * Reads findings and compares them with the model, which stays as it was.
 	 *
@@ -334,6 +388,7 @@ public final class FindingsLoad {
 		FindingsFile source = file == null ? null : base.readFindings(file);
 		load.source = source;
 		if (source != null) {
+			refuseSharedNames(model, source); // here too: a knowledge base may not know the model
 			load.check(source);
 		}
 		load.before = new Content(model);
