@@ -5,10 +5,12 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
@@ -21,6 +23,7 @@ import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.ManchesterOWLExpressionParserFacade;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
@@ -62,6 +65,11 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 * {@link #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)}, so they are copied once.
 	 */
 	private MultiEntityBayesianNetwork mtheoryWithOntologyFindings;
+	/** true while {@link #fillFindings(ResidentNode)} notes what it read, which writes nothing */
+	private boolean reading;
+
+	/** Keeps the ontology to the observations of the model (#4947). */
+	private final OntologyObservations observations = new OntologyObservations();
 
 	/**
 	 * Loads the generative MTheory, then, the first time for a given MTheory, copies the findings its
@@ -79,6 +87,11 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 */
 	@Override
 	public void createGenerativeKnowledgeBase(MultiEntityBayesianNetwork mebn) {
+		if (mebn != mtheoryWithOntologyFindings) {
+			observations.clear();
+		} else {
+			takeOutRemovedObservations(mebn);
+		}
 		super.createGenerativeKnowledgeBase(mebn);
 		if (mebn == null || mebn == mtheoryWithOntologyFindings) {
 			return;
@@ -92,6 +105,51 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 				Debug.println(getClass(), "Could not read the findings of " + resident + " from the ontology", e);
 			}
 		}
+	}
+
+	/** What is read from the ontology is an observation of the model, so it is followed like the ones that the user adds (#4947). */
+	@Override
+	public void fillFindings(ResidentNode resident) {
+		super.fillFindings(resident);
+		if (resident.getMFrag().getMultiEntityBayesianNetwork() != mtheoryWithOntologyFindings) {
+			observations.clear();
+			mtheoryWithOntologyFindings = resident.getMFrag().getMultiEntityBayesianNetwork();
+		}
+		reading = true;
+		try {
+			for (RandomVariableFinding finding : resident.getRandomVariableFindingList()) {
+				try {
+					insertRandomVariableFinding(finding);
+				} catch (RuntimeException e) {
+					Debug.println(getClass(), "Could not follow " + finding, e);
+				}
+			}
+		} finally {
+			reading = false;
+		}
+	}
+
+	private void takeOutRemovedObservations(MultiEntityBayesianNetwork mebn) {
+		observations.takeOutRemoved(mebn, getDefaultOWLReasoner(), () -> {
+			setIsToResetCache(true); // or a removed observation is still found in what was read before
+			resetCache();
+		});
+	}
+
+	@Override
+	protected void addFindingAxioms(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		// a fact that the ontology has already, or that follows from it, isn't written a second time
+		if (!observations.count(finding, axioms, getDefaultOWLReasoner()) && !reading) {
+			super.addFindingAxioms(finding, axioms);
+		}
+	}
+
+	@Override
+	public void saveFindings(MultiEntityBayesianNetwork mebn, File file) {
+		if (mebn == mtheoryWithOntologyFindings) {
+			takeOutRemovedObservations(mebn);
+		}
+		super.saveFindings(mebn, file);
 	}
 
 	public static KnowledgeBase getInstance(MultiEntityBayesianNetwork mebn, IMEBNMediator mediator) {

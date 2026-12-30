@@ -1,6 +1,10 @@
 package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import java.io.File;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
+import unbbayes.io.mebn.SafeSave;
+import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -947,12 +951,17 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		// add axioms and apply changes
 		if (!axiomsToInclude.isEmpty()) {
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxioms(this.getDefaultOWLReasoner().getRootOntology(), axiomsToInclude);
+			addFindingAxioms(randomVariableFinding, axiomsToInclude);
 			Debug.println(this.getClass(), "Added finding " + randomVariableFinding + " to property " + iri + " and subject " + subject);
 		} else {
 			Debug.println(this.getClass(), "No axiom could be generated from random variable finding " + randomVariableFinding);
 		}
 
+	}
+
+	/** Adds to the ontology what states a finding. */
+	protected void addFindingAxioms(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxioms(this.getDefaultOWLReasoner().getRootOntology(), axioms);
 	}
 
 	/**
@@ -1159,9 +1168,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 
 		if (file == null) {
 			try {
-				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager()
-						.saveOntology(this.getDefaultOWLReasoner().getRootOntology());
-			} catch (OWLOntologyStorageException e) {
+				saveOverItsFile(this.getDefaultOWLReasoner().getRootOntology());
+			} catch (OWLOntologyStorageException | IOException e) {
 				OWLReasoner reasoner = this.getDefaultOWLReasoner();
 				if (reasoner != null) {
 					throw new IllegalArgumentException("Could not save current ontology: " + reasoner.getRootOntology(),
@@ -1183,6 +1191,19 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				throw new RuntimeException(e);
 			}
 		}
+	}
+
+	/** Saves an ontology where it came from. The old file stays if writing fails, as with File &gt; Save. */
+	private static void saveOverItsFile(OWLOntology ontology) throws OWLOntologyStorageException, IOException {
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		IRI document = manager.getOntologyDocumentIRI(ontology);
+		if (!"file".equals(document.getScheme())) {
+			manager.saveOntology(ontology);
+			return;
+		}
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		manager.saveOntology(ontology, content);
+		SafeSave.write(new File(document.toURI()), content.toByteArray());
 	}
 
 	/**
