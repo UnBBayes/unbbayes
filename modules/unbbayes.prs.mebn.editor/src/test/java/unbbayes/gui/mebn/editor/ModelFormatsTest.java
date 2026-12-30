@@ -33,6 +33,7 @@ import org.semanticweb.owlapi.model.IRI;
 
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
+import unbbayes.gui.OpenAs;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
@@ -261,9 +262,11 @@ public class ModelFormatsTest {
 		on(() -> {
 			MEBNEditorWindow asks = new MEBNEditorWindow(new MultiEntityBayesianNetwork("Model"), holder) {
 				@Override
-				BaseIO askFormat(List<BaseIO> formats) {
-					formats.forEach(one -> offered.add(one.getName()));
-					return formats.stream().filter(one -> one.getName().equals(answer[0])).findFirst().orElse(null);
+				OpenAs.Question question() {
+					return (text, formats) -> {
+						formats.forEach(one -> offered.add(one.getName()));
+						return formats.stream().filter(one -> one.getName().equals(answer[0])).findFirst().orElse(null);
+					};
 				}
 			};
 			windows.add((MEBNEditorWindow) asks.openFile(STAR_TREK));

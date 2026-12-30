@@ -11,8 +11,6 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import java.io.File;
 import java.io.IOException;
-import java.util.List;
-import java.util.ResourceBundle;
 
 import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
@@ -224,14 +222,12 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		try {
 			graph = io.load(file);
 		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException several) {
-			// if a format was sure of the file and failed, only the common question says what failed
-			OpenAs.Read read = several.getFailedIO() == null ? null : OpenAs.read(this, file, several);
-			BaseIO chosen = several.getFailedIO() == null ? askFormat(several.getIOs()) : read == null ? null : read.io;
-			if (chosen == null) {
+			OpenAs.Read read = OpenAs.read(file, several, question());
+			if (read == null) {
 				dispose();
 				return null; // the main window takes it that the user cancelled
 			}
-			graph = read == null ? chosen.load(file) : read.graph;
+			graph = read.graph;
 		}
 		if (!(graph instanceof MultiEntityBayesianNetwork)) {
 			throw new IOException(words.get("notAModel", file.getName()));
@@ -292,13 +288,9 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 				() -> JOptionPane.showMessageDialog(classic, message, title, JOptionPane.INFORMATION_MESSAGE));
 	}
 
-	/** Asks which format to read a file in, with the question of the classic editor. @return null if the user cancelled */
-	BaseIO askFormat(List<BaseIO> formats) {
-		ResourceBundle main = ResourceController.newInstance().getBundle(unbbayes.gui.resources.GuiResources.class.getName());
-		String[] names = FileExtensionIODelegator.getNamesFromIOs(formats);
-		Object chosen = JOptionPane.showInputDialog(this, main.getString("IOConflictMessage"), main.getString("IOConflictTitle"),
-				JOptionPane.INFORMATION_MESSAGE, null, names, names[0]);
-		return chosen == null ? null : FileExtensionIODelegator.findIOByName(formats, (String) chosen);
+	/** How the window asks which format to read a file in, when more than one can. */
+	OpenAs.Question question() {
+		return OpenAs.dialog(this);
 	}
 
 	@Override
