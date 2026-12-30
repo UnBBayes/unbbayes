@@ -181,7 +181,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
         {listed ? messages.account.galleryTab : messages.examplesHeading}
       </h2>
       {listed ? (
-        <GalleryCards messages={messages} models={listed} fetcher={fetcher} />
+        <GalleryCards messages={messages} models={listed} fetcher={fetcher} open={open} />
       ) : (
       <ul className="home-examples">
         {EXAMPLES.map((example) => {
