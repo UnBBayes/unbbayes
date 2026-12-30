@@ -136,6 +136,8 @@ public class GuiResources extends ListResourceBundle {
 		{"nodePanelOptions","Options"},
 		{"nodePanelValuesOne","1 case: {0}"},
 		{"modelTableValue","Value"},
+		{"tableStateHeading","State"},
+		{"tableProbabilityHeading","Probability"},
 		{"modelTableValuesMean","Any number. More is better, so a cost is a number below zero."},
 			{ "modelTableViews", "View of the table" },
 			{ "modelPageCases", "Cases" },

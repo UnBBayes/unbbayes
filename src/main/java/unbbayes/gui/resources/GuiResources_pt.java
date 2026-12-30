@@ -116,7 +116,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodeGraphName","Nó"},
 		{"closeButton", "Fechar"},
 	
-		{"likelihoodName", "Likelihood"},
+		{"likelihoodName", "Verossimilhança"},
 		
 		{"LookAndFeelUnsupportedException","Não suporta esse tema: "},
 		{"LookAndFeelClassNotFoundException","A classe desse tema não foi encontrada: "},
@@ -134,6 +134,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodePanelOptions","Opções"},
 		{"nodePanelValuesOne","1 caso: {0}"},
 		{"modelTableValue","Valor"},
+		{"tableStateHeading","Estado"},
+		{"tableProbabilityHeading","Probabilidade"},
 		{"modelTableValuesMean","Qualquer número. Quanto maior, melhor: um custo é um número abaixo de zero."},
 			{ "modelTableViews", "Vis\u00E3o da tabela" },
 			{ "modelPageCases", "Casos" },
