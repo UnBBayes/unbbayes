@@ -53,16 +53,19 @@ final class QueryRun {
 	private final LongSupplier clock;
 	private final long started;
 	/** Told when the engine has ended; null once nobody wants to know. */
+	private final Consumer<SSBN> prepare;
 	private Consumer<Result> listener;
 	private volatile boolean cancelled;
 	private boolean abandoned;
 
 	/**
 	 * @param asker    the file or model that is asked, as the other windows name it
+	 * @param prepare  gets an answer that the evidence allows, on the engine's thread: for what takes long to make of it
 	 * @param listener is told on the interface thread when the engine has ended
 	 * @param clock    the time in milliseconds
 	 */
-	QueryRun(String asker, ModelController commands, Query query, Consumer<Result> listener, LongSupplier clock) {
+	QueryRun(String asker, ModelController commands, Query query, Consumer<SSBN> prepare, Consumer<Result> listener, LongSupplier clock) {
+		this.prepare = prepare;
 		this.asker = asker;
 		this.commands = commands;
 		this.query = query;
@@ -105,6 +108,9 @@ final class QueryRun {
 			}
 			if (answer.isFindingsImpossible()) { // also findings that this network doesn't have (#4652)
 				outcome = FindingsCheck.Outcome.IMPOSSIBLE;
+			}
+			if (outcome == FindingsCheck.Outcome.ANSWERED && !cancelled) {
+				prepare.accept(answer);
 			}
 		} catch (QueryCancelledException e) {
 			stopped = true;

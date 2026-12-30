@@ -150,6 +150,14 @@ public final class WindowAnswer {
 		numberListeners.add(listener);
 	}
 
+	/**
+	 * @param listener one that {@link #addNumberListener} got; it isn't called any more
+	 * @since 5.0
+	 */
+	public void removeNumberListener(Runnable listener) {
+		numberListeners.remove(listener);
+	}
+
 	/** @return whether {@link #compiled} was called */
 	synchronized boolean isCompiled() {
 		return network != null;
