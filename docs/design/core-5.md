@@ -750,7 +750,7 @@ waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *T
 | *View*: Zoom In (⌘+), Zoom Out (⌘−), Zoom to Fit (⇧⌘1) | **+**, **−** and **Fit** at the bottom right of the canvas, and the same menu |
 | *View › Actual Size* (⌘0) | The same menu. The status line shows the zoom |
 | Move around the canvas: drag with the middle button, or with Space held | The same |
-| Light, dark and system theme (3 buttons) | One button at the top right, and *View › Look and Feel*, where the theme that is on has a round mark |
+| Light, dark and system theme (3 buttons) | One button at the top right, and *View › Look and Feel*, where the theme that is on has a round mark. The button shows what the window is, also with *Match System*: a sun in light, a moon in dark ([#4688](https://github.com/UnBBayes/unbbayes/issues/4688)) |
 | Cascade, tile, tile top to bottom (3 buttons) | The *Window* menu, with *Tabs* to go back. See [side by side](#two-networks-side-by-side) |
 | User guide, Assistant, plug-in buttons | The right end of the tool bar, and the *Help* and *Plugins* menus |
 | *Plugins › Reload Plugins* | The same menu |

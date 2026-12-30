@@ -349,6 +349,11 @@ public class NetworkBeliefsTest {
 			assertFalse("a decision has no probabilities", find(beliefs().getDetails(), "whatChanged").isShowing());
 			assertEquals("Seismic test?, expected value. yes, best choice " + String.format("%.1f", 22.5) + ". no "
 					+ String.format("%.1f", 20.0), beliefs().getCanvas().getAccessibleContext().getAccessibleDescription());
+			window.setDecimals(2); // the decimals of the options are those of the expected values too
+			assertEquals("yes  " + String.format("%.2f", 22.5), beliefs().getMostLikelyText(network.getNode("Test")));
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.endsWith(". no " + String.format("%.2f", 20.0)));
+			window.setDecimals(1);
 			beliefs().choose(network.getNode("Cost"));
 			beliefs().observe((TreeVariable) network.getNode("Test"), Observation.is(1));
 		});
@@ -401,6 +406,29 @@ public class NetworkBeliefsTest {
 			assertEquals("These numbers assume the best choice: First = \u201cs1\u201d.", beliefs().getAssumedSentence(seen));
 			assertNull(beliefs().getAssumedSentence(second));
 		});
+	}
+
+	/** Two assumed choices are joined by <i>and</i>. The plan never assumes more: it looks two decisions ahead (#2993). */
+	@Test
+	public void theSentenceListsTwoAssumedChoices() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("two decisions");
+		Node a = addNode(network, new DecisionNode(), "A", 2), b = addNode(network, new DecisionNode(), "B", 2);
+		Node seen = addNode(network, new ProbabilisticNode(), "Seen", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { a, b }, { a, seen }, { b, seen }, { a, utility }, { b, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) { // it differs with each choice, or there would be nothing to assume
+			chances.setValue(i, i % 2 == 0 ? (i / 2 + 1) / 10f : 1 - (i / 2 + 1) / 10f);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < utilities.tableSize(); i++) {
+			utilities.setValue(i, 10 * i); // the last option of each is the best
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> assertEquals("These numbers assume the best choices: A = \u201cs1\u201d and B = \u201cs1\u201d.",
+				beliefs().getAssumedSentence(seen)));
 	}
 
 	private static Node addNode(ProbabilisticNetwork network, Node node, String name, int states) {
@@ -996,11 +1024,21 @@ public class NetworkBeliefsTest {
 	}
 
 	/** Like absorption: an update deletes the nodes with a state observed. What it says before that is up to the test. */
-	private static final class Changing extends JunctionTreeAlgorithm {
+	public static final class Changing extends JunctionTreeAlgorithm { // a copy makes its own
 		private Function<Changing, List<INode>> answer = Changing::observed;
 		private boolean newProbabilities;
 		private volatile int updates;
 		private volatile RuntimeException refusal;
+		private static volatile boolean failNextCompile;
+
+		@Override
+		public void run() {
+			if (failNextCompile) {
+				failNextCompile = false;
+				throw new IllegalStateException("not this network");
+			}
+			super.run();
+		}
 
 		private List<INode> observed() {
 			List<INode> all = new ArrayList<INode>();
@@ -1035,6 +1073,7 @@ public class NetworkBeliefsTest {
 			}
 			List<INode> gone = observed();
 			super.propagate();
+			JunctionTreeAlgorithm.checkEvidence(this); // before anything goes
 			gone.forEach(node -> getNet().removeNode((Node) node));
 		}
 	}
@@ -1810,6 +1849,89 @@ public class NetworkBeliefsTest {
 			node.getProbabilityFunction().setValue(i, cells[i]);
 		}
 		return node;
+	}
+
+	/** <i>Update a copy</i> updates a copy, and leaves this network and its waiting evidence as they were (#3001). */
+	@Test
+	public void updateACopyLeavesTheNetworkAsItWas() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		List<NetworkWindow> before = networkWindows();
+		EdtTestSupport.runOnEdt(() -> {
+			window.validate();
+			assertTrue("the blue button is at the right end", find(window, "updateHere").getX() < find(window, "updateCopy").getX());
+			((JButton) find(window, "updateCopy")).doClick(0);
+		});
+		await(() -> networkWindows().size() == before.size() + 1
+				&& networkWindows().stream().anyMatch(w -> !before.contains(w) && w.getSingleEntityNetwork().getNode("X") == null));
+		EdtTestSupport.runOnEdt(() -> {
+			assertNotNull(node("X"));
+			assertEquals(1, observed().size());
+			assertTrue(beliefs().getUpdates().isOutOfDate());
+		});
+	}
+
+	/** <i>Open a copy</i> takes what waits for such an update along (#3001). */
+	@Test
+	public void aCopyHasTheEvidenceThatWaits() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		NetworkWindow[] copy = new NetworkWindow[1];
+		EdtTestSupport.runOnEdt(() -> copy[0] = window.getUnbbayesFrame().openCopy(window));
+		await(() -> !copy[0].isCompiling() && copy[0].getBeliefs() != null
+				&& copy[0].getBeliefs().getUpdates().getObservations().size() == 1);
+	}
+
+	/** Evidence that can't all be true: no copy stays, and this window says why (#3001). */
+	@Test
+	public void anImpossibleUpdateOfACopyOpensNone() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("L", 0);
+		click("E", 1);
+		List<NetworkWindow> before = networkWindows();
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateCopy")).doClick(0));
+		await(() -> word("updateImpossible").equals(window.getStatus().getText()));
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before, networkWindows());
+			assertEquals(2, observed().size());
+		});
+	}
+
+	/** A copy that doesn't compile isn't updated, and doesn't stay. */
+	@Test
+	public void aCopyThatDoesNotCompileIsNotUpdated() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Changing algorithm = switchToChanging(new Changing());
+		click("L", 0);
+		List<NetworkWindow> before = networkWindows();
+		List<String> messages = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			Changing.failNextCompile = true;
+			((JButton) find(window, "updateCopy")).doClick(0);
+			List<NetworkWindow> copies = networkWindows();
+			copies.removeAll(before);
+			copies.get(0).getController().getSENController().setErrorReporter((title, message) -> messages.add(message));
+		});
+		await(() -> word("updateCopyNotPossible").equals(window.getStatus().getText()));
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.singletonList("not this network"), messages);
+			assertEquals(before, networkWindows());
+			assertEquals(1, observed().size());
+			assertEquals(0, algorithm.updates);
+		});
+	}
+
+	private List<NetworkWindow> networkWindows() {
+		return Arrays.stream(window.getUnbbayesFrame().getDesktop().getAllFrames()).filter(NetworkWindow.class::isInstance)
+				.map(NetworkWindow.class::cast).collect(Collectors.toList());
 	}
 
 	@Test
@@ -3555,6 +3677,9 @@ public class NetworkBeliefsTest {
 			picture(look, "old-");
 			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(true));
 			await(() -> !beliefs().getUpdates().isOutOfDate());
+			switchToChanging(new Changing());
+			click("B", 0);
+			picture(look, "copy-");
 		}
 	}
 

@@ -261,7 +261,7 @@ public class MainMenusTest {
 		for (Component bar : frame.getContentPane().getComponents()) {
 			if (bar instanceof MainToolBar) {
 				for (Component tool : ((MainToolBar) bar).getComponents()) {
-					if (tool instanceof WordTool && ((WordTool) tool).getText().equals(words.getString("barTheme"))) {
+					if (tool instanceof WordTool && "barTheme".equals(tool.getName())) {
 						((WordTool) tool).doClick(0);
 					}
 				}

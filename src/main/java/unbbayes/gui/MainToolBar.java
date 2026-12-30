@@ -17,6 +17,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.JToolBar;
 import javax.swing.Timer;
 
+import com.formdev.flatlaf.FlatLaf;
+
 import unbbayes.controller.IconController;
 
 /**
@@ -44,6 +46,8 @@ final class MainToolBar extends WordToolBar {
 	/** The line after the plug-ins' buttons. */
 	private final Component afterPlugIns;
 	private final Timer look = new Timer(LOOK_EVERY, e -> refresh());
+	/** The button of the themes. Null until {@link #addThemes}: {@link #updateUI()} already runs in the constructor. */
+	private WordTool themeTool;
 
 	/**
 	 * @param words   the texts of the main window
@@ -103,10 +107,36 @@ final class MainToolBar extends WordToolBar {
 
 	/** One button for the three themes. */
 	void addThemes(ActionListener light, ActionListener dark, ActionListener system) {
-		IconController icons = IconController.getInstance();
 		JPopupMenu menu = new JPopupMenu();
 		ThemeItems.addTo(menu, words, light, dark, system);
-		addTool(WordTool.menu(icons.getMetalIcon(), words.getString("barTheme"), menu).shapeOnly());
+		themeTool = addTool(WordTool.menu(IconController.getInstance().getMetalIcon(), words.getString("barThemeLight"), menu)
+				.shapeOnly());
+		themeTool.setName("barTheme");
+		showTheme();
+	}
+
+	/** A change of the theme, from this button's menu or from <i>View</i>, comes through here. */
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (themeTool != null) {
+			showTheme();
+		}
+	}
+
+	/**
+	 * Gives the theme's button the shape and the words of what the window is now: a sun in light, a moon in dark (#4688).
+	 * It goes by the window and never asks the system, which UnBBayes does only at the start and when <i>Match System</i>
+	 * is chosen.
+	 */
+	private void showTheme() {
+		boolean dark = FlatLaf.isLafDark();
+		IconController icons = IconController.getInstance();
+		themeTool.setIcon(dark ? icons.getMotifIcon() : icons.getMetalIcon());
+		String key = Theme.shown() == Theme.SYSTEM ? (dark ? "barThemeSystemDark" : "barThemeSystemLight")
+				: dark ? "barThemeDark" : "barThemeLight";
+		themeTool.setText(words.getString(key));
+		themeTool.getAccessibleContext().setAccessibleName(words.getString(key));
 	}
 
 	void addGuide(ActionListener action) {

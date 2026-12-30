@@ -106,5 +106,5 @@ function Shown({ messages, model, fetcher }: { messages: Messages; model: Model;
   };
   // everything that says why it can't be used says it of a model, not of a shared network
   const forModel = useMemo(() => ({ ...messages, account: { ...messages.account, viewOnlyWhy: messages.gallery.modelWhy } }), [messages]);
-  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), copying, evidence }} />;
+  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), copying, evidence, about: model.about }} />;
 }

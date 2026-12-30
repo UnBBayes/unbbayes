@@ -3,6 +3,7 @@
  */
 package unbbayes.prs.bn.inference.extension;
 
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -721,6 +722,11 @@ public abstract class AbstractAssetNetAlgorithm extends JunctionTreeLPEAlgorithm
 	 * 4 - the new network is compiled (the junction tree is re-generated) based on the new structure and cpts, so that
 	 * a near-optimal collection of cliques is guaranteed by using the same heuristics of a normal junction tree compilation;
 	 * <br/>
+	 * 5 - the new junction tree is filled with the joint probability of the old one, because the conditional tables can't express
+	 * every dependence the old cliques held. If a clique of the old tree fits in no clique of the new one, the network is
+	 * compiled once more, in full, with the variables of each old clique linked. A clique may then be larger than the arcs
+	 * alone need. If a clique of the old tree has no probability left at all, the conditional tables are what remains.
+	 * <br/>
 	 * <br/>
 	 * CAUTION: this method does not perform any synchronization with asset networks
 	 * (e.g. keeping same clique structures, mappings, or indexes), because
@@ -807,6 +813,10 @@ public abstract class AbstractAssetNetAlgorithm extends JunctionTreeLPEAlgorithm
 //		}
 		
 		
+		// The cliques may hold dependences that no conditional table can express (MarkovEngine's conditional trades make them),
+		// and compiling fills every clique from the conditional tables. So keep what the cliques hold now (issue #4470).
+		List<PotentialTable> oldJoint = getJunctionTreeFactors(net);
+		
 		// compile junction tree, considering the new edges
 		try {
 			run();
@@ -820,6 +830,13 @@ public abstract class AbstractAssetNetAlgorithm extends JunctionTreeLPEAlgorithm
 			throw new RuntimeException(e);
 		}
 		
+		
+		// adding arcs changes no probability, so give the new junction tree the joint distribution of the old one
+		if (!setJointFromFactors(net, oldJoint)) {
+			// an old clique fits in no new one: compile again, linking the variables of each old clique
+			compileKeepingTogether(net, oldJoint);
+			setJointFromFactors(net, oldJoint);
+		}
 		
 		// all the following code was commented out, because we don't need to udpate clique potentials, since we appended edges to cpts which were updated based on the old clique potentials
 		
@@ -947,6 +964,151 @@ public abstract class AbstractAssetNetAlgorithm extends JunctionTreeLPEAlgorithm
 		
 		// return the generated edges
 		return ret;
+	}
+	
+	/**
+	 * Splits the joint probability of a compiled network into factors of its junction tree: a copy of each clique table,
+	 * divided by the table of the separator to its parent clique. The product of the factors is the joint probability.
+	 * @param net : a compiled network
+	 * @return the factors, or null if there is no junction tree with exact probabilities to take them from. A clique without
+	 * any probability left (trades at 0 or 1 can do that) counts as none: its zeros would spread over the new tree.
+	 */
+	private List<PotentialTable> getJunctionTreeFactors(ProbabilisticNetwork net) {
+		IJunctionTree jt = net.getJunctionTree();
+		if (jt == null || jt.getCliques() == null || jt.getCliques().isEmpty() || jt.isUsingApproximation()) {
+			return null;
+		}
+		List<PotentialTable> factors = new ArrayList<PotentialTable>(jt.getCliques().size());
+		for (Clique clique : jt.getCliques()) {
+			PotentialTable factor = (PotentialTable) clique.getProbabilityFunction().clone();
+			float total = 0f;
+			for (int i = 0; i < factor.tableSize(); i++) {
+				total += factor.getValue(i);
+			}
+			if (!(total > 0f)) {
+				return null;
+			}
+			if (clique.getParent() != null) {
+				Separator sep = jt.getSeparator(clique, clique.getParent());
+				if (sep != null && !sep.getNodes().isEmpty()) {
+					PotentialTable divisor = (PotentialTable) sep.getProbabilityFunction().clone();
+					for (int i = 0; i < divisor.tableSize(); i++) {
+						if (divisor.getValue(i) == 0f) {
+							// the clique has only zeros there too, and the division of tables would make 0/0 a NaN
+							divisor.setValue(i, 1f);
+						}
+					}
+					factor.opTab(divisor, PotentialTable.DIVISION_OPERATOR);
+				}
+			}
+			factors.add(factor);
+		}
+		return factors;
+	}
+	
+	/**
+	 * Fills the junction tree of a network with the product of the given factors and propagates, so that it holds
+	 * the same joint probability as the junction tree the factors came from.
+	 * Nothing is changed if the variables of some factor are not together in any clique of the new junction tree: it
+	 * then can't hold that joint probability, and keeps what the compilation read from the conditional tables.
+	 * @param net : a compiled network with the same nodes the factors are about
+	 * @param factors : as returned by {@link #getJunctionTreeFactors(ProbabilisticNetwork)}; null is ignored
+	 */
+	private boolean setJointFromFactors(ProbabilisticNetwork net, List<PotentialTable> factors) {
+		IJunctionTree jt = net.getJunctionTree();
+		if (factors == null || jt == null || jt.isUsingApproximation()) {
+			return true;	// there is nothing a second compilation could keep
+		}
+		List<Clique> homes = new ArrayList<Clique>(factors.size());
+		for (PotentialTable factor : factors) {
+			List<INode> variables = new ArrayList<INode>(factor.getVariablesSize());
+			for (int i = 0; i < factor.getVariablesSize(); i++) {
+				variables.add(factor.getVariableAt(i));
+			}
+			List<Clique> cliques = jt.getCliquesContainingAllNodes(variables, 1);
+			if (cliques == null || cliques.isEmpty()) {
+				Debug.println(getClass(), "No clique contains " + variables);
+				return false;
+			}
+			homes.add(cliques.get(0));
+		}
+		for (Clique clique : jt.getCliques()) {
+			clique.getProbabilityFunction().fillTable(1f);
+		}
+		for (Separator sep : jt.getSeparators()) {
+			// uniform, so that a message multiplies a clique by numbers around 1. Starting at 1, a clique with many
+			// neighbors gets the product of as many small numbers, which is 0 for a float.
+			if (sep.getProbabilityFunction().tableSize() > 0) {
+				sep.getProbabilityFunction().fillTable(1f / sep.getProbabilityFunction().tableSize());
+			}
+		}
+		for (int i = 0; i < factors.size(); i++) {
+			homes.get(i).getProbabilityFunction().opTab(factors.get(i), PotentialTable.PRODUCT_OPERATOR);
+		}
+		try {
+			// the propagation expects tables of probabilities: a clique that got no factor is all ones, and many of them overflow
+			for (Clique clique : jt.getCliques()) {
+				clique.normalize();
+			}
+			jt.consistency();
+		} catch (Exception e) {
+			throw new RuntimeException("Unable to propagate the probabilities into the new junction tree.", e);
+		}
+		// what a reset returns to
+		for (Clique clique : jt.getCliques()) {
+			clique.getProbabilityFunction().copyData();
+		}
+		for (Separator sep : jt.getSeparators()) {
+			sep.getProbabilityFunction().copyData();
+		}
+		for (Node node : net.getNodes()) {
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).updateMarginal();
+			}
+		}
+		return true;
+	}
+	
+	/**
+	 * Compiles the network in full, with the variables of each factor linked to each other in the moral graph, so that every
+	 * factor fits in a clique of the new tree. {@link ProbabilisticNetwork#getMarkovArcsToBeForced()} is restored afterwards.
+	 * @param net : the network to compile
+	 * @param factors : as given by {@link #getJunctionTreeFactors(ProbabilisticNetwork)}
+	 */
+	private void compileKeepingTogether(ProbabilisticNetwork net, List<PotentialTable> factors) {
+		Collection<Edge> previous = net.getMarkovArcsToBeForced();
+		List<Edge> forced = new ArrayList<Edge>();
+		if (previous != null) {
+			forced.addAll(previous);
+		}
+		Set<List<Node>> linked = new HashSet<List<Node>>();
+		for (PotentialTable factor : factors) {
+			for (int i = 0; i < factor.getVariablesSize(); i++) {
+				for (int j = i + 1; j < factor.getVariablesSize(); j++) {
+					Node first = (Node) factor.getVariableAt(i);
+					Node second = (Node) factor.getVariableAt(j);
+					if (first.getParentNodes().contains(second) || first.getChildNodes().contains(second)
+							|| linked.contains(Arrays.asList(second, first)) || !linked.add(Arrays.asList(first, second))) {
+						continue;
+					}
+					forced.add(new Edge(first, second));
+				}
+			}
+		}
+		net.setMarkovArcsToBeForced(forced);
+		try {
+			compileInFull();
+		} finally {
+			net.setMarkovArcsToBeForced(previous);
+		}
+	}
+	
+	/**
+	 * Compiles the network without reusing anything of the previous junction tree. Here it is {@link #run()}; an algorithm
+	 * whose compilation reuses the previous tree overrides this.
+	 */
+	protected void compileInFull() {
+		run();
 	}
 	
 	/**

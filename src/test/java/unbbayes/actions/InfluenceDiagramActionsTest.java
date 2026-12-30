@@ -429,7 +429,7 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		assertEquals("a", expectedUtilities().getJSONObject("First").getString("best"));
 
 		ok("set_evidence", "{'evidence': {'Review': 'good'}}");
-		String first = "No expected utilities for First yet. Decide Second, add evidence on Order, or remove the evidence on Review.";
+		String first = "No expected values for First yet. Decide Second, add evidence on Order, or remove the evidence on Review.";
 		JSONObject without = expectedUtilities().getJSONObject("First");
 		assertEquals("[null,null]", without.getJSONArray("expectedUtilities").toString());
 		assertEquals(0, without.getJSONArray("impossible").length());

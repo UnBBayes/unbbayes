@@ -1,9 +1,9 @@
 // A gallery model's page (#1339): the editor shows the model, for looking only, and one click makes the copy.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { messagesFor } from '../i18n';
-import { modelRef } from './model';
+import { modelRef, type ModelAbout } from './model';
 import { ModelPage } from './ModelPage';
 import { staticSocket } from './staticSocket';
 
@@ -82,6 +82,22 @@ describe('a gallery model page', () => {
     await waitFor(() => expect(posts()).toHaveLength(2));
   });
 
+  it('says whose model it is, and leaves the place to a selected node', async () => {
+    const credited = { ...served, authors: 'A. Author', year: 1988, citation: 'A. Author. A paper. 1988.', licence: 'Some licence', source: 'javascript:alert(1)', changes: null };
+    window.innerWidth = 1400;
+    render(<ModelPage messages={messages} model="nothing-known@1" fetcher={service(Response.json(credited))} />);
+    const panel = await screen.findByRole('complementary', { name: messages.gallery.aboutTitle });
+    expect(panel.textContent).toContain('A. Author (1988)');
+    expect(panel.textContent).toContain('Test = positive');
+    expect(panel.textContent).toContain('Some licence');
+    // only a web address is a link
+    expect(panel.querySelector('a')).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: messages.close }));
+    expect(screen.queryByRole('complementary', { name: messages.gallery.aboutTitle })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: messages.gallery.about }));
+    expect(screen.getByRole('complementary', { name: messages.gallery.aboutTitle })).toBeTruthy();
+  });
+
   it('offers no analysis of a model among the commands', async () => {
     render(<ModelPage messages={messages} model="base-rate@1" fetcher={service()} />);
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${messages.paletteOpen}`) }));
@@ -105,7 +121,7 @@ describe('a gallery model page', () => {
   });
 
   it('answers the reads that the editor cannot make of a model with a refusal', async () => {
-    const socket = staticSocket({ ref: 'x@1', version: 1, doc: { networkId: 'g/x@1', version: 1, name: 'x', nodes: [], edges: [], evidence: {}, defaultTables: [] }, beliefs: {}, utilities: null });
+    const socket = staticSocket({ ref: 'x@1', version: 1, doc: { networkId: 'g/x@1', version: 1, name: 'x', nodes: [], edges: [], evidence: {}, defaultTables: [] }, about: {} as ModelAbout, beliefs: {}, utilities: null });
     const heard: { type: string }[] = [];
     socket.onmessage = (event) => heard.push(JSON.parse(String(event.data)));
     socket.send(JSON.stringify({ type: 'op', action: 'query', clientOpId: 'read-1' }));

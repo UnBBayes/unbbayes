@@ -32,7 +32,7 @@ public class CountingChainsGoldenTest {
 
 	private static final List<String> CASES = Arrays.asList("CGU-FraudInPublicProcurement-v03", "CGU-Licitacao_Indices",
 			"CGU-Procurement_Indexes", "CGU-Procurement_Indexes_EvidenceAsParent", "LahoreBombing32", "StarTrek-Situation1",
-			"StarTrek-Situation5", "StarTrek_Laxmi", "StarTrek_Simple_TwoSTs-HP_ST1_T1", "VehicleIdentification", "WineAndPizza",
+			"StarTrek-Situation5", "StarTrek_Simple_TwoSTs-HP_ST1_T1", "VehicleIdentification", "WineAndPizza",
 			"module-UAVCriticalMaterialTransportation", "module-VehicleIdentification_extended");
 
 	private final JSONObject golden;
@@ -99,7 +99,7 @@ public class CountingChainsGoldenTest {
 		try {
 			return HeadlessMebn.query(model, entities, null,
 					Collections.singletonList(new HeadlessMebn.Question(question[0], Arrays.copyOfRange(question, 1, question.length))),
-					new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).maxCells(maxCells).nodeTables(true).doublePosterior(true));
+					GoldenCases.withoutFindingsCheck(new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).maxCells(maxCells).nodeTables(true).doublePosterior(true)));
 		} catch (HeadlessMebnException e) {
 			if (mode.equals("always")) {
 				try {

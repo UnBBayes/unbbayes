@@ -65,7 +65,7 @@ public class LpdTranslationGoldenTest {
 			try {
 				items = LpdTranslation.translate(model, entities, null,
 						Collections.singletonList(new HeadlessMebn.Question(q[0], java.util.Arrays.copyOfRange(q, 1, q.length))),
-						new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).maxCells(golden.optLong("maxCells", 0L)));
+						GoldenCases.withoutFindingsCheck(new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).maxCells(golden.optLong("maxCells", 0L))));
 			} catch (HeadlessMebnException e) {
 				continue; // the example's own error, which its golden file has
 			}

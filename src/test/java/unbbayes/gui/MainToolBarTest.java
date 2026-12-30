@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import unbbayes.controller.IconController;
+import java.util.prefs.Preferences;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -122,7 +124,8 @@ public class MainToolBarTest {
 
 	private WordTool tool(String key) {
 		for (WordTool tool : all(WordTool.class, bar(), new ArrayList<WordTool>())) {
-			if (tool.getText().equals(words.getString(key))) {
+			// the theme button's words change with the theme, so it goes by its name
+			if (key.equals("barTheme") ? key.equals(tool.getName()) : tool.getName() == null && tool.getText().equals(words.getString(key))) {
 				return tool;
 			}
 		}
@@ -174,11 +177,11 @@ public class MainToolBarTest {
 			}
 			List<String> expected = new ArrayList<String>(Arrays.asList(words.getString("barNew"), words.getString("barOpen"),
 					words.getString("saveItem"), words.getString("undoItem"), words.getString("redoItem"),
-					words.getString("barTheme"), words.getString("helpItem")));
+					tool("barTheme").getText(), words.getString("helpItem")));
 			assertEquals(expected, names.subList(0, expected.size()));
 			for (String shapeOnly : new String[] { "barTheme", "helpItem" }) {
 				assertFalse(shapeOnly, tool(shapeOnly).isWordShown());
-				assertEquals(words.getString(shapeOnly), tool(shapeOnly).getAccessibleContext().getAccessibleName());
+				assertEquals(tool(shapeOnly).getText(), tool(shapeOnly).getAccessibleContext().getAccessibleName());
 			}
 			assertTrue(tool("barNew").isWordShown());
 			assertNull("today's bars aren't in the window", SwingUtilities.getWindowAncestor(frame.getJtbFile()));
@@ -295,6 +298,73 @@ public class MainToolBarTest {
 			javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
 			assertEquals(Arrays.asList(words.getString("lightThemeItem"), words.getString("darkThemeItem"),
 					words.getString("systemThemeItem")), names);
+		});
+	}
+
+	/** The button's menu and <i>View › Look and Feel</i> both end in {@code Theme.apply}; this clicks the button's. */
+	@Test
+	public void theThemeButtonShowsTheThemeThatWasChosen() throws Throwable {
+		Preferences saved = Preferences.userNodeForPackage(Theme.class);
+		String before = saved.get("theme", null);
+		Theme last = Theme.chosen;
+		try {
+			open("new", new FlatLightLaf());
+			chooseTheme("darkThemeItem");
+			assertThemeButton("barThemeDark", IconController.getInstance().getMotifIcon());
+			chooseTheme("lightThemeItem");
+			assertThemeButton("barThemeLight", IconController.getInstance().getMetalIcon());
+		} finally {
+			Theme.chosen = last;
+			if (before == null) {
+				saved.remove("theme");
+			} else {
+				saved.put("theme", before);
+			}
+		}
+	}
+
+	/** With <i>Match System</i> the button goes by the window, as it was at the start, and never asks the system. */
+	@Test
+	public void withMatchSystemTheThemeButtonShowsWhatTheWindowIs() throws Throwable {
+		Theme last = Theme.chosen;
+		try {
+			open("new", new FlatLightLaf());
+			Theme.chosen = Theme.SYSTEM;
+			for (boolean dark : new boolean[] { true, false }) {
+				EdtTestSupport.runOnEdt(() -> {
+					Theme.setup(dark);
+					SwingUtilities.updateComponentTreeUI(frame);
+				});
+				assertThemeButton(dark ? "barThemeSystemDark" : "barThemeSystemLight",
+						dark ? IconController.getInstance().getMotifIcon() : IconController.getInstance().getMetalIcon());
+			}
+		} finally {
+			Theme.chosen = last;
+		}
+	}
+
+	private void chooseTheme(String itemKey) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			tool("barTheme").doClick(0);
+			for (javax.swing.MenuElement one : javax.swing.MenuSelectionManager.defaultManager().getSelectedPath()) {
+				if (one instanceof JPopupMenu) {
+					for (Component item : ((JPopupMenu) one).getComponents()) {
+						if (((JMenuItem) item).getText().equals(words.getString(itemKey))) {
+							((JMenuItem) item).doClick(0);
+						}
+					}
+				}
+			}
+			javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+		});
+		EdtTestSupport.settle();
+	}
+
+	private void assertThemeButton(String key, javax.swing.Icon icon) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			assertSame(icon, tool("barTheme").getIcon());
+			assertEquals(words.getString(key), tool("barTheme").getToolTipText(null));
+			assertEquals(words.getString(key), tool("barTheme").getAccessibleContext().getAccessibleName());
 		});
 	}
 

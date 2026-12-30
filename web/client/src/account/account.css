@@ -807,3 +807,34 @@
   padding: 0 1rem;
   text-align: center;
 }
+
+/* "About this model" beside a gallery model (#1339) */
+.node-panel.about-panel {
+  width: 320px;
+}
+
+.about-panel .panel-close {
+  margin-left: auto;
+}
+
+.about-rows {
+  margin: 0.75rem 0;
+}
+
+.about-rows dt {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.about-rows dt:first-child {
+  margin-top: 0;
+}
+
+.about-rows dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.about-rows p {
+  margin: 0 0 0.4rem;
+}

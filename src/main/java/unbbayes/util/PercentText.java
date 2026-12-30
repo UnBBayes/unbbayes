@@ -69,6 +69,16 @@ public final class PercentText {
 		return write(percent);
 	}
 
+	/** @return the decimals that are written */
+	public int getDecimals() {
+		return decimals;
+	}
+
+	/** @return a number that isn't a probability, such as an expected value, with the same decimals and decimal sign */
+	public String number(double value) {
+		return String.format(Locale.ROOT, "%." + decimals + "f", value).replace('.', separator);
+	}
+
 	private BigDecimal round(BigDecimal percent) {
 		return percent.setScale(decimals, RoundingMode.HALF_UP);
 	}

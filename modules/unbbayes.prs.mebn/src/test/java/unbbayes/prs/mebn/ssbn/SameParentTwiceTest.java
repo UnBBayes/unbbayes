@@ -42,6 +42,11 @@ public class SameParentTwiceTest extends NumberTestModel {
 	}
 
 	private float yes(ResidentNode node, String table, String... states) throws Exception {
+		return yesFor(node, table, "s1", states);
+	}
+
+	/** @return the probability of yes for C(s0, second) */
+	private float yesFor(ResidentNode node, String table, String second, String... states) throws Exception {
 		node.setTableFunction(table);
 		forget();
 		find("T", states[0], "s0", "x0");
@@ -50,7 +55,7 @@ public class SameParentTwiceTest extends NumberTestModel {
 		if (states.length > 3) {
 			find("U", states[3], "s1", "x0");
 		}
-		Answer answer = ask("C", "s0", "s1");
+		Answer answer = ask("C", "s0", second);
 		return (float) answer.getMarginals()[answer.getStates().indexOf("yes")];
 	}
 
@@ -65,6 +70,26 @@ public class SameParentTwiceTest extends NumberTestModel {
 	public void eachParentIsCountedOnce() throws Exception {
 		String table = "if any x have ( T = a | T = b ) [ yes = CARDINALITY(x) / 4, no = 1 - CARDINALITY(x) / 4 ] else [ yes = 0, no = 1 ]";
 		assertEquals(.5f, yes(model(false), table, "a", "a", "a"), 1e-6f);
+	}
+
+	/** For C(s0, s0), T(s, x) and T(t, x) are two names of one parent, and so are those of U: one match (#4725). */
+	@Test
+	public void oneParentWithTwoNamesIsOneMatch() throws Exception {
+		String table = "if any x have ( T = a & U = b ) [ yes = CARDINALITY(x) / 4, no = 1 - CARDINALITY(x) / 4 ] else [ yes = 0, no = 1 ]";
+		for (boolean twoU : new boolean[] { false, true }) {
+			assertEquals(.25f, yesFor(model(twoU), table, "s0", "a", "b", "b"), 1e-6f);
+		}
+		String one = "if any x have ( T = a ) [ yes = CARDINALITY(x) / 4, no = 1 - CARDINALITY(x) / 4 ] else [ yes = 0, no = 1 ]";
+		assertEquals(.25f, yesFor(model(false), one, "s0", "a", "b", "b"), 1e-6f);
+	}
+
+	/** The new table language counts them once too. */
+	@Test
+	public void theNewLanguageCountsOneParentOnce() throws Exception {
+		for (String condition : new String[] { "T(s, x) = a", "T(s, x) = a or T(t, x) = a" }) {
+			String table = "lpd2 case { count { x : " + condition + " } = 1 -> yes; else -> no }";
+			assertEquals(condition, 1f, yesFor(model(false), table, "s0", "a", "b", "b"), 1e-6f);
+		}
 	}
 
 	/** U is there once, so it goes with each T. */
@@ -105,7 +130,8 @@ public class SameParentTwiceTest extends NumberTestModel {
 			System.setProperty(CountingChains.MODE_PROPERTY, chains);
 			try {
 				for (long seed : seeds) {
-					random(seed, chains);
+					random(seed, chains, false);
+					random(seed, chains, true);
 				}
 			} finally {
 				System.clearProperty(CountingChains.MODE_PROPERTY);
@@ -113,7 +139,8 @@ public class SameParentTwiceTest extends NumberTestModel {
 		}
 	}
 
-	private void random(long seed, String chains) throws Exception {
+	/** With U twice, only C(s0, s0) is asked: for C(s0, s1) nothing says which U goes with which T. */
+	private void random(long seed, String chains, boolean twoU) throws Exception {
 		Random random = new Random(seed);
 		clear();
 		type("S", "s0", "s1");
@@ -131,6 +158,9 @@ public class SameParentTwiceTest extends NumberTestModel {
 		c.input("T", "s", "x");
 		c.input("T", "t", "x");
 		c.input("U", "s", "x");
+		if (twoU) {
+			c.input("U", "t", "x");
+		}
 
 		// the states of T(s0, x), T(s1, x) and U(s0, x), for each x
 		String[][] states = new String[entities][3];
@@ -141,6 +171,9 @@ public class SameParentTwiceTest extends NumberTestModel {
 			find("T", states[i][0], "s0", names[i]);
 			find("T", states[i][1], "s1", names[i]);
 			find("U", states[i][2], "s0", names[i]);
+			if (twoU) {
+				find("U", states[i][2], "s1", names[i]);
+			}
 		}
 
 		Clause outer = new Clause(random);
@@ -150,9 +183,20 @@ public class SameParentTwiceTest extends NumberTestModel {
 		node.setTableFunction(table);
 
 		double expected = outer.holds(states) ? (inner.holds(states) ? inner.matches(states) / 10.0 : .9) : (inner.holds(states) ? .7 : .05);
-		Answer answer = ask("C", "s0", "s1");
-		assertEquals("seed " + seed + ", chains " + chains + ": " + table + " " + Arrays.deepToString(states), expected,
-				answer.getMarginals()[answer.getStates().indexOf("yes")], 1e-5);
+		// C(s0, s0) reads T(s0, x) under both names
+		String[][] same = new String[entities][];
+		for (int i = 0; i < entities; i++) {
+			same[i] = new String[] { states[i][0], states[i][0], states[i][2] };
+		}
+		double once = outer.holds(same) ? (inner.holds(same) ? inner.once(same) / 10.0 : .9) : (inner.holds(same) ? .7 : .05);
+		Answer twice = ask("C", "s0", "s0");
+		assertEquals("seed " + seed + " C(s0, s0), chains " + chains + ": " + table + " " + Arrays.deepToString(states), once,
+				twice.getMarginals()[twice.getStates().indexOf("yes")], 1e-5);
+		if (!twoU) {
+			Answer answer = ask("C", "s0", "s1");
+			assertEquals("seed " + seed + ", chains " + chains + ": " + table + " " + Arrays.deepToString(states), expected,
+					answer.getMarginals()[answer.getStates().indexOf("yes")], 1e-5);
+		}
 	}
 
 	/** {@code any x} or {@code all x} and a condition on T and U. */
@@ -174,6 +218,15 @@ public class SameParentTwiceTest extends NumberTestModel {
 			int matches = 0;
 			for (boolean each : all(states)) {
 				matches += each ? 1 : 0;
+			}
+			return matches;
+		}
+
+		/** @return for how many x the condition holds, where each x has one T */
+		int once(String[][] states) {
+			int matches = 0;
+			for (String[] x : states) {
+				matches += condition.test(x[0], x[2]) ? 1 : 0;
 			}
 			return matches;
 		}

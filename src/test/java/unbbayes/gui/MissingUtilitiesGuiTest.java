@@ -39,7 +39,7 @@ import unbbayes.prs.id.UtilityNode;
  */
 public class MissingUtilitiesGuiTest {
 
-	private static final String REASON = "No expected utilities for First yet. Decide Second, add evidence on Order, or remove the evidence on"
+	private static final String REASON = "No expected values for First yet. Decide Second, add evidence on Order, or remove the evidence on"
 			+ " Review.";
 
 	private final ProbabilisticNetwork net = new ProbabilisticNetwork("Orders");
