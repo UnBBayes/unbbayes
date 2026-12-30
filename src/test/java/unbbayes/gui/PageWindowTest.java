@@ -78,25 +78,25 @@ public class PageWindowTest {
 				private static final long serialVersionUID = 1L;
 
 				@Override
-				public String getCloseQuestion() {
-					return "Leave?";
+				public CloseQuestion getCloseQuestion() {
+					return new CloseQuestion("Leave?", "It is lost.", "Leave");
 				}
 			};
 			frame.addWindow(page);
 			page.setVisible(true);
 
-			answerQuestion(JOptionPane.CANCEL_OPTION);
+			answerQuestion("Cancel");
 			page.doDefaultCloseAction();
 			assertFalse("Cancel keeps the page", page.isClosed());
 
-			answerQuestion(JOptionPane.OK_OPTION);
+			answerQuestion("Leave");
 			page.doDefaultCloseAction();
 			assertTrue(page.isClosed());
 		});
 	}
 
 	/** Gives this answer to the next question that shows. */
-	private static void answerQuestion(int answer) {
+	private static void answerQuestion(String answer) {
 		javax.swing.Timer timer = new javax.swing.Timer(50, null);
 		timer.addActionListener(e -> {
 			for (java.awt.Window window : java.awt.Window.getWindows()) {

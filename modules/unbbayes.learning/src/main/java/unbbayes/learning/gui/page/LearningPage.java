@@ -238,9 +238,9 @@ public class LearningPage extends JPanel {
 		return title;
 	}
 
-	/** @return whether a task was started: closing the page or starting another would lose its choices */
-	public boolean hasTask() {
-		return !steps.isEmpty();
+	/** @return whether closing the page or starting another task would lose something the person did */
+	public boolean hasChanges() {
+		return steps.stream().anyMatch(LearningStep::hasChanges);
 	}
 
 	/** Puts the focus on the start page's main button. */
@@ -275,7 +275,8 @@ public class LearningPage extends JPanel {
 		back.setVisible(working && current > 0);
 		next.setVisible(working && current < steps.size() - 1);
 		footer.setBand(working);
-		String message = words.getString("ready");
+		String message = working && steps.get(current).status() != null ? steps.get(current).status()
+				: words.getString("ready");
 		if (rail != null) {
 			for (int i = 0; i < steps.size(); i++) {
 				rail.setLine(i, steps.get(i).line());

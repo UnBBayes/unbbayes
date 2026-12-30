@@ -1854,13 +1854,14 @@ public class UnBBayesFrame extends JFrame {
 
 	/** @return whether a page may close: there is nothing to lose in it, or the person says so */
 	private boolean confirmLeave(UnBBayesModule page) {
-		String question = ((PageWindow) page).getCloseQuestion();
+		PageWindow.CloseQuestion question = ((PageWindow) page).getCloseQuestion();
 		if (question == null) {
 			return true;
 		}
 		bringToFront(page);
-		return JOptionPane.showConfirmDialog(this, question, nameOf(page), JOptionPane.OK_CANCEL_OPTION,
-				JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
+		Object[] answers = { question.getLeave(), resource.getString("closeCancel") };
+		return JOptionPane.showOptionDialog(this, question.getText(), question.getTitle(), JOptionPane.YES_NO_OPTION,
+				JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) == 0;
 	}
 
 	/** Ends the program, after {@link #confirmQuit()}. */

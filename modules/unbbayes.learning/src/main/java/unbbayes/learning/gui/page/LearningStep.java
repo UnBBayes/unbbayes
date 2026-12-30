@@ -25,6 +25,16 @@ public interface LearningStep {
 	}
 
 	/** @param changed to run when {@link #line()} or {@link #problem()} changed */
+	/** @return what the status line says while this step shows and has no problem, or null for <i>Ready.</i> */
+	default String status() {
+		return null;
+	}
+
+	/** @return whether closing the page would lose something the person did in this step */
+	default boolean hasChanges() {
+		return false;
+	}
+
 	default void onChange(Runnable changed) {
 	}
 }

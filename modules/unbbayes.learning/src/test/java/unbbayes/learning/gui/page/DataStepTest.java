@@ -31,8 +31,10 @@ public class DataStepTest {
 	private final ResourceBundle words = ResourceBundle.getBundle(PageResources.class.getName(), Locale.ENGLISH,
 			PageResources.class.getClassLoader());
 
+	private int files;
+
 	private File file(String text) throws IOException {
-		File file = folder.newFile("data.txt");
+		File file = folder.newFile("data" + files++ + ".txt");
 		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
 		return file;
 	}
@@ -54,9 +56,9 @@ public class DataStepTest {
 
 	@Test
 	public void theFileIsReadAgainWhenACodeMeansMissing() throws Exception {
-		DataStep step = new DataStep(words, file("A,B\nyes,no\nno,-99\n?,yes\n"));
+		DataStep step = new DataStep(words, file("A,B\nyes,no\nno,-99\n?,yes\n"), null);
 		assertNull(step.problem());
-		assertEquals("3 rows, 2 columns", step.line());
+		assertEquals("3 rows, 2 variables", step.line());
 		assertEquals(0, step.data().getMissingCount("B"));
 
 		JTextField codes = find(step.component(), "missingCodes", JTextField.class);
@@ -71,19 +73,50 @@ public class DataStepTest {
 
 	@Test
 	public void aColumnNamedCountCountsTheRows() throws Exception {
-		DataStep step = new DataStep(words, file("A,count\nyes,3\nno,4\n"));
-		assertEquals("7 rows, 1 column", step.line());
+		DataStep step = new DataStep(words, file("A,count\nyes,3\nno,4\n"), null);
+		assertEquals("7 rows, 1 variable", step.line());
 		assertEquals(true, find(step.component(), "countsRows", JCheckBox.class).isSelected());
 		assertEquals("count", find(step.component(), "countColumn", JComboBox.class).getSelectedItem());
 
 		find(step.component(), "countsRows", JCheckBox.class).doClick();
 
-		assertEquals("2 rows, 2 columns", step.line());
+		assertEquals("2 rows, 2 variables", step.line());
+	}
+
+	@Test
+	public void aFileWithSemicolonsIsReadByThem() throws Exception {
+		DataStep step = new DataStep(words, file("a,b;c\n1,2;3\n"), null);
+		assertEquals("the comma wins, as before", "1 row, 2 variables", step.line());
+
+		step = new DataStep(words, file("a;b;c\nu;x;y\n"), null);
+		assertEquals("1 row, 3 variables", step.line());
+		assertEquals(false, step.hasChanges());
+	}
+
+	@Test
+	public void theCountColumnIsFoundAgainAfterAChangeOfShape() throws Exception {
+		DataStep step = new DataStep(words, file("A,count\nyes,3\nno,4\n"), null);
+
+		find(step.component(), "firstRowHasNames", JCheckBox.class).doClick();
+
+		assertNull("no error: the names are a row now, and the box goes off", step.problem());
+		assertEquals(false, find(step.component(), "countsRows", JCheckBox.class).isSelected());
+		assertEquals(true, step.hasChanges());
+	}
+
+	@Test
+	public void aColumnThatCannotCountKeepsTheTable() throws Exception {
+		DataStep step = new DataStep(words, file("A,B\nyes,2\nno,x\n"), null);
+
+		find(step.component(), "countsRows", JCheckBox.class).doClick();
+
+		assertNull(step.problem());
+		assertEquals("2 rows, 2 variables", step.line());
 	}
 
 	@Test
 	public void anErrorStaysOnThePageWithItsLine() throws Exception {
-		DataStep step = new DataStep(words, file("A,B\nyes,no\nyes\n"));
+		DataStep step = new DataStep(words, file("A,B\nyes,no\nyes\n"), null);
 		assertEquals("Line 3 has 1 value, but there are 2 columns.", step.problem());
 		assertNull(step.request());
 		assertEquals("Not read", step.line());

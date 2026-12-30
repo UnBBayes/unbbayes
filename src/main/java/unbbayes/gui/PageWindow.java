@@ -22,7 +22,33 @@ public interface PageWindow {
 	 * @return what to ask before the page closes, or before the program ends, when that would lose what was done in it;
 	 *         null to ask nothing
 	 */
-	default String getCloseQuestion() {
+	default CloseQuestion getCloseQuestion() {
 		return null;
+	}
+
+	/** A question with a button that says what it does, next to <i>Cancel</i>, which has the focus. */
+	final class CloseQuestion {
+		private final String title, text, leave;
+
+		public CloseQuestion(String title, String text, String leave) {
+			this.title = title;
+			this.text = text;
+			this.leave = leave;
+		}
+
+		/** @return the dialog's title, the question itself */
+		public String getTitle() {
+			return title;
+		}
+
+		/** @return what would be lost */
+		public String getText() {
+			return text;
+		}
+
+		/** @return the label of the button that goes on */
+		public String getLeave() {
+			return leave;
+		}
 	}
 }

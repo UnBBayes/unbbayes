@@ -38,6 +38,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 			PageResources.class.getClassLoader());
 
 	private LearningPage page;
+	private String fileName;
 
 	LearningPageModule(String name) {
 		setName(name);
@@ -75,11 +76,15 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** Asks for a data file and starts <i>Learn a network</i> with it. */
 	private void chooseData() {
-		String question = getCloseQuestion();
-		if (question != null && JOptionPane.showConfirmDialog(getUnbbayesFrame(), question,
-				words.getString("leaveTaskTitle"), JOptionPane.OK_CANCEL_OPTION,
-				JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION) {
-			return;
+		if (page.hasChanges()) {
+			Object[] answers = { words.getString("chooseAnother"),
+					unbbayes.util.ResourceController.newInstance()
+							.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
+			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
+					MessageFormat.format(words.getString("otherFileText"), fileName), words.getString("otherFileTitle"),
+					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) != 0) {
+				return;
+			}
 		}
 		FileHistoryController history = FileHistoryController.getInstance();
 		JFileChooser chooser = new JFileChooser(history.getCurrentDirectory());
@@ -92,14 +97,17 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** Starts <i>Learn a network</i> with a data file. */
 	public void open(File data) {
-		page.start(words.getString("learnNetworkTitle"), Collections.singletonList(new DataStep(words, data)),
-				data.getName());
+		fileName = data.getName();
+		page.start(words.getString("learnNetworkTitle"),
+				Collections.singletonList(new DataStep(words, data, this::chooseData)), data.getName());
 	}
 
 	@Override
-	public String getCloseQuestion() {
-		return page != null && page.hasTask()
-				? MessageFormat.format(words.getString("leaveTask"), words.getString("learnNetworkTitle"))
+	public CloseQuestion getCloseQuestion() {
+		return page != null && page.hasChanges()
+				? new CloseQuestion(
+						MessageFormat.format(words.getString("leaveTitle"), words.getString("learnNetworkTitle")),
+						words.getString("leaveText"), words.getString("leave"))
 				: null;
 	}
 

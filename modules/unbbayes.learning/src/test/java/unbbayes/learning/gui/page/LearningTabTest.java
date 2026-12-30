@@ -78,7 +78,7 @@ public class LearningTabTest {
 
 			assertNull("nothing to lose yet", first.getCloseQuestion());
 			first.open(new java.io.File("no-such-file.txt"));
-			assertEquals("Your choices for Learn a network are not kept. Continue?", first.getCloseQuestion());
+			assertNull("a file was chosen and nothing was changed", first.getCloseQuestion());
 		});
 	}
 }

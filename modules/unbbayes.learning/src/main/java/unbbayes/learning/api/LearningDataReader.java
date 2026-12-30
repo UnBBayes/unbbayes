@@ -115,7 +115,7 @@ public final class LearningDataReader {
 		if (text.startsWith("\uFEFF")) {
 			text = text.substring(1); // the mark that Excel puts before a CSV file
 		}
-		char by = separator != null ? separator : firstLine(text).indexOf(',') >= 0 ? ',' : ' ';
+		char by = separator != null ? separator : decideSeparator(firstLine(text));
 		List<Row> rows = by == ' ' ? splitAtBlanks(text) : splitAt(text, by);
 		if (rows.isEmpty()) {
 			throw new LearningDataException(Kind.EMPTY, 0, 0, 0, "", "The file is empty");
@@ -125,6 +125,11 @@ public final class LearningDataReader {
 			rows = rows.subList(1, rows.size());
 		}
 		return table(namesInFile, rows, by);
+	}
+
+	/** A comma, else a semicolon, as spreadsheets write in some languages, else any blanks. */
+	private static char decideSeparator(String first) {
+		return first.indexOf(',') >= 0 ? ',' : first.indexOf(';') >= 0 ? ';' : ' ';
 	}
 
 	/** One row of the file, with the line where it starts. */
