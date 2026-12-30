@@ -13,6 +13,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.hybridbn.ContinuousNode;
 
@@ -122,6 +123,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 				observed = node.getStateAt(variable.getEvidence());
 				negative = variable.isNegativeFinding();
 			}
+			// states that only changed places go back with their numbers and counts, not by being renamed (#2986)
+			int[] order = variable == null ? null : orderOf(node, states);
+			if (order != null) {
+				StateOrder.apply(network, variable, order);
+			}
 			// add or drop states at the end, as the + and − buttons do, so tables resize the
 			// same way; a node that refuses (e.g. a utility node) would loop forever
 			while (node.getStatesSize() > states.size()) {
@@ -143,7 +149,7 @@ public class NodeEdit extends AbstractUndoableEdit {
 					node.setStateAt(states.get(i), i);
 				}
 			}
-			if (countBefore != states.size()) {
+			if (countBefore != states.size() || order != null) {
 				// what SENController.insertState/removeState do for continuous children
 				for (Node child : node.getChildren()) {
 					if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
@@ -161,6 +167,30 @@ public class NodeEdit extends AbstractUndoableEdit {
 			// now every table has the saved size again: put the saved values back
 			tables.restore();
 		}
+	}
+
+	/** @return the order that gives the node's states as {@code wanted}, or null if they aren't the same states moved */
+	private static int[] orderOf(Node node, List<String> wanted) {
+		int size = wanted.size();
+		if (node.getStatesSize() != size) {
+			return null;
+		}
+		int[] order = new int[size];
+		boolean[] used = new boolean[size];
+		boolean moved = false;
+		for (int i = 0; i < size; i++) {
+			int old = 0;
+			while (old < size && (used[old] || !State.equal(node.getStateAt(old), wanted.get(i)))) {
+				old++;
+			}
+			if (old == size) {
+				return null;
+			}
+			used[old] = true;
+			order[i] = old;
+			moved |= old != i;
+		}
+		return moved ? order : null;
 	}
 
 	/**

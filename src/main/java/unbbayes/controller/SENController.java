@@ -55,6 +55,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.bn.TablesRefusedException;
@@ -495,6 +496,22 @@ public class SENController {
 	 */
 	public void removeState(Node node, int index) {
 		((TreeVariable) node).removeState(index);
+		for (Node child : node.getChildren()) {
+			if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
+				((ContinuousNode) child).getCnNormalDistribution().refreshParents();
+			}
+		}
+		screen.setTable(makeTable(node), node);
+	}
+
+	/**
+	 * Moves a state or option of a node to another place; its numbers go with it (#2986).
+	 *
+	 * @param from its place now, from 0
+	 * @param to the place it gets, from 0
+	 */
+	public void moveState(Node node, int from, int to) {
+		StateOrder.apply(singleEntityNetwork, (TreeVariable) node, StateOrder.moving(node.getStatesSize(), from, to));
 		for (Node child : node.getChildren()) {
 			if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
 				((ContinuousNode) child).getCnNormalDistribution().refreshParents();

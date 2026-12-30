@@ -205,6 +205,47 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> assertFalse("the last state stays", find(columns().getNodePanel(), "removeState0").isEnabled()));
 	}
 
+	@Test
+	public void aStateIsMovedByItsDotsOrWithAltAndAnArrowOneStepEach() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		press("editStates");
+		float first = ((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction().getValue(0);
+		drag("moveState0", "state1");
+		assertEquals("no", node.getStateAt(0));
+		assertEquals("yes", node.getStateAt(1));
+		assertEquals("the number went with its state", first,
+				((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction().getValue(1), 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("no", field("state0").getText());
+			assertEquals("yes", field("state1").getText());
+			field("state1").getActionMap().get("move-1").actionPerformed(null);
+		});
+		settle();
+		assertEquals("yes", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("no", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("yes", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> assertEquals("yes", field("state0").getText()));
+	}
+
+	/** Drags the handle to the height of another part of the panel, with the events a mouse sends. */
+	private void drag(String handle, String onto) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			java.awt.Component from = find(columns().getNodePanel(), handle);
+			java.awt.Component to = find(columns().getNodePanel(), onto);
+			java.awt.Point at = javax.swing.SwingUtilities.convertPoint(to, 1, to.getHeight() / 2, from);
+			for (int id : new int[] { java.awt.event.MouseEvent.MOUSE_DRAGGED, java.awt.event.MouseEvent.MOUSE_RELEASED }) {
+				from.dispatchEvent(new java.awt.event.MouseEvent(from, id, System.currentTimeMillis(),
+						java.awt.event.InputEvent.BUTTON1_DOWN_MASK, at.x, at.y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+			}
+		});
+		settle();
+	}
+
 	/** A click that makes a field refuse its text only shows why. The next click does its work. */
 	@Test
 	public void theClickThatRefusesANameDoesNothingElse() throws Throwable {

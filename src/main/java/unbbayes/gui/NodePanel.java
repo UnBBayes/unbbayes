@@ -302,6 +302,31 @@ final class NodePanel extends JPanel {
 			}
 		});
 		statesList.add(left(add));
+		if (node.getStatesSize() > 1) {
+			statesList.add(Box.createVerticalStrut(UIScale.scale(4)));
+			statesList.add(note("statesOrder",
+					words.getString(decision ? "nodePanelOptionOrder" : "nodePanelStateOrder")));
+		}
+	}
+
+	/**
+	 * Moves a state to another place, with its numbers, as one step of <i>Undo</i>.
+	 *
+	 * @return whether it was done
+	 */
+	private boolean moveState(int from, int to) {
+		if (from == to || !isThere()) {
+			return false;
+		}
+		applyTypedText();
+		if (getRefused() != null) {
+			return false;
+		}
+		canvas.recordingNodeEdit(node, "moveStateEdit", () -> canvas.getController().moveState(node, from, to));
+		canvas.update();
+		refreshFields();
+		show(node);
+		return true;
 	}
 
 	private JPanel stateRow(int index) {
@@ -322,16 +347,23 @@ final class NodePanel extends JPanel {
 				(after.isEnabled() ? after : stateFields.get(next).text).requestFocusInWindow();
 			}
 		});
-		JPanel row = new JPanel(new BorderLayout(UIScale.scale(4), 0)) {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public java.awt.Dimension getMaximumSize() {
-				return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
-			}
-		};
+		JPanel row = new StateHandle.Row(new BorderLayout(UIScale.scale(4), 0));
 		row.setOpaque(false);
 		row.add(field, BorderLayout.CENTER);
+		if (node.getStatesSize() > 1) {
+			StateHandle handle = new StateHandle(statesList, index, this::moveState);
+			handle.setToolTipText(words.getString("nodePanelMoveState"));
+			JPanel beside = column(); // the dots stay beside the field, also when a reason shows under it
+			beside.add(Box.createVerticalStrut(UIScale.scale(7)));
+			beside.add(handle);
+			row.add(beside, BorderLayout.WEST);
+			field.onArrows(step -> {
+				int to = index + step;
+				if (to >= 0 && to < node.getStatesSize() && moveState(index, to)) {
+					stateFields.get(to).text.requestFocusInWindow(); // the focus goes with the state
+				}
+			});
+		}
 		JPanel top = column();
 		top.add(remove);
 		row.add(top, BorderLayout.LINE_END);
@@ -631,6 +663,23 @@ final class NodePanel extends JPanel {
 		@Override
 		public java.awt.Dimension getMaximumSize() {
 			return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+		}
+
+		/** Makes ⌥ with the up or down arrow move the state: {@code move} takes -1 or 1. */
+		void onArrows(java.util.function.IntConsumer move) {
+			for (int step : new int[] { -1, 1 }) {
+				String name = "move" + step;
+				text.getInputMap().put(KeyStroke.getKeyStroke(step < 0 ? KeyEvent.VK_UP : KeyEvent.VK_DOWN,
+						java.awt.event.InputEvent.ALT_DOWN_MASK), name);
+				text.getActionMap().put(name, new AbstractAction() {
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						move.accept(step);
+					}
+				});
+			}
 		}
 
 		void setEditable(boolean editable) {
