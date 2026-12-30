@@ -650,6 +650,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"undoNotUpdate","Esta atualização não pode ser desfeita."},
         {"moreAtOnceNot","Com este algoritmo não é possível: cada atualização muda a rede."},
         {"uncertainTakenBack","Evidência incerta retirada"},
+        {"listDecisions","Decisões"},
+        {"listDepends","depende"},
         {"evidenceTitle","Evidências"},
         {"evidenceNone","Clique em um estado na rede para dizer o que você observou."},
         {"evidenceNoneDecisions","Clique em um estado na rede para dizer o que você observou ou decidiu."},

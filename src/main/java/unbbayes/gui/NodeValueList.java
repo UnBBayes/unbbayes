@@ -487,7 +487,8 @@ public class NodeValueList extends JPanel {
 		@Override
 		public String getToolTipText(MouseEvent event) {
 			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth()
-					|| row.note != null && !isNoteShown();
+					|| row.note != null && !isNoteShown()
+					|| valueWidth(row.value) > getWidth() - nameLeft() - nameWidth() - UIScale.scale(SIDE) + UIScale.scale(GAP);
 			return row.hint == null ? cut || row.mark == Mark.TICK ? whole() : null : cut ? whole() + ". " + row.hint : row.hint;
 		}
 
@@ -533,11 +534,21 @@ public class NodeValueList extends JPanel {
 			}
 		}
 
+		/** A number is never cut: of <i>transmission  42.8</i> the word gives way. */
+		private String fitValue(FontMetrics metrics, String value, int width) {
+			int number = value.lastIndexOf("  ");
+			if (number < 0 || metrics.stringWidth(value) <= width) {
+				return NodeStyle.fit(metrics, value, width);
+			}
+			String kept = value.substring(number);
+			return NodeStyle.fitInTheMiddle(metrics, value.substring(0, number), width - metrics.stringWidth(kept)) + kept;
+		}
+
 		private void write(Graphics2D g, String text, Font font, Color color, int left, int width, boolean toTheRight) {
 			g.setFont(font);
 			g.setColor(color);
 			FontMetrics metrics = g.getFontMetrics();
-			String shown = toTheRight ? NodeStyle.fit(metrics, text, width) : NodeStyle.fitInTheMiddle(metrics, text, width);
+			String shown = toTheRight ? fitValue(metrics, text, width) : NodeStyle.fitInTheMiddle(metrics, text, width);
 			FlatUIUtils.drawString(this, g, shown, toTheRight ? left + width - metrics.stringWidth(shown) : left,
 					(getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
 		}

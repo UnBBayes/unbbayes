@@ -1448,6 +1448,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		private String getDecisionText(Node node) {
 			List<ChoiceRows.Row> choices = getChoices(node);
 			BestPlan.Entry entry = getEntry(node);
+			if (choices != null && entry != null && entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+				return words.getString("listDepends"); // there is no one best option to name
+			}
 			if (choices == null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
 				return "";
 			}

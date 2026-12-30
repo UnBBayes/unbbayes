@@ -652,6 +652,8 @@ public class GuiResources extends ListResourceBundle {
         {"undoNotUpdate","This update can't be undone."},
         {"moreAtOnceNot","Not with this algorithm: each update changes the network."},
         {"uncertainTakenBack","Uncertain evidence taken back"},
+        {"listDecisions","Decisions"},
+        {"listDepends","depends"},
         {"evidenceTitle","Evidence"},
         {"evidenceNone","Click a state on the canvas to say what you observed."},
         {"evidenceNoneDecisions","Click a state on the canvas to say what you observed or decided."},
