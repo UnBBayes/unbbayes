@@ -46,7 +46,15 @@ public class DataStep implements LearningStep {
 
 	private final ResourceBundle words;
 	private final File file;
-	private final JPanel panel = new JPanel(new BorderLayout(UIScale.scale(12), 0));
+	private final JPanel panel = new JPanel(new BorderLayout(UIScale.scale(12), 0)) {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			colourError(); // the theme changed
+		}
+	};
 	private final JComboBox<String> separator = new JComboBox<String>();
 	private final JCheckBox names = new JCheckBox();
 	private final JTextField missing = new JTextField(10);
@@ -214,15 +222,22 @@ public class DataStep implements LearningStep {
 			gaps.setText(gapsText());
 			gaps.setVisible(gaps.getText() != null);
 			rows.fireTableStructureChanged();
-			CanvasPalette p = CanvasPalette.current();
-			error.setForeground(p.text());
-			error.setOpaque(true);
-			error.setBackground(p.warningFill());
-			error.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(6), UIScale.scale(8), UIScale.scale(6),
-					UIScale.scale(8)));
+			colourError();
 		} finally {
 			showing = false;
 		}
+	}
+
+	private void colourError() {
+		if (error == null) {
+			return; // not while the panel is being made
+		}
+		CanvasPalette p = CanvasPalette.current();
+		error.setForeground(p.text());
+		error.setOpaque(true);
+		error.setBackground(p.warningFill());
+		error.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(6), UIScale.scale(8), UIScale.scale(6),
+				UIScale.scale(8)));
 	}
 
 	/** @return how many values are missing in each column that has gaps, or null when none has */
