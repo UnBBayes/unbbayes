@@ -17,6 +17,7 @@ import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
@@ -52,11 +53,7 @@ class LearningStartPanel extends JPanel implements Scrollable {
 		ways.setOpaque(false);
 		ways.add(resume);
 		ways.add(help);
-		JPanel line = new JPanel(new BorderLayout(UIScale.scale(12), 0));
-		line.setOpaque(false);
-		line.add(heading, BorderLayout.CENTER);
-		line.add(ways, BorderLayout.EAST);
-		add(line, BorderLayout.NORTH);
+		add(new QuestionLine(heading, ways), BorderLayout.NORTH);
 		cards.setOpaque(false);
 		for (StartTask task : tasks) {
 			cards.add(new Card(task));
@@ -92,6 +89,48 @@ class LearningStartPanel extends JPanel implements Scrollable {
 			cards.revalidate();
 		}
 		super.doLayout();
+	}
+
+	/** The question with its buttons beside it, or on a line below it, at the left, when both don't fit. */
+	private static final class QuestionLine extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final JComponent question, ways;
+
+		QuestionLine(JComponent question, JPanel ways) {
+			super(null);
+			setOpaque(false);
+			this.question = question;
+			this.ways = ways;
+			add(question);
+			add(ways);
+		}
+
+		private boolean fits() {
+			return getWidth() == 0 || question.getPreferredSize().width + UIScale.scale(12) + ways.getPreferredSize().width <= getWidth();
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension q = question.getPreferredSize(), w = ways.getPreferredSize();
+			return fits() ? new Dimension(q.width + UIScale.scale(12) + w.width, Math.max(q.height, w.height))
+					: new Dimension(Math.max(q.width, w.width), q.height + UIScale.scale(8) + w.height);
+		}
+
+		@Override
+		public void doLayout() {
+			Dimension q = question.getPreferredSize(), w = ways.getPreferredSize();
+			if (fits()) {
+				question.setBounds(0, (getHeight() - q.height) / 2, q.width, q.height);
+				ways.setBounds(getWidth() - w.width, (getHeight() - w.height) / 2, w.width, w.height);
+			} else {
+				question.setBounds(0, 0, q.width, q.height);
+				// the buttons' row starts with a gap, which would indent them
+				ways.setBounds(-((FlowLayout) ways.getLayout()).getHgap(), q.height + UIScale.scale(8), w.width, w.height);
+			}
+			if (getHeight() != getPreferredSize().height) {
+				revalidate(); // the width has just changed what the line needs
+			}
+		}
 	}
 
 	private static Font font(int style, float larger) {

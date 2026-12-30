@@ -82,6 +82,11 @@ public class StepRailTest {
 			assertTrue(focusOn((JButton) rail[0].getComponent(4)));
 			runOnEdt(() -> rail[0].setCompact(false));
 			assertTrue(focusOn(step(rail[0], 1)));
+			// asking the list for the focus gives it to the current step
+			runOnEdt(() -> step(rail[0], 0).requestFocus());
+			assertTrue(focusOn(step(rail[0], 0)));
+			runOnEdt(() -> rail[0].requestFocusInWindow());
+			assertTrue(focusOn(step(rail[0], 1)));
 		} finally {
 			runOnEdt(window[0]::dispose);
 		}

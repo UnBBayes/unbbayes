@@ -1,5 +1,8 @@
 package unbbayes.learning.gui.page;
 
+import org.junit.Assume;
+import javax.swing.JFrame;
+import java.awt.GraphicsEnvironment;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -171,6 +174,42 @@ public class LearningStartPageTest {
 			assertFalse(page.isOnStart());
 			assertEquals(1, page.getStep());
 		});
+	}
+
+	@Test
+	public void theWayBackGivesTheFocusToTheCurrentStep() throws Exception {
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
+		final LearningPage[] page = new LearningPage[1];
+		final JFrame[] window = new JFrame[1];
+		SwingUtilities.invokeAndWait(() -> {
+			page[0] = page();
+			page[0].start("Learn a network", Arrays.asList(new Step("Data"), new Step("Variables")), null);
+			page[0].open(1);
+			window[0] = new JFrame();
+			window[0].add(page[0]);
+			window[0].setSize(1000, 700);
+			window[0].setVisible(true);
+			page[0].showStart();
+		});
+		try {
+			Assume.assumeTrue("The window can't take the focus here", focusOn(button(page[0], "resume"), true));
+			SwingUtilities.invokeAndWait(() -> button(page[0], "resume").doClick(0));
+			StepRail rail = named(page[0], StepRail.class, "stepRail");
+			JComponent current = (JComponent) rail.getComponent(1);
+			assertTrue("the current step has the focus", focusOn(current, false));
+		} finally {
+			SwingUtilities.invokeAndWait(window[0]::dispose);
+		}
+	}
+
+	private static boolean focusOn(JComponent wanted, boolean ask) throws Exception {
+		for (int i = 0; i < 100 && !wanted.isFocusOwner(); i++) {
+			if (ask && i % 10 == 0) {
+				SwingUtilities.invokeAndWait(wanted::requestFocus);
+			}
+			Thread.sleep(20);
+		}
+		return wanted.isFocusOwner();
 	}
 
 	@Test

@@ -18,6 +18,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.UIManager;
+import javax.swing.border.Border;
+import javax.swing.border.CompoundBorder;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -384,6 +386,7 @@ public class LearningPage extends JPanel {
 	private final class Footer extends Band {
 		private static final long serialVersionUID = 1L;
 		private final JPanel buttons = row(FlowLayout.RIGHT);
+		private CompoundBorder withLine;
 
 		Footer() {
 			super(false);
@@ -399,6 +402,17 @@ public class LearningPage extends JPanel {
 		void setBand(boolean band) {
 			painted = band;
 			buttons.setVisible(band);
+		}
+
+		/** The status line's line separates it from the buttons above it; beside them, the band's line is enough. */
+		private void ownLine(boolean wanted) {
+			Border border = status.getBorder();
+			if (!wanted && border instanceof CompoundBorder) {
+				withLine = (CompoundBorder) border;
+				status.setBorder(withLine.getInsideBorder());
+			} else if (wanted && withLine != null && border == withLine.getInsideBorder()) {
+				status.setBorder(withLine);
+			}
 		}
 
 		private boolean oneLine() {
@@ -426,6 +440,7 @@ public class LearningPage extends JPanel {
 				return;
 			}
 			Dimension b = buttons.getPreferredSize();
+			ownLine(!oneLine());
 			if (oneLine()) {
 				buttons.setBounds(width - b.width, (height - b.height) / 2, b.width, b.height);
 				status.setBounds(0, (height - sentence.height) / 2, width - b.width, sentence.height);

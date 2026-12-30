@@ -140,6 +140,12 @@ public class StepRail extends JPanel {
 		return steps.get(step).done ? State.DONE : State.NOT_YET;
 	}
 
+	/** Gives the focus to the current step, or to the one line that stands for the list. */
+	@Override
+	public boolean requestFocusInWindow() {
+		return (compact ? summary : steps.get(current)).requestFocusInWindow();
+	}
+
 	/**
 	 * Shows the steps as one line, <i>Step 4 of 4: Review</i>, that opens the list, or as the list. For a window too narrow
 	 * for the list; the design asks for it below 800 pixels.
