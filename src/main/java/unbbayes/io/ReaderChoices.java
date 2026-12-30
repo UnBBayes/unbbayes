@@ -44,6 +44,11 @@ public final class ReaderChoices {
 	private ReaderChoices() {
 	}
 
+	/**
+	 * Says where the remembered choices are kept from now on; the application calls it once, with its settings.
+	 *
+	 * @param kept the store that every later question and choice goes to; not null
+	 */
 	public static synchronized void setStore(Store kept) {
 		store = kept;
 	}
