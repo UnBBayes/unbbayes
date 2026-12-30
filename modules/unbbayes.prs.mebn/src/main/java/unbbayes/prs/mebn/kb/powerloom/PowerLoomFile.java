@@ -181,10 +181,15 @@ final class PowerLoomFile extends FindingsFile {
 
 	private static Statement statement(Form form) {
 		Statement other = new Statement(form.line);
-		if (!form.is("ASSERT") || form.parts.size() != 2) {
+		if (!(form.is("ASSERT") || form.is("PRESUME")) || form.parts.size() != 2) {
 			return other;
 		}
 		Form said = form.parts.get(1);
+		int nots = 0; // a variable is looked for under any number of them
+		while (said.is("not") && said.parts.size() == 2) {
+			said = said.parts.get(1);
+			nots++;
+		}
 		if (said.is("=") && said.parts.size() == 3) {
 			Form left = said.parts.get(1), right = said.parts.get(2);
 			if (left.atom != null && right.isList()) { // (= FREIGHTER (STARSHIPCLASS ST1)) says the same
@@ -192,17 +197,45 @@ final class PowerLoomFile extends FindingsFile {
 				left = right;
 				right = swap;
 			}
-			return left.isFlat() && !right.isList()
-					? new Statement(form.line, left.name(0), left.names(1), PowerLoomNames.fromPowerLoom(right.atom)) : other;
+			if (!left.isFlat() || right.isList()) {
+				return other;
+			}
+			String value = PowerLoomNames.fromPowerLoom(right.atom);
+			if (hasVariable(left) || right.atom.startsWith("?")) {
+				return Statement.variable(form.line, left.name(0), left.names(1), value);
+			}
+			return nots == 0 && form.is("ASSERT") ? new Statement(form.line, left.name(0), left.names(1), value) : other;
 		}
-		boolean not = said.is("not") && said.parts.size() == 2;
-		if (not) {
-			said = said.parts.get(1);
+		if (!said.isFlat()) {
+			return other; // a rule, such as one with => or <=
 		}
-		if (!said.isFlat() || said.parts.stream().anyMatch(part -> part.atom.startsWith("?"))) {
-			return other;
+		if (hasVariable(said)) {
+			return Statement.variable(form.line, said.name(0), said.names(1), String.valueOf(nots % 2 == 0));
 		}
-		return new Statement(form.line, said.name(0), said.names(1), String.valueOf(!not));
+		return nots <= 1 && form.is("ASSERT") ? new Statement(form.line, said.name(0), said.names(1), String.valueOf(nots == 0)) : other;
+	}
+
+	/** @return whether a name after the first one is a variable; between bars, {@code ?} is a sign of a name like any other */
+	private static boolean hasVariable(Form list) {
+		return list.parts.stream().skip(1).anyMatch(part -> part.atom.startsWith("?"));
+	}
+
+	/**
+	 * @return a copy of the file without its lines for which {@link Statement#isVariable()} is true, or null if it has none. The caller deletes it
+	 */
+	File withoutVariables() throws IOException {
+		List<Statement> variables = new ArrayList<Statement>();
+		for (Statement statement : statements) {
+			if (statement.isVariable()) {
+				variables.add(statement);
+			}
+		}
+		if (variables.isEmpty()) {
+			return null;
+		}
+		File copy = File.createTempFile("unbbayes-findings-", ".tmp");
+		write(copy, variables);
+		return copy;
 	}
 
 	@Override

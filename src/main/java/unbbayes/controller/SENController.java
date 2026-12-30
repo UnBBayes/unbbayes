@@ -1798,7 +1798,7 @@ public class SENController {
 			}
 			numbers *= condition.getStatesSize();
 		}
-		return node.getLikelihood().length == numbers;
+		return node.getLikelihood().length == numbers && node.isLikelihoodForPresentStates();
 	}
 
 	/**

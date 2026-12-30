@@ -47,9 +47,11 @@ import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -345,13 +347,15 @@ public class EvidenceTest {
 	@Test
 	public void theListSaysWhatIsWrongWithAName() throws Exception {
 		File other = changed("(ASSERT (STARSHIP_LABEL ST0))", "(ASSERT (STARSHIP_LABEL ST0))",
-				"(ASSERT (STARSHIP_LABEL |Old One|))", "(ASSERT (STARSHIP_LABEL |old one|))", "(ASSERT (CLOAKMODE UNKNOWN))");
+				"(ASSERT (STARSHIP_LABEL |Old One|))", "(ASSERT (STARSHIP_LABEL |old one|))", "(ASSERT (CLOAKMODE UNKNOWN))", "(ASSERT (STARSHIP_LABEL ?7))");
 		on(() -> {
 			FindingsLoad load = editor.getController().getModelController().readFindings(other);
 			String[][] ends = {{"| Old One and old one are one entity here: their names differ only in capitals",
-					": the knowledge base can't store an entity called UNKNOWN"},
+					": the knowledge base can't store an entity called UNKNOWN",
+					": a name that starts with ? is a variable, so the line wasn't loaded"},
 					{"| Old One e old one s\u00e3o uma s\u00f3 entidade aqui: os nomes s\u00f3 diferem em mai\u00fasculas e min\u00fasculas",
-							": a base de conhecimento n\u00e3o aceita uma entidade chamada UNKNOWN"}};
+							": a base de conhecimento n\u00e3o aceita uma entidade chamada UNKNOWN",
+							": um nome que come\u00e7a com ? \u00e9 uma vari\u00e1vel, ent\u00e3o a linha n\u00e3o foi carregada"}};
 			for (int language = 0; language < 2; language++) {
 				Words words = new Words(language == 0 ? Locale.ENGLISH : new Locale("pt"));
 				LoadDialog list = LoadDialog.problems(null, words, load.getProblems(), "other.plm", text -> { });
@@ -986,6 +990,195 @@ public class EvidenceTest {
 			assertEquals("Base: 37 observations", button.getToolTipText(null));
 			button.setSize(whole + 20, height);
 			assertEquals("Base: 37 observations", button.getText());
+		});
+	}
+
+	// ---- numbers (#4151) ----
+
+	private static final File SERVER_ROOM = new File(FOLDER.getParentFile(), "ServerRoom");
+
+	private void openServerRoom(Locale language, File findings) throws Exception {
+		model = new UbfIO().loadMebn(new File(SERVER_ROOM, "ServerRoom.ubf"));
+		on(() -> {
+			editor = new MEBNEditor(model, null, language);
+			editor.setWarn(warned::add);
+			editor.setSize(1280, 700);
+			layOut(editor);
+			editor.getSideBar().setSelectedIndex(3);
+			load(findings);
+		});
+		on(() -> select(node("Reading")));
+	}
+
+	private void typeNumber(String typed) {
+		((JTextField) part("number")).setText(typed);
+		press(part("addObservation"));
+	}
+
+	private List<String> observations() {
+		List<String> rows = new ArrayList<>();
+		for (Component row : all(editor.getInspector(), "observation")) {
+			rows.add(java.util.Arrays.stream(((Container) row).getComponents()).filter(JLabel.class::isInstance)
+					.map(one -> ((JLabel) one).getText()).collect(java.util.stream.Collectors.joining(" ")));
+		}
+		return rows;
+	}
+
+	@Test
+	public void aNumberIsTypedWithItsUnitBesideIt() throws Exception {
+		openServerRoom(Locale.ENGLISH, new File(SERVER_ROOM, "ServerRoom.plm"));
+		on(() -> {
+			assertEquals(Arrays.asList("S1 = 28.4 \u00b0C", "S2 = 27.1 \u00b0C"), observations());
+			assertNull("no list of values", part("value"));
+			assertEquals("\u00b0C", text("numberUnit"));
+			assertEquals("From -50 to 150 \u00b0C.", text("numberLimits"));
+			assertFalse(part("evidenceHint").isVisible());
+			String[][] refused = {{"", "Type a number."}, {"warm", "Type a number."}, {"1,000", "Type the number without a sign for thousands."},
+					{"151", "Reading has no value above 150 \u00b0C."}, {"-51", "Reading has no value below -50 \u00b0C."},
+					{"20", "S1 already has the value 28.4 \u00b0C. Remove it first."}};
+			for (String[] one : refused) {
+				typeNumber(one[0]);
+				assertEquals(one[1], text("numberReason"));
+				assertEquals("what was typed stays", one[0], ((JTextField) part("number")).getText());
+			}
+			((JComboBox<?>) part("argument")).setSelectedIndex(2);
+			assertFalse("the reason was about S1", part("numberReason").isVisible());
+			assertEquals("what was typed stays", "20", ((JTextField) part("number")).getText());
+			((JTextField) part("number")).setText("29,3");
+			((JTextField) part("number")).postActionEvent(); // Enter
+		});
+		on(() -> {
+			assertEquals("Added Reading(S3)=29.3 \u00b0C.", editor.getStatus().getText());
+			assertEquals(Arrays.asList("S1 = 28.4 \u00b0C", "S2 = 27.1 \u00b0C", "S3 = 29.3 \u00b0C"), observations());
+			assertEquals("the field is ready for the next one", "", ((JTextField) part("number")).getText());
+			assertFalse(part("numberReason").isVisible());
+			select(node("Temperature"));
+		});
+		on(() -> {
+			assertFalse("another MFrag is on the canvas", editor.getController().getCurrentMFrag() == node("Reading").getMFrag());
+			editor.getCanvas().undo();
+		});
+		on(() -> {
+			assertEquals("the tab goes to the node", node("Reading"), editor.getEvidenceTree().getSelected());
+			assertEquals(2, observations().size());
+			((JComboBox<?>) part("argument")).setSelectedIndex(0);
+			typeNumber("20");
+			assertEquals("S1 already has the value 28.4 \u00b0C. Remove it first.", text("numberReason"));
+			press(part("removeObservation"));
+			assertEquals("Removed Reading(S1)=28.4 \u00b0C.", editor.getStatus().getText());
+		});
+		on(() -> {
+			assertFalse("S1 has no value now", part("numberReason").isVisible());
+			assertEquals("20", ((JTextField) part("number")).getText());
+		});
+	}
+
+	@Test
+	public void theFieldFollowsTheNodesType() throws Exception {
+		openServerRoom(Locale.ENGLISH, new File(SERVER_ROOM, "ServerRoom.plm"));
+		on(() -> select(node("Temperature")));
+		on(() -> assertFalse("no limits", part("numberLimits").isVisible()));
+		ResidentNode temperature = node("Temperature");
+		on(() -> {
+			temperature.setNumber(new NodeNumber(NumericType.whole(0, Double.POSITIVE_INFINITY)));
+			editor.getController().editedElsewhere();
+		});
+		on(() -> {
+			assertEquals("0 or more.", text("numberLimits"));
+			assertEquals("", text("numberUnit"));
+			typeNumber("2.5");
+			assertEquals("Type a whole number.", text("numberReason"));
+			new NodeEdits(editor.getController().getModelController(), null, new Words(Locale.ENGLISH)).setValues(temperature, NodeEdits.Values.TRUE_FALSE, null);
+			editor.getController().editedElsewhere();
+		});
+		on(() -> {
+			assertNull(part("number"));
+			assertEquals(2, values().getItemCount());
+		});
+	}
+
+	@Test
+	public void uncertainEvidenceAndNumbersDontGoTogether() throws Exception {
+		openServerRoom(Locale.ENGLISH, new File(SERVER_ROOM, "ServerRoom.plm"));
+		on(() -> {
+			allowUncertain(true);
+			select(node("Temperature"));
+		});
+		on(() -> {
+			assertEquals("For a reading that can be wrong, make a node for it, as Reading is for Temperature.", text("evidenceHint"));
+			select(node("Reading"));
+		});
+		on(() -> {
+			assertFalse("Reading is such a node already", part("evidenceHint").isVisible());
+			select(node("Cooling"));
+		});
+		on(() -> {
+			assertFalse("nothing to warn about yet", part("evidenceHint").isVisible());
+			values().setSelectedIndex(values().getItemCount() - 1);
+			assertTrue(part("evidenceHint").isVisible());
+			assertEquals("With this, a question whose network has a number can't be answered.", text("evidenceHint"));
+			type("80", "20");
+			assertTrue("it can still be added", part("addObservation").isEnabled());
+			node("Temperature").getParentInputNodesList().clear();
+			node("Reading").setNumber(null);
+			node("Reading").setTypeOfStates(ResidentNode.CATEGORY_RV_STATES);
+			select(node("Temperature"));
+		});
+		on(() -> assertEquals("without an example in the model", "For a reading that can be wrong, make a node for it.", text("evidenceHint")));
+	}
+
+	@Test
+	public void aFileWithNumbersThatDontFit() throws Exception {
+		openServerRoom(Locale.ENGLISH, new File(SERVER_ROOM, "ServerRoom.plm"));
+		String text = new String(Files.readAllBytes(new File(SERVER_ROOM, "ServerRoom.plm").toPath()), StandardCharsets.UTF_8);
+		File other = new File(folder.getRoot(), "other.plm");
+		Files.write(other.toPath(), (text.replace("28.4", "30.25") + "\n(ASSERT (= (READING S3) 900))\n(ASSERT (= (READING S4) WARM))\n")
+				.getBytes(StandardCharsets.UTF_8));
+		List<LoadDialog> shown = new ArrayList<>();
+		on(() -> {
+			editor.setShowDialog(dialog -> {
+				shown.add(dialog);
+				press(all(dialog.getContentPane(), "useFile").get(0));
+			});
+			load(other);
+			assertEquals(Arrays.asList("Reading(S1) | 28.4 \u00b0C | 30.25 \u00b0C"), cells(shown.get(0), "clashes"));
+			editor.setShowDialog(shown::add);
+			press(all(editor.getStatus(), "statusAction").get(0));
+			List<String> rows = cells(shown.get(1), "problems");
+			assertEquals(rows.toString(), 2, rows.size());
+			assertTrue(rows.get(0), rows.get(0).endsWith("Reading(S3) = 900: doesn't fit -50 to 150 \u00b0C"));
+			assertTrue(rows.get(1), rows.get(1).endsWith("Reading(S4) = WARM: not a number"));
+		});
+		on(() -> assertEquals(Arrays.asList("S1 = 30.25 \u00b0C", "S2 = 27.1 \u00b0C"), observations()));
+	}
+
+	/** Where only whole numbers go, a number with decimals is said to be no whole number, and one outside the limits not to fit them. */
+	@Test
+	public void aFileWithNumbersThatAreNotWhole() throws Exception {
+		openServerRoom(Locale.ENGLISH, new File(SERVER_ROOM, "ServerRoom.plm"));
+		File other = new File(folder.getRoot(), "whole.plm");
+		Files.write(other.toPath(), "(ASSERT (= (READING S3) 2.5))\n(ASSERT (= (READING S4) -3))\n".getBytes(StandardCharsets.UTF_8));
+		List<LoadDialog> shown = new ArrayList<>();
+		on(() -> {
+			node("Reading").setNumber(new NodeNumber(NumericType.whole(0, 150).withUnit("\u00b0C")));
+			editor.setShowDialog(shown::add);
+			load(other);
+			press(all(editor.getStatus(), "statusAction").get(0));
+			List<String> rows = cells(shown.get(0), "problems");
+			assertEquals(rows.toString(), 2, rows.size());
+			assertTrue(rows.get(0), rows.get(0).endsWith("Reading(S3) = 2.5: isn't a whole number"));
+			assertTrue(rows.get(1), rows.get(1).endsWith("Reading(S4) = -3: doesn't fit 0 to 150 \u00b0C"));
+		});
+	}
+
+	@Test
+	public void numbersInPortuguese() throws Exception {
+		openServerRoom(new Locale("pt"), new File(SERVER_ROOM, "ServerRoom.plm"));
+		on(() -> {
+			assertEquals("S1 = 28,4 \u00b0C", observations().get(0));
+			assertEquals("De -50 a 150 \u00b0C.", text("numberLimits"));
+			typeNumber("151,5");
+			assertEquals("Reading n\u00e3o tem valor acima de 150 \u00b0C.", text("numberReason"));
 		});
 	}
 }

@@ -1216,6 +1216,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return shown.getDecisionAssumes(node);
 	}
 
+	/** @return which choices the numbers of a node assume; null for none */
+	String getAssumedSentence(Node node) {
+		return shown.getHint(node);
+	}
+
 	WindowAnswer getAnswer() {
 		return window.getController().getSENController().getAnswer();
 	}
@@ -1484,6 +1489,38 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				}
 			}
 			return false;
+		}
+
+		/** The choices that the numbers assume and the user hasn't made (#2993): for the tooltip, the panel and screen readers. */
+		@Override
+		public String getHint(Node node) {
+			BestPlan.Entry entry = getEntry(node);
+			// only where there are numbers to speak of: not with too many results, a tie or a decision to make first
+			if (entry == null || blocked.contains(node) || entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES
+					&& entry.getStatus() != BestPlan.Status.BEST_FOR_EACH_RESULT && entry.getStatus() != BestPlan.Status.PROBABILITIES) {
+				return null;
+			}
+			List<String> choices = new ArrayList<String>();
+			for (Map.Entry<String, String> each : entry.getAssumedChoices().entrySet()) {
+				choices.add(MessageFormat.format(words.getString("assumedChoice"), getName(getNode(each.getKey())), each.getValue()));
+			}
+			String listed = choices.size() < 2 ? String.join("", choices)
+					: MessageFormat.format(words.getString("assumedLast"), String.join(", ", choices.subList(0, choices.size() - 1)),
+							choices.get(choices.size() - 1));
+			String later = entry.getDecision() == null || entry.getStatus() != BestPlan.Status.PROBABILITIES ? null
+					: getName(getNode(entry.getDecision()));
+			if (later != null) {
+				return choices.isEmpty() ? MessageFormat.format(words.getString("assumesForEachResult"), later)
+						: MessageFormat.format(words.getString("assumesOneThenForEachResult"), listed, later);
+			}
+			if (choices.isEmpty()) {
+				return null;
+			}
+			return MessageFormat.format(words.getString(choices.size() == 1 ? "assumesChoice" : "assumesChoices"), listed);
+		}
+
+		private Node getNode(String name) {
+			return getNodes().stream().filter(each -> each.getName().equals(name)).findFirst().get();
 		}
 
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */

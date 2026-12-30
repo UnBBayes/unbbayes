@@ -89,7 +89,9 @@ public final class FindingsLoad {
 		 */
 		SAME_NAME,
 		/** Not left out: the entity is loaded, but a question that reaches it fails (#4424). Details: the name. */
-		CANT_BE_ASKED
+		CANT_BE_ASKED,
+		/** The line has a name that starts with ?, which the knowledge base reads as a variable (#4424). Details: the line's number. */
+		VARIABLE
 	}
 
 	/** Something in the file that isn't in the model as it stands there. */
@@ -160,6 +162,8 @@ public final class FindingsLoad {
 				return details.get(0) + " and " + details.get(1) + " are one entity here: their names differ only in capitals";
 			case CANT_BE_ASKED:
 				return details.get(0) + ": loaded, but a question that reaches it fails; give it another name";
+			case VARIABLE:
+				return "Line " + details.get(0) + ", " + observation + ": a name that starts with ? is a variable, so the line wasn't loaded";
 			default:
 				return details.get(0) + " was added: no line declares it";
 			}
@@ -296,6 +300,10 @@ public final class FindingsLoad {
 		}
 		Map<String, Problem> unusable = new LinkedHashMap<String, Problem>();
 		for (Statement statement : source.getStatements()) {
+			if (statement.isVariable()) {
+				unusable.put("?" + statement.getLine(), problem(Reason.VARIABLE, statement, String.valueOf(statement.getLine())));
+				continue;
+			}
 			if (statement.getName() == null || !types.contains(key(statement.getName())) || statement.getArguments().size() != 1
 					|| !"true".equals(statement.getValue())) {
 				continue;
@@ -455,6 +463,10 @@ public final class FindingsLoad {
 		List<Statement> observations = new ArrayList<Statement>();
 		for (Statement statement : source.getStatements()) {
 			if (statement.getName() == null) {
+				continue;
+			}
+			if (statement.isVariable()) {
+				leaveOut(problem(Reason.VARIABLE, statement, String.valueOf(statement.getLine())), statement);
 				continue;
 			}
 			ObjectEntity type = labels.get(key(statement.getName()));

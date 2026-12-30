@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import unbbayes.prs.mebn.kb.FindingsFile;
 import unbbayes.controller.exception.InconsistentArgumentException;
 import unbbayes.io.BaseIO;
 import unbbayes.io.log.ILogManager;
@@ -524,7 +525,13 @@ public class TextModeRunner {
 			knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
 
 			// load kb
-			knowledgeBase.loadModule(new File(args[1]), true);
+			File findings = new File(args[1]);
+			for (FindingsFile.Statement line : knowledgeBase.readFindings(findings).getStatements()) {
+				if (line.isVariable()) { // loadModule leaves it out (#4424)
+					System.out.println("Line " + line.getLine() + ", " + line + ": a name that starts with ? is a variable, so the line wasn't loaded");
+				}
+			}
+			knowledgeBase.loadModule(findings, true);
 
 			knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
 

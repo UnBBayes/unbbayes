@@ -288,6 +288,43 @@ public class FindingsNamesTest {
 		assertEquals(3, said.split("\n").length);
 	}
 
+	/**
+	 * PowerLoom reads ?7 as a variable, so a finding about it would be one about every place. The line is left out and named, in the load that
+	 * compares and in the classic window's; a rule written on purpose still loads.
+	 */
+	@Test
+	public void aRowAboutAVariableReachesNoEntity() throws Exception {
+		File file = file("(ASSERT (PLACE_LABEL P1))", "(ASSERT (PLACE_LABEL P2))", "(ASSERT (PLACE_LABEL ?7))", "(ASSERT (= (SIZE ?7) BIG))",
+				"(PRESUME (OPEN ?7))", "(ASSERT (not (= (SIZE ?7) BIG)))", "(PRESUME (not (= (SIZE ?7) BIG)))",
+				"(ASSERT (=> (PLACE_LABEL ?x) (NOT (OPEN ?x))))");
+
+		MultiEntityBayesianNetwork compared = model();
+		FindingsLoad load = control(compared).readFindings(file);
+		List<String> named = new ArrayList<String>();
+		for (Problem problem : load.getProblems()) {
+			if (problem.getReason() == Reason.VARIABLE) {
+				assertTrue(problem.isLeftOut());
+				named.addAll(problem.getDetails());
+			}
+		}
+		assertEquals(Arrays.asList("3", "4", "5", "6", "7"), named);
+
+		MultiEntityBayesianNetwork oneStep = model();
+		ModelController classic = control(oneStep);
+		assertTrue(classic.loadFindings(file));
+		String said = classic.describeUnusableNames();
+		assertTrue(said, said.contains("Line 3, PLACE_LABEL(?7)"));
+		assertTrue(said, said.contains("Line 4, SIZE(?7) = BIG"));
+		assertEquals(said, 5, said.split("\n").length);
+		assertEquals(2, oneStep.getObjectEntityContainer().getListEntityInstances().size());
+		for (ResidentNode node : oneStep.getDomainResidentNodes()) {
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				assertEquals("only the rule's: " + finding, "Open", node.getName());
+				assertEquals("false", finding.getState().getName());
+			}
+		}
+	}
+
 	/** A question of another window has the engine: entities are still added and renamed, and what needs no engine is still refused. */
 	@Test(timeout = 60000)
 	public void entitiesAreTypedWhileTheEngineIsBusy() throws Exception {

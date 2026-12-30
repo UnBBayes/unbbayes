@@ -62,6 +62,7 @@ public class Resources_pt extends ControllerResources_pt {
 		{"loadedButLeftOut", "O arquivo foi carregado, mas nem todas as suas evid\u00eancias."},
 		{"nameCantBeAsked", "{0}: carregado, mas uma consulta que chega a ele falha. D\u00ea outro nome a ele."},
 		{"nameNotLoaded", "{0}: a base de conhecimento n\u00e3o aceita este nome, ent\u00e3o ele e as evid\u00eancias dele n\u00e3o foram carregados."},
+		{"variableNotLoaded", "Linha {0}, {1}: um nome que come\u00e7a com ? \u00e9 uma vari\u00e1vel, ent\u00e3o a linha n\u00e3o foi carregada."},
 
 		/* Exceptions MEBN */
 		{"withoutMFrag", "Nenhuma MFrag encontrada"}, 

@@ -62,6 +62,7 @@ public class Resources extends ControllerResources {
 		{"loadedButLeftOut", "The file was loaded, but not all of its findings."},
 		{"nameCantBeAsked", "{0}: loaded, but a question that reaches it fails. Give it another name."},
 		{"nameNotLoaded", "{0}: the knowledge base can''t store this name, so it and its findings weren''t loaded."},
+		{"variableNotLoaded", "Line {0}, {1}: a name that starts with ? is a variable, so the line wasn''t loaded."},
 
 		/* Exceptions MEBN */
 		{"withoutMFrag", "No MFrag found"}, 

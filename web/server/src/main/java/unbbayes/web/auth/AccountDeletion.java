@@ -279,6 +279,7 @@ class AccountDeletion {
 		jdbc.update("DELETE FROM api_tokens WHERE user_id IN " + deleted, args);
 		jdbc.update("DELETE FROM share_links WHERE created_by IN " + deleted, args);
 		jdbc.update("DELETE FROM network_members WHERE user_id IN " + deleted, args);
+		jdbc.update("DELETE FROM homework WHERE owner_user_id IN " + deleted, args);
 		// here and not only through the session library, so that no session outlives the account if the server stops now
 		jdbc.update("DELETE FROM spring_session WHERE principal_name IN " + deleted.replace("SELECT id", "SELECT id::text"), args);
 		// an owner token must not open or restore one either, the networks deleted before included

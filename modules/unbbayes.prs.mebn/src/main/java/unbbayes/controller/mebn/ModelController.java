@@ -230,6 +230,10 @@ public class ModelController {
 			unusableNames.clear();
 			if (lines != null) {
 				for (FindingsLoad.Problem problem : FindingsLoad.unusableNames(model, getKnowledgeBase(), lines)) {
+					if (problem.getReason() == FindingsLoad.Reason.VARIABLE) {
+						unusableNames.add(say("variableNotLoaded", problem.getDetails().get(0), problem.getObservation()));
+						continue;
+					}
 					String name = problem.getDetails().isEmpty() ? problem.getObservation() : problem.getDetails().get(0);
 					unusableNames.add(say(problem.getReason() == FindingsLoad.Reason.CANT_BE_ASKED ? "nameCantBeAsked" : "nameNotLoaded", name));
 				}

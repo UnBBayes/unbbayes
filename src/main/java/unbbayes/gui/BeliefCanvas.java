@@ -304,12 +304,18 @@ public class BeliefCanvas extends UCanvas {
 		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText()
 				: beliefs.isNumber(selected) ? beliefs.getName(selected) + ": " + NumberTexts.spoken(beliefs.getNumber(selected), beliefs.getObservedNumber(selected),
 						((ProbabilisticNode) selected).getNumericPart().getType())
-				: shapes.contains(selected) ? describeNode(selected) + (beliefs.hasNumbers(selected) ? ": " + getSpokenBeliefs(selected) : "")
-				: focusedState < 0 ? describeNode(selected)
+				: shapes.contains(selected) ? withHint(describeNode(selected) + (beliefs.hasNumbers(selected) ? ": " + getSpokenBeliefs(selected) : ""))
+				: focusedState < 0 ? withHint(describeNode(selected))
 				: !beliefs.hasNumbers(selected) ? beliefs.getName(selected) + ": " + selected.getStateAt(focusedState)
 				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " " + (beliefs.isApproximate(selected) ? NumberTexts.CLOSE + " " : "")
 						+ percent.format(beliefs.getBelief(selected, focusedState))
 						+ (words != null && beliefs.isRuledOut(selected, focusedState) ? ", " + words.getString("nodeRuledOut") : ""));
+	}
+
+	/** @return what is heard of the selected node, with its hint as a sentence of its own at the end */
+	private String withHint(String heard) {
+		String hint = beliefs.getHint(selected);
+		return hint == null ? heard : heard + ". " + hint;
 	}
 
 	/** @return the numbers that a shape doesn't show, as <i>yes 39.2%, no 60.8%</i> */
