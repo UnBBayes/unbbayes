@@ -1,0 +1,63 @@
+package unbbayes.web.network;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+
+import org.json.JSONObject;
+import org.junit.jupiter.api.Test;
+
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.NetworkSession;
+import unbbayes.web.CoreSetup;
+
+/** What a homework keeps of a network (#3892): all of it but the evidence. */
+class GivenNetworkTest {
+
+	private final NetworkService service = new NetworkService(new InMemoryOpLog(), new CoreSetup(), 100);
+	private final ActionRegistry actions = ActionRegistry.standard();
+	private long ops;
+
+	private void run(String id, String action, String args) {
+		OpResult result = service.submit(id, new Op("ana", "op-" + (++ops), service.version(id), action, new JSONObject(args)))
+				.join();
+		assertTrue(result.isAccepted(), result.message());
+	}
+
+	private String read(NetworkSession session, String action, String args) {
+		var result = actions.run(session, action, new JSONObject(args));
+		assertTrue(result.isOk(), () -> result.getError().getMessage());
+		return result.getData().toString();
+	}
+
+	@Test
+	void sourcesUnfilledTablesAndTheOrderOfParentsAreKept() throws Exception {
+		String id = service.create();
+		run(id, "new_network", "{\"name\":\"Trial\"}");
+		for (String node : new String[] { "A", "B", "C" }) {
+			run(id, "add_node", "{\"name\":\"" + node + "\",\"states\":[\"yes\",\"no\"]}");
+		}
+		run(id, "add_edge", "{\"from\":\"B\",\"to\":\"C\"}");
+		run(id, "add_edge", "{\"from\":\"A\",\"to\":\"C\"}");
+		run(id, "set_cpt", "{\"node\":\"A\",\"rows\":[{\"given\":{},\"probabilities\":[0.3,0.7]}],\"source\":\"literature\",\"reference\":\"Smith 2020\"}");
+		run(id, "set_evidence", "{\"evidence\":{\"B\":\"yes\"}}");
+
+		NetworkService.Given given = service.given(id);
+		String kept = new String(given.content(), StandardCharsets.UTF_8);
+		assertTrue(kept.contains("Smith 2020"), kept);
+
+		NetworkSession copy = service.openGiven(given.content());
+		assertTrue(copy.getEvidence().isEmpty(), "without the evidence");
+		String table = read(copy, "get_cpt", "{\"node\":\"A\"}");
+		assertTrue(table.contains("literature") && table.contains("Smith 2020"), table);
+		assertFalse(copy.nodesWithDefaultTables().contains("A"));
+		assertTrue(copy.nodesWithDefaultTables().contains("B") && copy.nodesWithDefaultTables().contains("C"),
+				copy.nodesWithDefaultTables().toString());
+		assertEquals("[B, A]", NetworkSession.names(copy.getNetwork().getNode("C").getParents()).toString());
+		// the given network is a copy: the original still has its evidence
+		assertTrue(service.readAt(id, service.version(id), "describe_network", new JSONObject()).join().result().toString()
+				.contains("\"evidence\":{\"B\""), "the original keeps its evidence");
+	}
+}

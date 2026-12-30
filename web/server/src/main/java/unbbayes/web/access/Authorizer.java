@@ -383,6 +383,32 @@ public class Authorizer {
 		return requireOwner(caller, networkId, token, "share a network", "sharing a network", "share it");
 	}
 
+	/**
+	 * For giving a network as homework (#3892): only the account that owns it.
+	 *
+	 * @return the account's id
+	 * @throws LimitExceededException as {@link #requireSharer}
+	 */
+	public UUID requireTeacher(Caller caller, String networkId, String token) {
+		return requireOwner(caller, networkId, token, "give it as homework", "giving homework", "give it as homework");
+	}
+
+	/**
+	 * For what an account has that is no network, such as its homework (#3892): a signed-in browser, never a script.
+	 *
+	 * @param doing what is asked for, as in "see or change homework"
+	 * @return the account's id
+	 * @throws LimitExceededException {@link NetworkService#LOGIN_REQUIRED} if nobody is signed in,
+	 *                                {@link NetworkService#FORBIDDEN_ROLE} for an access token
+	 */
+	public UUID requireAccount(Caller caller, String doing) {
+		requireNoToken(caller, doing);
+		if (caller.kind() != Caller.Kind.USER) {
+			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to " + doing, null);
+		}
+		return UUID.fromString(caller.principalId());
+	}
+
 	/** For class mode (#3888): the same people as {@link #requireSharer}, told what they tried to do. */
 	public UUID requireSwitcher(Caller caller, String networkId, String token) {
 		return requireOwner(caller, networkId, token, "switch who may edit a network", "switching who may edit",
