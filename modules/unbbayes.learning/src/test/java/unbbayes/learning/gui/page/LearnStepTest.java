@@ -99,6 +99,55 @@ public class LearnStepTest {
 		return true;
 	}
 
+	/** The step before gives no builder until it has read data, and the page builds this step at once. */
+	@Test
+	public void itWaitsForTheData() {
+		AtomicReference<Supplier<LearningRequest.Builder>> now = new AtomicReference<>(() -> null);
+		LearnStep step = new LearnStep(WORDS, () -> now.get().get());
+
+		for (LearningMethod method : LearningMethod.values()) {
+			if (method != LearningMethod.AVERAGED_HILL_CLIMBING) {
+				click(step, "method." + method.name());
+				assertEquals("There are no rows to learn from.", step.problem());
+				assertNull(step.request());
+			}
+		}
+
+		now.set(data("x x x", "y y y"));
+		step.reload();
+		assertNull(step.problem());
+	}
+
+	/** The page writes what it recommends; a number the run doesn't use would mislead. */
+	@Test
+	public void theNumbersShownAreTheOnesTheRequestUses() {
+		for (LearningMethod method : LearningMethod.values()) {
+			LearningRequest request = data("x x x", "y y y").get().method(method).build();
+			LearnChoices choices = new LearnChoices();
+			choices.method = method;
+			assertEquals(request.getMostParents(), Integer.parseInt(choices.recommended(LearningSetting.MOST_PARENTS)));
+			assertEquals(request.getResamples(), Integer.parseInt(choices.recommended(LearningSetting.RESAMPLES)));
+			assertEquals(request.getSeed(), Long.parseLong(choices.recommended(LearningSetting.SEED)));
+			assertEquals(request.getTabuLength(), Integer.parseInt(choices.recommended(LearningSetting.TABU_LENGTH)));
+			assertEquals(request.getStepsWithoutGain(),
+					Integer.parseInt(choices.recommended(LearningSetting.STEPS_WITHOUT_GAIN)));
+			assertEquals(request.getRestarts(), Integer.parseInt(choices.recommended(LearningSetting.RESTARTS)));
+			assertEquals(request.getChangesAtRestart(),
+					Integer.parseInt(choices.recommended(LearningSetting.CHANGES_AT_RESTART)));
+			assertEquals(request.getEquivalentRows(),
+					Double.parseDouble(choices.recommended(LearningSetting.EQUIVALENT_ROWS)), 0);
+			assertEquals(request.getLeastGain(), Double.parseDouble(choices.recommended(LearningSetting.LEAST_GAIN)), 0);
+			assertEquals(request.getSignificance(),
+					Double.parseDouble(choices.recommended(LearningSetting.SIGNIFICANCE)), 0);
+			assertEquals(request.getShareToKeep() * 100 + "%",
+					Double.parseDouble(choices.recommended(LearningSetting.SHARE_TO_KEEP).replace("%", "")) + "%");
+			assertFalse(request.getMostSteps().isPresent());
+			assertFalse(request.getMostConditions().isPresent());
+			assertEquals(request.isTurning(), choices.turning);
+			assertEquals(request.isLimitSparseTests(), !choices.noLimit);
+		}
+	}
+
 	@Test
 	public void theRecommendedChoicesAreSet() {
 		LearnStep step = step();
