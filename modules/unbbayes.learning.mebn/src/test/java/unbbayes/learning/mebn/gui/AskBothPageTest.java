@@ -205,7 +205,13 @@ public class AskBothPageTest extends OwnTablesCase {
 			for (int width : new int[] { 1099, 1100 }) {
 				w.setSize(width, 660);
 				w.doLayout();
-				assertEquals("below 1,100 the pointer names a step that shows its number alone", width < 1100, ask.getToolTipText(over) != null);
+				String tip = ask.getToolTipText(over);
+				assertEquals("below 1,100 the pointer names a step that shows its number alone", width < 1100, tip != null);
+				if (tip != null) { // what is displayed: a tag too many leaves it empty
+					javax.swing.text.Document shown = ((javax.swing.text.View) new javax.swing.JLabel(tip).getClientProperty("html")).getDocument();
+					String displayed = shown.getText(0, shown.getLength());
+					assertTrue(displayed, displayed.contains("Ask"));
+				}
 			}
 			return null;
 		});

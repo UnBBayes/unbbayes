@@ -120,7 +120,7 @@ final class StepRail extends JPanel {
 
 		@Override
 		public String getToolTipText(java.awt.event.MouseEvent e) {
-			return narrow ? "<html>" + Ui.escaped(words.getString(step.titleKey())) + "<br>" + Ui.escaped(line()) + "</html>" : null;
+			return narrow ? "<html>" + Ui.escape(words.getString(step.titleKey())) + "<br>" + Ui.escape(line()) + "</html>" : null;
 		}
 
 		@Override
