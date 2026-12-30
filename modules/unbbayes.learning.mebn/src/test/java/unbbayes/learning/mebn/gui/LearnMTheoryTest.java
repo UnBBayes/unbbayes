@@ -153,7 +153,16 @@ public class LearnMTheoryTest {
 		ResultsView.asNewModel(window, "flights, learned");
 		assertNull(window.getFile());
 		assertEquals("flights, learned", window.getTitle());
-		assertEquals(Boolean.TRUE, window.getClientProperty("unbbayes.exampleTitle")); // what names its tab in the window of 5.0
+		assertEquals("flights, learned", window.getClientProperty("unbbayes.exampleTitle")); // what names its tab in the window of 5.0
+	}
+
+	/** A first save that fails puts the window back without a file; the classic editor's window then reads the property. */
+	@Test
+	public void theClassicWindowKeepsItsNameWhenTheFileIsTakenBack() throws Exception {
+		unbbayes.gui.mebn.MEBNNetworkWindow window = new unbbayes.gui.mebn.MEBNNetworkWindow(new unbbayes.prs.mebn.MultiEntityBayesianNetwork("m"));
+		ResultsView.asNewModel(window, "flights, learned");
+		window.setFile(null);
+		assertEquals("flights, learned", window.getTitle());
 	}
 
 	static final class FileWindow extends unbbayes.util.extension.UnBBayesModule {

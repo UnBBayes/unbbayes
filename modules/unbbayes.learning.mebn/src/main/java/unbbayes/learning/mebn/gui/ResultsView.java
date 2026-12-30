@@ -120,7 +120,7 @@ public class ResultsView {
 	/** Takes the file from a window, so that <i>Save</i> asks for one, and names its tab. */
 	static void asNewModel(UnBBayesModule module, String title) {
 		module.setFile(null);
-		module.putClientProperty(NAMED_BY_TITLE, Boolean.TRUE);
+		module.putClientProperty(NAMED_BY_TITLE, title); // the title itself: the core reads it as one
 		module.setTitle(title);
 	}
 
