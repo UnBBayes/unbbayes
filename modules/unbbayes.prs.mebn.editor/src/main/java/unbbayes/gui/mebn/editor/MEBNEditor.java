@@ -472,7 +472,39 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
-	/** Shows the model's page when a plug-in has notes about the model: a model that was just read may have some (#4794). */
+	/**
+	 * Gives a model that was just read the knowledge base that a plug-in opens it with (#4794); else MEBN's own stays. Only
+	 * then: what the user chooses in the options afterwards stays.
+	 */
+	void useKnowledgeBaseOfModel() {
+		ModelController model = controller.getModelController();
+		boolean failed = false;
+		for (EditorPlugins.Added<KnowledgeBaseSection> section : plugins.knowledgeBaseSections) {
+			KnowledgeBase before = model.getKnowledgeBaseInUse();
+			try {
+				KnowledgeBase own = section.code.getKnowledgeBaseFor(getModel());
+				if (own != null) {
+					try (EngineLock.Hold hold = model.holdForKnowledgeBase()) {
+						model.setKnowledgeBase(own);
+						model.resetKnowledgeBase(); // fills it
+					}
+					readModel();
+					context.tell(EditorContextListener::modelChanged);
+					return;
+				}
+			} catch (Exception | LinkageError e) {
+				e.printStackTrace();
+				model.setKnowledgeBase(before); // it couldn't be filled
+				failed = true;
+			}
+		}
+		if (failed) { // and no other plug-in gave one
+			openingNotes.add(new ModelNote(words.get("baseNotUsed"), words.get("baseNotUsedWhy")));
+			status.setText(words.get("baseNotUsed"));
+		}
+	}
+
+	/** Shows the model's page when there are notes about the model: a model that was just read may have some (#4794). */
 	void showModelNotes(String fileName) {
 		if (!modelNotes().isEmpty()) {
 			open(getModel());
@@ -2470,7 +2502,7 @@ public class MEBNEditor extends JPanel {
 	/** Shows the pages about the model, an MFrag or one of MEBN's own nodes. */
 	private void inspectPart(Object selection) {
 		JComponent added = selection instanceof Node ? pluginPanelFor((Node) selection)
-				: selection == getModel() && !plugins.modelNotes.isEmpty()
+				: selection == getModel() && !(plugins.modelNotes.isEmpty() && openingNotes.isEmpty())
 						? new ModelNotesBox(this::modelNotes, words, partHost::show, this::runNoteAction) : null;
 		parts = new PartPages(selection, words, nodeEdits, partHost, added);
 		nameParts(null);
@@ -2494,12 +2526,14 @@ public class MEBNEditor extends JPanel {
 		return null;
 	}
 
+	/** The editor's own notes about how the model was opened. */
+	private final transient List<ModelNote> openingNotes = new ArrayList<ModelNote>();
 	/** The plug-ins whose notes failed, which were told. */
 	private final Set<ModelNotes> failedNotes = Collections.newSetFromMap(new IdentityHashMap<ModelNotes, Boolean>());
 
 	/** @return every plug-in's notes about the model; a plug-in that fails is told, and the others are still asked */
 	private List<ModelNote> modelNotes() {
-		List<ModelNote> found = new ArrayList<ModelNote>();
+		List<ModelNote> found = new ArrayList<ModelNote>(openingNotes);
 		for (EditorPlugins.Added<ModelNotes> plugin : plugins.modelNotes) {
 			try {
 				found.addAll(plugin.code.notes(context));

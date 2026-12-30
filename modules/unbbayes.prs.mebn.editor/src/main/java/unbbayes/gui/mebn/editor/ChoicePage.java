@@ -33,6 +33,7 @@ class ChoicePage<T> extends OptionStack {
 	/** Holds the panel of the chosen one, which can come from a plug-in. */
 	private final OptionStack settings = new OptionStack();
 	private transient OptionChoice<T> selected;
+	private boolean picked;
 
 	/** @param choices at least one, in their order */
 	ChoicePage(Words words, String question, List<OptionChoice<T>> choices) {
@@ -46,7 +47,10 @@ class ChoicePage<T> extends OptionStack {
 			button.setText(choice.name);
 			button.setName(choice.id);
 			button.setOpaque(false);
-			button.addActionListener(e -> select(choice));
+			button.addActionListener(e -> {
+				picked = true;
+				select(choice);
+			});
 			group.add(button);
 			buttons.put(choice, button);
 			add(button, buttons.size() == 1 ? 10 : 8, 0);
@@ -98,6 +102,15 @@ class ChoicePage<T> extends OptionStack {
 		if (same != null) {
 			select(same);
 		}
+	}
+
+	/** @return whether the user chose one, also the one already chosen, since {@link #forgetPick()} */
+	boolean isPicked() {
+		return picked;
+	}
+
+	void forgetPick() {
+		picked = false;
 	}
 
 	OptionChoice<T> getSelected() {

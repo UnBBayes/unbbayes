@@ -120,6 +120,10 @@ final class OptionChoice<T> {
 				String name = one.name == null ? one.builder.getName() : one.name;
 				IKBOptionPanelBuilder settings = one.settings;
 				KnowledgeBase base = build(one.builder, controller);
+				KnowledgeBase inUse = controller.getModelController().getKnowledgeBaseInUse();
+				if (inUse != null && inUse.getClass() == base.getClass()) {
+					base = inUse; // the one a model was opened with: its settings are the ones to show and to change
+				}
 				if (settings == null) {
 					all.add(new OptionChoice<KnowledgeBase>(one.id, name, one.line, base));
 				} else {

@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.plugin;
 
 import java.util.List;
 
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 
 /**
@@ -13,6 +14,18 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
  * <b>Not yet public API:</b> nothing in MEBN 1.x uses it, and it may change until MEBN 2.0 ships.
  */
 public interface KnowledgeBaseSection {
+
+	/**
+	 * The knowledge base that a model is opened with, such as one that reads the facts of the model's own ontology. Asked once,
+	 * when the editor has read the model; the editor then fills it, and what the user chooses in the options afterwards
+	 * stays. A plug-in answers only for a model that its own reader opened.
+	 *
+	 * @return a new knowledge base, not yet filled; null to leave MEBN's own, as for a model without facts
+	 * @throws Exception if there should be one and it can't be made: the model then opens with MEBN's own, and its page says so
+	 */
+	default KnowledgeBase getKnowledgeBaseFor(MultiEntityBayesianNetwork model) throws Exception {
+		return null;
+	}
 
 	/** @return whether this section is for the knowledge base that is in use */
 	boolean isFor(KnowledgeBase knowledgeBase);
