@@ -73,7 +73,7 @@ import unbbayes.prs.id.UtilityNode;
  * because its node is deleted. The line above it can be dragged.
  * <p>
  * It opens as high as its content needs, up to half of the height, and grows if the next node needs more. A height that the user
- * dragged stays as long as the window is open.
+ * dragged stays as long as the window is open; the line can't be dragged lower than the table can be used with.
  * <p>
  * In a low window half may not be enough to use the table: to see its title line, the names of the parents and two rows. It then
  * gets just that, if the canvas keeps {@value #CANVAS_LEAST} px, and else all of the place until it is closed (#2994).
@@ -958,10 +958,11 @@ class ModelTableDock extends JPanel {
 		int bar = all.width > split.getWidth() ? UIManager.getInt("ScrollBar.width") : 0;
 		int usable = usableHeight(bar);
 		int between = alone ? divider : split.getDividerSize();
-		boolean dragged = chosen >= usable; // a height that the user dragged counts, as long as the table can be used with it
-		int wanted = dragged ? chosen : Math.min(height / 2, all.height + bar);
+		// a height that the user dragged counts, as long as the table can be used with it; below that the line stops
+		boolean held = chosen >= usable;
+		int wanted = held ? chosen : chosen >= 0 ? usable : Math.min(height / 2, all.height + bar);
 		boolean whole = false;
-		if (!dragged && usable > height / 2) {
+		if (!held && usable > height / 2) {
 			whole = height - between - usable < UIScale.scale(CANVAS_LEAST);
 			wanted = usable;
 		}
@@ -988,7 +989,8 @@ class ModelTableDock extends JPanel {
 			return place.getMinimumSize().height;
 		}
 		int more = Math.max(0, table.getRowCount() - 2) * table.getRowHeight();
-		return head.getPreferredSize().height + content.getPreferredSize().height - more + bar;
+		// all of the place, so that the line with the totals under the table is counted too, less the other rows
+		return place.getPreferredSize().height - more + bar;
 	}
 
 	private static JTable firstTable(Component in) {

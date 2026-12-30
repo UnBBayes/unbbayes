@@ -51,6 +51,7 @@ import java.text.DecimalFormatSymbols;
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JPopupMenu;
@@ -187,6 +188,31 @@ public class ModelTableDockTest {
 			assertEquals(1, window.getTable().getTable().getColumnCount());
 			assertEquals("A decision has no probabilities: you decide. Beliefs shows which option is best.",
 					((JLabel) named(dock(), "modelTableHint")).getText());
+		});
+	}
+
+	/** Dragged below what the table can be used with, the line stops there: it doesn't jump back to what the rows need. */
+	@Test
+	public void aTableDraggedSmallerStopsWhereItCanStillBeUsed() throws Throwable {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many");
+		chance(net, "Many", 14);
+		open("new", new FlatLightLaf(), net);
+		EdtTestSupport.runOnEdt(() -> frame.setSize(1300, 850));
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Many"))));
+		settle();
+		int opened = dock().getPlace().getHeight();
+		for (int height : new int[] {250, 40}) {
+			EdtTestSupport.runOnEdt(() -> {
+				JSplitPane split = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, dock().getPlace());
+				split.setDividerLocation(split.getHeight() - split.getDividerSize() - height);
+			});
+			settle();
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			int now = dock().getPlace().getHeight();
+			assertTrue("lower than it opened: " + now + " of " + opened, now < 250);
+			assertTrue("two rows are in view", window.getTable().getTable().getVisibleRect().height >= 2 * window.getTable().getTable().getRowHeight());
 		});
 	}
 
