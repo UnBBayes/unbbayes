@@ -111,6 +111,27 @@ describe('Canvas', () => {
     await waitFor(() => expect(localStorage.getItem('unbbayes.recent')).toBe('[]'));
   });
 
+  it("gives a homework's teacher nothing to take away: no copied nodes, no export, no print (#3892)", () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    act(() => {
+      socket.push({ type: 'state', ...garden });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    expect(screen.queryByRole('button', { name: /export/i })).toBeNull();
+
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    const data = { setData: vi.fn(), getData: vi.fn(() => '') };
+    fireEvent.copy(window, { clipboardData: data });
+    expect(data.setData).not.toHaveBeenCalled();
+    expect(screen.getByText("Nodes of this copy can't be copied.")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const palette = screen.getByRole('dialog');
+    expect(palette.textContent).toContain('Fit');
+    expect(palette.textContent).not.toMatch(/SVG|PNG|Print/);
+  });
+
   it.each([
     ['en', 4401, "You've been signed out. Sign in again to keep editing.", 'Sign in', 'Set Rain\'s table'],
     ['pt', 4401, 'Sua sessão terminou. Entre de novo para continuar editando.', 'Entrar', 'Definir a tabela de Rain'],
