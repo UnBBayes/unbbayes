@@ -275,6 +275,11 @@ public class ModelController {
 		// the engine first: when it is busy, nothing changes
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			load.apply(choice);
+			List<RandomVariableFinding> loaded = new ArrayList<RandomVariableFinding>();
+			for (ResidentNode resident : model.getDomainResidentNodes()) {
+				loaded.addAll(resident.getRandomVariableFindingList());
+			}
+			model.addProperty(FindingsLoad.LOADED_PROPERTY, loaded); // before the knowledge base is used again (#4947)
 			if (!load.getDifferences().isEmpty()) {
 				resetKnowledgeBase(); // it has the values that were read, and some may have lost
 			} else if (load.hadFindings()) {

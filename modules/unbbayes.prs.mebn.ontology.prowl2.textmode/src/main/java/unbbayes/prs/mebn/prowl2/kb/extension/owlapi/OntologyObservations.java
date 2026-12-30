@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.OWLAxiom;
@@ -48,9 +49,17 @@ class OntologyObservations {
 		counted.clear();
 	}
 
-	/** @return whether the ontology states the observation already, or it follows from the ontology */
+	/**
+	 * Notes an observation, unless the model has two values for its node and entities: a load then keeps one and says that the
+	 * other was left out, which has to stay in the ontology. It is noted when the model has one.
+	 *
+	 * @return whether the ontology states the observation already, or it follows from the ontology
+	 */
 	boolean count(RandomVariableFinding finding, Set<OWLAxiom> axioms, OWLReasoner reasoner) {
-		counted.put(keyOf(finding), new Counted(finding, axioms));
+		if (finding.getNode().getRandomVariableFindingList().stream()
+				.noneMatch(one -> argumentsOf(one).equals(argumentsOf(finding)) && !keyOf(one).equals(keyOf(finding)))) {
+			counted.put(keyOf(finding), new Counted(finding, axioms));
+		}
 		return holds(axioms, reasoner);
 	}
 
@@ -59,7 +68,7 @@ class OntologyObservations {
 	 *
 	 * @param changed run after the ontology changed, to drop what was read from it before
 	 * @throws IllegalStateException if one still holds, because it is stated in an imported ontology or follows from other facts.
-	 *         It is back in the model, unless the model has another value for it.
+	 *         A removed one is back in the model. The old value of a changed one stops every question and save while it holds.
 	 */
 	void takeOutRemoved(MultiEntityBayesianNetwork mebn, OWLReasoner reasoner, Runnable changed) {
 		Set<String> now = new HashSet<String>();
@@ -88,18 +97,34 @@ class OntologyObservations {
 		ontology.getOWLOntologyManager().removeAxioms(ontology, out);
 		reasoner.flush();
 		changed.run();
-		List<String> still = new ArrayList<String>();
+		List<Counted> back = new ArrayList<Counted>();
+		List<Counted> changedOnes = new ArrayList<Counted>();
 		for (Counted one : removed) {
 			if (holds(one.axioms, reasoner)) {
-				still.add(describe(one.finding));
-				putBack(one.finding);
+				(hasValue(one.finding) ? changedOnes : back).add(one);
 			}
 		}
-		if (!still.isEmpty()) {
-			String pattern = ResourceController.newInstance().getBundle(ConditionResources.class.getName(), Locale.getDefault(),
-					OntologyObservations.class.getClassLoader()).getString("STILL_COUNTS");
-			throw new IllegalStateException(MessageFormat.format(pattern, String.join("; ", still)));
+		if (!changedOnes.isEmpty()) { // all stay noted, so the next try stops again
+			changedOnes.forEach(one -> counted.put(keyOf(one.finding), one));
+			back.forEach(one -> counted.put(keyOf(one.finding), one));
+			throw stillHolds("OLD_VALUE_STILL_STATED", changedOnes);
 		}
+		if (!back.isEmpty()) {
+			back.forEach(one -> one.finding.getNode().addRandomVariableFinding(one.finding));
+			throw stillHolds("STILL_COUNTS", back);
+		}
+	}
+
+	private static IllegalStateException stillHolds(String key, List<Counted> ones) {
+		String pattern = ResourceController.newInstance().getBundle(ConditionResources.class.getName(), Locale.getDefault(),
+				OntologyObservations.class.getClassLoader()).getString(key);
+		return new IllegalStateException(MessageFormat.format(pattern,
+				ones.stream().map(one -> describe(one.finding)).collect(Collectors.joining("; "))));
+	}
+
+	/** @return whether the model has a value for the node and entities of the finding */
+	private static boolean hasValue(RandomVariableFinding finding) {
+		return finding.getNode().getRandomVariableFindingList().stream().anyMatch(one -> argumentsOf(one).equals(argumentsOf(finding)));
 	}
 
 	private static boolean holds(Set<OWLAxiom> axioms, OWLReasoner reasoner) {
@@ -193,16 +218,6 @@ class OntologyObservations {
 			candidates.values().forEach(found::addAll);
 		}
 		return found;
-	}
-
-	private static void putBack(RandomVariableFinding finding) {
-		ResidentNode node = finding.getNode();
-		for (RandomVariableFinding other : node.getRandomVariableFindingList()) {
-			if (argumentsOf(other).equals(argumentsOf(finding))) {
-				return;
-			}
-		}
-		node.addRandomVariableFinding(finding);
 	}
 
 	private static String argumentsOf(RandomVariableFinding finding) {

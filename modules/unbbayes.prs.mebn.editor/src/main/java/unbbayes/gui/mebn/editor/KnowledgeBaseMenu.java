@@ -674,7 +674,7 @@ class KnowledgeBaseMenu {
 			}
 			if (!base.supportsLocalFile(false)) {
 				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
-				commands.saveFindings(null);
+				saveEvidence(null);
 				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));
 				return;
 			}
@@ -687,7 +687,7 @@ class KnowledgeBaseMenu {
 				return;
 			}
 			try {
-				commands.saveFindings(file);
+				saveEvidence(file);
 			} catch (UncheckedIOException e) { // the file couldn't be written: the same message as for a model (#3865)
 				e.printStackTrace();
 				host.warn(reason(e));
@@ -698,6 +698,16 @@ class KnowledgeBaseMenu {
 			}
 			host.say(words.get("savedTo", file.getName()));
 		});
+	}
+
+	/** A knowledge base that can't take a removal out puts the observation back in the model, so the lists are read again (#4947). */
+	private void saveEvidence(File file) {
+		try {
+			commands.saveFindings(file);
+		} catch (IllegalStateException e) {
+			host.modelChanged();
+			throw e;
+		}
 	}
 
 	void clear() {

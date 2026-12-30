@@ -432,10 +432,12 @@ public final class FindingsLoad {
 		}
 		load.before = new Content(model);
 		try {
+			model.addProperty(PREVIEW_PROPERTY, Boolean.TRUE);
 			load.read(base, file, source);
 			load.after = new Content(model);
 		} finally {
 			load.before.putBack(); // also when it stopped halfway
+			model.removeProperty(PREVIEW_PROPERTY);
 		}
 		return load;
 	}
@@ -474,6 +476,18 @@ public final class FindingsLoad {
 		}
 		return several;
 	}
+
+	/**
+	 * A property of the model, set while {@link #read(MultiEntityBayesianNetwork, KnowledgeBase, File)} takes its findings out to
+	 * read a file: they aren't removed, and what is read isn't in the model. A knowledge base that follows removals looks at it (#4947).
+	 */
+	public static final String PREVIEW_PROPERTY = "unbbayes.prs.mebn.kb.FindingsLoad.preview";
+
+	/**
+	 * A property of the model with the findings it has after a load of what was read, as a list: the next user of the knowledge base
+	 * may take them as read from it, and removes the property.
+	 */
+	public static final String LOADED_PROPERTY = "unbbayes.prs.mebn.kb.FindingsLoad.loaded";
 
 	private void read(KnowledgeBase base, File file, FindingsFile source) throws UBIOException {
 		List<ResidentNode> nodes = model.getDomainResidentNodes();

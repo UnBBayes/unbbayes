@@ -25,6 +25,7 @@ import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -87,9 +88,10 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 */
 	@Override
 	public void createGenerativeKnowledgeBase(MultiEntityBayesianNetwork mebn) {
+		noteLoaded(mebn);
 		if (mebn != mtheoryWithOntologyFindings) {
 			observations.clear();
-		} else {
+		} else if (!isPreview(mebn)) {
 			takeOutRemovedObservations(mebn);
 		}
 		super.createGenerativeKnowledgeBase(mebn);
@@ -111,15 +113,23 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	@Override
 	public void fillFindings(ResidentNode resident) {
 		super.fillFindings(resident);
+		if (isPreview(resident.getMFrag().getMultiEntityBayesianNetwork())) {
+			return; // what is only shown to the user isn't an observation of the model
+		}
 		if (resident.getMFrag().getMultiEntityBayesianNetwork() != mtheoryWithOntologyFindings) {
 			observations.clear();
 			mtheoryWithOntologyFindings = resident.getMFrag().getMultiEntityBayesianNetwork();
 		}
+		note(resident.getRandomVariableFindingList());
+	}
+
+	/** Notes observations without writing anything in the ontology. */
+	private void note(Collection<?> findings) {
 		reading = true;
 		try {
-			for (RandomVariableFinding finding : resident.getRandomVariableFindingList()) {
+			for (Object finding : findings) {
 				try {
-					insertRandomVariableFinding(finding);
+					insertRandomVariableFinding((RandomVariableFinding) finding);
 				} catch (RuntimeException e) {
 					Debug.println(getClass(), "Could not follow " + finding, e);
 				}
@@ -127,6 +137,24 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		} finally {
 			reading = false;
 		}
+	}
+
+	/** What a load put into the model was read from the ontology: it isn't read again, which would bring back what is removed. */
+	private void noteLoaded(MultiEntityBayesianNetwork mebn) {
+		Object loaded = mebn == null || isPreview(mebn) ? null : mebn.getProperty(FindingsLoad.LOADED_PROPERTY);
+		if (loaded != null) {
+			mebn.removeProperty(FindingsLoad.LOADED_PROPERTY);
+			if (mebn != mtheoryWithOntologyFindings) {
+				observations.clear();
+				mtheoryWithOntologyFindings = mebn;
+				setDefaultMEBN(mebn);
+			}
+			note((Collection<?>) loaded);
+		}
+	}
+
+	private static boolean isPreview(MultiEntityBayesianNetwork mebn) {
+		return mebn != null && mebn.getProperty(FindingsLoad.PREVIEW_PROPERTY) != null;
 	}
 
 	private void takeOutRemovedObservations(MultiEntityBayesianNetwork mebn) {
@@ -138,6 +166,10 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 
 	@Override
 	protected void addFindingAxioms(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		// what is inserted to check a preview of a file was read from the ontology, and isn't an observation of the model
+		if (isPreview(finding.getNode().getMFrag().getMultiEntityBayesianNetwork())) {
+			return;
+		}
 		// a fact that the ontology has already, or that follows from it, isn't written a second time
 		if (!observations.count(finding, axioms, getDefaultOWLReasoner()) && !reading) {
 			super.addFindingAxioms(finding, axioms);
@@ -146,6 +178,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 
 	@Override
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file) {
+		noteLoaded(mebn);
 		if (mebn == mtheoryWithOntologyFindings) {
 			takeOutRemovedObservations(mebn);
 		}

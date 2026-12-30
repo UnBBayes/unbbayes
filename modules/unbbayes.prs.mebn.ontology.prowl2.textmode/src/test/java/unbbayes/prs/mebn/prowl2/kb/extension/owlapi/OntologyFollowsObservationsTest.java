@@ -24,7 +24,9 @@ import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.parameters.Imports;
 
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.prowl2.UbfIO2Simple;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -122,6 +124,69 @@ public class OntologyFollowsObservationsTest {
 				.noneMatch(one -> one.getArguments()[0].getName().endsWith("Rgn1")));
 	}
 
+	/** As the new editor does: it shows what the file has, and may be cancelled. */
+	@Test
+	public void showingTheFactsOfTheFileAndCancellingChangesNothing() throws Exception {
+		Set<String> facts = facts();
+		FindingsLoad.read(model, knowledgeBase, null);
+		answer();
+		save();
+		assertEquals(facts, facts());
+		FindingsLoad.read(model, knowledgeBase, null);
+		answer();
+		assertEquals("also after the first question", facts, facts());
+	}
+
+	@Test
+	public void anObservationRemovedAfterALoadStaysRemoved() throws Exception {
+		Set<String> facts = facts();
+		controller().loadFindings(FindingsLoad.read(model, knowledgeBase, null), FindingsLoad.Choice.REPLACE);
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		terrain.getNode().removeRandomVariableFinding(terrain);
+		answer();
+		assertEquals(facts.size() - 1, facts().size());
+		assertTrue(terrain.getNode().getRandomVariableFindingList().stream()
+				.noneMatch(one -> one.getArguments()[0].getName().endsWith("Rgn1")));
+	}
+
+	/** A load keeps one of two values and says that the other was left out: that one stays in the file. */
+	@Test
+	public void aFactThatALoadLeftOutStays() throws Exception {
+		OWLOntology ontology = ontology();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		OWLAxiom second = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectPropertyAssertionAxiom(
+				stated.getProperty(), stated.getSubject(), ontology.getOWLOntologyManager().getOWLDataFactory()
+						.getOWLNamedIndividual(IRI.create(ontology.getOntologyID().getOntologyIRI() + "#Road")));
+		ontology.getOWLOntologyManager().addAxiom(ontology, second);
+		knowledgeBase.getDefaultOWLReasoner().flush();
+		controller().loadFindings((File) null);
+		answer();
+		save();
+		assertTrue(ontology().containsAxiom(stated));
+		assertTrue(ontology().containsAxiom((OWLAxiom) second));
+	}
+
+	@Test
+	public void aChangedValueThatAnImportedOntologyStatesStopsEveryTime() throws Exception {
+		answer();
+		stateTerrainOnlyInAnImport();
+		RandomVariableFinding was = finding("TerrainType", "Rgn1");
+		Entity road = was.getNode().getPossibleValueListIncludingEntityInstances().stream()
+				.filter(state -> state.getName().equals("Road")).findFirst().get();
+		was.getNode().removeRandomVariableFinding(was);
+		was.getNode().addRandomVariableFinding(new RandomVariableFinding(was.getNode(), was.getArguments(), road, model));
+		for (int time = 0; time < 2; time++) {
+			try {
+				answer();
+				fail("the old value still holds");
+			} catch (IllegalStateException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("old values"));
+				assertTrue(e.getMessage(), e.getMessage().contains("TerrainType(Rgn1) = VeryRough"));
+			}
+		}
+		assertEquals("Road", finding("TerrainType", "Rgn1").getState().getName());
+	}
+
 	/** One written as a group of statements, under a name that isn't the one the knowledge base gives. */
 	@Test
 	public void aChangedObservationWithMoreArgumentsIsSavedOnce() throws Exception {
@@ -165,13 +230,17 @@ public class OntologyFollowsObservationsTest {
 	@Test
 	public void anObservationStatedInAnImportedOntologyIsSaidToCount() throws Exception {
 		answer();
+		stateTerrainOnlyInAnImport();
+		assertSaidToCount();
+	}
+
+	private void stateTerrainOnlyInAnImport() throws Exception {
 		OWLOntologyManager manager = ontology().getOWLOntologyManager();
 		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
 		IRI imported = IRI.create("http://example.org/terrain");
 		manager.addAxiom(manager.createOntology(imported), stated);
 		manager.applyChange(new AddImport(ontology(), manager.getOWLDataFactory().getOWLImportsDeclaration(imported)));
 		manager.removeAxiom(ontology(), stated);
-		assertSaidToCount();
 	}
 
 	@Test
@@ -206,6 +275,12 @@ public class OntologyFollowsObservationsTest {
 		return ontology().getAxioms(AxiomType.OBJECT_PROPERTY_ASSERTION).stream()
 				.filter(axiom -> axiom.toString().contains("#TerrainType>") && axiom.getSubject().toString().contains("Rgn1"))
 				.findFirst().get();
+	}
+
+	private ModelController controller() {
+		ModelController controller = new ModelController(model);
+		controller.setKnowledgeBase(knowledgeBase);
+		return controller;
 	}
 
 	private OWLOntology ontology() {
