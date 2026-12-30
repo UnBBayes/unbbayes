@@ -76,6 +76,9 @@ class BeliefsView extends JPanel {
 
 		void openMFrag(ResidentNode node);
 
+		/** Opens the form of an observation of the node, with these entities chosen: what a number needs, which is measured. */
+		void addObservation(ResidentNode node, List<String> entities);
+
 		/** The columns have opened or closed. */
 		void columnsChanged();
 	}
@@ -143,6 +146,8 @@ class BeliefsView extends JPanel {
 	private final NodeBars bars;
 	/** Holds Core's panel about a number. There is one panel for each answer, because its controller keeps it as long as it lives. */
 	private final JPanel numberPart = new JPanel(new BorderLayout());
+	/** How an observation of the chosen number is added. */
+	private final JPanel measured = column();
 	private transient NumberAnswerPanel numberPanel;
 	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
 	private final Runnable numberReady = this::showNumbers;
@@ -316,8 +321,15 @@ class BeliefsView extends JPanel {
 		numberPart.setOpaque(false);
 		close.setName("beliefsClose");
 		value.setName("beliefsValue");
+		value.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(6), 0));
+		JLabel knowTitle = new JLabel(words.get("beliefsKnowTitle"));
+		knowTitle.setName("beliefsKnowTitle");
+		JButton addObservation = Look.button("beliefsAddObservation", words.get("beliefsAddObservation"), null);
+		addObservation.addActionListener(e -> host.addObservation(answer.residentOf(canvas.getSelectedNode()),
+				answer.entitiesOf(canvas.getSelectedNode())));
+		addTo(measured, space(10), knowTitle, space(4), addObservation);
 		close.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(8), 0));
-		addTo(details, name, space(12), value, bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
+		addTo(details, name, space(12), value, bars, numberPart, close, measured, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
 		panel.setName("beliefsPanel");
 		panel.setContent(details);
 		panel.addCloseListener(e -> columns().setPanelOpen(false));
@@ -688,6 +700,8 @@ class BeliefsView extends JPanel {
 			numberPanel.setVisible(number && numberPanel.showNumber(node));
 		}
 		name.setVisible(numberPanel == null || !numberPanel.isVisible()); // Core's panel has the name, with the curve's sign
+		// a number can't be observed in the answer\u0027s network, whose steps were chosen without that value
+		measured.setVisible(number && !observed && !answer.isKnown(node) && answer.residentOf(node) != null);
 		String why = answer.whyClose(node);
 		close.setText(why == null ? "" : why);
 		close.setVisible(why != null);

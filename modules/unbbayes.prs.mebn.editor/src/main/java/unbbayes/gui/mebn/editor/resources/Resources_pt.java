@@ -702,6 +702,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"beliefsOther", "N\u00f3"},
 			{"askAgainOpens", "Perguntar de novo\u2026"},
 			{"askAgain", "Perguntar de novo"},
+			{"beliefsKnowTitle", "O que voc\u00ea sabe sobre ele?"},
+			{"beliefsAddObservation", "Adicionar observa\u00e7\u00e3o\u2026"},
 			{"beliefsCopied", "{0} copiado."},
 			{"openItsMFrag", "Abrir sua MFrag"},
 			{"beliefsNoParents", "De nenhum outro n\u00f3"},

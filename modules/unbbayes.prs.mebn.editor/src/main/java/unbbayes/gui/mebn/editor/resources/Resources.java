@@ -702,6 +702,8 @@ public class Resources extends ListResourceBundle {
 			{"beliefsOther", "Node"},
 			{"askAgainOpens", "Ask again\u2026"},
 			{"askAgain", "Ask again"},
+			{"beliefsKnowTitle", "What do you know about it?"},
+			{"beliefsAddObservation", "Add an observation\u2026"},
 			{"beliefsCopied", "Copied {0}."},
 			{"openItsMFrag", "Open its MFrag"},
 			{"beliefsNoParents", "No other node"},

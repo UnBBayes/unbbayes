@@ -42,6 +42,7 @@ import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JTextField;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -335,6 +336,42 @@ public class BeliefsViewTest {
 			picture("state");
 			return null;
 		});
+	}
+
+	/** A number can't be observed in the answer's network, so the view opens the form of the model with the node's entities. */
+	@Test
+	public void anObservationOfANumberIsAddedFromTheAnswer() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		int before = countObservations();
+		on(() -> {
+			Node temperature = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Temperature(R1)")).findFirst().get();
+			beliefs().choose(answer().getAsked());
+			layOut(editor);
+			assertFalse("a node with states is observed with a click", isShown(part("beliefsAddObservation")));
+			beliefs().choose(temperature);
+			layOut(editor);
+			assertTrue(isShown(part("beliefsAddObservation")));
+			picture("add");
+			assertEquals("What do you know about it?", text("beliefsKnowTitle"));
+			press("beliefsAddObservation");
+			layOut(editor);
+			assertTrue("the form of the observation shows", isShown(part("evidencePanel")));
+			assertEquals("R1", ((Entity) ((JComboBox<?>) part("argument")).getSelectedItem()).getName());
+			JTextField field = (JTextField) part("number", JTextField.class);
+			field.setText("28");
+			press("addObservation");
+			return null;
+		});
+		on(() -> {
+			assertEquals(before + 1, countObservations());
+			assertTrue(status(), buttons((Container) editor).stream().anyMatch(button -> "Ask again".equals(((AbstractButton) button).getText())));
+			pressStatus("Ask again");
+			return null;
+		});
+		waitUntil(() -> beliefs().getAnswer() != null && answer().getNodes().stream()
+				.anyMatch(n -> answer().isObservedNumber(n) && answer().nameOf(n).equalsIgnoreCase("Temperature(R1)")));
 	}
 
 	/**

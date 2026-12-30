@@ -136,6 +136,21 @@ class EvidencePanel extends TabPanel {
 		return node;
 	}
 
+	/** Chooses the entities of an observation to add and goes on to the field for its number. */
+	void choose(List<String> entities) {
+		for (int i = 0; i < entities.size() && i < choices.size(); i++) {
+			JComboBox<Entity> choice = choices.get(i);
+			for (int item = 0; item < choice.getItemCount(); item++) {
+				if (choice.getItemAt(item).getName().equalsIgnoreCase(entities.get(i))) {
+					choice.setSelectedIndex(item);
+				}
+			}
+		}
+		if (number != null) {
+			number.getField().requestFocusInWindow();
+		}
+	}
+
 	@Override
 	final void refresh() {
 		List<RandomVariableFinding> known = evidence.of(node);
