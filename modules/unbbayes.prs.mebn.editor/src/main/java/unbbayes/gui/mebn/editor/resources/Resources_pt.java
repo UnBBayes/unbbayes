@@ -429,6 +429,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"fullVariablesMany", "{0} vari\u00e1veis"},
 			{"fullVariables", "Vari\u00e1veis"},
 			{"fullStates", "Estados"},
+			{"mapWide", "Larga, para tela ou slide"},
+			{"mapTall", "Alta, para uma p\u00e1gina"},
 			{"mapShow", "Mostrar"},
 			{"mapInputs", "Entradas"},
 			{"mapConditions", "Condi\u00e7\u00f5es"},

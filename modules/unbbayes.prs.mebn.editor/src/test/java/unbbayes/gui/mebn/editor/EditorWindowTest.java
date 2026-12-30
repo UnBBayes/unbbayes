@@ -547,6 +547,11 @@ public class EditorWindowTest {
 				assertNotNull(mfrag.getName(), place);
 				assertTrue("all of it is in the window", full.getZoom() * (place.x + place.width) <= full.getParent().getWidth() + 1);
 			}
+			java.awt.Rectangle wide = full.getContentBounds();
+			MapView view = (MapView) javax.swing.SwingUtilities.getAncestorOfClass(MapView.class, full);
+			((javax.swing.JMenuItem) view.arrangeMenu().getComponent(1)).doClick();
+			java.awt.Rectangle tall = full.getContentBounds();
+			assertTrue("Arrange places the frames in a taller shape", tall.height * wide.width > wide.height * tall.width);
 			return null;
 		});
 	}

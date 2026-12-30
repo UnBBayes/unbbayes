@@ -20,6 +20,7 @@ import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
@@ -74,7 +75,7 @@ class MapView extends JPanel {
 	private final JTextArea meaning = Look.wrapped("");
 	private final JTextArea allHidden;
 	private final JPanel above = new JPanel(new BorderLayout());
-	private final JButton show, zoomOut, zoomIn, fit;
+	private final JButton show, arrange, zoomOut, zoomIn, fit;
 	private final JPanel zoom = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
 	private List<MFrag> mfrags;
 	private final Stage stage;
@@ -98,6 +99,7 @@ class MapView extends JPanel {
 		kind.addChangeListener(e -> {
 			scroll.setViewportView(shownCanvas());
 			meaning.setVisible(!isFull());
+			MapView.this.arrange.setVisible(isFull());
 			open(this.mfrags);
 			commands.kindChanged();
 		});
@@ -117,7 +119,11 @@ class MapView extends JPanel {
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
 		buttons.setOpaque(false);
 		buttons.add(kind);
+		arrange = Look.button("mapArrange", words.get("arrange"), null);
+		arrange.addActionListener(e -> arrangeMenu().show(arrange, 0, arrange.getHeight()));
+		arrange.setVisible(false); // the cards have their own order
 		buttons.add(show);
+		buttons.add(arrange);
 		buttons.add(picture);
 		above.add(meaning, BorderLayout.CENTER);
 		above.add(buttons, BorderLayout.EAST);
@@ -290,6 +296,23 @@ class MapView extends JPanel {
 		item(menu, "mapHide", () -> setShown(mfrag, false));
 		menu.addSeparator();
 		addShowAll(menu);
+		return menu;
+	}
+
+	/** @return the two shapes of <i>Arrange</i>; choosing one places every frame anew and brings all of them into the window */
+	JPopupMenu arrangeMenu() {
+		JPopupMenu menu = new JPopupMenu();
+		for (FramePacking.Shape shape : FramePacking.Shape.values()) {
+			String key = shape == FramePacking.Shape.WIDE ? "mapWide" : "mapTall";
+			JRadioButtonMenuItem item = new JRadioButtonMenuItem(words.get(key), full.getShape() == shape);
+			item.setName(key);
+			item.addActionListener(e -> {
+				full.setShape(shape);
+				open(mfrags);
+				full.fit();
+			});
+			menu.add(item);
+		}
 		return menu;
 	}
 

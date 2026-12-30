@@ -34,6 +34,8 @@ class FullCanvas extends UCanvas {
 	private MFrag selected;
 	/** What <i>Show</i> has ticked. */
 	private boolean variables = true, states = true;
+	/** What <i>Arrange</i> has chosen. */
+	private FramePacking.Shape shape = FramePacking.Shape.WIDE;
 
 	FullCanvas(Words words, MapCanvas.Listener listener) {
 		this.words = words;
@@ -53,7 +55,7 @@ class FullCanvas extends UCanvas {
 				sizes.add(frame.getSize());
 			}
 		}
-		places = FramePacking.arrange(sizes, FramePacking.Shape.WIDE);
+		places = FramePacking.arrange(sizes, shape);
 		for (Rectangle place : places) {
 			place.translate(FramePacking.MARGIN, FramePacking.MARGIN);
 		}
@@ -78,6 +80,15 @@ class FullCanvas extends UCanvas {
 	void setContent(boolean withVariables, boolean withStates) {
 		variables = withVariables;
 		states = withStates;
+	}
+
+	FramePacking.Shape getShape() {
+		return shape;
+	}
+
+	/** How the frames are placed from the next {@link #show} on. */
+	void setShape(FramePacking.Shape chosen) {
+		shape = chosen;
 	}
 
 	/** Marks an MFrag's frame. @param mfrag null for none */
