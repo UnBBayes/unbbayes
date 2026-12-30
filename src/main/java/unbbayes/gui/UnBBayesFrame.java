@@ -1244,6 +1244,9 @@ public class UnBBayesFrame extends JFrame {
 		if (original.isCompiled()) {
 			new unbbayes.controller.CompilationThread(copy.getController(), copy);
 		}
+		if (original.getBeliefs() != null) {
+			original.getBeliefs().giveWaitingTo(copy);
+		}
 		fileChanged();
 		return copy;
 	}
