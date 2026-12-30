@@ -3379,8 +3379,18 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void nodeMoved() {
-			canvas.forgetArranging();
+			canvas.forgetOffer();
 			canvas.keepPlaces();
+		}
+
+		@Override
+		public void nodePressed() {
+			canvas.pressed = canvas.spots();
+		}
+
+		@Override
+		public void nodeReleased() {
+			canvas.released();
 		}
 
 		@Override
@@ -3660,7 +3670,7 @@ public class MEBNEditor extends JPanel {
 			}
 			if (mfrag != opened) {
 				opened = mfrag;
-				forgetArranging(); // it was about the other one; the steps of nodes know their MFrag
+				forgetOffer(); // it was about the other one; the steps know their MFrag
 				showNodes();
 			}
 		}
@@ -3853,15 +3863,18 @@ public class MEBNEditor extends JPanel {
 			keepPlaces();
 			List<MFragNodeShape> moved = nodeShapes();
 			moved.removeIf(one -> one != shape && !UShape.STATE_SELECTED.equals(one.getState()));
+			dragName = moveName(moved); // those the user moved, not those that make room
 			settle(moved);
 			nodesPlaced();
 		}
 
 		/** Aligning or distributing nodes can put them on each other: then they move apart. */
-		private void moveNodes(Runnable command) {
+		private void moveNodes(Runnable command, String name) {
 			if (waits()) {
 				return;
 			}
+			Map<Node, Spot> was = spots();
+			int chosen = selectedShapes().size();
 			List<Rectangle> before = bodies(nodeShapes());
 			command.run();
 			List<MFragNodeShape> shapes = nodeShapes();
@@ -3872,9 +3885,90 @@ public class MEBNEditor extends JPanel {
 			for (int i = 0; i < shapes.size(); i++) {
 				shapes.get(i).place(places.get(i));
 			}
-			forgetArranging();
+			forgetOffer();
 			keepPlaces();
 			nodesPlaced();
+			addMove(was, words.get(name, chosen));
+		}
+
+		private List<MFragNodeShape> selectedShapes() {
+			List<MFragNodeShape> selected = nodeShapes();
+			selected.removeIf(one -> !UShape.STATE_SELECTED.equals(one.getState()));
+			return selected;
+		}
+
+		/** @return what <i>Edit</i> calls the drag of these nodes: with the name of a single one, else with how many */
+		private String moveName(List<MFragNodeShape> moved) {
+			if (moved.size() != 1) {
+				return words.get("moveMany", moved.size());
+			}
+			String name = shortName(moved.get(0).getNode());
+			// at most 40 letters come after Undo
+			int most = 40 - words.get("moveOne", "").length();
+			return words.get("moveOne", name.length() <= most ? name : name.substring(0, most - 1) + "\u2026");
+		}
+
+		/** @return a node's name without arguments; a context node has only an internal one, so its text on the canvas */
+		private String shortName(Node node) {
+			Part part = Part.of(node);
+			String label = Part.label(node, words);
+			int arguments = label.indexOf('(');
+			return part == Part.RESIDENT || part == Part.INPUT ? arguments < 0 ? label : label.substring(0, arguments)
+					: part == Part.VARIABLE ? node.getName() : label;
+		}
+
+		/** @return where every node of the MFrag is, on the canvas and in the model */
+		private Map<Node, Spot> spots() {
+			Map<Node, Spot> spots = new IdentityHashMap<>();
+			for (Component shape : getComponents()) {
+				if (shape instanceof INodeHolderShape && ((UShape) shape).getNode() != null) {
+					Node node = ((UShape) shape).getNode();
+					spots.put(node, new Spot(shape.getLocation(), node.getPosition().x, node.getPosition().y, node.getWidth(),
+							node.getHeight()));
+				}
+			}
+			return spots;
+		}
+
+		/** An IdentityHashMap compares its values by reference too, so its equals doesn't say this. */
+		private boolean same(Map<Node, Spot> one, Map<Node, Spot> other) {
+			return one.size() == other.size() && one.entrySet().stream().allMatch(spot -> spot.getValue().equals(other.get(spot.getKey())));
+		}
+
+		/** Where the nodes were when the mouse was pressed on one of them; null else. */
+		private transient Map<Node, Spot> pressed;
+		/** What the drag is called, once the node was let go somewhere else. */
+		private transient String dragName;
+
+		/** The end of a drag, or of a click. */
+		private void released() {
+			if (pressed != null) {
+				addMove(pressed, dragName != null ? dragName : moveName(selectedShapes()));
+				pressed = null;
+				dragName = null;
+			}
+		}
+
+		/**
+		 * Makes one step of <i>Undo</i> of what moved since <code>before</code>. If every node ends where it was, there is no
+		 * step, and the model gets its places back.
+		 */
+		private void addMove(Map<Node, Spot> before, String name) {
+			boolean moved = false;
+			for (Map.Entry<Node, Spot> one : before.entrySet()) {
+				UShape shape = getNodeUShape(one.getKey());
+				if (shape != null && !shape.getLocation().equals(one.getValue().shown)) {
+					shape.copyBoundsToNode(); // the shape's own event, which tells the model, comes later
+					moved = true;
+				}
+			}
+			Map<Node, Spot> after = spots();
+			MFrag mfrag = MEBNEditor.this.controller.getCurrentMFrag();
+			if (moved) {
+				addStep(new Placing(mfrag, before, after, name, false));
+			} else if (!same(before, after)) {
+				place(before); // not move(): the view stays where the user has it
+			}
 		}
 
 		/** Puts the MFrag's nodes in rows by their kind. It is one step for <i>Undo</i>. */
@@ -3899,18 +3993,18 @@ public class MEBNEditor extends JPanel {
 					to.translate(-UShape.GAP, -UShape.GAP); // the margin around what is drawn
 				}
 				Node node = shape.getNode();
-				before.put(node, new Spot(shape.getLocation(), node.getPosition().x, node.getPosition().y));
-				after.put(node, new Spot(to, to.x, to.y));
+				before.put(node, new Spot(shape.getLocation(), node.getPosition().x, node.getPosition().y, node.getWidth(),
+						node.getHeight()));
+				after.put(node, new Spot(to, to.x, to.y, node.getWidth(), node.getHeight()));
 				moves |= !to.equals(shape.getLocation());
 			}
 			if (!moves) {
 				status.setText(words.get("alreadyArranged"));
 				return;
 			}
-			forgetArranging();
-			arranging = new Arranging(before, after);
-			getUndoManager().addEdit(arranging);
-			move(after);
+			MFrag mfrag = MEBNEditor.this.controller.getCurrentMFrag();
+			addStep(new Placing(mfrag, before, after, words.get("arrange"), true));
+			move(mfrag, after);
 			sayArranged();
 		}
 
@@ -3918,14 +4012,26 @@ public class MEBNEditor extends JPanel {
 			status.setText(words.get("nodesArranged"), words.get("undo"), this::undo);
 		}
 
-		/** Puts nodes in their places, on the canvas and in the model. */
-		private void move(Map<Node, Spot> spots) {
+		/** Puts an MFrag's nodes in their places, on the canvas and in the model, and shows that MFrag. */
+		private void move(MFrag mfrag, Map<Node, Spot> spots) {
+			if (mfrag != MEBNEditor.this.controller.getCurrentMFrag()) {
+				quietly(() -> open(mfrag)); // else nobody would see what changed
+			}
+			place(spots);
+			showNodes();
+		}
+
+		/** Puts nodes of the shown MFrag in their places, without scrolling to them. */
+		private void place(Map<Node, Spot> spots) {
 			spots.forEach((node, spot) -> {
 				UShape shape = getNodeUShape(node);
 				if (shape == null) {
 					return;
 				}
 				node.setPosition(spot.x, spot.y);
+				if (node.getWidth() != spot.width || node.getHeight() != spot.height) {
+					node.setSize(spot.width, spot.height);
+				}
 				shown.remove(node);
 				if (shape instanceof MFragNodeShape) {
 					((MFragNodeShape) shape).placeAt(spot.shown);
@@ -3937,28 +4043,11 @@ public class MEBNEditor extends JPanel {
 				}
 			});
 			nodesPlaced();
-			showNodes();
-		}
-
-		/** The last step that placed nodes, as long as it can be taken back. */
-		private transient Arranging arranging;
-
-		/**
-		 * The nodes got other places, or another MFrag is shown: going back to the places before would mix the two. The offer in the status
-		 * line goes too. The changes of nodes stay in the list, because they don't depend on places.
-		 */
-		private void forgetArranging() {
-			if (words == null || arranging == null) {
-				return; // null while the constructor above this one runs
-			}
-			arranging.gone = true;
-			arranging = null;
-			forgetOffer();
 		}
 
 		/** Something changed that isn't a step: the steps before it would bring back a model that never was. */
 		private void forgetSteps() {
-			forgetArranging();
+			forgetOffer();
 			if (getUndoManager().canUndoOrRedo()) {
 				getUndoManager().discardAllEdits();
 				if (status.getText().equals(stepSaid)) {
@@ -3967,8 +4056,9 @@ public class MEBNEditor extends JPanel {
 			}
 		}
 
+		/** The status line no longer offers to take back an <i>Arrange</i>. */
 		private void forgetOffer() {
-			if (status.getText().equals(words.get("nodesArranged"))) {
+			if (words != null && status.getText().equals(words.get("nodesArranged"))) { // null in the constructor above
 				status.setText(words.get("ready"));
 			}
 		}
@@ -3976,8 +4066,13 @@ public class MEBNEditor extends JPanel {
 		/** What the status line said with the last offer to undo the change of a node. */
 		private String stepSaid;
 
+		/** Adds a step. An offer in the status line goes: its <i>Undo</i> would take back this step, not what it names. */
 		void addStep(UndoableEdit step) {
 			getUndoManager().addEdit(step);
+			forgetOffer();
+			if (status.getText().equals(stepSaid)) {
+				status.setText(stepSaid); // without the offer
+			}
 		}
 
 		void offerUndo(String said) {
@@ -3998,57 +4093,70 @@ public class MEBNEditor extends JPanel {
 		/** Where a node is shown, and where the model says it is: until the user arranges nodes, the two can differ. */
 		private class Spot {
 			private final Point shown;
-			private final double x, y;
+			private final double x, y, width, height;
 
-			Spot(Point shown, double x, double y) {
+			Spot(Point shown, double x, double y, double width, double height) {
 				this.shown = shown;
 				this.x = x;
 				this.y = y;
+				this.width = width;
+				this.height = height;
+			}
+
+			@Override
+			public boolean equals(Object other) {
+				if (!(other instanceof Spot)) {
+					return false;
+				}
+				Spot spot = (Spot) other;
+				return shown.equals(spot.shown) && x == spot.x && y == spot.y && width == spot.width && height == spot.height;
+			}
+
+			@Override
+			public int hashCode() {
+				return shown.hashCode();
 			}
 		}
 
-		/** The step that <i>Undo</i> takes back. */
-		private class Arranging extends AbstractUndoableEdit {
+		/** A drag, <i>Align</i>, <i>Distribute</i> or <i>Arrange</i>: one step of <i>Undo</i>. */
+		private class Placing extends AbstractUndoableEdit {
 
 			private static final long serialVersionUID = 1L;
 
+			private final transient MFrag mfrag;
 			private final transient Map<Node, Spot> before, after;
-			/** The nodes were placed in another way since then. Undo and Redo go past it to the next step. */
-			private boolean gone;
+			private final String name;
+			private final boolean arranged;
 
-			Arranging(Map<Node, Spot> before, Map<Node, Spot> after) {
+			Placing(MFrag mfrag, Map<Node, Spot> before, Map<Node, Spot> after, String name, boolean arranged) {
+				this.mfrag = mfrag;
 				this.before = before;
 				this.after = after;
+				this.name = name;
+				this.arranged = arranged;
 			}
 
 			@Override
 			public String getPresentationName() {
-				return words.get("arrange");
-			}
-
-			@Override
-			public boolean isSignificant() {
-				return !gone;
+				return name;
 			}
 
 			@Override
 			public void undo() {
 				super.undo();
-				if (gone) {
-					return;
-				}
-				move(before);
-				status.setText(words.get("ready"));
+				move(mfrag, before);
+				status.setText(words.get("undone", name));
 			}
 
 			@Override
 			public void redo() {
 				super.redo();
-				if (gone) {
-					return;
+				move(mfrag, after);
+				if (arranged) {
+					sayArranged();
+				} else {
+					status.setText(words.get("ready"));
 				}
-				move(after);
-				sayArranged();
 			}
 		}
 
@@ -4080,17 +4188,17 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void onAlignNodes(String how) {
-			moveNodes(() -> super.onAlignNodes(how));
+			moveNodes(() -> super.onAlignNodes(how), "alignMany");
 		}
 
 		@Override
 		public void redistributeUShapeProbabilisticNode() {
-			moveNodes(super::redistributeUShapeProbabilisticNode);
+			moveNodes(super::redistributeUShapeProbabilisticNode, "spacingMany");
 		}
 
 		@Override
 		public void redistributeUShapeProbabilisticNodeVertically() {
-			moveNodes(super::redistributeUShapeProbabilisticNodeVertically);
+			moveNodes(super::redistributeUShapeProbabilisticNodeVertically, "spacingMany");
 		}
 
 		/** Nothing is deleted, cut, pasted, undone or redone while a question is being answered. */

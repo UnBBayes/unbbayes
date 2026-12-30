@@ -7,6 +7,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.event.MouseEvent;
+import java.awt.event.InputEvent;
+import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +22,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 
+import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -429,7 +433,7 @@ public class NodeStepTest {
 		assertSame(reading.getMFrag(), editor.getController().getCurrentMFrag());
 	}
 
-	/** Places and changes of nodes are in one list. When the places can't come back any more, the changes still can. */
+	/** Places and changes of nodes are in one list, and each step comes back from another MFrag too. */
 	@Test
 	public void arrangingAndChangingShareTheList() throws Exception {
 		on(() -> editor.getModelTree().getCommands().open(reading.getMFrag()));
@@ -441,14 +445,49 @@ public class NodeStepTest {
 			assertNotEquals("only the places", number, reading.getNumber());
 			editor.getCanvas().redo();
 		});
-		on(() -> editor.getModelTree().getCommands().open(cooling.getMFrag())); // ends the step of the places
+		on(() -> editor.getModelTree().getCommands().open(cooling.getMFrag()));
 		on(() -> {
+			editor.getCanvas().undo(); // the places of the other MFrag
+			assertEquals("it is shown", reading.getMFrag(), editor.getController().getCurrentMFrag());
+			assertNotEquals(number, reading.getNumber());
 			editor.getCanvas().undo();
 			assertEquals(number, reading.getNumber());
 			assertFalse(editor.getCanvas().canUndo());
 			editor.getCanvas().redo();
 			assertNotEquals(number, reading.getNumber());
+			assertTrue(editor.getCanvas().canRedo());
 		});
+	}
+
+	/** The status line's <i>Undo</i> would take back the move, not the change that it names, so it goes (#4917). */
+	@Test
+	public void aMoveWithdrawsTheOfferOfAChange() throws Exception {
+		on(() -> editor.getModelTree().getCommands().open(reading.getMFrag()));
+		List<Step> moves = new ArrayList<Step>(Arrays.asList(() -> {
+			Component shape = editor.getCanvas().getNodeUShape(reading);
+			int x = shape.getWidth() / 2, y = shape.getHeight() / 2;
+			mouse(shape, MouseEvent.MOUSE_PRESSED, x, y);
+			mouse(shape, MouseEvent.MOUSE_DRAGGED, x + 40, y + 60);
+			mouse(shape, MouseEvent.MOUSE_RELEASED, x, y);
+		}, () -> editor.getCanvas().arrange()));
+		int bins = 32;
+		for (Step move : moves) {
+			int more = bins *= 2;
+			on(() -> change(reading, "steps", () -> commands.makeNumber(reading, number(0, 200, "", more))));
+			assertTrue(offers());
+			on(move);
+			assertEquals(move == moves.get(0) ? "steps done." : "Nodes arranged.", said());
+			assertEquals("only Arrange offers its own", move != moves.get(0), offers());
+		}
+	}
+
+	private boolean offers() {
+		return Arrays.stream(editor.getStatus().getComponents())
+				.anyMatch(part -> part instanceof AbstractButton && part.isVisible() && "Undo".equals(((AbstractButton) part).getText()));
+	}
+
+	private static void mouse(Component at, int what, int x, int y) {
+		at.dispatchEvent(new MouseEvent(at, what, 0, InputEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1));
 	}
 
 	/** A change that isn't a step ends the list, and the offer in the status line with it. */
