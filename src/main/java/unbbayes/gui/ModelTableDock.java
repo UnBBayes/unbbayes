@@ -56,6 +56,8 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TableCheck;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * The middle of <i>Model</i> in the window of Core 5.0 (#2987): the canvas, and under it the table of the node that is selected.
@@ -94,6 +96,9 @@ class ModelTableDock extends JPanel {
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
 	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
+	private Runnable whenChecked = () -> { };
+	/** the node whose table is here, or null */
+	private Node owned;
 	/** what {@link #say} shows, or null */
 	private String said;
 	private final KeyEventDispatcher nextKey = e -> {
@@ -222,6 +227,11 @@ class ModelTableDock extends JPanel {
 		whenClosed = action;
 	}
 
+	/** Sets what else follows a change of the table that is here: the node's panel says how far its values go. */
+	void setWhenChecked(Runnable action) {
+		whenChecked = action;
+	}
+
 	/** @param action what the button that repairs the columns does with those that are wrong */
 	void setRepair(Consumer<List<TableCheck.Column>> action) {
 		repairing = action;
@@ -335,6 +345,7 @@ class ModelTableDock extends JPanel {
 
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
+		whenChecked.run();
 		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
 			problem.setText("! " + said);
 			problem.getAccessibleContext().setAccessibleName(said); // a screen reader gets the sentence without the sign
@@ -397,12 +408,8 @@ class ModelTableDock extends JPanel {
 				JPanel under = new JPanel(new BorderLayout());
 				under.add(totals, BorderLayout.NORTH);
 				String paste = words.getString("modelTablePasteWorks");
-				JLabel hint = new JLabel(numbers.getVariableAt(0).getStatesSize() == 2
+				JLabel hint = hintOf(numbers.getVariableAt(0).getStatesSize() == 2
 						? words.getString("modelTableTypeFills") + " " + paste : paste);
-				hint.setName("modelTableHint");
-				hint.setToolTipText(hint.getText()); // whole, also when the window cuts it
-				hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
-				hint.setForeground(CanvasPalette.current().mutedText());
 				if (calculated() == null) {
 					under.add(hint, BorderLayout.SOUTH);
 				}
@@ -421,6 +428,26 @@ class ModelTableDock extends JPanel {
 		}
 	}
 
+	/** Says under a table that has no probabilities what its cells are, for a utility and for a decision. */
+	private void explain(Node owner) {
+		String key = owner instanceof UtilityNode ? "modelTableValuesMean"
+				: owner instanceof DecisionNode ? "modelTableDecisionMean" : null;
+		if (key == null) {
+			return;
+		}
+		JLabel hint = hintOf(words.getString(key));
+		place.add(hint, BorderLayout.SOUTH);
+	}
+
+	private static JLabel hintOf(String text) {
+		JLabel hint = new JLabel(text);
+		hint.setName("modelTableHint");
+		hint.setToolTipText(text); // whole, also when the window cuts it
+		hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
+		hint.setForeground(CanvasPalette.current().mutedText());
+		return hint;
+	}
+
 	/** A paged table builds a new table for each page: when this one leaves the area, the one that took its place is followed. */
 	private void followNextPage(JTable table) {
 		Component area = content;
@@ -436,6 +463,7 @@ class ModelTableDock extends JPanel {
 							forgetTables();
 							askForItsRows(area);
 							follow(area);
+							explain(owned);
 							check();
 							place.revalidate();
 						}
@@ -482,6 +510,10 @@ class ModelTableDock extends JPanel {
 			askForItsRows(content);
 			place.add(content, BorderLayout.CENTER);
 			follow(content);
+		}
+		owned = owner;
+		if (content != null) {
+			explain(owned);
 		}
 		check();
 		title.setText(owner == null ? "" : titleOf(owner));

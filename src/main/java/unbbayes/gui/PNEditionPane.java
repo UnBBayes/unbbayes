@@ -2138,6 +2138,11 @@ public class PNEditionPane extends JPanel {
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
 			tableDock = new ModelTableDock(canvasPlace, resource);
 			tableDock.setRepair(columns -> netWindow.getGraphPane().makeColumnsAddUpTo1(columns));
+			tableDock.setWhenChecked(() -> {
+				if (modelColumns != null) {
+					modelColumns.lookLater();
+				}
+			});
 			tableDock.setFill((node, entry) -> {
 				checkIfFilterIsOn();
 				netWindow.getGraphPane().fillTable(node, entry);

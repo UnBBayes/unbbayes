@@ -21,6 +21,7 @@ import javax.swing.JPanel;
 import unbbayes.gui.table.CptTableModel;
 import javax.swing.JButton;
 import java.util.List;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.awt.BorderLayout;
 import javax.swing.JTextArea;
@@ -41,6 +42,8 @@ import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.gui.table.TableNumber;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.id.UtilityNode;
 
 /**
@@ -197,10 +200,11 @@ final class NodePanel extends JPanel {
 		repaint();
 	}
 
-	/** Shows the node's states: their names on one line, or a field for each. A utility has none. */
+	/** Shows the node's states: their names on one line, or a field for each. A utility has values instead. */
 	private void showStates() {
-		states.setVisible(!(node instanceof UtilityNode));
+		states.setVisible(true);
 		if (node instanceof UtilityNode) {
+			showValues((UtilityNode) node);
 			return;
 		}
 		boolean decision = node instanceof DecisionNode;
@@ -245,6 +249,29 @@ final class NodePanel extends JPanel {
 			}
 		});
 		statesList.add(left(add));
+	}
+
+	/** A utility has values instead of states: how many cases there are, and the lowest and the highest value (#2987). */
+	private void showValues(UtilityNode utility) {
+		statesTitle.setText(words.getString("nodePanelValues"));
+		statesTitle.setFont(PartButton.font(Font.BOLD, 13f));
+		statesEdit.setVisible(false);
+		stateFields.clear();
+		removeButtons.clear();
+		statesList.removeAll();
+		PotentialTable values = utility.getProbabilityFunction();
+		float lowest = values.getValue(0);
+		float highest = lowest;
+		for (int i = 1; i < values.tableSize(); i++) {
+			lowest = Math.min(lowest, values.getValue(i));
+			highest = Math.max(highest, values.getValue(i));
+		}
+		Locale locale = Locale.getDefault();
+		String text = values.tableSize() == 1
+				? MessageFormat.format(words.getString("nodePanelValuesOne"), TableNumber.exact(lowest, locale))
+				: MessageFormat.format(words.getString("nodePanelValuesRange"), values.tableSize(),
+						TableNumber.exact(lowest, locale), TableNumber.exact(highest, locale));
+		statesList.add(note("valuesRange", text));
 	}
 
 	private JPanel stateRow(int index) {

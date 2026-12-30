@@ -37,6 +37,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JPopupMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JTextField;
@@ -119,6 +120,54 @@ public class ModelTableDockTest {
 		});
 		EdtTestSupport.settle();
 		EdtTestSupport.settle();
+	}
+
+	/** A utility has values, not probabilities: one row, what the numbers mean, and in its panel how far they go (#2987). */
+	@Test
+	public void aUtilityShowsItsValuesAndWhatTheyMean() throws Throwable {
+		open("new", new FlatLightLaf(), drilling());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Payoff"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertEquals("Value", table.getValueAt(table.getRowCount() - 1, 0));
+			assertFalse("nothing to fill", named(dock(), "modelTableFill").isVisible());
+			assertEquals("Any number. More is better, so a cost is a number below zero.",
+					((JLabel) named(dock(), "modelTableHint")).getText());
+			window.getGraphPane().selectNode(node("Payoff"));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from -70 to 200",
+				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "valuesRange"))
+						.getText()));
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.setValueAt("-90", table.getRowCount() - 1, 1);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("6 cases, from -90 to 200",
+				((JTextArea) named(window.getNetWindowEdition().getModelColumns().getNodeFields(), "valuesRange"))
+						.getText()));
+	}
+
+	/** A decision has options and no numbers, and the line under them says so. */
+	@Test
+	public void aDecisionShowsItsOptionsAndSaysThatItHasNoProbabilities() throws Throwable {
+		open("new", new FlatLightLaf(), drilling());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Drill"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1, window.getTable().getTable().getColumnCount());
+			assertEquals("A decision has no probabilities: you decide. Beliefs shows which option is best.",
+					((JLabel) named(dock(), "modelTableHint")).getText());
+		});
+	}
+
+	private static ProbabilisticNetwork drilling() throws Exception {
+		return (ProbabilisticNetwork) new NetIO()
+				.load(new File(ModelTableDockTest.class.getResource("/testCases/id/oil-wildcatter.net").toURI()));
 	}
 
 	private static ProbabilisticNetwork asia() throws Exception {
