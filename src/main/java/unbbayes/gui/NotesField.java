@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
@@ -84,7 +83,6 @@ final class NotesField extends JPanel {
 		heading.setLabelFor(text);
 		heading.setFont(PartButton.font(java.awt.Font.BOLD, 13f));
 		heading.setAlignmentX(Component.LEFT_ALIGNMENT);
-		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(18), 0, 0, 0));
 		add(heading);
 		add(Box.createVerticalStrut(UIScale.scale(6)));
 		add(text);

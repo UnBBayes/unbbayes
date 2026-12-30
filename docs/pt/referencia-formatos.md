@@ -102,7 +102,7 @@ blocos `potential` (`data`, `normal`).
 
 A anotação *aprendida de um arquivo* é o atributo `UnBBayes_LearnedFromFile` do bloco `net`, com um texto JSON em ASCII.
 
-**As notas** de um nó ou da rede são o atributo `UnBBayes_Notes`, um só texto entre aspas com `\n` para a quebra de linha, no bloco `node`, `decision` ou `utility`, ou no bloco `net`. Um nó de explicação guarda o seu texto em `%descricao`. Sem notas nada é escrito, versões anteriores ignoram o atributo e os outros formatos não o guardam.
+**As notas** de um nó ou da rede são o atributo `UnBBayes_Notes`, um só texto entre aspas com `\n` para a quebra de linha, no bloco `node`, `decision` ou `utility`, ou no bloco `net`. Um nó de explicação guarda o seu texto em `%descricao`. Sem notas nada é escrito, versões anteriores abrem o arquivo com um aviso para cada nota e a ignoram, e os outros formatos não o guardam.
 
 **As tabelas de contagens** (parâmetros de Dirichlet) são as que o atributo `UnBBayes_Count_Tables` da rede cita, por exemplo
 em [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net). Desde o UnBBayes 5.0, o `NetIO` divide

@@ -356,6 +356,18 @@ public class NodePanelTest {
 		assertEquals("", net.getProperty(unbbayes.io.NetIO.NOTES));
 	}
 
+	@Test
+	public void aPastedNodeBringsItsNotes() throws Throwable {
+		select(net.getNode("A"));
+		typeNotes("where it comes from");
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().copySelection();
+			window.getGraphPane().pasteFromClipboard();
+		});
+		settle();
+		assertEquals("where it comes from", net.getNode("A_1").getExplanationDescription());
+	}
+
 	private javax.swing.JTextArea notes() {
 		return (javax.swing.JTextArea) find(columns().getNodePanel(), "notes");
 	}
