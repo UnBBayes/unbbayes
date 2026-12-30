@@ -29,9 +29,10 @@ tries() {
 	cp -r "$ROOT/examples/mebn/StarTrek" "$RUN/StarTrek"
 	# the run before chose the new editor: a new user has no choice kept
 	MSYS_NO_PATHCONV=1 reg delete 'HKCU\Software\JavaSoft\Prefs\unbbayes\gui\mebn' /f >/dev/null 2>&1 || true
+	# the window of Core 5.0, which MEBN 2.0 comes out with
 	# the app reads its options from JAVA_TOOL_OPTIONS, as check-launcher.sh does; the paths have no spaces
 	HAND_TRIES_EXAMPLE="$(cygpath -w "$RUN/StarTrek/StarTrek.ubf")" \
-	JAVA_TOOL_OPTIONS="-javaagent:$(cygpath -m "$WORK/hand-tries.jar")=$(cygpath -m "$RUN/pictures") $*" \
+	JAVA_TOOL_OPTIONS="-javaagent:$(cygpath -m "$WORK/hand-tries.jar")=$(cygpath -m "$RUN/pictures") -Dunbbayes.window=new $*" \
 		timeout 900 "$EXE"
 }
 
