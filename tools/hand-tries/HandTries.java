@@ -253,8 +253,9 @@ public final class HandTries {
 			int before = ((List<?>) call(node(made[0]), "getOrdinaryVariableList")).size();
 			click(inspector("editArguments"));
 			click(waitFor("Add argument", () -> named("addArgument")));
-			click(waitFor("a variable to add",
-					() -> find(c -> c instanceof javax.swing.JMenuItem && ((javax.swing.JMenuItem) c).getText().contains("\u00b7"))));
+			// a list opens below the box: the keys choose its first variable
+			press(java.awt.event.KeyEvent.VK_DOWN);
+			press(java.awt.event.KeyEvent.VK_ENTER);
 			waitFor("one argument more",
 					() -> ((List<?>) call(node(made[0]), "getOrdinaryVariableList")).size() == before + 1 ? Boolean.TRUE : null);
 			picture("arguments-page");
@@ -349,6 +350,10 @@ public final class HandTries {
 				onEdt(() -> named("mfragCanvas").requestFocusInWindow());
 				press(java.awt.event.KeyEvent.VK_ENTER);
 			}
+		}
+		// a step that failed may have left one of the node's pages open
+		if (onEdt(() -> named("back") != null && named(name) == null)) {
+			click(waitFor("back", () -> named("back")));
 		}
 		Component[] found = new Component[1];
 		onEdt(() -> {
