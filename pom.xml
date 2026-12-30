@@ -264,7 +264,10 @@
 						<manifestEntries>
 							<!-- trackpad pinch-to-zoom on macOS (unbbayes.draw.MacGestures, issue #59);
 								ignored on other platforms and Java versions without the package -->
-							<Add-Exports>java.desktop/com.apple.eawt.event</Add-Exports>
+							<!-- java.xml: Protégé 4.1 saves its window layout with mdock 1.0.0, which calls the JDK's own
+								XML writer; without it the layout can't be saved on Java 21 and 25 (issue #3359).
+								tools/release/desktop/package.sh gives the same options to the desktop packages. -->
+							<Add-Exports>java.desktop/com.apple.eawt.event java.xml/com.sun.org.apache.xml.internal.serialize</Add-Exports>
 							<!-- the PR-OWL 2 Protégé plug-in embeds Protégé 4.1 on Felix 2.0, which reaches into these
 								packages by reflection; without them it cannot start on Java 9+ (issue #585) -->
 							<Add-Opens>java.base/java.security java.base/java.net</Add-Opens>
