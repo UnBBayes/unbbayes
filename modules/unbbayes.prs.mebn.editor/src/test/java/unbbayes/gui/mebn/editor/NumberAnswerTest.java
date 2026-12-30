@@ -10,7 +10,12 @@ import java.io.File;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+
+import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.Before;
@@ -109,6 +114,18 @@ public class NumberAnswerTest {
 		double asked = ((ProbabilisticNode) helper.getKey()).getMarginalAt(last);
 		assertTrue(String.valueOf(asked), asked > 0 && asked < 1);
 		assertEquals(asked, answer.getNumbers().getAnswer().getChanceFrom(reading, helper.getValue().getEdge(last)), 1e-4);
+	}
+
+	/** The view's own calculation takes as long as the query for a large network, so it must not be on the window's thread. */
+	@Test
+	public void theAnswerIsPreparedOnTheQuestionsThread() throws Exception {
+		Query query = new MEBNQueryService().createQuery(commands.getModel(), "Alarm", new String[] {"R1"});
+		CountDownLatch told = new CountDownLatch(1);
+		AtomicReference<Boolean> onWindowThread = new AtomicReference<Boolean>();
+		assertTrue(new QueryRun("ServerRoom", commands, query, result -> onWindowThread.set(SwingUtilities.isEventDispatchThread()),
+				result -> told.countDown(), System::currentTimeMillis).start());
+		assertTrue(told.await(60, TimeUnit.SECONDS));
+		assertEquals("prepared first, on another thread", Boolean.FALSE, onWindowThread.get());
 	}
 
 	@Test

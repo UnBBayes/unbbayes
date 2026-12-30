@@ -19,6 +19,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.prefs.Preferences;
@@ -56,6 +58,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.WindowAnswer;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
@@ -315,6 +318,55 @@ public class BeliefsViewTest {
 			picture("state");
 			return null;
 		});
+	}
+
+	/** Above some size Core calculates a number on another thread; the cards and the lists show it when it is ready. */
+	@Test
+	public void aNumberThatTakesLongerShowsWhenItIsReady() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		StringBuilder facts = new StringBuilder(new String(Files.readAllBytes(new File(room, "ServerRoom.plm").toPath()), StandardCharsets.UTF_8));
+		for (int i = 4; i <= 21; i++) { // sensors that nobody read, each with the 64 steps of the temperature (S4 and S5 are of another room)
+			facts.append("\n(ASSERT (SENSOR_LABEL S").append(i).append("))\n(ASSERT (= (LOCATION S").append(i).append(") R1))\n");
+		}
+		File more = File.createTempFile("ServerRoom", ".plm");
+		more.deleteOnExit();
+		Files.write(more.toPath(), facts.toString().getBytes(StandardCharsets.UTF_8));
+		openWindow(new File(room, "ServerRoom.ubf"), more);
+		ask("Alarm", "R1");
+		List<Runnable> waiting = new ArrayList<Runnable>();
+		Node[] pending = new Node[1];
+		on(() -> {
+			Field thread = WindowAnswer.class.getDeclaredField("thread");
+			thread.setAccessible(true);
+			thread.set(answer().getNumbers().getAnswer(), (Executor) waiting::add);
+			beliefs().observe(node(answer().getNodes().stream().map(answer()::nameOf).filter(n -> n.equalsIgnoreCase("Cooling(R1)")).findFirst().get()), 0);
+			for (Node node : answer().getNodes()) {
+				pending[0] = answer().isNumber(node) && answer().numberOf(node) == null && answer().parentsOf(answer().getAsked()).contains(node) ? node
+						: pending[0];
+			}
+			assertNotNull("no number is left for later", pending[0]);
+			beliefs().choose(answer().getAsked()); // its Depends on has the number, folded away among many
+			layOut(editor);
+			for (Component button : buttons((Container) part("beliefsParents"))) {
+				if (!"nodeValue".equals(button.getName())) {
+					((AbstractButton) button).doClick(); // All
+				}
+			}
+			assertTrue(rows("beliefsParents").toString(), isLater(pending[0]));
+			new ArrayList<Runnable>(waiting).forEach(Runnable::run);
+			return null;
+		});
+		on(() -> { // after what the calculation asked the window's thread to do
+			assertFalse(rows("beliefsParents").toString(), isLater(pending[0]));
+			beliefs().choose(pending[0]); // Copy is of the chosen node
+			assertTrue(beliefs().textOf(pending[0]), beliefs().textOf(pending[0]).contains("\u00b0C"));
+			return null;
+		});
+	}
+
+	/** @return whether the chosen node's parents still wait for this number */
+	private boolean isLater(Node node) {
+		return rows("beliefsParents").stream().anyMatch(row -> row.startsWith(answer().nameOf(node)) && row.contains("\u2026"));
 	}
 
 	/** Paints the window to a file of the folder that the property {@code pictures} names, to look at it. */

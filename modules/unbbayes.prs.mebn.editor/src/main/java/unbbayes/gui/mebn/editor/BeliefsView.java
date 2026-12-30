@@ -144,6 +144,8 @@ class BeliefsView extends JPanel {
 	/** Holds Core's panel about a number. There is one panel for each answer, because its controller keeps it as long as it lives. */
 	private final JPanel numberPart = new JPanel(new BorderLayout());
 	private transient NumberAnswerPanel numberPanel;
+	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
+	private final Runnable numberReady = this::showNumbers;
 	private final JTextArea close = Look.wrapped("");
 	private final JTextArea missedHere = Look.wrapped("");
 	private final JTextArea changed = Look.wrapped("");
@@ -216,7 +218,7 @@ class BeliefsView extends JPanel {
 		});
 		count.setName("beliefsCount");
 		JButton saveNetwork = Look.button("saveNetwork", words.get("saveNetwork"), null);
-		saveNetwork.addActionListener(e -> files.saveNetwork(answer.getNetwork(), question(), answer.getNumbers() == null ? null : answer.getSSBN().getNumbers()));
+		saveNetwork.addActionListener(e -> files.saveNetwork(answer.getNetwork(), question(), answer.getSSBN().getNumbers()));
 		JButton savePicture = Look.button("saveBeliefsPicture", words.get("savePicture"), null);
 		savePicture.addActionListener(e -> savePicture());
 		JPanel row = new WrapRow(8);
@@ -398,6 +400,7 @@ class BeliefsView extends JPanel {
 			numberPanel = new NumberAnswerPanel(answer.getNumbers());
 			numberPanel.setVisible(false);
 			numberPart.add(numberPanel);
+			answer.getNumbers().getAnswer().addNumberListener(numberReady); // after the panel's own, which Copy reads
 		}
 		int found = answer.getWarnings().size();
 		warnings.setVisible(found > 0);
@@ -435,6 +438,9 @@ class BeliefsView extends JPanel {
 	/** Lets go of the answer, so that it can be freed. */
 	void forget() {
 		closeMissedList(); // its names belong to this answer
+		if (answer != null && answer.getNumbers() != null) {
+			answer.getNumbers().getAnswer().removeNumberListener(numberReady);
+		}
 		answer = null;
 		showElsewhere = null;
 		broughtIn.clear();
@@ -468,6 +474,12 @@ class BeliefsView extends JPanel {
 	}
 
 	// ---- what shows ----
+	private void showNumbers() {
+		canvas.beliefsChanged();
+		showNodeTexts();
+		showDetails();
+	}
+
 
 	/** What the cards, the bars and the lists show of a node. */
 	private class Shown implements NodeBeliefs {
