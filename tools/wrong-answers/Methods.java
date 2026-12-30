@@ -16,7 +16,7 @@ final class Methods {
 				new SamplerMethods.SecondOrderSampling(true), new SamplerMethods.SecondOrderSampling(false),
 				new BoundsMethod(false, false), new BoundsMethod(true, false), new BoundsMethod(false, true), new BoundsMethod(true, true),
 				new AbsorptionMethod(),
-				new MebnMethod(),
+				new MebnMethod(), new MedgMethod(),
 				new MinerMethod(),
 				new SbnMethod(), new PrmMethod(),
 				new VirtualEvidenceMethod(),
