@@ -122,13 +122,19 @@ class MapView extends JPanel {
 		stage = new Stage();
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
 		buttons.setOpaque(false);
-		buttons.add(kind);
 		arrange = Look.button("mapArrange", words.get("arrange"), null);
+		Look.opensMenu(arrange);
 		arrange.addActionListener(e -> arrangeMenu().show(arrange, 0, arrange.getHeight()));
 		arrange.setVisible(false); // the cards have their own order
 		buttons.add(show);
 		buttons.add(arrange);
 		buttons.add(picture);
+		// the switch is at the left end, where it stays when the buttons of the other side come and go
+		JPanel left = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+		left.setOpaque(false);
+		left.add(kind);
+		left.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(16)));
+		above.add(left, BorderLayout.WEST);
 		above.add(meaning, BorderLayout.CENTER);
 		above.add(buttons, BorderLayout.EAST);
 		add(above, BorderLayout.NORTH);
@@ -327,8 +333,13 @@ class MapView extends JPanel {
 
 	/** A box of the full MTheory: the menu stays open, so that the drawing shows at once what the box does. */
 	private void addBox(JPopupMenu menu, String key, boolean ticked, Consumer<Boolean> action) {
-		JCheckBoxMenuItem item = new JCheckBoxMenuItem(words.get(key), ticked);
+		String name = words.get(key), says = words.get(key + "Says");
+		// under the name, in the muted colour, what the box does
+		JCheckBoxMenuItem item = new JCheckBoxMenuItem(
+				KnowledgeBaseMenu.twoLines(name, says, false), ticked);
 		item.setName(key);
+		item.getAccessibleContext().setAccessibleName(name);
+		item.getAccessibleContext().setAccessibleDescription(says);
 		item.putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", Boolean.TRUE);
 		item.addActionListener(e -> {
 			action.accept(item.isSelected());

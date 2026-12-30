@@ -24,6 +24,7 @@ import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.LookAndFeel;
@@ -40,7 +41,9 @@ import unbbayes.gui.Theme;
 import unbbayes.prs.Node;
 import unbbayes.gui.ViewSwitch;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.util.PercentText;
 import unbbayes.util.ResourceController;
@@ -129,6 +132,59 @@ public class MebnEditorTutorialTest {
 			close();
 			follow(PORTUGUESE, "dark");
 		}
+	}
+
+	/** The page's pictures of a larger model, since its own has one MFrag. */
+	@Test
+	public void theFullMTheoryOfStarTrekIsPainted() throws Exception {
+		Assume.assumeNotNull(System.getProperty("tutorial.pictures"));
+		for (String look : new String[] {"light", "dark"}) {
+			Locale.setDefault(Locale.ENGLISH);
+			ResourceController.newInstance().setDefaultLocale(Locale.ENGLISH);
+			System.setProperty(Theme.PROPERTY, look);
+			MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+			on(() -> {
+				Theme.installAtStartup();
+				window = new MEBNEditorWindow(starTrek);
+				editor = window.getEditor();
+				frame = new JFrame();
+				frame.setFocusableWindowState(false);
+				frame.add(editor);
+				frame.setSize(1280, 820);
+				frame.setVisible(true);
+				return null;
+			});
+			press("viewMap");
+			on(() -> {
+				((ViewSwitch) find(editor, "mapKind")).setSelectedIndex(1);
+				return null;
+			});
+			picture(ENGLISH, look, "6-star-trek");
+			menuPicture(look, "7-star-trek-show");
+			close();
+		}
+	}
+
+	/** The editor with the menu <i>Show</i> open below its button. */
+	private void menuPicture(String look, String name) throws Exception {
+		on(() -> {
+			layOut(editor);
+			layOut(editor);
+			BufferedImage image = new BufferedImage(editor.getWidth(), editor.getHeight(), BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			editor.printAll(g);
+			Component button = find(editor, "mapShow");
+			MapView view = (MapView) SwingUtilities.getAncestorOfClass(MapView.class, button);
+			JPopupMenu menu = view.showMenu();
+			menu.setSize(menu.getPreferredSize());
+			layOut(menu);
+			java.awt.Point at = SwingUtilities.convertPoint(button, 0, button.getHeight(), editor);
+			g.translate(at.x, at.y);
+			menu.printAll(g);
+			g.dispose();
+			ImageIO.write(image, "png", new File(System.getProperty("tutorial.pictures"), look + "/" + name + ".png"));
+			return null;
+		});
 	}
 
 	private void follow(Page page, String look) throws Exception {

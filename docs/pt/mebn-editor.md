@@ -108,3 +108,12 @@ os seus nós e arcos, como os artigos desenham uma MTheory. Este modelo tem um.
 - Arraste um quadro pelo nome para movê-lo, ou selecione-o e aperte Alt (⌥ no Mac) com uma seta. Os lugares ainda não são
   salvos.
 - Clique duas vezes em um nó para abri-lo em **Modelo**.
+
+Com mais MFrags o desenho mostra como um modelo é feito. Este é o exemplo StarTrek, que tem oito, e depois o menu
+**Mostrar** (as imagens são do programa em inglês):
+
+![A MTheory completa do StarTrek: oito quadros](../assets/tutorials/mebn-editor/light/6-star-trek.png#only-light)
+![A MTheory completa do StarTrek: oito quadros](../assets/tutorials/mebn-editor/dark/6-star-trek.png#only-dark)
+
+![O menu Mostrar, com Variáveis e Estados](../assets/tutorials/mebn-editor/light/7-star-trek-show.png#only-light)
+![O menu Mostrar, com Variáveis e Estados](../assets/tutorials/mebn-editor/dark/7-star-trek-show.png#only-dark)

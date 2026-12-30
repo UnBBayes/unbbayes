@@ -150,6 +150,13 @@ class FullFrame {
 		Graphics2D g = (Graphics2D) g0.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		CanvasPalette palette = CanvasPalette.current();
+		// its own ground, as a card has one, so that the frames stand out from the canvas
+		if (marked) {
+			g.setColor(palette.selectionFill());
+			g.fillRoundRect(-4, -4, size.width + 8, size.height + 8, ROUND + 6, ROUND + 6);
+		}
+		g.setColor(palette.nodeFill());
+		g.fillRoundRect(0, 0, size.width - 1, size.height - 1, ROUND, ROUND);
 		g.setColor(marked ? palette.accent() : palette.outline());
 		g.setStroke(new BasicStroke(marked ? 2f : 1f));
 		g.drawRoundRect(0, 0, size.width - 1, size.height - 1, ROUND, ROUND);

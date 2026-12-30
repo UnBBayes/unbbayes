@@ -242,12 +242,17 @@ class KnowledgeBaseMenu {
 	 * @return the set's name, and under it what it says, in the size and colour of the line that says one set at a time
 	 */
 	static String twoLines(ExampleSet set, boolean boldName) {
+		return twoLines(set.name, set.description, boldName);
+	}
+
+	/** @return a menu item's two lines: the name, and under it what it says, muted and smaller */
+	static String twoLines(String title, String says, boolean boldName) {
 		JLabel muted = Look.plain("");
 		Look.theme(muted, Font.PLAIN, -1, true);
-		String name = html(set.name);
-		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (set.description.isEmpty() ? ""
+		String name = html(title);
+		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (says.isEmpty() ? ""
 				: String.format("<br><span style='font-weight: normal; font-size: %dpt; color: #%06x'>", muted.getFont().getSize(),
-						muted.getForeground().getRGB() & 0xffffff) + html(set.description) + "</span>");
+						muted.getForeground().getRGB() & 0xffffff) + html(says) + "</span>");
 	}
 
 	private static String html(String text) {

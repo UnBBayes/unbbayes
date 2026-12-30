@@ -104,3 +104,12 @@ papers draw an MTheory. This model has one.
 - **Show** hides the variables and the states. **Arrange** places the frames wide, for a screen, or tall, for a page.
 - Drag a frame by its name to move it, or select it and press Alt (⌥ on a Mac) with an arrow. The places aren't saved yet.
 - Double-click a node to open it in **Model**.
+
+With more MFrags the drawing shows how a model is made. This is the StarTrek example, which has eight, and then the menu
+**Show**:
+
+![The full MTheory of StarTrek: eight frames](../assets/tutorials/mebn-editor/light/6-star-trek.png#only-light)
+![The full MTheory of StarTrek: eight frames](../assets/tutorials/mebn-editor/dark/6-star-trek.png#only-dark)
+
+![The menu Show, with Variables and States](../assets/tutorials/mebn-editor/light/7-star-trek-show.png#only-light)
+![The menu Show, with Variables and States](../assets/tutorials/mebn-editor/dark/7-star-trek-show.png#only-dark)
