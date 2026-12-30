@@ -238,6 +238,16 @@ public class LearningPage extends JPanel {
 		return title;
 	}
 
+	/** @return whether a task was started: closing the page or starting another would lose its choices */
+	public boolean hasTask() {
+		return !steps.isEmpty();
+	}
+
+	/** Puts the focus on the start page's main button. */
+	public void focusStart() {
+		start.focusFirst();
+	}
+
 	public boolean isOnStart() {
 		return onStart;
 	}

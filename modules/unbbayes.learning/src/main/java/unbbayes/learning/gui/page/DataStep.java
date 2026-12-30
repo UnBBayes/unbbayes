@@ -6,7 +6,6 @@ import java.awt.Font;
 import java.io.File;
 import java.io.IOException;
 import java.text.MessageFormat;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -65,7 +64,7 @@ public class DataStep implements LearningStep {
 	/** True while the controls are set from what was read, so that doesn't read the file again. */
 	private boolean showing;
 
-	DataStep(ResourceBundle words, File file) {
+	public DataStep(ResourceBundle words, File file) {
 		this.words = words;
 		this.file = file;
 		for (String key : new String[] { "comma", "semicolon", "tab", "blanks" }) {
@@ -98,6 +97,7 @@ public class DataStep implements LearningStep {
 		add(how, names);
 		add(how, labelled("missingLabel", missing));
 		add(how, counts);
+		countColumn.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, countColumn.getPreferredSize().height));
 		add(how, countColumn);
 		add(how, gaps);
 
@@ -199,10 +199,14 @@ public class DataStep implements LearningStep {
 			counts.setSelected(chosen.isPresent() || counts.isSelected());
 			if (data != null) {
 				countColumn.removeAllItems();
-				for (String name : data.getNamesInFile()) {
+				// the column that counts isn't one of the variables, so it is added
+				for (String name : data.getNames()) {
 					countColumn.addItem(name);
 				}
-				countColumn.setSelectedItem(chosen.orElse(data.getNamesInFile().get(data.getNamesInFile().size() - 1)));
+				if (chosen.isPresent()) {
+					countColumn.addItem(chosen.get());
+				}
+				countColumn.setSelectedIndex(countColumn.getItemCount() - 1);
 			}
 			countColumn.setVisible(counts.isSelected());
 			error.setText(problem);
@@ -267,11 +271,7 @@ public class DataStep implements LearningStep {
 		if (data == null) {
 			return words.getString("notRead");
 		}
-		NumberFormat number = NumberFormat.getIntegerInstance(words.getLocale().toString().isEmpty()
-				? java.util.Locale.getDefault()
-				: words.getLocale());
-		return MessageFormat.format(words.getString("dataLine"), number.format(data.getCaseCount()),
-				number.format(data.getNames().size()));
+		return MessageFormat.format(words.getString("dataLine"), data.getCaseCount(), data.getNames().size());
 	}
 
 	@Override

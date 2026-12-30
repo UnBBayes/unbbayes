@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.AbstractButton;
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -39,7 +41,7 @@ public class PageWindowTest {
 	private UnBBayesFrame frame;
 
 	/** A page as a plug-in would write one. */
-	private static final class Page extends UnBBayesModule implements PageWindow {
+	private static class Page extends UnBBayesModule implements PageWindow {
 		private static final long serialVersionUID = 1L;
 
 		Page() {
@@ -66,6 +68,49 @@ public class PageWindowTest {
 		public UnBBayesModule openFile(File file) {
 			return null;
 		}
+	}
+
+	@Test
+	public void aPageWithSomethingToLoseAsksBeforeItCloses() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			frame = new MainController().getScreen();
+			Page page = new Page() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public String getCloseQuestion() {
+					return "Leave?";
+				}
+			};
+			frame.addWindow(page);
+			page.setVisible(true);
+
+			answerQuestion(JOptionPane.CANCEL_OPTION);
+			page.doDefaultCloseAction();
+			assertFalse("Cancel keeps the page", page.isClosed());
+
+			answerQuestion(JOptionPane.OK_OPTION);
+			page.doDefaultCloseAction();
+			assertTrue(page.isClosed());
+		});
+	}
+
+	/** Gives this answer to the next question that shows. */
+	private static void answerQuestion(int answer) {
+		javax.swing.Timer timer = new javax.swing.Timer(50, null);
+		timer.addActionListener(e -> {
+			for (java.awt.Window window : java.awt.Window.getWindows()) {
+				if (window instanceof JDialog && window.isShowing()) {
+					for (Component child : ((JDialog) window).getContentPane().getComponents()) {
+						if (child instanceof JOptionPane) {
+							((JOptionPane) child).setValue(answer);
+							timer.stop();
+						}
+					}
+				}
+			}
+		});
+		timer.start();
 	}
 
 	@Before

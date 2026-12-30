@@ -8,13 +8,21 @@ package unbbayes.gui;
  * tooltip;</li>
  * <li>only one window of its class is open: adding another goes to the one that is there.</li>
  * </ul>
- * The module keeps the default {@link unbbayes.util.extension.UnBBayesModule#hasUnsavedChanges()}, so closing it asks
- * nothing.
+ * The module keeps the default {@link unbbayes.util.extension.UnBBayesModule#hasUnsavedChanges()}. Closing it asks
+ * nothing, unless {@link #getCloseQuestion()} gives a question.
  */
 public interface PageWindow {
 
 	/** @return what <i>Save</i>'s tooltip says about why this page isn't saved, or null for no tooltip */
 	default String getSaveOffReason() {
+		return null;
+	}
+
+	/**
+	 * @return what to ask before the page closes, or before the program ends, when that would lose what was done in it;
+	 *         null to ask nothing
+	 */
+	default String getCloseQuestion() {
 		return null;
 	}
 }

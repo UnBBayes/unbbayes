@@ -174,7 +174,7 @@ public class LearningModule extends UnBBayesModule implements
 		if (unbbayesFrame != null && WindowStyle.current() == WindowStyle.NEW && this.getNetFileFromUnBBayesFrame() == null) {
 			unbbayesFrame.getDesktop().remove(this);
 			this.dispose();
-			unbbayesFrame.addWindow((UnBBayesModule) new LearningPageModule(this.getName(), () -> triggerFileChooser(null)));
+			unbbayesFrame.addWindow((UnBBayesModule) new LearningPageModule(this.getName()));
 			return;
 		}
 		try {

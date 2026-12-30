@@ -2,6 +2,7 @@ package unbbayes.learning.gui.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
@@ -74,6 +75,10 @@ public class LearningTabTest {
 			}
 			assertEquals("one page, and the module that opened it is gone", 1, windows);
 			assertEquals(first, frame.getSelectedWindow());
+
+			assertNull("nothing to lose yet", first.getCloseQuestion());
+			first.open(new java.io.File("no-such-file.txt"));
+			assertEquals("Your choices for Learn a network are not kept. Continue?", first.getCloseQuestion());
 		});
 	}
 }
