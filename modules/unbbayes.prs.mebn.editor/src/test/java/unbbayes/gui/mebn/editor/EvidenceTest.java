@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1181,4 +1182,95 @@ public class EvidenceTest {
 			assertEquals("Reading n\u00e3o tem valor acima de 150 \u00b0C.", text("numberReason"));
 		});
 	}
+
+	/** The names of the entities and every observation, as they are now. */
+	private String held() {
+		List<String> all = new ArrayList<>();
+		model.getObjectEntityContainer().getListEntityInstances().forEach(one -> all.add(one.getName()));
+		for (ResidentNode resident : model.getDomainResidentNodes()) {
+			resident.getRandomVariableFindingList().forEach(one -> all.add(one.toString()));
+		}
+		Collections.sort(all);
+		return all.toString();
+	}
+
+	private boolean ticked(int set) {
+		return ((AbstractButton) all(editor.knowledgeBaseMenu(), "exampleEvidence" + set).get(0)).isSelected();
+	}
+
+	private void giveSets(File... files) {
+		List<KnowledgeBaseMenu.ExampleSet> sets = new ArrayList<>();
+		for (File file : files) {
+			sets.add(new KnowledgeBaseMenu.ExampleSet(file, "Set " + file.getName(), "What it says."));
+		}
+		editor.getKnowledgeBase().setExampleSets(sets);
+	}
+
+	@Test
+	public void theExamplesSetsReplaceOneAnotherWithoutAsking() throws Exception {
+		File second = new File(FOLDER, "KnowledgeBase_Simple_HP_ST4_T1.plm");
+		String[] held = new String[2];
+		on(() -> {
+			assertTrue("no section without sets", all(editor.knowledgeBaseMenu(), "exampleEvidence0").isEmpty());
+			load(second);
+		});
+		on(() -> {
+			held[1] = held();
+			choose("clearEvidence");
+		});
+		on(() -> load(SITUATION));
+		on(() -> {
+			held[0] = held();
+			choose("clearEvidence");
+		});
+		on(() -> {
+			giveSets(SITUATION, second);
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			assertEquals(held[0], held());
+			assertTrue(ticked(0));
+			assertFalse(ticked(1));
+			asked.clear();
+			choose("exampleEvidence1");
+		});
+		on(() -> {
+			assertEquals("nothing of the first set stays", held[1], held());
+			assertTrue(ticked(1));
+			assertTrue("nothing of the user's is lost: " + asked, asked.isEmpty());
+		});
+	}
+
+	@Test
+	public void whatTheUserChangedIsAskedAboutAndAFileThatCannotBeReadTakesNothingAway() throws Exception {
+		File broken = folder.newFile("broken.plm");
+		Files.write(broken.toPath(), "(assert (ST_s".getBytes(StandardCharsets.UTF_8));
+		on(() -> {
+			giveSets(SITUATION, broken);
+			choose("exampleEvidence0");
+		});
+		String[] changed = new String[1];
+		on(() -> {
+			editor.getController().getModelController().createEntityInstance(
+					(ObjectEntity) model.getObjectEntityContainer().getListEntityInstances().stream()
+							.filter(one -> one.getName().equals("ST0")).findFirst().get().getInstanceOf(), "Mine");
+			changed[0] = held();
+			answer = false;
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			assertEquals(1, asked.size());
+			assertEquals("the answer was Cancel", changed[0], held());
+			answer = true;
+			choose("exampleEvidence1");
+		});
+		on(() -> {
+			assertEquals("the file can't be read", changed[0], held());
+			assertEquals(1, warned.size());
+			assertTrue(ticked(0));
+			choose("exampleEvidence0");
+		});
+		on(() -> assertFalse(held(), held().contains("Mine")));
+	}
+
 }
