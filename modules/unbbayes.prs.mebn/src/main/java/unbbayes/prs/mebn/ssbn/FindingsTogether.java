@@ -43,25 +43,29 @@ final class FindingsTogether {
 	 * Sets {@link SSBN#isFindingsImpossible()} on the answer, or adds a {@link SSBNWarning#FINDINGS_NOT_CHECKED} warning when the findings
 	 * can't be checked together, as when their network is too large: a question isn't refused for that.
 	 * <p>
-	 * A plug-in's generator (MEDG, MSSBN, Gibbs sampling, Noisy-MAX) is left alone: it may read the parents or fill the tables in its
-	 * own way, so what a plain generator builds says nothing about its model. On MEDG's fisher example it calls possible findings
-	 * impossible.
+	 * With a plug-in's generator (MEDG, MSSBN, Gibbs sampling, Noisy-MAX) the findings aren't checked, and the answer gets that warning:
+	 * it may read the parents or fill the tables in its own way, so what a plain generator builds says nothing about its model. On MEDG's
+	 * fisher example it calls possible findings impossible.
 	 *
 	 * @throws QueryCancelledException if the user stopped the question
 	 */
 	static void check(SSBN answer, MEBNQueryService service, KnowledgeBase knowledgeBase, ISSBNGenerator generator,
 			BooleanSupplier cancelled) throws QueryCancelledException {
-		if (answer == null || !(generator instanceof LaskeySSBNGenerator) || !((LaskeySSBNGenerator) generator).isAnsweringNumbers()
-				|| answer.getProbabilisticNetwork() == null
-				|| answer.getQueryList() == null || answer.getQueryList().isEmpty()) {
+		if (answer == null || answer.getProbabilisticNetwork() == null || answer.getQueryList() == null
+				|| answer.getQueryList().isEmpty()) {
 			return;
 		}
 		MultiEntityBayesianNetwork mebn = answer.getQueryList().get(0).getResidentNode().getMFrag().getMultiEntityBayesianNetwork();
 		List<RandomVariableFinding> findings = findings(mebn);
-		LaskeySSBNGenerator laskey = (LaskeySSBNGenerator) generator;
-		boolean pruning = Boolean.valueOf(laskey.getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_PRUNE));
+		LaskeySSBNGenerator laskey = generator instanceof LaskeySSBNGenerator ? (LaskeySSBNGenerator) generator : null;
+		boolean pruning = laskey == null
+				|| Boolean.valueOf(laskey.getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_PRUNE));
 		if (findings.isEmpty() || !pruning && containsAll(answer.getProbabilisticNetwork(), findings)) {
 			// nothing was cut from the answer's network, so it says whether they can be true
+			return;
+		}
+		if (laskey == null || !laskey.isAnsweringNumbers()) {
+			warnNotChecked(answer);
 			return;
 		}
 		LaskeySSBNGenerator own = checkGenerator(laskey);
@@ -156,6 +160,10 @@ final class FindingsTogether {
 
 	private static void notChecked(SSBN answer, Throwable why) {
 		Debug.println(FindingsTogether.class, "The findings could not be checked together", why);
+		warnNotChecked(answer);
+	}
+
+	private static void warnNotChecked(SSBN answer) {
 		if (answer.getWarningList() == null) {
 			answer.setWarningList(new ArrayList<SSBNWarning>());
 		}

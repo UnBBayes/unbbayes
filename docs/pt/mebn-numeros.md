@@ -143,7 +143,8 @@ Em um arquivo de base de conhecimento (`.plm`), é um número comum:
 **Todas as suas evidências são conferidas em conjunto.** Se elas não podem ser todas verdadeiras, toda pergunta para com uma
 mensagem, também uma que não depende delas. Por exemplo, S3 mostra 31 °C, e você também informa que `Alarm(R1)` é falso. O alarme só depende
 das leituras, então as duas não podem ser verdade, e uma pergunta por `Cooling(R1)` também para com a mensagem. Se conferir todas as evidências
-for um cálculo grande demais, a pergunta é respondida e um aviso diz que elas não foram conferidas em conjunto.
+for um cálculo grande demais, a pergunta é respondida e um aviso diz que elas não foram conferidas em conjunto. Só o
+algoritmo padrão as confere; com outro, a pergunta é respondida com esse aviso.
 
 Só a base de conhecimento PowerLoom, a usual, guarda números. As dos plug-ins de PR-OWL 2 e a de triplas ainda não guardam.
 

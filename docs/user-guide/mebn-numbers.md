@@ -142,7 +142,8 @@ In a knowledge base file (`.plm`), it is a plain number:
 **All your findings are checked together.** If they can't all be true, every question stops with a message, also one that
 doesn't depend on them. For example, S3 shows 31 °C, and you also enter that `Alarm(R1)` is false. The alarm depends only on the readings,
 so these two can't both be true, and a question about `Cooling(R1)` stops with the message too. If checking all the findings is too large to
-compute, the question is answered and a warning says that they weren't checked together.
+compute, the question is answered and a warning says that they weren't checked together. Only the Default Algorithm checks them; with
+another one, the question is answered with that warning.
 
 Only the PowerLoom knowledge base, the usual one, stores numbers. Those of the PR-OWL 2 plug-ins and the triplestore can't yet.
 

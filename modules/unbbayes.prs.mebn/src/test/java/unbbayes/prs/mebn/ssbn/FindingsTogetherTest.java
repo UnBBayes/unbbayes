@@ -17,6 +17,8 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Options;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Result;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /** Findings that can't all be true are refused, whatever the question asks (#4652). */
 public class FindingsTogetherTest extends NumberTestModel {
@@ -159,6 +161,24 @@ public class FindingsTogetherTest extends NumberTestModel {
 				}
 			}
 		}
+	}
+
+	/** A plug-in's algorithm may build the network in its own way, so its findings aren't checked, and the answer says so. */
+	@Test
+	public void anotherAlgorithmAnswersAndSaysThatTheFindingsWereNotChecked() throws Exception {
+		contradict();
+		for (HeadlessMebn.Finding finding : findings()) {
+			unbbayes.prs.mebn.RandomVariableFinding added = HeadlessMebn.toFinding(mebn, finding);
+			added.getNode().addRandomVariableFinding(added);
+		}
+		ModelController controller = new ModelController(mebn);
+		LaskeySSBNGenerator other = new LaskeySSBNGenerator((LaskeyAlgorithmParameters) ((LaskeySSBNGenerator) controller.getSSBNGenerator()).getParameters()) {
+		};
+		controller.setSSBNGenerator(other);
+		SSBN answer = controller.query(Collections.singletonList(new MEBNQueryService().createQuery(mebn, "Weather", "T0")));
+		assertFalse(answer.isFindingsImpossible());
+		assertEquals(answer.getWarningList().toString(), 1, answer.getWarningList().stream()
+				.filter(warning -> warning.getCode() == SSBNWarning.FINDINGS_NOT_CHECKED).count());
 	}
 
 	@Test

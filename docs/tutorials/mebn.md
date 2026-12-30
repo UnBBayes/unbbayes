@@ -195,7 +195,8 @@ spell an entity in lower case (`st3`) and others in upper case (`ST3`); they are
 versions show 0 for every state, with no message. Your findings stay. Until you remove or change one of them, the other
 nodes show their probabilities without any findings, and the status line says so. To see it, open `StarTrek_Laxmi.ubf`
 with the situation `KB_Laxmi.plm`, both in the StarTrek examples, and ask **OperatorSpecies** for **ST0**: the situation
-says Romulan, which that model rules out.
+says Romulan, which that model rules out. Since MEBN 2.0.0, every other question with that situation says so too, because
+all the findings are checked together.
 
 **Many findings that contradict each other, but can all be true,** can still give wrong numbers in this window, with no message
 ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). [`HeadlessMebn`](mebn-api.md#headless-queries-in-a-few-lines) checks its
