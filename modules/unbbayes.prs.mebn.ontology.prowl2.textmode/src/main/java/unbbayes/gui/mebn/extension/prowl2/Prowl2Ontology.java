@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import javax.swing.JDialog;
 
+import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.io.IRIDocumentSource;
 import org.semanticweb.owlapi.model.AddImport;
 import org.semanticweb.owlapi.model.AxiomType;
@@ -29,6 +30,8 @@ import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.RemoveImport;
 import org.semanticweb.owlapi.model.parameters.Imports;
 
+import unbbayes.io.mebn.prowl2.owlapi.OtherFormatException;
+import unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser;
 import unbbayes.gui.mebn.extension.ArgumentMappingDialog;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
 import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
@@ -125,7 +128,8 @@ class Prowl2Ontology implements ModelOntology {
 		Stream<ExampleFact> facts;
 		if (property.equals(OwlProperty.rdfType(null).getAddress())) {
 			facts = ontology.importsClosure().flatMap(one -> one.axioms(AxiomType.CLASS_ASSERTION))
-					.filter(fact -> fact.getIndividual().isNamed() && !fact.getClassExpression().isAnonymous())
+					.filter(fact -> fact.getIndividual().isNamed() && !fact.getClassExpression().isAnonymous()
+							&& isOfTheModelsDomain(fact.getClassExpression().asOWLClass()))
 					.map(fact -> new ExampleFact(fact.getIndividual().asOWLNamedIndividual().getIRI().toString(),
 							fact.getClassExpression().asOWLClass().getIRI().toString()));
 		} else {
@@ -142,6 +146,13 @@ class Prowl2Ontology implements ModelOntology {
 									fact.getObject().getLiteral())));
 		}
 		return facts.min(Comparator.comparing(ExampleFact::getSubject).thenComparing(ExampleFact::getValue)).orElse(null);
+	}
+
+	/** A PR-OWL model's facts about its own nodes and tables are of PR-OWL's classes; a user's facts are not. */
+	private static boolean isOfTheModelsDomain(OWLClass type) {
+		String iri = type.getIRI().toString();
+		return !type.isOWLThing() && !iri.startsWith(IPROWL2ModelUser.PROWL2_NAMESPACEURI + "#")
+				&& !iri.startsWith(IPROWL2ModelUser.OLD_PROWL_NAMESPACEURI + "#") && !iri.startsWith(OtherFormatException.RL + "#");
 	}
 
 	@Override

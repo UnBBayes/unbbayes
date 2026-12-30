@@ -18,6 +18,7 @@ import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import unbbayes.gui.mebn.plugin.ontology.ExampleFact;
+import unbbayes.gui.mebn.plugin.ontology.OwlProperty;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.prs.mebn.Argument;
@@ -75,5 +76,15 @@ public class Prowl2OntologyTest {
 		} finally {
 			facts.forEach(fact -> manager.removeAxiom(ontology, fact));
 		}
+	}
+
+	/** The file's facts about its own random variables and nodes are no example of the user's (#4794). */
+	@Test
+	public void theExampleOfRdfTypeIsNotTheModelsOwnBookkeeping() throws Exception {
+		File file = new File(getClass().getResource("/rdfType/rdfType.owl").toURI());
+		MultiEntityBayesianNetwork typed = (MultiEntityBayesianNetwork) OWLAPICompatiblePROWL2IO.newInstance().load(file);
+		ExampleFact fact = Prowl2Ontology.of(typed).getExample(OwlProperty.rdfType(null).getAddress());
+		// the file also says that #CX1 is a ContextNode, which comes earlier
+		assertTrue(fact.toString(), fact.getSubject().endsWith("#another") && fact.getValue().endsWith("#AnotherEntity"));
 	}
 }
