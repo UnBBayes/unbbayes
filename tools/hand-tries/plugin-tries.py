@@ -3,7 +3,7 @@
 
 It builds the agent, unzips the app into a folder with a space and an accent, makes the plug-in ZIPs and the lists, serves them
 on 127.0.0.1 and starts the app with a user's folder that has both too. Run at the top of a checkout in which the app and
-unbbayes.metaphor's ZIP are built, as .github/workflows/windows-tries.yml does. GitHub's Windows computers only.
+unbbayes.metaphor's ZIP are built, as .github/workflows/windows-tries.yml does. GitHub's Windows and Mac computers only.
 Standard library only.
 """
 import functools
@@ -95,8 +95,10 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
-    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or os.environ.get("RUNNER_OS") != "Windows":
-        sys.exit("runs on GitHub's Windows computers only")
+    system = os.environ.get("RUNNER_OS")
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or system not in ("Windows", "macOS"):
+        sys.exit("runs on GitHub's Windows and Mac computers only")
+    mac = system == "macOS"
     work = ROOT / "target" / "plugin-tries"
     shutil.rmtree(work, ignore_errors=True)
     classes, out, served = work / "classes", work / "pictures", work / "served"
@@ -109,23 +111,32 @@ def main():
     subprocess.run(["jar", "--create", "--file", str(jar), "--manifest", str(work / "manifest"), "-C", str(classes), "."], check=True)
 
     unzipped = work / "App João"
-    zips = glob.glob(str(ROOT / "target" / "desktop-release" / "unbbayes-*-windows-x64.zip"))
-    with zipfile.ZipFile(zips[0]) as archive:
-        archive.extractall(unzipped)
-    exe = next(unzipped.rglob("UnBBayes.exe"))
+    platform = "macos-aarch64" if mac else "windows-x64"
+    app_zip = glob.glob(str(ROOT / "target" / "desktop-release" / f"unbbayes-*-{platform}.zip"))[0]
+    if mac:  # keeps the app's links and which files can be run
+        subprocess.run(["ditto", "-x", "-k", app_zip, str(unzipped)], check=True)
+        exe = next(unzipped.rglob("UnBBayes.app/Contents/MacOS/UnBBayes"))
+        app = exe.parent.parent
+    else:
+        with zipfile.ZipFile(app_zip) as archive:
+            archive.extractall(unzipped)
+        exe = next(unzipped.rglob("UnBBayes.exe"))
+        app = exe.parent
     home = work / "João Silva"
     home.mkdir()
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(served)))
     address = "http://127.0.0.1:%d/" % server.server_address[1]
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    lists(exe.parent, served, address)
+    lists(app, served, address)
 
     env = dict(os.environ, PLUGIN_TRIES_ADDRESS=address, PLUGIN_TRIES_SERVED=str(served), PLUGIN_TRIES_JAR=str(jar),
                PLUGIN_TRIES_JAVA=shutil.which("java"),
-               JAVA_TOOL_OPTIONS=f'-javaagent:{jar.as_posix()}={out.as_posix()} "-Duser.home={home}" -Dunbbayes.window=new')
-    # the runner's own console window would cover the app
-    subprocess.run(["powershell.exe", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"], check=True)
+               JAVA_TOOL_OPTIONS=f'-javaagent:{jar.as_posix()}={out.as_posix()} "-Duser.home={home}"')
+    if mac:
+        env["LANG"] = "en_US.UTF-8"  # so that the accent in the folder's name survives the options
+    else:  # the runner's own console window would cover the app
+        subprocess.run(["powershell.exe", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"], check=True)
     console = out / "console-first-start.txt"
     with open(console, "wb") as log:
         subprocess.Popen([str(exe)], env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -143,7 +154,7 @@ def main():
     passed = done.exists() and done.read_text() == "passed" and not errors
     if not done.exists():
         print("FAIL the tries didn't finish in 15 minutes")
-        subprocess.run(["taskkill", "/F", "/IM", "UnBBayes.exe"], check=False)
+        subprocess.run(["pkill", "-f", "MacOS/UnBBayes"] if mac else ["taskkill", "/F", "/IM", "UnBBayes.exe"], check=False)
     sys.exit(0 if passed else 1)
 
 
