@@ -77,7 +77,16 @@ public final class HandTries {
 		void run() throws Exception;
 	}
 
+	/** The short run of MEBN's own ZIP, added by a user to an app without MEBN. */
+	private static final boolean ADDED = "added".equals(System.getenv("HAND_TRIES_MEBN"));
+
+	private static final List<String> OF_THE_SHORT_RUN = java.util.Arrays.asList("opens-in-todays-editor", "options-new-editor",
+			"new-editor-opens", "draw-node-and-arc", "save-what-was-drawn");
+
 	private static void step(String name, Step step) {
+		if (ADDED ? !OF_THE_SHORT_RUN.contains(name) : "save-what-was-drawn".equals(name)) {
+			return;
+		}
 		try {
 			step.run();
 			settle();
@@ -156,6 +165,10 @@ public final class HandTries {
 			waitFor("the new editor", () -> named("mfragCanvas"));
 			check(mfrag() != null, "an MFrag is shown");
 			maximize(); // the screen is small: as a user would
+			String from = onEdt(() -> named("mebnEditor").getClass().getProtectionDomain().getCodeSource().getLocation().toString());
+			say("MEBN's editor was loaded from " + from);
+			check(from.contains("/plugins/") && from.contains(".unbbayes") == ADDED,
+					ADDED ? "from the user's own plug-ins folder" : "from the app's own plug-ins");
 		});
 
 		step("draw-node-and-arc", () -> {
@@ -173,6 +186,26 @@ public final class HandTries {
 			drag(centre(from), centre(made));
 			waitFor("one arc more", () -> edges(mfrag()).size() == edges + 1 ? Boolean.TRUE : null);
 			press(KeyEvent.VK_ESCAPE);
+		});
+
+		step("save-what-was-drawn", () -> {
+			int count = nodes(mfrag()).size();
+			int arcs = edges(mfrag()).size();
+			String shown = (String) call(mfrag(), "getName");
+			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
+			click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
+			closeEditor();
+			open(example);
+			waitFor("the new editor", () -> named("mfragCanvas"));
+			Object mfrag = null;
+			for (Object one : (List<?>) call(model(), "getDomainMFragList")) {
+				if (shown.equals(call(one, "getName"))) {
+					mfrag = one;
+				}
+			}
+			check(mfrag != null, shown + " is read again");
+			check(nodes(mfrag).size() == count, "it has " + count + " nodes: " + nodes(mfrag).size());
+			check(edges(mfrag).size() == arcs, "it has " + arcs + " arcs: " + edges(mfrag).size());
 		});
 
 		step("cut-and-paste", () -> {

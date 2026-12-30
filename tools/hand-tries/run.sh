@@ -41,4 +41,15 @@ powershell.exe -NoProfile -Command '(New-Object -ComObject Shell.Application).Mi
 status=0
 tries 100 || status=1
 tries 150 -Dsun.java2d.uiScale=1.5 || status=1
+
+# a short run for people who add MEBN's own ZIP: the app's MEBN is taken out, and the ZIP goes where a user's plug-ins go
+PLUGINS=$(dirname "$(find "$WORK/app" -type d -name 'unbbayes.prs.mebn.editor' | head -n 1)")
+mkdir -p "$WORK/taken-out"
+mv "$PLUGINS"/unbbayes.prs.mebn* "$PLUGINS"/unbbayes.io.mebn* "$WORK/taken-out/"
+echo "taken out of the app: $(ls "$WORK/taken-out" | tr '\n' ' ')"
+USER_PLUGINS="$(cygpath -u "$USERPROFILE")/.unbbayes/plugins"
+[ ! -e "$USER_PLUGINS" ] || { echo "there are plug-ins of a user already: $USER_PLUGINS" >&2; exit 1; }
+"$ROOT/tools/ci/unzip-any.sh" "$(echo "$ROOT"/modules/unbbayes.prs.mebn/target/unbbayes.prs.mebn-*-dist.zip)" "$USER_PLUGINS"
+echo "added by the user: $(ls "$USER_PLUGINS" | tr '\n' ' ')"
+HAND_TRIES_MEBN=added tries added || status=1
 exit $status
