@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.UIManager;
@@ -66,8 +67,13 @@ class FullFrame {
 		}
 		this.variables = variables || mfrag.getOrdinaryVariableList().isEmpty() ? null : said(mfrag);
 		List<Rectangle> bodies = new ArrayList<>();
+		// a node is as wide as the wider language needs, so that the places of the frames are the same in both
+		Words[] both = {new Words(Locale.ENGLISH), new Words(new Locale("pt", "BR"))};
 		for (Node node : nodes) {
 			MFragNodeShape shape = new MFragNodeShape(canvas, node, words, null, states);
+			for (Words other : both) {
+				shape.atLeast(new MFragNodeShape(canvas, node, other, null, states).getBody().getSize());
+			}
 			shapes.add(shape);
 			shapeOf.put(node, shape);
 			bodies.add(shape.getBody());

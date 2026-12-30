@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -91,6 +92,16 @@ public class FullFrameTest {
 		List<?> variables = mfrag.getOrdinaryVariableList();
 		assertTrue(variables.size() > 1);
 		assertEquals("the variables are one row", frame.bodyOf((Node) variables.get(0)).y, frame.bodyOf((Node) variables.get(1)).y);
+	}
+
+	/** A frame takes the same room whatever the language, so that saved places suit both. */
+	@Test
+	public void aFrameIsAsLargeInEnglishAsInPortuguese() throws Exception {
+		MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		for (MFrag mfrag : starTrek.getDomainMFragList()) {
+			assertEquals(mfrag.getName(), new FullFrame(mfrag, new Words(Locale.ENGLISH), true, true).getSize(),
+					new FullFrame(mfrag, new Words(new Locale("pt", "BR")), true, true).getSize());
+		}
 	}
 
 }
