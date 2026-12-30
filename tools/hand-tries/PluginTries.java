@@ -100,7 +100,15 @@ public final class PluginTries {
 		File last = new File(out, "pid");
 		if (step > 1) {
 			long pid = Long.parseLong(read(last).trim());
-			check(!ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false), "the process of the step before has ended");
+			// it starts the new process and only then ends itself, so on a fast computer it can still be ending: allow it a moment
+			ProcessHandle before = ProcessHandle.of(pid).orElse(null);
+			if (before != null) {
+				try {
+					before.onExit().get(30, java.util.concurrent.TimeUnit.SECONDS);
+				} catch (java.util.concurrent.TimeoutException e) {
+					check(false, "the process of the step before has ended");
+				}
+			}
 			String app = MAC ? "UnBBayes.app/Contents/MacOS/UnBBayes" : "UnBBayes.exe";
 			check(ProcessHandle.current().info().command().orElse("").endsWith(app), "the new process is the app's");
 		}
