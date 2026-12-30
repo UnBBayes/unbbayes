@@ -166,6 +166,8 @@ class BeliefsView extends JPanel {
 	private final JButton useSteps = Look.button("beliefsUseSteps", "", null);
 	/** the numbers that these two are about */
 	private transient ResidentNode accurate, wide;
+	/** the steps that the button says, so that a click does that and nothing else */
+	private int nextSteps;
 	/** the node that the panel is about, for those two */
 	private transient Node inPanel;
 	private final JLabel knowTitle = new JLabel();
@@ -351,7 +353,7 @@ class BeliefsView extends JPanel {
 		accuracy.setVisible(false);
 		moreStepsText.setName("beliefsMoreSteps");
 		useSteps.setText(words.get("beliefsUseSteps", 2)); // hidden until an answer needs it
-		useSteps.addActionListener(e -> host.useSteps(wide, mostStepsNext(wide)));
+		useSteps.addActionListener(e -> host.useSteps(wide, nextSteps));
 		addTo(moreSteps, moreStepsText, space(6), useSteps, space(8));
 		moreSteps.setVisible(false);
 		value.setName("beliefsValue");
@@ -992,8 +994,9 @@ class BeliefsView extends JPanel {
 		boolean more = wide != null && wide.getNumber() != null && wide.getNumber().getWantedBins() < NumberEdits.MOST_STEPS
 				&& !NumberEdits.hasShares(wide);
 		if (more) {
-			moreStepsText.setText(words.get("beliefsStepsUndo", wide.getName(), mostStepsNext(wide), wide.getNumber().getWantedBins()));
-			useSteps.setText(words.get("beliefsUseSteps", mostStepsNext(wide)));
+			nextSteps = mostStepsNext(wide);
+			moreStepsText.setText(words.get("beliefsStepsUndo", wide.getName(), nextSteps, wide.getNumber().getWantedBins()));
+			useSteps.setText(words.get("beliefsUseSteps", nextSteps));
 		}
 		moreSteps.setVisible(more);
 	}

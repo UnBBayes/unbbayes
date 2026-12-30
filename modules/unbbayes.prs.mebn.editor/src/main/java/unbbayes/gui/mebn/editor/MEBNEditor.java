@@ -1959,6 +1959,7 @@ public class MEBNEditor extends JPanel {
 							addAgain(added);
 						}
 					}
+					beliefs.shown(); // a question that failed leaves the old answer, and its steps may be others by now
 				}, clock);
 		if (!asked.start()) {
 			queryPanel.showState(); // it says who asks
