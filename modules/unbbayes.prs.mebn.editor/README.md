@@ -7,6 +7,12 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 default: *Options › Miscellaneous › Open models in the classic editor*, when it is cleared, opens models here (#2967). The ZIP gets the
 editor when the ZIPs are assembled after everything is built, as `tools/plugin-check/check-plugins.sh` does.
 
+**Making the MEBN ZIP for a release.** A ZIP made in the same `mvn install` run as the modules lacks the editor, with no message. Build
+everything first, then assemble the ZIPs in a second run (`mvn -f modules/pom.xml org.apache.maven.plugins:maven-assembly-plugin:single`),
+and run `tools/plugin-check/check-plugins.sh --no-build` on **that** ZIP before it is published: it fails if the editor is missing. Before the
+first published MEBN that has the editor in it, the tries by hand (#2967) and #4746 are done. A release that has to go out earlier goes out
+without the folder `unbbayes.prs.mebn.editor/`.
+
 | Class | What it is |
 |---|---|
 | `MEBN2Editor` | How MEBN opens models in this editor (the extension point `NewEditor`) |
