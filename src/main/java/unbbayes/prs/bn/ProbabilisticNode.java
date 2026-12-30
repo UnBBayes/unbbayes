@@ -1,7 +1,11 @@
 package unbbayes.prs.bn;
 
 import java.awt.Color;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
@@ -9,10 +13,6 @@ import unbbayes.prs.SameName;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
@@ -215,7 +215,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	 * For a node with states and no {@linkplain #getNumericPart() numeric part}, whose table was nevertheless computed from the
 	 * values of numbers above it, as for a node that another program built. {@link unbbayes.prs.bn.numeric.AnswerPrecision} then
 	 * says that answers which depend on this table are close and not exact, unless those numbers were observed or have steps of
-	 * one whole number each. It changes no probability and isn't saved; copies of the node keep it.
+	 * one whole number each. It changes no probability and isn't saved; copies of the node keep it. Parents are found by these
+	 * names, so tell them again if one is renamed.
 	 *
 	 * @param parentNames the names of the parents whose values the table uses; none for an ordinary table
 	 * @since 5.0

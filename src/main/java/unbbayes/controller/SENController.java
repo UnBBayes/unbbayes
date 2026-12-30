@@ -556,6 +556,19 @@ public class SENController {
 	
 	private final WindowAnswer answer = new WindowAnswer();
 
+	/**
+	 * @return whether this very node is in the network of this controller
+	 * @since 5.0
+	 */
+	public boolean hasNode(Node node) {
+		for (Node each : singleEntityNetwork.getNodes()) {
+			if (each == node) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** @return what the window shows of its numbers, and which answers are close and not exact (#4031) */
 	public WindowAnswer getAnswer() {
 		return answer;

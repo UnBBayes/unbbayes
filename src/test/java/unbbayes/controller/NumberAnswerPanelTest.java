@@ -102,6 +102,25 @@ public class NumberAnswerPanelTest {
 				String shown = ((JLabel) find(panel, "knownChanceIs")).getText();
 				assertEquals("as a node that asks the same", 100 * asNode, Double.parseDouble(shown.replace("%", "").trim()), 0.05);
 				panel.refresh();
+
+				// a caller may hold a node of a network that it built before
+				ProbabilisticNode other = (ProbabilisticNode) heat.clone(1);
+				other.setName("Temperature");
+				assertFalse("a number of another network", panel.showNumber(other));
+				assertEquals("Temperature", ((JLabel) find(panel, "knownTitle")).getText());
+				ProbabilisticNode late = new ProbabilisticNode();
+				late.setName("Late");
+				late.appendState("not computed");
+				late.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric("normal(0, 1)", NumericType.REAL,
+						ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.<String, List<String>>emptyMap())),
+						Collections.<Double>emptyList(), 8));
+				network.addNode(late);
+				assertFalse("its steps aren't calculated", panel.showNumber(late));
+
+				network.removeNode(alarm);
+				network.removeNode(heat);
+				panel.refresh();
+				assertFalse("the number is gone", find(panel, "knownTitle").getParent().getParent().isVisible());
 			});
 		} finally {
 			Locale.setDefault(before);

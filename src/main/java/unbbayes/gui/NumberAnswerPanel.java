@@ -39,10 +39,11 @@ public final class NumberAnswerPanel extends JPanel {
 	/**
 	 * Shows the answer about a number of the controller's network.
 	 *
-	 * @return false if the node isn't a number of the compiled network; the panel then shows what it showed before
+	 * @return false if the node isn't a number of the controller's network, or its steps aren't calculated because the network
+	 *         isn't compiled; the panel then shows what it showed before
 	 */
 	public boolean showNumber(Node node) {
-		if (!NumericNodes.isNumber(node)) {
+		if (!canShow(node)) {
 			return false;
 		}
 		panel.show((ProbabilisticNode) node);
@@ -51,10 +52,20 @@ public final class NumberAnswerPanel extends JPanel {
 		return true;
 	}
 
-	/** Shows the present answer about the same number. */
+	/** Shows the present answer about the same number. It hides the panel if that number isn't in the network any more. */
 	public void refresh() {
-		if (panel.getNode() != null) {
+		if (panel.getNode() == null) {
+			return;
+		}
+		boolean there = canShow(panel.getNode());
+		if (there) {
 			panel.refresh();
 		}
+		panel.setVisible(there);
+		revalidate();
+	}
+
+	private boolean canShow(Node node) {
+		return NumericNodes.isNumber(node) && controller.hasNode(node) && ((ProbabilisticNode) node).getNumericPart().getEdges() != null;
 	}
 }
