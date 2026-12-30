@@ -1,6 +1,6 @@
 # MEBN Learning 0.3.0: learn from your own data
 
-**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model)) — **Updated:** 2026-12-28
+**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model)), #3358, #4872 and #3317 ([the version for Core 5.0](#in-the-window-of-core-50), in review) — **Updated:** 2026-12-30
 
 **Context.** MEBN Learning learns a *multi-entity Bayesian network* (MEBN) theory, an **MTheory**, from tables that
 point at each other. Version 0.2.0 can do it only as a test: it draws data from an MTheory you already have, learns a
@@ -19,7 +19,7 @@ editor. Checking the learner against a known MTheory stays, as a second way to s
 - **Quality comes before the model.** The first result a user sees is whether the model predicts rows it has not seen
   better than each column's own frequencies. The page says so just as plainly when it doesn't.
 - **An arc's support is never shown alone.** Next to it is whether the arc held up on hidden rows.
-- **It ships on Core 4.x** with today's colours and node cards. It waits for neither MEBN 2.0 nor Core 5.0.
+- **0.3.0 to 0.5.0 ship on Core 4.x,** with the colours and node cards of that time. **The next version is made for Core 5.0** and comes out with it, in its window and colours: [what changes there](#in-the-window-of-core-50).
 - **The pipeline needs work first:** [nine changes](#what-the-pipeline-must-do), three of them found while making these
   pictures.
 
@@ -547,6 +547,85 @@ The title counts every difference: *4 of 6 arcs recovered, 3 differences*, and t
 nothing in common. A tooltip on both words says *How much probability would have to move to make the two equal*, and the report names the measure. The separate report window of the earlier design is gone: Compare has its tables, and **Export report…** writes
 HTML or Markdown.
 
+## In the window of Core 5.0
+
+The version after 0.5.0 is made for Core 5.0 ([#3358](https://github.com/UnBBayes/unbbayes/issues/3358)) and comes out with it. I looked at every page of both ways inside the new window, and [listed what doesn't fit](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8227303352).
+The [Uber TL ruled](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8227430426) which points hold Core 5.0. The pages, their order and their numbers stay as they are on this page.
+
+**What stays:** it is one tab, *MEBN Learning: flights* · *Aprendizado MEBN: flights*, with the steps at the left and its own **Save as…** on *Review*. The colours come from `CanvasPalette`, so the window's theme button changes them.
+
+### Holds Core 5.0
+
+| Part | What the user sees | Issue |
+|---|---|---|
+| **Save in the tool bar and in *File*** | *Save* and *Save as…* are off on this tab, because it has no file. Core does it for every tab without a file format | [#4871](https://github.com/UnBBayes/unbbayes/issues/4871) |
+| **Open both MTheories** | Two tabs, *VehicleIdentification, original* and *VehicleIdentification, learned*. The original is in front. *Window › Tile* puts them side by side; the plug-in no longer places windows itself | [#4872](https://github.com/UnBBayes/unbbayes/issues/4872) |
+| **Their files** | Both open without a file, as with **Open in the MEBN editor**. So *Save* asks for a name, and can't write over the run's own files | #4872 |
+| **The tab of a learned model** | It has the name of the data: *flights, learned*. Before, it was *Learned: learned.ubf* for every run | #4872 |
+| **How to open the saved data** | The dialog names a command that is there: in the MEBN editor 2.0 **Knowledge base › Load evidence…**, in the older editor **Load Knowledge Base**. It goes by the editor that *Open in the MEBN editor* uses | #4872 |
+| **A narrow window** | Below 1100 px the steps show only their numbers. No page scrolls sideways from 1000 px on | [#3317](https://github.com/UnBBayes/unbbayes/issues/3317) |
+| **Closing while it learns** | *Learn* says what becomes of the run, and quitting stops it: [below](#closing-while-it-learns) | #4872 |
+
+### Narrow windows
+
+```text
+1100 px and wider                      below 1100 px
+┌──────────────────┬───────────────┐   ┌─────┬────────────────────────────┐
+│ (✓) Data         │               │   │ (✓) │                            │
+│  │  3 tables     │  the page     │   │  │  │  the page                  │
+│ (✓) Columns      │               │   │ (✓) │                            │
+│  │  12 of 19     │               │   │  │  │                            │
+│ (3) Learn        │               │   │ (3) │  tooltip: Learn            │
+│  │  Arcs and …   │               │   │  │  │  Arcs and probabilities    │
+│ (4) Quality      │               │   │ (4) │                            │
+└──────────────────┴───────────────┘   └─────┴────────────────────────────┘
+```
+
+- **The width is that of the tab's content,** at the usual font size. It grows with the user's font, so the names go sooner with large text.
+- **A step's number** keeps its place in the focus order, its click and its colours. Its tooltip has the name and the line below it. A screen reader hears the same as in a wide window: number, name and state (*done*, *running*, …).
+- **The drawing on the start page** gets smaller with its card, and its words stay whole.
+- **Later, not for 5.0:** below 800 px the steps become one line, *Step 5 of 6: Review*, that opens the list, and what stands at the right goes below. That comes when the plug-in changes to Core's `StepRail` ([#3133](https://github.com/UnBBayes/unbbayes/issues/3133)), so that nobody builds it twice.
+
+### Closing while it learns
+
+A run is a program of its own, and the steps it finished are in the run folder (D7). So closing loses nothing, but the user has to know that. *Learn* says it in two lines below the steps, only while the run goes on:
+
+```text
+  You can close this tab: learning goes on, and the run is under Recent.
+  If you quit UnBBayes, learning stops. The finished steps are kept, and Run again goes on from there.
+```
+
+| The user… | What happens | *Recent* says |
+|---|---|---|
+| closes the tab | The run goes on, as today. A click under *Recent* opens its page again | *Running…*, then its result |
+| quits UnBBayes | The run is stopped as with **Cancel**, whether its tab is open or not. Quitting waits until its end is written down, for 6 seconds at most | *Cancelled* or *Stopped before it finished*, and its page has **Run again** |
+| comes back to a run that failed | Its page says why, as before, and another run can start | *Stopped at: …* |
+
+- **There is no question when the tab closes,** because nothing is lost. There is none when UnBBayes quits either: a run whose tab was closed has no window that could ask.
+- **Quitting stops the run already** (`PipelineRun`, since 0.3.0, #3369), so that nothing goes on unseen and **Run again** can't meet a second program in the same folder. The only thing to build here is the two lines on *Learn*.
+
+### Words
+
+| English | Português | Not |
+|---|---|---|
+| VehicleIdentification, original · VehicleIdentification, learned | VehicleIdentification, original · VehicleIdentification, aprendida | Original: …, Learned: learned.ubf |
+| In the MEBN editor, open the model. Then choose Knowledge base › Load evidence… | No editor MEBN, abra o modelo. Depois escolha Base de conhecimento › Carregar evidências… | Load Knowledge Base, in the MEBN editor 2.0 |
+| You can close this tab: learning goes on, and the run is under Recent. | Você pode fechar esta aba: o aprendizado continua, e a execução fica em Recentes. | Process, background |
+| If you quit UnBBayes, learning stops. The finished steps are kept, and Run again goes on from there. | Se você sair do UnBBayes, o aprendizado para. Os passos concluídos ficam guardados, e Executar de novo continua dali. | Abort, kill |
+
+### Welcome if there is time, and later
+
+- **With #4872:** when the tab opens, the keyboard goes to the page's main button, as in a network's tab.
+- **After the points above:** *Picture / List* as Core's `ViewSwitch`, and the nodes of *Review* and of the start page as the resident nodes of the MEBN editor 2.0, so that a node looks the same before and after **Open in the MEBN editor**.
+- **Later:** the panel on *Data* as high as its content, and the one on *Columns* in sight while the page scrolls ([#4504](https://github.com/UnBBayes/unbbayes/issues/4504)).
+
+### Done when
+
+- The points that hold Core 5.0 are built, each with a test. For the files: a test that *Save* on an opened model can't write over the run's files.
+- **Tried once, by hand or in a test:** a run that fails, and then another run; closing the tab while it learns, and opening the run from *Recent*; quitting while it learns, with the tab open and closed. After that no program is left running, and **Run again** goes on.
+- **Pictures for the designer,** in the window of Core 5.0, light and dark, English and Portuguese: every page at 1000 px wide, *Review* at 1100 px, the two tabs of *Open both MTheories*, *Save as…* with the new words, and *Learn* with the two lines.
+- The pages on a Mac and on Windows, with no words cut off.
+
 ## States
 
 | Page | Empty | Working | Problem | Buttons off |
@@ -563,7 +642,7 @@ HTML or Markdown.
 
 | | 0.3.0, on Core 4.x | Later |
 |---|---|---|
-| **Look** | Today's palette and node cards | The new design, when the plug-in moves to Core 5.0 |
+| **Look** | The palette and node cards of Core 4.x | Core 5.0's window and colours, in [the version made for it](#in-the-window-of-core-50) |
 | **Own data** | All six steps, CSV and SQLite, keys of several columns, dates | Other databases; typing in a table |
 | **Data with dates** | Learn on earlier rows, test on later ones | Tuning on a period in between, on hold |
 | **Order** | The user sets it; the effect of reversing it is shown | Suggesting an order |
@@ -594,7 +673,7 @@ Checked by the Learning team's reviewer on 24 December 2026, who didn't draw thi
 | None yet | A fixed table limit (#3180) | No control. *Details* in *Learn* and *too large to answer* name the limit |
 | None yet | A row whose subclass isn't known (#2077) | *Check the learner*, Ask: *The type of this row isn't known, so the usual probabilities were used.* It can be said before #2077 is built |
 | None yet | An empty key that means something (#2810) | A third choice in the table of problems: *No row there, and that means something* |
-| None yet | A narrower window (#3317) | Every page works from 1000 px wide without a horizontal scroll bar. Below 1100 px the steps on the left show only their numbers, with their names in tooltips |
+| **For Core 5.0** | A narrower window ([#3317](https://github.com/UnBBayes/unbbayes/issues/3317)) | [Narrow windows](#narrow-windows) |
 
 ## What the pipeline must do
 
@@ -789,8 +868,8 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
 - **D4. The headline compares with the overall frequencies,** not with the one-row method. On columns with nothing to learn,
   the model and the one-row method tie, which looks like success (Research lead, #2578).
 - **D5. Support never stands alone** (Research lead, #2578).
-- **D6. No dependence on MEBN 2.0 or Core 5.0.** The picture and the query form are the plug-in's own, on Core 4.x (Uber TL).
-- **D7. The run folder is the state.** Closing the window loses nothing, and the window computes no measure.
+- **D6. No dependence on MEBN 2.0.** The picture and the query form are the plug-in's own (Uber TL). Until 0.5.0 it doesn't depend on Core 5.0 either; the version after it is made for Core 5.0 (Rommel, 2026-12-30, [#1438](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8225676969)).
+- **D7. The run folder is the state.** Closing the window loses nothing, and the window computes no measure. While a run learns, [its page says so](#closing-while-it-learns).
 
 ## Risks and open questions
 
