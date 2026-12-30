@@ -1,5 +1,7 @@
 package unbbayes.gui.table;
 
+import unbbayes.prs.id.UtilityNode;
+import unbbayes.gui.WindowStyle;
 import java.text.MessageFormat;
 import java.util.Locale;
 
@@ -66,7 +68,13 @@ public class CptTableModel extends DefaultTableModel {
 
 	@Override
 	public boolean isCellEditable(int row, int column) {
-		return refusal(column) == null;
+		return refusal(column) == null && !(column == 0 && isValueLabel());
+	}
+
+	/** @return whether the first column of this table says <i>Value</i>, as a utility's does in the new window (#2987) */
+	boolean isValueLabel() {
+		return table != null && table.getVariablesSize() > 0 && table.getVariableAt(0) instanceof UtilityNode
+				&& WindowStyle.current() == WindowStyle.NEW;
 	}
 
 	/** @return why the cells of this column can't be edited, in the user's language, or null if they can */

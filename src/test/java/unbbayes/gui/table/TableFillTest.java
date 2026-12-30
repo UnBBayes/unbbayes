@@ -85,8 +85,8 @@ public class TableFillTest {
 
 	@Test
 	public void saysHowManyColumnsChangeAndNamesTheColumnOfManyStates() {
-		assertEquals("Changes 2 columns.", TableFill.SHARE.describe(table(new float[] { 0.5f, 0 }, new float[] { 0, 0 }), words));
-		assertEquals("Changes column 1.",
+		assertEquals("Fills 3 zeros in 2 columns.", TableFill.SHARE.describe(table(new float[] { 0.5f, 0 }, new float[] { 0, 0 }), words));
+		assertEquals("Fills 6 zeros in column 1.",
 				TableFill.SHARE.describe(table(new float[] { 0.5f, 0, 0, 0, 0, 0, 0 }), words));
 	}
 
@@ -101,6 +101,12 @@ public class TableFillTest {
 		TableFill.SHARE.apply(small);
 		assertEquals(5e-7f, small.getValue(0), 0);
 		assertValues(small, 0, 0.6, 0.4);
+	}
+
+	@Test
+	public void showsEnoughDigitsForASmallShareAndForWhatIsNearlyAll() {
+		assertEquals("Column 1 becomes 0.99999, 1E-5.",
+				TableFill.SHARE.describe(table(new float[] { 0.99999f, 0 }), words));
 	}
 
 	@Test
