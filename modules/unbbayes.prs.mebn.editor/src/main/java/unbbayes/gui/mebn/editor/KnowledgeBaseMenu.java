@@ -6,6 +6,7 @@ import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
 import java.io.UncheckedIOException;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -86,6 +87,10 @@ class KnowledgeBaseMenu {
 		private final File file;
 		private final String name;
 		private final String description;
+		/** Whether the description says the file's folder. */
+		private boolean ofFolder;
+		/** Whether what the file says is loaded. */
+		private boolean loaded;
 
 		ExampleSet(File file, String name, String description) {
 			this.file = file;
@@ -103,6 +108,10 @@ class KnowledgeBaseMenu {
 
 		File file() {
 			return file;
+		}
+
+		boolean isLoaded() {
+			return loaded;
 		}
 	}
 
@@ -261,7 +270,7 @@ class KnowledgeBaseMenu {
 			addLine(menu, group.heading, Font.BOLD, false);
 			addLine(menu, group.line, Font.PLAIN, true);
 			for (ExampleSet one : group.sets) {
-				JCheckBoxMenuItem item = new JCheckBoxMenuItem(twoLines(one, false), loadedFiles.contains(one.file));
+				JCheckBoxMenuItem item = new JCheckBoxMenuItem(twoLines(one, false), one.loaded);
 				item.setName("ownEvidence" + number++);
 				item.getAccessibleContext().setAccessibleName(one.name);
 				item.getAccessibleContext().setAccessibleDescription(one.description);
@@ -298,7 +307,10 @@ class KnowledgeBaseMenu {
 		List<ExampleSet> used = new ArrayList<ExampleSet>();
 		List<File> listed = new ArrayList<File>(folder);
 		for (File file : EvidenceFiles.usedLast(model, folder)) {
-			used.add(new ExampleSet(file, file.getName(), file.getParent()));
+			ExampleSet last = new ExampleSet(file, file.getName(),
+					words.get("inPath", EvidenceFiles.said(file.getParentFile())));
+			last.ofFolder = true;
+			used.add(last);
 			listed.add(file);
 		}
 		for (ExampleSet one : examples.get()) {
@@ -311,6 +323,12 @@ class KnowledgeBaseMenu {
 				used.set(at, new ExampleSet(file, one.name, one.description));
 			} else if (used.size() < EvidenceFiles.MOST && file.isFile() && !listed.contains(file)) {
 				used.add(new ExampleSet(file, one.name, one.description));
+			}
+		}
+		for (List<ExampleSet> list : Arrays.asList(inIt, used)) {
+			for (ExampleSet one : list) {
+				// a set that was loaded before the example was saved as this model is loaded too
+				one.loaded = loadedFiles.contains(one.file) || set != null && one.file.equals(set.getAbsoluteFile());
 			}
 		}
 		if (!inIt.isEmpty()) {
@@ -336,9 +354,14 @@ class KnowledgeBaseMenu {
 		// a card's text wraps at its spaces; a file's name and folder have none, so there they are cut to the card
 		int longest = !boldName ? LONGEST : set.name.equals(set.file.getName()) ? ON_A_CARD : Integer.MAX_VALUE;
 		String name = html(cut(set.name, false, longest));
+		if (boldName && set.loaded) {
+			name = "\u2713 " + name; // a card has no tick of its own
+		}
+		String line = set.ofFolder ? EvidenceFiles.cutBetweenFolders(set.description, longest)
+				: cut(set.description, false, longest);
 		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (set.description.isEmpty() ? ""
 				: String.format("<br><span style='font-weight: normal; font-size: %dpt; color: #%06x'>", muted.getFont().getSize(),
-						muted.getForeground().getRGB() & 0xffffff) + html(cut(set.description, new File(set.description).isAbsolute(), longest)) + "</span>");
+						muted.getForeground().getRGB() & 0xffffff) + html(line) + "</span>");
 	}
 
 	/** The most characters of a name or line of a list; the whole text is its tooltip. */
@@ -347,7 +370,7 @@ class KnowledgeBaseMenu {
 	/** The same for a file on a card in <i>Ask</i>, which is narrower. */
 	private static final int ON_A_CARD = 28;
 
-	/** @param start whether the start goes, as of a folder, whose end says the most */
+	/** @param start whether the start goes rather than the end */
 	static String cut(String text, boolean start, int longest) {
 		if (text.length() <= longest) {
 			return text;

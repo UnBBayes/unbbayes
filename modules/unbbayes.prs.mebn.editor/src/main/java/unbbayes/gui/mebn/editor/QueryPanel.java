@@ -559,7 +559,7 @@ class QueryPanel extends JPanel {
 	 */
 	private boolean offer(List<KnowledgeBaseMenu.Group> own) {
 		List<List<KnowledgeBaseMenu.ExampleSet>> lists = new ArrayList<List<KnowledgeBaseMenu.ExampleSet>>();
-		List<String> lines = new ArrayList<String>(); // the heading and the line of each list
+		List<String> lines = new ArrayList<String>(); // the heading and the line of each list; no line for one's own files
 		if (own == null) {
 			lists.add(commands.exampleSets());
 			lines.add(words.get("askExampleEvidence"));
@@ -571,7 +571,7 @@ class QueryPanel extends JPanel {
 					lists.add(group.sets.subList(0, Math.min(left, group.sets.size())));
 					left -= lists.get(lists.size() - 1).size();
 					lines.add(group.heading);
-					lines.add(group.line);
+					lines.add(""); // the menu says what a click does: here it would be said twice
 				}
 			}
 		}
@@ -581,6 +581,7 @@ class QueryPanel extends JPanel {
 			JTextArea text = Look.wrapped(lines.get(i));
 			Look.theme(text, i % 2 == 0 ? Font.BOLD : Font.PLAIN, i % 2 == 0 ? 0 : -1, i % 2 != 0);
 			text.setAlignmentX(LEFT_ALIGNMENT);
+			text.setVisible(!lines.get(i).isEmpty());
 			texts.add(text);
 			shown.append(lines.get(i)).append(text.getForeground()).append(text.getFont().getSize());
 		}
@@ -612,7 +613,9 @@ class QueryPanel extends JPanel {
 		JButton card = new Card("queryExample");
 		card.setText(KnowledgeBaseMenu.twoLines(set, true));
 		card.getAccessibleContext().setAccessibleName(set.name());
-		card.getAccessibleContext().setAccessibleDescription(set.description());
+		card.getAccessibleContext().setAccessibleDescription(!set.isLoaded() ? set.description()
+				: (set.description() + " " + words.get("fileLoaded")).trim());
+		card.putClientProperty(Card.FILE, set.file());
 		card.setToolTipText(own ? set.file().getPath() : null);
 		card.setHorizontalAlignment(SwingConstants.LEFT);
 		card.setAlignmentX(LEFT_ALIGNMENT);
@@ -629,8 +632,13 @@ class QueryPanel extends JPanel {
 
 	/** After a card was pressed: the first entity field if the set was loaded, or else the card again. */
 	private void focusAfter(JButton card) {
-		if (card.getParent() == cards && cards.isVisible()) {
-			card.requestFocusInWindow(); // cancelled, or the file couldn't be read
+		if (cards.isVisible()) {
+			// cancelled, or the file couldn't be read, or it didn't bring what is missing: then a new card has its tick
+			for (Component part : cards.getComponents()) {
+				if (part instanceof Card && card.getClientProperty(Card.FILE).equals(((Card) part).getClientProperty(Card.FILE))) {
+					part.requestFocusInWindow();
+				}
+			}
 		} else if (!arguments.isEmpty()) {
 			arguments.get(0).choice.requestFocusInWindow();
 		} else if (node == null || !ask.requestFocusInWindow()) {
@@ -813,6 +821,9 @@ class QueryPanel extends JPanel {
 
 	/** A button as wide as the panel, as high as its text needs at that width. */
 	private static class Card extends JButton {
+
+		/** The key of the property with the card's file. */
+		static final String FILE = "file";
 
 		private int width;
 

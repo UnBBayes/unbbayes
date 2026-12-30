@@ -243,6 +243,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"askInFolder", "Na pasta deste modelo:"},
 			{"askUsedLast", "Usadas por \u00faltimo com este modelo:"},
 			{"eachAdds", "Cada uma se soma ao que j\u00e1 est\u00e1 carregado."},
+			{"inPath", "em {0}"},
+			{"fileLoaded", "carregadas"},
 			{"clearedNow", "Evid\u00eancias e entidades limpas."},
 			{"filter", "Filtrar n\u00f3s e MFrags"},
 			{"filterNothing", "Nenhum n\u00f3 ou MFrag corresponde a \"{0}\"."},

@@ -1,6 +1,8 @@
 package unbbayes.gui.mebn.editor;
 
 import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -58,6 +60,33 @@ final class EvidenceFiles {
 			}
 		}
 		return files;
+	}
+
+	/** @return the folder as a list says it: without the user's own folder before it, if it is inside that one */
+	static String said(File folder) {
+		Path path = folder.toPath(), home = Paths.get(System.getProperty("user.home"));
+		return path.startsWith(home) && !path.equals(home) ? home.relativize(path).toString() : folder.getPath();
+	}
+
+	/**
+	 * @param line    a word, a space and a folder, such as "in Documents/Exercises"
+	 * @param longest the most characters it can have
+	 * @return the line with folders left out at the start, and cut inside a name only if the last one alone is too long
+	 */
+	static String cutBetweenFolders(String line, int longest) {
+		if (line.length() <= longest) {
+			return line;
+		}
+		int space = line.indexOf(' ') + 1;
+		String start = line.substring(0, space) + "\u2026" + File.separator, path = line.substring(space);
+		for (int at = path.indexOf(File.separatorChar); at >= 0; at = path.indexOf(File.separatorChar, at + 1)) {
+			if (start.length() + path.length() - at - 1 <= longest) {
+				return start + path.substring(at + 1);
+			}
+		}
+		String last = path.substring(path.lastIndexOf(File.separatorChar) + 1);
+		return start.length() + last.length() <= longest ? start + last
+				: start + last.substring(0, Math.max(0, longest - start.length() - 1)) + "\u2026";
 	}
 
 	/** Remembers that the file was used with this model now. */

@@ -113,8 +113,9 @@ public class EvidenceTest {
 	@After
 	public void forgetTheFiles() throws Exception {
 		if (remembered != null) {
-			EvidenceFiles.remembered.removeNode();
-			EvidenceFiles.remembered = remembered;
+			Preferences mine = EvidenceFiles.remembered;
+			EvidenceFiles.remembered = remembered; // first: nothing reads a removed node
+			mine.removeNode();
 		}
 	}
 
@@ -1314,6 +1315,25 @@ assertEquals("under the note that a type has no entities", 1,
 			assertTrue(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
 			assertFalse("the cards go once every type has entities",
 					all(editor.getQueryPanel(), "queryExamples").get(0).isVisible());
+		});
+	}
+
+	@Test
+	public void theSetThatIsLoadedKeepsItsTickAfterSaveAs() throws Exception {
+		File saved = folder.newFile("mine.ubf");
+		MEBNEditorWindow[] window = new MEBNEditorWindow[1];
+		on(() -> {
+			window[0] = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			window[0].setFile(null); // as an example's window opens
+			editor = window[0].getEditor();
+			editor.setWarn(warned::add);
+			giveSets(SITUATION);
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			window[0].setFile(saved);
+			assertTrue("nothing went wrong: " + warned, warned.isEmpty());
+			assertTrue(((JCheckBoxMenuItem) all(editor.knowledgeBaseMenu(), "ownEvidence0").get(0)).isSelected());
 		});
 	}
 

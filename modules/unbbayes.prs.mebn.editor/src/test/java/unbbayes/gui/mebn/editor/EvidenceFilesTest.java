@@ -33,8 +33,9 @@ public class EvidenceFilesTest {
 
 	@After
 	public void tearDown() throws Exception {
-		EvidenceFiles.remembered.removeNode();
-		EvidenceFiles.remembered = before;
+		Preferences mine = EvidenceFiles.remembered;
+		EvidenceFiles.remembered = before; // first: nothing reads a removed node
+		mine.removeNode();
 	}
 
 	@Test
@@ -67,6 +68,17 @@ public class EvidenceFilesTest {
 		assertEquals(text.substring(0, 55) + "\u2026", KnowledgeBaseMenu.cut(text, false, 56));
 		assertEquals("\u2026" + text.substring(15), KnowledgeBaseMenu.cut(text, true, 56));
 		assertEquals("short", KnowledgeBaseMenu.cut("short", false, 56));
+	}
+
+	@Test
+	public void aFolderIsSaidFromTheUsersOwnAndCutBetweenFolders() {
+		String home = System.getProperty("user.home"), s = File.separator;
+		assertEquals("Documents" + s + "Exercises", EvidenceFiles.said(new File(home, "Documents" + s + "Exercises")));
+		assertEquals(home, EvidenceFiles.said(new File(home)));
+		String line = "in Documents" + s + "2026" + s + "Exercises";
+		assertEquals(line, EvidenceFiles.cutBetweenFolders(line, 40));
+		assertEquals("in \u2026" + s + "2026" + s + "Exercises", EvidenceFiles.cutBetweenFolders(line, 22));
+		assertEquals("in \u2026" + s + "Exer\u2026", EvidenceFiles.cutBetweenFolders(line, 10));
 	}
 
 	private static List<String> names(List<File> files) {

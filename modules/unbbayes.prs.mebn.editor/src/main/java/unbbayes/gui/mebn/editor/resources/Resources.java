@@ -243,6 +243,8 @@ public class Resources extends ListResourceBundle {
 			{"askInFolder", "In this model's folder:"},
 			{"askUsedLast", "Used last with this model:"},
 			{"eachAdds", "Each one adds to what is loaded."},
+			{"inPath", "in {0}"},
+			{"fileLoaded", "loaded"},
 			{"clearedNow", "Evidence and entities cleared."},
 			{"filter", "Filter nodes and MFrags"},
 			{"filterNothing", "No nodes or MFrags match \"{0}\"."},
