@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import unbbayes.util.Debug;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Graph;
 
@@ -27,6 +28,8 @@ public class FileExtensionIODelegator implements BaseIO {
 	
 	/** The I/O that was used by the last call of {@link #load(File)}, or null (issue #116). */
 	private BaseIO lastLoadIO;
+	/** The file of that call. */
+	private File lastLoadFile;
 
 	/**
 	 * Default constructor is not public. Use {@link #newInstance()} instead.
@@ -72,6 +75,7 @@ public class FileExtensionIODelegator implements BaseIO {
 	 */
 	public Graph load(File input) throws LoadException, IOException {
 		this.lastLoadIO = null;
+		this.lastLoadFile = input;
 		if (this.getDelegators() == null || input == null) {
 			throw new LoadException();
 		}
@@ -84,11 +88,37 @@ public class FileExtensionIODelegator implements BaseIO {
 			this.lastLoadIO = compatibleIOs.iterator().next();
 			return this.lastLoadIO.load(input);
 		} else if (compatibleIOs.size() > 1) {
-			// there were more than 1 compatible IO. This is unexpected.
-			throw new MoreThanOneCompatibleIOException(compatibleIOs);
+			// several take the extension: if only one knows the content, that one reads it (issue #2223)
+			BaseIO sure = onlySureOne(compatibleIOs, input);
+			if (sure == null) {
+				throw new MoreThanOneCompatibleIOException(compatibleIOs);
+			}
+			this.lastLoadIO = sure;
+			return sure.load(input);
 		}
 		
 		throw new LoadException();
+	}
+
+	/** @return the one reader among these that recognises the file, or null if none does or several do */
+	private static BaseIO onlySureOne(List<BaseIO> ios, File file) {
+		BaseIO sure = null;
+		for (BaseIO io : ios) {
+			boolean knows = false;
+			try {
+				knows = io.recognises(file);
+			} catch (IOException | RuntimeException | LinkageError e) {
+				// a reader of a plug-in that fails while looking is not sure; the file still opens
+				Debug.println(FileExtensionIODelegator.class, io + " could not look into " + file + ": " + e);
+			}
+			if (knows) {
+				if (sure != null) {
+					return null;
+				}
+				sure = io;
+			}
+		}
+		return sure;
 	}
 
 	/* (non-Javadoc)
@@ -350,6 +380,9 @@ public class FileExtensionIODelegator implements BaseIO {
 	@Override
 	public boolean keepsLearnedFromFile(File file) {
 		List<BaseIO> compatibleIOs = this.getCompatibleIOs(file, true);
+		if (compatibleIOs.size() > 1 && lastLoadIO != null && file.equals(lastLoadFile)) {
+			return lastLoadIO.keepsLearnedFromFile(file); // the reader that was picked for this file by its content
+		}
 		return compatibleIOs.size() == 1 && compatibleIOs.get(0).keepsLearnedFromFile(file);
 	}
 }
