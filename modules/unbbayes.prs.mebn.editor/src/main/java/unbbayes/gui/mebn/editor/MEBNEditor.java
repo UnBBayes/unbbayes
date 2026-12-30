@@ -3896,6 +3896,11 @@ public class MEBNEditor extends JPanel {
 			return spots;
 		}
 
+		/** An IdentityHashMap compares its values by reference too, so its equals doesn't say this. */
+		private boolean same(Map<Node, Spot> one, Map<Node, Spot> other) {
+			return one.size() == other.size() && one.entrySet().stream().allMatch(spot -> spot.getValue().equals(other.get(spot.getKey())));
+		}
+
 		/** Where the nodes were when the mouse was pressed on one of them; null else. */
 		private transient Map<Node, Spot> pressed;
 		/** What the drag is called, once the node was let go somewhere else. */
@@ -3927,8 +3932,8 @@ public class MEBNEditor extends JPanel {
 			MFrag mfrag = MEBNEditor.this.controller.getCurrentMFrag();
 			if (moved) {
 				getUndoManager().addEdit(new Placing(mfrag, before, after, name, false));
-			} else if (!after.equals(before)) {
-				move(mfrag, before);
+			} else if (!same(before, after)) {
+				place(before); // not move(): the view stays where the user has it
 			}
 		}
 
@@ -3978,6 +3983,12 @@ public class MEBNEditor extends JPanel {
 			if (mfrag != MEBNEditor.this.controller.getCurrentMFrag()) {
 				quietly(() -> open(mfrag)); // else nobody would see what changed
 			}
+			place(spots);
+			showNodes();
+		}
+
+		/** Puts nodes of the shown MFrag in their places, without scrolling to them. */
+		private void place(Map<Node, Spot> spots) {
 			spots.forEach((node, spot) -> {
 				UShape shape = getNodeUShape(node);
 				if (shape == null) {
@@ -3998,7 +4009,6 @@ public class MEBNEditor extends JPanel {
 				}
 			});
 			nodesPlaced();
-			showNodes();
 		}
 
 		/** Something changed that isn't a step: the steps before it would bring back a model that never was. */

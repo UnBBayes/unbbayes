@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Point;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+import javax.swing.JViewport;
 import javax.swing.AbstractButton;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -395,6 +397,30 @@ public class ArrangeTest {
 			});
 			assertEquals(saved, saved());
 		}
+	}
+
+	/** A click moves nothing, so it doesn't scroll either. */
+	@Test
+	public void aClickLeavesTheViewWhereItIs() throws Exception {
+		open(STAR_TREK, Locale.ENGLISH);
+		MFrag mfrag = model.getMFragByName("Starship_MFrag");
+		show(mfrag);
+		Component shape = editor.getCanvas().getNodeUShape(mfrag.getResidentNodeList().get(0));
+		on(() -> drag(shape, 1500, 1500)); // the canvas grows past the view
+		Point[] scrolled = new Point[1];
+		on(() -> {
+			JViewport view = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, editor.getCanvas());
+			view.setViewPosition(new Point(700, 600));
+			scrolled[0] = view.getViewPosition();
+		});
+		assertFalse(scrolled[0].equals(new Point()));
+		on(() -> {
+			int x = shape.getWidth() / 2, y = shape.getHeight() / 2;
+			mouse(shape, MouseEvent.MOUSE_PRESSED, x, y);
+			mouse(shape, MouseEvent.MOUSE_RELEASED, x, y);
+		});
+		on(() -> assertEquals(scrolled[0],
+				((JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, editor.getCanvas())).getViewPosition()));
 	}
 
 	/** A context node has no name to show, so its step is called by its condition, cut to fit. */
