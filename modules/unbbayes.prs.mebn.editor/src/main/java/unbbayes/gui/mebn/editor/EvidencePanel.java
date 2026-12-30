@@ -416,6 +416,9 @@ class EvidencePanel extends TabPanel {
 	}
 
 	private void say(String reason) {
+		if (number != null) {
+			number.refuse(null); // the reason under the field was about another choice or other observations; what was typed stays
+		}
 		problem.setText(reason);
 		problem.setVisible(reason != null);
 		add.getAccessibleContext().setAccessibleDescription(reason);

@@ -1040,6 +1040,8 @@ public class EvidenceTest {
 				assertEquals("what was typed stays", one[0], ((JTextField) part("number")).getText());
 			}
 			((JComboBox<?>) part("argument")).setSelectedIndex(2);
+			assertFalse("the reason was about S1", part("numberReason").isVisible());
+			assertEquals("what was typed stays", "20", ((JTextField) part("number")).getText());
 			((JTextField) part("number")).setText("29,3");
 			((JTextField) part("number")).postActionEvent(); // Enter
 		});
@@ -1057,8 +1059,15 @@ public class EvidenceTest {
 		on(() -> {
 			assertEquals("the tab goes to the node", node("Reading"), editor.getEvidenceTree().getSelected());
 			assertEquals(2, observations().size());
+			((JComboBox<?>) part("argument")).setSelectedIndex(0);
+			typeNumber("20");
+			assertEquals("S1 already has the value 28.4 \u00b0C. Remove it first.", text("numberReason"));
 			press(part("removeObservation"));
 			assertEquals("Removed Reading(S1)=28.4 \u00b0C.", editor.getStatus().getText());
+		});
+		on(() -> {
+			assertFalse("S1 has no value now", part("numberReason").isVisible());
+			assertEquals("20", ((JTextField) part("number")).getText());
 		});
 	}
 
