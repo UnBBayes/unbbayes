@@ -899,7 +899,7 @@ editor (#2885) is there, it takes the first place. The links are the only thing 
 
 Core also needs **a tab that isn't a model**, for this page: no *Save*, no question when it closes, and only one of it, so opening it again goes to its tab. Whatever asks for the open network, or asks about unsaved work, passes it over. Today only *Start* is such a tab, and it can't be closed. It is new API, so it goes on the list of [#1050](https://github.com/UnBBayes/unbbayes/issues/1050).
 
-**MEDG and PR-OWL 2 have no entry of their own in *New*,** today or in 2.0. They extend MEBN's editor; of the three, only MEBN registers a kind of model. So this page opens with them too, and a model that starts here has their nodes and tabs.
+**MEDG and PR-OWL 2 have no entry of their own in *New*,** today or in 2.0. They extend MEBN's editor; of the three, only MEBN registers a kind of model. So this page opens with them too, and starts a model without decisions. A model with decisions or utilities starts in the classic editor, [for all of 2.x](#plug-ins). PR-OWL 2's tabs are there once it has moved to the new editor.
 
 **A model without an MFrag** can still happen: its last one was deleted, or *Undo* took it back. It keeps its tab, its header and its side bar, and has in the place of the canvas what is built now: a small card with **Add an MFrag** and **Open an example…**.
 **Ask…** looks like the other buttons there, not like the main one, until the model has a resident node to ask about.
@@ -920,6 +920,10 @@ appear only when a plug-in adds one. They stay above the editor, because each on
 
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/light/13-medg.png#only-light)
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/dark/13-medg.png#only-dark)
+
+> **For all of 2.x** (#2218): a model with decisions or utilities opens in the classic editor, with a message that says why, and MEDG
+> works there. What follows about MEDG in the new editor is for later (#4720). A question about a decision or a utility with one of
+> MEBN's own algorithms is refused with a message that names MEDG's *SSID generator*.
 
 **MEDG** adds *Decision* and *Utility* to **More nodes**, next to MEBN's own *Identity node*. The menu shows each type's shape and the plug-in's own
 name for it, and follows a *reload plug-ins* while the window is open. In the MFrag, the utility node is a **diamond**, as in the Bayesian network

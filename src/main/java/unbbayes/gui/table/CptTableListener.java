@@ -1,5 +1,6 @@
 package unbbayes.gui.table;
 
+import unbbayes.prs.id.UtilityNode;
 import java.util.function.Consumer;
 import unbbayes.gui.WindowStyle;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -77,6 +78,11 @@ public abstract class CptTableListener implements TableModelListener {
 		int column = e.getColumn();
 		INode node = potentials.getVariableAt(0);
 		String text = String.valueOf(model.getValueAt(row, column));
+		if (column == 0 && node instanceof UtilityNode && WindowStyle.current() == WindowStyle.NEW) {
+			// the label Value, which a paste can write to although the cell can't be edited: it renames nothing
+			write(model, CptTableModel.resource("modelTableValue"), row, column);
+			return;
+		}
 		if (column == 0) {
 			int state = row - (model.getRowCount() - node.getStatesSize());
 			if (text.trim().isEmpty()) {

@@ -19,6 +19,7 @@ import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
+import unbbayes.prs.mebn.extension.IDecisionGraphNode;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.medg.compiler.MultiEntityUtilityFunctionCompiler;
 import unbbayes.util.Debug;
@@ -27,7 +28,7 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  *
  */
-public class MultiEntityDecisionNode extends ResidentNode implements IMEBNPluginNode, IMEDGNode {
+public class MultiEntityDecisionNode extends ResidentNode implements IMEBNPluginNode, IMEDGNode, IDecisionGraphNode {
 	
 	private static final long serialVersionUID = -8142343099018091882L;
 

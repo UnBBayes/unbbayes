@@ -116,7 +116,7 @@ final class ModelColumns extends EditorColumns {
 		return nodePanel;
 	}
 
-	private void lookLater() {
+	void lookLater() {
 		if (!waiting) {
 			waiting = true;
 			SwingUtilities.invokeLater(() -> {

@@ -16,6 +16,7 @@ import java.io.File;
 import java.util.Locale;
 
 import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -315,7 +316,8 @@ public class ModelHeaderTest {
 			ModelTools tools = pane.getModelTools();
 			assertTrue("the tools", tools.isShowing() && tools.getHeight() > 0);
 			assertTrue("the canvas", window.getJspGraph().isShowing() && pane.hasCanvas(window.getJspGraph()));
-			assertEquals("the canvas is under them", tools.getY() + tools.getHeight(), window.getJspGraph().getY());
+			assertEquals("the canvas is under them", tools.getY() + tools.getHeight(),
+					SwingUtilities.convertPoint(window.getJspGraph(), 0, 0, tools.getParent()).y);
 			assertTrue("its button", own.isShowing() && own.getWidth() > 0);
 			assertTrue("before Delete", own.getLocationOnScreen().x < find(tools, "toolDelete", WordTool.class).getLocationOnScreen().x);
 			assertEquals("for screen readers", "Type of the node", own.getAccessibleContext().getAccessibleName());

@@ -65,9 +65,22 @@ export function ModelPage({ messages, model: ref, fetcher = fetch }: ModelPagePr
 
 function Shown({ messages, model, fetcher }: { messages: Messages; model: Model; fetcher: typeof fetch }) {
   const { notify, refused, goWith } = useAccount();
+  const [socket] = useState(() => staticSocket(model));
   const [store] = useState(
-    () => new NetworkStore({ networkId: model.doc.networkId, author: 'model', url: () => model.ref, socketFactory: () => staticSocket(model), locks: null }),
+    () => new NetworkStore({ networkId: model.doc.networkId, author: 'model', url: () => model.ref, socketFactory: () => socket, locks: null }),
   );
+  const [noBeliefs, setNoBeliefs] = useState('error' in model.beliefs);
+  const [retrying, setRetrying] = useState(false);
+  const retryBeliefs = async () => {
+    setRetrying(true);
+    // if it fails again, the strip stays as it is and the button works again
+    const again = await loadModel(model.ref, fetcher).catch(() => null);
+    if (again && !('error' in again.beliefs)) {
+      socket.update(again);
+      setNoBeliefs(false);
+    }
+    setRetrying(false);
+  };
   useEffect(() => {
     store.connect();
     return () => store.close();
@@ -106,5 +119,5 @@ function Shown({ messages, model, fetcher }: { messages: Messages; model: Model;
   };
   // everything that says why it can't be used says it of a model, not of a shared network
   const forModel = useMemo(() => ({ ...messages, account: { ...messages.account, viewOnlyWhy: messages.gallery.modelWhy } }), [messages]);
-  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), copying, evidence, about: model.about }} />;
+  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), copying, evidence, about: model.about, retrying, retryBeliefs: noBeliefs ? () => void retryBeliefs() : undefined }} />;
 }

@@ -556,6 +556,22 @@ public class SENController {
 	
 	private final WindowAnswer answer = new WindowAnswer();
 
+	/**
+	 * @return whether the network of this controller was compiled by it and has this very node
+	 * @since 5.0
+	 */
+	public boolean hasCompiled(Node node) {
+		if (!answer.isCompiled()) {
+			return false;
+		}
+		for (Node each : singleEntityNetwork.getNodes()) {
+			if (each == node) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** @return what the window shows of its numbers, and which answers are close and not exact (#4031) */
 	public WindowAnswer getAnswer() {
 		return answer;

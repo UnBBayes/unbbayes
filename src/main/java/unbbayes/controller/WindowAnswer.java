@@ -4,9 +4,11 @@ import java.text.DecimalFormatSymbols;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -81,6 +83,7 @@ public final class WindowAnswer {
 	/** the calculation with {@link #observed}; null without an observation, or if the shown beliefs don't count it */
 	private volatile ObservedNumbers onCopy;
 	private volatile Runnable listener;
+	private final List<Runnable> numberListeners = new CopyOnWriteArrayList<Runnable>();
 	private Executor thread;
 	/** The answer to come back to; its slow numbers are still completed while another one shows. */
 	private volatile Kept kept;
@@ -134,6 +137,22 @@ public final class WindowAnswer {
 	/** @param listener called on the interface thread when a number that takes longer is ready; null for none */
 	void setListener(Runnable listener) {
 		this.listener = listener;
+	}
+
+	/**
+	 * Adds a listener for numbers that take longer: until one is ready, {@link #getNumber} is null for it. It doesn't replace
+	 * the window's own, and this answer keeps it as long as it lives.
+	 *
+	 * @param listener called on the interface thread each time more of such a number is ready
+	 * @since 5.0
+	 */
+	public void addNumberListener(Runnable listener) {
+		numberListeners.add(listener);
+	}
+
+	/** @return whether {@link #compiled} was called */
+	synchronized boolean isCompiled() {
+		return network != null;
 	}
 
 	/**
@@ -359,8 +378,11 @@ public final class WindowAnswer {
 		found.put(number, work.get());
 		SwingUtilities.invokeLater(() -> {
 			Runnable told = listener;
-			if (isShown(found) && told != null) {
-				told.run();
+			if (isShown(found)) {
+				if (told != null) {
+					told.run();
+				}
+				numberListeners.forEach(Runnable::run);
 			}
 		});
 	}

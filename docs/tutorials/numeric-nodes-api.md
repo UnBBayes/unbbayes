@@ -206,6 +206,14 @@ The temperature is 75. How probable is a faulty oven?
 - **Smoke** uses the value itself. Once smoke is seen, the answer is **approximate**, and the label names the node and the number that
   make it so. The exact value is 82.10 %, calculated by numerical integration. With 32 steps the program says 81.77 %.
 
+If your program computes a table itself from the value of a number, and puts no formula in the node, tell Core which
+parents it used: `node.setValuesUsed("Temperature")` (Core 5.0). Answers that depend on that table then count as
+approximate, as above. It changes no probability and isn't saved with the network.
+
+To show one number's answer in your own window, use `unbbayes.gui.NumberAnswerPanel` (Core 5.0). It has the curve, the
+average, *9 of 10 cases*, the chance of a value or more and, for an answer that isn't exact, the reason. Nothing can be
+observed in it. Call `showNumber(node)` after the network is compiled, and `refresh()` after each calculation.
+
 ## Next steps
 
 - [Numeric nodes](../user-guide/numeric-nodes.md): how the steps are chosen, and what isn't possible.

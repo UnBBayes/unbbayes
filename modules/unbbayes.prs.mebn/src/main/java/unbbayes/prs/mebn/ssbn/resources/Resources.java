@@ -114,6 +114,7 @@ public class Resources extends ListResourceBundle {
 		{"IncompleteConditionInQuestion","This question can''t be answered, because a part of the condition {0} in {1} is missing: {2}. Write what is missing and ask again."},
 		{"IncompleteConditionsTitle","Incomplete conditions"},
 		{"NumbersNotAnswered","This question can''t be answered in this way, because these nodes are numbers: {0}. Only the usual way of building the network, Laskey''s algorithm with a junction tree, knows numbers."},
+		{"DecisionNotAnswered","{0} is a decision or a utility, and this algorithm can''t answer a question about it. Choose SSID generator in the MEBN options, tab SSBN Algorithm, and ask for the decision: its answer has the expected utilities."},
 		{"NumbersWithoutType","This question can''t be answered, because the model doesn''t say whether these numbers are whole or real: {0}. Choose a type for each."},
 		{"NumberWithoutTable","{0} can''t be calculated. It has no table, and a number without limits can''t have the same probability everywhere. Write a table for it, or give it limits."},
 		{"NumberTableTooLarge","{0} can''t be calculated. Its table would have {1} cells, and the limit is {2} (system property {3}). What helps: a finding for one of its parents, or a table that reads fewer."},
