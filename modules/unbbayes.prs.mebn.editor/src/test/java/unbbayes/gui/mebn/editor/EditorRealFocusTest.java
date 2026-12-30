@@ -40,7 +40,13 @@ import unbbayes.prs.mebn.ResidentNode;
  * then asks for it again. It never does so while the window still has it: an editor that sends the focus to the wrong place,
  * or drops it, fails.
  */
+@org.junit.runner.RunWith(org.junit.runners.Parameterized.class)
 public class EditorRealFocusTest {
+
+	@org.junit.runners.Parameterized.Parameters
+	public static java.util.List<Object[]> fiftyRuns() {
+		return java.util.Collections.nCopies(50, new Object[0]);
+	}
 
 	private LookAndFeel before;
 	private JFrame main;
