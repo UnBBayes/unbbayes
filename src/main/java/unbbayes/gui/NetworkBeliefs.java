@@ -1043,7 +1043,6 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (!shown.hasDecisions()) {
 			return null;
 		}
-		beforePlan.run();
 		return shown.calculatePlan(counted);
 	}
 
@@ -1149,6 +1148,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void failed(Throwable why) {
+		if (shown.planOnTheWay) { // no plan comes: the cards say what to do about it
+			shown.planOnTheWay = false;
+			canvas.beliefsChanged();
+			refresh();
+		}
 		window.getController().getSENController().getErrorReporter().showError(words.getString("error"),
 				why.getMessage() == null ? why.toString() : why.getMessage());
 	}
@@ -1299,9 +1303,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			Map<DecisionNode, MissingUtilities> without = Collections.emptyMap();
 			boolean failed = false;
 			try {
+				beforePlan.run();
 				best = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
 				without = MissingUtilities.of(window.getSingleEntityNetwork());
-			} catch (IllegalStateException e) {
+			} catch (RuntimeException | OutOfMemoryError | StackOverflowError e) { // the beliefs are ready, and stay
+				Debug.println(NetworkBeliefs.class, "There is no best plan", e);
 				failed = true;
 			}
 			BestPlan newPlan = best;

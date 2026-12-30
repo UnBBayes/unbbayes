@@ -571,6 +571,35 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertTrue(heard(after), heard(after).startsWith("After, after the best choice. ")));
 	}
 
+	/** Where the plan runs out of memory, the beliefs stay, and the nodes after the decision say what to do (#2993). */
+	@Test
+	public void aPlanThatFailsKeepsTheBeliefs() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("no plan");
+		Node before = addNode(network, new ProbabilisticNode(), "Before", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		fill(before, .3f, .7f);
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().getMostLikelyText(before), beliefs().getMostLikelyText(before).startsWith("s1"));
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+		});
+	}
+
 	/** Sets the values of the node's table, which gets the node's parents from the arcs. */
 	private static void fill(Node node, float... values) {
 		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
