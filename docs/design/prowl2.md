@@ -160,6 +160,7 @@ For `pr-owl2.owl` the panel says *Every PR-OWL 2 model imports this one, so it c
 
 **Picture 15.** The menu, with the facts in the model's ontology. The model and its facts are one file there, so the menu says **Save the model with its evidence**, and it does what **File › Save** does: it writes the `.ubf` and the `.owl`, keeps the old files when
 something goes wrong, and shows Core's messages. Today it writes only the `.owl`, at once, without that care, so the two files can stop matching.
+**Load evidence** has no "…" here, because it reads no file: the facts came with the model. It brings the reasoner up to date with them. Its tooltip says so: *The facts are already here. This brings the reasoner up to date.* · *Os fatos já estão aqui. Isto atualiza o raciocinador.*
 
 ![The Knowledge base menu with a separate file: the ontology files of the folder, with a tick on the one loaded](../assets/design/prowl2/light/19-separate-menu.png#only-light)
 ![The Knowledge base menu with a separate file: the ontology files of the folder, with a tick on the one loaded](../assets/design/prowl2/dark/19-separate-menu.png#only-dark)
@@ -251,6 +252,8 @@ Each is a sentence in the place where it happened, with **Details** for the prog
 | An import isn't found ([#3793](https://github.com/UnBBayes/unbbayes/issues/3793)) | On its card: *Not found.* In the panel: *It isn't in this model's folder, and its address doesn't answer. Put the file in the folder, then open the model again.* | *Não encontrada.* · *Não está na pasta deste modelo, e o endereço não responde. Coloque o arquivo na pasta e abra o modelo de novo.* |
 | The reasoner can't be used | *{0} couldn't be started. {1} is still in use.* | *Não foi possível iniciar o {0}. O {1} continua em uso.* |
 | Protégé has an error | *Protégé couldn't do this. The model is as it was.* (the second sentence only when it is known) | *O Protégé não conseguiu fazer isso. O modelo está como estava.* |
+| The model has nodes that are numbers, and is saved as PR-OWL 2 | *The model wasn't saved. This file format can't hold numbers yet, and these nodes are numbers: {0}. Save the model as MEBN, which keeps them.* · **Save as…** | *O modelo não foi salvo. Este formato de arquivo ainda não guarda números, e estes nós são números: {0}. Salve o modelo como MEBN, que os guarda.* · **Salvar como…** |
+| The model's name doesn't fit a PR-OWL 2 file | *The model wasn't saved. In a PR-OWL 2 file, its name can have only letters without accents, digits and _. This one is "{0}".* · **Rename the model** | *O modelo não foi salvo. Em um arquivo PR-OWL 2, o nome dele só pode ter letras sem acento, números e _. O deste é "{0}".* · **Renomear o modelo** |
 | An import fails | The five sentences that are built (`importFailed` and the others in `Resources.java`) | The same |
 
 ## Behaviour, keyboard and accessibility
@@ -267,7 +270,7 @@ Each is a sentence in the place where it happened, with **Details** for the prog
 
 ## Every function has a place
 
-The 70 functions of the three plug-ins today. *Built* means in the code of MEBN 2.0 and the plug-ins (#2217); the numbers are the items of the [plan](#plan).
+The 72 functions of the three plug-ins today. *Built* means in the code of MEBN 2.0 and the plug-ins (#2217); the numbers are the items of the [plan](#plan).
 
 ### Open and save
 
@@ -285,6 +288,8 @@ The 70 functions of the three plug-ins today. *Built* means in the code of MEBN 
 | Saving also writes this session's answers in the ontology, without saying so | A box in **Save as…** with their number (picture 17), only for the format *PR-OWL 2*, the only one that writes them today. **Save** goes on writing them. | to build, 9 |
 | Opening reads the answers saved in the ontology | Stays. No window lists them today, and none does here | yes |
 | A save that is refused, because something would be lost: conditions that a PR-OWL 2 file can't keep, or a formula that names something deleted | The same sentences, in Core's message for a file that wasn't saved, with a link to each condition and **Save as…**. The old files stay as they were | partly: the sentences; the links are to build (9) |
+| A save that is refused, because PR-OWL 2 files can't hold **nodes that are numbers** yet | The same message, naming the nodes, each a link to it ([words](#when-something-goes-wrong)). **Save as…** opens with *MEBN* chosen, the format that keeps them | partly: the sentence; the links and the choice are to build (9) |
+| A save that is refused, because of the **model's name**: these files take only letters without accents, digits and _ | A sentence that says so, with **Rename the model**, which puts the cursor in the name. Today: *Invalid name: …* | to build, 9 |
 | Question before writing over a file; the safe save that keeps the old file; the message when a formula names something deleted | Core's own messages, unchanged | yes |
 
 ### Properties to nodes, today *Property2Node*
