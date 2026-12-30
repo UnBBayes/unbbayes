@@ -211,6 +211,15 @@ public class NodePanelTest {
 		select(node);
 		press("editStates");
 		float first = ((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction().getValue(0);
+		String keys = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("nodePanelMoveState");
+		EdtTestSupport.runOnEdt(() -> assertEquals("a screen reader hears of the keys", keys,
+				field("state0").getAccessibleContext().getAccessibleDescription()));
+		type("state0", "no");
+		EdtTestSupport.runOnEdt(() -> {
+			String said = field("state0").getAccessibleContext().getAccessibleDescription();
+			assertTrue(said, said.endsWith(" " + keys) && said.length() > keys.length() + 1);
+		});
+		type("state0", "yes");
 		drag("moveState0", "state1");
 		assertEquals("no", node.getStateAt(0));
 		assertEquals("yes", node.getStateAt(1));
@@ -438,6 +447,10 @@ public class NodePanelTest {
 		assertEquals(MessageFormat.format(words.getString("nodePanelSizeAddsUp"), 2,
 				MessageFormat.format(words.getString("nodePanelCases"), 4)), label("tableSize").getText());
 		assertFalse(label("tableProblem").isVisible());
+		select(net.getNode("A")); // no parents: one column
+		assertEquals(MessageFormat.format(words.getString("nodePanelSizeAddsUpOne"), 2, words.getString("nodePanelOneCase")),
+				label("tableSize").getText());
+		select(node);
 
 		press("editTable");
 		javax.swing.JTable[] table = new javax.swing.JTable[1];

@@ -93,7 +93,8 @@ final class NodeTableLine extends JPanel {
 			}
 			size.setText(MessageFormat.format(words.getString("nodePanelRange"), inCases, number(low), number(high)));
 		} else {
-			size.setText(MessageFormat.format(words.getString(wrong.isEmpty() ? "nodePanelSizeAddsUp" : "nodePanelSize"),
+			String addsUp = cases == 1 ? "nodePanelSizeAddsUpOne" : "nodePanelSizeAddsUp"; // one column "adds", many "add"
+			size.setText(MessageFormat.format(words.getString(wrong.isEmpty() ? addsUp : "nodePanelSize"),
 					shown.getStatesSize(), inCases));
 		}
 		problem.setVisible(!wrong.isEmpty());

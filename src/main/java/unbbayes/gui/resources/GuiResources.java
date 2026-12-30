@@ -138,6 +138,7 @@ public class GuiResources extends ListResourceBundle {
         {"nodePanelTable","Probability table"},
         {"nodePanelValues","Values"},
         {"nodePanelSizeAddsUp","{0} states \u00d7 {1}, all add up to 1"},
+        {"nodePanelSizeAddsUpOne","{0} states \u00d7 {1}, adds up to 1"},
         {"nodePanelSize","{0} states \u00d7 {1}"},
         {"nodePanelOneCase","1 case"},
         {"nodePanelCases","{0} cases"},

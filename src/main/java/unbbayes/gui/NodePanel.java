@@ -359,7 +359,7 @@ final class NodePanel extends JPanel {
 			beside.add(Box.createVerticalStrut(UIScale.scale(7)));
 			beside.add(handle);
 			row.add(beside, BorderLayout.WEST);
-			field.onArrows(step -> {
+			field.onArrows(words.getString("nodePanelMoveState"), step -> {
 				int to = index + step;
 				if (to >= 0 && to < node.getStatesSize() && moveState(index, to)) {
 					stateFields.get(to).text.requestFocusInWindow(); // the focus goes with the state
@@ -585,6 +585,8 @@ final class NodePanel extends JPanel {
 		private boolean setting;
 		private final transient java.util.function.Function<String, String> take;
 		private String loaded = "";
+		/** What the field's keys do besides typing; null for nothing. */
+		private String hint;
 
 		Field(String key, String caption, java.util.function.Function<String, String> take) {
 			this(key, words.getString(caption), words.getString(caption), take);
@@ -667,8 +669,13 @@ final class NodePanel extends JPanel {
 			return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
 		}
 
-		/** Makes ⌥ with the up or down arrow move the state: {@code move} takes -1 or 1. */
-		void onArrows(java.util.function.IntConsumer move) {
+		/**
+		 * Makes ⌥ with the up or down arrow move the state: {@code move} takes -1 or 1. A screen reader hears {@code keys}
+		 * from the field itself, since the dots that show it as a tooltip can't get the focus.
+		 */
+		void onArrows(String keys, java.util.function.IntConsumer move) {
+			hint = keys;
+			describe(error.isVisible() ? error.getText() : null);
 			for (int step : new int[] { -1, 1 }) {
 				String name = "move" + step;
 				text.getInputMap().put(KeyStroke.getKeyStroke(step < 0 ? KeyEvent.VK_UP : KeyEvent.VK_DOWN,
@@ -719,8 +726,13 @@ final class NodePanel extends JPanel {
 			error.setVisible(why != null);
 			error.setFont(PartButton.font(Font.PLAIN, 12f));
 			error.setForeground(CanvasPalette.current().warning());
-			text.getAccessibleContext().setAccessibleDescription(why);
+			describe(why);
 			revalidate();
+		}
+
+		/** A reason that stands under the field comes before what the keys do. */
+		private void describe(String why) {
+			text.getAccessibleContext().setAccessibleDescription(why == null ? hint : hint == null ? why : why + " " + hint);
 		}
 
 		void forget() {
