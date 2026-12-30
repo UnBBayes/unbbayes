@@ -9,11 +9,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
  * Tests of {@link PluginLoadCheck} (issue #409). The check itself runs against unpacked downloads in
@@ -41,6 +48,47 @@ public class PluginLoadCheckTest {
 				System.setProperty("unbbayes.home", previous);
 			}
 		}
+	}
+
+	/** #2395: every difference between two loaders' reports is printed with the plug-in, the name and both places. */
+	@Test
+	public void differencesBetweenTwoLoadersAreNamed() {
+		Map<String, String> jpf = new LinkedHashMap<String, String>();
+		jpf.put("class\tt.a\tx.Same", "<download>/plugins/t.a/a.jar");
+		jpf.put("getResource\tt.a\tdata.txt", "<download>/plugins/t.a/data.txt");
+		jpf.put("plugin\tt.b\t1.0.0", "starts");
+		Map<String, String> own = new LinkedHashMap<String, String>(jpf);
+		assertEquals(Collections.emptyList(), PluginLoadCheck.differences("jpf", jpf, "own", own));
+
+		own.put("class\tt.a\tx.Same", "<download>/plugins/t.b/b.jar");
+		own.remove("plugin\tt.b\t1.0.0");
+		assertEquals(Arrays.asList(
+				"plug-in t.a, class x.Same: loader jpf gives <download>/plugins/t.a/a.jar; loader own gives <download>/plugins/t.b/b.jar",
+				"plug-in t.b, plugin 1.0.0: loader jpf gives starts; loader own gives (not asked)"),
+				PluginLoadCheck.differences("jpf", jpf, "own", own));
+	}
+
+	/** The files of a folder and of a jar, which are what a plug-in can see there. */
+	@Test
+	public void namesOfFolderAndJar() throws Exception {
+		File folder = temp.newFolder("lib");
+		new File(folder, "a/b").mkdirs();
+		Files.write(new File(folder, "a/b/C.class").toPath(), new byte[0]);
+		File jar = temp.newFile("x.jar");
+		try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar.toPath()))) {
+			out.putNextEntry(new JarEntry("d/e.txt"));
+			out.closeEntry();
+		}
+		assertEquals(Collections.singleton("a/b/C.class"), PluginLoadCheck.names(folder.toURI().toURL()));
+		assertEquals(Collections.singleton("d/e.txt"), PluginLoadCheck.names(jar.toURI().toURL()));
+		assertEquals(Collections.emptySet(), PluginLoadCheck.names(new File(folder, "none.jar").toURI().toURL()));
+	}
+
+	/** #4732: a plug-in that is missing comes with the manager's state. */
+	@Test
+	public void theManagersStateNamesWhatItHas() throws Exception {
+		List<String> state = PluginLoadCheck.state(UnBBayesPluginContextHolder.newInstance());
+		assertTrue(state.toString(), state.get(0).startsWith("state: manager "));
 	}
 
 	/** Ids are read from every plugin.xml under the folders, whatever attributes come first. */

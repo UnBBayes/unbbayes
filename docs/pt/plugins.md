@@ -122,6 +122,20 @@ plug-ins feitos para o 4.
 
 Os problemas conhecidos do JPF estão em [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
 
+## O que o carregador do próprio UnBBayes não aceita no `plugin.xml`
+
+O UnBBayes 5 está trocando o JPF por um carregador de plug-ins próprio; `-Dunbbayes.plugin.loader=own` liga o novo.
+Um `plugin.xml` que usa uma destas formas, que o JPF aceita, **não é carregado** por ele, e os plug-ins que importam o
+seu também não podem ser usados. Na abertura, o UnBBayes diz o nome do plug-in e o motivo (em inglês).
+
+| Recusado | Escreva no lugar |
+|---|---|
+| um fragmento (`<plugin-fragment>`) | um plug-in só, com tudo dentro |
+| `<import ... optional="true">` | uma importação obrigatória, ou um segundo plug-in para a parte que precisa do outro |
+| `<import ... exported="true">` | cada plug-in importa ele mesmo o que usa |
+| `<import ... reverse-lookup="true">` | o outro plug-in importa o seu, ou o seu declara um ponto de extensão |
+| `<export prefix="...">` com qualquer coisa que não `*` | `<export prefix="*"/>`, e uma biblioteca sem `<export>` para o que é privado |
+
 ## Onde isto está no código
 
 | Parte | Classe |

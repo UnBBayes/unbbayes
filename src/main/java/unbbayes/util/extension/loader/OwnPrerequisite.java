@@ -22,8 +22,9 @@ final class OwnPrerequisite extends OwnElement<PluginPrerequisite> implements Pl
 		}
 		for (String kind : new String[] { "optional", "exported", "reverse-lookup" }) {
 			if ("true".equals(Xml.attribute(element, kind))) {
-				throw new ManifestProblem("Plug-in " + plugin.getId() + " is left out: its import of " + needed
-						+ " is " + kind + "=\"true\", which isn't supported");
+				String form = "its import of " + needed + " is " + kind + "=\"true\"";
+				throw ManifestProblem.unsupported("Plug-in " + plugin.getId() + " is left out: " + form + ", which isn't supported",
+						form);
 			}
 		}
 		String id = Xml.attribute(element, "id");
