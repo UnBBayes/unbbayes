@@ -127,9 +127,7 @@ public final class HandTries {
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
 			check(mfrag() != null, "an MFrag is shown");
-			// the screen is small: maximized, as a user would
-			Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
-			click(waitFor("Maximize", () -> find(frame, c -> "Maximize".equals(tip(c)))));
+			maximize(); // the screen is small: as a user would
 		});
 
 		step("draw-node-and-arc", () -> {
@@ -323,6 +321,7 @@ public final class HandTries {
 			closeEditor();
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
+			maximize();
 		});
 
 		step("save-picture", () -> {
@@ -374,6 +373,14 @@ public final class HandTries {
 				});
 				settle();
 				clickAt(row);
+				onEdt(() -> { // it may be below the fold of the panel
+					JComponent below = (JComponent) named("askNow");
+					if (below != null) {
+						below.scrollRectToVisible(new java.awt.Rectangle(below.getSize()));
+					}
+					return null;
+				});
+				settle();
 				click(waitFor("Ask now", () -> {
 					Component button = named("askNow");
 					return button != null && button.isEnabled() ? button : null;
@@ -408,6 +415,12 @@ public final class HandTries {
 		click(box);
 		check(!((AbstractButton) box).isSelected(), "the box is off");
 		click(waitFor("Confirm", () -> find(c -> c instanceof AbstractButton && "Confirm".equals(((AbstractButton) c).getText()))));
+	}
+
+	/** Makes the editor's window as large as the app. */
+	private static void maximize() throws Exception {
+		Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
+		click(waitFor("Maximize", () -> find(frame, c -> "Maximize".equals(tip(c)))));
 	}
 
 	/** Closes the editor's window with the button of its title bar; the inspector has a Close of its own. */
