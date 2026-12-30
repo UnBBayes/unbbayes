@@ -505,6 +505,7 @@ class ModelTableDock extends JPanel {
 				now.requestFocusInWindow();
 			}
 		})));
+		paged.hideBar(); // a plug-in's tab, which this doesn't reach, keeps its own
 		extras.add(pager, 0);
 		boolean more = paged.getCurrentPageCell() + paged.getPageSize() < paged.getPotentialTable().tableSize();
 		table.putClientProperty(TableKeys.NEXT_PAGE, more ? (Runnable) () -> pager.turn(1) : null);

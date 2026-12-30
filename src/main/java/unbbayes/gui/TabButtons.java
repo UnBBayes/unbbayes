@@ -12,6 +12,8 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 
+import com.formdev.flatlaf.util.UIScale;
+
 /**
  * The tabs of a table's area as buttons on its title line: the table and what plug-ins put beside it (#2987). The tabbed pane
  * stays, without its own row of tabs, and is as high as the tab that shows, so a tab that needs more height gets it.
@@ -97,7 +99,16 @@ final class TabButtons extends JPanel {
 		@Override
 		public Dimension getPreferredSize(JComponent c) {
 			Component shown = tabPane.getSelectedComponent();
-			return shown == null ? new Dimension() : shown.getPreferredSize();
+			if (shown == null) {
+				return new Dimension();
+			}
+			Dimension size = shown.getPreferredSize();
+			Component table = tabPane.getComponentAt(0);
+			if (shown != table) {
+				// a plug-in's panel may ask for nothing: it gets the table's height, and at least a usable one
+				size.height = Math.max(size.height, Math.max(table.getPreferredSize().height, UIScale.scale(160)));
+			}
+			return size;
 		}
 	}
 }

@@ -535,6 +535,16 @@ public class PagedGUIPotentialTableFactoryImpl
 			}
 		}
 
+		/** the row above the table with the arrows and the two fields */
+		private transient JToolBar bar;
+
+		/** Takes away the row above the table: whoever asks has the pages somewhere else (#2987). */
+		public void hideBar() {
+			if (bar != null) {
+				bar.setVisible(false);
+			}
+		}
+
 		/** run with the table of each page that is built from now on */
 		private transient Consumer<JTable> whenBuilt;
 
@@ -678,10 +688,10 @@ public class PagedGUIPotentialTableFactoryImpl
 			pageSizeTextField.setToolTipText("Number of cells in the page");
 			toolBar.add(pageSizeTextField);
 			
+			mainPanel.add(toolBar, BorderLayout.NORTH);
+			bar = toolBar;
 			if (WindowStyle.current() == WindowStyle.NEW) {
-				table.putClientProperty(PAGES, this); // the window has the pages on the table's title line
-			} else {
-				mainPanel.add(toolBar, BorderLayout.NORTH);
+				table.putClientProperty(PAGES, this); // the window may put the pages on a title line
 			}
 			
 			topComponent.setViewportView(mainPanel);

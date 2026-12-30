@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import javax.swing.JToolBar;
+import com.formdev.flatlaf.util.UIScale;
 import unbbayes.gui.table.TableFill;
 import unbbayes.gui.table.CasesPerPage;
 import javax.swing.AbstractButton;
@@ -547,6 +549,10 @@ public class ModelTableDockTest {
 			tall.add(new JScrollPane(other));
 			tall.setPreferredSize(new Dimension(300, 260));
 			tabs.addTab("Noisy", tall);
+			tabs.addTab("Frequency", new JPanel(new BorderLayout())); // asks for no height
+			PagedGUIPotentialTableFactoryImpl factory = new PagedGUIPotentialTableFactoryImpl(
+					((ProbabilisticNode) node("D")).getProbabilityFunction());
+			tabs.addTab("Opinions", factory.makeTable().getTopComponent());
 			dock().show(tabs, node("D"));
 		});
 		settle();
@@ -563,10 +569,30 @@ public class ModelTableDockTest {
 			assertFalse("no Fill for a plug-in's table", named(dock().getPlace(), "modelTableFill").isVisible());
 			assertEquals(1, count(dock().getPlace(), ColumnTotals.class));
 			assertTrue(dock().getPlace().getHeight() + " after " + low[0], dock().getPlace().getHeight() > low[0]);
+			((AbstractButton) named(dock().getPlace(), "modelTableTab2")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("a usable height", tabs.getHeight() >= UIScale.scale(100));
+			((AbstractButton) named(dock().getPlace(), "modelTableTab3")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("its own pages, not the title line's", 1, count((Container) tabs.getSelectedComponent(), JToolBar.class));
+			assertTrue(shownBar((Container) tabs.getSelectedComponent()));
 			((AbstractButton) named(dock().getPlace(), "modelTableTab0")).doClick(0);
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> assertTrue(named(dock().getPlace(), "modelTableFill").isVisible()));
+	}
+
+	private static boolean shownBar(Container in) {
+		for (Component child : in.getComponents()) {
+			if (child instanceof JToolBar ? child.isShowing() : child instanceof Container && shownBar((Container) child)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static int count(Container in, Class<?> type) {
