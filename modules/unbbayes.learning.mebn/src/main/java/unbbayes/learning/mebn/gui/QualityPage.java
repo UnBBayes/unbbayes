@@ -112,7 +112,7 @@ final class QualityPage extends JPanel {
 	private static JComponent[] texts(Card card) {
 		List<JComponent> parts = new ArrayList<JComponent>();
 		if (card.title != null) {
-			parts.add(Ui.text(card.title, Font.BOLD, Ui.SECTION, Ui.palette().text()));
+			parts.add(Ui.flowing(QualityWords.html(card.title), Font.BOLD, Ui.SECTION, Ui.palette().text()));
 		}
 		for (String text : card.text) {
 			if (!parts.isEmpty()) {
