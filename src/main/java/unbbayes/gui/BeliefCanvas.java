@@ -42,6 +42,7 @@ import javax.swing.event.ChangeListener;
 import unbbayes.draw.BeliefCard;
 import unbbayes.draw.ChoiceRows;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.UCanvas;
@@ -793,6 +794,14 @@ public class BeliefCanvas extends UCanvas {
 	/** <i>Select All</i>. */
 	void selectAll() {
 		select(new ArrayList<Node>(nodes));
+	}
+
+	/** @return where the selected card is drawn on this canvas, or null */
+	Rectangle getSelectedBox() {
+		if (selected == null || !shows(selected)) {
+			return null;
+		}
+		return CanvasZoom.toView(boxOf(selected), getZoom());
 	}
 
 	/** Brings a node to the middle of what can be seen, also right after {@link #setNodes(Collection, Function)}. */
