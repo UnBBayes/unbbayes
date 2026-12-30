@@ -399,7 +399,8 @@ final class BeliefDetails extends JPanel {
 			setText(text);
 			setOpaque(false);
 			setFont(PartButton.font(Font.PLAIN, 13));
-			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(2), 0, UIScale.scale(2), 0));
+			// room after the word: where the screen is scaled it is drawn a little wider than measured
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(2), 0, UIScale.scale(2), UIScale.scale(3)));
 			setIconTextGap(UIScale.scale(6));
 			addActionListener(e -> {
 				showChosen(); // it stays as it was, until it is so

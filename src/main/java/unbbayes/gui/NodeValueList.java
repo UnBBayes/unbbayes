@@ -143,6 +143,8 @@ public class NodeValueList extends JPanel {
 	/** Its row is filled, as the selected one of a list is. */
 	private transient Node selected;
 	private final String selectedWord;
+	/** The room at the sides of a row, inside its fill. */
+	private int left = 5, right = 5;
 	/** The titles of the groups that show all their rows. */
 	private final Set<String> open = new HashSet<String>();
 	private transient Consumer<Node> chooser = node -> { };
@@ -177,6 +179,13 @@ public class NodeValueList extends JPanel {
 	/** Shows these groups. A group that showed all its rows still does, if it has the same title. */
 	public void setGroups(List<Group> groups) {
 		this.groups = new ArrayList<Group>(groups);
+		fill();
+	}
+
+	/** For a list whose rows line up with those of the node list: their fill, their icon and their value. */
+	void setSides(int left, int right) {
+		this.left = left;
+		this.right = right;
 		fill();
 	}
 
@@ -432,8 +441,6 @@ public class NodeValueList extends JPanel {
 
 		private static final int CHECK = 13;
 		private static final int GAP = 8;
-		/** Room at each side, for the outline that shows the focus. */
-		private static final int SIDE = 5;
 		private final transient Icon tick = new Tick(CanvasPalette.current().mutedText());
 
 		private final transient Row row;
@@ -486,7 +493,7 @@ public class NodeValueList extends JPanel {
 		}
 
 		private int nameLeft() {
-			return UIScale.scale(SIDE) + (row.mark == Mark.CHECK || row.mark == Mark.WAITS ? UIScale.scale(CHECK + GAP)
+			return UIScale.scale(left) + (row.mark == Mark.CHECK || row.mark == Mark.WAITS ? UIScale.scale(CHECK + GAP)
 					: row.shape != null ? row.shape.getIconWidth() + UIScale.scale(GAP) : 0);
 		}
 
@@ -501,11 +508,11 @@ public class NodeValueList extends JPanel {
 		/** @return whether the note has room beside the whole name */
 		private boolean isNoteShown() {
 			return row.note != null && nameLeft() + getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) + valueWidth(withNote())
-					+ UIScale.scale(SIDE) <= getWidth();
+					+ UIScale.scale(right) <= getWidth();
 		}
 
 		private int nameWidth() {
-			int all = getWidth() - nameLeft() - UIScale.scale(SIDE);
+			int all = getWidth() - nameLeft() - UIScale.scale(right);
 			int besideTheName = all - getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name);
 			int value = isNoteShown() ? valueWidth(withNote()) : Math.min(valueWidth(row.value), Math.max(getWidth() / 2, besideTheName));
 			return all - value;
@@ -515,7 +522,7 @@ public class NodeValueList extends JPanel {
 		public String getToolTipText(MouseEvent event) {
 			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth()
 					|| row.note != null && !isNoteShown()
-					|| valueWidth(row.value) > getWidth() - nameLeft() - nameWidth() - UIScale.scale(SIDE) + UIScale.scale(GAP);
+					|| valueWidth(row.value) > getWidth() - nameLeft() - nameWidth() - UIScale.scale(right) + UIScale.scale(GAP);
 			return row.hint == null ? cut || row.mark == Mark.TICK ? whole() : null : cut ? whole() + ". " + row.hint : row.hint;
 		}
 
@@ -537,23 +544,23 @@ public class NodeValueList extends JPanel {
 			}
 			if (row.mark == Mark.CHECK) {
 				int size = UIScale.scale(CHECK);
-				NodeStyle.paintCheck(g, UIScale.scale(SIDE), (getHeight() - size) / 2.0, size, palette.observed(), palette.nodeFill());
+				NodeStyle.paintCheck(g, UIScale.scale(left), (getHeight() - size) / 2.0, size, palette.observed(), palette.nodeFill());
 			}
 			if (row.mark == Mark.WAITS) {
 				float size = UIScale.scale((float) CHECK) - 1.5f;
 				g.setColor(palette.mutedText());
 				g.setStroke(new BasicStroke(UIScale.scale(1.5f)));
-				g.draw(new Ellipse2D.Float(UIScale.scale(SIDE) + 0.75f, (getHeight() - size) / 2, size, size));
+				g.draw(new Ellipse2D.Float(UIScale.scale(left) + 0.75f, (getHeight() - size) / 2, size, size));
 			} else if (row.mark != Mark.CHECK && row.shape != null) {
-				row.shape.paintIcon(this, g, UIScale.scale(SIDE), (getHeight() - row.shape.getIconHeight()) / 2);
+				row.shape.paintIcon(this, g, UIScale.scale(left), (getHeight() - row.shape.getIconHeight()) / 2);
 			}
 			write(g, row.name, PartButton.font(Font.PLAIN, 13), palette.text(), nameLeft(), nameWidth(), false);
 			if (row.value != null) {
 				int room = getWidth() - nameLeft() - nameWidth() - UIScale.scale(GAP) - tickWidth();
-				write(g, isNoteShown() ? withNote() : row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(SIDE) - tickWidth() - room, room, true);
+				write(g, isNoteShown() ? withNote() : row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(right) - tickWidth() - room, room, true);
 			}
 			if (row.mark == Mark.TICK) {
-				tick.paintIcon(this, g, getWidth() - UIScale.scale(SIDE) - tick.getIconWidth(), (getHeight() - tick.getIconHeight()) / 2);
+				tick.paintIcon(this, g, getWidth() - UIScale.scale(right) - tick.getIconWidth(), (getHeight() - tick.getIconHeight()) / 2);
 			}
 			g.dispose();
 			if (outlined) {
@@ -575,7 +582,7 @@ public class NodeValueList extends JPanel {
 			g.setFont(font);
 			g.setColor(color);
 			FontMetrics metrics = g.getFontMetrics();
-			String shown = toTheRight ? fitValue(metrics, text, width) : NodeStyle.fitInTheMiddle(metrics, text, width);
+			String shown = toTheRight ? fitValue(metrics, text, width) : NodeStyle.fitWithRoomToSpare(metrics, text, width);
 			FlatUIUtils.drawString(this, g, shown, toTheRight ? left + width - metrics.stringWidth(shown) : left,
 					(getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
 		}

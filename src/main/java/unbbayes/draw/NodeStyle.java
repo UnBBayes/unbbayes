@@ -241,6 +241,14 @@ public final class NodeStyle {
 		return "\u2026";
 	}
 
+	/**
+	 * As {@link #fitInTheMiddle}, for a text that is shortened: it is drawn a little wider than measured where the screen is scaled, and its last
+	 * letter would be cut.
+	 */
+	public static String fitWithRoomToSpare(java.awt.FontMetrics metrics, String text, int width) {
+		return metrics.stringWidth(text) <= width ? text : fitInTheMiddle(metrics, text, width - com.formdev.flatlaf.util.UIScale.scale(FIT_SLACK));
+	}
+
 	/** Spare pixels {@link #widthToFitLabel} adds, so rounding never brings back the ellipsis. */
 	public static final int FIT_SLACK = 2;
 

@@ -88,6 +88,9 @@ final class BeliefsList extends JPanel {
 		decisions.setName("decisions");
 		decisions.getAccessibleContext().setAccessibleName(decisionsTitle.getText());
 		decisions.setChooser(beliefs::choose);
+		// as the rows of the node list: the icon 8 inside the fill, the value 15 before its end
+		evidence.setSides(8, 15);
+		decisions.setSides(8, 15);
 		decisionsTitle.setLabelFor(decisions);
 		decisionsPart.setOpaque(false);
 		decisionsPart.add(decisionsTitle, BorderLayout.NORTH);
@@ -134,6 +137,7 @@ final class BeliefsList extends JPanel {
 
 	/** Shows which node is selected, in whichever part has its row. */
 	void setSelectedNode(Node node) {
+		evidence.setSelected(node);
 		decisions.setSelected(node);
 		if (nodes.getSelectedNode() != node) {
 			nodes.setSelectedNode(node);
@@ -201,7 +205,7 @@ final class BeliefsList extends JPanel {
 		for (DecisionNode node : DecisionOrder.of(beliefs.getNodes()).getDecisions()) {
 			boolean observed = observations.containsKey(node);
 			if (!(onTop && observed)) {
-				rows.add(new NodeValueList.Row(node, shown.getName(node), beliefs.getMostLikelyText(node), null,
+				rows.add(new NodeValueList.Row(node, shown.getName(node), beliefs.getMostLikelyText(node), shown.getTitleNote(node),
 						observed && beliefs.getUpdates().isCounted(node) ? NodeValueList.Mark.TICK : NodeValueList.Mark.NONE, false,
 						NodeShape.of(node)));
 			}
@@ -239,11 +243,11 @@ final class BeliefsList extends JPanel {
 		evidenceScroll.setBorder(BorderFactory.createEmptyBorder());
 		evidenceHead.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(8), UIScale.scale(4)));
 		evidencePart.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(15), UIScale.scale(SIDE), UIScale.scale(4), UIScale.scale(SIDE)));
-		evidence.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(3), 0, 0));
+		evidence.setBorder(BorderFactory.createEmptyBorder());
 		decisionsTitle.setFont(PartButton.font(Font.BOLD, 13));
 		decisionsTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(8), 0));
 		decisionsPart.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(15), UIScale.scale(SIDE), UIScale.scale(4), UIScale.scale(SIDE)));
-		decisions.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(3), 0, 0));
+		decisions.setBorder(BorderFactory.createEmptyBorder());
 	}
 
 	@Override
