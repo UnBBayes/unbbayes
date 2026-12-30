@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.function.IntPredicate;
 
 import javax.swing.SwingConstants;
 import javax.swing.AbstractAction;
@@ -24,8 +25,11 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -63,6 +67,12 @@ final class BeliefDetails extends JPanel {
 	/** The first line of a node whose numbers assume choices. */
 	private final WrappedText assumed = new WrappedText(true);
 	private final JLabel statesTitle = new JLabel();
+	/** From so many states on, a field filters them. */
+	private static final int MANY_STATES = 10;
+	private final JTextField stateFilter = new JTextField();
+	private final WrappedText noState = new WrappedText(true);
+	/** Whether this node has bars, when its states aren't filtered away. */
+	private boolean barsShown;
 	private final NodeBars bars;
 	private final JLabel legend;
 	private final WrappedText sentence = new WrappedText(false);
@@ -108,6 +118,43 @@ final class BeliefDetails extends JPanel {
 		bars.setName("beliefBars");
 		bars.setObserver(observer);
 		bars.setMenu(menu);
+		stateFilter.setName("filterStates");
+		String filterName = words.getString("detailsStateFilter");
+		stateFilter.getAccessibleContext().setAccessibleName(filterName);
+		stateFilter.putClientProperty("JTextField.placeholderText", filterName);
+		stateFilter.putClientProperty("JTextField.showClearButton", true);
+		stateFilter.getDocument().addDocumentListener(new DocumentListener() {
+			@Override
+			public void insertUpdate(DocumentEvent e) {
+				applyFilter();
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				applyFilter();
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent e) {
+				// only the text counts
+			}
+		});
+		stateFilter.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "clearFilter");
+		stateFilter.getActionMap().put("clearFilter", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			/** Off when there is nothing to clear, so that Esc can mean something else to the window. */
+			@Override
+			public boolean isEnabled() {
+				return !stateFilter.getText().isEmpty();
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				stateFilter.setText("");
+			}
+		});
+		noState.setName("noState");
 		legend = new JLabel(words.getString("detailsBefore"), new BeforeMark(), JLabel.LEADING);
 		clickName.setWords(words.getString("detailsClickName"));
 		sentence.setName("whatChanged");
@@ -151,7 +198,7 @@ final class BeliefDetails extends JPanel {
 		closeLine.setOpaque(false);
 		closeLine.add(closeTitle, BorderLayout.CENTER);
 		closeLine.add(accuracy, BorderLayout.EAST);
-		for (JComponent each : new JComponent[] {size, assumed, statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine,
+		for (JComponent each : new JComponent[] {size, assumed, statesTitle, stateFilter, bars, noState, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine,
 				parents, noParents, editBelow, closeLine, closeWhy, below}) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			JPanel line = new Line(each);
@@ -220,6 +267,9 @@ final class BeliefDetails extends JPanel {
 		if (knownNode != null && knownNode != node) {
 			leaveNumber();
 		}
+		if (node != this.node) {
+			stateFilter.setText("");
+		}
 		this.node = node;
 		boolean number = node != null && shown.isNumber(node);
 		// a utility has nothing to observe; a decision, and a node after an open one, can have no probabilities
@@ -232,7 +282,7 @@ final class BeliefDetails extends JPanel {
 		show(statesTitle, true);
 		((Line) statesTitle.getParent()).setSpaceAbove(one ? 8 : 20);
 		show(statesTitle, !one || probable);
-		show(bars, one && !number && probable);
+		barsShown = one && !number && probable;
 		show(legend, one && !number && counts && probable && compared);
 		show(numberPart, number);
 		show(clickName, !one);
@@ -279,6 +329,7 @@ final class BeliefDetails extends JPanel {
 			show(parents, false);
 			show(noParents, false);
 		}
+		applyFilter();
 		showClose(number);
 		revalidate();
 		repaint();
@@ -479,6 +530,26 @@ final class BeliefDetails extends JPanel {
 		showChosen();
 	}
 
+	/** Shows the states whose name has what was typed; what is chosen stays. */
+	private void applyFilter() {
+		boolean many = node instanceof TreeVariable && !shown.isNumber(node) && shown.getStates(node).size() >= MANY_STATES;
+		String typed = many ? stateFilter.getText().trim() : "";
+		String wanted = NodeListPanel.simple(typed);
+		Node of = node;
+		IntPredicate matches = state -> NodeListPanel.simple(of.getStateAt(state)).contains(wanted);
+		bars.setFilter(wanted.isEmpty() ? null : matches);
+		boolean none = !wanted.isEmpty() && shown.getStates(node).stream().noneMatch(matches::test);
+		for (Choice each : all) {
+			boolean state = each.getName().startsWith("knowState");
+			each.setVisible(!state || wanted.isEmpty() || each.isSelected() || matches.test(each.observation.getState()));
+		}
+		show(stateFilter, many);
+		show(bars, barsShown && !none);
+		show(noState, none);
+		noState.setWords(none ? MessageFormat.format(words.getString("detailsNoState"), typed) : "");
+		choices.revalidate();
+	}
+
 	private boolean isChosen(Choice choice, Observation observation) {
 		return "knowUncertain".equals(choice.getName()) ? observation != null && observation.getLikelihood() != null
 				: Objects.equals(choice.observation, observation);
@@ -556,9 +627,9 @@ final class BeliefDetails extends JPanel {
 		for (Choice each : all) {
 			each.setFont(PartButton.font(Font.PLAIN, 13));
 		}
-		JComponent[] parts = {assumed, statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine, parents, noParents, editBelow,
+		JComponent[] parts = {assumed, statesTitle, stateFilter, bars, noState, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine, parents, noParents, editBelow,
 				closeLine, closeWhy, below};
-		int[] spaces = {8, 8, 4, 6, 8, 10, 4, 8, 4, 8, 22, 4, 8, 22, 4, 4, 4, 22, 4, 22};
+		int[] spaces = {8, 8, 8, 4, 4, 6, 8, 10, 4, 8, 4, 8, 22, 4, 8, 22, 4, 4, 4, 22, 4, 22};
 		for (int i = 0; i < parts.length; i++) {
 			((Line) parts[i].getParent()).setSpaceAbove(spaces[i]);
 		}
