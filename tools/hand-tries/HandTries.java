@@ -275,7 +275,8 @@ public final class HandTries {
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
 			click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
 			Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
-			click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c)))));
+			click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c))
+					&& javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.plaf.basic.BasicInternalFrameTitlePane.class, c) != null)));
 			waitFor("the editor to close", () -> named("mfragCanvas") == null ? Boolean.TRUE : null);
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
@@ -456,7 +457,7 @@ public final class HandTries {
 					Component top = javax.swing.SwingUtilities.getDeepestComponentAt(javax.swing.SwingUtilities.getWindowAncestor(canvas),
 							at.x + x - javax.swing.SwingUtilities.getWindowAncestor(canvas).getX(),
 							at.y + y - javax.swing.SwingUtilities.getWindowAncestor(canvas).getY());
-					if (free && top != null && javax.swing.SwingUtilities.isDescendingFrom(top, canvas)) {
+					if (free && top == canvas) {
 						say("empty spot " + x + "," + y + " of " + seen + " at zoom " + call(canvas, "getZoom") + ": " + top.getClass().getName());
 						return new Point(at.x + x, at.y + y);
 					}
