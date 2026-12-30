@@ -116,6 +116,15 @@ case "$editor" in
 	"plugin.xml unbbayes.prs.mebn.editor-"*.jar" ") ;;
 	*) early+=("MEBN's ZIP lacks the editor's plugin.xml and jar (found: ${editor:-nothing})") ;;
 esac
+# The editor and MEBN ask for the same major version of the core: with a different one, the editor doesn't load and nothing says so.
+core_major() {
+	sed -n 's:.*plugin-id="unbbayes.util.extension.core" plugin-version="\([0-9]*\)\..*:\1:p' "$1" 2>/dev/null | head -1
+}
+mebn_major="$(core_major "$(ls -d "$ZIPS"/unbbayes.prs.mebn-*-dist/unbbayes.prs.mebn-*/plugin.xml 2>/dev/null | head -1)")"
+editor_major="$(core_major "$(ls -d "$ZIPS"/unbbayes.prs.mebn-*-dist/unbbayes.prs.mebn.editor/plugin.xml 2>/dev/null | head -1)")"
+if [ -z "$mebn_major" ] || [ "$mebn_major" != "$editor_major" ]; then
+	early+=("MEBN asks for core ${mebn_major:-?}.x and the editor for ${editor_major:-?}.x: they must name the same major version")
+fi
 while IFS= read -r jar; do
 	case "$jar" in
 		*/unbbayes.prs.mebn-*-dist/unbbayes.prs.mebn.editor/unbbayes.prs.mebn.editor-*.jar) continue ;;

@@ -466,7 +466,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"optionAliases", "Permitir aliases de n\u00f3s residentes para outros tipos"},
 			{"optionAliasesLine", "Tamb\u00e9m chamado de polimorfismo. Ainda em teste."},
 			{"optionClassicEditor", "Abrir os modelos no editor cl\u00e1ssico"},
-			{"optionClassicEditorLine", "Vale para os modelos que voc\u00ea abrir daqui em diante."},
+			{"optionClassicEditorLine", "Vale para os modelos que voc\u00ea abrir ou criar daqui em diante."},
 			{"arguments", "Argumentos"},
 			{"states", "Estados"},
 			{"editMore", "Editar\u2026"},

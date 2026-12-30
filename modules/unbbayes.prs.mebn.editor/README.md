@@ -13,6 +13,10 @@ and run `tools/plugin-check/check-plugins.sh --no-build` on **that** ZIP before 
 first published MEBN that has the editor in it, the tries by hand (#2967) and #4746 are done. A release that has to go out earlier goes out
 without the folder `unbbayes.prs.mebn.editor/`.
 
+When MEBN moves to Core 5.0, **both** descriptors change their core line to `5.0.0`: `unbbayes.prs.mebn` and `unbbayes.prs.mebn.editor`. Core 5.0
+refuses a plug-in that asks for a 4.x. If only MEBN's changes, the editor doesn't load and the option is hidden without a word;
+`check-plugins.sh` fails when the two name different major versions.
+
 | Class | What it is |
 |---|---|
 | `MEBN2Editor` | How MEBN opens models in this editor (the extension point `NewEditor`) |

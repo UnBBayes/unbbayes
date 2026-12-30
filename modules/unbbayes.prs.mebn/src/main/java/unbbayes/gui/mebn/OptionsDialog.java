@@ -256,6 +256,7 @@ public class OptionsDialog extends JDialog {
 		if (EditorChoice.installed() != null) { // without the new editor there is nothing to choose
 			classicEditorCheckbox = new JCheckBox(resource.getString("openInClassicEditor"), EditorChoice.isClassic());
 			classicEditorCheckbox.setName("openInClassicEditor");
+			classicEditorCheckbox.setToolTipText(resource.getString("openInClassicEditorToolTip"));
 			miscellaneousPanel.add(classicEditorCheckbox);
 		}
 
