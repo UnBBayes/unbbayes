@@ -1252,6 +1252,11 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
       if (!clip || !data) {
         return false;
       }
+      // a student's copy gives the teacher nothing to take away (#3892, design §6)
+      if (teacher) {
+        setNotice(messages.nodesNotCopied);
+        return true; // the event is stopped, so nothing reaches the clipboard
+      }
       data.setData('text/plain', JSON.stringify(clip));
       pastes.current = 0;
       if (cut && canEdit) {
@@ -1270,7 +1275,7 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
       }
       return true;
     },
-    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages],
+    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages, teacher],
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
@@ -1345,7 +1350,7 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
   const printNetwork = useCallback(async () => {
     const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
     const shown = flow.getNodes();
-    if (!doc || !viewport || shown.length === 0) {
+    if (teacher || !doc || !viewport || shown.length === 0) {
       return;
     }
     try {
@@ -1356,7 +1361,7 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
     } catch (error) {
       setNotice(messages.printFailed(error instanceof Error ? error.message : String(error)));
     }
-  }, [doc, flow, messages]);
+  }, [doc, flow, messages, teacher]);
 
   useEffect(() => {
     printRef.current = () => void printNetwork();
@@ -1412,9 +1417,10 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
     });
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
-    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
-    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
-    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
+    const keeps = !teacher && doc.nodes.length > 0; // the teacher of a homework takes nothing away (#3892)
+    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, keeps);
+    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, keeps);
+    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', keeps);
     add('fit', messages.fitView, () => fit());
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
@@ -1436,10 +1442,10 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
       node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
       node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), analyses && n.type === 'chance' && doc.evidence[n.name] === undefined);
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name), analyses);
-      node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
+      node('print-table', messages.printTable, () => printTable(n.name), !teacher && n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status, model]);
+  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status, model, teacher]);
 
   const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
     : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
@@ -1508,10 +1514,10 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
         title={doc?.name ?? messages.title}
         badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
-        onShare={model ? model.copyLink : canAskToShare ? share : undefined}
+        onShare={model ? model.copyLink : canAskToShare && !teacher ? share : undefined}
         shareLabel={model ? messages.gallery.copyLink : undefined}
         exports={
-          doc
+          doc && !teacher
             ? [
                 // a model has no file of its own to download yet: a copy has
                 ...(model
@@ -1676,7 +1682,7 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
             pEvidence={pEvidence}
             onClearAll={clearAll && canEdit ? () => send(clearAll) : null}
             onLoadEvidence={canEdit ? (file) => void loadEvidence(file) : null}
-            onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
+            onSaveEvidence={!teacher && Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
             onFind={findInList}
             onClose={toggleLeftPanel}
             waiting={!leftShown}
