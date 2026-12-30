@@ -23,6 +23,7 @@ import javax.swing.JTextArea;
 import javax.swing.UIManager;
 
 import unbbayes.controller.ConfigurationsController;
+import unbbayes.draw.CanvasPalette;
 import unbbayes.io.BaseIO;
 import unbbayes.io.DneIO;
 import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
@@ -196,7 +197,7 @@ public final class OpenAs {
 		below.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
 		below.add(remember, BorderLayout.NORTH);
 		JLabel again = new JLabel(text("openAsAgain"));
-		again.setForeground(UIManager.getColor("Label.disabledForeground"));
+		again.setForeground(CanvasPalette.current().mutedText());
 		Icon box = UIManager.getIcon("CheckBox.icon");
 		int indent = remember.getInsets().left + (box == null ? 0 : box.getIconWidth()) + remember.getIconTextGap();
 		again.setBorder(BorderFactory.createEmptyBorder(2, indent, 0, 0)); // under the box's words
