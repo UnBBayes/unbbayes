@@ -482,12 +482,12 @@ class QueryPanel extends JPanel {
 	 *
 	 * @param text  the question; null to take the offer away
 	 * @param line  what a click loads; may be empty
-	 * @param stands whether what it asks about is still in the model
+	 * @param stands whether it can be taken up now: it is hidden while not
 	 * @param use   loads it into the form
 	 */
 	void suggest(String text, String line, BooleanSupplier stands, Runnable use) {
 		suggested.removeAll();
-		suggestionStands = stands;
+		suggestionStands = text == null ? null : stands;
 		if (text != null) {
 			JTextArea heading = Look.wrapped(words.get("askTry"));
 			Look.theme(heading, Font.BOLD, 0, false);
@@ -503,14 +503,23 @@ class QueryPanel extends JPanel {
 			suggested.add(Box.createVerticalStrut(UIScale.scale(6)));
 			suggested.add(card);
 		}
-		suggested.setVisible(text != null);
-		nodeTitle.setText(words.get(text == null ? "askWhat" : "askOrChoose"));
+		showSuggestion();
 		revalidate();
 		repaint();
 	}
 
-	/** @return the button of the suggested question, or null */
+	/** Shows the offered question while it can be taken up. */
+	private void showSuggestion() {
+		boolean shows = suggestionStands != null && suggestionStands.getAsBoolean();
+		suggested.setVisible(shows);
+		nodeTitle.setText(words.get(shows ? "askOrChoose" : "askWhat"));
+	}
+
+	/** @return the button of the suggested question, or null if none shows */
 	JButton suggestion() {
+		if (!suggested.isVisible()) {
+			return null;
+		}
 		for (Component part : suggested.getComponents()) {
 			if (part instanceof JButton) {
 				return (JButton) part;
@@ -531,9 +540,7 @@ class QueryPanel extends JPanel {
 		if (addResident == null) {
 			return; // it is being made
 		}
-		if (suggestionStands != null && !suggestionStands.getAsBoolean()) {
-			suggest(null, null, null, null);
-		}
+		showSuggestion();
 		boolean empty = evidence.nodes().isEmpty();
 		nodeTitle.setVisible(!empty);
 		filter.setVisible(!empty);

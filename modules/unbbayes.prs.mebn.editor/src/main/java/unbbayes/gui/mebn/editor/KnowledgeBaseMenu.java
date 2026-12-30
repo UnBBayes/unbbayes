@@ -445,6 +445,11 @@ class KnowledgeBaseMenu {
 		return sets;
 	}
 
+	/** @return whether what is loaded is this set of the example, as it was loaded */
+	boolean holds(File file) {
+		return file.equals(set) && AsOpened.of(commands.getModel()).equals(asSet);
+	}
+
 	/**
 	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
 	 * about first. If the file can't be read, what was there stays.

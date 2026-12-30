@@ -3118,10 +3118,18 @@ public class MEBNEditor extends JPanel {
 				() -> stands(question), () -> useQuestion(question));
 	}
 
-	/** Whether the node, and after a click the entities, are still there under the names the question has. */
+	/**
+	 * Whether the question can be taken up: its node is there, its evidence can be loaded (not after <i>Save as</i>, when the
+	 * model is the user's), and after a click no entity of it was renamed or deleted. With no entity left, as after
+	 * <i>Clear</i>, a click brings them back.
+	 */
 	private boolean stands(ExampleQuestion question) {
-		return residentNode(question.node) != null
-				&& (!usedQuestion || question.arguments.stream().allMatch(name -> entities.find(name) != null));
+		return residentNode(question.node) != null && (question.evidence == null || setOf(question.evidence) != null)
+				&& (!usedQuestion || entities.count() == 0 || hasEntities(question));
+	}
+
+	private boolean hasEntities(ExampleQuestion question) {
+		return question.arguments.stream().allMatch(name -> entities.find(name) != null);
 	}
 
 	private KnowledgeBaseMenu.ExampleSet setOf(File file) {
@@ -3139,14 +3147,19 @@ public class MEBNEditor extends JPanel {
 
 	/** Loads the question's evidence and fills the form in. It doesn't ask, so that people see what a question is made of. */
 	private void useQuestion(ExampleQuestion question) {
-		KnowledgeBaseMenu.ExampleSet set = setOf(question.evidence);
-		if (set != null) {
-			knowledgeBase.loadSet(set);
+		if (question.evidence != null) {
+			KnowledgeBaseMenu.ExampleSet set = setOf(question.evidence);
+			if (set != null) {
+				knowledgeBase.loadSet(set);
+			}
 			queryPanel.refresh();
+			// the form is filled only with the evidence loaded: not if the user kept theirs or the file couldn't be read
+			if (set == null || !knowledgeBase.holds(set.file())) {
+				return;
+			}
 		}
 		ResidentNode node = residentNode(question.node);
-		// not there if the user kept what was loaded, or the file couldn't be read
-		if (node != null && question.arguments.stream().allMatch(name -> entities.find(name) != null)) {
+		if (node != null && hasEntities(question)) {
 			queryPanel.setQuestion(node, question.arguments);
 			usedQuestion = true;
 			queryPanel.focusAsk();

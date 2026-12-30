@@ -25,6 +25,8 @@ import org.junit.Test;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.OpenedExample;
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 
 /** The editor of an example that was opened, with its question to try (#4747). */
@@ -101,10 +103,46 @@ public class ExampleQuestionEditorTest {
 			assertNotNull("Ask is open with the question", offered);
 			assertNull("no node is picked yet", editor.getQueryPanel().getNode());
 			offered.doClick();
+			assertEquals("the set's observations are loaded", 36, observations());
 			assertEquals("HarmPotential", editor.getQueryPanel().getNode().getName());
 			assertEquals(Arrays.asList("ST4", "T1"), editor.getQueryPanel().getNames());
 			assertNotNull("it stays until the first answer", editor.getQueryPanel().suggestion());
 		});
+	}
+
+	@Test
+	public void aClickAfterClearingLoadsAgainAndOneThatLoadsNothingFillsNothing() throws Exception {
+		open(1280);
+		SwingUtilities.invokeAndWait(() -> {
+			editor.setConfirm(question -> true);
+			JButton offered = editor.getQueryPanel().suggestion();
+			offered.doClick();
+			editor.getKnowledgeBase().clear();
+			editor.getQueryPanel().refresh();
+			assertEquals(0, observations());
+			assertNotNull("it stays until the first answer", editor.getQueryPanel().suggestion());
+			editor.getQueryPanel().suggestion().doClick();
+			assertEquals(36, observations());
+
+			// after Save as the model is the user's: no set, so no question, and an old card fills nothing
+			editor.getKnowledgeBase().clear();
+			window.setFile(new File("target/a-copy.ubf"));
+			editor.getQueryPanel().setNode(null);
+			offered.doClick();
+			assertEquals(0, observations());
+			assertNull(editor.getQueryPanel().getNode());
+			assertNull(editor.getQueryPanel().suggestion());
+		});
+	}
+
+	private int observations() {
+		int found = 0;
+		for (MFrag mfrag : editor.getModel().getMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				found += node.getRandomVariableFindingList().size();
+			}
+		}
+		return found;
 	}
 
 	@Test
