@@ -1,5 +1,7 @@
 package unbbayes.prs.bn.inference.extension.edge;
 
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -116,7 +118,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 			Map<Edge, Float> map = (Map<Edge, Float>) net.getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME);
 			if (map == null) {
 				// instantiate, if not created yet
-				map = new HashMap<Edge, Float>();
+				map = new IdentityHashMap<Edge, Float>(); // by the edge itself: a renamed node changes its hash
 			}
 
 			// add the current value to the map
@@ -223,7 +225,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 	public Map<Edge, Float> getAllStrength() {
 		try {
 			// return a copy of the map (do not allow changes to original map)
-			return new HashMap<>(
+			return new LinkedHashMap<>(
 					(Map<Edge, Float>) getNetwork().getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME));
 		} catch (Exception e) {
 			Debug.println(getClass(), "Could not read the property " + EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
@@ -271,7 +273,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		if (net != null) {
 			if (mainStates == null) {
 				// initialize the map
-				mainStates = new HashMap<INode, Integer>();
+				mainStates = new LinkedHashMap<INode, Integer>();
 			}
 			if (mainStates.isEmpty()) {
 				try {

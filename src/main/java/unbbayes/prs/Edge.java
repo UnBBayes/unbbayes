@@ -1,5 +1,6 @@
 package unbbayes.prs;
 
+import java.util.Objects;
 import java.awt.Color;
 import java.awt.geom.Point2D;
 
@@ -341,9 +342,16 @@ public class Edge implements java.io.Serializable {
 	}
 	
 
+	/**
+	 * Fits {@link #equals(Object)}: it comes from the two nodes, and it is the same in either direction, so that an edge is
+	 * still found in a set after {@link #changeDirection()} (issue #37).
+	 * <p>
+	 * The hash follows the nodes' names, so it changes when a node is renamed: a map that must keep its edges through that
+	 * has to go by the object ({@link java.util.IdentityHashMap}).
+	 */
 	@Override
 	public int hashCode() {
-		return super.hashCode();
+		return Objects.hashCode(node1) + Objects.hashCode(node2);
 	}
 
 }

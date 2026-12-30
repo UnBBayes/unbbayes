@@ -1,5 +1,6 @@
 package unbbayes.prs.bn.sensitivity;
 
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -144,9 +145,9 @@ public class SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm
 
 		// initialize the main data structures
 		// statistics to fill
-		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = new HashMap<ProbabilisticNode, List<StatisticalSummary>>();
+		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = new LinkedHashMap<ProbabilisticNode, List<StatisticalSummary>>();
 		// dirichlet dist
-		Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT = new HashMap<ProbabilisticNode, List<Dirichlet>>();
+		Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT = new LinkedHashMap<ProbabilisticNode, List<Dirichlet>>();
 		// backups of evidence
 		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
 		Set<String> negativeEvidenceNodeNames = new HashSet<String>();

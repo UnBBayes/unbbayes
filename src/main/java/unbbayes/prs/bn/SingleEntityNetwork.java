@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -261,7 +262,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
     public void verifyConectivity() throws Exception {
         // a set: the propagation checks the connectivity after every run (JunctionTreeAlgorithm), and a list's
         // contains made each check quadratic in the number of nodes (#2692)
-        Set<Node> visitados = new HashSet<Node>(nodeList.size() * 2);
+        Set<Node> visitados = new LinkedHashSet<Node>(nodeList.size() * 2);
         if (nodeList.size() <= 1) {
             return;
         }
