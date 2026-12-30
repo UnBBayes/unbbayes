@@ -890,6 +890,49 @@ public class NetworkService {
 	}
 
 	/**
+	 * A network as it is given as homework (#3892).
+	 *
+	 * @param name        its name
+	 * @param content     it as a .net file, without evidence
+	 * @param fromGallery the gallery model it is a copy of, as id@version; null for any other
+	 */
+	public record Given(String name, byte[] content, String fromGallery) {
+	}
+
+	/** The largest network that can be given as homework: a copy without an account then has room for more. */
+	static final int GIVEN_NODES = 40;
+	static final long GIVEN_CELLS = 1_000_000;
+
+	/**
+	 * The network as it is now, to be kept with a homework.
+	 *
+	 * @throws ActionException as reading or writing it throws; {@link ActionException#TOO_LARGE} if it has more than
+	 *                         {@value #GIVEN_NODES} nodes or {@value #GIVEN_CELLS} cells
+	 */
+	public Given given(String networkId) throws ActionException {
+		OpResult exported = exportNetwork(networkId, "net").join();
+		if (!exported.isAccepted()) {
+			throw new ActionException(exported.code(), exported.message(), exported.hint());
+		}
+		JSONObject data = exported.result().getJSONObject("data");
+		byte[] content = Base64.getDecoder().decode(data.getString("content"));
+		ProbabilisticNetwork network = NetworkFiles.read("network.net", content, Integer.MAX_VALUE).network();
+		if (network.getNodeCount() > GIVEN_NODES) {
+			throw new ActionException(ActionException.TOO_LARGE, "a network with more than " + GIVEN_NODES
+					+ " nodes can't be given as homework", "This one has " + network.getNodeCount() + ".");
+		}
+		String name = network.getName();
+		NetworkSession session = newSession(network);
+		fit(session, GIVEN_NODES, Math.min(GIVEN_CELLS, limits.compileCells()));
+		ActionResult compiled = actions.run(session, "compile", new JSONObject());
+		if (!compiled.isOk() && ActionException.TOO_LARGE.equals(compiled.getError().getCode())) {
+			throw new ActionException(ActionException.TOO_LARGE, "a network whose tables have more than " + GIVEN_CELLS
+					+ " cells can't be given as homework", "Use fewer parents per node or fewer states.");
+		}
+		return new Given(name, content, fromGallery(networkId).orElse(null));
+	}
+
+	/**
 	 * A network as the home page lists it (#904).
 	 *
 	 * @param id         the network's id
