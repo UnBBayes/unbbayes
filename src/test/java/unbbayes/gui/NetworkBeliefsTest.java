@@ -47,6 +47,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.IntFunction;
 import java.util.function.Function;
 import java.util.prefs.Preferences;
 
@@ -1662,8 +1663,103 @@ public class NetworkBeliefsTest {
 		await(() -> find(window, "updateHere").isFocusOwner());
 		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateHere")).doClick(0));
 		await(() -> beliefs().getUpdates().isRunning() && !find(window, "updateLine").isVisible());
+		assertTrue("the old cards stay faded", beliefs().getCanvas().isOutOfDate());
 		await(() -> !beliefs().getUpdates().isRunning() && beliefs().getCanvas().isFocusOwner());
-		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(find(window, "updateLine").isVisible());
+			assertFalse(beliefs().getCanvas().isOutOfDate());
+		});
+	}
+
+	/** An observation that can't be true with the others changes nothing, and the status line says why (#3001). */
+	@Test
+	public void anImpossibleObservationChangesNothingAndSaysWhy() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("L", 0);
+		float before = belief("B", 0);
+		click("E", 1); // E is yes whenever L is
+		EdtTestSupport.runOnEdt(() -> {
+			assertSaid("refusedImpossible");
+			assertEquals(1, observed().size());
+			assertFalse(node("E").hasEvidence());
+			assertEquals(before, belief("B", 0), 0);
+		});
+	}
+
+	/** A state can show 0 and still be possible: it can be observed (#3001, #2923). */
+	@Test
+	public void aPossibleStateThatShowsZeroCanBeObserved() throws Throwable {
+		open(star(23, i -> new float[] {.99f, .01f, .01f, .99f}));
+		seeBeliefs();
+		for (int i = 0; i < 23; i++) {
+			click("R" + i, 0);
+		}
+		assertEquals("shows 0", 0, belief("T", 1), 0);
+		click("T", 1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getStatus().getText(), observed().containsKey(node("T")));
+			assertEquals(1, belief("T", 1), 0);
+		});
+	}
+
+	/** Possible, but too improbable to calculate: its own words, never that it can't be true (#3001). */
+	@Test
+	public void aTooUnlikelyObservationSaysSoInItsOwnWords() throws Throwable {
+		open(star(20, i -> i < 10 ? new float[] {.98f, .02f, 1e-38f, 1} : new float[] {1e-38f, 1, .98f, .02f}));
+		seeBeliefs();
+		// the repeat in double precision settles any network this small, so it is made to run out of memory
+		Field hook = Class.forName("unbbayes.prs.bn.LogPropagation").getDeclaredField("beforeWriting");
+		hook.setAccessible(true);
+		hook.set(null, (Runnable) () -> {
+			throw new OutOfMemoryError("test");
+		});
+		try {
+			String refused = null;
+			for (int i = 0; i < 20 && refused == null; i++) { // reports that pull both ways, until one can't be calculated
+				String name = "R" + i;
+				click(name, 0);
+				refused = node(name).hasEvidence() ? null : name;
+			}
+			assertNotNull(refused);
+			EdtTestSupport.runOnEdt(() -> assertSaid("refusedTooUnlikely"));
+		} finally {
+			hook.set(null, null);
+		}
+	}
+
+	private void assertSaid(String key) {
+		String sentence = word(key, "|");
+		String status = window.getStatus().getText();
+		assertTrue(status, status.contains(sentence.substring(sentence.indexOf('|') + 1)));
+	}
+
+	/** @return a network with one cause, <i>T</i>, and so many reports of it, each with its table */
+	private static ProbabilisticNetwork star(int reports, IntFunction<float[]> tables) throws Exception {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("star");
+		ProbabilisticNode cause = report(network, "T", null, .5f, .5f);
+		for (int i = 0; i < reports; i++) {
+			report(network, "R" + i, cause, tables.apply(i));
+		}
+		return network;
+	}
+
+	private static ProbabilisticNode report(ProbabilisticNetwork network, String name, ProbabilisticNode cause,
+			float... cells) throws Exception {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.appendState("y");
+		node.appendState("n");
+		node.getProbabilityFunction().addVariable(node);
+		node.setPosition(100 + 40 * network.getNodes().size(), cause == null ? 100 : 300);
+		network.addNode(node);
+		if (cause != null) {
+			network.addEdge(new Edge(cause, node));
+		}
+		for (int i = 0; i < cells.length; i++) {
+			node.getProbabilityFunction().setValue(i, cells[i]);
+		}
+		return node;
 	}
 
 	@Test
