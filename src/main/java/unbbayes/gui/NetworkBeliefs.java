@@ -209,7 +209,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			canvas.requestFocusInWindow(); // the keyboard was on the line
 		});
 		refusal.setNames("beliefsRefusal");
-		JComponent middle = refusal.above(updateLine.above(scroll));
+		JComponent middle = refusal.above(updateLine.above(KeysLine.beliefs(canvas, words).under(scroll)));
 		middle.putClientProperty(PartKeys.FIRST, canvas);
 		columns = new EditorColumns(list, middle, panel, words);
 		panel.addCloseListener(e -> {

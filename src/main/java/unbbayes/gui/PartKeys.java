@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.KeyboardFocusManager;
+import java.awt.event.FocusEvent;
 import java.awt.event.HierarchyEvent;
 import java.awt.KeyEventDispatcher;
 import java.awt.event.InputEvent;
@@ -136,7 +137,8 @@ public final class PartKeys {
 		}
 		Component next = move(table != null ? table : from, e.isShiftDown() ? -1 : 1, window);
 		if (next != null) {
-			next.requestFocusInWindow();
+			// says that the keyboard brought the focus, which the line of keys under a canvas asks
+			next.requestFocusInWindow(e.isShiftDown() ? FocusEvent.Cause.TRAVERSAL_BACKWARD : FocusEvent.Cause.TRAVERSAL_FORWARD);
 		}
 		return true;
 	}
