@@ -17,6 +17,7 @@ import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
@@ -36,6 +37,11 @@ class Evidence {
 		this.commands = commands;
 		this.entities = entities;
 		this.words = words;
+	}
+
+	/** @return what reads a number that was typed */
+	NumberEdits getNumbers() {
+		return new NumberEdits(commands, words);
 	}
 
 	/** @return the resident nodes, by name */
@@ -76,9 +82,50 @@ class Evidence {
 		return observation.getState() instanceof SoftEvidenceEntity;
 	}
 
-	/** @return the value of an observation: a state, an entity or "uncertain" */
+	/** @return the value of an observation: a state, an entity, a number with its unit, or "uncertain" */
 	String valueOf(RandomVariableFinding observation) {
-		return isUncertain(observation) ? words.get("uncertain") : observation.getState().toString();
+		return valueOf(observation, words);
+	}
+
+	static String valueOf(RandomVariableFinding observation, Words words) {
+		Entity value = observation.getState();
+		if (value instanceof NumberEntity) {
+			double number = ((NumberEntity) value).getValue();
+			ResidentNode node = observation.getNode();
+			return node.getNumber() == null ? words.decimal(number) : NumberEdits.withUnit(number, node.getNumber().getType(), words);
+		}
+		return isUncertain(observation) ? words.get("uncertain") : value.toString();
+	}
+
+	/** @return whether the model has a node that is a number */
+	boolean hasNumber() {
+		return nodes().stream().anyMatch(NodeEdits::isNumber);
+	}
+
+	/**
+	 * What to do for a reading of a number that can be wrong, as a number can't have uncertain evidence. The example is the model's own, and
+	 * one about this node if there is one.
+	 *
+	 * @return the advice, or null on a node that is such a reading already: it depends on a number, and no number depends on it
+	 */
+	String adviceForReadings(ResidentNode node) {
+		ResidentNode reading = null, read = null;
+		boolean isReading = false;
+		for (ResidentNode child : nodes()) {
+			for (ResidentNode parent : NodeEdits.isNumber(child) ? nodes() : new ArrayList<ResidentNode>()) {
+				if (parent != child && NodeEdits.isNumber(parent) && NodeEdits.isChild(child, parent)) {
+					isReading |= child == node;
+					if (reading == null || parent == node) { // best an example that is about this node
+						reading = child;
+						read = parent;
+					}
+				}
+			}
+		}
+		if (isReading && read != node) {
+			return null;
+		}
+		return reading == null ? words.get("numberReading") : words.get("numberReadingAs", reading.getName(), read.getName());
 	}
 
 	/**
@@ -88,7 +135,8 @@ class Evidence {
 	 */
 	String say(RandomVariableFinding observation, String uncertain, String plain) {
 		return isUncertain(observation) ? words.get(uncertain, observation.getNode().getName() + "(" + about(observation) + ")")
-				: words.get(plain, observation);
+				: observation.getState() instanceof NumberEntity ? words.get(plain, observation.getNode().getName() + "(" + about(observation) + ")="
+						+ valueOf(observation)) : words.get(plain, observation);
 	}
 
 	/** @return the numbers of an uncertain observation and what they say, such as "How probable each state should be in the answer: Cruiser 20%, Frigate 80%" */
@@ -161,8 +209,8 @@ class Evidence {
 					return known.getArguments().length == 0 ? words.get("observedUncertainAlone")
 							: words.get("observedUncertain", about(known));
 				}
-				return known.getArguments().length == 0 ? words.get("observedAlreadyAlone", known.getState())
-						: words.get("observedAlready", about(known), known.getState());
+				return known.getArguments().length == 0 ? words.get("observedAlreadyAlone", valueOf(known))
+						: words.get("observedAlready", about(known), valueOf(known));
 			}
 		}
 		if (!(value instanceof SoftEvidenceEntity) && commands.refuses(value.getName())) { // a question would fail later (#3388)
