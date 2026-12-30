@@ -601,10 +601,19 @@ public class EditorWindowTest {
 				assertTrue("all of it is in the window", full.getZoom() * (place.x + place.width) <= full.getParent().getWidth() + 1);
 			}
 			java.awt.Rectangle wide = full.getContentBounds();
+			java.util.List<java.awt.Rectangle> unsaved = new java.util.ArrayList<java.awt.Rectangle>();
+			editor.getModel().getDomainMFragList().forEach(one -> unsaved.add(full.placeOf(one)));
 			MapView view = (MapView) javax.swing.SwingUtilities.getAncestorOfClass(MapView.class, full);
 			((javax.swing.JMenuItem) view.arrangeMenu().getComponent(1)).doClick();
 			java.awt.Rectangle tall = full.getContentBounds();
 			assertTrue("Arrange places the frames in a taller shape", tall.height * wide.width > wide.height * tall.width);
+			editor.getCanvas().undo();
+			for (int i = 0; i < unsaved.size(); i++) {
+				assertEquals("Undo of an Arrange puts the frames where they were", unsaved.get(i),
+						full.placeOf(editor.getModel().getDomainMFragList().get(i)));
+			}
+			editor.getCanvas().redo();
+			assertEquals("Redo arranges them again", tall, full.getContentBounds());
 			unbbayes.prs.mebn.MFrag mfrag = editor.getModel().getDomainMFragList().get(0);
 			full.select(mfrag);
 			java.awt.Rectangle before = full.placeOf(mfrag);

@@ -343,11 +343,13 @@ class MapView extends JPanel {
 	private void arrangeFrames(FramePacking.Shape shape) {
 		Map<MFrag, Point2D> before = FrameStep.placesOf(mfrags);
 		before.keySet().forEach(mfrag -> mfrag.setMapPosition(null)); // a hidden one takes a free place when it is back
+		FramePacking.Shape was = full.getShape();
 		full.setShape(shape);
 		open(mfrags);
 		full.savePlaces();
 		full.fit();
-		commands.placed(new FrameStep(before, FrameStep.placesOf(mfrags), true, words.get("arrange")));
+		commands.placed(new FrameStep(before, FrameStep.placesOf(mfrags), true, words.get("arrange"))
+				.shaped(() -> full.setShape(was), () -> full.setShape(shape)));
 	}
 
 	/** A box of the full MTheory: the menu stays open, so that the drawing shows at once what the box does. */

@@ -19,6 +19,8 @@ final class FrameStep extends AbstractUndoableEdit {
 	private final String name;
 	/** Runs after <i>Undo</i> or <i>Redo</i> has put the places back. */
 	private transient Runnable then = () -> { };
+	/** What else <i>Undo</i> and <i>Redo</i> put back, before the places: an <i>Arrange</i> changes the shape too. */
+	private transient Runnable back = () -> { }, again = () -> { };
 
 	FrameStep(Map<MFrag, Point2D> before, Map<MFrag, Point2D> after, boolean arranged, String name) {
 		this.before = before;
@@ -44,8 +46,21 @@ final class FrameStep extends AbstractUndoableEdit {
 		then = shown;
 	}
 
+	/**
+	 * The frames without a saved place are placed by the shape in use, so an <i>Arrange</i> takes that with it.
+	 *
+	 * @param undone runs when the step is taken back
+	 * @param redone runs when it is done again
+	 */
+	FrameStep shaped(Runnable undone, Runnable redone) {
+		back = undone;
+		again = redone;
+		return this;
+	}
+
 	/** Puts the places of before the step back into the model. */
 	void takeBack() {
+		back.run();
 		before.forEach(MFrag::setMapPosition);
 	}
 
@@ -59,6 +74,7 @@ final class FrameStep extends AbstractUndoableEdit {
 	@Override
 	public void redo() {
 		super.redo();
+		again.run();
 		after.forEach(MFrag::setMapPosition);
 		then.run();
 	}
