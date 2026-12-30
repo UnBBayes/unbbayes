@@ -384,8 +384,8 @@ public final class Prowl2Mockups {
 					DesignKit.note(t("<b>Nothing answers at http://localhost:7200/.</b> Is GraphDB running? Start it and choose Connect again, or check the address.", "<b>Nada responde em http://localhost:7200/.</b> O GraphDB está em execução? Inicie-o e escolha Conectar de novo, ou confira o endereço."), 392, true)));
 		} else {
 			if (on == 1) {
-				c.addAll(List.of(DesignKit.section(t("Reasoner", "Raciocinador")), g(4), DesignKit.wrapped(t("The program that finds what follows from the facts.", "O programa que descobre o que decorre dos fatos."), 392, 12f, DesignKit.p.mutedText()), g(6), CoreMockups.radio("HermiT 1.3.1", true), g(2),
-						CoreMockups.radio(t("None: use only the facts written in the ontology", "Nenhum: usar só os fatos escritos na ontologia"), false), g(16)));
+				c.addAll(List.of(DesignKit.section(t("Reasoner", "Raciocinador")), g(4), DesignKit.wrapped(t("The program that finds what follows from the facts.", "O programa que descobre o que decorre dos fatos."), 392, 12f, DesignKit.p.mutedText()), g(6), CoreMockups.radio(t("None: use only the facts written in the ontology", "Nenhum: usar só os fatos escritos na ontologia"), false), g(2),
+						CoreMockups.radio("HermiT 1.3.1", true), g(16)));
 			}
 			c.addAll(List.of(DesignKit.section(t("Settings", "Configurações")), g(6), CoreMockups.box(t("Keep the facts in a separate ontology file", "Guardar os fatos em um arquivo de ontologia separado"), on == 3),
 					DesignKit.pad(on == 3 ? DesignKit.column(DesignKit.row(8, DesignKit.field("VehicleFacts.owl", ""), DesignKit.button(t("Choose…", "Escolher…"))), g(5), DesignKit.caption(t("Load evidence and Save evidence ask for the file, and suggest this one.", "Carregar e Salvar evidências perguntam o arquivo e sugerem este.")))
