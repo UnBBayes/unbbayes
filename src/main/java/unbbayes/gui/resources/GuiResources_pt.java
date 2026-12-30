@@ -346,6 +346,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"refusedOnlyCorrectTables","Corrija os n\u00fameros nas tabelas."},
         {"refusedScaleOne","Fazer somar 1 e compilar"},
         {"refusedScaleMany","Fazer somar 1 e compilar"},
+        {"refusedLineTables","Rede não compilada: {0} colunas em {1} tabelas não somam 1"},
+        {"refusedLineCorrect","Rede não compilada: uma tabela precisa de correção"},
         {"refusedShow","Mostrar a tabela"},
         {"evidenceTreeOrderMenu","Ordem da Árvore de Evidências"},
         {"evidenceTreeOrderGraph","Posição no Grafo"},

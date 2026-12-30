@@ -5,7 +5,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNotNull;
 
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import java.awt.Container;
+import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -224,5 +229,71 @@ public class RefusedTablesTest {
 				+ "In the table of Wet, the column Rain = no has a negative number. In all, 2 columns in this table are marked.\n\n"
 				+ "Correct the numbers in the table.\n[Show the table]"), messages);
 		assertArrayEquals(new float[] {0.9f, 0.9f, 1.2f, -0.2f}, values(wet), 0f);
+	}
+
+	/** In the new window there is no message: the table opens, and a line above the canvas has the way out (#2987). */
+	@Test
+	public void theNewWindowHasALineAboveTheCanvas() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(rain, 0f, 0f);
+			compile();
+			assertEquals("no message", 0, messages.size());
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals("! Not compiled: 2 columns in 2 tables don't add up to 1", ((JLabel) inLine("modelRefusalText")).getText());
+				JButton out = (JButton) inLine("modelRefusalButton");
+				assertEquals("Make them add up to 1 and compile", out.getText());
+				assertFalse("never the default", out.isDefaultCapable());
+				out.doClick(0);
+			});
+			CompilationThread.t.join(60000);
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertTrue(window.isCompiled());
+				assertNull("the line is gone", inLine("modelRefusalText"));
+			});
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	@Test
+	public void theLineGoesWithTheNextChangeAndWithEsc() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.9f, 1.2f, -0.2f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals("! Not compiled: a table needs correcting", ((JLabel) inLine("modelRefusalText")).getText());
+				assertNull("only the user can correct it", inLine("modelRefusalButton"));
+				window.getTable().getTable().setValueAt("0.1", 1, 1);
+			});
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> assertNull(inLine("modelRefusalText")));
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				assertNotNull(inLine("modelRefusalText"));
+				ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+				dock.getActionMap().get("closeTable").actionPerformed(null);
+				assertNull("Esc takes the line first", inLine("modelRefusalText"));
+				assertTrue("and leaves the table", dock.isOpen());
+			});
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	/** @return the part of the line above the canvas with this name, or null while the line isn't there */
+	private Component inLine(String name) {
+		for (Component part : window.getNetWindowEdition().getTableDock().getComponents()) {
+			if ("modelRefusal".equals(part.getName()) && part.isVisible()) {
+				for (Component in : ((Container) part).getComponents()) {
+					if (name.equals(in.getName())) {
+						return in;
+					}
+				}
+			}
+		}
+		return null;
 	}
 }

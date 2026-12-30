@@ -23,7 +23,9 @@ import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
 
@@ -56,6 +58,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TableCheck;
+import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -95,8 +98,16 @@ class ModelTableDock extends JPanel {
 	/** the table of a chance node that is shown, or null */
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
-	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
+	private final TableModelListener changed = e -> SwingUtilities.invokeLater(() -> {
+		hideRefusal(); // the line speaks of the tables as they were
+		check();
+	});
 	private Runnable whenChecked = () -> { };
+	/** why the network didn't compile, above the canvas; hidden while there is nothing to say */
+	private final JPanel refusal = new JPanel();
+	/** the tables that the line speaks of, and how many columns were wrong in them; null while there is no line */
+	private Set<Node> refusedNodes;
+	private int refusedColumns;
 	/** the node whose table is here, or null */
 	private Node owned;
 	/** what {@link #say} shows, or null */
@@ -196,6 +207,11 @@ class ModelTableDock extends JPanel {
 		head.add(line, BorderLayout.CENTER);
 		head.add(end, BorderLayout.EAST);
 		place.add(head, BorderLayout.NORTH);
+		refusal.setName("modelRefusal");
+		refusal.setLayout(new BoxLayout(refusal, BoxLayout.LINE_AXIS));
+		refusal.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
+		refusal.setVisible(false);
+		add(refusal, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
 		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
 
@@ -215,7 +231,11 @@ class ModelTableDock extends JPanel {
 				if (e != null && e.getSource() instanceof JTable && ((JTable) e.getSource()).isEditing()) {
 					((JTable) e.getSource()).getCellEditor().cancelCellEditing();
 				} else {
+					if (refusedNodes != null) {
+					hideRefusal(); // Esc takes the line away first
+				} else {
 					close();
+				}
 				}
 			}
 		});
@@ -346,6 +366,9 @@ class ModelTableDock extends JPanel {
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
 		whenChecked.run();
+		if (refusedNodes != null && wrongColumns(refusedNodes) != refusedColumns) {
+			hideRefusal(); // Fill, Undo or the button changed one of them
+		}
 		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
 			problem.setText("! " + said);
 			problem.getAccessibleContext().setAccessibleName(said); // a screen reader gets the sentence without the sign
@@ -548,6 +571,59 @@ class ModelTableDock extends JPanel {
 		String key = owner.getType() == Node.UTILITY_NODE_TYPE ? "modelTableOfValues"
 				: owner.getType() == Node.DECISION_NODE_TYPE ? "modelTableOfOptions" : "modelTableOf";
 		return MessageFormat.format(words.getString(key), NamesPreference.fullNameOf(owner));
+	}
+
+	/**
+	 * Says above the canvas why the network didn't compile (#4250). The line goes away with the next change to one of these
+	 * tables, or with Esc.
+	 *
+	 * @param button the words of the way out, or null when only the user can correct the tables
+	 * @param does what the way out does, for its tooltip; null with no button
+	 */
+	void showRefusal(TablesRefusedException refused, String text, String button, String does, Runnable wayOut) {
+		refusal.removeAll();
+		JLabel says = new JLabel("! " + text);
+		says.setName("modelRefusalText");
+		says.setFont(says.getFont().deriveFont(Font.BOLD));
+		says.setForeground(CanvasPalette.current().warning());
+		says.getAccessibleContext().setAccessibleName(text);
+		says.setToolTipText(text); // whole, also when the window cuts it
+		refusal.add(says);
+		if (button != null) {
+			JButton out = new JButton(button);
+			out.setName("modelRefusalButton");
+			out.setToolTipText(does);
+			out.setDefaultCapable(false); // it changes numbers that the user typed
+			out.addActionListener(e -> {
+				endEditing();
+				hideRefusal();
+				wayOut.run();
+			});
+			refusal.add(Box.createHorizontalStrut(UIScale.scale(12)));
+			refusal.add(out);
+		}
+		refusedNodes = new HashSet<Node>(refused.getNodes());
+		refusedColumns = wrongColumns(refusedNodes);
+		refusal.setVisible(true);
+		revalidate();
+		repaint();
+	}
+
+	private static int wrongColumns(Set<Node> nodes) {
+		int wrong = 0;
+		for (Node node : nodes) {
+			wrong += TableCheck.wrongColumnsOf(((ProbabilisticNode) node).getProbabilityFunction()).size();
+		}
+		return wrong;
+	}
+
+	private void hideRefusal() {
+		if (refusedNodes != null) {
+			refusedNodes = null;
+			refusal.setVisible(false);
+			revalidate();
+			repaint();
+		}
 	}
 
 	/** Opens the table. @return false if there is no table to open */

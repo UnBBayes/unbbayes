@@ -348,6 +348,8 @@ public class GuiResources extends ListResourceBundle {
         {"refusedOnlyCorrectTables","Correct the numbers in the tables."},
         {"refusedScaleOne","Make it add up to 1 and compile"},
         {"refusedScaleMany","Make them add up to 1 and compile"},
+        {"refusedLineTables","Not compiled: {0} columns in {1} tables don't add up to 1"},
+        {"refusedLineCorrect","Not compiled: a table needs correcting"},
         {"refusedShow","Show the table"},
         {"evidenceTreeOrderMenu","Evidence Tree Order"},
         {"evidenceTreeOrderGraph","Graph Position"},
