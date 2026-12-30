@@ -106,6 +106,7 @@ public class Resources_pt extends GuiResources_pt {
 		{"barrenNodePrunerCheckBoxLabel" , " Podar nós improdutivos "},
 		{"dseparatedNodePrunerCheckBoxLabel" , " Podar nós d-separados do(s) nó(s) principal(is) "},
 		{"mainPanelBorderTitle" , "Selecione as funcionalidades a habilitar"},
+		{"recursiveLimitRefused", "\"{0}\" n\u00E3o \u00E9 um n\u00FAmero inteiro positivo. O limite continua {1}."},
 		{"recursiveLimitBorderTitle" , "Limite de profundidade na recursividade"},
 		{"simpleContextUncertaintyLabel" , " Habilitar incerteza em nós de contexto com predicados booleanos "},
 		

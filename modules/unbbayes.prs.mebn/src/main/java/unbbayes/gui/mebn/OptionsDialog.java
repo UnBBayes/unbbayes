@@ -766,7 +766,7 @@ public class OptionsDialog extends JDialog {
 			this.getKbRadioPanel().add(radioItem);
 			
 			// use class equivalency to update the currently selected option
-			if (this.getController().getKnowledgeBase().getClass().equals(this.getKbToOptionMap().get(radioItem).getKB().getClass())) {
+			if (this.getController().getKnowledgeBase().getClass().getName().equals(this.getKbToOptionMap().get(radioItem).getKB().getClass().getName())) {
 				radioItem.doClick();
 				this.lastConfirmedKBOption = radioItem;
 				this.lastSelectedKBOption = radioItem;
@@ -804,7 +804,7 @@ public class OptionsDialog extends JDialog {
 			this.getSSBNRadioPanel().add(radioItem);
 			
 			// use class equivalency to update the currently selected option
-			if (this.getController().getSSBNGenerator().getClass().equals(this.getSSBNToOptionMap().get(radioItem).getSSBNGenerator().getClass())) {
+			if (this.getController().getSSBNGenerator().getClass().getName().equals(this.getSSBNToOptionMap().get(radioItem).getSSBNGenerator().getClass().getName())) {
 				radioItem.doClick();
 				this.lastConfirmedSSBNOption = radioItem;
 				this.lastSelectedSSBNOption = radioItem;

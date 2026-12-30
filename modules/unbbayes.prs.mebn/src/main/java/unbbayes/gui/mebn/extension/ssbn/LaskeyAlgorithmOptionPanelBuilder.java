@@ -4,13 +4,16 @@
 package unbbayes.gui.mebn.extension.ssbn;
 
 import java.awt.BorderLayout;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -233,9 +236,7 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 		this.getParameters().setParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY, 
 				String.valueOf(this.getSimpleContextUncertaintyCheckBox().isSelected()));
 		
-		// recursive limit panel
-		this.getParameters().setParameterValue(LaskeyAlgorithmParameters.USE_USER_INTERATION, 
-				getRecursivityLimitTextField().getText());
+		commitNodeLimit();
 		
 		ISSBNGenerator generator = getSSBNGenerator();
 		if (generator instanceof LaskeySSBNGenerator) {
@@ -263,6 +264,37 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 		this.repaint();
 	}
 
+	/**
+	 * Takes the typed limit of nodes, which holds from the next question on. Anything but a positive whole number is refused
+	 * with a message, and the limit stays as it was.
+	 */
+	private void commitNodeLimit() {
+		String typed = getRecursivityLimitTextField().getText().trim();
+		try {
+			if (Long.parseLong(typed) > 0) {
+				getParameters().setParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT, typed);
+				return;
+			}
+		} catch (NumberFormatException e) {
+			// refused below
+		}
+		String kept = getParameters().getParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT);
+		getRecursivityLimitTextField().setText(kept);
+		refuse(MessageFormat.format(getResource().getString("recursiveLimitRefused"), typed, kept));
+	}
+
+	/**
+	 * Tells the user why what was typed doesn't count.
+	 *
+	 * @param message what to say
+	 */
+	protected void refuse(String message) {
+		if (!GraphicsEnvironment.isHeadless()) {
+			JOptionPane.showMessageDialog(this, message, getResource().getString("recursiveLimitBorderTitle"),
+					JOptionPane.WARNING_MESSAGE);
+		}
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.gui.mebn.extension.ssbn.ISSBNOptionPanelBuilder#discardChanges()
 	 */
@@ -286,11 +318,16 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 		this.getRecursivityLimitTextField().setText(
 				this.getParameters().getParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT));
 		
+		ISSBNGenerator generator = getSSBNGenerator();
+		if (generator instanceof LaskeySSBNGenerator && getSanityCheckBox() != null) {
+			getSanityCheckBox().setSelected(((LaskeySSBNGenerator) generator).isRunSanityCheck());
+		}
+		
 		// revert changes on pruning checkboxes
 		this.getBarrenNodePrunerCheckBox().setSelected(
 				this.getPruneStructure().getListOfPruners().contains(BARREN_NODE_PRUNER));
 		this.getDseparatedNodePrunerCheckBox().setSelected(
-				this.getPruneStructure().getListOfPruners().contains(BARREN_NODE_PRUNER));
+				this.getPruneStructure().getListOfPruners().contains(DSEPARATION_PRUNER));
 		
 		// update view
 		this.updateUI();

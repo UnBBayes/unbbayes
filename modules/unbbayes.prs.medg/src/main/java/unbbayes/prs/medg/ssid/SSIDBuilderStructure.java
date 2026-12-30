@@ -171,6 +171,10 @@ public class SSIDBuilderStructure implements IBuilderStructure {
 					e.printStackTrace();
 					throw e; 
 				} 
+				// checked here, after every node, because not every way of adding a parent looks at the limit (#3281)
+				if (numberNodes > maxNumberNodes) {
+					throw new SSBNNodeGeneralException(BuilderStructureImpl.tooManyNodes(maxNumberNodes));
+				}
 			}
 			
 			//update the not finished list
@@ -604,7 +608,7 @@ public class SSIDBuilderStructure implements IBuilderStructure {
 			
 			if(numberNodes > maxNumberNodes){
 				//TODO define exception
-				throw new SSBNNodeGeneralException("Max of nodes created: " + numberNodes); 
+				throw new SSBNNodeGeneralException(BuilderStructureImpl.tooManyNodes(maxNumberNodes)); 
 			}
 			
 			// check whether we should create chains in order to limit the quantity of parents per node
@@ -700,7 +704,7 @@ public class SSIDBuilderStructure implements IBuilderStructure {
 		
 		// check limit of nodes
 		if(numberNodes > maxNumberNodes){
-			throw new SSBNNodeGeneralException("Max of nodes created: " + numberNodes); 
+			throw new SSBNNodeGeneralException(BuilderStructureImpl.tooManyNodes(maxNumberNodes)); 
 		}
 		
 		newNode = addNodeToMFragInstance(childOfChain, newNode); 
