@@ -29,11 +29,9 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 			s.put("28-number-review", () -> over(reviewed()));
 			s.put("29-number-ask", () -> shop(5, ask(), t("Calculated exactly from the learned model.", "Calculada exatamente a partir do modelo aprendido."), DesignKit.button(t("Copy answer", "Copiar resposta")), DesignKit.primary(t("Ask", "Perguntar"))));
 			s.put("30-save-data", () -> center(save()));
-			s.put("31-save-part", () -> center(part(true)));
-			s.put("32-save-rows", () -> center(part(false)));
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
-					DesignKit.paint(v.get(), W, k.startsWith("30") ? 610 : k.startsWith("31") ? 520 : k.startsWith("32") ? 600 : H, new File(a[0], k + ".png"));
+					DesignKit.paint(v.get(), W, k.startsWith("30") ? 690 : H, new File(a[0], k + ".png"));
 				}
 			});
 		});
@@ -126,7 +124,7 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 		JComponent base = DesignKit.wide(card(DesignKit.section(t("Before any of them", "Antes de qualquer um deles")), g(10), draw(420, 76, g -> bars(g, 430, before, 100)), g(4), small(t("Knowing only which rows are linked to it.", "Sabendo só quais linhas estão ligadas a ela."), 380)));
 		JComponent sure = DesignKit.wide(card(DesignKit.section(t("How far to trust it", "Até onde confiar")), g(6), wrap(t("In Quality, Temperature is <b>better</b> than its frequencies.<br>This row was used for learning, so this answer <b>isn't a test</b>.",
 				"Em Qualidade, Temperature é <b>melhor</b> que suas frequências.<br>Esta linha foi usada para aprender, então esta resposta <b>não é um teste</b>."), 380), g(8), DesignKit.strong(t("Cases behind it", "Casos por trás")), g(3),
-				wrap(t("Temperature, when Type is Press and Load is over 65.97: 303<br>None of them has a Load over 100.", "Temperature, quando Type é Press e Load é acima de 65,97: 303<br>Nenhum deles tem Load acima de 100."), 380)));
+				wrap(t("Temperature, when Type is Press and Load is over 65.97: 303<br>None of them has Load over 100.", "Temperature, quando Type é Press e Load é acima de 65,97: 303<br>Nenhum deles tem Load acima de 100."), 380)));
 		JPanel r = DesignKit.panel(new BorderLayout());
 		r.add(DesignKit.column(ans, g(12), base, g(12), sure), BorderLayout.NORTH);
 		return page(t("Ask the learned model", "Pergunte ao modelo aprendido"), t("Pick a row and a column. The answer uses only the rows linked to it.", "Escolha uma linha e uma coluna. A resposta usa só as linhas ligadas a ela."), beside(form, r, 500));
@@ -147,26 +145,31 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 
 	// ---- Save as… ----
 
+	/** The system's own dialog, with its buttons: the tick stands below them. The rows are those of the towns that #4477 was tried with. */
 	static JComponent save() {
 		File here = new File(System.getProperty("mock.folder"));
 		JFileChooser f = new JFileChooser(here);
 		f.setDialogType(JFileChooser.SAVE_DIALOG);
 		f.setAcceptAllFileFilterUsed(false);
 		f.setFileFilter(new FileNameExtensionFilter(t("MEBN model (*.ubf)", "Modelo MEBN (*.ubf)"), "ubf"));
-		f.setSelectedFile(new File(here, "factory-tables.ubf"));
-		f.setControlButtonsAreShown(false);
+		f.setSelectedFile(new File(here, "towns.ubf"));
 		f.setBorder(null);
 		clear(f);
 		JComponent data = DesignKit.column(tick(t("Also save the data", "Salvar também os dados"), true), g(2),
-				DesignKit.pad(DesignKit.column(wrap(t("factory-tables.plm gets 3,393 rows: 400 of Machine, 2,210 of Reading and 783 of Alarm, with their keys and the 5 columns you learned.",
-						"factory-tables.plm recebe 3.393 linhas: 400 de Machine, 2.210 de Reading e 783 de Alarm, com as chaves e as 5 colunas que você aprendeu."), 410), g(6),
+				DesignKit.pad(DesignKit.column(wrap(t("towns.plm gets 8,204 rows: 204 of Town and 8,000 of Flat, with their keys and the 4 columns you learned.",
+						"towns.plm recebe 8.204 linhas: 204 de Town e 8.000 de Flat, com as chaves e as 4 colunas que você aprendeu."), 410), g(6),
 						warn(t("<b>These are your rows.</b> Look through the file before you share it.", "<b>São as suas linhas.</b> Olhe o arquivo antes de compartilhá-lo.")), g(6),
-						small(t("In the MEBN editor, open the model, then the data with Load Knowledge Base.", "No editor MEBN, abra o modelo e depois os dados, com Carregar Base de Conhecimento."), 440)), 0, 24, 0, 0),
-				g(12), small(t("Support and cases stay with this run. So does mapping.json, which some questions on the command line need.", "O apoio e os casos ficam nesta execução. O mapping.json também, de que algumas perguntas na linha de comando precisam."), 400));
-		JPanel all = DesignKit.panel(new BorderLayout(0, 12));
-		all.add(DesignKit.pref(f, 580, 260));
+						small(t("In the MEBN editor, open the model, then the data with Load Knowledge Base. It needs the MEBN plug-in 1.26.0 or later.",
+								"No editor MEBN, abra o modelo e depois os dados, com Carregar Base de Conhecimento. É preciso o plug-in MEBN 1.26.0 ou mais novo."), 390), g(6),
+						small(t("With this many rows, a question in the MEBN editor can take a minute, or several with many columns.",
+								"Com tantas linhas, uma pergunta no editor MEBN pode levar um minuto, ou vários se houver muitas colunas."), 390), g(6),
+						small(t("So that no two names are the same, all rows of Town and Flat get the table in front, such as Town\u00a01. Also, 5 get a number, such as Town A7 (2).",
+								"Para que não haja nomes iguais, todas as linhas de Town e Flat recebem a tabela na frente, como Town\u00a01. Além disso, 5 recebem um número, como Town A7 (2)."), 390)), 0, 24, 0, 0),
+				g(12), small(t("Support and cases stay with this run. So does mapping.json, which some questions on the command line need.", "O apoio e os casos ficam com esta execução. O mapping.json também, e algumas perguntas na linha de comando precisam dele."), 375));
+		JPanel all = DesignKit.panel(new BorderLayout(0, 10));
+		all.add(DesignKit.pref(f, 580, 290));
 		all.add(data, BorderLayout.SOUTH);
-		return dialog(t("Save the learned model", "Salvar o modelo aprendido"), 640, all, DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary(t("Save", "Salvar")));
+		return dialog(t("Save the learned model", "Salvar o modelo aprendido"), 640, all);
 	}
 
 	/** The file list on the dialog's own background. */
@@ -184,28 +187,5 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 		JLabel i = new JLabel(warnIcon());
 		i.setVerticalAlignment(SwingConstants.TOP);
 		return DesignKit.row(8, i, wrap(s, 330), DesignKit.push());
-	}
-
-	/** {@code first} = the first rows of a table; else rows chosen one by one, with links that the part cuts. */
-	static JComponent part(boolean first) {
-		JComponent rows = DesignKit.pad(DesignKit.column(
-				DesignKit.row(8, DesignKit.body(t("Choose rows of", "Escolher linhas de")), DesignKit.fixed(DesignKit.combo("Reading"), 130), DesignKit.push()), g(8),
-				DesignKit.row(8, radio(t("the first", "as primeiras"), false), DesignKit.fixed(DesignKit.field(t("6,500", "6.500"), ""), 70), DesignKit.body(t("rows", "linhas")), DesignKit.push()), g(6),
-				DesignKit.row(8, radio(t("only these rows:", "só estas linhas:"), true), DesignKit.body("m3, d3"), DesignKit.link("✕"), DesignKit.body("  m7, d2"), DesignKit.link("✕"), DesignKit.push()), g(6),
-				DesignKit.pad(DesignKit.row(8, DesignKit.body("Machine"), DesignKit.fixed(DesignKit.field("", ""), 76), DesignKit.body("Day"), DesignKit.fixed(DesignKit.field("", ""), 60), DesignKit.button(t("Add", "Acrescentar")), DesignKit.push()), 0, 26, 0, 0), g(12),
-				wrap(t("<b>factory-tables.plm gets 6 rows:</b> 2 of Reading, the 2 of Machine that they point to, and the 2 of Alarm that belong to them.", "<b>factory-tables.plm recebe 6 linhas:</b>&nbsp;&nbsp;2 de Reading, as 2 de Machine para as quais elas apontam, e as 2 de Alarm que pertencem a elas."), 360), g(6),
-				warn(t("<b>10 linked rows of Reading aren't in this part.</b> Answers about Type and Stopped can differ, and through them others too.", "<b>10 linhas ligadas de Reading não estão nesta parte.</b>&nbsp;&nbsp;As respostas sobre Type e Stopped podem mudar e, por meio delas, outras também.")), g(8),
-				DesignKit.pad(wrap(t("With the 2 rows of Machine chosen instead, nothing is missing. The file then gets 22 rows.", "Escolhendo as 2 linhas de Machine, não falta nada. O arquivo recebe então 22 linhas."), 330), 0, 26, 0, 0), g(6),
-				DesignKit.pad(DesignKit.row(0, DesignKit.button(t("Choose these 2 of Machine", "Escolher estas 2 de Machine")), DesignKit.push()), 0, 26, 0, 0)), 0, 26, 0, 0);
-		JComponent chosen = !first ? rows : DesignKit.pad(DesignKit.column(
-				DesignKit.row(8, DesignKit.body(t("Choose rows of", "Escolher linhas de")), DesignKit.fixed(DesignKit.combo("Machine"), 130), DesignKit.push()), g(8),
-				DesignKit.row(8, radio(t("the first", "as primeiras"), true), DesignKit.fixed(DesignKit.field(t("1,100", "1.100"), ""), 70), DesignKit.body(t("rows", "linhas")), DesignKit.push()), g(6),
-				DesignKit.row(8, radio(t("only these rows…", "só estas linhas…"), false), DesignKit.push()), g(10),
-				wrap(t("<b>factory-tables.plm gets 9,308 rows:</b> 1,100 of Machine, and the 6,085 of Reading and 2,123 of Alarm that belong to them.", "<b>factory-tables.plm recebe 9.308 linhas:</b>&nbsp;&nbsp;1.100 de Machine, e as 6.085 de Reading e 2.123 de Alarm que pertencem a elas."), 360), g(4),
-				DesignKit.body(t("✓  Answers about these rows stay the same.", "✓  As respostas sobre estas linhas continuam iguais."))), 0, 26, 0, 0);
-		return dialog(t("That is a lot of data for the MEBN editor", "São muitos dados para o editor MEBN"), 560, DesignKit.column(
-				wrap(t("Your tables have 33,568 rows. With more than 10,000, the MEBN editor can take many minutes to open them, or run out of memory.", "Suas tabelas têm 33.568 linhas. Com mais de 10.000, o editor MEBN pode levar muitos minutos para abri-las, ou ficar sem memória."), 385), g(14),
-				radio(t("Save a part of the rows", "Salvar uma parte das linhas"), true), g(8), chosen, g(14), radio(t("Save all 33,568 rows", "Salvar as 33.568 linhas"), false)),
-				DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Save", "Salvar")));
 	}
 }
