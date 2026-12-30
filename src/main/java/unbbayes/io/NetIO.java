@@ -71,12 +71,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	/** Single array containing "net" */
 	public static final String[] SUPPORTED_EXTENSIONS = {"net"};
 
-	/** The network's attribute that holds the note {@link LearnedFromFile}; other programs and older versions skip it (issue #3408). */
 	/**
 	 * The attribute for the notes of the network and of every node that isn't an explanation node, whose text stays in
 	 * {@code %descricao}. Also the name of the network's property that holds its notes. Older versions skip it.
 	 */
 	public static final String NOTES = "UnBBayes_Notes";
+	/** The network's attribute that holds the note {@link LearnedFromFile}; other programs and older versions skip it (issue #3408). */
 	static final String LEARNED_FROM_FILE = "UnBBayes_LearnedFromFile";
 
 	public static final String UNBBAYES_COLOR_ATTRIBUTE_NAME = "UNBBAYES_NODE_COLOR";
