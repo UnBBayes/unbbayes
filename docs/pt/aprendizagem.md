@@ -394,7 +394,8 @@ tabelas que a rede tinha antes não contam.
 ou *presente*, se a pista tiver exatamente um estado assim; maiúsculas não importam. *1* só conta ao lado de *0*, e *t* só ao
 lado de *f*, quando a pista tem apenas esses dois estados. Caso contrário, por exemplo com *baixo* e
 *alto*, a janela pergunta uma vez, antes de mudar qualquer tabela, e cita cada pista nessa situação com o estado para o qual os
-seus números vão contar: um estado com *true* no nome, senão o último. Se esse não for o estado certo, escolha *Cancelar* e
+seus números vão contar: o primeiro estado que tem *true* no
+nome ou se chama *T* ou *yes*, senão o último. Se esse não for o estado certo, escolha *Cancelar* e
 mude o nome do certo para *true* ([#4532](https://github.com/UnBBayes/unbbayes/issues/4532)). Um programa em Java recebe um
 aviso no lugar da pergunta, e pode indicar o estado com `setTrueState`. Uma célula vazia, ou um valor que não é um número de 0 a
 1, é ignorada e listada em uma mensagem.
