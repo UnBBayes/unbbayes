@@ -33,6 +33,9 @@ public interface IPermanentEvidenceInferenceAlgorithm extends IInferenceAlgorith
 	 * of the other states consistently. If [1,null,null] is provided, then it shall be equivalent
 	 * to [1,0,0] 
 	 * @param isToDeleteNode : if true, node will be deleted after setting as permanent node.
+	 * A junction tree keeps a node in the network, with its evidence kept for good, when taking it out would make
+	 * later answers inexact: uncertain evidence or none ({@code null}) on a node that is in more than one clique.
+	 * A program sees that because the network still has the node.
 	 */
 	public void setAsPermanentEvidence(Map<INode, List<Float>> evidences, boolean isToDeleteNode);
 }

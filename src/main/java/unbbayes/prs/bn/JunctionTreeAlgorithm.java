@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -3506,6 +3507,33 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 
+	/** Whether the node is in more than one clique of the model: those of uncertain evidence don't count. */
+	private boolean isInSeveralCliques(Node node) {
+		int count = 0;
+		for (Clique clique : getNet().getJunctionTree().getCliquesContainingAllNodes(Collections.singletonList((INode) node), Integer.MAX_VALUE)) {
+			boolean ofEvidence = false;
+			for (Node member : clique.getNodesList()) {
+				ofEvidence |= getNet().isEvidenceNode(member);
+			}
+			if (!ofEvidence) {
+				count++;
+			}
+		}
+		return count > 1;
+	}
+
+	/** Removing a node with children changes the tables of the children, which the tree doesn't know (#4482). */
+	private void refuseTreeWithoutAParent() {
+		if (getNet() == null) {
+			return;
+		}
+		String removed = getNet().getParentRemovedSinceCompile();
+		if (removed != null) {
+			throw new IllegalStateException(java.text.MessageFormat.format(unbbayes.util.ResourceController.newInstance()
+					.getBundle(unbbayes.prs.bn.resources.BnResources.class.getName()).getString("compileAfterRemoval"), removed));
+		}
+	}
+
 	/**
 	 * Performs a junction tree algorithm propagation, but only for the subtree
 	 * of the junction tree which is rooted by the clique passed as the
@@ -3530,6 +3558,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 */
 	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
 		refuseLikelihoodOnADecision();
+		refuseTreeWithoutAParent();
 		beforePropagateDepth++;
 		try {
 			for (IInferenceAlgorithmListener listener : this
@@ -5013,6 +5042,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// delete resolved nodes
 		if (isToDeleteNode) {
+			// taking a node out of several cliques is exact only if it is certain: with uncertain or no evidence it stays
+			for (Iterator<INode> iterator = entriesToBeDeleted.keySet().iterator(); iterator.hasNext();) {
+				INode given = iterator.next();
+				if (!hardEvidenceEntry.containsKey(given) && isInSeveralCliques(getNet().getNode(given.getName()))) {
+					iterator.remove();
+				}
+			}
 			// only delete nodes which are not negative hard evidence
 			for (INode given : entriesToBeDeleted.keySet()) {
 				// the evidence can name the nodes of another network, but what leaves is the node of this one
@@ -5087,7 +5123,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					}
 				}
 				// this will supposedly delete the nodes from cliques as well
-				getNet().removeNode((Node) node);
+				getNet().removeNodeExactly((Node) node);
 			}
 			/*
 			 * Special treatment if the node to remove makes the clique to
@@ -5133,6 +5169,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		if (getNet().getJunctionTree() instanceof JunctionTree) {
 			((JunctionTree) getNet().getJunctionTree()).compiledTablesReplaced();
 		}
+		// reset() takes the numbers again from these copies, not from the ones the compilation saved (#4482)
+		getNet().keepProbabilitiesWithoutFindings();
 
 		// reset evidences from nodes that were handled already
 		for (TreeVariable node : nodesToResetEvidenceAtTheEnd) {

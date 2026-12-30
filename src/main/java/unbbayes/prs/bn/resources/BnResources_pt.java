@@ -55,6 +55,7 @@ public class BnResources_pt extends ListResourceBundle {
 		{"tableRefusedNotANumber","A tabela de {0} tem uma célula sem número."},
 		{"utilityName","Utilidade"},
 		{"likelihoodOnDecision","A decisão {0} não pode ter uma verossimilhança. Escolha uma das opções dela ou exclua uma."},
+		{"compileAfterRemoval","O n\u00F3 {0} tinha filhos e foi removido depois que a rede foi compilada. Compile a rede novamente."},
 		{"impossibleEvidence","Estas evidências não podem ser todas verdadeiras: juntas, elas têm probabilidade 0 nesta rede. Remova ou mude uma delas."},
 		{"tooImprobableEvidence","Estas evidências são tão improváveis juntas que o UnBBayes não consegue calcular uma resposta. Remova ou mude algumas delas."},
 		{"noFit","O UnBBayes não encontrou probabilidades que atendam a todos estes números: {0}."},

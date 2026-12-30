@@ -218,8 +218,43 @@ public class ProbabilisticNetwork
 		this.removeNode(nodeToRemove, true);
 	}
 	
+	/** The junction tree that a node with children was taken out of (#4482). Another compilation makes another tree. */
+	private transient IJunctionTree treeThatLostAParent;
+	private transient String nameOfTheLostParent;
+
+	/** Whether the node has a child of the model, not only nodes added for uncertain evidence. */
+	private boolean hasChildOfItsOwn(Node node) {
+		for (Node child : node.getChildren()) {
+			if (!isEvidenceNode(child)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
-	 * Removes a node from network.
+	 * @return the name of a node with children that {@link #removeNode(Node)} took out of the junction tree since it
+	 * was compiled, or null. With such a node the tree can't give right probabilities for later findings.
+	 */
+	String getParentRemovedSinceCompile() {
+		return treeThatLostAParent != null && treeThatLostAParent == getJunctionTree() ? nameOfTheLostParent : null;
+	}
+
+	/**
+	 * Takes out a node whose removal the caller knows to be exact for this tree, so that the tree stays usable.
+	 * It goes through {@link #removeNode(Node)}, which subclasses may override.
+	 */
+	void removeNodeExactly(Node node) {
+		IJunctionTree tree = treeThatLostAParent;
+		String name = nameOfTheLostParent;
+		removeNode(node);
+		treeThatLostAParent = tree;
+		nameOfTheLostParent = name;
+	}
+
+	/**
+	 * Removes a node from network. If the network is compiled and the node has children, compile it again before
+	 * the next propagation: the junction tree refuses to propagate until then (#4482).
 	 * @param nodeToRemove : the node, or one of another network: then the node with its name goes
 	 * @param isToDeleteCliqueAndSeparator : if true, it will remove the node from cliques and separators too
 	 */
@@ -239,6 +274,10 @@ public class ProbabilisticNetwork
 			// this only makes sense if we are attempting to remove nodes from a compiled BN
 			// (nonsense if you are deleting nodes in edit mode)
 			if (getJunctionTree() != null) {
+				if (hasChildOfItsOwn(nodeToRemove)) {
+					treeThatLostAParent = getJunctionTree();
+					nameOfTheLostParent = nodeToRemove.getName();
+				}
 				// remove variable from separators
 				if (getJunctionTree().getSeparators() != null) {
 					for (Separator separator : getJunctionTree().getSeparatorsContainingAllNodes(Collections.singletonList((INode)nodeToRemove), Integer.MAX_VALUE)) {
