@@ -152,6 +152,25 @@ describe('a gallery model page', () => {
     expect(posted).toEqual([]);
   });
 
+  it('asks "Open a copy?" for a link with ?copy=1, and closing it makes nothing', async () => {
+    const posted: string[] = [];
+    const ok = ((url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posted.push(String(init.body));
+      }
+      return service(Response.json(served))(url, init);
+    }) as typeof fetch;
+    history.replaceState(null, '', '/g/base-rate@1?copy=1');
+    render(<ModelPage messages={messages} model="base-rate@1" fetcher={ok} />);
+    const question = await screen.findByRole('dialog');
+    expect(question.textContent).toContain('Test = positive');
+    fireEvent.keyDown(question, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(location.search).toBe('');
+    expect(posted).toEqual([]);
+    history.replaceState(null, '', '/');
+  });
+
   it('offers no analysis of a model among the commands', async () => {
     render(<ModelPage messages={messages} model="base-rate@1" fetcher={service()} />);
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${messages.paletteOpen}`) }));

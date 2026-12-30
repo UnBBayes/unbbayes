@@ -843,3 +843,8 @@
 .model-strip a.ub-button {
   text-decoration: none;
 }
+
+/* the question "Open a copy?" (#1339): its closing button in the corner */
+.share-ask .panel-head .panel-close {
+  margin-left: auto;
+}

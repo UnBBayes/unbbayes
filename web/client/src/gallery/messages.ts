@@ -42,6 +42,13 @@ export interface GalleryMessages {
   openThatCopy: string;
   makeAnotherCopy: string;
   makeNewCopy: string;
+  /** The question "Open a copy?", and the note's button when it asks first. */
+  askTitle: (name: string) => string;
+  askWhy: string;
+  askEvidence: (evidence: string) => string;
+  askGuest: string;
+  onlyLook: string;
+  openCopyAsk: string;
   /** Opens the same window as `open`, from the line about files. */
   fromUrl: string;
   /** Below the start page's models: how many more the window has. */
@@ -139,6 +146,12 @@ const en: GalleryMessages = {
   openThatCopy: 'Open that copy',
   makeAnotherCopy: 'Make another copy',
   makeNewCopy: 'Make a new copy',
+  askTitle: (name) => `Open a copy of "${name}"?`,
+  askWhy: 'Everybody works in their own copy. The model stays as it is.',
+  askEvidence: (evidence) => `It starts with this evidence: ${evidence}.`,
+  askGuest: 'As a guest, you keep a copy for 7 days after your last edit, in this browser only. To keep it longer, sign in.',
+  onlyLook: 'Only look',
+  openCopyAsk: 'Open a copy…',
   fromUrl: 'From a URL…',
   more: (count) => `There are ${count} more models, and you can open a file from any address.`,
   close: 'Close',
@@ -238,6 +251,12 @@ const pt: GalleryMessages = {
   openThatCopy: 'Abrir essa cópia',
   makeAnotherCopy: 'Criar outra cópia',
   makeNewCopy: 'Criar uma cópia nova',
+  askTitle: (name) => `Abrir uma cópia de "${name}"?`,
+  askWhy: 'Cada pessoa trabalha na própria cópia. O modelo continua como está.',
+  askEvidence: (evidence) => `Ela começa com esta evidência: ${evidence}.`,
+  askGuest: 'Como visitante, você fica com uma cópia por 7 dias depois da sua última edição, só neste navegador. Para ficar com ela por mais tempo, entre na sua conta.',
+  onlyLook: 'Só ver',
+  openCopyAsk: 'Abrir uma cópia…',
   fromUrl: 'De uma URL…',
   more: (count) => `Há mais ${count} modelos, e você pode abrir um arquivo de qualquer endereço.`,
   close: 'Fechar',
