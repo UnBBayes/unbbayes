@@ -22,7 +22,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -32,6 +31,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -907,33 +907,51 @@ public class NetworkService {
 	/**
 	 * The network as it is now, to be kept with a homework: a snapshot of it without the evidence, and with what a .net
 	 * file doesn't hold, where the numbers of its tables came from.
-	 *
-	 * @throws ActionException {@link ActionException#TOO_LARGE} if it has more than {@value #GIVEN_NODES} nodes or
-	 *                         {@value #GIVEN_CELLS} cells; {@link ActionException#UNSUPPORTED_FORMAT} if it can't be
-	 *                         kept as it is
+	 * <p>
+	 * It fails with an {@link ActionException}: {@link ActionException#TOO_LARGE} if the network has more than
+	 * {@value #GIVEN_NODES} nodes or {@value #GIVEN_CELLS} cells; {@link ActionException#UNSUPPORTED_FORMAT} if it can't
+	 * be kept as its owner sees it.
 	 */
-	public Given given(String networkId) throws ActionException {
+	public CompletableFuture<Given> given(String networkId) {
 		CompletableFuture<Given> ret = new CompletableFuture<>();
-		OpResult failed = onExecutor(networkId, null, net -> {
+		onExecutor(networkId, null, net -> {
 			try {
 				// a session of its own, from the whole log: a snapshot holds no table sources
-				ret.complete(keep(replay(networkId, newSession(), 0, net.version), fromGallery(networkId).orElse(null)));
-			} catch (ActionException | LoadException | IOException | RuntimeException e) {
+				NetworkSession copy = replay(networkId, newSession(), 0, net.version);
+				// what is given must be what the owner sees, which may have been loaded from a snapshot
+				if (!withoutEvidence(copy).equals(withoutEvidence(net.session))) {
+					ret.completeExceptionally(notAsSeen());
+				} else {
+					ret.complete(keep(copy, fromGallery(networkId).orElse(null)));
+				}
+			} catch (LoadException e) {
+				log.warn("network {}: its log no longer replays, so it can't be given as homework: {}", networkId,
+						e.getMessage());
+				ret.completeExceptionally(notAsSeen());
+			} catch (ActionException | IOException | RuntimeException e) {
 				ret.completeExceptionally(e);
 			}
 			return OpResult.accepted(net.id, net.version, null, false, new JSONObject());
-		}).join();
-		if (!failed.isAccepted()) {
-			throw new ActionException(failed.code(), failed.message(), failed.hint());
-		}
-		try {
-			return ret.join();
-		} catch (CompletionException e) {
-			if (e.getCause() instanceof ActionException refused) {
-				throw refused;
+		}).whenComplete((result, failure) -> {
+			// the network wasn't there, or was busy: the work above never ran
+			if (failure != null) {
+				ret.completeExceptionally(failure);
+			} else if (!result.isAccepted()) {
+				ret.completeExceptionally(new ActionException(result.code(), result.message(), result.hint()));
 			}
-			throw e;
-		}
+		});
+		return ret;
+	}
+
+	private static String withoutEvidence(NetworkSession session) {
+		return NetworkSnapshots.fingerprint(session).lines().filter(line -> !line.startsWith("evidence "))
+				.collect(Collectors.joining("\n"));
+	}
+
+	private static ActionException notAsSeen() {
+		return new ActionException(ActionException.UNSUPPORTED_FORMAT,
+				"this network can't be kept as you see it, so it can't be given as homework",
+				"Export it, import the file as a new network, and give that one.");
 	}
 
 	/** What {@link #given} keeps of {@code session}, which it changes. */
