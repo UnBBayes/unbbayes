@@ -159,6 +159,9 @@ public final class PluginTries {
 					.anyMatch(text -> text.contains("Metaphor") && text.contains("Updated from"))));
 			verdict("4 the newer " + BROUGHT + " is the one in use", from(holder, BROUGHT).startsWith(folder.getPath()));
 			verdict("4 " + NEEDS_IT + " is there with it", descriptor(holder, NEEDS_IT) != null && !from(holder, NEEDS_IT).isEmpty());
+			// an update of one that the app brings is told as one too (#4943)
+			verdict("4 the row of " + BROUGHT + " says Updated from", HandTries.onEdt(() -> all().stream().map(PluginTries::textOf)
+					.anyMatch(text -> text.contains("Multiply sectioned networks") && text.contains("Updated from"))));
 			picture("3-4-updated");
 			close();
 			use("4", "OOBN", "unbbayes.gui.oobn.");
