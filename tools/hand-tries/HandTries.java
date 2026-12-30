@@ -83,6 +83,17 @@ public final class HandTries {
 	private static final List<String> OF_THE_SHORT_RUN = java.util.Arrays.asList("opens-in-todays-editor", "options-new-editor",
 			"new-editor-opens", "draw-node-and-arc", "save-what-was-drawn");
 
+	/** How many resident nodes the model that is open has. */
+	private static int residents() throws Exception {
+		return onEdt(() -> {
+			int count = 0;
+			for (Object mfrag : (List<?>) call(model(), "getDomainMFragList")) {
+				count += ((List<?>) call(mfrag, "getResidentNodeList")).size();
+			}
+			return count;
+		});
+	}
+
 	private static void step(String name, Step step) {
 		if (ADDED ? !OF_THE_SHORT_RUN.contains(name) : "save-what-was-drawn".equals(name)) {
 			return;
@@ -469,15 +480,27 @@ public final class HandTries {
 		});
 
 		step("save-and-close-while-asking", () -> {
-			askAtTheLastTime("DangerToSelf");
-			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
-			say("still answering at the save: " + onEdt(() -> named("queryStop") != null));
-			picture("saved-while-asking");
-			click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
-			closeEditor();
+			int residents = residents();
+			atOnce = true;
+			try {
+				askAtTheLastTime("DangerToSelf");
+				robot.keyPress(KeyEvent.VK_CONTROL);
+				robot.keyPress(KeyEvent.VK_S);
+				robot.keyRelease(KeyEvent.VK_S);
+				robot.keyRelease(KeyEvent.VK_CONTROL);
+				say("still answering at the save: " + onEdt(() -> named("queryStop") != null));
+				picture("saved-while-asking");
+				click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
+				askAtTheLastTime("DangerToSelf");
+				say("still answering at the close: " + onEdt(() -> named("queryStop") != null));
+				closeEditor();
+			} finally {
+				atOnce = false;
+			}
 			open(fresh);
 			waitFor("the new editor", () -> named("mfragCanvas"));
 			maximize();
+			check(residents() == residents, "the saved file has " + residents + " resident nodes: " + residents());
 		});
 	}
 
@@ -507,6 +530,9 @@ public final class HandTries {
 		}
 		clickAt(centre(node(name)));
 	}
+
+	/** If <b>Ask now</b> is clicked without the pause after it. */
+	private static boolean atOnce;
 
 	/** As {@link #ask}, but of the last time step, which the answer takes longest for. */
 	private static void askAtTheLastTime(String asked) throws Exception {
@@ -560,10 +586,17 @@ public final class HandTries {
 			return null;
 		});
 		settle();
-		click(waitFor("Ask now", () -> {
+		Component now = waitFor("Ask now", () -> {
 			Component button = named("askNow");
 			return button != null && button.isEnabled() ? button : null;
-		}));
+		});
+		if (atOnce) { // no pause: what comes next is to be done while the answer is being made
+			move(middle(now));
+			robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+			robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		} else {
+			click(now);
+		}
 	}
 
 	/** Makes the editor's window as large as the app. */
