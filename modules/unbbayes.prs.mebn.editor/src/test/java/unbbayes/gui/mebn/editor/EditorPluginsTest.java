@@ -198,6 +198,25 @@ public class EditorPluginsTest {
 		}
 	}
 
+	/** Opens a model with a knowledge base of its own. */
+	public static class Opening extends Section {
+		static KnowledgeBase given;
+
+		@Override
+		public KnowledgeBase getKnowledgeBaseFor(MultiEntityBayesianNetwork model) {
+			given = PowerLoomKB.getNewInstanceKB();
+			return given;
+		}
+	}
+
+	/** Should open the model with one of its own, and can't make it. */
+	public static class NotOpening extends Section {
+		@Override
+		public KnowledgeBase getKnowledgeBaseFor(MultiEntityBayesianNetwork model) throws Exception {
+			throw new java.io.IOException("for the test");
+		}
+	}
+
 	/** A node type that isn't ready for the new editor. */
 	public static class OldNode extends ResidentNode implements unbbayes.prs.mebn.extension.IMEBNPluginNode {
 		public OldNode() {
@@ -905,6 +924,30 @@ public class EditorPluginsTest {
 			assertEquals("Missing in the file. One node has no table.", text.getAccessibleContext().getAccessibleName());
 		});
 		on(() -> editor.getContext().showEntities());
+	}
+
+	@Test
+	public void aPluginSaysWhichKnowledgeBaseAModelOpensWith() throws Exception {
+		plugin(ID, extension("EditorKnowledgeBaseSection", "kb", code(Opening.class)));
+		open(null);
+		on(() -> editor.useKnowledgeBaseOfModel());
+		on(() -> assertSame(Opening.given, editor.getController().getModelController().getKnowledgeBaseInUse()));
+		on(() -> assertEquals("<html>Test: connected", ((AbstractButton) find("knowledgeBase")).getText()));
+	}
+
+	/** Never silently: the answers would differ. */
+	@Test
+	public void aModelWhoseKnowledgeBaseCantBeMadeSaysSo() throws Exception {
+		plugin(ID, extension("EditorKnowledgeBaseSection", "kb", code(NotOpening.class)));
+		open(null);
+		on(() -> editor.useKnowledgeBaseOfModel());
+		on(() -> assertNull(editor.getController().getModelController().getKnowledgeBaseInUse()));
+		on(() -> editor.showModelNotes("Model.ubf"));
+		on(() -> {
+			JComponent text = (JComponent) all(editor, "noteText0").get(0);
+			assertTrue(text.getAccessibleContext().getAccessibleName()
+					.startsWith("The model opened with MEBN's own knowledge base."));
+		});
 	}
 
 	public static class Plain implements ModelNotes {

@@ -491,6 +491,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"baseQuestion", "Qual base de conhecimento deve guardar as evid\u00eancias?"},
 			{"baseDefault", "PowerLoom"},
 			{"baseDefaultLine", "A base padr\u00e3o. Vem com o MEBN e n\u00e3o precisa de configura\u00e7\u00e3o."},
+			{"baseNotUsed", "O modelo foi aberto com a base de conhecimento do pr\u00f3prio MEBN."},
+			{"baseNotUsedWhy", "A base de conhecimento que l\u00ea os fatos deste modelo n\u00e3o p\u00f4de ser usada, ent\u00e3o as respostas podem ser diferentes. A sa\u00edda de erros diz o motivo."},
 			{"baseFailed", "{0} n\u00e3o aceitou este modelo, ent\u00e3o a base de conhecimento continua a mesma. A sa\u00edda de erros diz o motivo."},
 			{"algorithmQuestion", "Como as perguntas devem ser respondidas?"},
 			{"algorithmDefault", "Algoritmo padr\u00e3o"},
