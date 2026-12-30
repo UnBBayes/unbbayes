@@ -144,11 +144,11 @@ public class RulesPanel extends JPanel {
       comboMinConfidence.addItem(new String(i + "%"));
     }
 
-    longValues[0] = new Integer(999);
+    longValues[0] = Integer.valueOf(999);
     longValues[1] = new String();
     longValues[2] = new String();
     longValues[3] = new String("100,0%");
-    longValues[4] = new Integer(999);
+    longValues[4] = Integer.valueOf(999);
     longValues[5] = new String("100,0%");
   }
 
@@ -246,7 +246,7 @@ public class RulesPanel extends JPanel {
           }
 
           // constroi o valor do numero de casos
-          numberOfCases = new Integer(tempOutput.getAccumulator());
+          numberOfCases = Integer.valueOf(tempOutput.getAccumulator());
 
           // constroi o valor da confian�a
           confidence = new String(numFormat.format(tempOutput.getConfidence()) + "%");
@@ -371,7 +371,7 @@ public class RulesPanel extends JPanel {
 
       switch(col){
         case 0:
-          return new Integer(row + 1);
+          return Integer.valueOf(row + 1);
         case 1:
           return tableLine.input;
         case 2:

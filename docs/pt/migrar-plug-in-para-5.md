@@ -206,6 +206,7 @@ Nomes antigos que tinham substituto também saem. Nenhum plug-in daqui os usava;
 | `NodeList` | `java.util.List<Node>` |
 | `unbbayes.gui.undo.NodeEdit`, `NodeGroupEdit` | as classes de mesmo nome em `unbbayes.prs.undo` |
 | `UShapeState.getStandardDeviation`, `setStandardDeviation` (deixaram de ser públicos) | `getStateStatistics()` e `setStateStatistics(..)` |
+| `UShape.finalize()`, `UShapeLine.finalize()`, que o canvas chamava quando uma forma saía dele | sobrescreva `detach()`: um `finalize()` seu ainda compila, mas nada o chama |
 | `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, o campo `strTextOutputMode` e os dois `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
 | `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` e `update()` |
 | `GraphPane.updateAllNodesName` | `setLabelUpdaterChain(..)` |

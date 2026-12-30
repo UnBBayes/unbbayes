@@ -94,7 +94,7 @@ public class Attribute implements Serializable {
 		numValues = stringValues.length;
 		hashtableString = new Hashtable<String, Integer>(numValues);
 		for (int i = 0; i < numValues; i++) {
-			hashtableString.put(stringValues[i], new Integer(i));
+			hashtableString.put(stringValues[i], Integer.valueOf(i));
 		}
 		this.attributeName = attributeName;
 		this.stringValues = stringValues;
@@ -116,7 +116,7 @@ public class Attribute implements Serializable {
 		numValues = numberValues.length;
 		hashtableNumber = new Hashtable<Float, Integer>(numValues);
 		for (int i = 0; i < numValues; i++) {
-			hashtableNumber.put(numberValues[i], new Integer(i));
+			hashtableNumber.put(numberValues[i], Integer.valueOf(i));
 		}
 		this.attributeName = attributeName;
 		this.numberValues = numberValues;
@@ -429,7 +429,7 @@ public class Attribute implements Serializable {
 				/* We are at the reading process */
 				stringValuesTemp.add(value);
 			}
-			hashtableString.put(value, new Integer(key));
+			hashtableString.put(value, Integer.valueOf(key));
 			++numValues;
 		}
 		return key;
@@ -462,7 +462,7 @@ public class Attribute implements Serializable {
 				/* We are at the reading process */
 				numberValuesTemp.add(value);
 			}
-			hashtableNumber.put(value, new Integer(key));
+			hashtableNumber.put(value, Integer.valueOf(key));
 			++numValues;
 		}
 		return key;
@@ -515,7 +515,7 @@ public class Attribute implements Serializable {
 				for (int i = 0; i < numInstances; i++) {
 					value = instanceSet.instances[i].data[attIndex];
 					if (!hashtableNumber.contains(value)) { 
-						hashtableNumber.put(value, new Integer(i));
+						hashtableNumber.put(value, Integer.valueOf(i));
 						numberValuesAux.add(value);
 					}
 				}

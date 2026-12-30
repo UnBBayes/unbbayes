@@ -267,11 +267,11 @@ public class AdvancedOptionsPanel extends JPanel {
     normalizationCheckBox.setSelected(defaultNumericalInputNormalization);
     radioLinearNormalization.setSelected(true);
     hiddenLayerCheckBox.setSelected(defaultAutoHiddenLayerSize);
-    hiddenSizeSpinner.setValue(new Integer(defaultHiddenLayerSize));
-    trainningTimeSpinner.setValue(new Integer(defaultTrainningTime));
+    hiddenSizeSpinner.setValue(Integer.valueOf(defaultHiddenLayerSize));
+    trainningTimeSpinner.setValue(Integer.valueOf(defaultTrainningTime));
     errorVariationCheckBox.setSelected(defaultMinimumError);
-    errorVariationSpinner.setValue(new Double(defaultMinimumErrorVariation));
-    fuctionSteepSpinner.setValue(new Double(defaultActivationFunctionSteep));
+    errorVariationSpinner.setValue(Double.valueOf(defaultMinimumErrorVariation));
+    fuctionSteepSpinner.setValue(Double.valueOf(defaultActivationFunctionSteep));
   }
 
   /**
@@ -282,7 +282,7 @@ public class AdvancedOptionsPanel extends JPanel {
   public void sethiddenLayerSize(int hiddenLayerSize){
       this.hiddenLayerSize = hiddenLayerSize;
       defaultHiddenLayerSize = hiddenLayerSize;
-      hiddenSizeSpinner.setValue(new Integer(hiddenLayerSize));
+      hiddenSizeSpinner.setValue(Integer.valueOf(hiddenLayerSize));
   }
 
   /**
@@ -353,7 +353,7 @@ public class AdvancedOptionsPanel extends JPanel {
 
   void hiddenLayerCheckBox_actionPerformed(ActionEvent e) {
     hiddenSizeSpinner.setEnabled(!hiddenLayerCheckBox.isSelected());
-    hiddenSizeSpinner.setValue(new Integer(defaultHiddenLayerSize));
+    hiddenSizeSpinner.setValue(Integer.valueOf(defaultHiddenLayerSize));
   }
 
   void errorVariationCheckBox_actionPerformed(ActionEvent e) {

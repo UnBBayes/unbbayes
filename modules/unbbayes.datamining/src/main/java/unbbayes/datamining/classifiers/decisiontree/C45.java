@@ -93,10 +93,10 @@ public class C45 extends DecisionTreeLearning implements Serializable
 
 		//starts lists of indexes with indexes of entire instanceSet
 		for (int i=0;i<numInstances;i++) {
-			actualInst.add(new Integer(i));
+			actualInst.add(Integer.valueOf(i));
 		}
 		for (int i=0;i<numAttributes;i++) {
-			actualAtt[i] = new Integer(i);
+			actualAtt[i] = Integer.valueOf(i);
 		}
 
 		//object that contains lists of indexes
@@ -358,7 +358,7 @@ public class C45 extends DecisionTreeLearning implements Serializable
 		for (int i=0;i<size;i++)
 		{
 			stackObj.push(root.get(i));
-			stackLevel.push(new Integer(1));
+			stackLevel.push(Integer.valueOf(1));
 		}
 		
 		while (!stackObj.empty())
@@ -389,7 +389,7 @@ public class C45 extends DecisionTreeLearning implements Serializable
 				for (int i=0;i<size;i++)
 				{
 					stackObj.push(children.get(i));
-					stackLevel.push(new Integer(level.intValue()+1));
+					stackLevel.push(Integer.valueOf(level.intValue()+1));
 				}
 			}
 		}

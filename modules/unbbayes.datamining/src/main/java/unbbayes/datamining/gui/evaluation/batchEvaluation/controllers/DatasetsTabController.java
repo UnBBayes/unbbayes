@@ -94,8 +94,8 @@ public class DatasetsTabController {
 		if (relationName != null) {
 			fileName = relationName;
 		}
-		Object[] dataTableEntry = new Object[] { new Boolean(true),
-				new Boolean(false), fileName, likelyClassName,
+		Object[] dataTableEntry = new Object[] { Boolean.valueOf(true),
+				Boolean.valueOf(false), fileName, likelyClassName,
 				likelyCounterName, filePath };
 		view.addData(dataTableEntry, attributesName);
 

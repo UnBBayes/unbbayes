@@ -33,7 +33,7 @@ public class EvaluationsTabController {
 
 	public void insertData() {
 		Object[] dataTableEntry = new Object[] {
-				new Boolean(true),
+				Boolean.valueOf(true),
 				data.getEvaluationNames()[0]
 		};
 		String[] evaluationNames = data.getEvaluationNames();

@@ -203,6 +203,7 @@ Old names that had a replacement also go. None of the plug-ins here used them; t
 | `NodeList` | `java.util.List<Node>` |
 | `unbbayes.gui.undo.NodeEdit`, `NodeGroupEdit` | the classes of the same name in `unbbayes.prs.undo` |
 | `UShapeState.getStandardDeviation`, `setStandardDeviation` (no longer public) | `getStateStatistics()` and `setStateStatistics(..)` |
+| `UShape.finalize()`, `UShapeLine.finalize()`, which the canvas called when a shape left it | override `detach()`: a `finalize()` of yours still compiles, but nothing calls it |
 | `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, the field `strTextOutputMode` and the two `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
 | `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` and `update()` |
 | `GraphPane.updateAllNodesName` | `setLabelUpdaterChain(..)` |
