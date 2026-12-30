@@ -245,15 +245,34 @@ public class NodePanelTest {
 				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "stateNames")).getText()));
 	}
 
-	/** Several selected nodes are counted; without arcs a node's panel says how to draw one. */
+	/** The panel is about no single node: it counts the selected ones, however they were selected. */
 	@Test
-	public void severalNodesAreCounted() throws Throwable {
-		select(net.getNodes().get(0));
+	public void severalSelectedNodesAreCounted() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectAllNodes());
+		settle();
 		EdtTestSupport.runOnEdt(() -> {
-			columns().getNodeFields().setSelectedCount(3);
-			columns().getNodeFields().show(null);
-			assertEquals("3 nodes selected", columns().getNodeFields().titleOf(null));
+			assertEquals("8 nodes selected", columns().getNodePanel().getTitle());
+			assertFalse(find(columns().getNodePanel(), "networkSize").isVisible());
 		});
+		select();
+		EdtTestSupport.runOnEdt(() -> assertEquals("Network", columns().getNodePanel().getTitle()));
+	}
+
+	@Test
+	public void withoutArcsANodesPanelSaysHowToDrawOne() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		EdtTestSupport.runOnEdt(() -> assertNull(find(columns().getNodePanel(), "arcHint")));
+		EdtTestSupport.runOnEdt(() -> {
+			for (unbbayes.prs.Edge edge : new java.util.ArrayList<>(net.getEdges())) {
+				net.removeEdge(edge);
+			}
+			window.getGraphPane().update();
+		});
+		select();
+		select(node);
+		EdtTestSupport.runOnEdt(() -> assertEquals("Draw an arc from what influences it.",
+				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "arcHint")).getText()));
 	}
 
 	private void press(String button) throws Throwable {

@@ -1860,9 +1860,9 @@ public class UnBBayesFrame extends JFrame {
 					bringToFront(line.module);
 					String problem = saveModule(line.module, notKept(line.module) != null, true);
 					if (line.module instanceof NetworkWindow && ((NetworkWindow) line.module).getRefusedName() != null) {
-					problem = ((NetworkWindow) line.module).explainRefusedName(true); // the line says "not saved" itself
-				}
-				if (line.module instanceof NetworkWindow && saveQuestions.isCorrecting()) {
+						problem = ((NetworkWindow) line.module).explainRefusedName(true); // the line says "not saved" itself
+					}
+					if (line.module instanceof NetworkWindow && saveQuestions.isCorrecting()) {
 						return false; // the user sees the place to correct now
 					}
 					line.failed = problem != null && problem.length() > 0;
