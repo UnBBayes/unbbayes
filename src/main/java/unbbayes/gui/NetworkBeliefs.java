@@ -56,6 +56,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.MissingUtilities;
 import unbbayes.prs.id.BestPlan;
 import unbbayes.draw.ChoiceRows;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
@@ -71,6 +72,7 @@ import unbbayes.actions.NumberAnswer;
 import unbbayes.actions.NumericNodes;
 import unbbayes.util.Debug;
 import unbbayes.util.PercentText;
+import unbbayes.util.ResourceController;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
 
@@ -1250,6 +1252,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** After an open decision where the plan can't be calculated. */
 		private final Set<Node> blocked = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 		private String openDecision;
+		/** The decisions that evidence under an open decision leaves without expected values, and why (#3528). */
+		private Map<DecisionNode, MissingUtilities> missing = Collections.emptyMap();
 		/** What the beliefs counted when the plan was calculated; null before it is. */
 		private Map<TreeVariable, Observation> planned;
 
@@ -1261,6 +1265,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			plan = null;
 			blocked.clear();
 			openDecision = null;
+			missing = Collections.emptyMap();
 		}
 
 		private boolean hasDecisions() {
@@ -1275,12 +1280,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			plan = null;
 			blocked.clear();
 			openDecision = null;
+			missing = Collections.emptyMap();
 			if (!hasDecisions()) {
 				return;
 			}
 			try {
 				plan = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
 				openDecision = plan.getFirstOpenDecision();
+				missing = MissingUtilities.of(window.getSingleEntityNetwork());
 			} catch (IllegalStateException e) {
 				for (Node node : getNodes()) {
 					if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence()) {
@@ -1301,6 +1308,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return plan == null ? null : plan.getEntry(node);
 		}
 
+		/** @return why the decision has no expected values yet, where it is the evidence that stands in the way, or null */
+		private String getMissingReason(Node node) {
+			BestPlan.Entry entry = getEntry(node);
+			MissingUtilities why = entry == null || entry.getStatus() != BestPlan.Status.DECIDE_FIRST ? null : missing.get(node);
+			return why == null ? null : why.getText((DecisionNode) node, this::getName, ResourceController.newInstance().getDefaultLocale());
+		}
+
 		@Override
 		public boolean hasNumbers(Node node) {
 			BestPlan.Entry entry = getEntry(node);
@@ -1318,6 +1332,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				List<ChoiceRows.Row> rows = ChoiceRows.of(entry, new ChoiceRows.Words(words.getString("beliefCardBestChoice"),
 						words.getString("beliefCardEquallyGood"), words.getString("beliefCardOnlyChoice"),
 						words.getString("beliefCardImpossible"), words.getString("beliefCardMore")));
+				if (getMissingReason(node) != null) { // each option says that its value isn't known; the hint says why
+					return IntStream.range(0, node.getStatesSize())
+							.mapToObj(i -> new ChoiceRows.Row(node.getStateAt(i), "?", Double.NaN, false)).collect(Collectors.toList());
+				}
 				return rows.isEmpty() ? null : rows;
 			}
 			// no open decision changes them: the compiled numbers of a decision are the expected values of its options
@@ -1458,7 +1476,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 
 		String getDecisionAssumes(Node node) {
-			if (plan == null || getChoices(node) == null) {
+			if (plan == null || getChoices(node) == null || getMissingReason(node) != null) {
 				return "";
 			}
 			List<String> lines = new ArrayList<String>();
@@ -1492,6 +1510,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** The choices that the numbers assume and the user hasn't made (#2993): for the tooltip, the panel and screen readers. */
 		@Override
 		public String getHint(Node node) {
+			String missingReason = blocked.contains(node) ? null : getMissingReason(node);
+			if (missingReason != null) {
+				return missingReason;
+			}
 			BestPlan.Entry entry = getEntry(node);
 			// only where there are numbers to speak of: not with too many results, a tie or a decision to make first
 			if (entry == null || blocked.contains(node) || entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES

@@ -100,6 +100,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
@@ -429,6 +430,51 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> assertEquals("These numbers assume the best choices: A = \u201cs1\u201d and B = \u201cs1\u201d.",
 				beliefs().getAssumedSentence(seen)));
+	}
+
+	/**
+	 * With evidence below an open decision, its options show <i>?</i>, and the card says why and what to do, as today's window
+	 * does (#2993, #3528).
+	 */
+	@Test
+	public void optionsWithoutAValueSayWhy() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("orders");
+		Node order = addNode(network, new ProbabilisticNode(), "Order", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node second = addNode(network, new DecisionNode(), "Second", 2), review = addNode(network, new ProbabilisticNode(), "Review", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0), other = addNode(network, new UtilityNode(), "V", 0);
+		for (Node[] arc : new Node[][] { { first, second }, { order, second }, { order, review }, { second, review }, { order, utility },
+				{ second, utility }, { first, other } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		fill(order, .5f, .5f);
+		fill(review, .9f, .1f, .01f, .99f, .9f, .1f, .8f, .2f);
+		fill(utility, 60, 0, 50, 40);
+		fill(other, 0, -5);
+		open(network);
+		seeBeliefs();
+		String reason = "No expected values for First yet. Decide Second, add evidence on Order, or remove the evidence on Review.";
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) review, Observation.is(0)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(first);
+			assertEquals(reason, beliefs().getAssumedSentence(first));
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.startsWith("First") && heard.contains("s0, ?") && heard.contains("s1, ?"));
+			assertEquals("no number assumes anything", "", said("decisionAssumes"));
+			assertEquals("", beliefs().getMostLikelyText(first));
+			beliefs().observe((TreeVariable) second, Observation.is(0)); // what the sentence asks for
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(beliefs().getAssumedSentence(first));
+			assertTrue(beliefs().getMostLikelyText(first), beliefs().getMostLikelyText(first).startsWith("s0  "));
+		});
+	}
+
+	/** Sets the values of the node's table, which gets the node's parents from the arcs. */
+	private static void fill(Node node, float... values) {
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		for (int i = 0; i < values.length; i++) {
+			table.setValue(i, values[i]);
+		}
 	}
 
 	private static Node addNode(ProbabilisticNetwork network, Node node, String name, int states) {
