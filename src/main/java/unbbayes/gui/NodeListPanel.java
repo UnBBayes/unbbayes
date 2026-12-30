@@ -373,13 +373,13 @@ public class NodeListPanel extends JPanel {
 		showNodes();
 	}
 
-	/** @param observed the nodes with a ✓ after the text at the right. Call {@link #setTexts} after it, and again when they change */
 	/** @param reason what is wrong with a node's table, which puts a ! on its row, or null if nothing is */
 	public void setWrong(Function<Node, String> reason) {
 		this.wrong = reason;
 		list.repaint();
 	}
 
+	/** @param observed the nodes with a ✓ after the text at the right. Call {@link #setTexts} after it, and again when they change */
 	public void setObserved(Predicate<Node> observed) {
 		this.observed = observed;
 	}

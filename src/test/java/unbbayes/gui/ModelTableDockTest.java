@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
 import java.awt.event.InputEvent;
+import javax.swing.Action;
 import javax.swing.JViewport;
 import javax.swing.JScrollPane;
 import java.awt.event.FocusEvent;
@@ -228,6 +229,49 @@ public class ModelTableDockTest {
 		settle();
 		EdtTestSupport.runOnEdt(() -> assertEquals("and stays there while the table scrolls", before[0],
 				((ColumnTotals) named(dock(), "modelTableTotals")).wordLeft()));
+	}
+
+	/** The table's own first column has no width while the names are beside it: no key and no selection reaches it. */
+	@Test
+	public void noKeyReachesTheColumnThatIsOutOfSight() throws Throwable {
+		open("new", new FlatLightLaf(), wide());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Result"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			for (String key : new String[] {"selectPreviousColumn", "selectFirstColumn",
+					"selectPreviousColumnExtendSelection", "selectFirstColumnExtendSelection", "numberBefore"}) {
+				table.changeSelection(0, 1, false, false);
+				Action action = table.getActionMap().get(key);
+				action.actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, key));
+				assertTrue(key, table.getSelectedColumn() != 0);
+				assertTrue(key + " lead", table.getColumnModel().getSelectionModel().getLeadSelectionIndex() != 0);
+			}
+			table.selectAll();
+			assertEquals("all the numbers", 1, table.getSelectedColumns()[0]);
+			table.changeSelection(0, 0, false, false);
+			assertEquals(1, table.getSelectedColumn());
+		});
+	}
+
+	@Test
+	public void namesArePastedIntoTheKeptColumn() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable names = keptNames(window.getTable().getTable());
+			names.changeSelection(0, 0, false, false);
+			paste(names, "sim\nnao\n");
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("sim", node("D").getStateAt(0));
+			assertEquals("nao", node("D").getStateAt(1));
+			assertEquals("sim", keptNames(window.getTable().getTable()).getValueAt(0, 0));
+		});
 	}
 
 	/** The list marks each table that has to be corrected, and the mark goes when the table is right again. */
@@ -952,9 +996,9 @@ public class ModelTableDockTest {
 		settle();
 		for (String block : new String[] { "no\t0.2\nyes\t0.8\n", "maybe\t0.2\nmaybe\t0.8\n" }) {
 			EdtTestSupport.runOnEdt(() -> {
-				JTable table = window.getTable().getTable();
-				table.changeSelection(0, 0, false, false);
-				paste(table, block);
+				JTable names = keptNames(window.getTable().getTable());
+				names.changeSelection(0, 0, false, false);
+				paste(names, block);
 			});
 			settle();
 			EdtTestSupport.runOnEdt(() -> {
@@ -1005,13 +1049,14 @@ public class ModelTableDockTest {
 			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_5, '5')));
 			table.getCellEditor().cancelCellEditing(); // the number's arrows are on the field now
-			table.changeSelection(0, 0, false, false);
-			assertTrue(table.editCellAt(0, 0));
-			JTextField name = (JTextField) table.getEditorComponent();
+			JTable names = keptNames(window.getTable().getTable());
+			names.changeSelection(0, 0, false, false);
+			assertTrue(names.editCellAt(0, 0));
+			JTextField name = (JTextField) names.getEditorComponent();
 			for (int key : new int[] { KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT }) {
 				assertFalse(String.valueOf(name.getInputMap().get(KeyStroke.getKeyStroke(key, 0))).startsWith("cell"));
 			}
-			table.getCellEditor().cancelCellEditing();
+			names.getCellEditor().cancelCellEditing();
 			table.changeSelection(0, 1, false, false);
 			assertFalse(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0,
 					InputEvent.META_DOWN_MASK, KeyEvent.VK_S, 's')));

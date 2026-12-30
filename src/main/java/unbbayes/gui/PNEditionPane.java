@@ -73,6 +73,7 @@ import unbbayes.gui.table.GroupableTableColumnModel;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.ReplaceTextCellEditor;
+import unbbayes.gui.table.TableKeys;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.prs.Node;
@@ -919,6 +920,9 @@ public class PNEditionPane extends JPanel {
 			frozenModel.addTableModelListener(new TableModelListener(){
 				public void tableChanged(TableModelEvent e) {
 					Object typed = frozenModel.getValueAt(e.getLastRow(), e.getColumn());
+					if (typed != null && typed.equals(table.getTable().getValueAt(e.getFirstRow(), e.getColumn()))) {
+						return; // the table has it already
+					}
 					table.getTable().setValueAt(typed, e.getFirstRow(), e.getColumn());
 					Object kept = table.getTable().getValueAt(e.getFirstRow(), e.getColumn());
 					if (kept != null && !kept.equals(typed)) { // a name that was refused, such as one that is taken
@@ -983,6 +987,7 @@ public class PNEditionPane extends JPanel {
 		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(width);
 		    	// each name of a node stands beside its own row of the heading
 		    	cornerTable.setRowHeight(Math.max(1, table.getTable().getTableHeader().getPreferredSize().height / header.getRowCount()));
+		    	TableKeys.namesBeside(table.getTable(), frozenTable); // its own first column has no width
 		    } else if (NumericNodes.isNumber(tableOwner)) {
 		    	fitFirstColumn(frozenTable);
 		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);

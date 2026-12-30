@@ -1,5 +1,11 @@
 package unbbayes.gui.table;
 
+import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.event.ActionListener;
+import java.util.Objects;
+import unbbayes.gui.util.Shortcuts;
+import unbbayes.util.Debug;
 import javax.swing.ListSelectionModel;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
@@ -7,6 +13,7 @@ import java.awt.event.KeyEvent;
 import java.util.EventObject;
 
 import javax.swing.AbstractAction;
+import javax.swing.DefaultListSelectionModel;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JTable;
@@ -41,6 +48,77 @@ public final class TableKeys {
 		action(table, "numberAfter", () -> along(table, 1));
 		action(table, "numberBefore", () -> along(table, -1));
 		action(table, "leaveTable", () -> table.transferFocus());
+	}
+
+	/**
+	 * For a table whose names stay in a column beside it (#2987). The table's own first column has no width there, so the selection,
+	 * and with it typing and pasting, stays out of it: a name would change out of sight. Names are pasted into the column beside it.
+	 *
+	 * @param table the table of the numbers
+	 * @param names the column beside it, one name in each row
+	 */
+	public static void namesBeside(JTable table, JTable names) {
+		KeyStroke paste = KeyStroke.getKeyStroke(KeyEvent.VK_V, Shortcuts.menuMask());
+		ActionListener pasted = table.getActionForKeyStroke(paste);
+		if (pasted instanceof ExcelAdapter) {
+			names.registerKeyboardAction(e -> {
+				int from = names.getSelectedRow();
+				String text = clipboardText();
+				if (from < 0 || text == null || !names.isEnabled()) {
+					return;
+				}
+				((ExcelAdapter) pasted).paste(text, from, 0);
+				for (int row = 0; row < names.getRowCount(); row++) {
+					Object now = table.getValueAt(row, 0);
+					if (!Objects.equals(now, names.getValueAt(row, 0))) {
+						names.setValueAt(now, row, 0);
+					}
+				}
+			}, paste, JComponent.WHEN_FOCUSED);
+		}
+		table.getColumnModel().setSelectionModel(new DefaultListSelectionModel() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void setSelectionInterval(int anchor, int lead) {
+				super.setSelectionInterval(number(anchor), number(lead));
+			}
+
+			@Override
+			public void addSelectionInterval(int anchor, int lead) {
+				super.addSelectionInterval(number(anchor), number(lead));
+			}
+
+			@Override
+			public void setAnchorSelectionIndex(int anchor) {
+				super.setAnchorSelectionIndex(number(anchor));
+			}
+
+			@Override
+			public void setLeadSelectionIndex(int lead) {
+				super.setLeadSelectionIndex(number(lead));
+			}
+
+			@Override
+			public void moveLeadSelectionIndex(int lead) {
+				super.moveLeadSelectionIndex(number(lead));
+			}
+
+			/** The first column becomes the one beside it; -1 still means none. */
+			private int number(int column) {
+				return column == 0 ? 1 : column;
+			}
+		});
+	}
+
+	/** @return the text on the clipboard, or null without one */
+	private static String clipboardText() {
+		try {
+			return (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+		} catch (Exception e) {
+			Debug.println(TableKeys.class, "Could not paste", e);
+			return null;
+		}
 	}
 
 	private static void action(JTable table, String name, Runnable run) {
