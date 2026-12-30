@@ -4,7 +4,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Dialog;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.io.File;
 
 import javax.swing.SwingUtilities;
@@ -45,6 +47,18 @@ public class DecisionModelOpensInClassicEditorTest {
 			assertSame(file, ((MEBNNetworkWindow) opened).getFile());
 			opened.dispose();
 		});
+		closeMessages();
+	}
+
+	/** The message that says why is modal and comes after the step that opened the window; a test mustn't leave it up. */
+	static void closeMessages() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			for (Window window : Window.getWindows()) {
+				if (window instanceof Dialog && window.isShowing()) {
+					window.dispose();
+				}
+			}
+		});
 	}
 
 	private static MultiEntityBayesianNetwork model(boolean classicOnly) {
@@ -61,7 +75,7 @@ public class DecisionModelOpensInClassicEditorTest {
 	}
 
 	/** Stands for a decision node: a plug-in's node that gets no context from the new editor. */
-	private static class ClassicOnlyNode extends ResidentNode implements IMEBNPluginNode {
+	static class ClassicOnlyNode extends ResidentNode implements IMEBNPluginNode {
 		private static final long serialVersionUID = 1L;
 
 		ClassicOnlyNode(String name, MFrag mfrag) {

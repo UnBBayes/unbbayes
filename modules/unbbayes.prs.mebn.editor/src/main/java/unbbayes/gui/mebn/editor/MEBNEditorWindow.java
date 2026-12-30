@@ -182,7 +182,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	 *         unsaved changes, so closing that window asks about them
 	 */
 	MEBNNetworkWindow classicWindow() {
-		MEBNNetworkWindow classic = new MEBNNetworkWindow(editor.getModel());
+		MEBNNetworkWindow classic = newClassicWindow(editor.getModel());
 		ClassicViews views = editor.getClassicViews();
 		OptionsWindow.handOver(editor.getController().getModelController(), views.isMade() ? views.controller() : null,
 				(MEBNController) classic.getController());
@@ -191,6 +191,23 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 			classic.setFile(getFile()); // which also puts its name in the title
 		}
 		return classic;
+	}
+
+	/**
+	 * @return a new window of the classic editor that saves in the format this window has for the model. The classic editor
+	 *         alone would ask for one, and a plain one writes a plug-in's nodes, such as decisions, as ordinary nodes
+	 */
+	private MEBNNetworkWindow newClassicWindow(MultiEntityBayesianNetwork model) {
+		ModelFormats formats = new ModelFormats(write -> write.run(), holder);
+		formats.openedBy(io);
+		return new MEBNNetworkWindow(model) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public BaseIO getIO() {
+				return formats;
+			}
+		};
 	}
 
 	/**
@@ -222,7 +239,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	 */
 	UnBBayesModule open(MultiEntityBayesianNetwork model, File file) {
 		if (needsClassicEditor(model)) {
-			MEBNNetworkWindow classic = new MEBNNetworkWindow(model);
+			MEBNNetworkWindow classic = newClassicWindow(model);
 			classic.setFile(file);
 			dispose();
 			sayWhyClassic(classic);
