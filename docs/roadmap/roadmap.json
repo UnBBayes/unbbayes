@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -44,12 +44,6 @@
     }
   ],
   "releases": [
-    {
-      "id": "web-1.2.1",
-      "project": "web",
-      "name": "Web 1.2.1 · No edit lost on a reload",
-      "column": "Now"
-    },
     {
       "id": "core-5.0",
       "project": "core",
@@ -103,9 +97,9 @@
       "column": "Now"
     },
     {
-      "id": "mebn-3.0.0",
+      "id": "mebn-2.0.0",
       "project": "mebn",
-      "name": "MEBN 3.0 · The new MEBN editor",
+      "name": "MEBN 2.0 · The new MEBN editor",
       "column": "Now"
     },
     {
@@ -121,9 +115,9 @@
       "column": "Next"
     },
     {
-      "id": "mebn-3.1.0",
+      "id": "mebn-2.1.0",
       "project": "mebn",
-      "name": "MEBN 3.1 · One PR-OWL reader, and models as text",
+      "name": "MEBN 2.1 · One PR-OWL reader, and models as text",
       "column": "Later"
     },
     {
@@ -202,7 +196,7 @@
     {
       "id": "mebn-learning-0.6.0",
       "project": "mebn-learning",
-      "name": "MEBN Learning 0.6.0 · Inside the MEBN 3.0 editor",
+      "name": "MEBN Learning 0.6.0 · Inside the MEBN 2.0 editor",
       "column": "Next"
     },
     {
@@ -246,6 +240,13 @@
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "web-1.2.1",
+      "project": "web",
+      "name": "Web 1.2.1 · No edit lost on a reload",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "learning-1.18.1",
