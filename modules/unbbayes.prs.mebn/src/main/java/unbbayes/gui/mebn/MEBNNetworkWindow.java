@@ -466,7 +466,9 @@ public class MEBNNetworkWindow extends NetworkWindow {
 	    			possibleValues, 
 	    			possibleValues[0]);
 	    	if (selectedValue != null) {
-	    		g = FileExtensionIODelegator.findIOByName(e.getIOs(), selectedValue).load(file);
+	    		BaseIO chosen = FileExtensionIODelegator.findIOByName(e.getIOs(), selectedValue);
+	    		g = chosen.load(file);
+	    		unbbayes.io.ReaderChoices.used(file, chosen.getReaderId()); // over what was remembered
 	    	} else {
 	    		// user appears to have cancelled
 	    		this.dispose();

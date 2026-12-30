@@ -181,12 +181,13 @@ public class MainMenusTest {
 			JMenu file = menu(frame, "fileMenu");
 			frame.getNewMenu().removeAll(); // this build may have plug-ins
 			frame.updatePluginMenuVisibility();
-			assertEquals(words("fileNewNetwork", "barOpen", "fileOpenExample", "fileOpenFromGallery", "fileGetAllGallery",
+			assertEquals(words("fileNewNetwork", "barOpen", "openAsTitle", "fileOpenExample", "fileOpenFromGallery", "fileGetAllGallery",
 					"fileOpenRecent", "-", "saveItem", "fileSaveAs", "-", "filePrint", "filePicture", "-", "exitItem"), texts(file));
 			Set<Integer> letters = new LinkedHashSet<Integer>();
 			for (Component entry : file.getMenuComponents()) {
 				if (entry instanceof JMenuItem) {
 					assertNull(((JMenuItem) entry).getIcon());
+					assertTrue(((JMenuItem) entry).getText() + " has a letter", ((JMenuItem) entry).getMnemonic() != 0);
 					assertTrue(((JMenuItem) entry).getText() + " has a letter of its own",
 							letters.add(((JMenuItem) entry).getMnemonic()));
 				}
@@ -462,7 +463,7 @@ public class MainMenusTest {
 		UnBBayesFrame frame = open("classic");
 		EdtTestSupport.runOnEdt(() -> {
 			JMenu file = menu(frame, "fileMenu");
-			assertEquals(words("newMenu", "openItem", "exampleOpenItem", "galleryOpenItem", "galleryAllItem", "saveItem",
+			assertEquals(words("newMenu", "openItem", "openAsTitle", "exampleOpenItem", "galleryOpenItem", "galleryAllItem", "saveItem",
 					"saveAsItem", "-", "recentFilesMenu", "-", "exitItem"), texts(file));
 			assertEquals(words.getString("newBN"), texts(frame.getNewMenu()).get(0));
 			assertNotNull(entry(file, words.getString("openItem")).getIcon());

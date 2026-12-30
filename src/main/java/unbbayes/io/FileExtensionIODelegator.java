@@ -92,9 +92,19 @@ public class FileExtensionIODelegator implements BaseIO {
 			return this.lastLoadIO.load(input);
 		} else if (compatibleIOs.size() > 1) {
 			// several take the extension: if only one knows the content, that one reads it (issue #2223)
-			BaseIO sure = onlySureOne(compatibleIOs, input);
+			boolean askAgain = ReaderChoices.takeAskAgain(input);
+			// what the user chose before for this file comes before what the content says
+			BaseIO sure = askAgain ? null : remembered(compatibleIOs, ReaderChoices.remembered(input));
+			if (sure == null && !askAgain) {
+				sure = onlySureOne(compatibleIOs, input);
+			}
 			if (sure == null) {
-				throw new MoreThanOneCompatibleIOException(compatibleIOs);
+				MoreThanOneCompatibleIOException several = new MoreThanOneCompatibleIOException(compatibleIOs);
+				if (askAgain) {
+					BaseIO now = remembered(compatibleIOs, ReaderChoices.inUse(input));
+					several.currentIO = now != null ? now : onlySureOne(compatibleIOs, input);
+				}
+				throw several;
 			}
 			try {
 				Graph read = sure.load(input);
@@ -103,6 +113,7 @@ public class FileExtensionIODelegator implements BaseIO {
 				return read;
 			} catch (IOException | RuntimeException | LinkageError e) {
 				// it knew the content but could not read it: the user chooses among the others and is told what failed
+				ReaderChoices.remember(input, null);
 				List<BaseIO> others = new ArrayList<BaseIO>(compatibleIOs);
 				others.remove(sure);
 				MoreThanOneCompatibleIOException ask = new MoreThanOneCompatibleIOException(e.getMessage(), e, others);
@@ -148,7 +159,9 @@ public class FileExtensionIODelegator implements BaseIO {
 		
 		if (compatibleIOs.size() == 1) {
 			// there is only one compatible IO. Use it.
-			compatibleIOs.iterator().next().save(output, net);
+			BaseIO writer = compatibleIOs.iterator().next();
+			writer.save(output, net);
+			ReaderChoices.used(output, writer.getReaderId());
 			return;
 		} else if (compatibleIOs.size() > 1) {
 			// there were more than 1 compatible IO. This is unexpected.
@@ -240,6 +253,16 @@ public class FileExtensionIODelegator implements BaseIO {
 		return ret.substring(0, ret.lastIndexOf(", "));
 	}
 	
+	/** @return the reader with the id, or null */
+	private static BaseIO remembered(List<BaseIO> readers, String id) {
+		for (BaseIO reader : readers) {
+			if (reader.getReaderId().equals(id)) {
+				return reader;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * This is an exception thrown when more than one IO class
 	 * can be used to delegate.
@@ -250,6 +273,15 @@ public class FileExtensionIODelegator implements BaseIO {
 	 */
 	public class MoreThanOneCompatibleIOException extends IOException {
 		private BaseIO failedIO;
+		private BaseIO currentIO;
+
+		/**
+		 * @return the reader in use, when the user asked to choose again; null if not known or not asked again
+		 * @since 5.0.0
+		 */
+		public BaseIO getCurrentIO() {
+			return currentIO;
+		}
 
 		/**
 		 * @return the reader that the content picked and that then could not read the file; null if none was tried

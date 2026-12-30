@@ -14,7 +14,12 @@ import java.util.List;
 
 import javax.swing.JRadioButton;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
+
+import unbbayes.controller.ConfigurationsController;
+import unbbayes.io.ReaderChoices;
 
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
@@ -31,6 +36,7 @@ public class OpenAsTest {
 	private static final class Reader extends NetIO {
 		final String name;
 		boolean sure;
+		@Override public String getReaderId() { return name; }
 		String failure;
 		RuntimeException broken;
 		final Graph read = new ProbabilisticNetwork("read");
@@ -59,19 +65,28 @@ public class OpenAsTest {
 
 	/** @return the question that the delegator of the two readers raises for the file */
 	private MoreThanOneCompatibleIOException question() throws IOException {
-		FileExtensionIODelegator delegator = new FileExtensionIODelegator() {
+		try {
+			delegator().load(file);
+		} catch (MoreThanOneCompatibleIOException several) {
+			return several;
+		}
+		throw new AssertionError("no question");
+	}
+
+	private FileExtensionIODelegator delegator() {
+		return new FileExtensionIODelegator() {
 			{
 				setDelegators(new ArrayList<BaseIO>());
 				getDelegators().add(one);
 				getDelegators().add(two);
 			}
 		};
-		try {
-			delegator.load(file);
-		} catch (MoreThanOneCompatibleIOException several) {
-			return several;
-		}
-		throw new AssertionError("no question");
+	}
+
+	@Before
+	@After
+	public void forget() {
+		ReaderChoices.remember(file, null);
 	}
 
 	@Test
@@ -79,6 +94,7 @@ public class OpenAsTest {
 		OpenAs.Read read = OpenAs.read(file, question(), (text, readers) -> readers.get(1));
 		assertSame(two, read.io);
 		assertSame(two.read, read.graph);
+		forget();
 		assertNull(OpenAs.read(file, question(), (text, readers) -> null));
 	}
 
@@ -120,6 +136,52 @@ public class OpenAsTest {
 		}
 	}
 
+	@Test
+	public void theChoiceIsRememberedForTheFileAndOpenAsAsksAgain() throws Exception {
+		ReaderChoices.remember(file, null);
+		OpenAs.read(file, question(), (text, readers) -> readers.get(0));
+		assertEquals(one.getReaderId(), ReaderChoices.remembered(file));
+		assertSame("no question the next time", one.read, delegator().load(file));
+		ReaderChoices.askAgain(file);
+		MoreThanOneCompatibleIOException again = question();
+		assertEquals(2, again.getIOs().size());
+		assertSame("the one in use", one, again.getCurrentIO());
+		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
+		OpenAs.panel("?", again.getIOs(), again.getIOs().get(1), buttons);
+		assertSame("it is selected, not the first", buttons.get(1), OpenAs.selected(buttons));
+		one.failure = "gone";
+		MoreThanOneCompatibleIOException several = question();
+		assertSame(one, several.getFailedIO());
+		assertNull("forgotten", ReaderChoices.remembered(file));
+	}
+
+	@Test
+	public void theChoiceIsNotKeptIfTheUserSaysSo() throws Exception {
+		OpenAs.read(file, question(), new OpenAs.Question() {
+			@Override public BaseIO ask(String text, List<BaseIO> readers) { return readers.get(0); }
+			@Override public boolean remember() { return false; }
+		});
+		assertNull(ReaderChoices.remembered(file));
+	}
+
+	/** A save over a remembered file must not leave the old reader for what was written. */
+	@Test
+	public void writingTheFileReplacesARememberedReaderOnly() {
+		ReaderChoices.used(file, "writer");
+		assertNull("nothing was remembered, so nothing is", ReaderChoices.remembered(file));
+		ReaderChoices.remember(file, one.getReaderId());
+		ReaderChoices.used(file, "writer");
+		assertEquals("writer", ReaderChoices.remembered(file));
+	}
+
+	/** The application keeps the choices in its settings, where they are saved with the recent files. */
+	@Test
+	public void theChoiceIsKeptInTheSettings() {
+		ConfigurationsController controller = ConfigurationsController.getInstance();
+		ReaderChoices.remember(file, "kept");
+		assertEquals("kept", controller.getConfigurations().getReader(file.toString()));
+	}
+
 	/** The core's reader has a plain name; the first button is selected; a name is never read as HTML; a long text wraps. */
 	@Test
 	public void theButtonsHaveThePlainNames() {
@@ -127,9 +189,9 @@ public class OpenAsTest {
 		readers.add(new NetIO());
 		readers.add(new Reader("<html>x"));
 		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
-		int one = OpenAs.panel("short", readers, buttons).getPreferredSize().height;
+		int one = OpenAs.panel("short", readers, null, buttons).getPreferredSize().height;
 		String text = String.join(" ", Collections.nCopies(40, "words"));
-		assertTrue(OpenAs.panel(text, readers, new ArrayList<JRadioButton>()).getPreferredSize().height > one);
+		assertTrue(OpenAs.panel(text, readers, null, new ArrayList<JRadioButton>()).getPreferredSize().height > one);
 		assertEquals(OpenAs.text("openAsNet"), buttons.get(0).getText());
 		assertTrue(buttons.get(0).isSelected());
 		assertEquals(Boolean.TRUE, buttons.get(1).getClientProperty("html.disable"));
