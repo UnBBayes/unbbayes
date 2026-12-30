@@ -31,8 +31,6 @@ jobs:
         run: |
           set -euo pipefail
           mvn -B -q -DskipTests install assembly:single
-          # the MEBN ZIP takes the new editor from its module's target, which the app's build does not make (#2967)
-          mvn -B -q -DskipTests -f modules/pom.xml -pl unbbayes.prs.mebn.editor -am package
           tools/release/desktop/build-plugins.sh
           tools/release/desktop/package.sh app-image windows-x64
 
