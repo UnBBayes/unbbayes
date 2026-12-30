@@ -513,7 +513,10 @@ public class NetworkController {
 			@Parameter(description = "An earlier version to read, for people who may edit the network; the current one when omitted")
 			@RequestParam(required = false) Long version,
 			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch, HttpServletRequest http) {
-		requireVersion(http, id, version);
+		call(() -> {
+			authorizer.requireLook(caller(http), id, version, http.getHeader(OWNER_TOKEN));
+			return null;
+		});
 		CacheControl cache = CacheControl.noCache().cachePrivate();
 		// ETag = the network's version (ADR #1315 section 5, #1466). A revalidation is answered from the op
 		// log's head, without opening the network.

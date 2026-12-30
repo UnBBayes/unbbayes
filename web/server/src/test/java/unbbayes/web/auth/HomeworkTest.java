@@ -311,7 +311,6 @@ class HomeworkTest {
 		String copy = copy(student, link, " Carla ");
 		assertEquals("Carla", open(student, link).getJSONArray("mine").getJSONObject(0).getString("name"));
 		assertEquals(200, student.send("GET", "/api/networks/" + copy, null).statusCode());
-		assertEquals(404, teacher.send("GET", "/api/networks/" + copy, null).statusCode(), "looking comes later");
 		assertEquals(404, guest().send("GET", "/api/networks/" + copy, null).statusCode());
 		addNode(copy, "Mine");
 
@@ -498,5 +497,33 @@ class HomeworkTest {
 		assertFalse(OFF.context.getBean(OpLog.class)
 				.unchangedSince(Ownership.State.GUEST, Instant.now().plus(Duration.ofDays(8))).contains(copy),
 				"the 7-day rule leaves it");
+	}
+
+	@Test
+	void theTeacherSeesACopyAsItIsNowAndCanDoNothingElseWithIt() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		String list = lists(teacher).getJSONObject(0).getString("id");
+		TestBrowser student = guest();
+		String copy = copy(student, link, "Hugo");
+		addNode(copy, "Mine");
+		String at = "/api/networks/" + copy;
+
+		HttpResponse<String> seen = teacher.send("GET", at, null);
+		assertEquals(200, seen.statusCode(), seen.body());
+		assertTrue(seen.body().contains("Mine"), "as it is now");
+
+		// no export, no earlier version, no change, no delete
+		assertEquals("404 unknown_network", code(teacher.send("GET", at + "/export?format=net", null)));
+		assertEquals("404 unknown_network", code(teacher.send("GET", at + "?version=1", null)));
+		assertEquals("404 unknown_network", code(teacher.script("PATCH", at, "{\"name\":\"Ours\"}")));
+		assertEquals("404 unknown_network", code(teacher.script("DELETE", at, null)));
+		// nobody else
+		assertEquals("404 unknown_network", code(signedIn("Iva").send("GET", at, null)));
+		assertEquals("404 unknown_network", code(guest().send("GET", at, null)));
+
+		assertEquals(204, teacher.script("DELETE", "/api/homework/" + list, null).statusCode());
+		assertEquals("404 unknown_network", code(teacher.send("GET", at, null)), "the right ends with the list");
+		assertEquals(200, student.send("GET", at, null).statusCode());
 	}
 }
