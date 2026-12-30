@@ -703,6 +703,94 @@ public class BeliefsViewTest {
 	}
 
 	@Test
+	public void theLogHasTheProbabilityOfTheEvidenceOrWhyThereIsNone() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			String first = beliefs().log();
+			assertTrue(first, first.matches("(?s).*The probability of the evidence is [^\n]*%\\.$"));
+			beliefs().observe(answer().getAsked(), 0);
+			assertEquals(2, beliefs().log().split("The probability of the evidence is", -1).length - 1);
+			return null;
+		});
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(beliefs().log(), beliefs().log().contains("There is no probability here, because one exact value of Reading(S1) has none."));
+			return null;
+		});
+	}
+
+	@Test
+	public void theLogHasNoPercentageWhenAWholeNumberWasObserved() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom"), copy = folder.newFolder("whole");
+		copy(room, copy, "ServerRoom.ubf", "Number_Type=\"Real[-50..150]\"", "Number_Type=\"Int[-50..150]\"");
+		copy(room, copy, "ServerRoom.owl", "truncate(normal(mean: mean { r : Temperature(r) }, sd: 2), -50, 150)", "uniform(20, 40)");
+		copy(room, copy, "ServerRoom.plm", "(READING S1) 28.4", "(READING S1) 28");
+		copy(copy, copy, "ServerRoom.plm", "(READING S2) 27.1", "(READING S2) 27");
+		openWindow(new File(copy, "ServerRoom.ubf"), new File(copy, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertFalse(status(), beliefs().log().isEmpty());
+			assertFalse(beliefs().log(), beliefs().log().contains("probability of the evidence"));
+			assertFalse(beliefs().log(), beliefs().log().contains("There is no probability here"));
+			return null;
+		});
+	}
+
+	/** Copies a file, with one text in it replaced. */
+	private static void copy(File from, File to, String name, String old, String with) throws Exception {
+		String text = new String(Files.readAllBytes(new File(from, name).toPath()), StandardCharsets.UTF_8);
+		assertTrue(name + " has no " + old, text.contains(old));
+		Files.write(new File(to, name).toPath(), text.replace(old, with).getBytes(StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void theProbabilityInTheLogIsThatOfTheEvidence() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			double before = lastProbability();
+			double belief = answer().beliefIn(answer().getAsked(), 0);
+			beliefs().observe(answer().getAsked(), 0);
+			assertEquals(before * belief, lastProbability(), before * belief * 0.02); // both are written with three digits
+			return null;
+		});
+	}
+
+	/** @return the last percentage of the log, as a number */
+	private double lastProbability() {
+		java.util.regex.Matcher line = java.util.regex.Pattern.compile("The probability of the evidence is (\\S+)%\\.").matcher(beliefs().log());
+		double last = Double.NaN;
+		while (line.find()) {
+			last = Double.parseDouble(line.group(1).replace(",", ""));
+		}
+		return last;
+	}
+
+	@Test
+	public void theProbabilityOfTheEvidenceHasThreeDigits() {
+		assertEquals("0.042%", Answer.percentText(0.00042f, Math.log(0.00042), Locale.US));
+		assertEquals("0.00149%", Answer.percentText(0.0000149f, Math.log(0.0000149), Locale.US));
+		assertEquals("12.3%", Answer.percentText(0.12345f, Math.log(0.12345), Locale.US));
+		assertEquals("100%", Answer.percentText(1f, 0, Locale.US));
+		assertEquals("5.42E-10%", Answer.percentText(5.41735e-12f, Math.log(5.41735e-12), Locale.US));
+		assertEquals("1.00E-4%", Answer.percentText(9.9999e-7f, Math.log(9.9999e-7), Locale.US));
+		assertEquals("0,042%", Answer.percentText(0.00042f, Math.log(0.00042), Locale.forLanguageTag("pt-BR")));
+		assertEquals("1.00E-60%", Answer.percentText(0f, Math.log(1e-62), Locale.US));
+	}
+
+	@Test
+	public void theLogOfAQuestionIsForgottenWhenTheAnswerIsElsewhere() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			assertFalse(beliefs().log().isEmpty());
+			beliefs().setElsewhere("a window", () -> true);
+			assertEquals("", beliefs().log());
+			return null;
+		});
+	}
+
+	@Test
 	public void newProbabilitiesInAQuestionWithNumbersGiveTheBeliefsOfTheQuery() throws Exception {
 		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
 		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));

@@ -728,7 +728,7 @@ on the right.
 - The cards are Core's belief cards, without the dot for the kind of a node, because here all are of one kind. An observation updates them at once.
 - **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. In *Beliefs*, **More › Show log** has it after each question and after each
   observation that is added or taken back: *The probability of the evidence is 0.042%.* · *A probabilidade das evidências é 0,042%.* When a number was observed there is none, as in the classic window, and the log says why, in Core's words:
-  *There is no probability here, because one exact value of Reading(S1) has none.*
+  *There is no probability here, because one exact value of Reading(S1) has none.* When every observed number is a whole number, the log has no line about the probability.
 - Going back to *Model* keeps the result. When the model or the evidence changes, the status line says *The model has changed
   since this answer.*, with **Ask again**.
 
