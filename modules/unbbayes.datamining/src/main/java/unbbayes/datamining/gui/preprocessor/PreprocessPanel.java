@@ -288,10 +288,10 @@ public class PreprocessPanel extends JPanel
 	{   Object [] colNames = {resource.getString("statistic"),resource.getString("value")};
 		Object [][] data = new Object [4][2];
 		Stats stats = as.getNumericStats();
-		data[0][0] = resource.getString("minimum"); data[0][1] = new Float((float)stats.getMin());
-		data[1][0] = resource.getString("maximum"); data[1][1] = new Float((float)stats.getMax());
-		data[2][0] = resource.getString("mean");    data[2][1] = new Float((float)stats.getMean());
-		data[3][0] = resource.getString("stdDev");  data[3][1] = new Float((float)stats.getStdDev());
+		data[0][0] = resource.getString("minimum"); data[0][1] = Float.valueOf((float)stats.getMin());
+		data[1][0] = resource.getString("maximum"); data[1][1] = Float.valueOf((float)stats.getMax());
+		data[2][0] = resource.getString("mean");    data[2][1] = Float.valueOf((float)stats.getMean());
+		data[3][0] = resource.getString("stdDev");  data[3][1] = Float.valueOf((float)stats.getStdDev());
 		jTable1.setModel(new ValuesTableModel(data, colNames));
 		return;
 	}
@@ -301,7 +301,7 @@ public class PreprocessPanel extends JPanel
       	  Object [][] data = new Object [as.getNominalCounts().length][2];
       	  for (int i = 0; i < as.getNominalCountsWeighted().length; i++)
           {   data[i][0] = att.value(i);
-              data[i][1] = new Float(as.getNominalCountsWeighted()[i]);
+              data[i][1] = Float.valueOf(as.getNominalCountsWeighted()[i]);
       	  }
       	  jTable1.setModel(new ValuesTableModel(data, colNames));
       }

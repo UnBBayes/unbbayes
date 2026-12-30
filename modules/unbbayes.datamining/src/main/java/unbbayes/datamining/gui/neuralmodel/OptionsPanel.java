@@ -78,7 +78,7 @@ public class OptionsPanel extends JPanel{
     jPanel4.add(jComboBoxConfidence, null);
 
     for(int i=1; i<12; i++){
-      jComboBoxMaxOrder.addItem(new Integer(i));
+      jComboBoxMaxOrder.addItem(Integer.valueOf(i));
     }
 
     for(int i=0; i<101; i++){

@@ -36,10 +36,10 @@ public class EvaluationResource extends ListResourceBundle {
 		{"model","Model "},
 		{"fileExtensionNotKnown","File extension not known"},
 		{"numericAttributesException","Can't handle numeric attributes - Discretization needed"},
-		{"fileMnemonic",new Character('F')},
-		{"helpMnemonic",new Character('H')},
-		{"helpTopicsMnemonic",new Character('E')},
-		{"fileExitMnemonic",new Character('X')},
-		{"openModelMnemonic",new Character('M')},
+		{"fileMnemonic",Character.valueOf('F')},
+		{"helpMnemonic",Character.valueOf('H')},
+		{"helpTopicsMnemonic",Character.valueOf('E')},
+		{"fileExitMnemonic",Character.valueOf('X')},
+		{"openModelMnemonic",Character.valueOf('M')},
 	};
 }

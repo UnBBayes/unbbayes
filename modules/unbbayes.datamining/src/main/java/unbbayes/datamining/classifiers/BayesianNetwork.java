@@ -123,7 +123,7 @@ public class BayesianNetwork extends DistributionClassifier
               }
             }
 
-            Integer hashInt = new Integer(hashCode);
+            Integer hashInt = Integer.valueOf(hashCode);
             /** Se a inst�ncia j� tiver sido propagada, a c�pia dela retornada */
             if (hashMap.containsKey(hashInt))
             {

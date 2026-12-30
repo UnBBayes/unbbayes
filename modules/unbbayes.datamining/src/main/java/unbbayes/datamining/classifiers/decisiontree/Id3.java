@@ -119,7 +119,7 @@ public class Id3 extends DecisionTreeLearning implements Serializable{
 		}
 		for (int i=0;i<numAttributes;i++)
 		{
-			actualAtt[i] = new Integer(i);
+			actualAtt[i] = Integer.valueOf(i);
 		}
 
 		//object that contains lists of indexes
