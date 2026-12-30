@@ -209,7 +209,7 @@ public class NumberNetworkTest extends NumberTestModel {
 		String message = refusal(ErrorCode.CELL_CAP_EXCEEDED, "Alarm", "R1");
 		assertTrue(message, message.startsWith("Alarm(R1) can't be calculated. Its formula uses the values of numbers that nobody observed (5): Reading(S"));
 		assertTrue(message, message.endsWith("Its table would have 67,108,864 cells, and the limit is 4,194,304 (system property unbbayes.numeric.maxTableCells)."
-				+ " What helps: observe one of them. Or give Reading 16 steps."));
+				+ " What helps: observe one of them. Or give Reading 8 steps."));
 		find("Reading", "20", "S1", "R1");
 		find("Reading", "20", "S2", "R1");
 		assertEquals("approximate", ask("Alarm", "R1").getLabel());
