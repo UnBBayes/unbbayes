@@ -1,5 +1,6 @@
 package unbbayes.gui.table;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import unbbayes.gui.WindowStyle;
@@ -58,6 +59,11 @@ public class ExcelAdapter implements ActionListener {
 		return jTable1;
 	}
 
+	private static final String LINES = "\r\n|\r|\n";
+
+	/** the lines of the last copy, of whatever table, if each starts with its row's name; null otherwise (#2987) */
+	private static String[] copyWithNames;
+
 	public void setJTable(JTable jTable1) {
 		this.jTable1 = jTable1;
 	}
@@ -90,6 +96,8 @@ public class ExcelAdapter implements ActionListener {
 				return;
 			}
 			boolean names = TableKeys.namesAsked(jTable1) && colsselected[0] == 1; // they stand beside the table (#2987)
+			// in a table in pages the names are its own first column, so a copy from there has them too
+			boolean withNames = names || WindowStyle.current() == WindowStyle.NEW && colsselected[0] == 0 && numcols > 1;
 			for (int i = 0; i < numrows; i++) {
 				if (names) {
 					sbf.append(CptTableModel.exactText(jTable1, rowsselected[i], 0)).append('\t');
@@ -102,6 +110,7 @@ public class ExcelAdapter implements ActionListener {
 				}
 				sbf.append(System.getProperty("line.separator"));
 			}
+			copyWithNames = withNames ? sbf.toString().split(LINES) : null;
 			stsel = new StringSelection(sbf.toString());
 			system = Toolkit.getDefaultToolkit().getSystemClipboard();
 			system.setContents(stsel, stsel);
@@ -137,9 +146,14 @@ public class ExcelAdapter implements ActionListener {
 		List<String[]> lines = new ArrayList<String[]>();
 		String refusal = null;
 		// split, not StringTokenizer: an empty cell or row keeps its place (issue #4505)
-		String[] rows = text.split("\r\n|\r|\n");
-		if (startCol == 1 && TableKeys.namesAreBeside(jTable1)) {
-			dropNames(rows, startRow);
+		String[] rows = text.split(LINES);
+		if (startCol >= 1 && WindowStyle.current() == WindowStyle.NEW && Arrays.equals(rows, copyWithNames)) {
+			// our own copy with names, pasted among the numbers: a name such as 0 or 1 would go in as a probability
+			for (int i = 0; i < rows.length; i++) {
+				rows[i] = rows[i].substring(rows[i].indexOf('\t') + 1);
+			}
+		} else if (startCol == 1 && TableKeys.namesAreBeside(jTable1)) {
+			dropNames(rows, startRow); // such a copy that came back from elsewhere, with its whole rows
 		}
 		for (String row : rows) {
 			String[] line = row.split("\t", -1);
