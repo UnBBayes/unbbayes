@@ -76,39 +76,65 @@ public final class TableKeys {
 				}
 			}, paste, JComponent.WHEN_FOCUSED);
 		}
-		table.getColumnModel().setSelectionModel(new DefaultListSelectionModel() {
-			private static final long serialVersionUID = 1L;
+		table.getColumnModel().setSelectionModel(new NumberColumns());
+	}
 
-			@Override
-			public void setSelectionInterval(int anchor, int lead) {
-				super.setSelectionInterval(number(anchor), number(lead));
-			}
+	/** @return whether the selection takes in the names too, so that a copy has them: after Select all, or Shift+Home */
+	static boolean namesAsked(JTable table) {
+		ListSelectionModel columns = table.getColumnModel().getSelectionModel();
+		return columns instanceof NumberColumns && ((NumberColumns) columns).names;
+	}
 
-			@Override
-			public void addSelectionInterval(int anchor, int lead) {
-				super.addSelectionInterval(number(anchor), number(lead));
-			}
+	/** @return whether the table's own first column is out of sight, its names standing beside it */
+	static boolean namesAreBeside(JTable table) {
+		return table.getColumnModel().getSelectionModel() instanceof NumberColumns;
+	}
 
-			@Override
-			public void setAnchorSelectionIndex(int anchor) {
-				super.setAnchorSelectionIndex(number(anchor));
-			}
+	/** The selection of columns without the first one, which remembers whether it was asked for. */
+	private static final class NumberColumns extends DefaultListSelectionModel {
+		private static final long serialVersionUID = 1L;
 
-			@Override
-			public void setLeadSelectionIndex(int lead) {
-				super.setLeadSelectionIndex(number(lead));
-			}
+		private boolean names;
 
-			@Override
-			public void moveLeadSelectionIndex(int lead) {
-				super.moveLeadSelectionIndex(number(lead));
-			}
+		@Override
+		public void setSelectionInterval(int anchor, int lead) {
+			boolean asked = anchor == 0 || lead == 0;
+			super.setSelectionInterval(number(anchor), number(lead));
+			names = asked;
+		}
 
-			/** The first column becomes the one beside it; -1 still means none. */
-			private int number(int column) {
-				return column == 0 ? 1 : column;
-			}
-		});
+		@Override
+		public void addSelectionInterval(int anchor, int lead) {
+			boolean asked = names || anchor == 0 || lead == 0;
+			super.addSelectionInterval(number(anchor), number(lead));
+			names = asked;
+		}
+
+		@Override
+		public void clearSelection() {
+			super.clearSelection();
+			names = false;
+		}
+
+		@Override
+		public void setAnchorSelectionIndex(int anchor) {
+			super.setAnchorSelectionIndex(number(anchor));
+		}
+
+		@Override
+		public void setLeadSelectionIndex(int lead) {
+			super.setLeadSelectionIndex(number(lead));
+		}
+
+		@Override
+		public void moveLeadSelectionIndex(int lead) {
+			super.moveLeadSelectionIndex(number(lead));
+		}
+
+		/** The first column becomes the one beside it; -1 still means none. */
+		private int number(int column) {
+			return column == 0 ? 1 : column;
+		}
 	}
 
 	/** @return the text on the clipboard, or null without one */

@@ -11,6 +11,7 @@ import java.util.List;
 import javax.accessibility.AccessibleContext;
 import unbbayes.actions.NumericNodes;
 import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import javax.swing.KeyStroke;
@@ -272,6 +273,45 @@ public class ModelTableDockTest {
 			assertEquals("nao", node("D").getStateAt(1));
 			assertEquals("sim", keptNames(window.getTable().getTable()).getValueAt(0, 0));
 		});
+	}
+
+	/** Select all and Copy takes the names along, which stand beside the table, and the block can be pasted back. */
+	@Test
+	public void aCopyOfWholeRowsHasTheNames() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.selectAll();
+			String all = copy(table);
+			assertTrue(all, all.startsWith("yes\t") && all.contains("\nno\t"));
+			table.changeSelection(0, 2, false, false);
+			table.getActionMap().get("selectFirstColumnExtendSelection")
+					.actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, "Shift+Home"));
+			assertTrue(copy(table), copy(table).startsWith("yes\t"));
+			table.changeSelection(0, 1, false, false);
+			assertFalse(copy(table), copy(table).startsWith("yes"));
+			table.changeSelection(1, 2, false, true);
+			assertFalse("a block of numbers", copy(table).startsWith("yes"));
+			float second = tableOf("D").getValue(2);
+			table.changeSelection(0, 1, false, false);
+			paste(table, all.replace("0.9", "0.7").replace("\t0.1", "\t0.3"));
+			assertEquals("yes", node("D").getStateAt(0));
+			assertEquals(0.7f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(second, tableOf("D").getValue(2), 1e-6f);
+		});
+	}
+
+	private static String copy(JTable table) {
+		KeyStroke key = KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+		table.getActionForKeyStroke(key).actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, "Copy"));
+		try {
+			return (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+		} catch (Exception e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	/** The list marks each table that has to be corrected, and the mark goes when the table is right again. */
