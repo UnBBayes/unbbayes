@@ -896,6 +896,10 @@ appear only when a plug-in adds one. They stay above the editor, because each on
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/light/13-medg.png#only-light)
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/dark/13-medg.png#only-dark)
 
+> **For all of 2.x** (#2218): a model with decisions or utilities opens in the classic editor, with a message that says why, and MEDG
+> works there. What follows about MEDG in the new editor is for later (#4720). A question about a decision or a utility with one of
+> MEBN's own algorithms is refused with a message that names MEDG's *SSID generator*.
+
 **MEDG** adds *Decision* and *Utility* to **More nodes**, next to MEBN's own *Identity node*. The menu shows each type's shape and the plug-in's own
 name for it, and follows a *reload plug-ins* while the window is open. In the MFrag, the utility node is a **diamond**, as in the Bayesian network
 editor ([influence-diagram nodes](influence-diagram-nodes.md)).

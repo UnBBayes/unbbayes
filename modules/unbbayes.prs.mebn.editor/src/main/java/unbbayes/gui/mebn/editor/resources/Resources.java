@@ -612,6 +612,7 @@ public class Resources extends ListResourceBundle {
 			{"classicOnly", "{0} works only in the classic editor."},
 			{"classicOnlyUnnamed", "A plug-in works only in the classic editor. It adds: {0}."},
 			{"openClassic", "Open in the classic editor"},
+			{"openedInClassic", "This model has nodes that the new editor can't edit yet, such as decisions and utilities, so it opened in the classic editor."},
 			{"dismiss", "Dismiss"},
 			{"pluginFailed", "{0} couldn't be opened. The rest of the editor still works."},
 			{"pluginError", "The plug-in couldn't do this. The error output says why."},
