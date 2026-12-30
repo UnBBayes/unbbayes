@@ -13,6 +13,8 @@ import unbbayes.gui.table.CptTableListener;
 import javax.swing.UIManager;
 import javax.swing.BoxLayout;
 import javax.swing.Box;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusAdapter;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.HierarchyListener;
 import java.awt.BorderLayout;
@@ -156,6 +158,8 @@ class ModelTableDock extends JPanel {
 	private final List<TableModel> listened = new ArrayList<TableModel>();
 	private final ResourceBundle words;
 	private final JSplitPane split;
+	/** Whether the focus was last on the table, not on the drawing of the network. */
+	private boolean onTable;
 	private Component content;
 	private boolean open;
 	/** The height that the user dragged, or -1 while the table takes what its content needs. */
@@ -199,11 +203,20 @@ class ModelTableDock extends JPanel {
 		split.getAccessibleContext().setAccessibleName(words.getString("modelTableHeight"));
 		split.setContinuousLayout(true);
 		split.setResizeWeight(1); // a taller window gives its room to the canvas
-		split.addHierarchyListener(e -> { // back from another view, such as the compiled one: the table has all of the place
-			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && alone && split.isShowing()) {
-				SwingUtilities.invokeLater(() -> focusFirstNumber(content)); // else it goes to the List button
+		// the listener is on this panel: the split pane is in it only while a table is open
+		addHierarchyListener(e -> { // back from another view, such as Beliefs or the compiled one
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+				SwingUtilities.invokeLater(this::focusAgain);
 			}
 		});
+		if (drawing() != null) {
+			drawing().addFocusListener(new FocusAdapter() {
+				@Override
+				public void focusGained(FocusEvent e) {
+					onTable = false;
+				}
+			});
+		}
 		split.setBorder(null);
 
 		title.setName("modelTableTitle");
@@ -491,6 +504,12 @@ class ModelTableDock extends JPanel {
 			TableKeys.install(table);
 			followNextPage(table);
 			followPages(table);
+			table.addFocusListener(new FocusAdapter() {
+				@Override
+				public void focusGained(FocusEvent e) {
+					onTable = true;
+				}
+			});
 			JScrollPane numbersPane = (JScrollPane) in;
 			paintUnderNames(numbersPane);
 			numbersPane.getViewport().addPropertyChangeListener("background", e -> paintUnderNames(numbersPane));
@@ -946,6 +965,25 @@ class ModelTableDock extends JPanel {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Gives the focus back where it was, the table or the network, if nothing has it. An open table that has all of the
+	 * place takes it in any case.
+	 */
+	private void focusAgain() {
+		boolean nowhere = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() == null;
+		if (alone || nowhere && open && onTable) {
+			focusFirstNumber(content); // else it goes to the List button
+		} else if (nowhere && drawing() != null) {
+			drawing().requestFocusInWindow();
+		}
+	}
+
+	/** @return the drawing of the network, which the canvas names as its first part, or null */
+	private Component drawing() {
+		Object first = ((JComponent) canvas).getClientProperty(PartKeys.FIRST);
+		return first instanceof Component ? (Component) first : null;
 	}
 
 	/** The column of names ends with its last row; below it stands the colour of the empty place beside it. */
