@@ -463,7 +463,7 @@ public class MEBNEditor extends JPanel {
 
 	/** Says in the status line that the model was read from a file, unless it says that nodes moved: the title has the file's name. */
 	void sayOpened(String fileName) {
-		if (!status.getText().equals(words.get("nodesMovedApart"))) {
+		if (!status.getText().startsWith(words.get("nodesMovedApart"))) {
 			status.setText(words.get("opened", fileName, mfragCount()));
 		}
 	}
@@ -2896,8 +2896,12 @@ public class MEBNEditor extends JPanel {
 	private void sayExampleHasEvidence() {
 		if (!saidExample && isShowing() && !knowledgeBase.exampleSets().isEmpty()) {
 			saidExample = true;
-			SwingUtilities.invokeLater(() -> status.setText(words.get("exampleHasEvidence"), words.get("show"),
-					() -> header.knowledgeBase.doClick()));
+			SwingUtilities.invokeLater(() -> {
+				String moved = words.get("nodesMovedApart"); // still true: saving writes the new places
+				String said = words.get("exampleHasEvidence");
+				status.setText(status.getText().equals(moved) ? moved + " " + said : said, words.get("show"),
+						() -> header.knowledgeBase.doClick());
+			});
 		}
 	}
 

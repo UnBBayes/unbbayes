@@ -1282,19 +1282,34 @@ public class EvidenceTest {
 
 	@Test
 	public void theStatusLineSaysThatTheExampleComesWithEvidence() throws Exception {
+		assertEquals("This example comes with evidence.", statusWhenShown("Ready."));
+	}
+
+	/** Saving would write the new places, so the line that says so stays. */
+	@Test
+	public void theNoticeThatNodesMovedStaysBesideTheOneAboutEvidence() throws Exception {
+		String moved = "Some nodes were too close, so they were moved apart. The file changes only if you save.";
+		assertEquals(moved + " This example comes with evidence.", statusWhenShown(moved));
+	}
+
+	/** @return what the status line says once the window of an example with evidence shows */
+	private String statusWhenShown(String before) throws Exception {
+		String[] said = new String[1];
 		JFrame[] frame = new JFrame[1];
 		try {
 			on(() -> {
 				giveSets(SITUATION);
+				editor.getStatus().setText(before);
 				frame[0] = new JFrame();
 				frame[0].add(editor);
 				frame[0].setSize(1280, 700);
 				frame[0].setVisible(true);
 			});
-			on(() -> assertEquals("This example comes with evidence.", editor.getStatus().getText()));
+			on(() -> said[0] = editor.getStatus().getText());
 		} finally {
 			on(() -> frame[0].dispose());
 		}
+		return said[0];
 	}
 
 	@Test
