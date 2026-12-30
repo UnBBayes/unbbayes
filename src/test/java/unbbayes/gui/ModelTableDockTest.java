@@ -300,6 +300,34 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> assertTrue("closed, the network is back", window.getGraphPane().isShowing()));
 	}
 
+	/** Back from Beliefs with the table docked, the focus is where it was: the table, else the network. */
+	@Test
+	public void backFromBeliefsTheFocusIsWhereItWas() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("E"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getTable().getTable().requestFocusInWindow());
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getTable().getTable(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().requestFocusInWindow());
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getGraphPane(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+	}
+
+	private void beliefsAndBack() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> ((JButton) named(window, "seeBeliefs")).doClick(0));
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		settle();
+		settle();
+	}
+
 	private static ProbabilisticNetwork drilling() throws Exception {
 		return (ProbabilisticNetwork) new NetIO()
 				.load(new File(ModelTableDockTest.class.getResource("/testCases/id/oil-wildcatter.net").toURI()));
