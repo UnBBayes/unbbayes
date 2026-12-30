@@ -20,6 +20,8 @@ export interface ModelShown {
   retryBeliefs?: () => void;
   /** Asks "Open a copy?". */
   ask: () => void;
+  /** Opens the window with the model's two links. */
+  copyLink: () => void;
   retrying?: boolean;
 }
 

@@ -36,6 +36,8 @@ export interface TopBarProps {
   exportHint?: string;
   /** Shares the network (#1349); it is given the button, to say beside it why somebody can't. */
   onShare?: (button: HTMLElement) => void;
+  /** The words of that button, where it does something else than share (a gallery model's Copy link, #1339). */
+  shareLabel?: string;
   /** Opens the keyboard shortcuts (#905); with it, Help is a menu with the user guide and them. */
   onShortcuts?: () => void;
   /** Where the logo and name lead (the start page, #1256); without it they are not a link. */
@@ -133,7 +135,7 @@ function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
   );
 }
 
-export function TopBar({ messages, title, badge, actions, commands, quick, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
+export function TopBar({ messages, title, badge, actions, commands, quick, exports, exportHint, onShare, shareLabel = messages.account.share, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
   const { notice, terms, showCookies } = usePrivacy();
@@ -153,10 +155,10 @@ export function TopBar({ messages, title, badge, actions, commands, quick, expor
       ]
     : [];
   const share = onShare && (
-    <Tip label={messages.account.share}>
-      <button type="button" className="ub-button share-open" aria-label={messages.account.share} onClick={(event) => onShare(event.currentTarget)}>
+    <Tip label={shareLabel}>
+      <button type="button" className="ub-button share-open" aria-label={shareLabel} onClick={(event) => onShare(event.currentTarget)}>
         <Icon name="bn-share" />
-        <span>{messages.account.share}</span>
+        <span>{shareLabel}</span>
       </button>
     </Tip>
   );

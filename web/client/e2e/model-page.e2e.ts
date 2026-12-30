@@ -88,3 +88,14 @@ test('a link with ?copy=1 asks to open a copy', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Open a copy' }).click();
   await page.waitForURL(/\?network=/);
 });
+
+test('Copy link stands where Share is, with the two addresses', async ({ page }) => {
+  await page.goto('/g/base-rate@1');
+  await page.getByRole('button', { name: 'Copy link…' }).click();
+  const links = page.getByRole('dialog');
+  await expect(links.getByLabel('To look at it', { exact: true })).toHaveValue(/\/g\/base-rate@1$/);
+  await expect(links.getByRole('textbox', { name: /For a class/ })).toHaveValue(/\/g\/base-rate@1\?copy=1$/);
+  await page.screenshot({ path: 'test-results/model-copy-link.png' });
+  await page.keyboard.press('Escape');
+  await expect(links).toBeHidden();
+});
