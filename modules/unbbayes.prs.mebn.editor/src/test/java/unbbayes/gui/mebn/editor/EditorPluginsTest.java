@@ -956,6 +956,35 @@ public class EditorPluginsTest {
 		on(() -> assertSame(resident("DangerToSelf"), editor.getController().getSelectedNode()));
 	}
 
+	/** Where the panel is folded, a model with notes opens it, or nobody would see them (#4794). */
+	@Test
+	public void aNarrowWindowShowsTheNotes() throws Exception {
+		plugin(ID, extension("EditorModelNotes", "notes", code(Warnings.class)));
+		open(null);
+		on(() -> {
+			editor.setSize(700, 700);
+			editor.showModelNotes(); // before the window is laid out, as on opening a file
+			layOut(editor);
+		});
+		on(() -> layOut(editor));
+		on(() -> {
+			Component box = find("modelNotes");
+			for (Component part = box; part != editor; part = part.getParent()) {
+				assertTrue(part.getClass().getName(), part.isVisible());
+			}
+			assertTrue(box.getWidth() > 0);
+		});
+	}
+
+	private static void layOut(Container parent) {
+		parent.doLayout();
+		for (Component child : parent.getComponents()) {
+			if (child instanceof Container) {
+				layOut((Container) child);
+			}
+		}
+	}
+
 	/** A warning has a box of its own, with what is its own inside; the link for all of them is under the boxes. */
 	@Test
 	public void aWarningHasItsOwnBox() throws Exception {

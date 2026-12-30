@@ -24,7 +24,7 @@ public class ReadingWarningsResources extends ListResourceBundle {
 			{"note.DecisionNodesReadAsOrdinary", "{0} were read as ordinary nodes, so don''t trust the answers. The MEDG plug-in reads them."},
 			{"note.UbfIncomplete", "The .ubf file ends too early. The places and colors of nodes and the order of time steps may be missing. The rest comes from {1}. If you have another copy of {0}, open that one."},
 			{"note.UbfOrderIncomplete", "{1} have no place in the order."},
-			{"note.StateLost", "The state {0} of {1} couldn''t be read, so its table may not fit."},
+			{"note.StateLost", "The state {0} of {1} couldn''t be read, so its table may not fit. Don''t save the model over the original file."},
 			{"note.ReadWithoutReasoner", "The file was read without the reasoner, which stopped with an error. What only the reasoner finds out may be missing."},
 			{"noteOrder.one", "Put it in order"},
 			{"note.UbfOrderIncomplete.one", "{1} has no place in the order."},

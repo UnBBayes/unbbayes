@@ -24,7 +24,7 @@ public class ReadingNotes implements ModelNotes {
 	public List<ModelNote> notes(EditorContext context) {
 		List<ModelNote> notes = new ArrayList<ModelNote>();
 		MultiEntityBayesianNetwork model = context.getModel();
-		ReadingWarnings.Reading reading = ReadingWarnings.take(model);
+		ReadingWarnings.Reading reading = ReadingWarnings.reading(model);
 		if (reading == null) {
 			return notes;
 		}
@@ -60,6 +60,7 @@ public class ReadingNotes implements ModelNotes {
 			notes.add(ModelNote.link(ReadingWarnings.text("noteHeading"), ReadingWarnings.text("noteDetails"),
 					() -> ReadingWarnings.showDialog(reading.file, reading.warnings)));
 		}
+		ReadingWarnings.saidOnThePage(reading); // only now: notes that fail to build leave the window to say them
 		return notes;
 	}
 

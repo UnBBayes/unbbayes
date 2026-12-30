@@ -147,13 +147,14 @@ public final class ReadingWarnings {
 		return reading != null && reading.noted ? new ArrayList<LoadWarning>() : withoutThoseOfMebn(warnings);
 	}
 
-	/** Marks the warnings of a model as said on its page. @return them, or null when its reader had none */
-	static synchronized Reading take(Graph model) {
-		Reading reading = READINGS.get(model);
-		if (reading != null) {
-			reading.noted = true;
-		}
-		return reading;
+	/** @return the warnings of a model, or null when its reader had none */
+	static synchronized Reading reading(Graph model) {
+		return READINGS.get(model);
+	}
+
+	/** Marks warnings as said on the model's page, so that the window doesn't say them again. */
+	static synchronized void saidOnThePage(Reading reading) {
+		reading.noted = true;
 	}
 
 	static void showDialog(File file, List<LoadWarning> shown) {

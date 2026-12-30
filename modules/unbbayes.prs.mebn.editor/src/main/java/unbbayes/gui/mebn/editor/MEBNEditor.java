@@ -474,6 +474,25 @@ public class MEBNEditor extends JPanel {
 	void showModelNotes() {
 		if (!modelNotes().isEmpty()) {
 			open(getModel());
+			if (columns.getWidth() > 0) {
+				columns.setPanelOpen(true);
+			} else {
+				openPanelWhenLaidOut = true; // only then is it known whether the window is so narrow that the panel is folded
+			}
+		}
+	}
+
+	private boolean openPanelWhenLaidOut;
+
+	@Override
+	public void doLayout() {
+		super.doLayout();
+		if (openPanelWhenLaidOut && getWidth() > 0) {
+			openPanelWhenLaidOut = false;
+			SwingUtilities.invokeLater(() -> {
+				columns.validate(); // it folds while it is laid out
+				columns.setPanelOpen(true);
+			});
 		}
 	}
 

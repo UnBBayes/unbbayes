@@ -92,7 +92,7 @@ public class ReadingNotesTest {
 		assertEquals("T3, T4 have no place in the order.", notes.get(0).getSentence());
 		notes.get(0).getAction().run();
 		assertEquals("[showEntities]", called.toString());
-		assertEquals("The state Fast of Speed couldn't be read, so its table may not fit.", notes.get(1).getSentence());
+		assertEquals("The state Fast of Speed couldn't be read, so its table may not fit. Don't save the model over the original file.", notes.get(1).getSentence());
 		assertSame(node, notes.get(1).getNode());
 		model.removeDomainMFrag(mfrag);
 		assertNull("no link to a node that is gone", new ReadingNotes().notes(editor()).get(1).getNode());
