@@ -1021,7 +1021,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			      finding+=" "; 
 			         for(ObjectEntityInstance argument: randonVariableFinding.getArguments()){
 			        	 finding+=findingArgument(argument) + " ";
-			        	 if (argument.getName().contains(getWildCardSymbol())) {
+			        	 if (argument.getName().startsWith(getWildCardSymbol())) {
 			        		 wildCardArgs.add(argument);
 			        	 }
 			         }
@@ -1039,7 +1039,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			
 			for(ObjectEntityInstance argument: randonVariableFinding.getArguments()){
 			   	 finding+=findingArgument(argument) + " ";
-			   	 if (argument.getName().contains(getWildCardSymbol())) {
+			   	 if (argument.getName().startsWith(getWildCardSymbol())) {
 	        		 wildCardArgs.add(argument);
 	        	 }
 			}
@@ -1105,7 +1105,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	private String findingArgument(ObjectEntityInstance argument) {
 		String name = argument.getName();
-		return (name != null && name.contains(getWildCardSymbol())) ? name : PowerLoomNames.symbol(name);
+		return (name != null && name.startsWith(getWildCardSymbol())) ? name : PowerLoomNames.symbol(name);
 	}
 
 	/**

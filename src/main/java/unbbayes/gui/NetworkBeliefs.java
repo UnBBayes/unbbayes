@@ -1444,8 +1444,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 
 		private String decide(String pattern, String decision) {
-			String name = getNodes().stream().filter(node -> node.getName().equals(decision)).map(this::getName).findFirst().orElse(decision);
-			return MessageFormat.format(words.getString(pattern), name);
+			return MessageFormat.format(words.getString(pattern), shownName(decision));
 		}
 
 		DecisionWords getDecisionWords(Node node) {
@@ -1455,7 +1454,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return DecisionWords.NONE;
 			}
 			Observation made = updates.getCounted().get(node);
-			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words);
+			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words, getPercentText());
 		}
 
 		String getDecisionAssumes(Node node) {
@@ -1501,13 +1500,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 			List<String> choices = new ArrayList<String>();
 			for (Map.Entry<String, String> each : entry.getAssumedChoices().entrySet()) {
-				choices.add(MessageFormat.format(words.getString("assumedChoice"), getName(getNode(each.getKey())), each.getValue()));
+				choices.add(MessageFormat.format(words.getString("assumedChoice"), shownName(each.getKey()), each.getValue()));
 			}
 			String listed = choices.size() < 2 ? String.join("", choices)
 					: MessageFormat.format(words.getString("assumedLast"), String.join(", ", choices.subList(0, choices.size() - 1)),
 							choices.get(choices.size() - 1));
 			String later = entry.getDecision() == null || entry.getStatus() != BestPlan.Status.PROBABILITIES ? null
-					: getName(getNode(entry.getDecision()));
+					: shownName(entry.getDecision());
 			if (later != null) {
 				return choices.isEmpty() ? MessageFormat.format(words.getString("assumesForEachResult"), later)
 						: MessageFormat.format(words.getString("assumesOneThenForEachResult"), listed, later);
@@ -1518,8 +1517,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return MessageFormat.format(words.getString(choices.size() == 1 ? "assumesChoice" : "assumesChoices"), listed);
 		}
 
-		private Node getNode(String name) {
-			return getNodes().stream().filter(each -> each.getName().equals(name)).findFirst().get();
+		/** @return the name to show for the node that the plan calls so, or that name where no node has it any more */
+		private String shownName(String name) {
+			return getNodes().stream().filter(each -> each.getName().equals(name)).map(this::getName).findFirst().orElse(name);
 		}
 
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */
@@ -1533,7 +1533,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return "";
 			}
 			return choices.stream().filter(ChoiceRows.Row::isBest).findFirst()
-					.map(row -> row.getLabel() + "  " + String.format("%.1f", row.getValue())).orElse("");
+					.map(row -> row.getLabel() + "  " + getPercentText().number(row.getValue())).orElse("");
 		}
 
 		private void read() {

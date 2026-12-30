@@ -628,10 +628,13 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		return escaped.toString();
 	}
 
+	/** The signs that {@link #setUpStreamTokenizer(StreamTokenizer)} does not read as part of a name, so a name that has one is written quoted. */
+	private static final String SIGNS_THAT_END_A_NAME = ",\"\\()!#$&'*/:;<=>?@[]^`~";
+
 	/**
 	 * Formats a node name (with {@link #getDefaultNodeNamePrefix()}) to be written in a node or
-	 * potential declaration (#775). Names with a space or other whitespace, a comma, a double
-	 * quote or a backslash are not identifiers, so they are written as a quoted string, with
+	 * potential declaration (#775). Names with a space or other whitespace, or with a sign that would end the name as the file is
+	 * read, such as a comma, a quote, {@code #} or {@code ?} (#4424), are not identifiers, so they are written as a quoted string, with
 	 * {@link #escapeString(String)}, which {@link #readNodeName(StreamTokenizer)} reads back.
 	 * Other names are written as they are.
 	 * @param name : the name of a node
@@ -641,7 +644,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		String full = getDefaultNodeNamePrefix() + name;
 		for (int i = 0; i < full.length(); i++) {
 			char c = full.charAt(i);
-			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')') {
+			if (Character.isWhitespace(c) || SIGNS_THAT_END_A_NAME.indexOf(c) >= 0) {
 				return "\"" + escapeString(full) + "\"";
 			}
 		}

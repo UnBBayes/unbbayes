@@ -219,10 +219,12 @@ public class ImpossibleFindingsWindowTest {
 		assertEquals(STATUS, status());
 		assertNoZerosShown();
 
+		// a question about a node that says nothing of the two findings is told too (#4652)
 		controller.executeQuery(Collections.singletonList(new MEBNQueryService().createQuery(controller.getMultiEntityBayesianNetwork(),
 				"HarmPotential", "ST0", "T0")));
-		assertNull(message());
-		assertEquals("Ready", status());
+		// its network has neither finding, so nothing is said about numbers without findings
+		assertEquals(IMPOSSIBLE.substring(0, IMPOSSIBLE.indexOf('\n')), message());
+		assertEquals(STATUS, status());
 	}
 
 	/** A finding added in the window that contradicts another: both stay, and removing the last one gives the earlier numbers. */

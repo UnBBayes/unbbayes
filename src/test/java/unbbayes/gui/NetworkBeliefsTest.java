@@ -349,6 +349,11 @@ public class NetworkBeliefsTest {
 			assertFalse("a decision has no probabilities", find(beliefs().getDetails(), "whatChanged").isShowing());
 			assertEquals("Seismic test?, expected value. yes, best choice " + String.format("%.1f", 22.5) + ". no "
 					+ String.format("%.1f", 20.0), beliefs().getCanvas().getAccessibleContext().getAccessibleDescription());
+			window.setDecimals(2); // the decimals of the options are those of the expected values too
+			assertEquals("yes  " + String.format("%.2f", 22.5), beliefs().getMostLikelyText(network.getNode("Test")));
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.endsWith(". no " + String.format("%.2f", 20.0)));
+			window.setDecimals(1);
 			beliefs().choose(network.getNode("Cost"));
 			beliefs().observe((TreeVariable) network.getNode("Test"), Observation.is(1));
 		});
@@ -401,6 +406,29 @@ public class NetworkBeliefsTest {
 			assertEquals("These numbers assume the best choice: First = \u201cs1\u201d.", beliefs().getAssumedSentence(seen));
 			assertNull(beliefs().getAssumedSentence(second));
 		});
+	}
+
+	/** Two assumed choices are joined by <i>and</i>. The plan never assumes more: it looks two decisions ahead (#2993). */
+	@Test
+	public void theSentenceListsTwoAssumedChoices() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("two decisions");
+		Node a = addNode(network, new DecisionNode(), "A", 2), b = addNode(network, new DecisionNode(), "B", 2);
+		Node seen = addNode(network, new ProbabilisticNode(), "Seen", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { a, b }, { a, seen }, { b, seen }, { a, utility }, { b, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) { // it differs with each choice, or there would be nothing to assume
+			chances.setValue(i, i % 2 == 0 ? (i / 2 + 1) / 10f : 1 - (i / 2 + 1) / 10f);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < utilities.tableSize(); i++) {
+			utilities.setValue(i, 10 * i); // the last option of each is the best
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> assertEquals("These numbers assume the best choices: A = \u201cs1\u201d and B = \u201cs1\u201d.",
+				beliefs().getAssumedSentence(seen)));
 	}
 
 	private static Node addNode(ProbabilisticNetwork network, Node node, String name, int states) {

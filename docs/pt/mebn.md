@@ -105,7 +105,7 @@ Conhecimento** (*Load Knowledge Base*): clique nele, abra `KnowledgeBase_Situati
 que carregou.
 
 Uma mensagem também diz quais entidades do seu próprio arquivo têm um nome que não pode ser usado. A base de conhecimento guarda
-algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `#` são carregados, mas uma consulta que
+algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `:` antes de um `#`, como `a:#7`, são carregados, mas uma consulta que
 chega a um deles falha. Uma linha sobre um nome como `?7` não é carregada: ali ele é uma variável
 e valeria para todas as entidades.
 
@@ -212,7 +212,8 @@ escrevem uma entidade em minúsculas (`st3`) e outros em maiúsculas (`ST3`); s�
 numa mensagem; as versões anteriores mostram 0 em todos os estados, sem mensagem. As suas evidências ficam. Até você
 remover ou mudar uma delas, os outros nós mostram suas probabilidades sem nenhuma evidência, e a barra de status diz isso.
 Para ver, abra `StarTrek_Laxmi.ubf` com a situação `KB_Laxmi.plm`, os dois nos exemplos StarTrek, e pergunte
-**OperatorSpecies** para **ST0**: a situação diz Romulan, que esse modelo exclui.
+**OperatorSpecies** para **ST0**: a situação diz Romulan, que esse modelo exclui. Desde o MEBN 2.0.0, qualquer outra pergunta com essa situação também
+avisa, porque todas as evidências são conferidas em conjunto.
 
 **Muitas evidências que se contradizem, mas podem ser todas verdadeiras,** ainda podem dar números errados nesta janela, sem
 mensagem ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). O [`HeadlessMebn`](mebn-api.md#consultas-sem-janela-em-poucas-linhas)

@@ -103,6 +103,9 @@ final class QueryRun {
 			if (network instanceof ProbabilisticNetwork) {
 				outcome = FindingsCheck.check(answer.getAlgorithm(), (ProbabilisticNetwork) network, null);
 			}
+			if (answer.isFindingsImpossible()) { // also findings that this network doesn't have (#4652)
+				outcome = FindingsCheck.Outcome.IMPOSSIBLE;
+			}
 		} catch (QueryCancelledException e) {
 			stopped = true;
 		} catch (Throwable e) { // also too little memory: whatever it is, the user is told and can edit again

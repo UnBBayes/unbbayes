@@ -127,6 +127,7 @@ with the core on `main` on 29 December 2026. These work differently, and a plug-
 | `Network.removeNode`, with the node of another network, such as a copy | left the arcs of this network's node | removes them too ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nothing, unless you removed the arcs yourself afterwards |
 | `BestPlan`, the best plan of an influence diagram | with findings that can't all be true, gave zeros, so every option was a best one | refuses them with an exception ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and tell the user |
 | `FastLWApproximateEvaluation.evaluate(…)`, *Evaluate network* | with findings that can't all be true, returned a result made of zeros | throws `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and show its message |
+| `IncrementalJunctionTreeAlgorithm`, its junction tree builder | was also set on the network | stays with the algorithm ([#4434](https://github.com/UnBBayes/unbbayes/issues/4434)) | If you compile such a network without the algorithm, set it first: `net.setJunctionTreeBuilder(algorithm.getJunctionTreeBuilder())` |
 
 **If your plug-in is an inference algorithm,** `IInferenceAlgorithm` has new methods. Each has a default, so your class still
 compiles. Check whether the default is true for yours:
@@ -140,6 +141,10 @@ compiles. Check whether the default is true for yours:
 | `propagationChangesNetwork()` | `false` | propagating deletes nodes or changes the network for good |
 | `getNodesToBeRemoved()` | `null`: it can't say | you override `propagationChangesNetwork()`: return the nodes that the next `propagate()` will delete, or an empty list if none goes. Asking must be quick and change nothing. Or your algorithm hands the evidence to another one: pass on its answer ([#2989](https://github.com/UnBBayes/unbbayes/issues/2989)) |
 | `getStatusNotice()` | `null` | people should know something about the last calculation, for example that it stopped early |
+
+**If your plug-in builds on MEBN** and makes its own `SSBNNode`s from `SimpleSSBNNode`s, call
+`node.setCombinations(Combinations.of(simpleNode))` after you added the parents. Without it, a table that asks about two
+things at once takes every entity with every other one ([#4192](https://github.com/UnBBayes/unbbayes/issues/4192)).
 
 ### Gone in 5.0
 
