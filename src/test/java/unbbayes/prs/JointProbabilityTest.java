@@ -85,6 +85,7 @@ public class JointProbabilityTest extends TestCase {
 		   }
 		   marginals.put((ProbabilisticNode) node, marginal);
 	   }
+	   Map<ProbabilisticNode, List<Float>> priors = marginals;
 	   
 	   
 	   //specifying the nodes and states for inquiring about the joint distribution
@@ -229,6 +230,14 @@ public class JointProbabilityTest extends TestCase {
 		   marginals.put((ProbabilisticNode) node, marginal);
 	   }
 	   
+	   // the nodes that node5 says nothing about, found while its arcs are still there
+	   List<Node> unconnected = new ArrayList<Node>();
+	   for (Node node : net.getNodes()) {
+		   if (!isConnectedOrEqual((ProbabilisticNode) node, node5, null)) {
+			   unconnected.add(node);
+		   }
+	   }
+	   
 	   // absorb node5
 	   net.removeNode(node5, true);
 	   
@@ -242,20 +251,35 @@ public class JointProbabilityTest extends TestCase {
 			}
 	   }
 	   
-	   
-	   //calling the joint probaility method
-	   jointProb = alg.getJointProbability(map);
-	   if (net.getNode("Node5") != null) {
-		   assertEquals(joint51315, jointProb,PROB_ERROR_MARGIN);		   
-	   } else {
-		   assertEquals(jointProb1315, jointProb,PROB_ERROR_MARGIN);		   
+	   // node5 had a child, so the tree takes no more findings until a new compilation, and the joint probability
+	   // enters findings (#4482)
+	   try {
+		   alg.getJointProbability(map);
+		   fail("The junction tree propagated after a node with children was removed");
+	   } catch (RuntimeException e) {
+		   assertTrue(e.getMessage(), e.getMessage().contains("Node5"));
 	   }
-		   
-
-	   // check that marginals did not change
+	   
+	   // the refusal leaves the numbers shown
 	   for (Entry<ProbabilisticNode, List<Float>> entry : marginals.entrySet()) {
+		   if (entry.getKey().equals(node5)) {
+			   continue;
+		   }
 			for (int i = 0; i < entry.getValue().size(); i++) {
 				assertEquals(entry.getValue().get(i), entry.getKey().getMarginalAt(i), PROB_ERROR_MARGIN);
+			}
+	   }
+	   
+	   alg.run();
+	   
+	   //calling the joint probaility method
+	   assertEquals(jointProb1315, alg.getJointProbability(map), PROB_ERROR_MARGIN);
+	   
+	   // the compilation drops what was absorbed: the nodes that node5 says nothing about are back at their priors
+	   for (Node node : unconnected) {
+		   List<Float> before = priors.get(node);
+			for (int i = 0; i < before.size(); i++) {
+				assertEquals(before.get(i), ((ProbabilisticNode)node).getMarginalAt(i), PROB_ERROR_MARGIN);
 			}
 	   }
 	   

@@ -1659,6 +1659,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			IJunctionTree junctionTree = this.buildJunctionTree(getNet(),
 					nodeEliminationOrder);
 			getNet().setJunctionTree(junctionTree);
+			getNet().forgetRemovedParent(); // also if the builder gave the tree it gave before (#4482)
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
 			putBackVirtualNodes(kept);
@@ -3507,6 +3508,18 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 
+	/** Removing a node with children changes the tables of the children, which the tree doesn't know (#4482). */
+	private void refuseTreeWithoutAParent() {
+		if (getNet() == null) {
+			return;
+		}
+		String removed = getNet().getParentRemovedSinceCompile();
+		if (removed != null) {
+			throw new IllegalStateException(java.text.MessageFormat.format(unbbayes.util.ResourceController.newInstance()
+					.getBundle(unbbayes.prs.bn.resources.BnResources.class.getName()).getString("compileAfterRemoval"), removed));
+		}
+	}
+
 	/**
 	 * Performs a junction tree algorithm propagation, but only for the subtree
 	 * of the junction tree which is rooted by the clique passed as the
@@ -3531,6 +3544,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 */
 	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
 		refuseLikelihoodOnADecision();
+		refuseTreeWithoutAParent();
 		beforePropagateDepth++;
 		try {
 			for (IInferenceAlgorithmListener listener : this
@@ -5088,7 +5102,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					}
 				}
 				// this will supposedly delete the nodes from cliques as well
-				getNet().removeNode((Node) node);
+				getNet().removeNodeKeepingTree((Node) node);
 			}
 			/*
 			 * Special treatment if the node to remove makes the clique to
@@ -5674,6 +5688,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					// class when we copy its content.
 					this.setJunctionTree(
 							getJunctionTreeBuilder().buildJunctionTree(this));
+					keepRemovedParentOf(originalNet);
 				} catch (Exception e) {
 					throw new RuntimeException(e);
 				}
