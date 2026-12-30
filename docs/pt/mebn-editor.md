@@ -25,7 +25,8 @@ paciente.
 
 ## 1. Crie um modelo
 
-No UnBBayes, abra **Arquivo > Novo...** e escolha **MEBN**. Clique em **Adicionar uma MFrag**. No painel à direita,
+No UnBBayes, abra **Arquivo > Novo...** e escolha **MEBN**. A página **Nova MTheory** se abre. Clique em **Adicionar uma MFrag** nela: um modelo novo se abre em
+uma aba ao lado da página, com sua primeira MFrag. No painel à direita,
 escreva o nome `Gripe` e tecle Enter.
 
 ## 2. Crie o tipo Paciente
