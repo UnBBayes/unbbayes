@@ -19,7 +19,7 @@ CREATE TABLE homework (
 	network_name TEXT NOT NULL,
 	-- the gallery model it came from, as id@version; null for any other
 	from_gallery TEXT,
-	-- the network as a .net file, without evidence
+	-- the network without its evidence: a snapshot, with the sources of its table numbers (NetworkService.given)
 	content BYTEA NOT NULL
 );
 -- the teacher's list
