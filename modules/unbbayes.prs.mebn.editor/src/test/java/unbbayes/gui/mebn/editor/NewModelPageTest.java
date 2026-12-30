@@ -79,12 +79,20 @@ public class NewModelPageTest {
 			});
 			// the focus moves in later events
 			Component[] owner = new Component[1];
+			boolean[] window = new boolean[1];
 			for (int i = 0; i < 100 && owner[0] != add[0]; i++) {
 				Thread.sleep(50);
-				SwingUtilities.invokeAndWait(
-						() -> owner[0] = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
+				SwingUtilities.invokeAndWait(() -> {
+					owner[0] = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+					window[0] = frame[0].isFocused();
+					// another program's window can take the keyboard: asked again only then, so that what the page does is what is seen
+					if (!window[0]) {
+						frame[0].toFront();
+						frame[0].requestFocus();
+					}
+				});
 			}
-			assertSame(add[0], owner[0]);
+			assertSame("the window had the keyboard: " + window[0], add[0], owner[0]);
 		} finally {
 			SwingUtilities.invokeAndWait(() -> frame[0].dispose());
 		}
