@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import unbbayes.gui.table.TableFill;
 import unbbayes.gui.table.CasesPerPage;
 import javax.swing.AbstractButton;
 import javax.swing.JTabbedPane;
@@ -447,20 +448,13 @@ public class ModelTableDockTest {
 				}
 				assertEquals("left without Enter", said, first.getText());
 			});
-			int[] lines = new int[2];
-			EdtTestSupport.runOnEdt(() -> {
-				lines[0] = pagesLine();
-				frame.setSize(700, 700);
-				frame.validate();
-			});
-			settle();
-			EdtTestSupport.runOnEdt(() -> {
-				assertTrue("a line of their own, under the title", pagesLine() > lines[0]);
-				frame.setSize(1900, 900);
-				frame.validate();
-			});
-			settle();
-			EdtTestSupport.runOnEdt(() -> assertEquals("back on the title line", lines[0], pagesLine()));
+			// each width is set here: the window of a test starts as wide as its screen lets it
+			width(1900);
+			EdtTestSupport.runOnEdt(() -> assertTrue("on the title line", pagesBesideTitle()));
+			width(700);
+			EdtTestSupport.runOnEdt(() -> assertFalse("a line of their own, under the title", pagesBesideTitle()));
+			width(1900);
+			EdtTestSupport.runOnEdt(() -> assertTrue("back on the title line", pagesBesideTitle()));
 			EdtTestSupport.runOnEdt(() -> {
 				typeInCell("abc"); // no number: refused, so the page stays
 				((JButton) named(dock().getPlace(), "modelPagePrevious")).doClick(0);
@@ -475,6 +469,19 @@ public class ModelTableDockTest {
 			assertPage("17", "to 26 of 36");
 			EdtTestSupport.runOnEdt(() -> assertEquals("what was being typed counts", 0.9f,
 					((ProbabilisticNode) node("Result")).getProbabilityFunction().getValue(26 * 2), 0.0001f));
+			EdtTestSupport.runOnEdt(() -> {
+				typeInCell("0.3"); // on a later page
+				assertTrue(window.getTable().getTable().getCellEditor().stopCellEditing());
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+			settle();
+			EdtTestSupport.runOnEdt(() -> assertEquals("undone", 0.5f,
+					((ProbabilisticNode) node("Result")).getProbabilityFunction().getValue(16 * 2), 0.0001f));
+			assertPage("17", "to 26 of 36");
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().fillTable(node("Result"), TableFill.SAME));
+			settle();
+			assertPage("17", "to 26 of 36");
 			EdtTestSupport.runOnEdt(() -> type("modelPagePerPage", "36"));
 			settle();
 			assertPage("1", "to 36 of 36");
@@ -494,10 +501,21 @@ public class ModelTableDockTest {
 		});
 	}
 
-	/** @return how far down the pages stand in the table's area */
-	private int pagesLine() {
+	private void width(int wide) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(wide, 900);
+			frame.validate();
+		});
+		settle();
+	}
+
+	/** @return whether the pages stand on the title line of the table's area */
+	private boolean pagesBesideTitle() {
 		Component pages = named(dock().getPlace(), "modelTablePages");
-		return SwingUtilities.convertPoint(pages, 0, pages.getHeight() / 2, dock().getPlace()).y / 20;
+		Component title = named(dock().getPlace(), "modelTableTitle");
+		int apart = SwingUtilities.convertPoint(pages, 0, pages.getHeight() / 2, dock().getPlace()).y
+				- SwingUtilities.convertPoint(title, 0, title.getHeight() / 2, dock().getPlace()).y;
+		return Math.abs(apart) < title.getHeight();
 	}
 
 	/** Types a number in the first cell of the table, without Enter. */

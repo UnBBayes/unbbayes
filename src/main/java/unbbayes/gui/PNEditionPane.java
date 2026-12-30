@@ -864,6 +864,21 @@ public class PNEditionPane extends JPanel {
 		centerPanel.setLastDividerLocation(location);
 	}
 
+	/** A table that is built again, after <i>Fill</i> or <i>Undo</i>, opens on the page that was there (#2987). */
+	private void keepPage(IGUIPotentialTable built, Node owner) {
+		if (WindowStyle.current() != WindowStyle.NEW || built == table || owner != getTableOwner()
+				|| !(built instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl)
+				|| !(table instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl)) {
+			return;
+		}
+		int cell = ((PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) table).getCurrentPageCell();
+		PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl pages
+				= (PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) built;
+		if (cell > 0 && cell < pages.getPotentialTable().tableSize()) {
+			pages.setCurrentPageCell(cell);
+		}
+	}
+
 	/**
 	 * Change the shown table to the given one. {@link #setTableOwner(Node)}
 	 * must be called before this method...
@@ -875,6 +890,8 @@ public class PNEditionPane extends JPanel {
 	 */
 	public void setTable(final IGUIPotentialTable table, Node tableOwner) {
 
+
+		keepPage(table, tableOwner);
 		this.table = table;
 
 		// the below line is for backward compatibility
@@ -884,6 +901,12 @@ public class PNEditionPane extends JPanel {
 		// cell and state-name edits in this table can be undone (issue #12, slice 5)
 		if (netWindow.getGraphPane() != null && table != null && table.getTable() != null) {
 			netWindow.getGraphPane().recordTableEdits(table.getTable().getModel(), tableOwner);
+			if (WindowStyle.current() == WindowStyle.NEW
+					&& table instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) {
+				// each page is a model of its own
+				((PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) table).setWhenBuilt(
+						page -> netWindow.getGraphPane().recordTableEdits(page.getModel(), tableOwner));
+			}
 		}
 
 		// the below code was moved into

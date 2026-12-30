@@ -8,6 +8,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -529,6 +530,17 @@ public class PagedGUIPotentialTableFactoryImpl
 			fillWithPagedTableChangeListener(table);
 
 			this.setTable(table);
+			if (whenBuilt != null) {
+				whenBuilt.accept(table);
+			}
+		}
+
+		/** run with the table of each page that is built from now on */
+		private transient Consumer<JTable> whenBuilt;
+
+		/** @param action told each new page's table, which has a model of its own */
+		public void setWhenBuilt(Consumer<JTable> action) {
+			whenBuilt = action;
 		}
 		
 
