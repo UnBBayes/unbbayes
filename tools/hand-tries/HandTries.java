@@ -162,14 +162,6 @@ public final class HandTries {
 			press(KeyEvent.VK_ESCAPE);
 		});
 
-		step("undo-and-redo", () -> {
-			int edges = edges(mfrag()).size();
-			press(KeyEvent.VK_CONTROL, KeyEvent.VK_Z);
-			waitFor("the arc undone", () -> edges(mfrag()).size() == edges - 1 ? Boolean.TRUE : null);
-			press(KeyEvent.VK_CONTROL, KeyEvent.VK_SHIFT, KeyEvent.VK_Z);
-			waitFor("the arc back", () -> edges(mfrag()).size() == edges ? Boolean.TRUE : null);
-		});
-
 		step("cut-and-paste", () -> {
 			int nodes = nodes(mfrag()).size();
 			clickAt(centre(nodes(mfrag()).get(nodes - 1)));
@@ -179,7 +171,22 @@ public final class HandTries {
 			waitFor("the node pasted", () -> nodes(mfrag()).size() == nodes ? Boolean.TRUE : null);
 		});
 
-		step("arrange", () -> click(waitFor("Arrange", () -> named("arrange"))));
+		// Adding a node or an arc is not a step of Undo in this editor; moving a node and Arrange are
+		step("move-arrange-undo", () -> {
+			Object node = nodes(mfrag()).get(nodes(mfrag()).size() - 1);
+			String loaded = places();
+			Point from = centre(node);
+			drag(from, new Point(from.x + 60, from.y + 20));
+			waitFor("the node moved", () -> places().equals(loaded) ? null : Boolean.TRUE);
+			String moved = places();
+			click(waitFor("Arrange", () -> named("arrange")));
+			waitFor("the nodes arranged", () -> places().equals(moved) ? null : Boolean.TRUE);
+			String arranged = places();
+			press(KeyEvent.VK_CONTROL, KeyEvent.VK_Z);
+			waitFor("Arrange undone", () -> places().equals(moved) ? Boolean.TRUE : null);
+			press(KeyEvent.VK_CONTROL, KeyEvent.VK_SHIFT, KeyEvent.VK_Z);
+			waitFor("Arrange done again", () -> places().equals(arranged) ? Boolean.TRUE : null);
+		});
 
 		step("map-and-back", () -> {
 			click(waitFor("Map", () -> named("viewMap")));
@@ -266,7 +273,7 @@ public final class HandTries {
 			int arcs = edges(mfrag()).size();
 			String shown = (String) call(mfrag(), "getName");
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
-			Thread.sleep(2000);
+			click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
 			Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
 			click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c)))));
 			waitFor("the editor to close", () -> named("mfragCanvas") == null ? Boolean.TRUE : null);
@@ -368,6 +375,15 @@ public final class HandTries {
 		return editor == null ? null : call(call(editor, "getController"), "getCurrentMFrag");
 	}
 
+	/** Where the shown MFrag's nodes are, to tell whether any moved. */
+	private static String places() {
+		StringBuilder places = new StringBuilder();
+		for (Object node : nodes(mfrag())) {
+			places.append(call(node, "getName")).append(call(node, "getPosition")).append(' ');
+		}
+		return places.toString();
+	}
+
 	private static Object model() {
 		Component editor = named("mebnEditor");
 		return editor == null ? null : call(editor, "getModel");
@@ -407,7 +423,7 @@ public final class HandTries {
 			Object shape = call(canvas, "getNodeUShape", node);
 			check(shape != null, call(node, "getName") + " is drawn");
 			java.awt.Rectangle bounds = ((Component) shape).getBounds();
-			((JComponent) canvas).scrollRectToVisible(toView(canvas, bounds));
+			((JComponent) canvas).scrollRectToVisible(bounds);
 			return screen(canvas, toView(canvas, bounds));
 		});
 	}
@@ -441,6 +457,7 @@ public final class HandTries {
 							at.x + x - javax.swing.SwingUtilities.getWindowAncestor(canvas).getX(),
 							at.y + y - javax.swing.SwingUtilities.getWindowAncestor(canvas).getY());
 					if (free && top != null && javax.swing.SwingUtilities.isDescendingFrom(top, canvas)) {
+						say("empty spot " + x + "," + y + " of " + seen + " at zoom " + call(canvas, "getZoom") + ": " + top.getClass().getName());
 						return new Point(at.x + x, at.y + y);
 					}
 				}
