@@ -1,5 +1,6 @@
 package unbbayes.prs.msbn;
 
+import unbbayes.prs.SameName;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -175,7 +176,7 @@ public class SubNetwork extends ProbabilisticNetwork {
 		
 		int sizeAnt = auxNos.size();
 				
-		auxNos.removeAll(inter);
+		SameName.removeAll(auxNos, inter);
 		
 //		assert inter.size() + auxNos.size() == sizeAnt;
 		
@@ -254,14 +255,14 @@ public class SubNetwork extends ProbabilisticNetwork {
 		arcs.addAll(getEdges());
 		for (int i = arcs.size()-1; i>=0; i--) {
 			Edge e = arcs.get(i);
-			if (dsepset.contains(e.getOriginNode()) 
-				&& dsepset.contains(e.getDestinationNode())) {
+			if (SameName.contains(dsepset, e.getOriginNode()) 
+				&& SameName.contains(dsepset, e.getDestinationNode())) {
 				
 				Node a = net.getNode(e.getOriginNode().getName());
 				Node b = net.getNode(e.getDestinationNode().getName()); 
 				
 //				assert(a != null && b != null);
-				if (! a.getAdjacents().contains(b) && ! b.getAdjacents().contains(a)) {
+				if (! SameName.contains(a.getAdjacents(), b) && ! SameName.contains(b.getAdjacents(), a)) {
 					a.getAdjacents().add(b);
 					b.getAdjacents().add(a);
 					Edge newEdge = new Edge(a,b);
@@ -321,7 +322,7 @@ public class SubNetwork extends ProbabilisticNetwork {
 	    	int index = parent.getNodeIndex(node.getName());
 	    	if (index != -1) {
 	    		Node next = parent.getNodeAt(index);
-	    		if (caller == null || (caller != null && ! next.equals(caller))) {
+	    		if (caller == null || (caller != null && ! SameName.same(next, caller))) {
 	    			parent.dfsCycle(index, node);
 	    		}
 	    	}
@@ -332,7 +333,7 @@ public class SubNetwork extends ProbabilisticNetwork {
     		int index = net.getNodeIndex(node.getName());
     		if (index != -1) {
     			Node next = net.getNodeAt(index);
-	    		if (caller == null || (caller != null && ! next.equals(caller))) {
+	    		if (caller == null || (caller != null && ! SameName.same(next, caller))) {
     				net.dfsCycle(index, node);
 	    		}
     		}
