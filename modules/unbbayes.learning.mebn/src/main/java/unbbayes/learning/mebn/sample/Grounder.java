@@ -513,12 +513,14 @@ public final class Grounder {
 	}
 
 	/** Laskey's generator with every step but pruning, and no junction-tree compile: sampling reads the tables, not the cliques. */
-	private static LaskeySSBNGenerator newGenerator() {
+	static LaskeySSBNGenerator newGenerator() {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "false");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+		// a world is grounded whatever its number of nodes: nothing here could raise the limit (#3281)
+		parameters.setParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT, String.valueOf(Long.MAX_VALUE));
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters) {
 			@Override
 			public boolean isAnsweringNumbers() {
