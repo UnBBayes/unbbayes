@@ -516,6 +516,9 @@ public final class HandTries {
 				say("still answering at the save: " + onEdt(() -> named("queryStop") != null));
 				picture("saved-while-asking");
 				click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
+				// the first question's answer would take the panel's place under the second
+				waitFor("the first answer", () -> named("queryStop") == null ? Boolean.TRUE : null);
+				settle();
 				askAtTheLastTime("DangerToSelf");
 				say("still answering at the close: " + onEdt(() -> named("queryStop") != null));
 				closeEditor();
