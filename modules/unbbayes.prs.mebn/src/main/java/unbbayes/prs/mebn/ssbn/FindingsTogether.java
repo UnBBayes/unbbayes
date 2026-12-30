@@ -21,6 +21,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.exception.ImpossibleNumbersException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.pruner.IPruner;
@@ -33,8 +34,16 @@ import unbbayes.util.Debug;
  * findings elsewhere that can't all be true would go unseen, and the question would get numbers. Unless nothing was pruned from the answer's
  * network and every finding is in it, this builds one more network, that keeps every finding and its ancestors, and looks at the probability
  * of its findings. The answer's own network, and so its numbers, stay as they are.
+ * <p>
+ * That network has all the findings, so it can be far larger than the question's, and nobody asked for it: it has a limit of its own, the
+ * caller's but never more than {@value #MAX_CELLS} cells, for one table and for the whole junction tree, whose size is worked out before
+ * any table is filled. Without it, many findings and a small question could take minutes or run out of memory. Above it, the question is
+ * answered with a {@link SSBNWarning#FINDINGS_NOT_CHECKED} warning.
  */
 final class FindingsTogether {
+
+	/** The most cells the check may use: about 400 MB of tables. StarTrek's situation 4, with 39 findings, needs 24 million. */
+	private static final long MAX_CELLS = 100000000L;
 
 	private FindingsTogether() {
 	}
@@ -121,13 +130,29 @@ final class FindingsTogether {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator own = new LaskeySSBNGenerator(parameters);
+		LaskeySSBNGenerator own = new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void checkTables(SSBN ssbn, CountingChains chains) throws SSBNTableTooLargeException {
+				super.checkTables(ssbn, chains);
+				SSBNTableBudget.checkJunctionTreeToBe(ssbn, chains, getMaxJunctionTreeCells());
+			}
+
+			@Override
+			protected boolean isAbleToUseCountingChains() {
+				return isUsingOwnTableStep(); // only the check above differs from the generator itself, so numbers are answered too
+			}
+		};
 		own.setPruneStructure(PruneStructureImpl.newInstance(Collections.<IPruner> singletonList(FindingsTogether::keepFindings)));
-		own.setMaxTableCells(callers.getMaxTableCells());
-		own.setMaxJunctionTreeCells(callers.getMaxJunctionTreeCells());
+		own.setMaxTableCells(limit(callers.getMaxTableCells()));
+		own.setMaxJunctionTreeCells(limit(callers.getMaxJunctionTreeCells()));
 		own.setCountingChains(callers.getCountingChains());
 		own.setLogEnabled(false);
 		return own;
+	}
+
+	/** @return the caller's limit, but never more than {@link #MAX_CELLS}; 0 or less is no limit */
+	private static long limit(long callers) {
+		return callers > 0 ? Math.min(callers, MAX_CELLS) : MAX_CELLS;
 	}
 
 	/**
@@ -164,10 +189,13 @@ final class FindingsTogether {
 	}
 
 	private static void warnNotChecked(SSBN answer) {
-		if (answer.getWarningList() == null) {
-			answer.setWarningList(new ArrayList<SSBNWarning>());
+		// a copy: a plug-in's list may not take more
+		List<SSBNWarning> warnings = new ArrayList<SSBNWarning>();
+		if (answer.getWarningList() != null) {
+			warnings.addAll(answer.getWarningList());
 		}
-		answer.getWarningList().add(new SSBNWarning(SSBNWarning.FINDINGS_NOT_CHECKED, null, null));
+		warnings.add(new SSBNWarning(SSBNWarning.FINDINGS_NOT_CHECKED, null, null));
+		answer.setWarningList(warnings);
 	}
 
 	/** @return the findings on the resident nodes, which is where the generator reads evidence */

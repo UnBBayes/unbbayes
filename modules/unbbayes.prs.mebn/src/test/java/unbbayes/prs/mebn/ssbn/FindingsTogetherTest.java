@@ -11,6 +11,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.controller.mebn.ModelController;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.ErrorCode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
@@ -75,6 +76,29 @@ public class FindingsTogetherTest extends NumberTestModel {
 				Collections.singletonList(new Question("Weather", new String[] { "T0" })), new Options().maxCells(3));
 		assertEquals(0.2, weatherTrue(result), 1e-6);
 		assertTrue(result.getWarnings().toString(), result.getWarnings().toString().contains("weren't checked together"));
+	}
+
+	/** The check's network has all findings, so it can be above the limit while the question's is far below it. */
+	@Test
+	public void aCheckAboveItsLimitLeavesTheQuestionItsNumbers() throws Exception {
+		moreCopies();
+		for (String node : new String[] { "Alarm", "Bell", "Lamp", "Echo" }) {
+			find(node, "true", "T0");
+		}
+		for (HeadlessMebn.Finding finding : findings()) {
+			unbbayes.prs.mebn.RandomVariableFinding added = HeadlessMebn.toFinding(mebn, finding);
+			added.getNode().addRandomVariableFinding(added);
+		}
+		ModelController controller = new ModelController(mebn);
+		// each table has 4 cells at most and the question's network 2 in all
+		((LaskeySSBNGenerator) controller.getSSBNGenerator()).setMaxJunctionTreeCells(10);
+		SSBN answer = controller.query(Collections.singletonList(new MEBNQueryService().createQuery(mebn, "Weather", "T0")));
+		ProbabilisticNode weather = (ProbabilisticNode) answer.getProbabilisticNetwork().getNode("Weather__T0");
+		for (int i = 0; i < weather.getStatesSize(); i++) {
+			assertEquals(weather.getStateAt(i).equals("true") ? 0.2 : 0.8, weather.getMarginalAt(i), 1e-6);
+		}
+		assertEquals(answer.getWarningList().toString(), 1, answer.getWarningList().stream()
+				.filter(warning -> warning.getCode() == SSBNWarning.FINDINGS_NOT_CHECKED).count());
 	}
 
 	/** Lamp and Siren both follow Alarm, Echo follows Siren: nothing observed lies between them. */
