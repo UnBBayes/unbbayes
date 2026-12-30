@@ -105,6 +105,16 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		}
 
 		@Override
+		public boolean canSave(File output, Graph graph) {
+			return format.canSave(output, graph);
+		}
+
+		@Override
+		public boolean isNeededToSave(File output, Graph graph) {
+			return format.isNeededToSave(output, graph);
+		}
+
+		@Override
 		public String getReaderId() {
 			return format.getReaderId();
 		}
