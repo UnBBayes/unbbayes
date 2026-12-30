@@ -580,6 +580,22 @@ public class OptionsDialogTest {
 	}
 
 	@Test
+	public void theFirstColumnOptionComesBackAfterPagedTables() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().setUseFloatingColumn(true);
+			OptionsDialog dialog = dialog();
+			button(dialog, "paged").doClick(0);
+			button(dialog, "ok").doClick(0);
+			dialog = dialog();
+			button(dialog, "paged").doClick(0);
+			button(dialog, "ok").doClick(0);
+			assertFalse(options.isPaged());
+			assertTrue(window.getNetWindowEdition().isUseFloatingColumn());
+		});
+	}
+
+	@Test
 	public void aPlugInsSettingThatIsNoNumberTurnsOkOff() throws Throwable {
 		open(new FlatLightLaf());
 		EdtTestSupport.runOnEdt(() -> {

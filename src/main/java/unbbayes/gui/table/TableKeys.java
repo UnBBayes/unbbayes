@@ -151,6 +151,9 @@ public final class TableKeys {
 		}
 	}
 
+	/** A client property of a page's table: a {@link Runnable} that opens the next page, where Enter and Tab go on. */
+	public static final String NEXT_PAGE = "unbbayes.gui.table.nextPage";
+
 	private static void action(JTable table, String name, Runnable run) {
 		table.getActionMap().put(name, new AbstractAction() {
 			private static final long serialVersionUID = 1L;
@@ -179,6 +182,8 @@ public final class TableKeys {
 			go(table, row + 1, column);
 		} else if (column + 1 < table.getColumnCount()) {
 			go(table, 0, column + 1);
+		} else {
+			nextPage(table);
 		}
 	}
 
@@ -192,10 +197,22 @@ public final class TableKeys {
 		if (at < 0) {
 			table.transferFocusBackward();
 		} else if (at >= table.getRowCount() * numbers) {
-			table.transferFocus();
+			if (!nextPage(table)) {
+				table.transferFocus();
+			}
 		} else {
 			go(table, at / numbers, at % numbers + 1);
 		}
+	}
+
+	/** @return whether there was a next page to go to */
+	private static boolean nextPage(JTable table) {
+		Object next = table.getClientProperty(NEXT_PAGE);
+		if (next instanceof Runnable) {
+			((Runnable) next).run();
+			return true;
+		}
+		return false;
 	}
 
 	private static void go(JTable table, int row, int column) {

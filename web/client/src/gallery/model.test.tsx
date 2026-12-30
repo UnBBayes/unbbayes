@@ -152,6 +152,27 @@ describe('a gallery model page', () => {
     expect(posted).toEqual([]);
   });
 
+  it('asks for an untouched copy all the same, so that a guest\'s 7 days start again, and opens it', async () => {
+    let untouched = true;
+    const posted: string[] = [];
+    const opened: string[] = [];
+    const ok = ((url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).startsWith('/api/networks?from=')) {
+        return Promise.resolve(Response.json([{ id: 'mine', from: 'base-rate@1', lastChange: '2027-01-14T10:05:00Z', untouched }]));
+      }
+      if (init?.method === 'POST') {
+        posted.push(String(init.body));
+        return Promise.resolve(Response.json({ id: 'mine' }));
+      }
+      return service(Response.json(served))(url, init);
+    }) as typeof fetch;
+    render(<ModelPage messages={messages} model="base-rate@1" fetcher={ok} open={(id) => opened.push(id)} />);
+    const button = await screen.findByRole('button', { name: messages.gallery.openYourCopy });
+    fireEvent.click(button);
+    await waitFor(() => expect(opened).toEqual(['mine']));
+    expect(posted).toHaveLength(1);
+  });
+
   it('asks "Open a copy?" for a link with ?copy=1, and closing it makes nothing', async () => {
     const posted: string[] = [];
     const ok = ((url: RequestInfo | URL, init?: RequestInit) => {
