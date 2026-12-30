@@ -113,7 +113,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TableTooLargeException;
 import unbbayes.prs.bn.TreeVariable;
 
-/** The cards of <i>Beliefs</i> in the network window of Core 5.0 (#2989, part 3). */
+/**
+ * The cards of <i>Beliefs</i> in the network window of Core 5.0 (#2989, part 3). Some of these tests expect the English words and
+ * the decimal point: run the class in English. It isn't set here, as the pictures are also taken in Portuguese.
+ */
 public class NetworkBeliefsTest {
 
 	private static final String ASIA = "examples/bn/net/asia.net";
@@ -737,6 +740,35 @@ public class NetworkBeliefsTest {
 			Thread.sleep(20);
 		}
 		return new Node[] { first, after };
+	}
+
+	/** A decision with one of three options ruled out is still to be made, and the panel says that its numbers assume a choice. */
+	@Test
+	public void rulingOutAnOptionKeepsWhatThePanelAssumes() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("two decisions");
+		Node first = addNode(network, new DecisionNode(), "First", 2), second = addNode(network, new DecisionNode(), "Second", 3);
+		Node seen = addNode(network, new ProbabilisticNode(), "Seen", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { first, second }, { second, seen }, { first, utility }, { second, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, i % 2 == 0 ? (i / 2 + 1) / 10f : 1 - (i / 2 + 1) / 10f);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < utilities.tableSize(); i++) {
+			utilities.setValue(i, i);
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) second, Observation.isNot(0)));
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(first);
+			assertTrue(said("decisionAssumes"), said("decisionAssumes").contains("Second"));
+			beliefs().choose(second);
+			assertTrue(said("decisionAssumes"), said("decisionAssumes").contains(GuiWords.of("decisionNodesAfter")));
+		});
 	}
 
 	/** A state that was observed gets a row on its card even when it is unlikely; a state that was ruled out doesn't need one. */

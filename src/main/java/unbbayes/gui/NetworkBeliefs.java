@@ -1593,14 +1593,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			List<String> lines = new ArrayList<String>();
 			List<DecisionNode> order = DecisionOrder.of(getNodes()).getDecisions();
 			List<DecisionNode> later = order.subList(order.indexOf(node) + 1, order.size()).stream()
-					.filter(each -> !updates.getCounted().containsKey(each)).collect(Collectors.toList());
+					.filter(each -> !each.isMade()).collect(Collectors.toList());
 			if (later.size() == 1) {
 				lines.add(MessageFormat.format(words.getString("decisionAssumesOne"),
 						DecisionWords.BOLD + getName(later.get(0)) + DecisionWords.BOLD));
 			} else if (later.size() > 1) {
 				lines.add(MessageFormat.format(words.getString("decisionAssumesSeveral"), String.valueOf(later.size())));
 			}
-			if (!updates.getCounted().containsKey(node) && showsAfter(node, new HashSet<Node>())) {
+			if (!((DecisionNode) node).isMade() && showsAfter(node, new HashSet<Node>())) {
 				lines.add(words.getString("decisionNodesAfter"));
 			}
 			return String.join("\n", lines);
