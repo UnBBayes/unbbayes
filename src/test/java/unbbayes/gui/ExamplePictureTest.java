@@ -64,12 +64,30 @@ public class ExamplePictureTest {
 
 	@Test
 	public void aPictureThatCannotBeReadIsNone() {
-		for (String broken : new String[] {"{}", "{\"nodes\": [], \"arcs\": []}", "{\"nodes\": [[1, 2, \"x\"]], \"arcs\": []}",
+		for (String broken : new String[] {"{}", "{\"nodes\": [], \"arcs\": []}", "{\"nodes\": [[1, 2, \"q\"]], \"arcs\": []}",
 				"{\"nodes\": [[1, \"two\", \"c\"]], \"arcs\": []}", "{\"nodes\": [[1, 2, \"c\"]], \"arcs\": [[0, 1]]}",
 				"{\"nodes\": [[1, 2]], \"arcs\": []}"}) {
 			assertNull(broken, ExamplePicture.of(new JSONObject(broken)));
 		}
 		assertNull(ExamplePicture.of(null));
+	}
+
+	/** An MTheory has its MFrags as frames, which fill the area; the nodes keep their places in them (#4747). */
+	@Test
+	public void theFramesOfAnMTheoryFillTheAreaAndItsNodesStayInThem() {
+		ExamplePicture picture = ExamplePicture.of(new JSONObject("{\"frames\": [[0, 0, 500, 300], [520, 0, 480, 400]],"
+				+ " \"nodes\": [[100, 40, \"v\"], [250, 150, \"x\"], [600, 200, \"i\"], [700, 300, \"r\"]], \"arcs\": [[2, 3]]}"));
+		assertNotNull(picture);
+		Rectangle2D area = new Rectangle2D.Double(10, 20, 224, 185);
+		List<Rectangle2D> frames = picture.framesIn(area);
+		assertEquals(10 + 12, frames.get(0).getX(), 1e-6);
+		assertEquals(20 + 12, frames.get(0).getY(), 1e-6);
+		assertEquals(10 + 224 - 12, frames.get(1).getMaxX(), 1e-6);
+		assertEquals(20 + 185 - 12, frames.get(1).getMaxY(), 1e-6);
+		List<Point2D> places = picture.placesIn(area);
+		assertTrue(frames.get(0).contains(places.get(0)) && frames.get(0).contains(places.get(1)));
+		assertTrue(frames.get(1).contains(places.get(2)) && frames.get(1).contains(places.get(3)));
+		assertNull(ExamplePicture.of(new JSONObject("{\"frames\": [[0, 0, 0, 5]], \"nodes\": [[1, 1, \"r\"]], \"arcs\": []}")));
 	}
 
 	/** The network is stretched to the area, and no node is cut: also with all nodes in one line, or only one. */

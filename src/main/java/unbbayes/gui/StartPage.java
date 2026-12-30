@@ -341,7 +341,7 @@ class StartPage extends JPanel {
 			} else {
 				all = put(new Link(words.getString("startAll"), AccessibleRole.PUSH_BUTTON, actions::allExamples));
 				for (Example example : examples) {
-					String nodes = example.getNodes() <= 0 ? ""
+					String nodes = !example.getSize().isEmpty() ? example.getSize() : example.getNodes() <= 0 ? ""
 							: MessageFormat.format(words.getString("startNodes"), example.getNodes());
 					Card card = put(new Card(null, example.getName(), nodes, example.getDescription(), false,
 							() -> actions.openExample(example)));
