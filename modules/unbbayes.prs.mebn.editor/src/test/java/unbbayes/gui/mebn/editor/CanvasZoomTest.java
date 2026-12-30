@@ -173,6 +173,42 @@ public class CanvasZoomTest {
 	}
 
 	@Test
+	public void theLegendHidesWhileANodeIsUnderIt() throws Exception {
+		MultiEntityBayesianNetwork model = new UbfIO().loadMebn(STAR_TREK);
+		model.setCurrentMFrag(model.getMFragByName("DangerToSelf_MFrag"));
+		open(model, 1280, 780);
+		choose(ZoomMenuItems.Command.ZOOM_TO_FIT);
+		assertTrue("DangerToSelf_MFrag leaves it room", painted().isVisible());
+
+		MultiEntityBayesianNetwork other = new UbfIO().loadMebn(STAR_TREK);
+		MFrag tall = other.getMFragByName("DangerToSelf_MFrag");
+		for (int i = 0; i < 12; i++) {
+			unbbayes.prs.mebn.ResidentNode node = new unbbayes.prs.mebn.ResidentNode("Tall" + i, tall);
+			node.setPosition(300, 500 + i * 120);
+			tall.addResidentNode(node);
+		}
+		other.setCurrentMFrag(tall);
+		open(other, 1280, 780);
+		choose(ZoomMenuItems.Command.ZOOM_TO_FIT);
+		assertFalse("a tall MFrag after Fit", painted().isVisible());
+	}
+
+	/** The legend, after the canvas was painted as on the screen. */
+	private Component painted() throws Exception {
+		Component legend = find(editor, "canvasLegend");
+		on(() -> {
+			Container corner = legend.getParent();
+			java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(corner.getWidth(), corner.getHeight(),
+					java.awt.image.BufferedImage.TYPE_INT_RGB);
+			java.awt.Graphics2D g = image.createGraphics();
+			corner.printAll(g);
+			g.dispose();
+		});
+		on(() -> { });
+		return legend;
+	}
+
+	@Test
 	public void fitShowsAllOfALargeMFrag() throws Exception {
 		MultiEntityBayesianNetwork model = new UbfIO().loadMebn(STAR_TREK);
 		MFrag large = model.getDomainMFragList().get(0);
