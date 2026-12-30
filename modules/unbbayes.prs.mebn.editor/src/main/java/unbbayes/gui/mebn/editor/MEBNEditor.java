@@ -1684,9 +1684,7 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void describe(Object element, String text) {
 			if (describing != element) {
-				flushDescription();
-				describing = element;
-				describedBefore = descriptionOf(element);
+				startDescription(element); // before the letter goes into the model
 			}
 			EditorController.setDescription(element, text);
 		}
@@ -1792,9 +1790,13 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
-	/** The element whose description is being typed, and what the model had when that began; null else. */
+	/** The element whose description is being typed; null else. */
 	private transient Object describing;
-	private transient String describedBefore;
+	/** The step of that visit to the field, and the description before it: as the model had it, and as the field showed it. */
+	private transient ChangeStep description;
+	private transient String describedBefore, shownBefore;
+	/** What the model had when the visit ended, for <i>Redo</i>. */
+	private transient String[] describedAfter;
 
 	/** @return the description as the model has it, which may be the name */
 	private static String descriptionOf(Object element) {
@@ -1803,21 +1805,39 @@ public class MEBNEditor extends JPanel {
 						: ((MultiEntityBayesianNetwork) element).getDescription();
 	}
 
-	/** Makes a step of what was typed in a description, so that it stays in its place among the other steps. */
+	/**
+	 * Adds the step of a visit to a description field with its first letter, so that <i>Undo</i> names it while it's typed, and no
+	 * offer of an older step stays in the status line.
+	 */
+	private void startDescription(Object element) {
+		flushDescription();
+		String before = descriptionOf(element);
+		String[] after = new String[1];
+		String name = element instanceof Node ? canvas.shortName((Node) element) : RenameField.nameOf(element);
+		ChangeStep step = new ChangeStep(words.get("stepDescription", name), null, element,
+				() -> EditorController.setDescription(element, before), () -> EditorController.setDescription(element, after[0]),
+				this::restored);
+		canvas.addStep(step);
+		describing = element;
+		description = step;
+		describedBefore = before;
+		shownBefore = EditorController.getDescription(element);
+		describedAfter = after;
+	}
+
+	/** The visit to the description field ends: the step keeps what was typed, or goes when that is what was there before. */
 	private void flushDescription() {
 		Object element = describing;
 		if (element == null) {
 			return;
 		}
 		describing = null;
-		String before = describedBefore;
-		String after = descriptionOf(element);
-		if (Objects.equals(before, after)) {
-			return;
+		if (EditorController.getDescription(element).equals(shownBefore)) {
+			EditorController.setDescription(element, describedBefore);
+			description.drop();
+		} else {
+			describedAfter[0] = descriptionOf(element);
 		}
-		String name = element instanceof Node ? canvas.shortName((Node) element) : RenameField.nameOf(element);
-		canvas.addStep(new ChangeStep(words.get("stepDescription", name), null, element,
-				() -> EditorController.setDescription(element, before), () -> EditorController.setDescription(element, after), MEBNEditor.this::restored));
 	}
 
 	/** Shows what <i>Undo</i> or <i>Redo</i> changed of a name, a description or a colour. */
@@ -1910,6 +1930,8 @@ public class MEBNEditor extends JPanel {
 
 	/** The colour of the plug-in's node that is shown; else null. */
 	private Appearance pluginAppearance;
+	/** The description field in the inspector of a plug-in node; null when another node or none is shown. */
+	private Description pluginDescription;
 
 	private void inspect(Object selection) {
 		if (asking) {
@@ -1939,11 +1961,13 @@ public class MEBNEditor extends JPanel {
 			// what the user is typing in the plug-in's panel stays
 			pluginContent.setShownName(Part.label(pluginNode, words));
 			pluginAppearance.refresh();
+			pluginDescription.refresh(EditorController.getDescription(pluginNode));
 			return;
 		}
 		pluginNode = null;
 		pluginContent = null;
 		pluginAppearance = null;
+		pluginDescription = null;
 		if (selection instanceof List) {
 			inspector.setTitle(null, words.get("severalSelected", ((List<?>) selection).size()));
 			@SuppressWarnings("unchecked")
@@ -1976,10 +2000,10 @@ public class MEBNEditor extends JPanel {
 		pluginAppearance = new Appearance(Collections.singletonList(node), words, partHost);
 		content.addPart(pluginAppearance);
 		content.addPart(PartPanel.title(words.get("description"), null));
-		Description description = new Description(words.get("description"), words.get("descriptionNode"),
+		pluginDescription = new Description(words.get("description"), words.get("descriptionNode"),
 				text -> partHost.describe(node, text), partHost::described);
-		description.refresh(EditorController.getDescription(node));
-		content.addPart(description);
+		pluginDescription.refresh(EditorController.getDescription(node));
+		content.addPart(pluginDescription);
 		shownContent = content;
 		inspector.setContent(content);
 		pauseContent();

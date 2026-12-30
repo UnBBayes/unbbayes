@@ -5,7 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -14,7 +18,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import javax.swing.AbstractButton;
 import javax.swing.JMenuItem;
+import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.junit.Assume;
@@ -23,8 +30,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
@@ -170,6 +179,88 @@ public class ChangeStepTest {
 		on(() -> editor.getCanvas().undo());
 		assertFalse("half a sent".equals(mfrag.getDescription()));
 		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	@Test
+	public void theStepIsNamedFromTheFirstLetterAndNoOlderOfferStays() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		ResidentNode node = mfrag.getResidentNodeList().get(0);
+		on(() -> {
+			editor.getModelTree().getCommands().open(node);
+			editor.getPartHost().setColour(Collections.<Node>singletonList(node), Color.PINK);
+		});
+		assertEquals(1, offers((Container) find(editor, "statusLine")));
+		String before = node.getDescription();
+		on(() -> editor.getPartHost().describe(node, "a"));
+		assertEquals("Undo description of " + node.getName(), editor.getCanvas().getUndoManager().getUndoPresentationName());
+		assertEquals(0, offers((Container) find(editor, "statusLine")));
+		on(() -> { // typed away again: no step
+			editor.getPartHost().describe(node, "");
+			editor.getPartHost().described();
+		});
+		assertEquals(before, node.getDescription());
+		assertEquals("Undo colour of " + node.getName(), editor.getCanvas().getUndoManager().getUndoPresentationName());
+		on(() -> editor.getCanvas().undo());
+		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	@Test
+	public void theKeysInTheFieldTakeBackTheTyping() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		on(() -> editor.getModelTree().getCommands().open(mfrag));
+		String before = EditorController.getDescription(mfrag);
+		JTextArea field = (JTextArea) find(editor, "description");
+		on(() -> field.insert("typed ", 0));
+		on(() -> {
+			KeyStroke undo = KeyStroke.getKeyStroke(KeyEvent.VK_Z, Shortcuts.menuMask());
+			field.getActionMap().get(field.getInputMap().get(undo)).actionPerformed(new ActionEvent(field, 0, "undo"));
+		});
+		assertEquals(before, field.getText());
+		assertEquals(before, EditorController.getDescription(mfrag));
+	}
+
+	/** A plug-in node has a panel of its own, which stays when the model changes: its field follows <i>Undo</i> too. */
+	@Test
+	public void undoShowsInTheFieldOfAPluginNode() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		on(() -> {
+			IdentityNode identity = new IdentityNode("Mirror", mfrag);
+			mfrag.addResidentNode(identity);
+			editor.getController().editedElsewhere();
+		});
+		ResidentNode node = mfrag.getResidentNodeList().get(mfrag.getResidentNodeList().size() - 1);
+		on(() -> editor.getModelTree().getCommands().open(node));
+		JTextArea field = (JTextArea) find(editor, "description");
+		String before = field.getText();
+		on(() -> field.insert("plug text", 0));
+		on(() -> editor.getPartHost().described());
+		on(() -> editor.getCanvas().undo());
+		assertEquals(before, ((JTextArea) find(editor, "description")).getText());
+	}
+
+	private static Component find(Container parent, String name) {
+		for (Component child : parent.getComponents()) {
+			Component found = name.equals(child.getName()) ? child
+					: child instanceof Container ? find((Container) child, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** @return how many <i>Undo</i> buttons the status line shows */
+	private static int offers(Container line) {
+		int offers = 0;
+		for (Component part : line.getComponents()) {
+			if (part instanceof AbstractButton && part.isVisible() && "Undo".equals(((AbstractButton) part).getText())) {
+				offers++;
+			}
+		}
+		return offers;
 	}
 
 	@Test

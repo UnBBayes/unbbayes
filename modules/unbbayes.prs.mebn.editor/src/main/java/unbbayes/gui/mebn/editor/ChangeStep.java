@@ -37,6 +37,19 @@ class ChangeStep extends AbstractUndoableEdit {
 		this.host = host;
 	}
 
+	/** Whether the change came to nothing, such as a text that was typed and removed again. */
+	private boolean dropped;
+
+	/** Leaves the step out of the list: neither <i>Undo</i> nor <i>Redo</i> stops at it. */
+	void drop() {
+		dropped = true;
+	}
+
+	@Override
+	public boolean isSignificant() {
+		return !dropped;
+	}
+
 	/** @return the name as a long one is cut for the menu */
 	@Override
 	public String getPresentationName() {
@@ -58,14 +71,18 @@ class ChangeStep extends AbstractUndoableEdit {
 	@Override
 	public void undo() {
 		super.undo();
-		back.run();
-		host.restored(this, true);
+		if (!dropped) {
+			back.run();
+			host.restored(this, true);
+		}
 	}
 
 	@Override
 	public void redo() {
 		super.redo();
-		forth.run();
-		host.restored(this, false);
+		if (!dropped) {
+			forth.run();
+			host.restored(this, false);
+		}
 	}
 }
