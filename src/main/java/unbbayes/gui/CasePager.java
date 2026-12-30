@@ -8,6 +8,7 @@ import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.text.ParseException;
+import java.util.function.Consumer;
 import java.util.ResourceBundle;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
@@ -22,10 +23,12 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.gui.table.CasesPerPage;
+import unbbayes.gui.table.CptTableListener;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl;
 
 /**
@@ -38,6 +41,11 @@ final class CasePager extends JPanel {
 
 	private final transient PagedGUIPotentialTableImpl pages;
 
+	/** why the number of cases on a page was limited, until it is said */
+	private transient String sayMost;
+
+	private final transient ResourceBundle words;
+
 	/** run after another page was built, to bring the keyboard to it */
 	private final transient Runnable turned;
 
@@ -48,6 +56,7 @@ final class CasePager extends JPanel {
 	CasePager(PagedGUIPotentialTableImpl pages, ResourceBundle words, JComponent keys, Predicate<JTable> taken,
 			Runnable turned) {
 		this.taken = taken;
+		this.words = words;
 		this.pages = pages;
 		this.turned = turned;
 		setName("modelTablePages");
@@ -119,9 +128,27 @@ final class CasePager extends JPanel {
 			return;
 		}
 		CasesPerPage.set(number);
+		if (number > CasesPerPage.MOST) {
+			sayMost = MessageFormat.format(words.getString("modelPageMost"), CasesPerPage.MOST);
+		}
 		int states = states();
 		pages.setPageSize((int) Math.min((long) CasesPerPage.get() * states, pages.getPotentialTable().tableSize()));
 		turned.run();
+		if (sayMost != null) {
+			String why = sayMost;
+			sayMost = null;
+			// after the new page is followed, as in turned
+			SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> tell(why)));
+		}
+	}
+
+	/** Says it where the table says why something typed changed nothing. */
+	@SuppressWarnings("unchecked")
+	private void tell(String why) {
+		Object place = pages.getTable().getClientProperty(CptTableListener.SAY);
+		if (place instanceof Consumer) {
+			((Consumer<String>) place).accept(why);
+		}
 	}
 
 	private void gap() {
@@ -164,16 +191,30 @@ final class CasePager extends JPanel {
 			}
 		});
 		field.addActionListener(e -> {
-			int number;
-			try {
-				number = (int) Math.min(Integer.MAX_VALUE, whole.parse(field.getText().trim()).longValue());
-			} catch (ParseException notANumber) {
+			Integer number = number(field.getText().trim(), whole);
+			if (number == null) {
 				field.setText(text);
 				return;
 			}
 			then.accept(number);
 		});
 		return field;
+	}
+
+	/**
+	 * @return the number that the whole text says, as plain digits or as the field writes it (4,096); null for anything else,
+	 *         such as 1,5 or 1 000, which a parser would read in part
+	 */
+	private static Integer number(String text, NumberFormat whole) {
+		try {
+			long number = whole.parse(text).longValue();
+			if (!text.matches("\\d+") && !text.equals(whole.format(number))) {
+				return null;
+			}
+			return (int) Math.min(Integer.MAX_VALUE, number);
+		} catch (ParseException notANumber) {
+			return null;
+		}
 	}
 
 	private static void key(JComponent on, int key, String name, Runnable then) {

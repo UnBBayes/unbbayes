@@ -8,6 +8,9 @@ import java.util.prefs.Preferences;
  */
 public final class CasesPerPage {
 
+	/** the most cases on a page: every column of a page is built at once, and thousands of them freeze the window */
+	public static final int MOST = 500;
+
 	private static final String KEY = "casesOnAPage";
 
 	private static final int FIRST = 100;
@@ -19,13 +22,13 @@ public final class CasesPerPage {
 
 	/** @return the number of cases on a page: 100 until the user chooses another */
 	public static synchronized int get() {
-		return Math.max(1, store().getInt(KEY, FIRST));
+		return Math.min(MOST, Math.max(1, store().getInt(KEY, FIRST)));
 	}
 
-	/** @param cases the user's number; less than 1 changes nothing */
+	/** @param cases the user's number; less than 1 changes nothing, and more than {@link #MOST} is kept as that */
 	public static synchronized void set(int cases) {
 		if (cases >= 1) {
-			store().putInt(KEY, cases);
+			store().putInt(KEY, Math.min(MOST, cases));
 		}
 	}
 

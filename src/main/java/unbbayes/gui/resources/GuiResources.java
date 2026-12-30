@@ -141,6 +141,7 @@ public class GuiResources extends ListResourceBundle {
 			{ "modelPageCases", "Cases" },
 			{ "modelPageTo", "to {0} of {1}" },
 			{ "modelPagePerPage", "Cases on a page" },
+			{ "modelPageMost", "A page has at most {0} cases." },
 			{ "modelPagePrevious", "Previous cases" },
 			{ "modelPageNext", "Next cases" },
 		{"modelTableFromData","These numbers come from the data and can't be changed here."},

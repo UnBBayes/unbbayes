@@ -513,6 +513,28 @@ public class ModelTableDockTest {
 				}
 				assertEquals("left without Enter", said, first.getText());
 			});
+			// only a whole number is taken, and a page has no more cases than it can show
+			EdtTestSupport.runOnEdt(() -> {
+				for (String part : new String[] {"1,5", "1 000", "1e3", "2.5", "12abc"}) {
+					type("modelPagePerPage", part);
+					assertEquals(part, 10, CasesPerPage.get());
+					assertEquals(part, "10", ((JTextField) named(dock().getPlace(), "modelPagePerPage")).getText());
+				}
+				type("modelPagePerPage", "1000000");
+				assertEquals(CasesPerPage.MOST, CasesPerPage.get());
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				JLabel said = (JLabel) named(dock().getPlace(), "modelTableProblem");
+				assertTrue(said.getText(), said.getText().contains("at most 500 cases"));
+				node.putInt("casesOnAPage", 1_000_000); // kept by an earlier build
+				assertEquals(CasesPerPage.MOST, CasesPerPage.get());
+				type("modelPagePerPage", "10");
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> type("modelPageFirst", "999"));
+			settle();
+			assertPage("27", "to 36 of 36");
 			// each width is set here: the window of a test starts as wide as its screen lets it
 			width(1900);
 			EdtTestSupport.runOnEdt(() -> assertTrue("on the title line", pagesBesideTitle()));
