@@ -181,6 +181,17 @@ public final class Shelf {
 	 * @param texts as for {@link #drawn}
 	 * @param oldMebn whether an old MEBN is there too, which the one that came with UnBBayes replaces
 	 */
+	/**
+	 * A ZIP made for UnBBayes 4 with a plug-in and a helper in it, unzipped in the folder, and a newer one in the list: the shape of MEBN 1.26.0
+	 * (#4729). Only the list says that the two folders are one ZIP.
+	 */
+	public static Shelf oldWithHelper(File root, String version) throws IOException {
+		Folder folder = new Folder(root);
+		Folder.unzip(folder.getShared(), "models", Folder.manifest("models", version, "4.0.0"));
+		Folder.unzip(folder.getShared(), "part.models-" + version, Folder.manifest("part.models", version, "4.0.0", "models " + version));
+		return new Shelf(folder, null, false, null, java.awt.EventQueue::invokeLater, "models, 2.0.0");
+	}
+
 	public static Shelf fiveOld(File root, Map<String, String[]> texts, boolean oldMebn, boolean offline) throws IOException {
 		Folder folder = new Folder(root);
 		String[][] old = { { "unbbayes.datamining", "1.3.2" }, { "unbbayes.prs.medg", "0.1.1" }, { "unbbayes.metaphor", "1.3.2" },

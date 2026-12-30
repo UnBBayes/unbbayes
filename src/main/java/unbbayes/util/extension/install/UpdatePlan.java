@@ -156,6 +156,8 @@ public final class UpdatePlan {
 		private final Map<String, Version> present = new HashMap<String, Version>();
 		/** those that can't be used, because they miss something */
 		private final Map<String, InstalledPlugin> unusable = new LinkedHashMap<String, InstalledPlugin>();
+		/** those of the copies that this UnBBayes refuses. Their numbers and needs count for nothing, see {@link #isRefused} (#4730) */
+		private final Set<String> refused = new HashSet<String>();
 		/** what each step looks up, see {@link #getHomes} and {@link #getUsable} */
 		private final Map<String, List<String>> homes = new HashMap<String, List<String>>();
 		private final Map<String, List<PluginRelease>> usable = new HashMap<String, List<PluginRelease>>();
@@ -173,7 +175,9 @@ public final class UpdatePlan {
 			this.mostSteps = mostSteps;
 			this.list = list;
 			this.core = core;
-			for (InstalledPlugin each : installed) {
+			List<InstalledPlugin> loaded = installed.stream().filter(each -> !isRefused(each, core)).collect(Collectors.toList());
+			installed.stream().filter(each -> isRefused(each, core)).forEach(each -> refused.add(each.getId()));
+			for (InstalledPlugin each : loaded) {
 				this.installed.put(each.getId(), each);
 				present.put(each.getId(), each.getVersion());
 			}
@@ -182,7 +186,13 @@ public final class UpdatePlan {
 			while (changed) { // one that can't be used can take others with it
 				changed = this.installed.values().removeIf(each -> !isMet(each.getNeeds(), now));
 			}
-			installed.stream().filter(each -> !this.installed.containsKey(each.getId())).forEach(each -> unusable.put(each.getId(), each));
+			loaded.stream().filter(each -> !this.installed.containsKey(each.getId())).forEach(each -> unusable.put(each.getId(), each));
+		}
+
+		/** @return whether this copy was made for an UnBBayes that this one isn't, so it is never loaded */
+		private static boolean isRefused(InstalledPlugin plugin, Version core) {
+			PluginNeed need = plugin.getNeeds().get(PluginCopy.CORE);
+			return need != null && !need.allows(core);
 		}
 
 		private static boolean isMet(Map<String, PluginNeed> needs, Function<String, Version> there) {
@@ -384,7 +394,7 @@ public final class UpdatePlan {
 			List<PluginRelease> all = new ArrayList<PluginRelease>(chosen.values());
 			UpdatePlan plan = new UpdatePlan(all.subList(0, wantedCount));
 			for (PluginRelease each : all.subList(wantedCount, all.size())) {
-				boolean isThere = each.getContains().keySet().stream().anyMatch(present::containsKey);
+				boolean isThere = each.getContains().keySet().stream().anyMatch(id -> present.containsKey(id) || refused.contains(id));
 				(isThere ? plan.alsoUpdated : plan.alsoInstalled).add(each);
 			}
 			Map<String, Version> there = there(chosen, stopped);
