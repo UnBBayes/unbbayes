@@ -7,6 +7,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -24,6 +25,7 @@ import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.Type;
 
 /** Conditions that are typed (#2878): what they become in the model, and what is wrong with the others. */
 public class ConditionsTest {
@@ -132,6 +134,43 @@ public class ConditionsTest {
 		assertSame(danger.getPossibleValueList().get(0), node.getFormulaTree().getChildren().get(1).getNodeVariable());
 		type("s = s");
 		assertEquals(before, danger.getAllResidentNodePointers().size());
+	}
+
+	/** The types of a resident node's arguments know each formula that names it, and only while it is in the model (#3580). */
+	@Test
+	public void theTypesForgetTheFormulaToo() throws Exception {
+		ResidentNode danger = model.getDomainResidentNode("DangerToSelf");
+		String named = "DangerToSelf(s, t) = " + danger.getPossibleValueList().get(0).getName();
+		type("s = s");
+		List<Integer> before = uses();
+		for (int i = 0; i < 5; i++) {
+			type(named);
+			type("s = s");
+		}
+		assertEquals("replaced", before, uses());
+		type(named);
+		new ModelController(model).delete(node);
+		assertEquals("its context node deleted", before, uses());
+
+		ContextNode other = model.getMFragByName("DangerToSelf_MFrag").getContextNodeList().get(0);
+		int pointers = danger.getAllResidentNodePointers().size();
+		conditions.set(other, conditions.check(named, mfrag));
+		assertEquals(pointers + 1, danger.getAllResidentNodePointers().size());
+		model.removeDomainMFrag(mfrag);
+		assertEquals("its MFrag deleted", pointers, danger.getAllResidentNodePointers().size());
+	}
+
+	/** @return how many formulas, among other things, each type has in its list */
+	private List<Integer> uses() {
+		List<Integer> found = new ArrayList<Integer>();
+		for (Type type : model.getTypeContainer().getListOfTypes()) {
+			int pointers = 0;
+			for (Object user : type.getIsTypeOfList()) {
+				pointers += user instanceof ResidentNodePointer ? 1 : 0;
+			}
+			found.add(pointers);
+		}
+		return found;
 	}
 
 	/** Reading a text is safe: the model stays as it is until the condition is set. */

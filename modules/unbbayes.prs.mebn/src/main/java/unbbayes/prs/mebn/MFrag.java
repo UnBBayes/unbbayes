@@ -160,7 +160,10 @@ public class MFrag implements Graph{
 		
 		//TODO cuidado!!! analisar se a classe mae realmente esta deletando estes nodos!!! 
 		
-		for (IMultiEntityNode node : contextNodeList) {
+		for (ContextNode node : contextNodeList) {
+			if (node.getFormulaTree() != null) {
+				node.getFormulaTree().forget();
+			}
 			node.removeFromMFrag();
 		}
 		contextNodeList = new ArrayList<ContextNode>();
