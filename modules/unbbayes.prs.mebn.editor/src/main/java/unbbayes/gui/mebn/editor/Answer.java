@@ -77,6 +77,7 @@ final class Answer {
 	private final List<Node> nodes = new ArrayList<Node>();
 	private final Map<Node, String> names = new IdentityHashMap<Node, String>();
 	private final Map<Node, ResidentNode> residents = new IdentityHashMap<Node, ResidentNode>();
+	private final Map<Node, List<String>> arguments = new IdentityHashMap<Node, List<String>>();
 	private final Map<Node, List<Node>> parents = new IdentityHashMap<Node, List<Node>>();
 	/** The observed state, or null for an uncertain observation; in the order of {@link #nodes}. */
 	private final Map<Node, String> known = new LinkedHashMap<Node, String>();
@@ -201,6 +202,7 @@ final class Answer {
 			}
 			entities.replaceAll(entity -> spelled.getOrDefault(entity.toLowerCase(Locale.ROOT), entity));
 			names.put(node, resident.getName() + "(" + String.join(", ", entities) + ")");
+			arguments.put(node, entities);
 			residents.put(node, resident);
 		}
 	}
@@ -387,6 +389,11 @@ final class Answer {
 	/** @return the name on the screen, such as <i>HarmPotential(ST3, T0)</i>, with each entity as the user entered it */
 	String nameOf(Node node) {
 		return names.get(node);
+	}
+
+	/** @return the names of the entities that the node is about, in the order of its arguments; empty for a condition */
+	List<String> entitiesOf(Node node) {
+		return arguments.containsKey(node) ? Collections.unmodifiableList(arguments.get(node)) : Collections.<String>emptyList();
 	}
 
 	/** @return the node of the model that this one comes from; null for a condition that became a node */

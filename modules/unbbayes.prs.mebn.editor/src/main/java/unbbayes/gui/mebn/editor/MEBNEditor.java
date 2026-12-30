@@ -177,6 +177,8 @@ public class MEBNEditor extends JPanel {
 	private final JPanel view = new JPanel(viewCards);
 	private final SidePanel inspector = new SidePanel();
 	private final EditorColumns columns;
+	/** The node whose observation was asked for in the <i>Beliefs</i> view, so that the question is offered again after it. */
+	private transient ResidentNode toAskAgain;
 	private final StatusLine status = new StatusLine() {
 
 		private static final long serialVersionUID = 1L;
@@ -1029,6 +1031,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void leaveTab() {
+		toAskAgain = null;
 		if (tabPanel != null) {
 			tabPanel = null;
 			entityTree.select(null);
@@ -1081,6 +1084,9 @@ public class MEBNEditor extends JPanel {
 					.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded");
 			if (NodeEdits.isNumber(node)) {
 				changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
+				if (problem[0] == null && toAskAgain == node) {
+					status.setText(said.get(), words.get("askAgain"), () -> askAgain(true)); // Edit > Undo takes it back
+				}
 			} else {
 				problem[0] = evidence.add(node, arguments, value);
 				if (problem[0] == null) {
@@ -2060,6 +2066,19 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** @return the first of these entities that the form of an observation of the node can't offer any more; null if it has all */
+	private String goneFrom(ResidentNode node, List<String> names) {
+		List<OrdinaryVariable> arguments = node.getOrdinaryVariableList();
+		for (int i = 0; i < names.size(); i++) {
+			String name = names.get(i);
+			if (i >= arguments.size()
+					|| evidence.entitiesFor(arguments.get(i)).stream().noneMatch(entity -> entity.getName().equalsIgnoreCase(name))) {
+				return name;
+			}
+		}
+		return null;
+	}
+
 	/** What the <i>Beliefs</i> view asks for. */
 	private class BeliefsHost implements BeliefsView.Host {
 
@@ -2077,6 +2096,35 @@ public class MEBNEditor extends JPanel {
 			header.views.setSelectedIndex(0);
 			leaveAsk(false); // the inspector shows the node
 			canvas.quietly(() -> open(node));
+		}
+
+		@Override
+		public void addObservation(ResidentNode node, List<String> entities) {
+			if (mfragOf(node) == null) {
+				status.setText(words.get("beliefsNodeGone", node.getName()));
+				return;
+			}
+			String gone = goneFrom(node, entities); // deleted or renamed since the question
+			if (gone != null) {
+				status.setText(words.get("beliefsEntityGone", gone), words.get("askAgain"), () -> MEBNEditor.this.askAgain(false));
+				return;
+			}
+			header.views.setSelectedIndex(0);
+			leaveAsk(false);
+			canvas.quietly(() -> open(node));
+			selectionChanged(); // the canvas and its title are about the node: a later edit is then no new choice that closes the form
+			evidenceTree.select(node); // observations are on this tab
+			for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
+				if (sideBar.getComponentAt(tab) == evidenceTree) {
+					sideBar.setSelectedIndex(tab);
+				}
+			}
+			showTabPanel(node);
+			openInspector(true);
+			if (tabPanel instanceof EvidencePanel) {
+				toAskAgain = node;
+				((EvidencePanel) tabPanel).choose(entities);
+			}
 		}
 
 		@Override
