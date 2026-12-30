@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -78,6 +79,39 @@ public class FileEvidenceInWindowTest {
 			is[i] = ((TreeVariable) node(name)).getMarginalAt(i);
 		}
 		assertArrayEquals(name, expected, is, 1e-3);
+	}
+
+	/** The new window says in its own words how many observations the file brought, also after a second Compile (#2992). */
+	@Test
+	public void theNewWindowSaysWhatTheFileBrought() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			boolean pt = "pt".equals(Locale.getDefault().getLanguage());
+			String time = (pt ? "\u00e1rvore de jun\u00e7\u00e3o" : "junction tree") + ", <?[0-9]+[.,][0-9]+ s";
+			String[] treat = { "evidence = #0;\n", "" };
+			String[] said = pt ? new String[] { "2 observa\u00e7\u00f5es do arquivo", "1 observa\u00e7\u00e3o do arquivo" }
+					: new String[] { "2 observations from the file", "1 observation from the file" };
+			for (int i = 0; i < treat.length; i++) {
+				open("evidence = positive;\n", treat[i], () -> compile());
+				awaitLine(said[i] + " \u00b7 " + time);
+				EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+				EdtTestSupport.runOnEdt(() -> compile());
+				awaitLine(time);
+			}
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
+	private void awaitLine(String expected) throws Throwable {
+		String[] line = { "" };
+		for (long end = System.currentTimeMillis() + 10000; System.currentTimeMillis() < end; Thread.sleep(20)) {
+			EdtTestSupport.runOnEdt(() -> line[0] = window.getStatus().getText());
+			if (line[0].matches(expected)) {
+				return;
+			}
+		}
+		fail(line[0]);
 	}
 
 	@Test

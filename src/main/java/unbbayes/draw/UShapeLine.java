@@ -1,5 +1,15 @@
 package unbbayes.draw;
 
+import java.awt.event.KeyListener;
+import java.awt.event.KeyAdapter;
+import javax.accessibility.AccessibleContext;
+import javax.accessibility.AccessibleRole;
+import javax.swing.AbstractAction;
+import javax.swing.InputMap;
+import javax.swing.KeyStroke;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
@@ -202,7 +212,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		// where the arcs of the selected nodes are blue, the mouse makes an arc thicker and doesn't colour it (#2985)
 		double more = 0;
-		if (getCanvas().isSelectedArcsShown()) {
+		if (getCanvas().isSelectedArcsShown() || getCanvas().getArcKeys() != null) {
 			g2.setColor(getLineColor());
 			if (getCanvas().isPaintingSelectedArcs()) {
 				boolean selected = getUseSelection() && isSelectedState();
@@ -231,8 +241,10 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		// g2.draw(parallelogram);
 
-		g2.setStroke(more == 0 ? stroke : new BasicStroke((float) (stroke.getLineWidth() + more), stroke.getEndCap(),
-				stroke.getLineJoin(), stroke.getMiterLimit(), stroke.getDashArray(), stroke.getDashPhase()));
+		boolean dash = getCanvas().isDashed(edge);
+		g2.setStroke(more == 0 && !dash ? stroke : new BasicStroke((float) (stroke.getLineWidth() + more),
+				dash ? BasicStroke.CAP_BUTT : stroke.getEndCap(), stroke.getLineJoin(), stroke.getMiterLimit(),
+				dash ? DASHES : stroke.getDashArray(), stroke.getDashPhase()));
 		g2.draw(line);
 		// the line itself keeps the end point, for code that reads it
 		line.setLine(pSource.x, pSource.y, pTarget.x, pTarget.y);
@@ -293,6 +305,105 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		return parallelogram.contains((double) (x - getGlobalX()),
 				(double) (y - getGlobalY()));
 
+	}
+
+	/** the dashes and gaps of a dashed arc */
+	private static final float[] DASHES = { 8, 6 };
+
+	/** what a screen reader reads of this arc */
+	private AccessibleContext accessible;
+
+	/** whether {@link #setKeys(ArcKeys)} added what it needs, which is done once */
+	private boolean hasKeys;
+
+	/**
+	 * Lets this arc take the focus, or not any more.
+	 *
+	 * @param keys what Enter and Delete do, and what a screen reader says; null for an arc without the keyboard
+	 */
+	void setKeys(ArcKeys keys) {
+		if (keys != null) {
+			hideResizeBtn(); // of an arc that was selected before
+		}
+		if (keys != null && !hasKeys) {
+			hasKeys = true;
+			addFocusListener(new FocusAdapter() {
+				@Override
+				public void focusGained(FocusEvent e) {
+					ArcKeys now = getCanvas().getArcKeys();
+					if (now == null) {
+						return;
+					}
+					if (!isSelectedState()) {
+						getCanvas().setShapeStateAll(STATE_NONE, null);
+						UShapeLine.this.setState(STATE_SELECTED, null);
+						getCanvas().onSelectionChanged();
+						Point2D middle = pointAt(0.5);
+						getCanvas().scrollRectToVisible(new Rectangle((int) middle.getX() - 40, (int) middle.getY() - 40, 80, 80));
+					}
+				}
+			});
+			getActionMap().put("open", new AbstractAction() {
+				public void actionPerformed(ActionEvent e) {
+					// the focus may stay on an arc that was deselected by a click elsewhere
+					if (getCanvas().getArcKeys() != null && isSelectedState()) {
+						getCanvas().getArcKeys().open(edge);
+					}
+				}
+			});
+			// the canvas's keys (Delete, copy and paste, find, Ctrl/Cmd-click) work also while an arc has the focus
+			addKeyListener(new KeyAdapter() {
+				@Override
+				public void keyPressed(KeyEvent e) {
+					for (KeyListener each : getCanvas().getKeyListeners()) {
+						each.keyPressed(e);
+					}
+				}
+
+				@Override
+				public void keyReleased(KeyEvent e) {
+					for (KeyListener each : getCanvas().getKeyListeners()) {
+						each.keyReleased(e);
+					}
+				}
+
+				@Override
+				public void keyTyped(KeyEvent e) {
+					for (KeyListener each : getCanvas().getKeyListeners()) {
+						each.keyTyped(e);
+					}
+				}
+			});
+		}
+		setFocusable(keys != null);
+		// with keys bound, Tab finds the arc; without them it passes it by, as before
+		InputMap bound = getInputMap(WHEN_FOCUSED);
+		bound.clear();
+		if (keys != null) {
+			bound.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "open");
+		}
+	}
+
+	@Override
+	public AccessibleContext getAccessibleContext() {
+		if (getCanvas() == null || getCanvas().getArcKeys() == null) {
+			return super.getAccessibleContext(); // as before: none
+		}
+		if (accessible == null) {
+			accessible = new AccessibleJComponent() {
+				@Override
+				public AccessibleRole getAccessibleRole() {
+					return AccessibleRole.LABEL;
+				}
+
+				@Override
+				public String getAccessibleName() {
+					ArcKeys keys = getCanvas().getArcKeys();
+					return keys == null || edge == null ? null : keys.describe(edge); // as the arc is now
+				}
+			};
+		}
+		return accessible;
 	}
 
 	/** So many pixels of the screen beside its line, an arc still gets the mouse, at every zoom: enough for an unsteady hand. */
@@ -514,7 +625,8 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	// by young 1/23/2010
 	public void moveResizeBtn() {
-		if (!getCanvas().isShowingHandles(this)) {
+		// with arc keys an arc has no handles: the dots at its ends would cover its arrowhead (core-5.md, a selected arc)
+		if (getCanvas().getArcKeys() != null || !getCanvas().isShowingHandles(this)) {
 			hideResizeBtn();
 			return;
 		}

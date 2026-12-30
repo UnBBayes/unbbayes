@@ -11,6 +11,7 @@ import unbbayes.prs.Node;
  */
 public final class ModelNote {
 
+	private final boolean warning;
 	private final String heading;
 	private final String sentence;
 	private final Node node;
@@ -18,25 +19,44 @@ public final class ModelNote {
 	private final Runnable action;
 
 	public ModelNote(String heading, String sentence) {
-		this(Objects.requireNonNull(heading), Objects.requireNonNull(sentence), null, null, null);
+		this(Objects.requireNonNull(heading), Objects.requireNonNull(sentence), null, null, null, false);
 	}
 
-	private ModelNote(String heading, String sentence, Node node, String button, Runnable action) {
+	private ModelNote(String heading, String sentence, Node node, String button, Runnable action, boolean warning) {
 		this.heading = heading;
 		this.sentence = sentence;
 		this.node = node;
 		this.button = button;
 		this.action = action;
+		this.warning = warning;
 	}
 
 	/** @return this note with a link that shows the node */
 	public ModelNote about(Node node) {
-		return new ModelNote(heading, sentence, node, button, action);
+		return new ModelNote(heading, sentence, node, button, action, warning);
 	}
 
 	/** @return this note with a button, such as <i>Details</i>; the action runs on the interface thread */
 	public ModelNote with(String button, Runnable action) {
-		return new ModelNote(heading, sentence, node, Objects.requireNonNull(button), Objects.requireNonNull(action));
+		return new ModelNote(heading, sentence, node, Objects.requireNonNull(button), Objects.requireNonNull(action), warning);
+	}
+
+	/** @return this note as a warning, which the editor shows in a box of its own: something was lost or may be wrong */
+	public ModelNote asWarning() {
+		return new ModelNote(heading, sentence, node, button, action, true);
+	}
+
+	/** @return whether the note is a warning */
+	public boolean isWarning() {
+		return warning;
+	}
+
+	/**
+	 * @return a line that is only a link, under the notes of a heading, for what belongs to all of them, such as
+	 *         <i>Details</i>; its {@link #getSentence()} is empty
+	 */
+	public static ModelNote link(String heading, String words, Runnable action) {
+		return new ModelNote(heading, "").with(words, action);
 	}
 
 	public String getHeading() {

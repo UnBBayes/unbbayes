@@ -42,6 +42,8 @@ public class PrmResources extends ListResourceBundle {
 		{ "alphaRestriction", "ALPHA restriction" },
 		{ "unknownParents", "Objects with an unknown parent: {0}. Each value of an unknown parent was taken as equally likely." },
 		{ "unknownParentsTitle", "Unknown parents" },
+		{ "unknownState", "{0}, {1}: the value \"{2}\" is not one of the states ({3})." },
+		{ "unknownStateMeant", "Did you mean \"{0}\"?" },
 		{ "compileError", "Compile error" },
 		{ "queriedProbability", "Probability of the queried cell" },
 		{ "noQueryNode", "Could not obtain the query node from generated BN. Try checking the \"show BN\" checkbox." },

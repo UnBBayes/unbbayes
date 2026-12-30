@@ -14,7 +14,9 @@ import javax.swing.*;
  * 1.1.1, MEBN 1.23.1 and Core 4.50.0 (6 MFrags, 12 resident nodes, 11 entities, 20 observations, ObjectType(Obj1): 7
  * nodes); the PR-OWL 2 RL example FraudInPublicProcurement, asked with PR-OWL 2 RL 1.0.11 (isSuspiciousProcurement(
  * procurement1): 26 nodes), and its tutorial's repository (2,713 statements); and examples/mebn/ProcurementRedFlags, which
- * stores no positions, entities or observations. New here, not in today's plug-in: the reading summary, the table that links
+ * stores no positions, entities or observations. The tab Ontology (#4794): what the
+ * files of these examples say, and unbbayes.gui.mebn.ontology.protege/examples/SPL for the imports; 27 shows the facts of the RL
+ * example's own .ttl. New here, not in today's plug-in: the reading summary, the table that links
  * nodes to properties, the suggested argument, the counts per ontology, and laying out an MFrag without positions.</p>
  */
 public final class Prowl2Mockups {
@@ -55,6 +57,14 @@ public final class Prowl2Mockups {
 			s.put("20-some-not-added", Prowl2Mockups::someNotAdded);
 			s.put("21-connect-first", Prowl2Mockups::connectFirst);
 			s.put("22-damaged", Prowl2Mockups::damaged);
+			s.put("23-ontology", () -> wholeOntology(false));
+			s.put("24-individual", Prowl2Mockups::reportClass);
+			s.put("25-property", () -> wholeOntology(true));
+			s.put("26-find", Prowl2Mockups::findInImports);
+			s.put("27-triplestore-individuals", Prowl2Mockups::triplestoreIndividuals);
+			s.put("28-beside-protege", Prowl2Mockups::besideProtege);
+			s.put("29-no-individuals", Prowl2Mockups::noIndividuals);
+			s.put("30-classes-below", Prowl2Mockups::classTree);
 		});
 	}
 
@@ -372,7 +382,7 @@ public final class Prowl2Mockups {
 		if (rl) {
 			c.add(CoreMockups.algorithm(t("In a triplestore (PR-OWL 2 RL)", "Em um triplestore (PR-OWL 2 RL)"), t("A database of facts, such as GraphDB. For many facts.", "Um banco de fatos, como o GraphDB. Para muitos fatos."), true));
 		} else {
-			c.add(CoreMockups.algorithm(t("In the ontology (PR-OWL 2)", "Na ontologia (PR-OWL 2)"), t("Recommended for this file: its ontology has 20 observations.", "Recomendado para este arquivo: a ontologia tem 20 observações."), on == 0 || on == 3));
+			c.add(CoreMockups.algorithm(t("In the ontology (PR-OWL 2)", "Na ontologia (PR-OWL 2)"), t("Recommended for this file: VehicleIdentification.owl has 20 observations.", "Recomendado para este arquivo: VehicleIdentification.owl tem 20 observações."), on == 0 || on == 3));
 		}
 		if (on == 1) {
 			c.addAll(List.of(g(4), CoreMockups.algorithm(t("In the ontology, with Protégé's reasoner", "Na ontologia, com o raciocinador do Protégé"), t("The same facts, and you choose the program that reasons about them.", "Os mesmos fatos, e você escolhe o programa que raciocina sobre eles."), true)));
@@ -654,5 +664,333 @@ public final class Prowl2Mockups {
 				DesignKit.note(t("<b>This model has no Lot entities yet.</b> Load evidence, or add them in the Entities tab.", "<b>Este modelo ainda não tem entidades de Lot.</b> Carregue evidências ou adicione-as na aba Entidades."), 178, true), g(12), DesignKit.caption(t("In this model's folder:", "Na pasta deste modelo:")), g(6), MebnEditor2Mockups.card("ProcurementRedFlags-Scene.plm", null), g(10),
 				left(DesignKit.link(t("Load evidence from a file…", "Carregar evidências de um arquivo…"))), g(12), DesignKit.row(8, MebnEditor2Mockups.disabled(DesignKit.primary(t("Ask", "Perguntar"))), DesignKit.push()));
 		return editor(d, 0, MebnEditor2Mockups.side(0, DesignKit.all(c)), canvas, ins, t("Opened as PR-OWL 2. Its ontology has no facts. It stores no positions either, so the MFrags were arranged.", "Aberto como PR-OWL 2. A ontologia não tem fatos. Também não guarda posições, então as MFrags foram organizadas."));
+	}
+
+	// ---- 23 to 30: the tab Ontology ----
+
+	/** The tabs with Ontology. Pictures 1 to 22 were accepted before there was one. */
+	static String[] ontologyTabs(boolean protege) {
+		List<String> all = new ArrayList<>(List.of(tabs(protege)));
+		all.add(1, t("Ontology", "Ontologia"));
+		return all.toArray(new String[0]);
+	}
+
+	/** A class: filled when the model uses it. @param open null for a class without classes below it */
+	static Icon classIcon(boolean used, Boolean open) {
+		return DesignKit.icon(26, 14, g -> {
+			g.setColor(DesignKit.p.mutedText());
+			g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			if (open != null && open) {
+				g.draw(new Line2D.Double(1, 5, 4.5, 8.5));
+				g.draw(new Line2D.Double(4.5, 8.5, 8, 5));
+			} else if (open != null) {
+				g.draw(new Line2D.Double(3, 3.5, 6.5, 7));
+				g.draw(new Line2D.Double(6.5, 7, 3, 10.5));
+			}
+			dot(g, used, 14);
+		});
+	}
+
+	static void dot(Graphics2D g, boolean used, double x) {
+		Shape c = new Ellipse2D.Double(x, 2, 10, 10);
+		g.setColor(used ? DesignKit.p.accent() : DesignKit.p.mutedText());
+		g.setStroke(new BasicStroke(1.5f));
+		if (used) {
+			g.fill(c);
+		}
+		g.draw(c);
+	}
+
+	/** A class that the model doesn't use, with one below it that the model uses: a dot in the ring. */
+	static Icon below(Icon ring, double x) {
+		return DesignKit.icon(ring.getIconWidth(), 14, g -> {
+			ring.paintIcon(null, g, 0, 0);
+			g.setColor(DesignKit.p.accent());
+			g.fill(new Ellipse2D.Double(x + 3, 5, 4, 4));
+		});
+	}
+
+	static Icon small(boolean used) {
+		return DesignKit.icon(13, 14, g -> dot(g, used, 1));
+	}
+
+	static Icon individual() {
+		return DesignKit.icon(14, 14, g -> {
+			Path2D d = new Path2D.Double();
+			d.moveTo(7, 1.5);
+			d.lineTo(12.5, 7);
+			d.lineTo(7, 12.5);
+			d.lineTo(1.5, 7);
+			d.closePath();
+			g.setColor(DesignKit.p.mutedText());
+			g.setStroke(new BasicStroke(1.6f));
+			g.draw(d);
+		});
+	}
+
+	static Icon whole() {
+		return DesignKit.icon(14, 14, g -> {
+			g.setColor(DesignKit.p.mutedText());
+			g.setStroke(new BasicStroke(1.5f));
+			g.draw(new RoundRectangle2D.Double(2, 1, 10, 12, 3, 3));
+			g.draw(new Line2D.Double(4.5, 5, 9.5, 5));
+			g.draw(new Line2D.Double(4.5, 8.5, 9.5, 8.5));
+		});
+	}
+
+	static JComponent icon(JLabel l, Icon i) {
+		l.setIcon(i);
+		l.setIconTextGap(8);
+		return l;
+	}
+
+	/** The panel at the left. @param typed what was typed in the field, or null */
+	static JComponent ontologySide(String typed, JComponent... tree) {
+		return ontologySide(typed, t("Find a class, property or individual", "Buscar um nome na ontologia"), tree);
+	}
+
+	static JComponent ontologySide(String typed, String hint, JComponent... tree) {
+		return ontologySide(typed, hint, false, tree);
+	}
+
+	/** @param deep whether the ontology has classes below others: then there is a third sign */
+	static JComponent ontologySide(String typed, String hint, boolean deep, JComponent... tree) {
+		JTextField find = DesignKit.search(hint);
+		if (typed != null) {
+			find.setText(typed);
+		}
+		JPanel side = DesignKit.panel(new BorderLayout());
+		side.add(DesignKit.pad(DesignKit.column(DesignKit.section(typed == null ? t("Classes", "Classes") : t("Found", "Encontrados")), g(8), find, g(8), DesignKit.all(new ArrayList<>(List.of(tree)))), 14, 12, 12, 12), BorderLayout.NORTH);
+		side.add(DesignKit.pad(DesignKit.column(icon(DesignKit.caption(t("The model uses it", "O modelo usa")), small(true)), g(4), icon(DesignKit.caption(t("The model doesn't use it", "O modelo não usa")), small(false)), g(deep ? 4 : 0),
+				deep ? icon(DesignKit.caption(t("The model uses a class below it", "O modelo usa uma classe abaixo dela")), below(small(false), 1)) : g(0), g(10),
+				CoreMockups.box(t("<html>Show PR-OWL's own<br>classes and properties</html>", "<html>Mostrar as classes e<br>propriedades do PR-OWL</html>"), false)), 0, 14, 14, 12), BorderLayout.SOUTH);
+		return side;
+	}
+
+	static JComponent count() {
+		return DesignKit.wrapped(t("The numbers count the individuals, with those of the classes below.", "Os números contam os indivíduos, com os das classes abaixo."), PX, 12f, DesignKit.p.mutedText());
+	}
+
+	static JComponent carClasses(String sel) {
+		String all = t("The whole ontology", "A ontologia inteira"), none = t("Without a class", "Sem classe");
+		return ontologySide(null, DesignKit.item(-4, whole(), all, null, sel == null), g(4), DesignKit.item(-8, classIcon(true, null), "Object", "2", "Object".equals(sel)), DesignKit.item(-8, classIcon(true, null), "Region", "2", "Region".equals(sel)),
+				DesignKit.item(-8, classIcon(true, null), "Report", "4", "Report".equals(sel)), DesignKit.item(-8, classIcon(true, null), "TimeStep", "3", "TimeStep".equals(sel)), g(4), DesignKit.item(-4, individual(), none, "12", false), g(6),
+				count());
+	}
+
+	static JComponent ontologyTab(String file, boolean protege, JComponent side, JComponent mid, JComponent ins, String status, String right) {
+		JPanel top = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
+		top.add(mid, BorderLayout.NORTH);
+		JPanel in = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
+		in.add(DesignKit.fixed(CoreMockups.framed(side, 0, 1), 268), BorderLayout.WEST);
+		in.add(DesignKit.pad(top, 16, 18, 16, 18));
+		in.add(DesignKit.fixed(CoreMockups.framed(ins, 1, 0), 284), BorderLayout.EAST);
+		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
+		JPanel h = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		h.add(DesignKit.pad(DesignKit.tabs(1, ontologyTabs(protege)), 0, 6, 0, 0));
+		x.add(h, BorderLayout.NORTH);
+		x.add(in);
+		x.add(DesignKit.status(status, right), BorderLayout.SOUTH);
+		return app(file, x);
+	}
+
+	static JComponent title(String s, String sub) {
+		return DesignKit.column(DesignKit.text(s, Font.BOLD, DesignKit.TITLE, DesignKit.p.text()), g(4), DesignKit.text(sub, Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText()));
+	}
+
+	static JComponent dim(String s) {
+		return DesignKit.text(s, Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText());
+	}
+
+	static final int[] PROPERTY_COLUMNS = { 186, 104, 150, 50 };
+
+	/** @param facts whether they are counted: not in a triplestore */
+	static JComponent propertyTable(int selected, boolean facts, Object[]... rows) {
+		List<Object[]> r = new ArrayList<>();
+		for (Object[] x : rows) {
+			JComponent name = icon(DesignKit.body((String) x[0]), property(Boolean.TRUE.equals(x[5])));
+			r.add(facts ? new Object[] { name, x[1], x[2], x[3], x[4] } : new Object[] { name, x[1], x[2], x[4] });
+		}
+		String property = t("Property", "Propriedade"), from = t("From", "De"), to = t("To", "Para"), model = t("In the model", "No modelo");
+		return MebnLearningMockups.table(facts ? PROPERTY_COLUMNS : new int[] { 206, 110, 124 }, 30, selected, facts ? new Object[] { property, from, to, t("Facts", "Fatos"), model } : new Object[] { property, from, to, model }, r.toArray(new Object[0][]));
+	}
+
+	static JComponent brackets() {
+		return DesignKit.column(left(DesignKit.caption(t("In parentheses: the ontology doesn't say it, but its facts show it.", "Entre parênteses: a ontologia não diz, mas os fatos mostram."))), g(4),
+				DesignKit.row(16, icon(DesignKit.caption(t("Links two things", "Liga duas coisas")), property()), icon(DesignKit.caption(t("Has a value", "Tem um valor")), property(true)), DesignKit.push()));
+	}
+
+	static Object[][] carProperties() {
+		String no = t("Not said", "Não informado"), none = t("(no class)", "(sem classe)"), out = t("Not in the model", "Fora do modelo"), arg = t("argument %s of MTI(rpt, t)", "argumento %s de MTI(rpt, t)");
+		return new Object[][] { { "GISReport", dim(no), dim(no), "0", "GISReport(rpt)", null }, { "isFirstTimeStep", "TimeStep", t("true or false", "true ou false"), "3", "isFirstTimeStep(t)", true }, { "Location", "(Object)", "(Region)", "2", "Location(obj)", null },
+				{ "MTI", none, "(Fast, Medium, Slow)", "6", "MTI(rpt, t)", null }, { "MTI_hasReport", none, "Report", "6", String.format(arg, "rpt"), null }, { "MTI_hasTimeStep", none, "TimeStep", "6", String.format(arg, "t"), null },
+				{ "MTI_isReportOf", "Report", dim(no), "0", dim(out), null }, { "MTI_isTimeStepOf", "TimeStep", dim(no), "0", dim(out), null }, { "ObjectType", dim(no), dim(no), "0", "ObjectType(obj)", null }, { "PreviousTime", "(TimeStep)", "(TimeStep)", "3", "PreviousTime(t)", null },
+				{ "ReportedObject", "(Report)", "(Object)", "2", "ReportedObject(rpt)", null }, { "ReportedRegion", "(Report)", "(Region)", "2", "ReportedRegion(rpt)", null }, { "reportsVehicleType", "Report", t("one of 4 individuals", "um de 4 indivíduos"), "1", "ImageTypeReport(rpt)", null },
+				{ "Speed", dim(no), dim(no), "0", "Speed(obj, t)", null }, { "TerrainType", "(Region)", "(Road, VeryRough)", "2", "TerrainType(rgn)", null }, { "Weather", dim(no), dim(no), "0", "Weather(rgn)", null } };
+	}
+
+	static Object[][] pick(Object[][] all, String... names) {
+		List<String> n = List.of(names);
+		return Arrays.stream(all).filter(r -> n.contains(r[0])).toArray(Object[][]::new);
+	}
+
+	static JComponent wholeOntology(boolean one) {
+		JComponent mid = DesignKit.column(DesignKit.row(8, title(t("What each property links", "O que cada propriedade liga"), t("From the individuals of one class to those of another, or to a value.", "Dos indivíduos de uma classe aos de outra, ou a um valor.")), DesignKit.push(), DesignKit.body(t("Show", "Mostrar")),
+				DesignKit.fixed(DesignKit.combo(t("All 16 properties", "Todas as 16"), t("Only the 2 not in the model", "Só as 2 fora do modelo"), t("Only the 4 that don't say what they link", "Só as 4 que não dizem o que ligam")), 160)), g(12), propertyTable(one ? 6 : -1, true, carProperties()), g(8), left(brackets()));
+		JComponent ins = one ? notInTheModel()
+				: panel(whole(), "VehicleIdentification.owl", DesignKit.strong(t("What is in it", "O que há nela")), g(6), fact(t("Classes", "Classes"), "4"), g(4), fact(t("Properties", "Propriedades"), "16"), g(4), fact(t("Individuals", "Indivíduos"), "23"), g(4), fact(t("Facts", "Fatos"), "33"), g(18),
+						DesignKit.strong(t("What the model uses", "O que o modelo usa")), g(6), fact(t("Classes", "Classes"), t("4 of 4", "4 de 4")), g(4), fact(t("Properties", "Propriedades"), t("14 of 16", "14 de 16")), g(8), quiet(t("Not in the model:", "Fora do modelo:")), g(4), left(DesignKit.link("MTI_isReportOf")), g(3), left(DesignKit.link("MTI_isTimeStepOf")), g(18),
+						DesignKit.strong(t("This tab only shows", "Esta aba só mostra")), g(4), quiet(t("It shows what is written in the ontology, not what a reasoner finds. To change the ontology, use Protégé.", "Ela mostra o que está escrito na ontologia, não o que um raciocinador descobre. Para alterar a ontologia, use o Protégé.")));
+		return ontologyTab(CAR, false, carClasses(null), mid, ins, t("4 classes, 16 properties, 23 individuals.", "4 classes, 16 propriedades, 23 indivíduos."), null);
+	}
+
+	/** The panel at the right, with an icon of this tab. */
+	static JComponent panel(Icon i, String name, JComponent... parts) {
+		JComponent x = MebnEditor2Mockups.inspector(null, name, parts);
+		JPanel head = (JPanel) ((BorderLayout) x.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+		icon((JLabel) head.getComponent(0), i);
+		return x;
+	}
+
+	static JComponent notInTheModel() {
+		return panel(property(), "MTI_isReportOf", quiet(t("Links two things (object property)", "Liga duas coisas (propriedade de objeto)")), g(14), fact(t("From", "De"), "Report"), g(4), fact(t("To", "Para"), t("Not said", "Não informado")), g(4), fact(t("Facts", "Fatos"), "0"), g(18),
+				DesignKit.strong(t("The same, the other way round", "A mesma, no sentido contrário")), g(4), left(DesignKit.link("MTI_hasReport")), g(3), quiet(t("The model uses it already: it is the argument rpt of MTI(rpt, t).", "O modelo já a usa: ela é o argumento rpt de MTI(rpt, t).")), g(18),
+				DesignKit.strong(t("In the model", "No modelo")), g(4), say(t("No node uses this property.", "Nenhum nó usa esta propriedade.")), g(8), left(DesignKit.link(t("Show in Properties to nodes", "Mostrar em Propriedades para nós"))), g(3), quiet(t("There you can make a node from it.", "Lá você pode criar um nó a partir dela.")), g(18),
+				DesignKit.strong(t("Comes from", "Vem de")), g(4), say("VehicleIdentification.owl"));
+	}
+
+	/** A fact, and what the model makes of it. */
+	static JComponent told(String before, String link, String becomes) {
+		return DesignKit.column(DesignKit.row(5, DesignKit.body(before), DesignKit.link(link), DesignKit.push()), g(1), left(DesignKit.caption(becomes)), g(8));
+	}
+
+	/** A fact in which something else names this one. */
+	static JComponent named(String link, String after, String becomes) {
+		return DesignKit.column(left(DesignKit.link(link)), g(1), left(DesignKit.body(after)), g(1), left(DesignKit.wrapped(becomes, PX, DesignKit.CAPTION, DesignKit.p.mutedText())), g(8));
+	}
+
+	static JComponent individuals(int selected, String[]... rows) {
+		Object[][] r = new Object[rows.length][];
+		for (int i = 0; i < rows.length; i++) {
+			r[i] = new Object[] { icon(DesignKit.body(rows[i][0]), individual()), rows[i].length > 2 ? dim(rows[i][1]) : rows[i][1] };
+		}
+		return MebnLearningMockups.table(new int[] { PROPERTY_COLUMNS[0] }, 30, selected, new Object[] { t("Individual", "Indivíduo"), t("Its facts", "Seus fatos") }, r);
+	}
+
+	static String becomes(String s) {
+		return t("becomes ", "vira ") + s;
+	}
+
+	static JComponent reportClass() {
+		JComponent mid = DesignKit.column(title("Report", t("4 individuals. 5 nodes of the model are about it.", "4 indivíduos. 5 nós do modelo falam dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8),
+				propertyTable(-1, true, pick(carProperties(), "MTI_hasReport", "MTI_isReportOf", "ReportedObject", "ReportedRegion", "reportsVehicleType")), g(8), left(brackets()), g(4),
+				DesignKit.row(6, DesignKit.caption(t("4 properties of this ontology don't say what they link.", "4 propriedades desta ontologia não dizem o que ligam.")), DesignKit.text(t("Show them", "Mostrar"), Font.PLAIN, DesignKit.CAPTION, DesignKit.p.accent()), DesignKit.push()), g(20),
+				left(DesignKit.section(t("Its individuals", "Seus indivíduos"))), g(8), individuals(0, new String[] { "Rpt1", "ReportedObject Obj1 · ReportedRegion Rgn1 · reportsVehicleType Tracked" }, new String[] { "Rpt2", "ReportedObject Obj2 · ReportedRegion Rgn2" },
+						new String[] { "Rpt3", t("None of its own. 2 others name it.", "Nenhum próprio. 2 outros falam dele."), "" }, new String[] { "Rpt4", t("None", "Nenhum"), "" }));
+		JComponent ins = panel(individual(), "Rpt1", DesignKit.row(5, DesignKit.body(t("Class", "Classe")), DesignKit.link("Report"), DesignKit.push()), g(16), DesignKit.strong(t("Its facts", "Seus fatos")), g(6), told("ReportedObject", "Obj1", becomes("ReportedObject(Rpt1) = Obj1")), told("ReportedRegion", "Rgn1", becomes("ReportedRegion(Rpt1) = Rgn1")),
+				told("reportsVehicleType", "Tracked", becomes("ImageTypeReport(Rpt1) = Tracked")), g(10), DesignKit.strong(t("Others that name it", "Outros que falam dele")), g(6), named("FINDING_MTI_Rpt1_T0_Slow", "MTI_hasReport Rpt1", becomes("MTI(Rpt1, T0) = Slow")), named("FINDING_MTI_Rpt1_T1_Slow", "MTI_hasReport Rpt1", becomes("MTI(Rpt1, T1) = Slow")), g(10),
+				DesignKit.strong(t("Comes from", "Vem de")), g(4), say("VehicleIdentification.owl"));
+		return ontologyTab(CAR, false, carClasses("Report"), mid, ins, t("4 classes, 16 properties, 23 individuals.", "4 classes, 16 propriedades, 23 indivíduos."), null);
+	}
+
+	static JComponent findInImports() {
+		String file = "FeatureRecommendation10.ubf";
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.caption(t("7 classes", "7 classes")), g(2)));
+		for (String s : new String[] { "SuggestIncrementalLearning", "SuggestLearning", "unbbayes.learning", "unbbayes.lea…ocationCounter", "unbbayes.learning_Rule", "unbbayes.lea…mentalLearning", "unbbayes.lea…alLearning_Rule" }) {
+			c.add(DesignKit.item(-4, small(false), s, null, s.equals("unbbayes.learning")));
+		}
+		c.addAll(List.of(g(10), DesignKit.caption(t("2 properties", "2 propriedades")), g(2), DesignKit.item(-4, property(), "has_unbbayes.learning", null, false), DesignKit.item(-4, property(), "has_unbbayes…entalLearning", null, false), g(10), DesignKit.caption(t("2 individuals", "2 indivíduos")), g(2),
+				DesignKit.item(-4, individual(), "unbbayes.learning_sample", null, false), DesignKit.item(-4, individual(), "unbbayes.lea…Learning_sample", null, false)));
+		String out = t("Not in the model", "Fora do modelo");
+		JComponent mid = DesignKit.column(title("unbbayes.learning", t("1 individual. No node of the model is about it.", "1 indivíduo. Nenhum nó do modelo fala dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8),
+				propertyTable(-1, true, new Object[] { "has_unbbayes.learning", "(Configuration)", "unbbayes.learning", "1", dim(out), null }, new Object[] { "hasPluginURL", t("(several)", "(várias)"), t("(text)", "(texto)"), "12", dim(out), true }), g(8), left(brackets()), g(20),
+				left(DesignKit.section(t("Its individuals", "Seus indivíduos"))), g(8), individuals(-1, new String[] { "unbbayes.learning_sample", "hasPluginURL http://www.sourceforge.net/unbbayes/download/unbba…" }));
+		JComponent ins = panel(small(false), "unbbayes.learning", DesignKit.strong(t("Classes above it", "Classes acima dela")), g(6), left(DesignKit.link("Features")), g(3), left(DesignKit.link("FeatureModel")), g(16),
+				DesignKit.strong(t("In the model", "No modelo")), g(4), quiet(t("Not used itself. The model uses Features, a class above it:", "Ela mesma não é usada. O modelo usa Features, uma classe acima dela:")), g(5), left(DesignKit.link("FeatureIdentity(feat)")), g(3), left(DesignKit.link("hasFeature(config, feat)")), g(3), left(DesignKit.link("hasSuggestion(config, suggestion)")), g(16),
+				DesignKit.strong(t("Comes from", "Vem de")), g(4), say("unbbayesFeatureModel.owl"), g(3), left(DesignKit.link(t("Show in Imports", "Mostrar em Importações"))), g(16),
+				DesignKit.strong(t("Not shown here", "O que não aparece aqui")), g(4), quiet(t("The ontology has 2 more rules about this class. Protégé shows them.", "A ontologia tem mais 2 regras sobre esta classe. O Protégé as mostra.")));
+		return ontologyTab(file, false, ontologySide("learning", "", true, c.toArray(new JComponent[0])), mid, ins, t("11 found in this ontology and the ones it imports.", "11 encontrados nesta ontologia e nas que ela importa."), null);
+	}
+
+	/** A long name, cut in the middle when it is wider than this. */
+	static String cut(String s, int width) {
+		FontMetrics m = new JLabel().getFontMetrics(DesignKit.font(Font.PLAIN, DesignKit.BODY));
+		String x = s;
+		for (int n = s.length() - 1; m.stringWidth(x) > width; n--) {
+			x = s.substring(0, n / 2) + "…" + s.substring(s.length() - (n - 1) / 2);
+		}
+		return x;
+	}
+
+	static JComponent classTree() {
+		JComponent side = ontologySide(null, t("Find a class, property or individual", "Buscar um nome na ontologia"), true, DesignKit.item(-4, whole(), t("The whole ontology", "A ontologia inteira"), null, false), g(4),
+				DesignKit.item(-8, below(classIcon(false, true), 14), "FeatureModel", "17", false), DesignKit.item(8, classIcon(true, true), "Configuration", "2", true), DesignKit.item(24, classIcon(false, null), "UnBBayesDefaultRelease", "1", false),
+				DesignKit.item(8, classIcon(false, false), "FeatureRules", "0", false), DesignKit.item(8, classIcon(true, false), "Features", "15", false), DesignKit.item(-8, classIcon(false, null), "Main", "0", false), DesignKit.item(-8, classIcon(false, false), "TransitionModel", "0", false), g(6), count());
+		String out = t("Not in the model", "Fora do modelo");
+		List<Object[]> rows = new ArrayList<>();
+		for (String s : new String[] { "edu.gmu.seor.prognos.unbbayesplugin.cps", "unbbayes.core", "unbbayes.datamining", "unbbayes.gui.mebn.ontology.protege", "unbbayes.gui.mebn.ontology.protege.2", "unbbayes.io.DneIO", "unbbayes.io.NetIO", "unbbayes.io.XMLBIFIO", "unbbayes.learning" }) {
+			rows.add(new Object[] { cut("has_" + s, 150), "(Configuration)", cut(s, 138), "1", dim(out), null });
+		}
+		rows.add(new Object[] { "queryDriver", "Configuration", t("true or false", "true ou false"), "0", dim(out), true });
+		JComponent table = MebnLearningMockups.table(new int[] { 210, 170 }, 30, -1, new Object[] { t("Individual", "Indivíduo"), t("Class", "Classe"), t("Its facts", "Seus fatos") },
+				new Object[] { icon(DesignKit.body("Configuration1"), individual()), "Configuration", "has_unbbayes.core unbbayes.core_sample · has_un…" },
+				new Object[] { icon(DesignKit.body(cut("UnBBayesDefaultReleaseSample", 176)), individual()), "UnBBayesDefaultRelease", dim(t("None", "Nenhum")) });
+		JComponent mid = DesignKit.column(title("Configuration", t("2 individuals. 11 nodes of the model are about it.", "2 indivíduos. 11 nós do modelo falam dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8), propertyTable(-1, true, rows.toArray(new Object[0][])), g(8), left(brackets()), g(4),
+				DesignKit.row(6, DesignKit.caption(t("3 properties of this ontology don't say what they link.", "3 propriedades desta ontologia não dizem o que ligam.")), DesignKit.text(t("Show them", "Mostrar"), Font.PLAIN, DesignKit.CAPTION, DesignKit.p.accent()), DesignKit.push()), g(20),
+				left(DesignKit.section(t("Its individuals, with those of the class below", "Seus indivíduos, com os da classe abaixo"))), g(8), table);
+		List<JComponent> p = new ArrayList<>(List.of(quiet("Put your configuration here to check its consistency"), g(14), DesignKit.strong(t("Class above it", "Classe acima dela")), g(4), left(DesignKit.link("FeatureModel")), g(12), DesignKit.strong(t("Class below it", "Classe abaixo dela")), g(4),
+				left(DesignKit.link("UnBBayesDefaultRelease")), g(12), DesignKit.strong(t("In the model", "No modelo")), g(4), quiet(t("An argument of", "É argumento de")), g(4)));
+		for (String s : new String[] { "ammountOfData", "dataFormat", "hasDataSet", "hasFeature", "hasSubdomain", "hasSuggestion", "isFamiliarWithBN", "modelMustBeOWL2", "modelShouldBeCompatibleToHugin", "MustBeExportableToDatabase", "usesJapanese" }) {
+			p.addAll(List.of(left(DesignKit.link(cut(s + (s.equals("hasFeature") ? "(config, feat)" : s.equals("hasSuggestion") ? "(config, suggestion)" : "(config)"), 226) + " ")), g(3)));
+		}
+		p.addAll(List.of(g(9), DesignKit.strong(t("Comes from", "Vem de")), g(4), say("unbbayesFeatureModel.owl"), g(3), left(DesignKit.link(t("Show in Imports", "Mostrar em Importações")))));
+		return ontologyTab("FeatureRecommendation10.ubf", false, side, mid, panel(small(true), "Configuration", p.toArray(new JComponent[0])), t("75 classes, 33 properties, 17 individuals.", "75 classes, 33 propriedades, 17 indivíduos."), null);
+	}
+
+	static JComponent triplestoreIndividuals() {
+		JComponent side = ontologySide(null, t("Find a class or property", "Buscar classe ou propriedade"), DesignKit.item(-4, whole(), t("The whole ontology", "A ontologia inteira"), null, false), g(4), DesignKit.item(-8, classIcon(false, null), "Address", null, false), DesignKit.item(-8, classIcon(true, null), "Enterprise", null, true), DesignKit.item(-8, classIcon(true, null), "Person", null, false),
+				DesignKit.item(-8, classIcon(true, null), "Procurement", null, false), DesignKit.item(-8, classIcon(true, null), "PublicAgency", null, false), g(6), DesignKit.wrapped(t("The individuals are in the triplestore. They are read when you select a class.", "Os indivíduos estão no triplestore. Eles são lidos quando você seleciona uma classe."), PX, 12f, DesignKit.p.mutedText()));
+		String yes = t("true or false", "true ou false");
+		JComponent mid = DesignKit.column(title("Enterprise", t("6 nodes of the model are about it.", "6 nós do modelo falam dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8),
+				propertyTable(-1, false, new Object[] { "existsFrontInEnterprise", "Enterprise", yes, null, "existsFrontInEnterprise(enterprise)", true }, new Object[] { "hasWinnerOfProcurement", "Procurement", "Enterprise", null, "hasWinnerOfProcurement(procure…", null },
+						new Object[] { "isFrontFor", "Person", "Enterprise", null, "isFrontFor(person, enterprise)", null }, new Object[] { "isParticipantIn", "Enterprise", "Procurement", null, "isParticipantIn(enterprise, procur…", null }, new Object[] { "isResponsibleFor", "Person", "Enterprise", null, "isResponsibleFor(person, enterpri…", null },
+						new Object[] { "isSuspended", "Enterprise", yes, null, "isSuspended(enterprise)", true }),
+				g(20), DesignKit.row(10, DesignKit.section(t("Its individuals", "Seus indivíduos")), DesignKit.caption(t("3, from the triplestore", "3, do triplestore")), DesignKit.push(), DesignKit.link(t("Read again", "Ler de novo"))), g(8),
+				individuals(2, new String[] { "enterprise1", "isParticipantIn procurement1" }, new String[] { "enterprise2", "isParticipantIn procurement1" }, new String[] { "enterprise3", "isSuspended true" }));
+		JComponent ins = panel(individual(), "enterprise3", DesignKit.row(5, DesignKit.body(t("Class", "Classe")), DesignKit.link("Enterprise"), DesignKit.push()), g(16), DesignKit.strong(t("Its facts", "Seus fatos")), g(6), DesignKit.column(left(DesignKit.body("isSuspended true")), g(1), left(DesignKit.caption(becomes("isSuspended(enterprise3) = true"))), g(8)), g(10),
+				DesignKit.strong(t("Others that name it", "Outros que falam dele")), g(6), named("person1", "isResponsibleFor enterprise3", becomes("isResponsibleFor(person1, enterprise3) = true")), g(10), DesignKit.strong(t("Comes from", "Vem de")), g(4), say(t("The triplestore", "O triplestore")));
+		return ontologyTab(FRAUD, true, side, mid, ins, t("5 classes and 24 properties. The individuals are read from the triplestore.", "5 classes e 24 propriedades. Os indivíduos são lidos do triplestore."), t("Triplestore: connected", "Triplestore: conectado"));
+	}
+
+	static JComponent besideProtege() {
+		JComponent mid = DesignKit.column(title("Region", t("2 individuals. 4 nodes of the model are about it.", "2 indivíduos. 4 nós do modelo falam dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8),
+				propertyTable(-1, true, pick(carProperties(), "Location", "ReportedRegion", "TerrainType")), g(8), left(brackets()), g(4),
+				DesignKit.row(6, DesignKit.caption(t("4 properties of this ontology don't say what they link.", "4 propriedades desta ontologia não dizem o que ligam.")), DesignKit.text(t("Show them", "Mostrar"), Font.PLAIN, DesignKit.CAPTION, DesignKit.p.accent()), DesignKit.push()), g(20),
+				left(DesignKit.section(t("Its individuals", "Seus indivíduos"))), g(8), individuals(-1, new String[] { "Rgn1", "TerrainType VeryRough" }, new String[] { "Rgn2", "TerrainType Road" }));
+		JComponent ins = panel(small(true), "Region", DesignKit.strong(t("In the model", "No modelo")), g(4), quiet(t("An argument of", "É argumento de")), g(4), left(DesignKit.link("TerrainType(rgn)")), g(3), left(DesignKit.link("Weather(rgn)")), g(10), quiet(t("The answer of", "É a resposta de")), g(4), left(DesignKit.link("Location(obj)")), g(3), left(DesignKit.link("ReportedRegion(rpt)")), g(18),
+				DesignKit.strong(t("Comes from", "Vem de")), g(4), say("VehicleIdentification.owl"), g(18), DesignKit.strong(t("Change it", "Alterar")), g(4), left(DesignKit.link(t("Open in OWL 2 entities", "Abrir em Entidades OWL 2"))), g(3), quiet(t("There, Protégé can change it. This tab follows.", "Lá o Protégé pode alterá-la. Esta aba acompanha.")));
+		return ontologyTab(CAR, true, carClasses("Region"), mid, ins, t("4 classes, 16 properties, 23 individuals.", "4 classes, 16 propriedades, 23 indivíduos."), null);
+	}
+
+	/** A place in the middle where there is nothing to list. */
+	static JComponent nothing(String html) {
+		return DesignKit.note(html, 480, false);
+	}
+
+	static JComponent noIndividuals() {
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.item(-4, whole(), t("The whole ontology", "A ontologia inteira"), null, false), g(4)));
+		for (String s : new String[] { "Buyer", "Lot", "Market", "Organisation", "Period", "Person", "Procedure", "Tender" }) {
+			c.add(DesignKit.item(-8, classIcon(true, null), s, "0", s.equals("Lot")));
+		}
+		c.addAll(List.of(g(6), count()));
+		JComponent mid = DesignKit.column(title("Lot", t("No individuals. 8 nodes of the model are about it.", "Nenhum indivíduo. 8 nós do modelo falam dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8),
+				nothing(t("This ontology has no properties of its own yet. The model's nodes work without them, but then its facts can't come from an ontology.", "Esta ontologia ainda não tem propriedades próprias. Os nós do modelo funcionam sem elas, mas então os fatos não podem vir de uma ontologia.")), g(20),
+				left(DesignKit.section(t("Its individuals", "Seus indivíduos"))), g(8), nothing(t("This ontology has no individuals. Facts can also come from an evidence file: they are in Evidence, in the tab MTheory.", "Esta ontologia não tem indivíduos. Os fatos também podem vir de um arquivo de evidências: eles ficam em Evidências, na aba MTheory.")));
+		List<JComponent> p = new ArrayList<>(List.of(DesignKit.strong(t("In the model", "No modelo")), g(4), quiet(t("An argument of", "É argumento de")), g(4)));
+		for (String s : new String[] { "Collusion(l)", "ContractState(l, q)", "InLot(t, l2)", "MarketOf(l)", "PeriodOf(l)", "ProcedureOf(l)", "RivalPair(l, o2, o3)", "SingleBidder(l)" }) {
+			p.addAll(List.of(left(DesignKit.link(s)), g(3)));
+		}
+		p.addAll(List.of(g(15), DesignKit.strong(t("Comes from", "Vem de")), g(4), say("ProcurementRedFlags.owl")));
+		return ontologyTab(FLAGS, false, ontologySide(null, c.toArray(new JComponent[0])), mid, panel(small(true), "Lot", p.toArray(new JComponent[0])), t("8 classes, no properties, no individuals.", "8 classes, nenhuma propriedade, nenhum indivíduo."), null);
 	}
 }

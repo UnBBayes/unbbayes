@@ -321,7 +321,7 @@ final class StartPage extends JPanel {
 		JPanel cards = Ui.panel(new BorderLayout(14, 0));
 		cards.add(ownCard(missing));
 		JPanel check = checkCard(missing);
-		check.setPreferredSize(new Dimension(390, check.getPreferredSize().height));
+		check.setPreferredSize(new Dimension(320, check.getPreferredSize().height));
 		cards.add(check, BorderLayout.EAST);
 		rest.add(cards, BorderLayout.NORTH);
 		if (!rows.isEmpty()) {
@@ -398,10 +398,10 @@ final class StartPage extends JPanel {
 		folder.setEnabled(!off);
 		sqlite.setEnabled(!off);
 		return Ui.card(false, Ui.text(words.getString("ownTitle"), Font.BOLD, 20f, Ui.palette().text()), Ui.gap(6),
-				Ui.wrapped(words.getString("ownText"), 470, Ui.BODY, Ui.palette().text()), Ui.gap(10), new TablesToModel(), Ui.gap(14),
-				off ? Ui.column(Ui.row(8, folder, sqlite), Ui.gap(6), Ui.caption(missing ? whenOn() : format("needsVersion", OWN_DATA_SINCE)))
-						: Ui.row(8, folder, sqlite, example), Ui.gap(9),
-				Ui.wrapped(words.getString("ownNote"), 480, Ui.SMALL, Ui.palette().mutedText()));
+				Ui.flowing(Ui.escape(words.getString("ownText")), Font.PLAIN, Ui.BODY, Ui.palette().text()), Ui.gap(10), new TablesToModel(), Ui.gap(14),
+				off ? Ui.column(Ui.wrapping(8, folder, sqlite), Ui.gap(6), Ui.caption(missing ? whenOn() : format("needsVersion", OWN_DATA_SINCE)))
+						: Ui.wrapping(8, folder, sqlite, example), Ui.gap(9),
+				Ui.flowing(Ui.escape(words.getString("ownNote")), Font.PLAIN, Ui.SMALL, Ui.palette().mutedText()));
 	}
 
 	/** When the ways that are off can be used. */
@@ -433,9 +433,9 @@ final class StartPage extends JPanel {
 		});
 		choose.setEnabled(!missing);
 		return Ui.card(false, Ui.text(words.getString("checkTitle"), Font.BOLD, 16f, Ui.palette().text()), Ui.gap(6),
-				Ui.wrapped(words.getString("checkText"), 255, Ui.BODY, Ui.palette().text()), Ui.gap(14),
-				missing ? Ui.row(8, choose, Ui.caption(whenOn())) : Ui.row(8, choose), Ui.gap(9),
-				Ui.wrapped(words.getString("checkNote"), 250, Ui.SMALL, Ui.palette().mutedText()));
+				Ui.flowing(Ui.escape(words.getString("checkText")), Font.PLAIN, Ui.BODY, Ui.palette().text()), Ui.gap(14),
+				missing ? Ui.column(Ui.row(8, choose), Ui.gap(6), Ui.caption(whenOn())) : Ui.row(8, choose), Ui.gap(9),
+				Ui.flowing(Ui.escape(words.getString("checkNote")), Font.PLAIN, Ui.SMALL, Ui.palette().mutedText()));
 	}
 
 	// ---- the program is missing, or older than this window's
@@ -552,10 +552,10 @@ final class StartPage extends JPanel {
 		});
 		List<JComponent> parts = new ArrayList<JComponent>();
 		Collections.addAll(parts, Ui.text(words.getString(update ? "updateTitle" : javaPart ? "javaPartTitle" : "missingTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(3),
-				Ui.wrapped(update ? updateText(file) : javaPart ? words.getString("javaPartText") : file == null ? words.getString("missingText")
-						: words.getString("missingInstallText") + ' ' + words.getString("installPython"), 820, Ui.BODY, Ui.palette().text()), Ui.gap(8));
+				Ui.flowing(Ui.escape(update ? updateText(file) : javaPart ? words.getString("javaPartText") : file == null ? words.getString("missingText")
+						: words.getString("missingInstallText") + ' ' + words.getString("installPython")), Font.PLAIN, Ui.BODY, Ui.palette().text()), Ui.gap(8));
 		if (refused != null) {
-			JLabel why = Ui.wrapped(refused, 820, Ui.BODY, Ui.palette().warning());
+			JLabel why = Ui.flowing(Ui.escape(refused), Font.PLAIN, Ui.BODY, Ui.palette().warning());
 			why.setName("refused");
 			Collections.addAll(parts, why, Ui.gap(8));
 		}
@@ -588,7 +588,7 @@ final class StartPage extends JPanel {
 					: failed.getReason() == ProgramInstaller.Reason.SAVE ? format("saveFailed", failed.getPlace())
 					: failed.getReason() == ProgramInstaller.Reason.EXISTS ? format("programExists", failed.getPlace())
 							: format("installFailed", failed.getMessage());
-			JLabel why = Ui.wrapped(reason, 820, Ui.BODY, Ui.palette().warning());
+			JLabel why = Ui.flowing(Ui.escape(reason), Font.PLAIN, Ui.BODY, Ui.palette().warning());
 			why.setName("installFailed");
 			Collections.addAll(above, why, Ui.gap(8));
 		}
@@ -839,13 +839,17 @@ final class StartPage extends JPanel {
 
 		TablesToModel() {
 			setPreferredSize(new Dimension(700, 142));
+			setMinimumSize(new Dimension(380, 142));
 		}
 
 		@Override
 		protected void paintComponent(Graphics g0) {
 			Graphics2D g = Ui.smooth(g0);
 			CanvasPalette p = Ui.palette();
-			g.scale(1.12, 1.12);
+			// smaller with its card (#3317): the words are drawn larger in proportion, so that they stay readable
+			double scale = Math.min(1.12, getWidth() / 620.0);
+			g.scale(scale, scale);
+			float named = (float) Math.max(11.5, 10 / scale), carded = (float) Math.max(12.5, 10.5 / scale);
 			String[] names = { "Region", "Object", "Report" };
 			for (int i = 0; i < names.length; i++) {
 				double x = 4 + i * 88, y = 14 + (i % 2) * 18;
@@ -861,19 +865,19 @@ final class StartPage extends JPanel {
 				g.setColor(p.mutedText());
 				g.draw(new Rectangle2D.Double(x, y, 74, 74));
 				g.setColor(p.text());
-				g.setFont(Ui.font(Font.BOLD, 11.5f));
+				g.setFont(Ui.font(Font.BOLD, named));
 				g.drawString(names[i], (float) x + 7, (float) y + 14);
 			}
 			Ui.arrow(g, 282, 59, 338, 59, p.accent(), new BasicStroke(2.4f));
 			Ui.arrow(g, 468, 45, 508, 34, p.arc(), new BasicStroke(1.6f));
 			Ui.arrow(g, 468, 69, 508, 82, p.arc(), new BasicStroke(1.6f));
-			node(g, p, 360, 40, "TerrainType");
-			node(g, p, 508, 6, "GISReport");
-			node(g, p, 508, 78, "ObjectType");
+			node(g, p, 360, 40, "TerrainType", carded);
+			node(g, p, 508, 6, "GISReport", carded);
+			node(g, p, 508, 78, "ObjectType", carded);
 			g.dispose();
 		}
 
-		private static void node(Graphics2D g, CanvasPalette p, double x, double y, String name) {
+		private static void node(Graphics2D g, CanvasPalette p, double x, double y, String name, float size) {
 			RoundRectangle2D card = new RoundRectangle2D.Double(x, y, 108, 34, 14, 14);
 			g.setColor(p.nodeFill());
 			g.fill(card);
@@ -886,7 +890,7 @@ final class StartPage extends JPanel {
 			g.setStroke(new BasicStroke(1f));
 			g.draw(card);
 			g.setColor(p.text());
-			g.setFont(Ui.font(Font.BOLD, 12.5f));
+			g.setFont(Ui.font(Font.BOLD, size));
 			g.drawString(name, (float) (x + 56 - g.getFontMetrics().stringWidth(name) / 2.0), (float) y + 21.5f);
 		}
 	}

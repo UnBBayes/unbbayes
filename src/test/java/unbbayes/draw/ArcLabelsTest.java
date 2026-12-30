@@ -78,12 +78,12 @@ public class ArcLabelsTest {
 	}
 
 	@Test
-	public void theBoxCoversAnArcThatCrossesAndNoOtherBox() throws Exception {
+	public void noOtherBoxTakesTheSamePlace() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			UShapeLine across = arc(node("A", 20, 180), node("B", 500, 180));
 			UShapeLine down = arc(node("C", 260, 10), node("D", 260, 340));
 			canvas.setArcLabels(edge -> "a long label that reaches far");
-			BufferedImage image = paint();
+			paint();
 			assertFalse(across.labelBox.intersects(down.labelBox));
 		});
 	}
@@ -93,11 +93,12 @@ public class ArcLabelsTest {
 		SwingUtilities.invokeAndWait(() -> {
 			UShapeLine across = arc(node("A", 20, 180), node("B", 500, 180));
 			UShapeLine down = arc(node("C", 260, 10), node("D", 260, 340));
-			canvas.setArcLabels(edge -> "a long label that reaches far");
+			canvas.setArcLabels(edge -> "a very long label that cannot keep clear of the other arc at all, anywhere");
 			across.setState(UShape.STATE_SELECTED, null);
 			BufferedImage image = paint();
 			Rectangle2D box = across.labelBox;
 			int y = (int) box.getY() + 3;
+			assertTrue("the box lies on the other arc", box.intersectsLine(300, 0, 300, 400));
 			assertEquals("no line shows through", image.getRGB((int) box.getX() + 8, y), image.getRGB(300, y));
 		});
 	}

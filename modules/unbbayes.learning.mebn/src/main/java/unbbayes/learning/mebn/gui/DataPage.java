@@ -169,7 +169,7 @@ final class DataPage extends JPanel {
 		}
 		JLabel title = Ui.text(say.get(view == View.LEFT_OUT ? "leftOutTitle" : "dataTitle"), Font.BOLD, Ui.TITLE, p.text());
 		boolean waits = shown != null && view == View.TABLES && trouble().isEmpty() && shown.waiting() > 0;
-		JLabel line = waits ? Ui.body(line()) : Ui.wrapped(view == View.LEFT_OUT ? say.get("leftOutLine") : line(), 700, Ui.BODY, p.mutedText());
+		JLabel line = waits ? Ui.body(line()) : Ui.flowing(Ui.escape(view == View.LEFT_OUT ? say.get("leftOutLine") : line()), Font.PLAIN, Ui.BODY, p.mutedText());
 		line.setName("dataLine");
 		JPanel rest = Ui.panel(new BorderLayout(0, 12));
 		rest.add(source(), BorderLayout.NORTH);

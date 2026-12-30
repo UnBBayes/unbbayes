@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutionException;
 
+import javax.swing.UIManager;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -47,6 +48,9 @@ import org.json.JSONObject;
 public final class LearningWindow extends JPanel {
 
 	private static final long serialVersionUID = 1L;
+
+	/** Below this width, at the usual size of the letters, the steps show only their numbers (#3317). */
+	private static final int NARROW_BELOW = 1100;
 
 	/** The property that changes with the window's title. */
 	public static final String TITLE = "learningWindowTitle";
@@ -1109,6 +1113,14 @@ public final class LearningWindow extends JPanel {
 		add(rail, BorderLayout.WEST);
 		page = null;
 		show(first);
+	}
+
+	@Override
+	public void doLayout() {
+		if (rail != null) {
+			rail.setNarrow(getWidth() < NARROW_BELOW * Math.max(1f, UIManager.getFont("Label.font").getSize2D() / Ui.BODY));
+		}
+		super.doLayout();
 	}
 
 	/** Opens a step, if it can be opened. */

@@ -39,6 +39,8 @@ public class PrmResources_pt extends ListResourceBundle {
 		{ "alphaRestriction", "Restrição da versão ALPHA" },
 		{ "unknownParents", "Objetos com um pai desconhecido: {0}. Cada valor de um pai desconhecido foi considerado igualmente provável." },
 		{ "unknownParentsTitle", "Pais desconhecidos" },
+		{ "unknownState", "{0}, {1}: o valor \"{2}\" não é um dos estados ({3})." },
+		{ "unknownStateMeant", "Você quis dizer \"{0}\"?" },
 		{ "compileError", "Erro de compilação" },
 		{ "queriedProbability", "Probabilidade da célula consultada" },
 		{ "noQueryNode", "Não foi possível obter o nó consultado da RB gerada. Tente marcar a caixa \"Mostrar a RB gerada\"." },

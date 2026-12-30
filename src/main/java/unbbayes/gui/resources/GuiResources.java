@@ -715,6 +715,7 @@ public class GuiResources extends ListResourceBundle {
         {"waitUpdating","Updating\u2026"},
         {"waitSeconds","{0,choice,1#1 second|1<{0} seconds} so far."},
         {"waitThenBeliefs","Beliefs opens when it's done."},
+        {"observationsFromFile","{0,choice,1#1 observation|1<{0} observations} from the file"},
         {"calculatedBy","{0}, {1} s"},
         {"calculatedJunctionTree","junction tree"},
         {"beliefsNotCounted","These beliefs don't count your evidence yet."},

@@ -355,19 +355,24 @@ class KnowledgeBaseMenu {
 	 * @return the set's name, and under it what it says, in the size and colour of the line that says one set at a time
 	 */
 	static String twoLines(ExampleSet set, boolean boldName) {
-		JLabel muted = Look.plain("");
-		Look.theme(muted, Font.PLAIN, -1, true);
 		// a card's text wraps at its spaces; a file's name and folder have none, so there they are cut to the card
 		int longest = !boldName ? LONGEST : set.name.equals(set.file.getName()) ? ON_A_CARD : Integer.MAX_VALUE;
-		String name = html(cut(set.name, false, longest));
+		String name = cut(set.name, false, longest);
 		if (boldName && set.loaded) {
 			name = "\u2713 " + name; // a card has no tick of its own
 		}
-		String line = set.ofFolder ? EvidenceFiles.cutBetweenFolders(set.description, longest)
-				: cut(set.description, false, longest);
-		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (set.description.isEmpty() ? ""
+		return twoLines(name, set.ofFolder ? EvidenceFiles.cutBetweenFolders(set.description, longest)
+				: cut(set.description, false, longest), boldName);
+	}
+
+	/** @return a menu item's two lines: the name, and under it what it says, muted and smaller */
+	static String twoLines(String title, String says, boolean boldName) {
+		JLabel muted = Look.plain("");
+		Look.theme(muted, Font.PLAIN, -1, true);
+		String name = html(title);
+		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (says.isEmpty() ? ""
 				: String.format("<br><span style='font-weight: normal; font-size: %dpt; color: #%06x'>", muted.getFont().getSize(),
-						muted.getForeground().getRGB() & 0xffffff) + html(line) + "</span>");
+						muted.getForeground().getRGB() & 0xffffff) + html(says) + "</span>");
 	}
 
 	/** The most characters of a name or line of a list; the whole text is its tooltip. */
