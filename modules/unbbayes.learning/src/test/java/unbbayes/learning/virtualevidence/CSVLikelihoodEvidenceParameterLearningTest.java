@@ -379,8 +379,54 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		kind.addFinding(1);
 		learner.getAlgorithm().propagate();
 		assertEquals(yes, clue.getMarginalAt(1), 0.00001f);
-		// not D's table and the other column of E: this algorithm absorbs findings into the tables
+		// the tables stay as learned (#4282)
 		assertEquals(yes, clue.getProbabilityFunction().getValue(3), 0.00001f);
+	}
+
+	/** A finding after the training, taken back with reset, leaves the learned tables as they were (#4282). */
+	@Test
+	public final void aFindingAfterTheTrainingLeavesTheLearnedTables() throws Exception {
+		// X stands apart, so the network is disconnected
+		ProbabilisticNetwork net = net("D", "E", "X", "D>E");
+		CSVLikelihoodEvidenceParameterLearning learner = learn(net, "D,E\nyes,0.9\nyes,0.9\nyes,0.9\nno,0.1\n");
+		ProbabilisticNode kind = (ProbabilisticNode) net.getNode("D"), clue = (ProbabilisticNode) net.getNode("E");
+		float no = 1.1f / 3, yes = 3.7f / 5;
+
+		for (int state = 0; state < 2; state++) {
+			kind.addFinding(state);
+			learner.getAlgorithm().propagate();
+			learner.getAlgorithm().reset();
+
+			assertTable(net, "D", 2f / 6, 4f / 6);
+			assertTable(net, "E", 1 - no, no, 1 - yes, yes);
+			assertEquals(4f / 6, kind.getMarginalAt(1), 0.00001f);
+			assertEquals((2 * no + 4 * yes) / 6, clue.getMarginalAt(1), 0.00001f);
+			assertEquals(0.5f, ((ProbabilisticNode) net.getNode("X")).getMarginalAt(1), 0.00001f);
+		}
+	}
+
+	/** One tested record changes nothing for the next one, nor the tables (#4282). */
+	@Test
+	public final void eachTestedRecordGetsTheSameAnswer() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		learn(net, "D,E\nyes,0.9\nyes,0.9\nyes,0.9\nno,0.1\n");
+		float no = 1.1f / 3, yes = 3.7f / 5;
+		final java.util.List<Float> answers = new java.util.ArrayList<Float>();
+		CSVLikelihoodEvidenceTesting testing = new CSVLikelihoodEvidenceTesting() {
+			@Override
+			public void saveEvidence(File file, Graph graph) {
+				answers.add(((ProbabilisticNode) net.getNode("D")).getMarginalAt(1));
+			}
+		};
+		testing.setNet(net);
+		testing.setData(new ByteArrayInputStream("D,E\nyes,0.9\nyes,0.9\n".getBytes("UTF-8")));
+
+		testing.run();
+
+		assertEquals(answers.toString(), 2, answers.size());
+		assertEquals(answers.toString(), answers.get(0), answers.get(1), 0.00001f);
+		assertTable(net, "D", 2f / 6, 4f / 6);
+		assertTable(net, "E", 1 - no, no, 1 - yes, yes);
 	}
 
 	/** A skipped cell counts neither in the sum nor in the number of records of its clue; NaN is no number from 0 to 1. */
