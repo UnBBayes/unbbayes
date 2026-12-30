@@ -111,10 +111,14 @@ public final class HandTries {
 
 	private static void script(File unused, File folder) throws Exception {
 		File example = new File(System.getenv("HAND_TRIES_EXAMPLE"));
-		File work = new File(folder, "StarTrek-tried.ubf");
-		// the steps below save over the example, with nodes of their own: questions are asked of a copy made before that
-		File fresh = new File(example.getParentFile(), "StarTrek-fresh.ubf");
-		java.nio.file.Files.copy(example.toPath(), fresh.toPath());
+		// the steps below save over the example, with nodes of their own: questions are asked of a copy made before that. A .ubf
+		// keeps its model in the .owl beside it, so the whole folder is copied
+		File untouched = new File(folder.getParentFile(), "StarTrek-fresh");
+		untouched.mkdirs();
+		for (File one : example.getParentFile().listFiles()) {
+			java.nio.file.Files.copy(one.toPath(), new File(untouched, one.getName()).toPath());
+		}
+		File fresh = new File(untouched, example.getName());
 
 		step("opens-in-todays-editor", () -> {
 			open(example);
@@ -352,7 +356,7 @@ public final class HandTries {
 		step("load-evidence", () -> {
 			click(waitFor("Knowledge base", () -> named("knowledgeBase")));
 			click(waitFor("Load evidence", () -> menuItem("Load evidence\u2026")));
-			choose(new File(example.getParentFile(), "KnowledgeBase_Situation1.plm"));
+			choose(new File(untouched, "KnowledgeBase_Situation1.plm"));
 			waitFor("observations", () -> findings() > 0 ? Boolean.TRUE : null);
 			say("observations: " + findings());
 		});
