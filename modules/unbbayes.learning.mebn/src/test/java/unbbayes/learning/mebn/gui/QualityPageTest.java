@@ -748,10 +748,10 @@ public class QualityPageTest {
 		public void checkLearner(File mtheory) {
 		}
 
-		public void showCheck(RunFolder folder) {
+		public void showCheck(RunFolder folder, String name) {
 		}
 
-		public void openLearned(File ubf) {
+		public void openLearned(File ubf, String name) {
 		}
 
 		public void browse(String url) {

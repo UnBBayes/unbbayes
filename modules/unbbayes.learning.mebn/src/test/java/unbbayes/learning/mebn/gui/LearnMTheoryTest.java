@@ -146,6 +146,16 @@ public class LearnMTheoryTest {
 	}
 
 	/** A window with a file, as File &rarr; Open leaves one. */
+	/** #4872: a model of a run opens without its file, so that <i>Save</i> can't write over what the run learned. */
+	@Test
+	public void aModelOfARunOpensWithoutItsFile() throws Exception {
+		FileWindow window = new FileWindow(tmp.newFile("learned.ubf"));
+		ResultsView.asNewModel(window, "flights, learned");
+		assertNull(window.getFile());
+		assertEquals("flights, learned", window.getTitle());
+		assertEquals(Boolean.TRUE, window.getClientProperty("unbbayes.exampleTitle")); // what names its tab in the window of 5.0
+	}
+
 	static final class FileWindow extends unbbayes.util.extension.UnBBayesModule {
 		private static final long serialVersionUID = 1L;
 

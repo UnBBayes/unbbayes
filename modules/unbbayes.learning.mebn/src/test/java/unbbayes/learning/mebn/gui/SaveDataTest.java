@@ -30,6 +30,7 @@ import javax.swing.SwingUtilities;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -79,6 +80,28 @@ public class SaveDataTest {
 		}
 		return new JSONObject().put("rows", rows).put("slow_rows", 3000).put("max_rows", 10000).put("tables", all).put("columns", 5).put("table_first", new JSONArray())
 				.put("numbered", JSONObject.NULL).put("signs", 0).put("needs_newer", false);
+	}
+
+	@Before
+	public void theClassicEditor() {
+		editor(false);
+	}
+
+	private static void editor(final boolean isNew) {
+		SaveDataWords.newEditor = new Callable<Boolean>() {
+			public Boolean call() {
+				return isNew;
+			}
+		};
+	}
+
+	@Test
+	public void namesTheCommandOfTheEditorThatOpensTheModel() {
+		JSONObject facts = facts("Town", 2);
+		editor(true);
+		assertEquals("In the MEBN editor, open the model. Then choose Knowledge base \u203a Load evidence\u2026", words(Locale.US).open(facts));
+		assertEquals("No editor MEBN, abra o modelo. Depois escolha Base de conhecimento \u203a Carregar evid\u00eancias\u2026", words(PT).open(facts));
+		SaveDataWords.newEditorChosen(); // the real question has an answer without the plug-ins too
 	}
 
 	private static SaveDataWords words(Locale locale) {

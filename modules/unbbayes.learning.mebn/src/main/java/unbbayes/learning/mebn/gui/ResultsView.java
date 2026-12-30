@@ -14,15 +14,19 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.WindowStyle;
 import unbbayes.gui.mebn.extension.MEBNWindowBuilder;
 import unbbayes.util.extension.UnBBayesModule;
 
 /**
- * Shows a finished run (#2582): the original and the learned MTheory in two MEBN editor windows side by side, where
- * File, Edit and the query work as for any opened MTheory, and the comparison report under them. Call on the event
- * dispatch thread.
+ * Shows a finished run (#2582): the original and the learned MTheory in two MEBN editor windows, where File, Edit and
+ * the query work as for any opened MTheory. Both are new models there, without their file (#4872). The window of 4.x
+ * places them side by side; the window of 5.0 shows tabs, and places nothing. Call on the event dispatch thread.
  */
 public class ResultsView {
+
+	/** With this, a window without a file is named by its title and not by its model (the core's {@code EXAMPLE_TITLE}). */
+	static final String NAMED_BY_TITLE = "unbbayes.exampleTitle";
 
 	private final UnBBayesFrame frame;
 	private final ResourceBundle resource;
@@ -39,13 +43,14 @@ public class ResultsView {
 	 * Opens the run's three files and tiles them over the desktop: the two MTheories on top, the report below.
 	 *
 	 * @param folder a run folder with nothing {@link RunFolder#missing() missing}
+	 * @param name   what the run learned, for the names of the two windows
 	 * @return false if a file could not be opened (the user was told which)
 	 */
-	public boolean show(RunFolder folder) {
-		boolean both = showModels(folder);
+	public boolean show(RunFolder folder, String name) {
+		boolean both = showModels(folder, name);
 		report = openReport(folder.reportMarkdown());
 		tile();
-		selectLearned();
+		selectFront();
 		return both && report != null;
 	}
 
@@ -54,18 +59,20 @@ public class ResultsView {
 	 *
 	 * @return false if one could not be opened (the user was told which)
 	 */
-	public boolean showModels(RunFolder folder) {
-		original = openUbf(folder.original(), "originalTitle", true);
-		learned = openUbf(folder.learned(), "learnedTitle", true);
+	public boolean showModels(RunFolder folder, String name) {
+		original = openUbf(folder.original(), "originalTitle", name);
+		learned = openUbf(folder.learned(), "learnedTitle", name);
 		tile();
-		selectLearned();
+		selectFront();
 		return original != null && learned != null;
 	}
 
-	private void selectLearned() {
-		if (learned != null) {
+	/** In tabs only one is seen, and it is the original; side by side the learned one has the focus. */
+	private void selectFront() {
+		UnBBayesModule front = WindowStyle.current() == WindowStyle.NEW ? original : learned;
+		if (front != null) {
 			try {
-				learned.setSelected(true);
+				front.setSelected(true);
 			} catch (java.beans.PropertyVetoException e) {
 				// another window keeps the focus; nothing to do
 			}
@@ -77,8 +84,8 @@ public class ResultsView {
 	 *
 	 * @return false if it could not be opened (the user was told)
 	 */
-	public boolean openLearned(File ubf) {
-		learned = openUbf(ubf, "learnedTitle", false);
+	public boolean openLearned(File ubf, String name) {
+		learned = openUbf(ubf, "learnedTitle", name);
 		return learned != null;
 	}
 
@@ -94,21 +101,27 @@ public class ResultsView {
 		return report;
 	}
 
-	/** @param own whether the window saves to this file; otherwise it asks where */
-	private UnBBayesModule openUbf(File ubf, String titleKey, boolean own) {
+	/** Opens a model of a run without its file, so that <i>Save</i> asks where and can't write over the run's own. */
+	private UnBBayesModule openUbf(File ubf, String titleKey, String name) {
 		try {
 			// built as the plug-in framework builds the MEBN module, so the window has its controller and UBF I/O
 			// (a window from MEBNNetworkWindow's no-argument constructor has neither)
 			UnBBayesModule module = new MEBNWindowBuilder().buildUnBBayesModule().openFile(ubf);
-			module.setFile(own ? ubf : null);
+			asNewModel(module, MessageFormat.format(resource.getString(titleKey), name));
 			frame.addWindow(module);
-			module.setTitle(MessageFormat.format(resource.getString(titleKey), ubf.getName()));
 			module.setVisible(true);
 			return module;
 		} catch (IOException | RuntimeException e) {
 			fail(ubf, e);
 			return null;
 		}
+	}
+
+	/** Takes the file from a window, so that <i>Save</i> asks for one, and names its tab. */
+	static void asNewModel(UnBBayesModule module, String title) {
+		module.setFile(null);
+		module.putClientProperty(NAMED_BY_TITLE, Boolean.TRUE);
+		module.setTitle(title);
 	}
 
 	private JInternalFrame openReport(File md) {
@@ -131,6 +144,9 @@ public class ResultsView {
 	}
 
 	private void tile() {
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			return; // tabs: Window > Tile puts them side by side
+		}
 		Dimension d = frame.getDesktop().getSize();
 		if (d.width <= 0 || d.height <= 0) {
 			d = new Dimension(1200, 800);
