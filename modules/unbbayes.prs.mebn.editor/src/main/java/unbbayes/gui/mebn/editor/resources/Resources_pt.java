@@ -735,7 +735,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"beliefsCloseTitle", "\u2248 Pr\u00f3ximo, n\u00e3o exato"},
 			{"beliefsAccuracy", "Precis\u00e3o\u2026"},
 			{"beliefsUseSteps", "Usar {0} passos e perguntar"},
-			{"beliefsStepsUndo", "Desfazer traz os {0} de volta."},
+			{"beliefsStepsUndo", "Isto muda o modelo: {0} passa a ter {1} passos no lugar de {2}. Desfazer traz os {2} de volta."},
 			{"logEvidence", "A probabilidade das evid\u00eancias \u00e9 {0}."},
 			{"logNoEvidenceProbability", "Aqui n\u00e3o h\u00e1 probabilidade, porque um valor exato de {0} n\u00e3o tem nenhuma."},
 			{"chooseEntities", "Escolha antes uma entidade para cada argumento."},

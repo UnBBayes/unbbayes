@@ -889,12 +889,20 @@ public class BeliefsViewTest {
 			picture("one-step");
 			JButton use = (JButton) part("beliefsUseSteps");
 			assertEquals("Use 4 steps and ask", use.getText());
+			assertEquals("This changes the model: Temperature gets 4 steps in place of 2. Undo brings the 2 back.",
+					((JTextArea) part("beliefsMoreSteps")).getText());
+			press("beliefsAccuracy"); // to the page, where the steps are changed, and back
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("3");
+			steps.postActionEvent();
+			editor.getHeader().views.setSelectedIndex(2);
+			assertEquals("Use 6 steps and ask", use.getText());
 			use.doClick();
 			return null;
 		});
 		waitUntil(() -> QueryRun.getCurrent() == null);
 		on(() -> {
-			assertEquals(4, answer().residentOf(answer().getAsked()).getNumber().getWantedBins());
+			assertEquals(6, answer().residentOf(answer().getAsked()).getNumber().getWantedBins());
 			return null;
 		});
 	}

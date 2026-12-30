@@ -581,6 +581,7 @@ public class MEBNEditor extends JPanel {
 			if (beliefs.getAnswer() == null) {
 				say(words.get("ready")); // not what the map said
 			}
+			beliefs.shown();
 			sayBeliefs();
 			showColumnButtons();
 			sayZoom();

@@ -735,7 +735,7 @@ public class Resources extends ListResourceBundle {
 			{"beliefsCloseTitle", "\u2248 Close, not exact"},
 			{"beliefsAccuracy", "Accuracy\u2026"},
 			{"beliefsUseSteps", "Use {0} steps and ask"},
-			{"beliefsStepsUndo", "Undo brings the {0} back."},
+			{"beliefsStepsUndo", "This changes the model: {0} gets {1} steps in place of {2}. Undo brings the {2} back."},
 			{"logEvidence", "The probability of the evidence is {0}."},
 			{"logNoEvidenceProbability", "There is no probability here, because one exact value of {0} has none."},
 			{"chooseEntities", "Choose an entity for each argument first."},

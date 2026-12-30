@@ -166,6 +166,8 @@ class BeliefsView extends JPanel {
 	private final JButton useSteps = Look.button("beliefsUseSteps", "", null);
 	/** the numbers that these two are about */
 	private transient ResidentNode accurate, wide;
+	/** the node that the panel is about, for those two */
+	private transient Node inPanel;
 	private final JLabel knowTitle = new JLabel();
 	private transient NumberAnswerPanel numberPanel;
 	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
@@ -350,7 +352,7 @@ class BeliefsView extends JPanel {
 		moreStepsText.setName("beliefsMoreSteps");
 		useSteps.setText(words.get("beliefsUseSteps", 2)); // hidden until an answer needs it
 		useSteps.addActionListener(e -> host.useSteps(wide, mostStepsNext(wide)));
-		addTo(moreSteps, moreStepsText, space(6), useSteps);
+		addTo(moreSteps, moreStepsText, space(6), useSteps, space(8));
 		moreSteps.setVisible(false);
 		value.setName("beliefsValue");
 		value.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(6), 0));
@@ -976,11 +978,21 @@ class BeliefsView extends JPanel {
 		return Math.min(NumberEdits.MOST_STEPS, 2 * node.getNumber().getWantedBins());
 	}
 
+	/** Fills <i>Use 128 steps and ask</i> again, because the steps of the number may have been changed since. */
+	void shown() {
+		if (answer != null && inPanel != null) {
+			showMoreSteps(inPanel);
+		}
+	}
+
 	private void showMoreSteps(Node node) {
+		inPanel = node;
 		wide = answer.isInOneStep(node) ? answer.residentOf(node) : null;
-		boolean more = wide != null && wide.getNumber() != null && wide.getNumber().getWantedBins() < NumberEdits.MOST_STEPS;
+		// a number given in shares has their steps, and its page has Steps off
+		boolean more = wide != null && wide.getNumber() != null && wide.getNumber().getWantedBins() < NumberEdits.MOST_STEPS
+				&& !NumberEdits.hasShares(wide);
 		if (more) {
-			moreStepsText.setText(words.get("beliefsStepsUndo", wide.getNumber().getWantedBins()));
+			moreStepsText.setText(words.get("beliefsStepsUndo", wide.getName(), mostStepsNext(wide), wide.getNumber().getWantedBins()));
 			useSteps.setText(words.get("beliefsUseSteps", mostStepsNext(wide)));
 		}
 		moreSteps.setVisible(more);
