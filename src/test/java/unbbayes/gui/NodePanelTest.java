@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -245,6 +246,66 @@ public class NodePanelTest {
 				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "stateNames")).getText()));
 	}
 
+	/** The six colours and Another colour, each one step of Undo; the first gives the node its kind's colour back. */
+	@Test
+	public void theColourIsChosenUnderAppearanceEachChoiceOneStep() throws Throwable {
+		Node node = net.getNodes().get(0);
+		int kind = node.getColor().getRGB();
+		select(node);
+		press("editAppearance");
+		Component[] shape = new Component[1];
+		EdtTestSupport.runOnEdt(() -> shape[0] = window.getGraphPane().getComponent(0));
+		press("colour1");
+		assertEquals(0xffdcebff, node.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> assertSame("the canvas isn't drawn again, which would take the keyboard's focus", shape[0],
+				window.getGraphPane().getComponent(0)));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(kind, node.getColor().getRGB());
+		press("colour2");
+		EdtTestSupport.runOnEdt(() -> {
+			Component first = find(columns().getNodePanel(), "colour0");
+			Container root = first.getFocusCycleRootAncestor();
+			assertEquals("Tab goes from one colour to the next", "colour1",
+					root.getFocusTraversalPolicy().getComponentAfter(root, first).getName());
+		});
+		press("colour0");
+		assertEquals(kind, node.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> ((NodeAppearance) find(columns().getNodePanel(), "appearance")).chooser = (about, now) -> java.awt.Color.PINK);
+		press("anotherColour");
+		assertEquals(java.awt.Color.PINK.getRGB(), node.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> assertFalse("another colour is none of the six",
+				((javax.swing.AbstractButton) find(columns().getNodePanel(), "colour1")).isSelected()));
+	}
+
+	@Test
+	public void colourInTheCanvasMenuIsOneStepOfUndoForAllSelectedNodes() throws Throwable {
+		Node first = net.getNodes().get(0), second = net.getNodes().get(1);
+		int kind = first.getColor().getRGB();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectAllNodes());
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().onShapeColorChanged(java.awt.Color.PINK));
+		assertEquals(java.awt.Color.PINK.getRGB(), first.getColor().getRGB());
+		assertEquals(java.awt.Color.PINK.getRGB(), second.getColor().getRGB());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("the nodes stay selected", net.getNodes().size(),
+				window.getGraphPane().getSelectedGroup().size()));
+		select(first);
+		press("editAppearance");
+		press("colour1");
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().onShapeColorChanged(java.awt.Color.PINK));
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertFalse("the panel follows the canvas menu",
+				((javax.swing.AbstractButton) find(columns().getNodePanel(), "colour1")).isSelected()));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(kind, first.getColor().getRGB());
+		assertEquals(kind, second.getColor().getRGB());
+	}
+
 	/** The panel is about no single node: it counts the selected ones, however they were selected. */
 	@Test
 	public void severalSelectedNodesAreCounted() throws Throwable {
@@ -276,7 +337,7 @@ public class NodePanelTest {
 	}
 
 	private void press(String button) throws Throwable {
-		EdtTestSupport.runOnEdt(() -> ((javax.swing.JButton) find(columns().getNodePanel(), button)).doClick(0));
+		EdtTestSupport.runOnEdt(() -> ((javax.swing.AbstractButton) find(columns().getNodePanel(), button)).doClick(0));
 		settle();
 	}
 
