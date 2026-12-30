@@ -331,6 +331,57 @@ public class NodePanelTest {
 		});
 	}
 
+	@Test
+	public void theNotesOfANodeAndOfTheNetworkAreTakenInOneStepEach() throws Throwable {
+		Node node = net.getNode("A");
+		select(node);
+		typeNotes("first\nsecond");
+		assertEquals("first\nsecond", node.getExplanationDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("", node.getExplanationDescription());
+		EdtTestSupport.runOnEdt(() -> assertEquals("", notes().getText()));
+
+		select();
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+				.getString("nodePanelNetworkNotesEmpty"), notes().getAccessibleContext().getAccessibleDescription()));
+		typeNotes("about the network");
+		assertEquals("about the network", net.getProperty(unbbayes.io.NetIO.NOTES));
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.notesLeftOut(new java.io.File("model.xml")));
+			assertFalse(window.notesLeftOut(new java.io.File("model.NET")));
+			assertFalse(window.notesLeftOut(new java.io.File("model.net.gz")));
+		});
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("", net.getProperty(unbbayes.io.NetIO.NOTES));
+	}
+
+	@Test
+	public void aPastedNodeBringsItsNotes() throws Throwable {
+		select(net.getNode("A"));
+		typeNotes("where it comes from");
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().copySelection();
+			window.getGraphPane().pasteFromClipboard();
+		});
+		settle();
+		assertEquals("where it comes from", net.getNode("A_1").getExplanationDescription());
+	}
+
+	private javax.swing.JTextArea notes() {
+		return (javax.swing.JTextArea) find(columns().getNodePanel(), "notes");
+	}
+
+	private void typeNotes(String text) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			notes().setText(text);
+			columns().getNodeFields().applyTypedText(); // as Save does
+		});
+		settle();
+	}
+
 	/** A click that makes a field refuse its text only shows why. The next click does its work. */
 	@Test
 	public void theClickThatRefusesANameDoesNothingElse() throws Throwable {
