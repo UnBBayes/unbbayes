@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.ssbn;
 
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.extension.IDecisionGraphNode;
+import unbbayes.prs.mebn.extension.IDecisionSSBNGenerator;
 import unbbayes.util.ResourceController;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -136,12 +137,12 @@ public class MEBNQueryService {
 	}
 
 	/**
-	 * @throws MEBNException if a question is about a decision or a utility and the algorithm is one of MEBN's own, which can't
-	 *         answer it (#2218); the message is for the user and names the one to choose
+	 * @throws MEBNException if a question is about a decision or a utility and the algorithm doesn't say that it can answer it
+	 *         ({@link IDecisionSSBNGenerator}) (#2218); the message is for the user and names the one to choose
 	 */
 	private static void checkDecisions(List<Query> queries, ISSBNGenerator generator) throws MEBNException {
-		if (!generator.getClass().getName().startsWith("unbbayes.prs.mebn.ssbn.")) {
-			return; // a plug-in's algorithm says itself what it can answer
+		if (generator instanceof IDecisionSSBNGenerator) {
+			return;
 		}
 		for (Query query : queries) {
 			if (query.getResidentNode() instanceof IDecisionGraphNode) {
