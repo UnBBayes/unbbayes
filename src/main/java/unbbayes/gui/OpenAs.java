@@ -46,7 +46,7 @@ public final class OpenAs {
 	}
 
 	/** Asks which reader to use, or null to cancel; a test answers without a window. */
-	interface Question {
+	public interface Question {
 		BaseIO ask(String text, List<BaseIO> readers);
 	}
 
@@ -58,10 +58,16 @@ public final class OpenAs {
 	 * @throws IOException if the last reader that was left could not read the file
 	 */
 	public static Read read(Component parent, File file, MoreThanOneCompatibleIOException several) throws IOException {
-		return read(file, several, (text, readers) -> ask(parent, text, readers));
+		return read(file, several, dialog(parent));
 	}
 
-	static Read read(File file, MoreThanOneCompatibleIOException several, Question question) throws IOException {
+	/** @return the question as a dialog over the component */
+	public static Question dialog(Component parent) {
+		return (text, readers) -> ask(parent, text, readers);
+	}
+
+	/** As {@link #read(Component, File, MoreThanOneCompatibleIOException)}, with another way to ask. */
+	public static Read read(File file, MoreThanOneCompatibleIOException several, Question question) throws IOException {
 		List<BaseIO> readers = new ArrayList<BaseIO>(several.getIOs());
 		BaseIO failed = several.getFailedIO();
 		Throwable reason = several.getCause();
