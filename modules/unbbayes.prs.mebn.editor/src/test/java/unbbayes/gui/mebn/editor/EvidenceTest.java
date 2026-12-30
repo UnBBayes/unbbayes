@@ -1341,6 +1341,7 @@ public class EvidenceTest {
 		});
 		on(() -> {
 			assertEquals(1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).endsWith("This can't be undone."));
 			assertEquals("the answer was Cancel", changed[0], held());
 			answer = true;
 			choose("exampleEvidence1");

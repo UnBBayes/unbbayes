@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
@@ -346,6 +347,8 @@ class KnowledgeBaseMenu {
 		JLabel line = Look.plain(text);
 		Look.theme(line, style, muted ? -1 : 0, muted);
 		line.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), UIScale.scale(12), UIScale.scale(3), UIScale.scale(12)));
+		line.setAlignmentX(Component.CENTER_ALIGNMENT); // as the items, or the layout sets them apart
+		line.setMaximumSize(new Dimension(Short.MAX_VALUE, line.getPreferredSize().height));
 		menu.add(line);
 		String before = menu.getAccessibleContext().getAccessibleDescription();
 		menu.getAccessibleContext().setAccessibleDescription(before == null ? text : before + "\n" + text);
