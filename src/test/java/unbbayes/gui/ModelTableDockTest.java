@@ -285,6 +285,15 @@ public class ModelTableDockTest {
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(window.getGraphPane().isShowing());
+			window.getNetWindowEdition().getBtnCompile().doClick(0);
+		});
+		settle();
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("back from the compiled view, the focus is on the table", window.getTable().getTable(),
+					KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
 			((JButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
 		});
 		settle();
@@ -329,6 +338,8 @@ public class ModelTableDockTest {
 			int needed = names.getFontMetrics(names.getFont().deriveFont(Font.BOLD))
 					.stringWidth("Quality of the seismic structure 1");
 			assertTrue("as wide as the names above", scroll.getRowHeader().getWidth() >= needed);
+			assertEquals("no other colour under the names", scroll.getViewport().getBackground(),
+					scroll.getRowHeader().getView().getBackground());
 			JTable corner = (JTable) scroll.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER);
 			assertEquals("a row of names for each row of the heading",
 					window.getTable().getTable().getTableHeader().getPreferredSize().height,
