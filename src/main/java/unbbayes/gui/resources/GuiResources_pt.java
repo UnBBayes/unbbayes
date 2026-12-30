@@ -1583,8 +1583,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"optionImpossible", "impossível"},
 		{"noAnswerStatus", "Sem resposta para estas evidências."},
 		{"noAnswerTooltip", "Não há probabilidade para {0}: o algoritmo não tem resposta para estas evidências."},
-		{"optionImpossibleTooltip", "{0} = {1} é impossível com estas evidências e por isso não tem utilidade esperada."},
-		{"optionsImpossibleStatus", "{0} opções são impossíveis com estas evidências e por isso não têm utilidade esperada."},
+		{"optionImpossibleTooltip", "{0} = {1} é impossível com estas evidências e por isso não tem valor esperado."},
+		{"optionsImpossibleStatus", "{0} opções são impossíveis com estas evidências e por isso não têm valor esperado."},
 		{"optionNotChosenTooltip", "Não escolhida: você decidiu {0} = {1}."},
 	};
 }

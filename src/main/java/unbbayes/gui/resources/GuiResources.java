@@ -1582,8 +1582,8 @@ public class GuiResources extends ListResourceBundle {
 		{"optionImpossible", "impossible"},
 		{"noAnswerStatus", "No answer for this evidence."},
 		{"noAnswerTooltip", "There is no probability for {0}: the algorithm has no answer for this evidence."},
-		{"optionImpossibleTooltip", "{0} = {1} is impossible with this evidence, so it has no expected utility."},
-		{"optionsImpossibleStatus", "{0} options are impossible with this evidence, so they have no expected utility."},
+		{"optionImpossibleTooltip", "{0} = {1} is impossible with this evidence, so it has no expected value."},
+		{"optionsImpossibleStatus", "{0} options are impossible with this evidence, so they have no expected value."},
 		{"optionNotChosenTooltip", "Not chosen: you decided {0} = {1}."},
 	};
 }
