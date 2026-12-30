@@ -1490,6 +1490,15 @@ public class GuiResources extends ListResourceBundle {
 		{"CPFTableToolTip", "Edit the conditional probability using a table"},
 		
 
+		{"openAsTitle", "Open as\u2026"},
+		{"openAsMessage", "More than one plug-in can open {0}. How should UnBBayes read it?"},
+		{"openAsFailed", "{0} couldn''t read {1}: {2}. Try another option."},
+		{"openAsOpen", "Open"},
+		{"openAsCancel", "Cancel"},
+		{"openAsStatus", "Opened as {0}."},
+		{"openAsNet", "Bayesian network (UnBBayes)"},
+		{"openAsDne", "Netica network (UnBBayes)"},
+		{"openAsXmlBif", "XMLBIF network (UnBBayes)"},
 		{"IOConflictTitle", "I/O extension conflict"},
 		{"IOConflictMessage", "More than one I/O component can handle this file extension. Please, choose one."},
 		

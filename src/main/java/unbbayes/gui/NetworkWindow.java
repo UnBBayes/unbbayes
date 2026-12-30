@@ -1464,6 +1464,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		Graph g = null;
 		// the reader whose warnings are shown after opening the file (issue #116)
 		BaseIO usedIO = null;
+		// the reader that was picked among several, which the status line names
+		BaseIO picked = null;
 		
 		// a IO that delegates to correct I/O depending on the file extension (NET, DNE and XMLBIF by default)
 		FileExtensionIODelegator ioDelegator = PluginAwareFileExtensionIODelegator.newInstance();
@@ -1472,6 +1474,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		try {
 			usedIO = ioDelegator;
 			g = ioDelegator.load(file);
+			picked = ioDelegator.getContentPick();
 		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException e) {
 			// OBS. FileExtensionIODelegator.MoreThanOneCompatibleIOException is managed
 			// differently by load and save. This is because load is done by the module and the
@@ -1481,23 +1484,15 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			// but treated by UnBBayesFrame on save.
 			
 			// More than one I/O was found to be compatible. Ask user to select one.
-			String[] possibleValues = FileExtensionIODelegator.getNamesFromIOs(e.getIOs());
-	    	String selectedValue = (String)JOptionPane.showInputDialog(
-	    			this, 
-	    			resource.getString("IOConflictMessage"), 
-	    			resource.getString("IOConflictTitle"),
-	    			JOptionPane.INFORMATION_MESSAGE, 
-	    			null,
-	    			possibleValues, 
-	    			possibleValues[0]);
-	    	if (selectedValue != null) {
-	    		usedIO = FileExtensionIODelegator.findIOByName(e.getIOs(), selectedValue);
-	    		g = usedIO.load(file);
-	    	} else {
-	    		// user appears to have cancelled
-	    		this.dispose();
-		    	return null;
-	    	}
+			OpenAs.Read read = OpenAs.read(this, file, e);
+			if (read == null) {
+				// user appears to have cancelled
+				this.dispose();
+				return null;
+			}
+			usedIO = read.io;
+			g = read.graph;
+			picked = read.io;
 		}
 		
 		NetworkWindow window = null;
@@ -1514,6 +1509,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		window.loadWarnings = FileEvidence.whenEntered(usedIO.getLoadWarnings());
 		if (window.controller.getSENController() != null) {
 			window.controller.getSENController().setFileEvidence(usedIO.getEvidence());
+		}
+		
+		if (picked != null) {
+			window.setStatus(OpenAs.text("openAsStatus", OpenAs.displayName(picked)));
 		}
 		
 		this.dispose();
