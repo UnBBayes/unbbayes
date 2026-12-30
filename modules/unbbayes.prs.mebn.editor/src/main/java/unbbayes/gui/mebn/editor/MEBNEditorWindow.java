@@ -256,7 +256,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		window.setTitle(model.getName() + " \u2014 " + file.getName());
 		window.setFile(file);
 		window.editor.sayOpened(file.getName());
-		window.editor.showModelNotes();
+		window.editor.showModelNotes(file.getName());
 		dispose();
 		OpenedModelMessage.showFor(window, model);
 		return window;

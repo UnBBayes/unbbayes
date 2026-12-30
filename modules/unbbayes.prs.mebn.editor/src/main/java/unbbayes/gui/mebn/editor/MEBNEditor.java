@@ -471,29 +471,36 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** Shows the model's page when a plug-in has notes about the model: a model that was just read may have some (#4794). */
-	void showModelNotes() {
+	void showModelNotes(String fileName) {
 		if (!modelNotes().isEmpty()) {
 			open(getModel());
-			if (columns.getWidth() > 0) {
-				columns.setPanelOpen(true);
-			} else {
-				openPanelWhenLaidOut = true; // only then is it known whether the window is so narrow that the panel is folded
+			if (modelNotes().stream().anyMatch(ModelNote::isWarning)) {
+				toSayOpenedInPart = fileName;
+				if (columns.getWidth() > 0) {
+					sayOpenedInPart();
+				}
 			}
 		}
 	}
 
-	private boolean openPanelWhenLaidOut;
+	/** The file to say was opened in part, once it is known whether the window is so narrow that the panel is folded. */
+	private String toSayOpenedInPart;
 
 	@Override
 	public void doLayout() {
 		super.doLayout();
-		if (openPanelWhenLaidOut && getWidth() > 0) {
-			openPanelWhenLaidOut = false;
-			SwingUtilities.invokeLater(() -> {
-				columns.validate(); // it folds while it is laid out
-				columns.setPanelOpen(true);
-			});
+		if (toSayOpenedInPart != null && getWidth() > 0) {
+			SwingUtilities.invokeLater(this::sayOpenedInPart);
 		}
+	}
+
+	/** A folded panel hides the notes, and the editor doesn't open it over the canvas by itself. */
+	private void sayOpenedInPart() {
+		columns.validate(); // it folds while it is laid out
+		if (toSayOpenedInPart != null && columns.isPanelFolded()) {
+			status.setText(words.get("openedInPart", toSayOpenedInPart));
+		}
+		toSayOpenedInPart = null;
 	}
 
 	private String mfragCount() {

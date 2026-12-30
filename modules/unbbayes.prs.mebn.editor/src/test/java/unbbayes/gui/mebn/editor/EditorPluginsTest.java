@@ -898,7 +898,7 @@ public class EditorPluginsTest {
 		plugin(ID, extension("EditorModelNotes", "notes", code(Plain.class)));
 		open(null);
 		on(() -> editor.getController().selectNode(resident("DangerToSelf")));
-		on(() -> editor.showModelNotes());
+		on(() -> editor.showModelNotes("Model.ubf"));
 		on(() -> {
 			JComponent text = (JComponent) all(editor, "noteText0").get(0);
 			assertTrue(text.isFocusable());
@@ -956,24 +956,18 @@ public class EditorPluginsTest {
 		on(() -> assertSame(resident("DangerToSelf"), editor.getController().getSelectedNode()));
 	}
 
-	/** Where the panel is folded, a model with notes opens it, or nobody would see them (#4794). */
+	/** A narrow window folds the panel, so the status line says that the file is incomplete (#4794). */
 	@Test
-	public void aNarrowWindowShowsTheNotes() throws Exception {
+	public void aNarrowWindowSaysTheFileWasOpenedInPart() throws Exception {
 		plugin(ID, extension("EditorModelNotes", "notes", code(Warnings.class)));
 		open(null);
 		on(() -> {
 			editor.setSize(700, 700);
-			editor.showModelNotes(); // before the window is laid out, as on opening a file
+			editor.showModelNotes("Model.ubf"); // before the window is laid out, as on opening a file
 			layOut(editor);
 		});
-		on(() -> layOut(editor));
-		on(() -> {
-			Component box = find("modelNotes");
-			for (Component part = box; part != editor; part = part.getParent()) {
-				assertTrue(part.getClass().getName(), part.isVisible());
-			}
-			assertTrue(box.getWidth() > 0);
-		});
+		on(() -> assertEquals("Opened in part: Model.ubf is incomplete. Details says what is missing.",
+				((unbbayes.gui.StatusLine) find("statusLine")).getText()));
 	}
 
 	private static void layOut(Container parent) {
@@ -990,7 +984,7 @@ public class EditorPluginsTest {
 	public void aWarningHasItsOwnBox() throws Exception {
 		plugin(ID, extension("EditorModelNotes", "notes", code(Warnings.class)));
 		open(null);
-		on(() -> editor.showModelNotes());
+		on(() -> editor.showModelNotes("Model.ubf"));
 		on(() -> {
 			List<Component> boxes = all(editor, "noteWarning");
 			assertEquals(2, boxes.size());

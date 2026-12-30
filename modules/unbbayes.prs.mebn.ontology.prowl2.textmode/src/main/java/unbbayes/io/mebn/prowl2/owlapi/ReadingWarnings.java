@@ -209,9 +209,13 @@ public final class ReadingWarnings {
 		/** The entities that the file left without a place, right after it was read; null when the model has no such type. */
 		private transient List<WeakReference<ObjectEntityInstance>> unplaced;
 
+		/** The type of those entities: held itself, because the user may rename it. */
+		private transient WeakReference<ObjectEntity> orderedType;
+
 		private void findUnplaced(MultiEntityBayesianNetwork model) {
 			ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByName(String.valueOf(names[0]));
 			if (type != null) {
+				orderedType = new WeakReference<ObjectEntity>(type);
 				unplaced = new ArrayList<WeakReference<ObjectEntityInstance>>();
 				for (ObjectEntityInstance instance : type.getInstanceList()) {
 					if (hasNoPlace(instance)) {
@@ -226,7 +230,10 @@ public final class ReadingWarnings {
 			if (unplaced == null) {
 				return null;
 			}
-			ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByName(String.valueOf(names[0]));
+			ObjectEntity type = orderedType.get();
+			if (type == null || !model.getObjectEntityContainer().getListEntity().contains(type)) {
+				type = null; // the type was deleted
+			}
 			List<String> left = new ArrayList<String>();
 			for (WeakReference<ObjectEntityInstance> reference : unplaced) {
 				ObjectEntityInstance instance = reference.get();
