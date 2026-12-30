@@ -200,7 +200,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				updates.update();
 			}
 		}, this::updateCopy);
-		JComponent middle = updateLine.above(scroll);
+		JComponent middle = updateLine.above(KeysLine.beliefs(canvas, words).under(scroll));
 		middle.putClientProperty(PartKeys.FIRST, canvas);
 		columns = new EditorColumns(list, middle, panel, words);
 		panel.addCloseListener(e -> {
