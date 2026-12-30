@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
@@ -653,6 +654,13 @@ public class BeliefCanvas extends UCanvas {
 	public void zoomToFit(double largest) {
 		reach = getReach();
 		super.zoomToFit(largest);
+	}
+
+	/** Opens without the room of a moved card too. */
+	@Override
+	public void zoomToOpen(Supplier<Rectangle> keepInView) {
+		reach = getReach();
+		super.zoomToOpen(keepInView);
 	}
 
 	/** A change of the look and feel changes the fonts, and so the cards. */

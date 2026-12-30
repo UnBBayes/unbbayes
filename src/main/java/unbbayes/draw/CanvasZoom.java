@@ -144,6 +144,12 @@ public final class CanvasZoom {
 		return new Point(Math.max(0, Math.min(maxX, position.x)), Math.max(0, Math.min(maxY, position.y)));
 	}
 
+	/** Below this zoom, the words of a network can't be read. */
+	public static final double READABLE = 0.4;
+
+	/** A canvas that is no small one: what a network that opens would be shown at there counts (#2994). */
+	public static final Dimension ROOMY = new Dimension(900, 600);
+
 	/**
 	 * The zoom that shows {@code content} whole in a window of size {@code extent}, with
 	 * {@link #FIT_MARGIN} pixels around it, never above {@link #MAX_FIT_ZOOM}.

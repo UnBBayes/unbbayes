@@ -18,6 +18,7 @@ import javax.swing.JFrame;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 
+import unbbayes.draw.CanvasZoom;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -60,11 +61,15 @@ public class OpenAtASizeThatFitsTest {
 
 	/** @param spread how many times further apart than in the file the nodes are */
 	private void open(String style, int spread) throws Throwable {
+		open(style, spread, 1100, 800);
+	}
+
+	private void open(String style, int spread, int width, int height) throws Throwable {
 		System.setProperty(WindowStyle.PROPERTY, style);
 		EdtTestSupport.runOnEdt(() -> {
 			frame = new MainController().getScreen();
 			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-			frame.setSize(1100, 800);
+			frame.setSize(width, height);
 			ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO()
 					.load(new File(getClass().getResource("/testCases/asia.net").toURI()));
 			for (Node node : net.getNodes()) {
@@ -103,6 +108,29 @@ public class OpenAtASizeThatFitsTest {
 			assertTrue("" + window.getGraphPane().getZoom(), window.getGraphPane().getZoom() < 1);
 			assertAllInView();
 			assertFalse("nothing changes in the network", window.hasUnsavedChanges());
+		});
+	}
+
+	/** Too small to read as a whole only because the window is small: it opens at 100%, from the top left (#2994). */
+	@Test
+	public void aSmallWindowOpensANetworkThatCanBeReadAt100Percent() throws Throwable {
+		open("new", 1, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1, window.getGraphPane().getZoom(), 0);
+			assertTrue("its left and top are in view: " + networkInView(), networkInView().x >= 0 && networkInView().y >= 0
+					&& networkInView().x < 60 && networkInView().y < 60);
+			window.getGraphPane().zoomToFit();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(this::assertAllInView);
+	}
+
+	@Test
+	public void aLargeNetworkOpensWholeAlsoInASmallWindow() throws Throwable {
+		open("new", 8, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			// as small as it gets: a network this wide can't be read on a larger canvas either
+			assertTrue("" + window.getGraphPane().getZoom(), window.getGraphPane().getZoom() < CanvasZoom.READABLE);
 		});
 	}
 
