@@ -55,7 +55,7 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
         {"file.encoding", "utf-8"},
         {"apple.laf.useScreenMenuBar", "true"},
         {"com.apple.mrj.application.growbox.intrudes", "true"},
-		{"swing.defaultlaf", "com.sun.java.swing.plaf.motif.MotifLookAndFeel"},
+		{"swing.defaultlaf", "javax.swing.plaf.metal.MetalLookAndFeel"},
 //		{"javax.xml.transform.TransformerFactory",UnBBayesTransformerFactory.class.getName()}	// force Xalan to use this factory (which is a workaround to solve the "indent-number" bug)
     };
 

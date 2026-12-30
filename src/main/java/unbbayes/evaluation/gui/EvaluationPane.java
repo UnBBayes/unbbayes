@@ -592,7 +592,7 @@ public class EvaluationPane extends JPanel {
 				data[i][0] = node;
 				data[i][1] = Boolean.FALSE;
 				data[i][2] = Boolean.FALSE;
-				data[i][3] = new Float(100.00);
+				data[i][3] = Float.valueOf(100f);
 				data[i++][4] = "";
 			}
 		}

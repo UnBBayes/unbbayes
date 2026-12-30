@@ -1110,7 +1110,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 			
 			nodeIndexes.clear();
 			for (int i = nodeList.size()-1; i>=0; i--) {
-				nodeIndexes.put(nodeList.get(i).getName(), new Integer(i));				
+				nodeIndexes.put(nodeList.get(i).getName(), Integer.valueOf(i));				
 			}
 			
 			boolean hasError = false;

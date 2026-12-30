@@ -1115,17 +1115,17 @@ public class JavaSimulatorWrapper extends SimulatedUserStatisticsCalculator {
 							} else if (float.class.isAssignableFrom(type)) {
 								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), Float.parseFloat(entry.getValue()));
 							} else if (Integer.class.isAssignableFrom(type)) {
-								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), new Integer(entry.getValue()));
+								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), Integer.valueOf(entry.getValue()));
 							} else if (Float.class.isAssignableFrom(type)) {
-								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), new Float(entry.getValue()));
+								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), Float.valueOf(entry.getValue()));
 							} else if (double.class.isAssignableFrom(type)) {
 								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), Double.parseDouble(entry.getValue()));
 							} else if (long.class.isAssignableFrom(type)) {
 								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), Long.parseLong(entry.getValue()));
 							} else if (Double.class.isAssignableFrom(type)) {
-								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), new Double(entry.getValue()));
+								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), Double.valueOf(entry.getValue()));
 							} else if (Long.class.isAssignableFrom(type)) {
-								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), new Long(entry.getValue()));
+								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), Long.valueOf(entry.getValue()));
 							} else {
 								invokerMethodPair.getValue().invoke(invokerMethodPair.getKey(), type.cast(entry.getValue()));
 							}

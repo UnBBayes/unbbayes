@@ -89,7 +89,9 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	}
 
-	public void finalize() {
+	/** Takes this arc out of the two shapes that it joins, which would otherwise go on moving it. */
+	@Override
+	public void detach() {
 		shapeSource.removeFriend(this);
 		shapeTarget.removeFriend(this);
 	}

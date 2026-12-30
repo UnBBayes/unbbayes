@@ -39,7 +39,7 @@ public abstract class K2Toolkit extends ScoringToolkit{
                 z = (LearningNode)zVector.get(i);
             }
         }
-        return new Object[]{z,new Double(max)};        
+        return new Object[]{z,Double.valueOf(max)};        
     }    
     
     protected ArrayList<Node> union(ArrayList<Node> list, LearningNode variable){

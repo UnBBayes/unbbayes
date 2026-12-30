@@ -161,7 +161,7 @@ public class NoisyORPlusMinusPotentialTableGUI extends SimpleICIPotentialTableGU
 
 						// 2nd column is a checkbox about
 						// whether the parent is in the set of negative influence or not
-						data[varIndex - 1][1] = new Boolean(
+						data[varIndex - 1][1] = Boolean.valueOf(
 								getICICPTConverter().getNegativeInfluenceNodes().contains(parent));
 					}
 

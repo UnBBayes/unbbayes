@@ -107,7 +107,7 @@ public class NewPartInfer extends NewInfer{
 			if(opt.dual) mapfout += ".map";
 			
 			settings.put("task", "MAP");
-			settings.put("ntries", new Integer(options.maxTries));
+			settings.put("ntries", Integer.valueOf(options.maxTries));
 			settings.put("flipsPerAtom", fpa);
 			double lowCost = withTuffysThreads(() -> ip.infer(settings));
 			
@@ -122,7 +122,7 @@ public class NewPartInfer extends NewInfer{
 			if(opt.dual) mfout += ".marginal";
 			
 			settings.put("task", "MARGINAL");
-			settings.put("nsamples", new Integer(options.mcsatSamples));
+			settings.put("nsamples", Integer.valueOf(options.mcsatSamples));
 			settings.put("flipsPerAtom", fpa);
 			withTuffysThreads(() -> ip.infer(settings));
 			
