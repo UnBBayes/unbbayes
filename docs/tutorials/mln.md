@@ -159,14 +159,14 @@ answers. A line above them says that the numbers are estimates and can be far of
 - **MAP Inference**: the *most likely world*, the true atoms of the one assignment that satisfies the most formula
   weight. Here: Anna, Bob, Edward and Frank smoke.
 - **Marginal**: for each person in question, the probability that they smoke, estimated from samples (Tuffy's
-  MC-SAT, 20 samples by default).
+  MC-SAT, 1,000 samples by default).
 
-![After Infer with a server: the Inference tab shows MAP Inference with Smokes for Anna, Bob, Edward and Frank, and Marginal with one estimate for Frank and one for Bob](../assets/tutorials/mln/light/04-infer.png#only-light)
-![After Infer with a server: the Inference tab shows MAP Inference with Smokes for Anna, Bob, Edward and Frank, and Marginal with one estimate for Frank and one for Bob](../assets/tutorials/mln/dark/04-infer.png#only-dark)
+![After Infer with a server: the Inference tab shows MAP Inference with Smokes for Anna, Bob, Edward and Frank, and Marginal with one estimate for each of Frank, Bob, Helen and Gary](../assets/tutorials/mln/light/04-infer.png#only-light)
+![After Infer with a server: the Inference tab shows MAP Inference with Smokes for Anna, Bob, Edward and Frank, and Marginal with one estimate for each of Frank, Bob, Helen and Gary](../assets/tutorials/mln/dark/04-infer.png#only-dark)
 
-Click **Infer** again and the marginals change: Tuffy samples, with no fixed seed. Gary and Helen are not
-listed: Tuffy only works on atoms that some formula could make true, and with no smoker among their friends it
-leaves both as non-smokers ([#663](https://github.com/UnBBayes/unbbayes/issues/663)).
+Click **Infer** again and the marginals change: Tuffy samples, with no fixed seed. **Marginal** lists every
+person in question, also Gary and Helen, who have no smoker among their friends; one that no sample made a smoker is
+listed at 0 %. **MAP Inference** lists only who smokes.
 
 ## 5. Check the answers
 
@@ -180,7 +180,7 @@ The most likely world, and how many of ten recorded **Infer** runs agree with it
 | Person | Most likely world | Infer runs that agree (of 10) |
 |---|---|---|
 | Anna | smokes (evidence) | 10 |
-| Bob | smokes | 9 |
+| Bob | smokes | 10 |
 | Edward | smokes (evidence) | 10 |
 | Frank | smokes | 10 |
 | Gary | doesn't smoke | 10 |
@@ -190,14 +190,14 @@ The probability that each person in question smokes, exactly and in those ten ru
 
 | Person | Exact | Tuffy, lowest | Tuffy, highest |
 |---|---|---|---|
-| Bob | 54.51 % | 30 % | 65 % |
-| Frank | 64.13 % | 40 % | 85 % |
-| Gary | 43.48 % | not listed | not listed |
-| Helen | 43.48 % | not listed | not listed |
+| Bob | 54.51 % | 45.5 % | 52.5 % |
+| Frank | 64.13 % | 64.5 % | 72.3 % |
+| Gary | 43.48 % | 39.8 % | 43 % |
+| Helen | 43.48 % | 38.9 % | 44 % |
 
 So the MAP answer is right in most runs, and Tuffy's marginals are in the right order (Frank, with two smoking
-friends, above Bob, with one), but each run is only a rough estimate: 20 samples can't do better than about ±20
-points. More samples don't remove the gap either: Tuffy's sampler is only close to exact
+friends, above Bob, with one), but they are estimates: here Bob's is up to 9 points below the exact value and
+Frank's up to 8 above it. More samples don't remove the gap: Tuffy's sampler is only close to exact
 ([#663](https://github.com/UnBBayes/unbbayes/issues/663)). Gary and Helen, friends of each other but of no
 smoker, are a little less likely to smoke than not (43.48 %): a smoker breaks *smoking causes cancer* unless they
 also have cancer, so smoking costs weight.
@@ -205,8 +205,7 @@ also have cancer, so smoking costs weight.
 ## Known issues
 
 - [#663](https://github.com/UnBBayes/unbbayes/issues/663): Tuffy's answers are rough: marginals change with each
-  run and stay off the exact values even with many samples; the MAP answer misses Bob in about one run of eight;
-  people no formula touches are not listed.
+  run and stay off the exact values even with many samples.
 - [#318](https://github.com/UnBBayes/unbbayes/issues/318): older versions of the plug-in shipped
   `configuration.properties` with a database password; keep yours in `~/.unbbayes/mln.properties`.
 
