@@ -608,6 +608,8 @@ public class GuiResources extends ListResourceBundle {
         {"galleryAllOpenFolder","Open folder"},
         {"galleryAllCopyReport","Copy report"},
         {"saveItem","Save"},
+        {"saveOffNoFile","This tab can't be saved from here. If it has its own Save, use that one."},
+        {"saveOffNoFileClassic","This window can't be saved from here. If it has its own Save, use that one."},
         {"saveAsItem","Save as..."},
         {"exitItem","Exit"},
         {"tbNewProject","New Project Toolbar"},
