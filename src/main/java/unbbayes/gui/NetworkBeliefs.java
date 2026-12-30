@@ -1454,7 +1454,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return DecisionWords.NONE;
 			}
 			Observation made = updates.getCounted().get(node);
-			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words);
+			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words, getPercentText());
 		}
 
 		String getDecisionAssumes(Node node) {
@@ -1533,7 +1533,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return "";
 			}
 			return choices.stream().filter(ChoiceRows.Row::isBest).findFirst()
-					.map(row -> row.getLabel() + "  " + String.format("%.1f", row.getValue())).orElse("");
+					.map(row -> row.getLabel() + "  " + getPercentText().number(row.getValue())).orElse("");
 		}
 
 		private void read() {

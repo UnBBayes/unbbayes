@@ -385,7 +385,10 @@ public class ModelController {
 				((IMediatorAwareSSBNGenerator) generator).setMediator(mediator);
 			}
 			try {
-				return newQueryService().generateSSBN(queries, getKnowledgeBase(), generator, cancelled);
+				MEBNQueryService service = newQueryService();
+				SSBN answer = service.generateSSBN(queries, getKnowledgeBase(), generator, cancelled);
+				service.checkFindingsTogether(answer, getKnowledgeBase(), generator, cancelled);
+				return answer;
 			} catch (QueryCancelledException e) {
 				throw e; // a stop, not a failure
 			} catch (unbbayes.prs.mebn.ssbn.NumberNotAnsweredException e) {

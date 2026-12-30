@@ -1011,6 +1011,28 @@ public class AskTest {
 		});
 	}
 
+	/** HarmPotential(ST0, T0) depends on none of the observations that can't be true, and is refused all the same (#4652). */
+	@Test
+	public void impossibleEvidenceElsewhereIsSaidToo() throws Exception {
+		open(new File("../../examples/mebn/StarTrek/StarTrek_Laxmi.ubf"));
+		on(() -> {
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> new File("../../examples/mebn/StarTrek/KB_Laxmi.plm"));
+			editor.getKnowledgeBase().load();
+			return null;
+		});
+		openAbout("HarmPotential", "ST0", "T0");
+		on(() -> {
+			press("askNow");
+			return null;
+		});
+		waitForTheEnd();
+		on(() -> {
+			assertEquals("The evidence leaves no answer.", shown("queryMessageTitle"));
+			assertNull(editor.getBeliefs().getAnswer());
+			return null;
+		});
+	}
+
 	/** The model changes while the panel is closed. */
 	@Test
 	public void aFailureIsForgottenWhenTheModelChanges() throws Exception {

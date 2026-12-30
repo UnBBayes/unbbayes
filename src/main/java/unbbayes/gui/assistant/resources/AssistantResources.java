@@ -234,7 +234,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "toolPhrase.describe_network", "the network" },
 			{ "toolPhrase.check_network", "checking the network" },
 			{ "toolPhrase.d_separated", "whether the nodes are independent" },
-			{ "toolPhrase.expected_utilities", "the expected utilities" },
+			{ "toolPhrase.expected_utilities", "the expected values" },
 			{ "toolPhrase.search_docs", "the user guide" },
 	};
 }

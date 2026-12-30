@@ -108,6 +108,14 @@ public interface OpLog {
 	 */
 	long countOwned(Ownership owner);
 
+	/**
+	 * Whether this network is a student's copy of a homework (#3892), which doesn't count towards what a guest may keep.
+	 * Homework needs the database, so a log in memory has none.
+	 */
+	default boolean isHomeworkCopy(String networkId) {
+		return false;
+	}
+
 	/** How many networks exist (#1263: the cap on networks). */
 	long count();
 

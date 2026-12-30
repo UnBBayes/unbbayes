@@ -88,6 +88,8 @@ DOCS_READERS = {
          "docs/tutorials/mebn-learning-own-data-window.md", "docs/pt/mebn-learning-seus-dados-na-janela.md"),
     "modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/compiler/lpd/Lpd2ParserTest.java":
         ("docs/design/lpd2.md",),
+    "modules/unbbayes.prs.mebn.editor/src/test/java/unbbayes/gui/mebn/editor/MebnEditorTutorialTest.java":
+        ("docs/tutorials/mebn-editor.md", "docs/pt/mebn-editor.md"),
     "modules/unbbayes.prs.prm.ru/src/test/java/unbbayes/prm/controller/prm/BloodTypeQueryTest.java":
         ("docs/tutorials/prm.md", "docs/pt/prm.md"),
 }

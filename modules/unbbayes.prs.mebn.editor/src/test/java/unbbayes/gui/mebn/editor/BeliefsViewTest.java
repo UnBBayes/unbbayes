@@ -629,7 +629,8 @@ public class BeliefsViewTest {
 				new SSBNWarning(SSBNWarning.CONTEXT_NODE_FAILURE, null, null, "MFrag", "condition"))));
 		askAboutDanger();
 		on(() -> {
-			assertEquals("2 warnings while building this network", text("beliefsWarnings"));
+			// the third one: these observations aren't checked together for an algorithm that isn't the Default one (#4652)
+			assertEquals("3 warnings while building this network", text("beliefsWarnings"));
 			press("showWarnings");
 			assertEquals("Warnings", dialogs.get(0).getTitle());
 			assertFalse(((JTextArea) all(dialogs.get(0), "answerText").get(0)).getText().isEmpty());
