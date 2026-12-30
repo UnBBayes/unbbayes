@@ -278,8 +278,8 @@ public class PagedGUIPotentialTableFactoryImpl
 			 */
 			if (numVars == 1) {
 				// Table owner is the only variable in the table
-				column[0] = "State";
-				column[1] = "Probability";
+				column[0] = CptTableModel.resource("tableStateHeading");
+				column[1] = CptTableModel.resource("tableProbabilityHeading");
 			} else {
 				// There are 2 or more variables in potentialTable
 				// (i.e., there are parents)
@@ -505,6 +505,9 @@ public class PagedGUIPotentialTableFactoryImpl
 			table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 			if (WindowStyle.current() == WindowStyle.NEW) {
 				fitNamesColumn(table, potentialTable);
+			}
+			if (numVars == 1) {
+				fitHeadings(table);
 			}
 
 			// the following code was migrated from SEN controller to here

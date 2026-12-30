@@ -2,6 +2,7 @@ package unbbayes.gui.table;
 
 import java.awt.Font;
 import java.awt.FontMetrics;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 import java.awt.Color;
 import java.util.ArrayList;
@@ -135,8 +136,8 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		 * 
 		 */
 		if (nVariables == 1) {
-			column[0] = "State";
-			column[1] = "Probability";
+			column[0] = CptTableModel.resource("tableStateHeading");
+			column[1] = CptTableModel.resource("tableProbabilityHeading");
 		} else {
 			firstHeaderNode = (Node)potentialTable.getVariableAt(1);
 			/*
@@ -331,6 +332,9 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		if (WindowStyle.current() == WindowStyle.NEW) {
 			fitNamesColumn(table, potentialTable);
 		}
+		if (nVariables == 1) {
+			fitHeadings(table);
+		}
 		
 		// the following code was migrated from SEN controller to here
 		// (feature:3315773) Allow copy/paste between JTable and Excel
@@ -496,6 +500,29 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		}
 		names.setPreferredWidth(width);
 		names.setWidth(width);
+	}
+
+	/**
+	 * Widens the columns of a table without parents until their headings, <i>State</i> and <i>Probability</i> in the user's
+	 * language, are whole (#4842). The columns stay as wide as each other, and are never made narrower.
+	 */
+	static void fitHeadings(JTable table) {
+		if (table.getTableHeader() == null) {
+			return;
+		}
+		int width = 0;
+		for (int i = 0; i < table.getColumnCount(); i++) {
+			TableColumn column = table.getColumnModel().getColumn(i);
+			TableCellRenderer renderer = column.getHeaderRenderer() != null ? column.getHeaderRenderer()
+					: table.getTableHeader().getDefaultRenderer();
+			width = Math.max(width, Math.max(column.getPreferredWidth(),
+					renderer.getTableCellRendererComponent(table, column.getHeaderValue(), false, false, -1, i)
+							.getPreferredSize().width));
+		}
+		for (int i = 0; i < table.getColumnCount(); i++) {
+			table.getColumnModel().getColumn(i).setPreferredWidth(width);
+			table.getColumnModel().getColumn(i).setWidth(width);
+		}
 	}
 
 	/** @return the parent's name in the table's heading: in the new window its full name, <i>Has bronchitis</i> and not <i>B</i> (#2987) */
