@@ -35,7 +35,6 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.UCanvas;
 import unbbayes.prs.Node;
-import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 
 /**
