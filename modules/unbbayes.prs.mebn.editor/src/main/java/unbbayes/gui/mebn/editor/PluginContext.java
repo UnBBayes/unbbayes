@@ -46,6 +46,8 @@ final class PluginContext implements EditorContext {
 		Point middle();
 
 		void note(String lead, String text);
+
+		void showEntities();
 	}
 
 	private final EditorController controller;
@@ -161,6 +163,11 @@ final class PluginContext implements EditorContext {
 	@Override
 	public void showNote(String lead, String text) {
 		host.note(lead, text);
+	}
+
+	@Override
+	public void showEntities() {
+		host.showEntities();
 	}
 
 	@Override

@@ -881,6 +881,39 @@ public class EditorPluginsTest {
 		on(() -> assertEquals("The plug-in couldn't do this. The error output says why.", said()));
 	}
 
+	/** The notes are asked again at each change of the model, and the status line stays with what it says about that. */
+	@Test
+	public void aFaultInAPluginsNotesIsToldOnce() throws Exception {
+		plugin(ID, extension("EditorModelNotes", "broken", code(BrokenNotes.class)));
+		open(null);
+		on(() -> editor.getController().selectModel());
+		on(() -> editor.getContext().say("Saved."));
+		on(() -> editor.getController().selectModel());
+		on(() -> assertEquals("Saved.", said()));
+	}
+
+	/** A model that was just read shows its page when it has notes; one with nothing to press takes the keyboard. */
+	@Test
+	public void aModelWithNotesOpensOnItsPage() throws Exception {
+		plugin(ID, extension("EditorModelNotes", "notes", code(Plain.class)));
+		open(null);
+		on(() -> editor.getController().selectNode(resident("DangerToSelf")));
+		on(() -> editor.showModelNotes());
+		on(() -> {
+			JComponent text = (JComponent) all(editor, "noteText0").get(0);
+			assertTrue(text.isFocusable());
+			assertEquals("Missing in the file. One node has no table.", text.getAccessibleContext().getAccessibleName());
+		});
+		on(() -> editor.getContext().showEntities());
+	}
+
+	public static class Plain implements ModelNotes {
+		@Override
+		public List<ModelNote> notes(EditorContext context) {
+			return Arrays.asList(new ModelNote("Missing in the file", "One node has no table."));
+		}
+	}
+
 	public static class BrokenNotes implements ModelNotes {
 		@Override
 		public List<ModelNote> notes(EditorContext context) {

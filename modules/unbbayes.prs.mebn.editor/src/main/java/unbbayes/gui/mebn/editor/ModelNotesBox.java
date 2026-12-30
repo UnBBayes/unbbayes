@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.Component;
+import java.awt.KeyboardFocusManager;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,6 +12,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JTextArea;
 import javax.swing.JPanel;
 
 import unbbayes.gui.mebn.plugin.ModelNote;
@@ -42,6 +45,8 @@ class ModelNotesBox extends JPanel {
 
 	/** Asks the plug-ins again. */
 	final void refresh() {
+		Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		String kept = focused != null && isAncestorOf(focused) ? focused.getName() : null; // the parts are built again
 		removeAll();
 		String heading = null;
 		int number = 0;
@@ -50,8 +55,14 @@ class ModelNotesBox extends JPanel {
 				heading = note.getHeading();
 				line(new PartPanel.Text(heading, Font.BOLD, 0, false));
 			}
-			line(Look.wrapped(note.getSentence()));
 			Node node = note.getNode();
+			JTextArea sentence = Look.wrapped(note.getSentence());
+			if (node == null && note.getButton() == null) { // the keyboard, and so a screen reader, gets to it
+				sentence.setName("noteText" + number);
+				sentence.setFocusable(true);
+				sentence.getAccessibleContext().setAccessibleName(note.getHeading() + ". " + note.getSentence());
+			}
+			line(sentence);
 			if (node != null) {
 				JButton link = Pause.stays(Look.link("noteNode" + number, Part.label(node, words)));
 				link.addActionListener(e -> show.accept(node));
@@ -63,10 +74,16 @@ class ModelNotesBox extends JPanel {
 				button.addActionListener(e -> run.accept(note.getAction()));
 				line(button);
 			}
+			add(Box.createVerticalStrut(8)); // so that one note ends where the next begins
 			number++;
 		}
 		setVisible(number > 0);
 		revalidate();
+		for (Component part : getComponents()) {
+			if (kept != null && kept.equals(part.getName())) {
+				part.requestFocusInWindow();
+			}
+		}
 	}
 
 	private void line(JComponent part) {

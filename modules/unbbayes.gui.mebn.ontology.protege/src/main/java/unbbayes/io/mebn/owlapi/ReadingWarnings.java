@@ -2,18 +2,23 @@ package unbbayes.io.mebn.owlapi;
 
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import javax.swing.SwingUtilities;
 
 import unbbayes.gui.LoadWarningsDialog;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.LoadWarning;
+import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.Node;
 import unbbayes.util.ResourceController;
 
 /**
@@ -51,11 +56,18 @@ public final class ReadingWarnings {
 	/** So many names are shown in a list at most. */
 	private static final int LONGEST_LIST = 12;
 
+	/** What was read for each model that is still in memory, for the notes on its page (#4794). */
+	private static final Map<Graph, Reading> READINGS = new WeakHashMap<Graph, Reading>();
+
 	private final List<LoadWarning> warnings = new ArrayList<LoadWarning>();
 
 	/** @param arguments the names that the message of the code asks for */
 	public void add(String code, Object... arguments) {
-		LoadWarning warning = new LoadWarning(code, text(code, arguments));
+		add(null, code, arguments);
+	}
+
+	private void add(Node node, String code, Object... arguments) {
+		LoadWarning warning = new Found(code, text(code, arguments), node, arguments);
 		System.err.println(warning);
 		warnings.add(warning);
 	}
@@ -71,10 +83,10 @@ public final class ReadingWarnings {
 				return;
 			}
 		}
-		add(STATE_LOST, state.substring(state.lastIndexOf('#') + 1), node.getName());
+		add(node instanceof Node ? (Node) node : null, STATE_LOST, state.substring(state.lastIndexOf('#') + 1), node.getName());
 	}
 
-	private static String text(String key, Object... arguments) {
+	static String text(String key, Object... arguments) {
 		return MessageFormat.format(ResourceController.newInstance().getBundle(ReadingWarningsResources.class.getName(),
 				Locale.getDefault(), ReadingWarnings.class.getClassLoader()).getString(key), arguments);
 	}
@@ -92,20 +104,53 @@ public final class ReadingWarnings {
 	}
 
 	/**
-	 * Shows the warnings in the core's dialog, when the main window of UnBBayes is open. The window of MEBN doesn't pass
-	 * a reader's warnings on to it, so the reader has to. A program without that window calls {@code getLoadWarnings()}.
+	 * Keeps the warnings for the notes on the model's page ({@link ReadingNotes}), and shows them in the core's dialog when
+	 * the main window of UnBBayes is open and the window of the model didn't take them: the classic editor doesn't. A program
+	 * without that window calls {@code getLoadWarnings()}.
 	 *
-	 * @param file the file that was opened
+	 * @param model    what was read from the file
+	 * @param file     the file that was opened
+	 * @param warnings what the reader has to say
 	 */
-	public static void show(File file, Collection<LoadWarning> warnings) {
+	public static void show(Graph model, File file, Collection<LoadWarning> warnings) {
+		keep(model, file, warnings);
 		if (warnings.isEmpty() || GraphicsEnvironment.isHeadless() || UnBBayesFrame.getIUnBBayes() == null) {
 			return;
 		}
-		List<LoadWarning> shown = withoutThoseOfMebn(warnings);
-		if (shown.isEmpty()) {
-			return;
+		SwingUtilities.invokeLater(() -> { // the window of the model is built by then
+			List<LoadWarning> shown = forTheDialog(model, warnings);
+			if (!shown.isEmpty()) {
+				showDialog(file, shown);
+			}
+		});
+	}
+
+	static synchronized void keep(Graph model, File file, Collection<LoadWarning> warnings) {
+		List<LoadWarning> noted = withoutThoseOfMebn(warnings);
+		if (noted.isEmpty()) {
+			READINGS.remove(model);
+		} else {
+			READINGS.put(model, new Reading(file, noted));
 		}
-		SwingUtilities.invokeLater(() -> new LoadWarningsDialog(UnBBayesFrame.getIUnBBayes(), file, shown).setVisible(true));
+	}
+
+	/** @return what the dialog still has to say: nothing when the notes on the model's page say it */
+	static synchronized List<LoadWarning> forTheDialog(Graph model, Collection<LoadWarning> warnings) {
+		Reading reading = READINGS.get(model);
+		return reading != null && reading.noted ? new ArrayList<LoadWarning>() : withoutThoseOfMebn(warnings);
+	}
+
+	/** Marks the warnings of a model as said on its page. @return them, or null when its reader had none */
+	static synchronized Reading take(Graph model) {
+		Reading reading = READINGS.get(model);
+		if (reading != null) {
+			reading.noted = true;
+		}
+		return reading;
+	}
+
+	static void showDialog(File file, List<LoadWarning> shown) {
+		new LoadWarningsDialog(UnBBayesFrame.getIUnBBayes(), file, shown).setVisible(true);
 	}
 
 	/**
@@ -116,5 +161,41 @@ public final class ReadingWarnings {
 		List<LoadWarning> shown = new ArrayList<LoadWarning>(warnings);
 		shown.removeIf(warning -> INCOMPLETE_CONDITION.equals(warning.getCode()));
 		return shown;
+	}
+
+	/** What a reader had to say about one model. */
+	static final class Reading {
+		final File file;
+		final List<LoadWarning> warnings;
+		/** Whether a window says it on the model's page. */
+		private boolean noted;
+
+		private Reading(File file, List<LoadWarning> warnings) {
+			this.file = file;
+			this.warnings = warnings;
+		}
+	}
+
+	/** A warning with the names in it, and the node that it is about. The node is held weakly: the model is the key. */
+	static final class Found extends LoadWarning {
+
+		private static final long serialVersionUID = 1L;
+
+		private final transient WeakReference<Node> node;
+		private final transient Object[] names;
+
+		private Found(String code, String message, Node node, Object[] names) {
+			super(code, message);
+			this.node = new WeakReference<Node>(node);
+			this.names = names;
+		}
+
+		Node node() {
+			return node.get();
+		}
+
+		Object[] names() {
+			return names;
+		}
 	}
 }
