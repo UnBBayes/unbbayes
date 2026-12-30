@@ -54,14 +54,16 @@ public class NumberNotAnsweredException extends MEBNException {
 
 	private static void check(MultiEntityBayesianNetwork mebn, String message, boolean otherAlgorithm, Predicate<ResidentNode> isRefused) throws NumberNotAnsweredException {
 		List<String> names = new ArrayList<String>();
+		boolean untyped = false;
 		for (ResidentNode node : mebn.getDomainResidentNodes()) {
 			if (isRefused.test(node)) {
 				names.add(node.getName());
+				untyped |= node.isNumberWithoutType(); // no algorithm can answer before it has a type
 			}
 		}
 		if (!names.isEmpty()) {
 			throw new NumberNotAnsweredException(MessageFormat.format(ResourceController.newInstance().getBundle(
-					unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString(message), String.join(", ", names)), otherAlgorithm);
+					unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString(message), String.join(", ", names)), otherAlgorithm && !untyped);
 		}
 	}
 }
