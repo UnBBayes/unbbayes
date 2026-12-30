@@ -89,6 +89,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.ssbn.bayesballalgorithm.BayesBallSSBNGenerator;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.NewProbabilities;
@@ -861,6 +862,58 @@ public class BeliefsViewTest {
 		large.setFewerSteps(shares, 32);
 		assertTrue(QueryProblem.reason(large, shares.getMFrag().getMultiEntityBayesianNetwork(), new Words(Locale.ENGLISH))
 				.endsWith(" With fewer entities in the knowledge base, it gets smaller."));
+	}
+
+	@Test
+	public void anUncertainFindingNextToANumberIsSaidAndShown() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		on(() -> {
+			ResidentNode cooling = editor.getModel().getDomainResidentNode("Cooling");
+			ObjectEntityInstance r1 = editor.getModel().getObjectEntityContainer().getEntityInstanceByName("R1");
+			float[] chances = new float[cooling.getPossibleValueListIncludingEntityInstances().size()];
+			Arrays.fill(chances, 1f / chances.length);
+			List<Float> numbers = new ArrayList<Float>();
+			for (float chance : chances) {
+				numbers.add(chance);
+			}
+			cooling.addRandomVariableFinding(new RandomVariableFinding(cooling, new ObjectEntityInstance[] {r1},
+					new SoftEvidenceEntity("uncertain", numbers, false), editor.getModel()));
+			return null;
+		});
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(status(), status().endsWith("The evidence of Cooling(R1) is uncertain, and that isn't possible in a network with a number."));
+			assertEquals("What helps: a node for the reading, with a table that says how often it is wrong.",
+					((JTextArea) part("queryHelp")).getText());
+			assertFalse(part("queryOptions").isVisible());
+			picture("uncertain");
+			press("queryShowEvidence");
+			layOut(editor);
+			assertTrue("the observations of Cooling show", isShown(part("evidencePanel")));
+			assertEquals("Cooling", editor.getEvidenceTree().getSelected().getName());
+			return null;
+		});
+	}
+
+	@Test
+	public void anAlgorithmThatDoesNotKnowNumbersHasALinkToTheOptions() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ISSBNGenerator usual = commands().getSSBNGenerator();
+		commands().setSSBNGenerator(new BayesBallSSBNGenerator());
+		try {
+			ask("Alarm", "R1");
+			on(() -> {
+				assertTrue(part("queryOptions").isVisible());
+				assertFalse(part("queryHelp").isVisible());
+				assertFalse(part("queryShowEvidence").isVisible());
+				picture("algorithm");
+				return null;
+			});
+		} finally {
+			commands().setSSBNGenerator(usual);
+		}
 	}
 
 	/** Copies a file, with one text in it replaced. */

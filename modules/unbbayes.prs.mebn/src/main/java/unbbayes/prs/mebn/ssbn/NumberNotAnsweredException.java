@@ -15,8 +15,16 @@ public class NumberNotAnsweredException extends MEBNException {
 
 	private static final long serialVersionUID = 1L;
 
-	private NumberNotAnsweredException(String message) {
+	private final boolean otherAlgorithm;
+
+	private NumberNotAnsweredException(String message, boolean otherAlgorithm) {
 		super(message);
+		this.otherAlgorithm = otherAlgorithm;
+	}
+
+	/** @return whether another algorithm, one that knows numbers, can answer. If not, the model has to change first */
+	public boolean anotherAlgorithmCan() {
+		return otherAlgorithm;
 	}
 
 	/** {@link #check(MultiEntityBayesianNetwork)} for the models of these questions. */
@@ -33,7 +41,7 @@ public class NumberNotAnsweredException extends MEBNException {
 	 * @throws NumberNotAnsweredException if a node of the model stands for a number; the message names all of them
 	 */
 	public static void check(MultiEntityBayesianNetwork mebn) throws NumberNotAnsweredException {
-		check(mebn, "NumbersNotAnswered", node -> node.getNumber() != null || node.isNumberWithoutType());
+		check(mebn, "NumbersNotAnswered", true, node -> node.getNumber() != null || node.isNumberWithoutType());
 	}
 
 	/**
@@ -41,10 +49,10 @@ public class NumberNotAnsweredException extends MEBNException {
 	 * @throws NumberNotAnsweredException if it isn't known what kind of number a node stands for; the message names all of them
 	 */
 	public static void checkTypes(MultiEntityBayesianNetwork mebn) throws NumberNotAnsweredException {
-		check(mebn, "NumbersWithoutType", ResidentNode::isNumberWithoutType);
+		check(mebn, "NumbersWithoutType", false, ResidentNode::isNumberWithoutType);
 	}
 
-	private static void check(MultiEntityBayesianNetwork mebn, String message, Predicate<ResidentNode> isRefused) throws NumberNotAnsweredException {
+	private static void check(MultiEntityBayesianNetwork mebn, String message, boolean otherAlgorithm, Predicate<ResidentNode> isRefused) throws NumberNotAnsweredException {
 		List<String> names = new ArrayList<String>();
 		for (ResidentNode node : mebn.getDomainResidentNodes()) {
 			if (isRefused.test(node)) {
@@ -53,7 +61,7 @@ public class NumberNotAnsweredException extends MEBNException {
 		}
 		if (!names.isEmpty()) {
 			throw new NumberNotAnsweredException(MessageFormat.format(ResourceController.newInstance().getBundle(
-					unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString(message), String.join(", ", names)));
+					unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString(message), String.join(", ", names)), otherAlgorithm);
 		}
 	}
 }
