@@ -472,8 +472,11 @@ public class UnBBayesFrame extends JFrame {
 		parts.add(mainToolBar);
 		parts.add(windowTabs.getStrip());
 		JInternalFrame front = desktop.getSelectedFrame();
+		PartKeys own = front == null ? null : PartKeys.under(front);
 		if (front == null) {
 			parts.add(startPage);
+		} else if (own != null) { // such as the MEBN editor, whose header and table are parts of their own
+			parts.addAll(Arrays.asList(own.getParts()));
 		} else {
 			EditorColumns columns = showingColumns(front.getContentPane());
 			parts.addAll(columns != null ? columns.getParts() : Collections.singletonList((JComponent) front.getContentPane()));

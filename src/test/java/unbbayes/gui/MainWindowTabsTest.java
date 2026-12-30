@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import javax.swing.JButton;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import java.util.List;
@@ -283,9 +284,12 @@ public class MainWindowTabsTest {
 				}
 			});
 			List<Integer> expected = new ArrayList<Integer>();
-			for (int i = 1; i <= count[0]; i++) {
-				int step = modifiers == 0 ? i : -i;
-				expected.add(Math.floorMod(parts + step, frame.keyParts().length));
+			JComponent[] all = frame.keyParts();
+			for (int i = 1; expected.size() < count[0]; i++) {
+				int at = Math.floorMod(parts + (modifiers == 0 ? i : -i), all.length);
+				if (all[at].isShowing()) {
+					expected.add(at);
+				}
 			}
 			assertEquals(when + (modifiers == 0 ? ", F6" : ", Shift+F6"), expected, seen);
 		}
@@ -299,6 +303,35 @@ public class MainWindowTabsTest {
 			}
 		}
 		return -1;
+	}
+
+	/** As the MEBN editor: keys of its own, with parts that the main window doesn't know, one of them taken out. */
+	@Test
+	public void anEditorsOwnPartsStandBetweenTheToolBarAndTheTabs() throws Throwable {
+		open("new");
+		JButton[] buttons = {new JButton("header"), new JButton("canvas"), new JButton("table"), new JButton("panel")};
+		EdtTestSupport.runOnEdt(() -> {
+			JPanel editor = new JPanel();
+			JComponent[] parts = new JComponent[buttons.length];
+			for (int i = 0; i < parts.length; i++) {
+				parts[i] = new JPanel();
+				parts[i].add(buttons[i]);
+				if (i != 2) { // the closed table
+					editor.add(parts[i]);
+				}
+			}
+			PartKeys.install(editor, parts);
+			JInternalFrame window = new JInternalFrame("editor", true, true);
+			window.add(editor);
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.setSize(1200, 800);
+			frame.setVisible(true);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("tool bar, tabs, and the editor's four", 6, frame.keyParts().length));
+		focus(buttons[0]);
+		roundBothWays(buttons[0], "an editor's own parts");
 	}
 
 	@Test

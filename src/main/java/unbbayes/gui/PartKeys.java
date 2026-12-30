@@ -34,6 +34,9 @@ public final class PartKeys {
 	 */
 	public static final String FIRST = "PartKeys.first";
 
+	/** On the component that the keys are installed on, the keys: an outer window finds them there. */
+	private static final String INSTALLED = "PartKeys.installed";
+
 	private final Supplier<JComponent[]> current;
 	/** Where the focus was in each part. Weak, so that a part's old content isn't kept. */
 	private final WeakHashMap<Component, Integer> last = new WeakHashMap<Component, Integer>();
@@ -62,8 +65,34 @@ public final class PartKeys {
 	 */
 	public static PartKeys install(JComponent window, Supplier<JComponent[]> current) {
 		PartKeys keys = new PartKeys(current);
+		window.putClientProperty(INSTALLED, keys);
 		keys.listen(window);
 		return keys;
+	}
+
+	/**
+	 * @return the keys of an editor inside this component that shows, such as the MEBN editor, or null. A window around
+	 *         it goes through that editor's parts, between its own.
+	 */
+	static PartKeys under(Container in) {
+		for (Component child : in.getComponents()) {
+			if (!child.isVisible()) {
+				continue;
+			}
+			Object keys = child instanceof JComponent ? ((JComponent) child).getClientProperty(INSTALLED) : null;
+			if (keys == null && child instanceof Container) {
+				keys = under((Container) child);
+			}
+			if (keys != null) {
+				return (PartKeys) keys;
+			}
+		}
+		return null;
+	}
+
+	/** @return the parts of this moment */
+	JComponent[] getParts() {
+		return current.get();
 	}
 
 	/**
@@ -96,11 +125,16 @@ public final class PartKeys {
 				|| from == null || !SwingUtilities.isDescendingFrom(from, window)) {
 			return false;
 		}
+		for (Container outer = window.getParent(); outer != null; outer = outer.getParent()) {
+			if (outer instanceof JComponent && ((JComponent) outer).getClientProperty(INSTALLED) != null) {
+				return false; // the window around goes through these parts too
+			}
+		}
 		JTable table = (JTable) SwingUtilities.getAncestorOfClass(JTable.class, from);
 		if (table != null && table.isEditing() && !TableKeys.counted(table)) {
 			return true;
 		}
-		Component next = move(table != null ? table : from, e.isShiftDown() ? -1 : 1);
+		Component next = move(table != null ? table : from, e.isShiftDown() ? -1 : 1, window);
 		if (next != null) {
 			next.requestFocusInWindow();
 		}
@@ -109,6 +143,11 @@ public final class PartKeys {
 
 	/** @return what gets the focus after this component, one part further; null if no part can have it */
 	Component move(Component from, int step) {
+		return move(from, step, null);
+	}
+
+	/** @param inside if not null, a part that was taken out of this component, such as a closed table, is skipped */
+	private Component move(Component from, int step, Component inside) {
 		JComponent[] parts = current.get();
 		int at = -1;
 		for (int i = 0; i < parts.length; i++) {
@@ -121,7 +160,8 @@ public final class PartKeys {
 			at = 0; // from outside, back goes to the last part
 		}
 		for (int i = 1; i <= parts.length; i++) {
-			Component target = targetIn(parts[Math.floorMod(at + step * i, parts.length)]);
+			JComponent part = parts[Math.floorMod(at + step * i, parts.length)];
+			Component target = inside == null || SwingUtilities.isDescendingFrom(part, inside) ? targetIn(part) : null;
 			if (target != null) {
 				return target;
 			}
