@@ -374,9 +374,6 @@ public class ModelController {
 			try {
 				MEBNQueryService service = newQueryService();
 				SSBN answer = service.generateSSBN(queries, getKnowledgeBase(), generator, cancelled);
-				if (generator instanceof IMediatorAwareSSBNGenerator) {
-					((IMediatorAwareSSBNGenerator) generator).setMediator(null); // the check shows nothing
-				}
 				service.checkFindingsTogether(answer, getKnowledgeBase(), generator, cancelled);
 				return answer;
 			} catch (QueryCancelledException e) {

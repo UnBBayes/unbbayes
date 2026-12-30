@@ -134,8 +134,6 @@ public final class HeadlessMebn {
 		private final File knowledgeBaseFile;
 		private final String modelSha256;
 		private final String knowledgeBaseSha256;
-		/** The hashes of the findings of calls that can be true together, so that they are checked once. */
-		private final java.util.Set<String> findingsTrueTogether = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 		Model(MultiEntityBayesianNetwork mebn, File knowledgeBaseFile, String modelSha256, String knowledgeBaseSha256) {
 			this.mebn = mebn;
@@ -1112,13 +1110,8 @@ public final class HeadlessMebn {
 				}
 				LaskeySSBNGenerator generator = newGenerator(opt.prune, opt.maxCells);
 				SSBN ssbn = service.generateSSBN(queries, kb, generator);
-				// a call that changes the model before it asks (whenReady) can't use what another one found
-				if (opt.whenReady != null || !model.findingsTrueTogether.contains(findingsHash)) {
-					service.checkFindingsTogether(ssbn, kb, generator, null); // before the answers, which take its warning
-					if (opt.whenReady == null && ssbn != null && !ssbn.isFindingsImpossible() && !isNotChecked(ssbn)) {
-						model.findingsTrueTogether.add(findingsHash);
-					}
-				}
+				// Checked on every call: the model, its findings and the knowledge base file may all change between two of them
+				service.checkFindingsTogether(ssbn, kb, generator, null); // before the answers, which take its warning
 				Result result = answers(ssbn, questions, opt, model, findingsHash);
 				refuseContradictions(ssbn, mebn, questions.get(0)); // after the answers, whose own message is closer to the question
 				result.knowledgeBaseProblems = Collections.unmodifiableList(problems);
@@ -1188,11 +1181,6 @@ public final class HeadlessMebn {
 		throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, "The findings have probability zero under the model, so "
 				+ q.node + "(" + String.join(",", q.arguments) + ") has no posterior: the model rules out "
 				+ (findings.size() == 1 ? "the finding " : "these findings, alone or together: ") + String.join("; ", findings));
-	}
-
-	private static boolean isNotChecked(SSBN ssbn) {
-		return ssbn != null && ssbn.getWarningList() != null
-				&& ssbn.getWarningList().stream().anyMatch(w -> w.getCode() == SSBNWarning.FINDINGS_NOT_CHECKED);
 	}
 
 	/**

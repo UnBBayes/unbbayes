@@ -1,31 +1,38 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.exception.ImpossibleNumbersException;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.prs.mebn.ssbn.pruner.IPruner;
+import unbbayes.prs.mebn.ssbn.pruner.impl.PruneStructureImpl;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.util.Debug;
 
 /**
  * Whether all the findings of a model can be true together (#4652). The network of a question has only the findings that bear on it, so
- * findings elsewhere that can't all be true would go unseen, and the question would get numbers. When the answer's network lacks a finding,
- * this builds one more network, that asks about every finding (the findings and their ancestors), and looks at the probability of its
- * findings. The answer's own network, and so its numbers, stay as they are.
+ * findings elsewhere that can't all be true would go unseen, and the question would get numbers. Unless nothing was pruned from the answer's
+ * network and every finding is in it, this builds one more network, that keeps every finding and its ancestors, and looks at the probability
+ * of its findings. The answer's own network, and so its numbers, stay as they are.
  */
 final class FindingsTogether {
 
@@ -35,28 +42,39 @@ final class FindingsTogether {
 	/**
 	 * Sets {@link SSBN#isFindingsImpossible()} on the answer, or adds a {@link SSBNWarning#FINDINGS_NOT_CHECKED} warning when the findings
 	 * can't be checked together, as when their network is too large: a question isn't refused for that.
+	 * <p>
+	 * A plug-in's generator (MEDG, MSSBN, Gibbs sampling, Noisy-MAX) is left alone: it may read the parents or fill the tables in its
+	 * own way, so what a plain generator builds says nothing about its model. On MEDG's fisher example it calls possible findings
+	 * impossible.
 	 *
 	 * @throws QueryCancelledException if the user stopped the question
 	 */
 	static void check(SSBN answer, MEBNQueryService service, KnowledgeBase knowledgeBase, ISSBNGenerator generator,
 			BooleanSupplier cancelled) throws QueryCancelledException {
-		if (answer == null || !(generator instanceof LaskeySSBNGenerator) || answer.getProbabilisticNetwork() == null
+		if (answer == null || !(generator instanceof LaskeySSBNGenerator) || !((LaskeySSBNGenerator) generator).isAnsweringNumbers()
+				|| answer.getProbabilisticNetwork() == null
 				|| answer.getQueryList() == null || answer.getQueryList().isEmpty()) {
 			return;
 		}
 		MultiEntityBayesianNetwork mebn = answer.getQueryList().get(0).getResidentNode().getMFrag().getMultiEntityBayesianNetwork();
 		List<RandomVariableFinding> findings = findings(mebn);
-		if (containsAll(answer.getProbabilisticNetwork(), findings)) {
-			return; // the answer's own network says whether they can be true
+		LaskeySSBNGenerator laskey = (LaskeySSBNGenerator) generator;
+		boolean pruning = Boolean.valueOf(laskey.getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_PRUNE));
+		if (findings.isEmpty() || !pruning && containsAll(answer.getProbabilisticNetwork(), findings)) {
+			// nothing was cut from the answer's network, so it says whether they can be true
+			return;
 		}
+		LaskeySSBNGenerator own = checkGenerator(laskey);
 		Set<SSBN> before = new HashSet<SSBN>(mebn.getGeneratedSSBNs());
+		ProbabilisticNetwork net = null;
 		try {
+			// One of the question's own nodes, asked anew: the generator reads every finding by itself. More questions would add nothing
+			// about the findings, and MEDG's utility tables, that don't add up to 1, would stop a plain generator
+			Query asked = answer.getQueryList().get(0);
 			List<Query> queries = new ArrayList<Query>();
-			for (RandomVariableFinding finding : findings) {
-				queries.add(service.createQuery(mebn, finding.getNode().getName(), arguments(finding)));
-			}
-			SSBN all = service.generateSSBN(queries, knowledgeBase, generator, cancelled);
-			ProbabilisticNetwork net = all.getProbabilisticNetwork();
+			queries.add(new Query(asked.getResidentNode(), new ArrayList<OVInstance>(asked.getArguments())));
+			SSBN all = service.generateSSBN(queries, knowledgeBase, own, cancelled);
+			net = all.getProbabilisticNetwork();
 			if (all.getNumbers() != null && all.getNumbers().hasObservedNumber()) {
 				return; // the core has checked the findings then
 			}
@@ -83,6 +101,56 @@ final class FindingsTogether {
 			notChecked(answer, e);
 		} finally {
 			mebn.getGeneratedSSBNs().retainAll(before);
+			if (net != null) {
+				dropTables(net);
+			}
+		}
+	}
+
+	/**
+	 * A plain generator with the caller's limits. The caller's own one is not run a second time: a plug-in's may do more than build a
+	 * network, such as open a window (MEDG).
+	 */
+	private static LaskeySSBNGenerator checkGenerator(LaskeySSBNGenerator callers) {
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+		LaskeySSBNGenerator own = new LaskeySSBNGenerator(parameters);
+		own.setPruneStructure(PruneStructureImpl.newInstance(Collections.<IPruner> singletonList(FindingsTogether::keepFindings)));
+		own.setMaxTableCells(callers.getMaxTableCells());
+		own.setMaxJunctionTreeCells(callers.getMaxJunctionTreeCells());
+		own.setCountingChains(callers.getCountingChains());
+		own.setLogEnabled(false);
+		return own;
+	}
+
+	/**
+	 * Removes what says nothing about whether the findings can be true: every node that is neither a finding, nor a question, nor above one
+	 * of them. Cutting more, as a question's own network does, would separate findings from what links them.
+	 */
+	private static void keepFindings(SSBN ssbn) {
+		Set<INode> kept = new HashSet<INode>(ssbn.getFindingList());
+		for (Query query : ssbn.getQueryList()) {
+			kept.add(query.getSSBNNode());
+		}
+		kept.addAll(MSeparationUtility.newInstance().getAllAncestors(kept));
+		Set<INode> removed = new HashSet<INode>(ssbn.getSimpleSsbnNodeList());
+		removed.removeAll(kept);
+		ssbn.removeAll(removed);
+	}
+
+	/**
+	 * Frees the large tables of the check's network. A node's compiler keeps the last node it built, and with it the network, so the
+	 * network alone may stay in memory while the question is answered.
+	 */
+	private static void dropTables(ProbabilisticNetwork net) {
+		net.setJunctionTree(null);
+		for (Node node : net.getNodes()) {
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).setAssociatedClique(null);
+			}
 		}
 	}
 

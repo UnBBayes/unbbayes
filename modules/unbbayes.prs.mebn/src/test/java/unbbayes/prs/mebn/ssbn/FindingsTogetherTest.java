@@ -75,8 +75,72 @@ public class FindingsTogetherTest extends NumberTestModel {
 		assertTrue(result.getWarnings().toString(), result.getWarnings().toString().contains("weren't checked together"));
 	}
 
+	/** Lamp and Siren both follow Alarm, Echo follows Siren: nothing observed lies between them. */
+	private void moreCopies() throws Exception {
+		MFragOf more = mfrag("More", "x:T");
+		more.bool("Lamp", "x").setTableFunction(copyOf("Alarm"));
+		more.bool("Siren", "x").setTableFunction(copyOf("Alarm"));
+		more.input("Alarm", "x");
+		MFragOf echo = mfrag("Echoes", "x:T");
+		echo.bool("Echo", "x").setTableFunction(copyOf("Siren"));
+		echo.input("Siren", "x");
+	}
+
+	private static String copyOf(String parent) {
+		return "if any x have ( " + parent + " = true ) [ true = 1, false = 0 ] else [ true = 0, false = 1 ]";
+	}
+
+	private void assertRefused(String... asked) throws Exception {
+		for (String node : asked) {
+			try {
+				run(node, "T0");
+				fail(node);
+			} catch (HeadlessMebnException e) {
+				assertEquals(node, ErrorCode.IMPOSSIBLE_EVIDENCE, e.getCode());
+			}
+		}
+	}
+
 	@Test
-	public void aModelKeepsWhatItFoundForTheNextQuestion() throws Exception {
+	public void findingsOfOneCauseThatIsNotObservedAreRefused() throws Exception {
+		moreCopies();
+		find("Bell", "true", "T0");
+		find("Lamp", "false", "T0");
+		assertRefused("Weather", "Bell", "Lamp", "Alarm");
+	}
+
+	@Test
+	public void findingsWithAnUnobservedNodeBetweenThemAreRefused() throws Exception {
+		moreCopies();
+		find("Alarm", "true", "T0");
+		find("Echo", "false", "T0");
+		assertRefused("Weather", "Echo");
+	}
+
+	@Test
+	public void findingsAddedToALoadedModelAreChecked() throws Exception {
+		HeadlessMebn.Model model = new HeadlessMebn.Model(mebn, null, "", "");
+		Question weather = new Question("Weather", new String[] { "T0" });
+		find("Alarm", "true", "T0");
+		HeadlessMebn.query(model, null, null, Collections.singletonList(weather), new Options());
+		for (HeadlessMebn.Finding finding : new HeadlessMebn.Finding[] { findings().get(0) }) {
+			unbbayes.prs.mebn.RandomVariableFinding added = HeadlessMebn.toFinding(mebn, finding);
+			added.getNode().addRandomVariableFinding(added);
+		}
+		HeadlessMebn.query(model, null, null, Collections.singletonList(weather), new Options());
+		unbbayes.prs.mebn.RandomVariableFinding added = HeadlessMebn.toFinding(mebn,
+				new HeadlessMebn.Finding("Bell", new String[] { "T0" }, "false"));
+		added.getNode().addRandomVariableFinding(added);
+		try {
+			HeadlessMebn.query(model, null, null, Collections.singletonList(weather), new Options());
+			fail();
+		} catch (HeadlessMebnException e) {
+			assertEquals(e.getMessage(), ErrorCode.IMPOSSIBLE_EVIDENCE, e.getCode());
+		}
+	}
+
+	@Test
+	public void aModelNeverKeepsAnAnswerForTheNextQuestion() throws Exception {
 		find("Alarm", "true", "T0");
 		HeadlessMebn.Model model = new HeadlessMebn.Model(mebn, null, "", "");
 		for (int i = 0; i < 2; i++) {
