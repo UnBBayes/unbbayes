@@ -1,6 +1,6 @@
 # MEBN editor 2.0: UX spec
 
-**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-29 — **Owner:** Org · Product designer
+**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-30 — **Owner:** Org · Product designer
 
 > **This page replaces the first spec (#2230).** Rommel asked for a new design as part of the product-wide revamp
 > (#1768). He approved the direction and the teal pills on 2026-12-23, after seeing the mockups (#2206).
@@ -121,7 +121,7 @@ nodes of this MFrag in rows, each centred:
   nodes when it has none.
 - **A long row** of any kind goes on in a second one when it is wider than the canvas. For resident nodes the second row is still above everything that they point to.
 - **One step back.** The status line says *Nodes arranged.* with an **Undo** link, and *Edit › Undo* does the same. The link goes
-  away at the next change to the MFrag. If nothing had to move, it says *The nodes were already arranged.*
+  away at the next change. If nothing had to move, it says *The nodes were already arranged.*
 - **Nothing else changes:** the selection, the zoom, the arcs and the other MFrags stay. While a question runs, *Arrange* is disabled.
 
 **Opening a saved model.** The file doesn't change until you save.
@@ -567,17 +567,14 @@ The pictures use the example `ServerRoom`: a room's cooling may be broken, and s
 - **New limits ask only if an observation is outside them:** *Change Reading?*, with *Reading has no value above 25 °C.* and the observations that go away.
 - **The button that keeps things is the main one.** Enter and Esc press it.
 
-#### Undo
+#### Taking a number's change back
 
 **Each change on this page is one step of Undo and Redo,** in *Edit* and as **Undo** in the status line: another kind of values, a limit, the unit, *Whole numbers only*, the steps, the ends of steps, the
 distribution, and an observation that was added or removed.
 
 - **One step brings everything back:** the values, the table with text that wasn't applied yet, and the observations that went away with the change.
-- **This is new work.** Today the new editor can undo only the places of nodes and the text of a table. Its other changes to the model empty the list of steps. The changes of a number need a step that keeps the node and its
-  observations as they were.
 - **Undo of an observation stays in the *Evidence* tab,** and goes to the node there, because the canvas doesn't show observations.
-- **A change that can't be undone still ends the list,** as today: loading or clearing evidence, or deleting an MFrag. The question before a number changes says *Undo brings everything back.* only because it is true at that moment.
-- A change of a node with states can use the same step. That isn't needed for #4151. Where the step is used, *This can't be undone.* goes from the question.
+- **The steps of the whole editor,** and what has no Undo, are in [Undo](#undo).
 
 #### Its distribution
 
@@ -832,6 +829,115 @@ Star Trek has 8 MFrags. In one picture the names are 4.8 points high. In two the
 - **Other ways to larger names,** alone or together with this one: the two boxes of *Show*, the tall shape, moving frames closer by hand, and a page on its side.
 
 **Keyboard and screen reader:** the arrow keys go from frame to frame, ⌥ with an arrow moves one, Enter opens it in *Model*, and the menu key has *Hide*. A frame is read as *Starship_MFrag, 5 residents, 3 inputs, 3 context nodes, 4 variables*.
+
+## Undo
+
+**The job:** *I deleted or changed something and want it back, without closing the model.* Today only *Arrange*, a frame moved in the map and the
+changes of [a number](#a-number-as-a-resident-node) can be undone. Any other change empties the list, so one new node takes away the steps before it.
+From 2.0 on, adding, renaming and deleting are steps too ([#4820](https://github.com/UnBBayes/unbbayes/issues/4820)).
+
+**After Delete,** *Edit* names the step, and the status line offers it:
+
+![After: CloakMode was deleted; Edit is open with Undo deletion of CloakMode, and the status line offers Undo](../assets/design/mebn-editor-2/light/43-undo-menu.png#only-light)
+![After: CloakMode was deleted; Edit is open with Undo deletion of CloakMode, and the status line offers Undo](../assets/design/mebn-editor-2/dark/43-undo-menu.png#only-dark)
+
+**After Undo,** the node is back with its arcs, its table and its observations. It is selected, and the status line says what was undone:
+
+![After: CloakMode is back in its MFrag and selected](../assets/design/mebn-editor-2/light/44-undone.png#only-light)
+![After: CloakMode is back in its MFrag and selected](../assets/design/mebn-editor-2/dark/44-undone.png#only-dark)
+
+### The steps and their names
+
+*Edit* writes the name after *Undo* or *Redo* (*Desfazer*, *Refazer*), so each is a noun in lower case. {0} is the name alone, without arguments.
+
+| What the user did | One step | Name | In Portuguese |
+|---|---|---|---|
+| Moved nodes by hand | One drag, of one node or several, with the nodes that the editor pushed apart after it ([#4917](https://github.com/UnBBayes/unbbayes/issues/4917)) | move of {0} · move of {0} nodes | movimento de {0} · movimento de {0} nós |
+| Aligned or spaced nodes | One command | alignment of {0} nodes · spacing of {0} nodes | alinhamento de {0} nós · espaçamento de {0} nós |
+| *Arrange*, or moved a frame in the map | One press, one drag | Arrange · Move frame, as today | Organizar · Mover quadro |
+| Renamed a node, a variable, an MFrag or the model | The name, with every table, formula and input node that follows it, and the text of an open table | rename of {0} to {1} | mudança de nome de {0} para {1} |
+| Wrote a description | One visit to the field, not each letter | description of {0} | descrição de {0} |
+| Gave a colour, or took it away | One choice | colour of {0} · colour of {0} nodes | cor de {0} · cor de {0} nós |
+| Changed a number's values, unit, steps or distribution, or an observation | As [today](#taking-a-numbers-change-back) | values of {0}, … | valores de {0}, … |
+| Added, removed or ordered states, or changed the kind of values | One change in *States* | values of {0} | valores de {0} |
+| *Apply* in a table | One press | table of {0} | tabela de {0} |
+| Added a node or an MFrag | One click with the tool. Giving it a name is the next step | new node {0} · new input node · new context node · new MFrag {0} | novo nó {0} · novo nó de entrada · novo nó de contexto · nova MFrag {0} |
+| Drew an arc | One arc | arc {0} → {1} | arco {0} → {1} |
+| Deleted | One press of *Delete*, whatever was selected, with all that went away or changed with it | deletion of {0} · deletion of {0} elements · deletion of arc {0} → {1} | exclusão de {0} · exclusão de {0} elementos · exclusão do arco {0} → {1} |
+| *Cut* and *Paste* | One each. *Paste* takes along a variable that it had to add | cut of {0} · cut of {0} nodes · paste of {0} · paste of {0} nodes | recorte de {0} · recorte de {0} nós · colagem de {0} · colagem de {0} nós |
+| Changed arguments, a variable's type, a condition, or what an input node stands for | One change | arguments of {0} · type of {0} · condition in {0} · input node {0} | argumentos de {0} · tipo de {0} · condição em {0} · nó de entrada {0} |
+
+- **A long name is cut** with … so that the menu's line has at most 40 letters after *Undo*. The status line has the whole name.
+- **"Spacing", not "distribution":** in this program a distribution is always one of probabilities.
+- **While typing** in a field or a table, ⌘Z or Ctrl+Z takes back the typing, as in every text field. Outside it, the same keys take back the last step.
+- **Not a step, and the list stays:** *Copy*, selecting, zooming, showing another MFrag, the nodes that move apart when an MFrag opens, asking a question, and saving.
+  After *Save* the steps are still there. Back at the saved state, the model counts as saved.
+- **Nothing changed, no step:** a drag back to the same place, or a name typed again as it was.
+
+### What Undo and Redo do on screen
+
+- **They show what changed.** The editor opens the MFrag, selects what came back or changed, and scrolls to it. After Undo of something new, nothing is selected and the canvas has the focus.
+- **Places know their MFrag.** Today showing another MFrag forgets the places before *Arrange*. From now on Undo goes back to that MFrag.
+- **Arrange, then a drag:** the first Undo takes back the drag, the second one *Arrange*.
+- **From *Beliefs*** Undo goes to *Model*, or to *Evidence* for an observation. The beliefs are marked as out of date, as after any change.
+- **It comes back as it was:** its place, colour, description, arguments, states, table (with text that wasn't applied yet), arcs in both directions, observations, its place in the lists,
+  and every formula, table and input node that used it. No copy with another name.
+- **The status line** says *Undone: deletion of CloakMode.* After Redo it says again what the step said, *Deleted CloakMode(st).*, as today. After each step it offers **Undo**, until the next change. It is read aloud, like every result.
+- **During a question** *Undo* and *Redo* wait, like the other changes ([Asking a question](#asking-a-question)).
+
+### The question before deleting
+
+**It comes when it comes today:** when a table, a distribution or observations are lost, or when something else in the model uses what is deleted. A node without any of that goes at once, and so does an arc, because tables keep their text. *Cut* asks in the same way.
+The question stays although Undo exists, because the loss can be in an MFrag that isn't on screen. Only its end changes:
+
+![After: the question before CloakMode is deleted, which ends with Undo brings everything back](../assets/design/mebn-editor-2/light/42-delete-question.png#only-light)
+![After: the question before CloakMode is deleted, which ends with Undo brings everything back](../assets/design/mebn-editor-2/dark/42-delete-question.png#only-dark)
+
+| Question | Its last line today | Its last line with Undo |
+|---|---|---|
+| *Delete {0}?* · *Delete {0} elements?* | *This can't be undone.* | *Undo brings everything back.* |
+| The same, when other nodes use it | *The model can still be saved, but these nodes will say something else. Delete anyway?* | *Undo brings everything back.* The title has already asked, so it isn't asked twice |
+| *Delete {0} and all its nodes?* (an MFrag) | *This can't be undone.* | Then *You lose:* with at most five lines, the tables and nodes elsewhere that use its nodes, and *Undo brings everything back.* |
+| Arguments, states and types, where they ask | *This can't be undone.* | *Undo brings everything back.* |
+| A [plug-in's node](#plug-ins) is among them, *Identity node* too | *This can't be undone.* | Always asks, and says *This can't be undone, because {0} is a plug-in's node.* |
+| *Delete {0} and what goes with it: {1}?* (an entity) | *This can't be undone.* | The same until 2.1 |
+
+- The buttons stay **Delete** and **Cancel**. Cancel is the main one and has the focus; Esc presses it, and the focus goes back to where it was.
+- **The last line changes only together with the step.** A part that isn't built yet keeps *This can't be undone.*, and no build promises an Undo that doesn't exist.
+
+In Portuguese:
+
+![After: the question and the menu in Portuguese](../assets/design/mebn-editor-2/light-pt/42-delete-question.png#only-light)
+![After: the question and the menu in Portuguese](../assets/design/mebn-editor-2/dark-pt/42-delete-question.png#only-dark)
+
+![After: Edit in Portuguese, after CloakMode was deleted](../assets/design/mebn-editor-2/light-pt/43-undo-menu.png#only-light)
+![After: Edit in Portuguese, after CloakMode was deleted](../assets/design/mebn-editor-2/dark-pt/43-undo-menu.png#only-dark)
+
+### What stays without Undo
+
+| What | Why | What the user sees |
+|---|---|---|
+| Loading, replacing or clearing evidence; another knowledge base | The knowledge base itself changes, and it can be a program outside UnBBayes | The question of today where something is lost |
+| What a plug-in changes, and its nodes | The editor can't know everything a plug-in keeps | For a node, the question above |
+| Links to an ontology (PR-OWL 2) | They live in the ontology | A node that has such a link comes back with it. If it can't, the question says *This can't be undone.* |
+| Entities and their instances | In MEBN 2.1 | The question of today |
+
+- **These actions empty the list,** because the steps before them may no longer fit. If there were any, the status line adds *Earlier changes can't be undone any more.* after its own message.
+- An action that isn't a step yet does the same. The release notes list what has no Undo.
+
+### Parts, in order
+
+| Part | Steps | Release |
+|---|---|---|
+| 1 | Nodes moved by hand, aligned and spaced; the places know their MFrag | 2.0 |
+| 2 | Names, descriptions, colours; states and *Apply* in a table, which the step for a number can hold already | 2.0 |
+| 3 | Nothing on screen: a node that is kept and put back with all its links | 2.0 |
+| 4 | Adding and deleting nodes and arcs, *Cut* and *Paste* | 2.0 |
+| 5 | Adding and deleting an MFrag | 2.0 |
+| 6 | Arguments, types, conditions and what an input node stands for | 2.0 if it is ready, else 2.1. Until then they empty the list, and the status line says so |
+| 7 | Entities and instances | 2.1 |
+
+None of them holds the first release candidate. Each part changes the last line of its own questions.
 
 ## Options
 
@@ -1144,11 +1250,12 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 | 11 | PR-OWL 2 and MEDG on the new extension points (#2217, #2218) | 4, 5 | TL |
 | 12 | Tutorials and pictures, in English and Portuguese (#2885) | what ships | auto |
 | 13 | Numbers (#4151), in [five parts](#in-which-order) | 4, 5, 7 | TL |
+| 14 | [Undo](#undo) for adding, renaming and deleting (#4820), in [parts](#parts-in-order); 1 to 5 before the final 2.0 | 13 | TL |
 
 **When this page merges,** 1, 1b and 2 can start side by side; 1b merges after 1, whose tests guard it. 6b starts once Table scale agrees.
 
 **Smallest version to release:** 1 to 7 with 1b, 5b and 6b, then 12 (the tutorials that people start with, #2885), parts 1 to 3 of 13 (the
-numbers, #4151), #3281 (the options) and the switch (#2967). If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
+numbers, #4151), parts 1 to 5 of 14 ([Undo](#undo), not needed for a release candidate), #3281 (the options) and the switch (#2967). If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
 options dialog instead. Piece 3 tests all three. If 5c is late, *New* opens an empty model with the small card that is built now. If 8b is
 late, the classic editor, one setting away, has its MTheory view.
 
@@ -1271,6 +1378,11 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | and {0} more | e mais {0} |
 | These tables use what you delete, and will have a problem until you correct them: {0}. | Estas tabelas usam o que você vai excluir e terão um problema até você corrigi-las: {0}. |
 | This can't be undone. | Não dá para desfazer. |
+| Undo brings everything back. (in its place, once the change is a step of Undo) | Desfazer traz tudo de volta. |
+| Delete {0} and all its nodes? | Excluir {0} e todos os seus nós? |
+| These input nodes stand for {0}, and will be empty: · These context nodes have {0} in their formulas: | Estes nós de entrada representam {0} e vão ficar vazios: · Estes nós de contexto têm {0} em suas fórmulas: |
+| This can't be undone, because {0} is a plug-in's node. | Não dá para desfazer, porque {0} é um nó de plug-in. |
+| Earlier changes can't be undone any more. | As mudanças anteriores não podem mais ser desfeitas. |
 | Ordered (such as time steps) · To change this, delete its entities first. | Ordenado (como passos de tempo) · Para mudar isto, exclua antes as entidades dele. |
 | {0} already has the value {1}. Remove it first. · Replace {0}? | {0} já tem o valor {1}. Remova-o antes. · Substituir {0}? |
 | Uncertain evidence… · What do your numbers say? | Evidência incerta… · O que os seus números dizem? |
@@ -1353,7 +1465,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | {0} observations go away too: {1}. | {0} observações também são apagadas: {1}. |
 | These tables may use its states and need a look: {0}. · These conditions use it and need a look: {0}. | Estas tabelas podem usar os estados e precisam ser conferidas: {0}. · Estas condições usam o nó e precisam ser conferidas: {0}. |
 | Undo brings everything back. | Desfazer traz tudo de volta. |
-| Undone: {0}. (in the status line, with the name of the step) | Desfeito: {0}. |
+| Undone: {0}. (in the status line, with the name of the step; the names are in [Undo](#the-steps-and-their-names)) | Desfeito: {0}. |
 | values of {0} · unit of {0} · steps of {0} · ends of the steps of {0} · distribution of {0} · observation of {0} (steps, after *Undo* in the menu) | valores de {0} · unidade de {0} · passos de {0} · fins dos passos de {0} · distribuição de {0} · observação de {0} |
 | Give {0} states? · Give it states · Keep the number · Its limits and its distribution go away. | Dar estados a {0}? · Dar estados · Manter o número · Os limites e a distribuição são apagados. |
 | Change {0}? · Change and remove them · Keep it as it is · {0} has no value below {1}. · {0} has no value above {1}. | Mudar {0}? · Mudar e apagar · Manter como está · {0} não tem valor abaixo de {1}. · {0} não tem valor acima de {1}. |
@@ -1444,6 +1556,9 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - With uncertain evidence on *Cooling(R1)*, a question about *Temperature(R1)* stops with the sentence above, and *Show the evidence* leads to it.
 - Each number is written as the language writes it, and *29,3* and *29.3* are the same observation in both languages.
 - Each interface pull request has the designer's `Design: ok`.
+- **Undo:** for each step in [the table](#the-steps-and-their-names) and every example model, Undo gives the same model and the same saved file as before, and Redo the same as after the step. For deleting, a question gives the same answer as before.
+- No question says *Undo brings everything back.* for a change that Undo can't take back, and none says *This can't be undone.* for one that it can.
+- Undo after a change in another MFrag shows that MFrag, with what came back selected.
 
 ## Decisions taken here
 
@@ -1471,13 +1586,16 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D20 | The question to try fills *Ask* in, and the user asks | Asking at once, which shows an answer but not how to ask |
 | D21 | The full MTheory places its frames to fill a page, by the best of four orders, and can't be edited | The model's own order alone. It is one of the four, so the result is never smaller in the shape that is wanted, and the tree finds an MFrag anyway |
 | D22 | The PDF is written by a small class of our own | A library, for a drawing of shapes and words; or SVG, which LaTeX doesn't take as it is |
+| D23 | The question before deleting stays, and ends with *Undo brings everything back.* | No question once Undo exists. A deletion can break tables in MFrags that aren't on screen, and a later action without Undo would make it final |
+| D24 | Adding a node and naming it are two steps | One step, which would take the node away when only its name was wrong |
+| D25 | An action without Undo empties the list, and the status line says so | Keeping the earlier steps, which may no longer fit the model; or emptying it in silence, as today |
 
 ## About the pictures
 
 They are painted off screen by `tools/design-mockups/MebnEditor2Mockups.java` on `DesignKit.java`, the parts every module's
 mockups share. The model, findings and probabilities are what UnBBayes 4.50.0 with MEBN 1.23.0 gives for `examples/mebn/StarTrek`
 with `KnowledgeBase_Situation1.plm`; `17` is painted by `CoreFamilyMockups.java`, and its beliefs after the added
-observation come from the same network. In `07` and `31`, the files are made up. The small pictures in `11` and `33` are drawn by `MTheoryMockups.java` from the example models: `mtheories.txt` has every node, place and arc, as MEBN reads them. `34` to `41` come from it too, and `36`, `37`, `40` and `41` are the saved pictures, with fewer colours to keep this page light. Picture `30` leaves out the question to try, which would stand above the list of nodes. In `32`, the open MFrag comes from it as well, at 76%, and *true* 85.0% is the engine's answer to its question. In `20`, two observations were changed to make them differ from the file. In `21`, the new script was translated by hand by the design note's rules, because the translator doesn't exist yet, and
+observation come from the same network. In `07` and `31`, the files are made up. The small pictures in `11` and `33` are drawn by `MTheoryMockups.java` from the example models: `mtheories.txt` has every node, place and arc, as MEBN reads them. `34` to `41` come from it too, and `36`, `37`, `40` and `41` are the saved pictures, with fewer colours to keep this page light. `42` to `44` delete *CloakMode* from the same StarTrek model: the tables and input nodes in the question are the ones that MEBN names. Picture `30` leaves out the question to try, which would stand above the list of nodes. In `32`, the open MFrag comes from it as well, at 76%, and *true* 85.0% is the engine's answer to its question. In `20`, two observations were changed to make them differ from the file. In `21`, the new script was translated by hand by the design note's rules, because the translator doesn't exist yet, and
 the 419,904 numbers are 4 states × (6 species × 3 kinds of harm)⁴. `22` is the example of the numeric nodes page, for any machine.
 `23` to `29` are painted by `MebnNumberMockups.java` and show `examples/mebn/ServerRoom`. The answer in `27` is that of MEBN 1.26.0 on UnBBayes 4.53.0, with *Reading(S3) = 29.3* added. The numbers in `28` are the engine's, for a table with the average of five readings.
 The states in `24` and the end at 25 °C in `25` are made up. The plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions
