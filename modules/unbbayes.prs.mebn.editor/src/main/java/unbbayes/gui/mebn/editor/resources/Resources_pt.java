@@ -717,6 +717,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"builtArcsOne", "1 arco"},
 			{"builtArcsMany", "{0} arcos"},
 			{"beliefsNodeGone", "{0} n\u00e3o est\u00e1 mais no modelo."},
+			{"beliefsEntityGone", "{0} n\u00e3o est\u00e1 mais na base de conhecimento."},
 			{"beliefsStale", "O modelo mudou depois desta resposta."},
 			{"print", "Imprimir\u2026"},
 			{"showLog", "Mostrar log"},

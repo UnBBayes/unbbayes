@@ -148,6 +148,7 @@ class BeliefsView extends JPanel {
 	private final JPanel numberPart = new JPanel(new BorderLayout());
 	/** How an observation of the chosen number is added. */
 	private final JPanel measured = column();
+	private final JLabel knowTitle = new JLabel();
 	private transient NumberAnswerPanel numberPanel;
 	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
 	private final Runnable numberReady = this::showNumbers;
@@ -322,14 +323,14 @@ class BeliefsView extends JPanel {
 		close.setName("beliefsClose");
 		value.setName("beliefsValue");
 		value.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(6), 0));
-		JLabel knowTitle = new JLabel(words.get("beliefsKnowTitle"));
+		knowTitle.setText(words.get("beliefsKnowTitle"));
 		knowTitle.setName("beliefsKnowTitle");
-		JButton addObservation = Look.button("beliefsAddObservation", words.get("beliefsAddObservation"), null);
+		JButton addObservation = Look.link("beliefsAddObservation", words.get("beliefsAddObservation"));
 		addObservation.addActionListener(e -> host.addObservation(answer.residentOf(canvas.getSelectedNode()),
 				answer.entitiesOf(canvas.getSelectedNode())));
-		addTo(measured, space(10), knowTitle, space(4), addObservation);
+		addTo(measured, space(20), knowTitle, space(4), addObservation);
 		close.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(8), 0));
-		addTo(details, name, space(12), value, bars, numberPart, close, measured, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
+		addTo(details, name, space(12), value, bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, measured, space(20), dependsHead, space(4), dependsNone, depends);
 		panel.setName("beliefsPanel");
 		panel.setContent(details);
 		panel.addCloseListener(e -> columns().setPanelOpen(false));
@@ -980,6 +981,7 @@ class BeliefsView extends JPanel {
 		Look.theme(changed, Font.PLAIN, 0, false);
 		Look.theme(fromKnowledgeBase, Font.PLAIN, -1, true);
 		Look.theme(dependsTitle, Font.BOLD, 0, false);
+		Look.theme(knowTitle, Font.BOLD, 0, false);
 		Look.theme(dependsNone, Font.PLAIN, 0, true);
 		Look.theme(elsewhereText, Font.PLAIN, 0, false);
 	}

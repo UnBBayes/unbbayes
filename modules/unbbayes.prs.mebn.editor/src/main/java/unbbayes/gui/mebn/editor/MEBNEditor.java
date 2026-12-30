@@ -2066,6 +2066,19 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** @return the first of these entities that the form of an observation of the node can't offer any more; null if it has all */
+	private String goneFrom(ResidentNode node, List<String> names) {
+		List<OrdinaryVariable> arguments = node.getOrdinaryVariableList();
+		for (int i = 0; i < names.size(); i++) {
+			String name = names.get(i);
+			if (i >= arguments.size()
+					|| evidence.entitiesFor(arguments.get(i)).stream().noneMatch(entity -> entity.getName().equalsIgnoreCase(name))) {
+				return name;
+			}
+		}
+		return null;
+	}
+
 	/** What the <i>Beliefs</i> view asks for. */
 	private class BeliefsHost implements BeliefsView.Host {
 
@@ -2091,9 +2104,15 @@ public class MEBNEditor extends JPanel {
 				status.setText(words.get("beliefsNodeGone", node.getName()));
 				return;
 			}
+			String gone = goneFrom(node, entities); // deleted or renamed since the question
+			if (gone != null) {
+				status.setText(words.get("beliefsEntityGone", gone), words.get("askAgain"), () -> MEBNEditor.this.askAgain(false));
+				return;
+			}
 			header.views.setSelectedIndex(0);
 			leaveAsk(false);
 			canvas.quietly(() -> open(node));
+			selectionChanged(); // the canvas and its title are about the node: a later edit is then no new choice that closes the form
 			evidenceTree.select(node); // observations are on this tab
 			for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
 				if (sideBar.getComponentAt(tab) == evidenceTree) {

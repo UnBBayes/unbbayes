@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
 import com.formdev.flatlaf.util.UIScale;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.CellRendererPane;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
@@ -188,6 +189,9 @@ public class BeliefsViewTest {
 	}
 
 	private static void layOut(Container parent) {
+		if (parent instanceof CellRendererPane) {
+			return; // its stamps are laid out when they are painted
+		}
 		parent.doLayout();
 		for (Component child : parent.getComponents()) {
 			if (child instanceof Container) {
@@ -361,17 +365,32 @@ public class BeliefsViewTest {
 			assertEquals("R1", ((Entity) ((JComboBox<?>) part("argument")).getSelectedItem()).getName());
 			JTextField field = (JTextField) part("number", JTextField.class);
 			field.setText("28");
+			picture("form");
 			press("addObservation");
 			return null;
 		});
 		on(() -> {
 			assertEquals(before + 1, countObservations());
+			layOut(editor);
+			picture("added");
+			assertTrue("the form stays", isShown(part("evidencePanel")));
 			assertTrue(status(), buttons((Container) editor).stream().anyMatch(button -> "Ask again".equals(((AbstractButton) button).getText())));
 			pressStatus("Ask again");
 			return null;
 		});
 		waitUntil(() -> beliefs().getAnswer() != null && answer().getNodes().stream()
 				.anyMatch(n -> answer().isObservedNumber(n) && answer().nameOf(n).equalsIgnoreCase("Temperature(R1)")));
+		// the answer stays after an entity that it is about has gone, and no other entity takes its place
+		on(() -> {
+			Node reading = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Reading(S3)")).findFirst().get();
+			beliefs().choose(reading);
+			commands().removeEntityInstance(commands().getModel().getObjectEntityContainer().getEntityInstanceByName("S3"));
+			layOut(editor);
+			press("beliefsAddObservation");
+			assertEquals("S3 isn't in the knowledge base any more.", status());
+			assertTrue("the answer still shows", isShown(part("beliefsNumber")));
+			return null;
+		});
 	}
 
 	/**
@@ -425,6 +444,7 @@ public class BeliefsViewTest {
 	private void picture(String name) throws Exception {
 		String where = System.getProperty("pictures");
 		if (where != null) {
+			editor.addNotify(); // without it the rows of a tree are painted empty
 			for (int twice = 0; twice < 2; twice++) { // sizes from before the texts were set are still kept here
 				invalidate(editor);
 				layOut(editor);
