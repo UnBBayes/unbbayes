@@ -1,9 +1,15 @@
-# The tries by hand of the new MEBN editor (issue #2967): a real mouse on the Windows app as built. Started by hand and before a
-# release, not on each pull request.
+# The tries with a real mouse on the Windows app as built: the new MEBN editor (issue #2967) or the plug-in manager (#4938).
+# Started by hand and before a release, not on each pull request.
 name: Windows tries
 
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: What to try
+        type: choice
+        options: [mebn-editor, plugin-manager]
+        default: mebn-editor
 
 permissions:
   contents: read
@@ -27,21 +33,35 @@ jobs:
         shell: bash
         env:
           MVN: mvn
+          WHAT: ${{ inputs.what }}
         run: |
           set -euo pipefail
           mvn -B -q -DskipTests install assembly:single
           tools/release/desktop/build-plugins.sh
           tools/release/desktop/package.sh app-image windows-x64
+          if [ "$WHAT" = plugin-manager ]; then
+            mvn -B -q -DskipTests -f modules/pom.xml -pl unbbayes.metaphor -am package assembly:single
+          fi
 
       - name: The tries
+        if: inputs.what == 'mebn-editor'
         shell: bash
         run: tools/hand-tries/run.sh
+
+      - name: The plug-in manager's tries
+        if: inputs.what == 'plugin-manager'
+        shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: python tools/hand-tries/plugin-tries.py
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pictures
-          path: target/hand-tries/*/pictures
+          path: |
+            target/hand-tries/*/pictures
+            target/plugin-tries/pictures
 
       - if: always()
         uses: ./.github/actions/maven-cache-save

@@ -542,7 +542,7 @@ public class MEBNEditor extends JPanel {
 		return mfrags == 0 ? words.get("mfragsNone") : words.count("mfrags", mfrags);
 	}
 
-	private void addMFrag() {
+	void addMFrag() {
 		if (waits()) {
 			return;
 		}

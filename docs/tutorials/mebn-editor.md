@@ -24,7 +24,7 @@ A *multi-entity Bayesian network* (MEBN) says this once, for any patient. A piec
 
 ## 1. Make a new model
 
-In UnBBayes, open **File > New...** and choose **MEBN**. Click **Add an MFrag**. In the panel on the right, type the name `Flu`
+In UnBBayes, open **File > New...** and choose **MEBN**. The page **New MTheory** opens. Click **Add an MFrag** on it: a new model opens in a tab beside the page, with its first MFrag. In the panel on the right, type the name `Flu`
 and press Enter.
 
 ## 2. Add the type Patient
