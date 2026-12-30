@@ -102,14 +102,7 @@ public class NodeFormulaTree{
 	public NodeFormulaTree copy(Node owner) throws OVDontIsOfTypeExpected {
 		Object what = nodeVariable;
 		if (nodeVariable instanceof ResidentNodePointer) {
-			ResidentNodePointer original = (ResidentNodePointer) nodeVariable;
-			ResidentNodePointer pointer = new ResidentNodePointer(original.getResidentNode(), owner);
-			for (int i = 0; i < Math.min(original.getNumberArguments(), pointer.getNumberArguments()); i++) {
-				if (original.getArgument(i) != null) {
-					pointer.addOrdinaryVariable(original.getArgument(i), i);
-				}
-			}
-			what = pointer;
+			what = ((ResidentNodePointer) nodeVariable).copy(owner);
 		}
 		NodeFormulaTree copy = new NodeFormulaTree(name, type, subType, what);
 		copy.mnemonic = mnemonic;
