@@ -6,8 +6,11 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -60,6 +63,21 @@ public class SameNameAssetTest {
 			}
 		}
 		assertTrue("no clique to check", held >= 3);
+	}
+
+	/** A clique asked for with the nodes of another network is built of this network's nodes, each variable once. */
+	@Test
+	public void aCliqueAskedForWithOtherNodesHoldsEachVariableOnce() {
+		List<INode> asked = Arrays.<INode>asList(node("A"), node("C"));
+		Collection<Clique> cliques = algorithm.new JTConditionalProbabilityExtractor()
+				.getCliquesContainingAllNodes(net, asked, Integer.MAX_VALUE);
+		assertEquals(1, cliques.size());
+		Set<String> names = new HashSet<String>();
+		for (Node node : cliques.iterator().next().getNodesList()) {
+			assertTrue(node.getName() + " twice", names.add(node.getName()));
+			assertSame(net.getNode(node.getName()), node);
+		}
+		assertTrue(names.toString(), names.containsAll(Arrays.asList("A", "C")));
 	}
 
 	/** A variable kept as permanent evidence twice, by two node objects, is kept once. */

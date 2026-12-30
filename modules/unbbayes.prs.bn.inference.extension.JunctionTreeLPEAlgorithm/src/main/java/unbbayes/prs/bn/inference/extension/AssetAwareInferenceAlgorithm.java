@@ -2996,6 +2996,14 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 				return Collections.emptyList();
 			}
 			
+			// the caller may give nodes of another network: the clique built below must hold this network's ones (issue #37)
+			List<INode> ownNodes = new ArrayList<INode>(nodes.size());
+			for (INode node : nodes) {
+				Node own = singleEntityNetwork.getNode(node.getName());
+				ownNodes.add(own == null ? node : own);
+			}
+			nodes = ownNodes;
+			
 			Clique newClique = null;	// the clique to return
 			
 			// obtain the clique containing most of the nodes, and add nodes one-by-one to the clique to return
