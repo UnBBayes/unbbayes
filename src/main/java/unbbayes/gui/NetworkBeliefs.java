@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import javax.swing.Action;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.beans.PropertyVetoException;
@@ -1366,11 +1367,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		 * shown. While one is open, a decision that is made has none either, as only the plan can tell whether its number holds.
 		 */
 		private void blockWhatFollows() {
-			for (Node node : getNodes()) {
-				if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence()) {
-					openDecision = openDecision == null ? node.getName() : openDecision;
-					block(node);
-				}
+			List<Node> open = getNodes().stream().filter(node -> node instanceof DecisionNode && !((DecisionNode) node).hasEvidence())
+					.collect(Collectors.toList());
+			open.forEach(this::block);
+			if (!open.isEmpty()) { // the sentences name the one that is made first, by the arcs; without such an order, the first here
+				openDecision = DecisionOrder.of(getNodes()).getDecisions().stream().filter(open::contains).findFirst()
+						.<Node>map(Function.identity()).orElse(open.get(0)).getName();
 			}
 			if (openDecision != null) {
 				getNodes().stream().filter(node -> node instanceof DecisionNode).forEach(blocked::add);
