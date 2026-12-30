@@ -14,6 +14,8 @@ import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
@@ -37,6 +39,7 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
@@ -76,7 +79,8 @@ public class LearnStep implements LearningStep {
 	final LearnChoices choices = new LearnChoices();
 
 	private final Page page = new Page();
-	private final JLabel title = new JLabel(), subtitle = new JLabel();
+	private final JLabel title = new JLabel();
+	private final Text subtitle = new Text();
 	private final Map<LearningMethod, MethodRow> methods = new EnumMap<LearningMethod, MethodRow>(LearningMethod.class);
 	private final JButton moreMethods = link("moreMethods");
 	private final JPanel otherMethods = column();
@@ -85,11 +89,12 @@ public class LearnStep implements LearningStep {
 	private final JButton earlier = new JButton(), later = new JButton(), recommendedMethod = new JButton(),
 			orderRight = new JButton();
 	private final Warning orderWarning = new Warning();
-	private final JLabel scoreName = new JLabel(), scoreText = new JLabel();
+	private final JLabel scoreName = new JLabel();
+	private final Text scoreText = new Text();
 	private final JComboBox<LearningScore> scores = new JComboBox<LearningScore>();
 	private final JButton moreSettings = link("moreSettings");
 	private final JCheckBox check = new JCheckBox();
-	private final JLabel checkText = new JLabel();
+	private final Text checkText = new Text();
 	private final Map<LearningSetting, Field> fields = new EnumMap<LearningSetting, Field>(LearningSetting.class);
 	private final JCheckBox turning = new JCheckBox(), noLimit = new JCheckBox();
 	private final JPanel more = column();
@@ -221,8 +226,8 @@ public class LearnStep implements LearningStep {
 			}
 		});
 		score.add(scores);
-		score.add(scoreText);
-		top.add(score, BorderLayout.CENTER);
+		top.add(score, BorderLayout.WEST);
+		top.add(scoreText, BorderLayout.CENTER);
 		moreSettings.addActionListener(e -> {
 			showMore = !showMore;
 			refresh();
@@ -239,7 +244,7 @@ public class LearnStep implements LearningStep {
 			refresh();
 		});
 		checkArea.add(left(check));
-		JPanel under = left(checkText);
+		JPanel under = fill(checkText);
 		under.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(24), 0, 0));
 		checkArea.add(under);
 		settings.add(checkArea);
@@ -300,7 +305,8 @@ public class LearnStep implements LearningStep {
 		chips.getActionMap().put("later", down);
 		orderCard.add(chips);
 		orderWarning.setName("orderWarning");
-		orderWarning.label.setText(words.getString("orderNotSet"));
+		orderWarning.title.setText(words.getString("orderNotSetTitle"));
+		orderWarning.text.setText(words.getString("orderNotSet"));
 		orderCard.add(orderWarning);
 		JPanel answers = row(FlowLayout.LEFT);
 		recommendedMethod.setName("useRecommendedMethod");
@@ -491,7 +497,8 @@ public class LearnStep implements LearningStep {
 		earlier.setEnabled(at > 0);
 		later.setEnabled(at >= 0 && at < order.size() - 1);
 		orderWarning.setVisible(!choices.isOrderSet());
-		orderWarning.label.setForeground(palette.text());
+		orderWarning.title.setForeground(palette.text());
+		orderWarning.text.setForeground(palette.text());
 		orderRight.setVisible(!choices.isOrderSet());
 		recommendedMethod.setVisible(!choices.isOrderSet());
 	}
@@ -560,12 +567,52 @@ public class LearnStep implements LearningStep {
 		return row;
 	}
 
+	private static JPanel fill(JComponent component) {
+		JPanel row = new JPanel(new BorderLayout());
+		row.setOpaque(false);
+		row.add(component);
+		return row;
+	}
+
+	/** A sentence that takes as many lines as its width asks for. */
+	private static final class Text extends JTextArea {
+		private static final long serialVersionUID = 1L;
+
+		Text() {
+			setLineWrap(true);
+			setWrapStyleWord(true);
+			setEditable(false);
+			setFocusable(false);
+			setOpaque(false);
+			setBorder(null);
+			setMinimumSize(new Dimension(UIScale.scale(80), UIScale.scale(16)));
+			addComponentListener(new ComponentAdapter() {
+				private int width;
+
+				@Override
+				public void componentResized(ComponentEvent e) {
+					// the height follows the width
+					if (getWidth() != width) {
+						width = getWidth();
+						revalidate();
+					}
+				}
+			});
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			setFont(LearnStep.font(Font.PLAIN, 0f));
+		}
+	}
+
 	/** A method to choose: its name, and one or two lines about it. */
 	private final class MethodRow extends JPanel {
 		private static final long serialVersionUID = 1L;
 		private final LearningMethod method;
 		final JRadioButton button = new JRadioButton();
-		private final JLabel about = new JLabel();
+		private final Text about = new Text();
 
 		MethodRow(LearningMethod method) {
 			super(new BorderLayout());
@@ -609,7 +656,8 @@ public class LearnStep implements LearningStep {
 	private final class Field extends JPanel {
 		private static final long serialVersionUID = 1L;
 		private final LearningSetting setting;
-		private final JLabel label = new JLabel(), hint = new JLabel();
+		private final JLabel label = new JLabel();
+		private final Text hint = new Text();
 		private final JTextField field = new JTextField(8);
 
 		Field(LearningSetting setting) {
@@ -705,13 +753,16 @@ public class LearnStep implements LearningStep {
 	/** A sentence that asks for attention, with a shape and words, never the colour alone. */
 	private static final class Warning extends JPanel {
 		private static final long serialVersionUID = 1L;
-		final JLabel label = new JLabel();
+		final JLabel title = new JLabel();
+		final Text text = new Text();
 
 		Warning() {
-			super(new BorderLayout());
+			super(new BorderLayout(0, UIScale.scale(2)));
 			setOpaque(false);
 			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(12), UIScale.scale(8), UIScale.scale(12)));
-			add(label);
+			title.setFont(font(Font.BOLD, 0f));
+			add(title, BorderLayout.NORTH);
+			add(text, BorderLayout.CENTER);
 		}
 
 		@Override

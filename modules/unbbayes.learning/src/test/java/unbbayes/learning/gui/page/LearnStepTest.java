@@ -260,17 +260,22 @@ public class LearnStepTest {
 		try {
 			for (boolean dark : new boolean[] { false, true }) {
 				UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
-				for (String method : new String[] { "GES", "K2" }) {
-					LearnStep step = step();
-					click(step, "method." + method);
+				for (String method : new String[] { "GES", "K2", "pt-GES", "pt-K2" }) {
+					Locale locale = new Locale(method.startsWith("pt-") ? "pt" : "en");
+					LearnStep step = new LearnStep(ResourceBundle.getBundle(PageResources.class.getName(), locale),
+							data("x x x", "y y y", "x y x"));
+					click(step, "method." + method.replace("pt-", ""));
 					click(step, "moreSettings");
 					JPanel window = new JPanel(new BorderLayout());
 					window.setBackground(CanvasPalette.current().canvas());
 					window.add(step.component());
-					window.setSize(900, 900);
-					layout(window);
-					layout(window);
-					BufferedImage image = new BufferedImage(900, 900, BufferedImage.TYPE_INT_RGB);
+					// the narrow one is what is left beside the steps in the smallest window the page is made for
+					int width = method.startsWith("pt-") ? 600 : 900;
+					window.setSize(width, 1100);
+					for (int pass = 0; pass < 4; pass++) {
+						layout(window);
+					}
+					BufferedImage image = new BufferedImage(width, 1100, BufferedImage.TYPE_INT_RGB);
 					window.printAll(image.createGraphics());
 					ImageIO.write(image, "png",
 							new File(folder, (dark ? "dark-" : "light-") + "learn-" + method + ".png"));
@@ -283,6 +288,7 @@ public class LearnStepTest {
 
 	private static void layout(Component component) {
 		if (component instanceof Container) {
+			component.invalidate();
 			((Container) component).doLayout();
 			for (Component child : ((Container) component).getComponents()) {
 				layout(child);
