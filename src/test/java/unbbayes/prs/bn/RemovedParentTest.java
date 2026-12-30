@@ -151,11 +151,19 @@ public class RemovedParentTest {
 					permanent.put(node, evidence == Evidence.NONE ? null : probabilities(node, evidence));
 				}
 			}
+			// the children and their tables before: a node that stays keeps them
+			Map<Node, String> children = new LinkedHashMap<Node, String>();
+			for (Node node : chosen) {
+				children.put(node, childrenAndTables(net, node));
+			}
 			algorithm.setAsPermanentEvidence(permanent, true);
 			for (Node node : chosen) {
 				if (net.getNode(node.getName()) != null) {
 					stayed++;
 					assertNotNull("a node that stays keeps its table", ((ProbabilisticNode) node).getProbabilityFunction());
+					if (absorbed == 1) {
+						assertEquals(seed + ": children of " + node.getName(), children.get(node), childrenAndTables(net, node));
+					}
 				}
 				if (evidence == Evidence.CERTAIN) {
 					assertNull(seed + ": certain evidence takes the node out", net.getNode(node.getName()));
@@ -180,6 +188,22 @@ public class RemovedParentTest {
 		node.getProbabilityFunction().addVariable(node);
 		net.addNode(node);
 		return node;
+	}
+
+	/** The children of the model, so not the nodes added for uncertain evidence. */
+	private static String childrenAndTables(ProbabilisticNetwork net, Node node) {
+		StringBuilder ret = new StringBuilder();
+		for (Node child : node.getChildren()) {
+			if (net.isEvidenceNode(child)) {
+				continue;
+			}
+			PotentialTable table = ((ProbabilisticNode) child).getProbabilityFunction();
+			ret.append(child.getName()).append(':');
+			for (int i = 0; i < table.tableSize(); i++) {
+				ret.append(table.getValue(i)).append(' ');
+			}
+		}
+		return ret.toString();
 	}
 
 	private static void compareAfterTwoFindingsAndReset(long seed, Evidence evidence, List<Node> chosen,
