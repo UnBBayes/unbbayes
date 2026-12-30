@@ -98,12 +98,13 @@ public class HomeworkCopies {
 	/**
 	 * Starts a copy for this guest or account.
 	 *
+	 * @param author who the copy's first op is by: never the typed name, which the log would keep after the list is gone
 	 * @param client who the request's client is, for the limit on new networks
 	 * @return the new copy; empty if the link leads nowhere
 	 * @throws ActionException        {@link ActionException#INVALID_ARGUMENTS} for the name
 	 * @throws LimitExceededException if no copy can be started
 	 */
-	public Optional<Mine> start(String code, String name, String client, Ownership caller) throws ActionException {
+	public Optional<Mine> start(String code, String name, String author, String client, Ownership caller) throws ActionException {
 		Optional<HomeworkLists.Linked> linked = lists.byCode(code);
 		if (linked.isEmpty()) {
 			return Optional.empty();
@@ -116,7 +117,7 @@ public class HomeworkCopies {
 				throw refused(state, found.homework());
 			}
 			requireShare();
-			OpResult made = networks.copyGiven(typed, lists.given(found.homework().id()), client, caller);
+			OpResult made = networks.copyGiven(author, lists.given(found.homework().id()), client, caller);
 			if (!made.isAccepted()) {
 				throw new ActionException(made.code(), made.message(), made.hint());
 			}

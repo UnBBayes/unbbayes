@@ -133,7 +133,8 @@ public class HomeworkController {
 			throw ApiException.of(NetworkService.NOT_ALLOWED, "a copy of homework is a person's", "Sign in first.");
 		}
 		String client = networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For"));
-		HomeworkCopies.Mine made = call(() -> copies.start(request.code(), request.name(), client, owner))
+		HomeworkCopies.Mine made = call(
+				() -> copies.start(request.code(), request.name(), authorizer.author(caller, "anonymous"), client, owner))
 				.orElseThrow(HomeworkController::noSuchLink);
 		return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(made);
 	}

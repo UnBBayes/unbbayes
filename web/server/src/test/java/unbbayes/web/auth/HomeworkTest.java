@@ -467,4 +467,19 @@ class HomeworkTest {
 		assertEquals(200, teacher.script("PATCH", "/api/homework/" + id, "{\"due\":\"" + day(50) + "\"}").statusCode());
 		assertTrue(jdbc.queryForObject(days, Boolean.class, id));
 	}
+
+	@Test
+	void theTypedNameIsNotInTheCopysLog() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		JdbcTemplate jdbc = on.getBean(JdbcTemplate.class);
+		for (TestBrowser student : List.of(guest(), signedIn("Fabi Aluna"))) {
+			String copy = copy(student, link, "Zuleica");
+
+			assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM op WHERE network_id = ? AND position('Zuleica' IN "
+					+ "author || client_op_id || coalesce(args::text, '') || coalesce(result::text, '')) > 0", Integer.class, copy));
+			assertTrue(jdbc.queryForObject("SELECT author FROM op WHERE network_id = ?", String.class, copy)
+					.matches("(user|guest):.+"));
+		}
+	}
 }
