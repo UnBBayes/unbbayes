@@ -1,14 +1,11 @@
 package unbbayes.prs;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.Set;
 
 import org.junit.Test;
@@ -17,9 +14,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
- * Pins the equality contract documented on {@link Node} (issue #37): equality and hash
- * code follow the mutable name. If a later stage gives nodes a stable identity, these
- * expectations are the ones to revisit on purpose.
+ * Pins the equality contract documented on {@link Node} (issue #37): a node is equal only to itself, and its hash code
+ * does not depend on its name.
  */
 public class NodeEqualityContractTest {
 
@@ -30,27 +26,24 @@ public class NodeEqualityContractTest {
 	}
 
 	@Test
-	public void testEqualityFollowsTheName() {
+	public void testANodeIsEqualOnlyToItself() {
 		Node a = node("A");
 		Node b = node("A");
-		assertEquals(a, b);
-		assertEquals(a.hashCode(), b.hashCode());
-		b.setName("B");
+		assertEquals(a, a);
 		assertNotEquals(a, b);
-		assertEquals("B".hashCode(), b.hashCode());
+		assertTrue(SameName.same(a, b));
 	}
 
-	/** The documented pitfall: a node renamed inside a HashSet is no longer found there. */
+	/** A node renamed inside a HashSet is still found there. */
 	@Test
-	public void testRenamedNodeIsLostByHashSetButNotByIdentitySet() {
+	public void testRenamedNodeIsStillFoundByHashSet() {
 		Node a = node("A");
 		Set<Node> hashed = new HashSet<Node>();
-		Set<Node> identity = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 		hashed.add(a);
-		identity.add(a);
+		int hash = a.hashCode();
 		a.setName("Renamed");
-		assertFalse("HashSet looks in the bucket of the new name", hashed.contains(a));
-		assertTrue(identity.contains(a));
+		assertEquals(hash, a.hashCode());
+		assertTrue(hashed.contains(a));
 	}
 
 	/** The network's own name index follows renames (through the name-changed listener). */

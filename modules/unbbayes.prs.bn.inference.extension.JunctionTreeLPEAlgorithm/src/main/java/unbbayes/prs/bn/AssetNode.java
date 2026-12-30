@@ -296,6 +296,17 @@ public class AssetNode extends DecisionNode implements IRandomVariable {
 	}
 
 	/**
+	 * Follows {@link #equals(Object)}: asset nodes with one identifier are equal, so they have one hash code.
+	 * Set the identifier before the node goes into a hash-based collection.
+	 * 
+	 * @see java.lang.Object#hashCode()
+	 */
+	@Override
+	public int hashCode() {
+		return getInternalIdentificator();
+	}
+
+	/**
 	 * @return the internalIdentificator
 	 */
 	public int getInternalIdentificator() {
