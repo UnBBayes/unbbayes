@@ -30,6 +30,8 @@ public class FileExtensionIODelegator implements BaseIO {
 	private BaseIO lastLoadIO;
 	/** The file of that call. */
 	private File lastLoadFile;
+	/** Whether the reader of that call was picked by the file's content, among several. */
+	private boolean pickedByContent;
 
 	/**
 	 * Default constructor is not public. Use {@link #newInstance()} instead.
@@ -76,6 +78,7 @@ public class FileExtensionIODelegator implements BaseIO {
 	public Graph load(File input) throws LoadException, IOException {
 		this.lastLoadIO = null;
 		this.lastLoadFile = input;
+		this.pickedByContent = false;
 		if (this.getDelegators() == null || input == null) {
 			throw new LoadException();
 		}
@@ -93,8 +96,19 @@ public class FileExtensionIODelegator implements BaseIO {
 			if (sure == null) {
 				throw new MoreThanOneCompatibleIOException(compatibleIOs);
 			}
-			this.lastLoadIO = sure;
-			return sure.load(input);
+			try {
+				Graph read = sure.load(input);
+				this.lastLoadIO = sure;
+				this.pickedByContent = true;
+				return read;
+			} catch (IOException | RuntimeException | LinkageError e) {
+				// it knew the content but could not read it: the user chooses among the others and is told what failed
+				List<BaseIO> others = new ArrayList<BaseIO>(compatibleIOs);
+				others.remove(sure);
+				MoreThanOneCompatibleIOException ask = new MoreThanOneCompatibleIOException(e.getMessage(), e, others);
+				ask.failedIO = sure;
+				throw ask;
+			}
 		}
 		
 		throw new LoadException();
@@ -235,6 +249,16 @@ public class FileExtensionIODelegator implements BaseIO {
 	 *
 	 */
 	public class MoreThanOneCompatibleIOException extends IOException {
+		private BaseIO failedIO;
+
+		/**
+		 * @return the reader that the content picked and that then could not read the file; null if none was tried
+		 * @since 5.0.0
+		 */
+		public BaseIO getFailedIO() {
+			return failedIO;
+		}
+
 		
 		private static final long serialVersionUID = 2794093384529074900L;
 		private List<BaseIO> ios;
@@ -350,6 +374,14 @@ public class FileExtensionIODelegator implements BaseIO {
 			return java.util.Collections.emptyList();
 		}
 		return io.getLoadWarnings();
+	}
+
+	/**
+	 * @return the reader that the last {@link #load(File)} picked by the file's content among several, or null
+	 * @since 5.0.0
+	 */
+	public BaseIO getContentPick() {
+		return pickedByContent ? lastLoadIO : null;
 	}
 
 	/** @return the evidence of the last file, from the I/O that read it (#4119) */

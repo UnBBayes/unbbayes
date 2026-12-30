@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import javax.swing.SwingUtilities;
+import unbbayes.gui.OpenAs;
 import unbbayes.gui.mebn.plugin.EditorContextAware;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
@@ -223,12 +224,14 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		try {
 			graph = io.load(file);
 		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException several) {
-			BaseIO chosen = askFormat(several.getIOs());
+			// if a format was sure of the file and failed, only the common question says what failed
+			OpenAs.Read read = several.getFailedIO() == null ? null : OpenAs.read(this, file, several);
+			BaseIO chosen = several.getFailedIO() == null ? askFormat(several.getIOs()) : read == null ? null : read.io;
 			if (chosen == null) {
 				dispose();
 				return null; // the main window takes it that the user cancelled
 			}
-			graph = chosen.load(file);
+			graph = read == null ? chosen.load(file) : read.graph;
 		}
 		if (!(graph instanceof MultiEntityBayesianNetwork)) {
 			throw new IOException(words.get("notAModel", file.getName()));
