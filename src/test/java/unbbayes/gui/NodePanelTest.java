@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -252,8 +253,12 @@ public class NodePanelTest {
 		int kind = node.getColor().getRGB();
 		select(node);
 		press("editAppearance");
+		Component[] shape = new Component[1];
+		EdtTestSupport.runOnEdt(() -> shape[0] = window.getGraphPane().getComponent(0));
 		press("colour1");
 		assertEquals(0xffdcebff, node.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> assertSame("the canvas isn't drawn again, which would take the keyboard's focus", shape[0],
+				window.getGraphPane().getComponent(0)));
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		settle();
 		assertEquals(kind, node.getColor().getRGB());
@@ -282,6 +287,9 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().onShapeColorChanged(java.awt.Color.PINK));
 		assertEquals(java.awt.Color.PINK.getRGB(), first.getColor().getRGB());
 		assertEquals(java.awt.Color.PINK.getRGB(), second.getColor().getRGB());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("the nodes stay selected", net.getNodes().size(),
+				window.getGraphPane().getSelectedGroup().size()));
 		select(first);
 		press("editAppearance");
 		press("colour1");

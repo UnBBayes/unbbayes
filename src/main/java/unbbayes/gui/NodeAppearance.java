@@ -33,8 +33,6 @@ final class NodeAppearance extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	/** The colours beside the one of the node's kind, pale so that the text on them stays readable. */
-	private static final int[] OTHERS = { 0xdcebff, 0xdff5e6, 0xffe3e4, 0xede5fd, 0xe6e9f0 };
 	private static final int PURPLE = 4;
 	private static final String[] NAMES = { "colourKind", "colourBlue", "colourGreen", "colourRed", "colourPurple", "colourGrey" };
 	private static final int SIDE = 24;
@@ -61,6 +59,7 @@ final class NodeAppearance extends JPanel {
 		this.words = words;
 		setOpaque(false);
 		setName("appearance");
+		canvas.setColoursShown(() -> show(node));
 		JPanel heading = new JPanel(new BorderLayout());
 		heading.setOpaque(false);
 		heading.add(title, BorderLayout.LINE_START);
@@ -133,7 +132,6 @@ final class NodeAppearance extends JPanel {
 
 	private void colour(int rgb) {
 		canvas.recolourNode(node, rgb);
-		show(node);
 	}
 
 	/** One colour: a small square, ringed when it is the node's. */
@@ -160,7 +158,7 @@ final class NodeAppearance extends JPanel {
 
 		/** The colour the node gets: the first swatch gives it back the one of its kind. */
 		int rgb() {
-			return index == 0 ? node.getDefaultColorRGB() : 0xff000000 | OTHERS[index - 1];
+			return index == 0 ? node.getDefaultColorRGB() : 0xff000000 | CanvasPalette.nodeColourChoice(index - 1);
 		}
 
 		@Override

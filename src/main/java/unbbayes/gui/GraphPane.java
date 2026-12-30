@@ -186,6 +186,7 @@ public class GraphPane extends UCanvas {
 	/** The network shown. Other classes ask {@link #getGraph()}. */
 	private ProbabilisticNetwork net;
 
+	private transient Runnable coloursShown;
 	private JPopupMenu popup = new JPopupMenu();
 
 	public String PANEMODE_NONE = "None";
@@ -2995,7 +2996,7 @@ public class GraphPane extends UCanvas {
 		step.end();
 		if (step.canUndo() && step.isSignificant()) {
 			undoManager.addEdit(step);
-			update();
+			showColours();
 		}
 	}
 
@@ -3008,8 +3009,29 @@ public class GraphPane extends UCanvas {
 		UndoableEdit edit = recoloured(node, rgb);
 		if (edit != null) {
 			undoManager.addEdit(edit);
-			update();
+			showColours();
 		}
+	}
+
+	/**
+	 * Paints every node in its colour. Unlike {@link #update()} it leaves the shapes in place, so the selected nodes stay
+	 * selected and the keyboard stays where it is.
+	 */
+	private void showColours() {
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getNode() != null) {
+				((UShape) each).setBackColor(((UShape) each).getNode().getColor());
+			}
+		}
+		repaint();
+		if (coloursShown != null) {
+			coloursShown.run();
+		}
+	}
+
+	/** @param shown run after a node got another colour, or its old one back: for what shows the colour beside the canvas */
+	void setColoursShown(Runnable shown) {
+		coloursShown = shown;
 	}
 
 	/** @return the step that undoes the node's new colour, or null when it had that colour */
@@ -3017,7 +3039,7 @@ public class GraphPane extends UCanvas {
 		Integer before = node.getColorRGB();
 		node.setColorRGB(rgb);
 		return NodeColorEdit.between(node, before, unbbayes.util.ResourceController.newInstance()
-				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::update);
+				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::showColours);
 	}
 
 	/**
