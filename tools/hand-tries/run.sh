@@ -11,7 +11,8 @@ javac -encoding UTF-8 -d "$WORK/classes" "$ROOT/tools/hand-tries/HandTries.java"
 printf 'Premain-Class: HandTries\n' > "$WORK/manifest"
 jar --create --file "$WORK/hand-tries.jar" --manifest "$WORK/manifest" -C "$WORK/classes" .
 
-unzip -q "$ROOT"/target/desktop-release/unbbayes-*-windows-x64.zip -d "$WORK/app"
+# Git Bash on the runners has no unzip
+"$ROOT/tools/ci/unzip-any.sh" "$(echo "$ROOT"/target/desktop-release/unbbayes-*-windows-x64.zip)" "$WORK/app"
 
 # the model is copied so that nothing of the checkout is changed
 cp -r "$ROOT/examples/mebn/StarTrek" "$WORK/StarTrek"
