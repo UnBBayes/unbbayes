@@ -264,6 +264,21 @@ public class NodePanelTest {
 				((javax.swing.AbstractButton) find(columns().getNodePanel(), "colour1")).isSelected()));
 	}
 
+	@Test
+	public void colourInTheCanvasMenuIsOneStepOfUndoForAllSelectedNodes() throws Throwable {
+		Node first = net.getNodes().get(0), second = net.getNodes().get(1);
+		int kind = first.getColor().getRGB();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectAllNodes());
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().onShapeColorChanged(java.awt.Color.PINK));
+		assertEquals(java.awt.Color.PINK.getRGB(), first.getColor().getRGB());
+		assertEquals(java.awt.Color.PINK.getRGB(), second.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(kind, first.getColor().getRGB());
+		assertEquals(kind, second.getColor().getRGB());
+	}
+
 	private void press(String button) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> ((javax.swing.AbstractButton) find(columns().getNodePanel(), button)).doClick(0));
 		settle();

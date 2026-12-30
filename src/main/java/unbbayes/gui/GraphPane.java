@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import javax.swing.undo.CompoundEdit;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -2962,22 +2963,52 @@ public class GraphPane extends UCanvas {
 		return states;
 	}
 
+	/** In the new window, <i>Colour…</i> in the canvas menu is one step of <i>Undo</i>, as the node's panel is (#2986). */
+	@Override
+	public void onShapeColorChanged(Color color) {
+		if (WindowStyle.current() != WindowStyle.NEW || !isStructureEditable()) {
+			super.onShapeColorChanged(color);
+			return;
+		}
+		List<Node> chosen = new ArrayList<Node>();
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getState() == UShape.STATE_SELECTED && ((UShape) each).getNode() != null) {
+				chosen.add(((UShape) each).getNode());
+			}
+		}
+		CompoundEdit step = new CompoundEdit();
+		for (Node node : chosen) {
+			UndoableEdit edit = recoloured(node, color.getRGB());
+			if (edit != null) {
+				step.addEdit(edit);
+			}
+		}
+		step.end();
+		if (step.canUndo() && step.isSignificant()) {
+			undoManager.addEdit(step);
+			update();
+		}
+	}
+
 	/**
 	 * Gives a node a colour of its own, as one step of <i>Undo</i> (#2986). Nothing else about the node changes.
 	 *
 	 * @param rgb as {@link Node#getColorRGB()}
 	 */
 	void recolourNode(Node node, int rgb) {
-		Integer before = node.getColorRGB();
-		node.setColorRGB(rgb);
-		NodeColorEdit edit = NodeColorEdit.between(node, before,
-				unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.actions.resources.ActionResources.class.getName())
-						.getString("nodeColorEdit"),
-				this::update);
+		UndoableEdit edit = recoloured(node, rgb);
 		if (edit != null) {
 			undoManager.addEdit(edit);
 			update();
 		}
+	}
+
+	/** @return the step that undoes the node's new colour, or null when it had that colour */
+	private UndoableEdit recoloured(Node node, int rgb) {
+		Integer before = node.getColorRGB();
+		node.setColorRGB(rgb);
+		return NodeColorEdit.between(node, before, unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::update);
 	}
 
 	/**

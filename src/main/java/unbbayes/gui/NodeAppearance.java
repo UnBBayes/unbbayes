@@ -24,6 +24,7 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.DecisionNode;
 
 /**
  * The <i>Appearance</i> part of the node's panel (#2986): the node's own colour, the one of its kind or one of five others, and
@@ -35,8 +36,11 @@ final class NodeAppearance extends JPanel {
 
 	/** The colours beside the one of the node's kind, pale so that the text on them stays readable. */
 	private static final int[] OTHERS = { 0xdcebff, 0xdff5e6, 0xffe3e4, 0xede5fd, 0xe6e9f0 };
+	private static final int PURPLE = 4;
 	private static final String[] NAMES = { "colourKind", "colourBlue", "colourGreen", "colourRed", "colourPurple", "colourGrey" };
 	private static final int SIDE = 24;
+	/** Around each square, room for the outline of the focus. */
+	private static final int MARGIN = 5;
 
 	private final transient GraphPane canvas;
 	private final transient ResourceBundle words;
@@ -70,7 +74,7 @@ final class NodeAppearance extends JPanel {
 		});
 		colours.setOpaque(false);
 		colours.setLayout(new BorderLayout(0, UIScale.scale(4)));
-		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, UIScale.scale(4), 0));
+		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
 		row.setOpaque(false);
 		ButtonGroup one = new ButtonGroup();
 		for (int i = 0; i < NAMES.length; i++) {
@@ -121,7 +125,8 @@ final class NodeAppearance extends JPanel {
 		int rgb = node.getColor().getRGB();
 		swatches.get(0).getModel().getGroup().clearSelection(); // none is, after Another colour
 		for (Swatch swatch : swatches) {
-			if (new Color(swatch.rgb()).getRGB() == rgb) {
+			swatch.setVisible(swatch.offered());
+			if (swatch.offered() && new Color(swatch.rgb()).getRGB() == rgb) {
 				swatch.setSelected(true);
 				break;
 			}
@@ -146,10 +151,15 @@ final class NodeAppearance extends JPanel {
 			setContentAreaFilled(false);
 			setBorderPainted(false);
 			setFocusPainted(false);
-			setPreferredSize(UIScale.scale(new java.awt.Dimension(SIDE + 6, SIDE + 6)));
+			setPreferredSize(UIScale.scale(new java.awt.Dimension(SIDE + 2 * MARGIN, SIDE + 2 * MARGIN)));
 			setToolTipText(words.getString(NAMES[index]));
 			getAccessibleContext().setAccessibleName(words.getString(NAMES[index]));
 			addActionListener(e -> colour(rgb()));
+		}
+
+		/** A decision's own colour is as good as the purple one, which it therefore doesn't offer. */
+		boolean offered() {
+			return index != PURPLE || !(node instanceof DecisionNode);
 		}
 
 		/** The colour the node gets: the first swatch gives it back the one of its kind. */
@@ -165,14 +175,17 @@ final class NodeAppearance extends JPanel {
 			Graphics2D g2 = (Graphics2D) g.create();
 			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			CanvasPalette palette = CanvasPalette.current();
-			int at = UIScale.scale(3), side = UIScale.scale(SIDE), arc = UIScale.scale(8);
+			int at = UIScale.scale(MARGIN), side = UIScale.scale(SIDE), arc = UIScale.scale(8);
 			NodeShape shape = NodeShape.of(node);
 			g2.setColor(index == 0 ? palette.fill(shape.getPair()) : new Color(rgb()));
 			g2.fillRoundRect(at, at, side, side, arc, arc);
-			g2.setColor(isSelected() || isFocusOwner() ? palette.accent() : palette.outline());
-			g2.setStroke(new java.awt.BasicStroke(UIScale.scale(isSelected() ? 2.5f : isFocusOwner() ? 2f : 1f)));
+			g2.setColor(isSelected() ? palette.accent() : palette.outline()); // blue means: the node's colour
+			g2.setStroke(new java.awt.BasicStroke(UIScale.scale(isSelected() ? 2.5f : 1f)));
 			g2.drawRoundRect(at, at, side, side, arc, arc);
 			g2.dispose();
+			if (isFocusOwner()) {
+				PartRow.paintOutline(g, new java.awt.Rectangle(at, at, side, side), UIScale.scale(4f));
+			}
 		}
 	}
 }
