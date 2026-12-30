@@ -169,6 +169,7 @@ public class ValueTreeNetIO extends NetIO {
 						// copy information of auxNode to vtNode
 						vtNode.setName(auxNode.getName());
 						vtNode.setDescription(auxNode.getDescription());
+						vtNode.setExplanationDescription(auxNode.getExplanationDescription()); // the notes
 						vtNode.setPosition(auxNode.getPosition().getX(), auxNode.getPosition().getY());
 						// copy the states too, but states will become new shadow nodes. 
 						Map<String, IValueTreeNode> map = (Map<String, IValueTreeNode>) net.getProperty(VALUE_TREE_MAP_PROPERTY_NAME);
@@ -489,6 +490,9 @@ public class ValueTreeNetIO extends NetIO {
 		// also mark this node as %valueTreeRoot if this is a root of a value tree
 		if (node instanceof ValueTreeProbabilisticNode) {
 			stream.println("     %valueTreeRoot ");
+			// the full name, the place and the notes, as for any other node
+			saveNodeLabelAndPosition(stream, node);
+			saveNotes(stream, node.getExplanationDescription());
 			/* the states are synchronized with name of nodes, so states also have to use the name prefix */
 			StringBuffer auxString =
 				new StringBuffer("\"" + getDefaultNodeNamePrefix() + node.getStateAt(0) + "\"");

@@ -167,6 +167,8 @@ public class GuiResources extends ListResourceBundle {
 		{"nodePanelNotes","Notes"},
 		{"nodePanelNotesEmpty","What this node means, or where its numbers come from"},
 		{"nodePanelNetworkNotesEmpty","What this network is about, or where its numbers come from"},
+		{"nodePanelPlugin","Node of a plug-in"},
+		{"nodePanelOpenPanel","Open its panel"},
 		{"notesEdit","Edit Notes"},
 		{"nodePanelMoveState","Drag to move, or press Alt and an arrow key in the name"},
 		{"nodePanelStateOrder","Drag to change the order. The table follows."},
