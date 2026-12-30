@@ -13,7 +13,7 @@ permissions:
 jobs:
   tries:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,4 +42,4 @@ jobs:
         if: always()
         with:
           name: pictures
-          path: target/hand-tries/pictures
+          path: target/hand-tries/*/pictures

@@ -368,37 +368,7 @@ public final class HandTries {
 
 		for (String asked : new String[] { "HarmPotential", "DangerToSelf" }) {
 			step("answer-" + asked, () -> {
-				if (onEdt(() -> named("queryNodes") == null)) {
-					click(waitFor("Model", () -> named("viewModel")));
-					click(waitFor("Ask", () -> named("ask")));
-				}
-				javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
-				Point row = onEdt(() -> {
-					for (int i = 0; i < tree.getRowCount(); i++) {
-						Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
-						if (value != null && asked.equals(call(value, "getName"))) {
-							tree.scrollRowToVisible(i);
-							java.awt.Rectangle r = tree.getRowBounds(i);
-							Point at = tree.getLocationOnScreen();
-							return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
-						}
-					}
-					throw new AssertionError("no " + asked + " to ask about");
-				});
-				settle();
-				clickAt(row);
-				onEdt(() -> { // it may be below the fold of the panel
-					JComponent below = (JComponent) named("askNow");
-					if (below != null) {
-						below.scrollRectToVisible(new java.awt.Rectangle(below.getSize()));
-					}
-					return null;
-				});
-				settle();
-				click(waitFor("Ask now", () -> {
-					Component button = named("askNow");
-					return button != null && button.isEnabled() ? button : null;
-				}));
+				ask(asked);
 				long start = System.currentTimeMillis();
 				boolean cancel = false;
 				while (onEdt(() -> named("beliefsView") == null && named("queryMessage") == null)) {
@@ -410,6 +380,40 @@ public final class HandTries {
 				check(onEdt(() -> named("beliefsView") != null), "the beliefs show");
 			});
 		}
+
+		step("beliefs-and-back", () -> {
+			click(waitFor("Model", () -> named("viewModel")));
+			waitFor("the model", () -> named("mfragCanvas"));
+			click(waitFor("Beliefs", () -> {
+				Component button = named("viewBeliefs");
+				return button != null && button.isEnabled() ? button : null;
+			}));
+			waitFor("the beliefs", () -> named("beliefsView"));
+			picture("beliefs-again");
+			click(waitFor("Model", () -> named("viewModel")));
+			waitFor("the model", () -> named("mfragCanvas"));
+		});
+
+		step("ask-and-cancel", () -> {
+			ask("DangerToSelf");
+			click(waitFor("Cancel", () -> named("queryStop")));
+			waitFor("Ask again", () -> {
+				Component button = named("askNow");
+				return button != null && button.isEnabled() && named("queryStop") == null ? button : null;
+			});
+			check(onEdt(() -> named("beliefsView") == null), "no answer shows after Cancel");
+		});
+
+		step("save-and-close-while-asking", () -> {
+			ask("DangerToSelf");
+			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
+			picture("saved-while-asking");
+			click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
+			closeEditor();
+			open(fresh);
+			waitFor("the new editor", () -> named("mfragCanvas"));
+			maximize();
+		});
 	}
 
 	/** In today's editor: unticks <i>Open models in the classic editor</i> in its options. */
@@ -429,6 +433,41 @@ public final class HandTries {
 		click(box);
 		check(!((AbstractButton) box).isSelected(), "the box is off");
 		click(waitFor("Confirm", () -> find(c -> c instanceof AbstractButton && "Confirm".equals(((AbstractButton) c).getText()))));
+	}
+
+	/** Opens the question's panel if it is not open, chooses the node in it and presses Ask. */
+	private static void ask(String asked) throws Exception {
+		if (onEdt(() -> named("queryNodes") == null)) {
+			click(waitFor("Model", () -> named("viewModel")));
+			click(waitFor("Ask", () -> named("ask")));
+		}
+		javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
+		Point row = onEdt(() -> {
+			for (int i = 0; i < tree.getRowCount(); i++) {
+				Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
+				if (value != null && asked.equals(call(value, "getName"))) {
+					tree.scrollRowToVisible(i);
+					java.awt.Rectangle r = tree.getRowBounds(i);
+					Point at = tree.getLocationOnScreen();
+					return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
+				}
+			}
+			throw new AssertionError("no " + asked + " to ask about");
+		});
+		settle();
+		clickAt(row);
+		onEdt(() -> { // it may be below the fold of the panel
+			JComponent below = (JComponent) named("askNow");
+			if (below != null) {
+				below.scrollRectToVisible(new java.awt.Rectangle(below.getSize()));
+			}
+			return null;
+		});
+		settle();
+		click(waitFor("Ask now", () -> {
+			Component button = named("askNow");
+			return button != null && button.isEnabled() ? button : null;
+		}));
 	}
 
 	/** Makes the editor's window as large as the app. */
