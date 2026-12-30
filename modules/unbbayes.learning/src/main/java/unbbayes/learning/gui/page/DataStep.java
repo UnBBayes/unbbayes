@@ -105,7 +105,8 @@ public class DataStep implements LearningStep {
 	/** Why the last change couldn't be used, while the table stays as it was. */
 	private String refused;
 	private boolean changedByPerson;
-	private String missingRead = "";
+	/** The settings at the last reading, to tell a change from a control that was only used. */
+	private String settingsRead = "";
 	private Runnable changed = () -> {
 	};
 	/** True while the controls are set from what was read, so that doesn't read the file again. */
@@ -194,9 +195,7 @@ public class DataStep implements LearningStep {
 		missing.addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusLost(FocusEvent e) {
-				if (!missing.getText().equals(missingRead)) {
-					readAgain(Change.OTHER);
-				}
+				readAgain(Change.OTHER);
 			}
 		});
 		counts.addActionListener(e -> readAgain(counts.isSelected() ? Change.TICKED : Change.OTHER));
@@ -248,7 +247,7 @@ public class DataStep implements LearningStep {
 	}
 
 	private void readAgain(Change change) {
-		if (showing) {
+		if (showing || settings().equals(settingsRead)) {
 			return;
 		}
 		changedByPerson = true;
@@ -267,7 +266,6 @@ public class DataStep implements LearningStep {
 
 	/** Reads the file, and finds the column that counts rows when the change asks for it. */
 	private void read(LearningDataReader reader, Change change) {
-		missingRead = missing.getText();
 		refused = null;
 		try {
 			LearningData plain = reader.countColumn(null).read();
@@ -323,8 +321,7 @@ public class DataStep implements LearningStep {
 	private void show(LearningDataReader reader) {
 		showing = true;
 		try {
-			char used = data != null && refused == null ? data.getSeparator().orElse(',')
-					: reader.getSeparator().orElse(SEPARATORS[Math.max(0, separator.getSelectedIndex())]);
+			char used = data != null && refused == null ? data.getSeparator().orElse(',') : separatorOf(reader);
 			for (int i = 0; i < SEPARATORS.length; i++) {
 				if (SEPARATORS[i] == used) {
 					separator.setSelectedIndex(i);
@@ -350,9 +347,24 @@ public class DataStep implements LearningStep {
 			rows.fireTableStructureChanged();
 			fitColumns();
 			describe();
+			settingsRead = settings();
 		} finally {
 			showing = false;
 		}
+	}
+
+	/** @return what the file was separated by, also when nothing could be read from it */
+	private char separatorOf(LearningDataReader reader) {
+		try {
+			return reader.findSeparator();
+		} catch (IOException e) {
+			return SEPARATORS[Math.max(0, separator.getSelectedIndex())];
+		}
+	}
+
+	private String settings() {
+		return separator.getSelectedIndex() + "|" + names.isSelected() + "|" + missing.getText().trim() + "|"
+				+ counts.isSelected() + "|" + countColumn.getSelectedItem();
 	}
 
 	/** Says what was read: under the title, at the file's name and below the table. */

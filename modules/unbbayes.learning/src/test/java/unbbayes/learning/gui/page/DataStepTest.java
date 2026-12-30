@@ -125,6 +125,28 @@ public class DataStepTest {
 	}
 
 	@Test
+	public void afterAFailedReadTheBoxKeepsTheSeparatorTheFileWasReadBy() throws Exception {
+		DataStep step = new DataStep(words, file("a;b;c\n1;2;3\n1;2\n"), null);
+		assertEquals(1, find(step.component(), "separator", JComboBox.class).getSelectedIndex());
+
+		JTextField codes = find(step.component(), "missingCodes", JTextField.class);
+		codes.setText("-99");
+		codes.postActionEvent();
+
+		assertNotNull("still read by semicolons, so still wrong", step.problem());
+		assertNull(step.request());
+	}
+
+	@Test
+	public void enterInAnUntouchedBoxIsNoChange() throws Exception {
+		DataStep step = new DataStep(words, file("A,B\nyes,no\n"), null);
+
+		find(step.component(), "missingCodes", JTextField.class).postActionEvent();
+
+		assertEquals(false, step.hasChanges());
+	}
+
+	@Test
 	public void anErrorStaysOnThePageWithItsLine() throws Exception {
 		DataStep step = new DataStep(words, file("A,B\nyes,no\nyes\n"), null);
 		assertEquals("Line 3 has 1 value, but there are 2 columns.", step.problem());
