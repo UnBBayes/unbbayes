@@ -33,6 +33,7 @@ import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
 import { BrandMark } from '../shell/BrandMark';
 import { GALLERY, type GalleryModel } from '../gallery/gallery';
+import { GalleryCards, useGalleryModels } from '../gallery/GalleryCards';
 import { GalleryDialog } from '../gallery/GalleryDialog';
 import { AccountNetworks, rememberTab } from './AccountNetworks';
 import { EXAMPLES, type Example } from './examples';
@@ -172,12 +173,16 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
   };
 
   const busy = work.kind === 'busy';
+  const listed = useGalleryModels(fetcher ?? fetch);
   const examples = (
     <section aria-labelledby="home-examples">
       <h2 ref={examplesHeading} id="home-examples" className="home-section" tabIndex={-1}>
         <Icon name="layers-2" />
-        {messages.examplesHeading}
+        {listed ? messages.account.galleryTab : messages.examplesHeading}
       </h2>
+      {listed ? (
+        <GalleryCards messages={messages} models={listed} fetcher={fetcher} open={open} />
+      ) : (
       <ul className="home-examples">
         {EXAMPLES.map((example) => {
           const text = messages.example(example.id);
@@ -194,8 +199,10 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
           );
         })}
       </ul>
+      )}
       <p className="home-more">
-        {messages.gallery.more(MORE_MODELS)}{' '}
+        {/* with the cards, those that the gallery doesn't have */}
+        {messages.gallery.more(listed ? GALLERY.filter((model) => !listed.some((l) => l.id === model.id)).length : MORE_MODELS)}{' '}
         <button type="button" className="home-link" onClick={() => setGallery(true)} disabled={busy}>
           {messages.gallery.open}
         </button>
@@ -330,7 +337,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
         )}
 
         {state === 'on' ? (
-          <AccountNetworks messages={messages} fetcher={fetcher} gallery={examples} models={EXAMPLES.length} browsed={browsed} onBrowse={browse} />
+          <AccountNetworks messages={messages} fetcher={fetcher} gallery={examples} models={listed?.length ?? EXAMPLES.length} browsed={browsed} onBrowse={browse} />
         ) : (
           <>
             {examples}

@@ -22,6 +22,9 @@ import javax.swing.table.TableColumnModel;
  * normal header cells and groupable cells.
  */
 public class GroupableTableHeaderUI extends BasicTableHeaderUI {
+
+    /** Set this client property of the header to true to keep the name of a group in view while its columns scroll. */
+    static final String NAMES_IN_VIEW = "unbbayes.gui.table.namesInView";
     
     
 	private boolean groupHeaders;
@@ -149,6 +152,15 @@ public class GroupableTableHeaderUI extends BasicTableHeaderUI {
         Component component = renderer.getTableCellRendererComponent(
         header.getTable(), cGroup.getHeaderValue(),false, false, -1, -1);
         rendererPane.add(component);
+        if (Boolean.TRUE.equals(header.getClientProperty(NAMES_IN_VIEW))) {
+        	// centred in the part of the group that shows, so that the name is there while one of its columns is (#2987)
+        	Rectangle shown = header.getVisibleRect();
+        	int left = Math.max(cellRect.x, shown.x);
+        	int right = Math.min(cellRect.x + cellRect.width, shown.x + shown.width);
+        	if (right > left) {
+        		cellRect = new Rectangle(left, cellRect.y, right - left, cellRect.height);
+        	}
+        }
         rendererPane.paintComponent(g, component, header, cellRect.x, cellRect.y,
         cellRect.width, cellRect.height, true);
     }

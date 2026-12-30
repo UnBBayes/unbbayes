@@ -1,5 +1,7 @@
 package unbbayes.prs.bn;
 
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -120,7 +122,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 *  List of Associated separatorsMap.
 	 */
 	private Collection<Separator> separators = new ArrayList<Separator>();
-	private Map<Clique, Set<Separator>> separatorsMap = new HashMap<Clique, Set<Separator>>();
+	private Map<Clique, Set<Separator>> separatorsMap = new LinkedHashMap<Clique, Set<Separator>>();
 
 
 	private boolean isUsingSafeOrdering = true;
@@ -198,7 +200,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		separators.add(sep);
 		Set<Separator> seps = separatorsMap.get(sep.getClique1());
 		if (seps == null) {
-			seps = new HashSet<Separator>();
+			seps = new LinkedHashSet<Separator>();
 			seps.add(sep);
 			separatorsMap.put(sep.getClique1(), seps);
 		} else {
@@ -206,7 +208,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		seps = separatorsMap.get(sep.getClique2());
 		if (seps == null) {
-			seps = new HashSet<Separator>();
+			seps = new LinkedHashSet<Separator>();
 			seps.add(sep);
 			separatorsMap.put(sep.getClique2(), seps);
 		} else {
@@ -563,7 +565,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	private boolean hasLostCombination(SingleEntityNetwork network) {
 		OptionWeights weights = null;
 		int asked = 0;
-		Set<Map<DecisionNode, Integer>> known = new HashSet<Map<DecisionNode, Integer>>();
+		Set<Map<DecisionNode, Integer>> known = new LinkedHashSet<Map<DecisionNode, Integer>>();
 		for (Clique clique : cliques) {
 			PotentialTable left = probabilitiesOfChoices(clique);
 			for (int i = 0; left != null && i < left.tableSize(); i++) {
@@ -571,7 +573,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 					continue;
 				}
 				int[] states = left.getMultidimensionalCoord(i);
-				Map<DecisionNode, Integer> choices = new HashMap<DecisionNode, Integer>();
+				Map<DecisionNode, Integer> choices = new LinkedHashMap<DecisionNode, Integer>();
 				for (int k = 0; k < states.length; k++) {
 					choices.put((DecisionNode) left.getVariableAt(k), states[k]);
 				}
@@ -1221,7 +1223,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		
 		// initiate a recursive call
-		return this.getRoutesRec(from, to, new ArrayList<Clique>(), new HashSet<Clique>());
+		return this.getRoutesRec(from, to, new ArrayList<Clique>(), new LinkedHashSet<Clique>());
 	}
 	
 	/**
@@ -1236,7 +1238,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 */
 	protected Collection<List<Clique>> getRoutesRec(Clique from, Clique to, List<Clique> processingPath, Set<Clique> deadCliques) {
 		
-		Collection<List<Clique>> ret = new HashSet<List<Clique>>(); // Initialize the collection (of paths) to return
+		Collection<List<Clique>> ret = new LinkedHashSet<List<Clique>>(); // Initialize the collection (of paths) to return
 		
 		
 		// mark the current clique as "evaluated", but don't use processingPath directly, since we don't want it to be an output parameter
@@ -1247,7 +1249,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		// initialize a set of dead clique for my scope
 		// note that if a node is dead for my scope (currently processing path), it may not be dead for my upper scope (another path)
 		// that's why I must create deadNodes for my scope
-		Set<Clique> deadNodesForMyScope = new HashSet<Clique>(deadCliques);
+		Set<Clique> deadNodesForMyScope = new LinkedHashSet<Clique>(deadCliques);
 		
 		// iterate on parents
 		for (Clique parent : getParents(from)) {
@@ -1399,7 +1401,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		
 		// from pivot, visit adjacent cliques in looking for the cliques containing all nodes
 		if (cliqueOrSeparatorPivot instanceof Separator) {
-			HashSet<Clique> visited = new HashSet<Clique>();
+			HashSet<Clique> visited = new LinkedHashSet<Clique>();
 			// visit clique 1
 			maxCount -= this.visitCliquesSeparatorsContainingAllNodesRecursive(
 					((Separator)cliqueOrSeparatorPivot).getClique1(), nodes, maxCount, (List)ret, false, visited
@@ -1413,7 +1415,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 //			}
 		} else if (cliqueOrSeparatorPivot instanceof Clique) {
 			// recursively visit clique and adjacents
-			this.visitCliquesSeparatorsContainingAllNodesRecursive((Clique)cliqueOrSeparatorPivot, nodes, maxCount, (List)ret, false, new HashSet<Clique>());
+			this.visitCliquesSeparatorsContainingAllNodesRecursive((Clique)cliqueOrSeparatorPivot, nodes, maxCount, (List)ret, false, new LinkedHashSet<Clique>());
 		}
 		return ret;
 	}
@@ -1571,17 +1573,17 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		if (cliqueOrSeparator instanceof Separator) {
 			// visit clique 1
 			maxCount -= this.visitCliquesSeparatorsContainingAllNodesRecursive(
-					((Separator)cliqueOrSeparator).getClique1(), nodes, maxCount, (List)ret, true, new HashSet<Clique>()
+					((Separator)cliqueOrSeparator).getClique1(), nodes, maxCount, (List)ret, true, new LinkedHashSet<Clique>()
 				);
 			// visit clique 2 if we added less than maxCount cliques into ret
 			if (maxCount > 0) {
 				this.visitCliquesSeparatorsContainingAllNodesRecursive(
-						((Separator)cliqueOrSeparator).getClique2(), nodes, maxCount, (List)ret, true, new HashSet<Clique>()
+						((Separator)cliqueOrSeparator).getClique2(), nodes, maxCount, (List)ret, true, new LinkedHashSet<Clique>()
 					);
 			}
 		} else if (cliqueOrSeparator instanceof Clique) {
 			// recursively visit clique and adjacents
-			this.visitCliquesSeparatorsContainingAllNodesRecursive((Clique)cliqueOrSeparator, nodes, maxCount, (List)ret, true, new HashSet<Clique>());
+			this.visitCliquesSeparatorsContainingAllNodesRecursive((Clique)cliqueOrSeparator, nodes, maxCount, (List)ret, true, new LinkedHashSet<Clique>());
 		}
 		return ret;
 	}
@@ -1828,7 +1830,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		boolean ret = false;
 		
 		// keep track of cliques that were removed already, so that we don't have problems when there are duplicate cliques in the argument
-		Set<Clique> removedCliques = new HashSet<Clique>();
+		Set<Clique> removedCliques = new LinkedHashSet<Clique>();
 		
 		// we need to remove each clique and connect children to parent
 		for (Clique cliqueToRemove : cliques) {
@@ -2169,7 +2171,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		
 		// this will be the set to be returned by this method
-		Collection<Clique> ret = new HashSet<Clique>();
+		Collection<Clique> ret = new LinkedHashSet<Clique>();
 		
 		if (nodes.size() == 1) {
 			// first, search for a clique containing the node, 
@@ -2202,7 +2204,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		} else {
 			// for multiple nodes, just run this method for each node, but incrementing cliquesToIgnore
 			// use a copy, because we'll modify the content, but we don't want to change the original
-			cliquesToIgnore = new HashSet<Clique>(cliquesToIgnore);
+			cliquesToIgnore = new LinkedHashSet<Clique>(cliquesToIgnore);
 			
 			for (INode node : nodes) {
 				Collection<Clique> cliquesCurrentIteration = this.getCliquesConnectedToNodes(Collections.singletonList(node), cliquesToIgnore);

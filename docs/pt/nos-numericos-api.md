@@ -209,6 +209,14 @@ A temperatura é 75. Quão provável é um forno com defeito?
 - **Smoke** usa o próprio valor. Depois que se vê fumaça, a resposta é **aproximada** (*approximate*), e o rótulo diz qual nó e qual
   número a deixam assim. O valor exato é 82,10 %, calculado por integração numérica. Com 32 passos, o programa diz 81,77 %.
 
+Se o seu programa calcula ele mesmo uma tabela a partir do valor de um número, sem pôr fórmula no nó, diga ao Core quais
+pais ele usou: `node.setValuesUsed("Temperature")` (Core 5.0). As respostas que dependem dessa tabela passam a contar
+como aproximadas, como acima. Isso não muda nenhuma probabilidade e não é salvo com a rede.
+
+Para mostrar a resposta de um número na sua própria janela, use `unbbayes.gui.NumberAnswerPanel` (Core 5.0). Ele tem a
+curva, a média, os *9 de cada 10 casos*, a chance de um valor ou mais e, quando a resposta não é exata, o motivo. Nada
+pode ser observado nele. Chame `showNumber(node)` depois de compilar a rede e `refresh()` depois de cada cálculo.
+
 ## Próximos passos
 
 - [Nós numéricos](nos-numericos.md): como os passos são escolhidos e o que não é possível.

@@ -13,6 +13,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.hybridbn.ContinuousNode;
 
@@ -49,6 +50,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 		private final List<String> states;
 		private final NodeGroupSnapshot.TableState tables;
 
+		/** What the change after this state was taken does to the order of the states; null if it moves none. */
+		private int[] order;
+		/** What {@link #restore} has to do to the order of the states; null for none. */
+		private int[] move;
+
 		private State(Network network, Node node) {
 			this.network = network;
 			this.node = node;
@@ -63,6 +69,21 @@ public class NodeEdit extends AbstractUndoableEdit {
 			owners.add(node);
 			owners.addAll(node.getChildren());
 			this.tables = NodeGroupSnapshot.captureTables(owners);
+		}
+
+		/**
+		 * Says that the change about to be made moves the node's states to other places (#2986). Only the names don't tell
+		 * that from renaming them, which leaves the numbers, the counts and a finding where they are.
+		 *
+		 * @param order for each new place, the old place of its state, as for {@link StateOrder}
+		 */
+		public void moves(int[] order) {
+			this.order = order.clone();
+		}
+
+		/** Whether {@link #moves} was called: the change keeps every state's name, so nothing that names one is renamed. */
+		public boolean isMove() {
+			return order != null;
 		}
 
 		/** The node this state belongs to. */
@@ -121,6 +142,10 @@ public class NodeEdit extends AbstractUndoableEdit {
 					&& variable.getVectorFinding() == null) {
 				observed = node.getStateAt(variable.getEvidence());
 				negative = variable.isNegativeFinding();
+			}
+			// states that were moved are moved back, with their numbers and counts, instead of being renamed (#2986)
+			if (move != null) {
+				StateOrder.apply(network, variable, move);
 			}
 			// add or drop states at the end, as the + and − buttons do, so tables resize the
 			// same way; a node that refuses (e.g. a utility node) would loop forever
@@ -213,6 +238,14 @@ public class NodeEdit extends AbstractUndoableEdit {
 	 */
 	public static NodeEdit between(State before, String name, Object burstKey, Runnable refresh) {
 		State now = new State(before.network, before.node);
+		if (before.order != null) {
+			// restoring the state before takes the states back, restoring the state after moves them again
+			now.move = before.order;
+			before.move = new int[before.order.length];
+			for (int place = 0; place < before.order.length; place++) {
+				before.move[before.order[place]] = place;
+			}
+		}
 		if (now.sameAs(before)) {
 			return null;
 		}

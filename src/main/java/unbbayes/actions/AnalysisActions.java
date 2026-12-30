@@ -1,5 +1,6 @@
 package unbbayes.actions;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -45,7 +46,7 @@ public final class AnalysisActions {
 
 	/** The nodes named, as a set; unknown names fail. */
 	private static Set<INode> nodes(NetworkSession session, List<String> names) throws ActionException {
-		Set<INode> ret = new HashSet<INode>();
+		Set<INode> ret = new LinkedHashSet<INode>();
 		if (names != null) {
 			for (String name : names) {
 				ret.add(session.node(name));
@@ -98,7 +99,7 @@ public final class AnalysisActions {
 			disjoint("x", x, "z", z);
 			disjoint("y", y, "z", z);
 			disjoint("x", x, "y", y);
-			Set<INode> all = new HashSet<INode>(session.getNetwork().getNodes());
+			Set<INode> all = new LinkedHashSet<INode>(session.getNetwork().getNodes());
 			// One node at a time with isDSeparated, which tests the moral graph of the ancestors of
 			// x, y and z. getAllDSeparatedNodes moralises the ancestors of every node it is given and
 			// misses nodes (see the MCP prototype, #186).

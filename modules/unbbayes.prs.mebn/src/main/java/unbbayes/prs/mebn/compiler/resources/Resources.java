@@ -214,5 +214,6 @@ public class Resources extends ListResourceBundle {
 		{"NoChain.TooLarge","the chain itself is too large: more than {0} cells after {1} instances"},
 		{"NoChain.NotSmaller","the chain is not smaller than the table: {0} cells against {1}"},
 		{"NoChain.ChainCells","the chain itself is too large: {0} cells"},
+		{"AmbiguousParentsInCondition","{0} and {1} are both a parent twice for one entity, so the condition cannot tell which {0} goes with which {1}. Write the table in the new table language, which names a parent with its arguments, as in {0}(s, x)"},
 	};
 }

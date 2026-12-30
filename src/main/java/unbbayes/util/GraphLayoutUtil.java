@@ -1,5 +1,6 @@
 package unbbayes.util;
 
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +41,7 @@ public class GraphLayoutUtil {
 	 */
 	protected void createGraphLevelMatrix() {
 		// Keeps track of the nodes that have already been added to the queue (nodeAddedList[nodeIndex]=true). 
-		nodeIndexMap = new HashMap<Node, Integer>();
+		nodeIndexMap = new LinkedHashMap<Node, Integer>();
 		nodeAddedList = new boolean[network.getNodeCount()];
 		nodeLevelList = new int[network.getNodeCount()];
 		initGraphLevelMatrix();

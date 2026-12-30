@@ -28,6 +28,7 @@ import javax.swing.ScrollPaneConstants;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.gui.mebn.EditorChoice;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
@@ -57,6 +58,8 @@ class OptionsWindow extends JDialog {
 	private final ChoicePage<ISSBNGenerator> algorithms;
 	private final JCheckBox softEvidence;
 	private final JCheckBox aliases;
+	/** Null if this editor isn't installed as a plug-in, and then nothing opens models in it. */
+	private final JCheckBox classic;
 	/** What the check boxes do. */
 	private final List<JTextArea> lines = new ArrayList<JTextArea>();
 	/** Why <b>OK</b> did nothing; hidden until then. */
@@ -73,6 +76,7 @@ class OptionsWindow extends JDialog {
 		OptionStack others = new OptionStack();
 		softEvidence = addSwitch(others, "optionSoftEvidence", 0);
 		aliases = addSwitch(others, "optionAliases", 12);
+		classic = EditorChoice.installed() == null ? null : addSwitch(others, "optionClassicEditor", 12);
 
 		tabs = new TextTabs(words.get("optionsTitle"));
 		tabs.setName("optionTabs");
@@ -162,6 +166,9 @@ class OptionsWindow extends JDialog {
 		algorithms.selectInUse(controller.getSSBNGenerator());
 		softEvidence.setSelected(controller.isToIncludeSoftEvidences());
 		aliases.setSelected(controller.isPolymorphismEnabled());
+		if (classic != null) {
+			classic.setSelected(EditorChoice.isClassic());
+		}
 		say(null);
 	}
 
@@ -180,6 +187,9 @@ class OptionsWindow extends JDialog {
 		controller.setSSBNGenerator(algorithms.getSelected().getEngine());
 		controller.setToIncludeSoftEvidences(softEvidence.isSelected());
 		controller.setPolymorphismEnabled(aliases.isSelected());
+		if (classic != null) {
+			EditorChoice.setClassic(classic.isSelected());
+		}
 		setVisible(false);
 	}
 

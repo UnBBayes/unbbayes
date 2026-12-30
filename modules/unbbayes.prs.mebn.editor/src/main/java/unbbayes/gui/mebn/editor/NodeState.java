@@ -106,8 +106,13 @@ final class NodeState {
 
 	/** @return whether the node is the same in both. Observations are compared as objects: a new one with the same value is another one */
 	boolean isSameAs(NodeState other) {
+		return isSameButObservations(other) && sameObjects(observations, other.observations);
+	}
+
+	/** @return whether nothing but the node's observations can differ */
+	boolean isSameButObservations(NodeState other) {
 		return node == other.node && typeOfStates == other.typeOfStates && states.equals(other.states) && Objects.equals(number, other.number)
-				&& numberWithoutType == other.numberWithoutType && hasTableOf(other) && sameObjects(observations, other.observations);
+				&& numberWithoutType == other.numberWithoutType && hasTableOf(other);
 	}
 
 	private static boolean sameObjects(List<?> some, List<?> others) {

@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.compiler;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -317,6 +318,17 @@ CARDINALITY_COMPARISON(String b_expression, String comparisonSymbol, int arg2);
 	@Author Rommel Carvalho (rommel.carvalho@gmail.com)		
  */
 public class Compiler implements ICompiler {
+	
+	/** Thrown while a row is filled, for {@link #getCPT()} to report with the names of the two parents (#4405). */
+	private static final class AmbiguousParents extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+		private final String first;
+		private final String second;
+		private AmbiguousParents(String first, String second) {
+			this.first = first;
+			this.second = second;
+		}
+	}
 	/** This is a default instance of {@link #getTableNormalizer()} */
 	public static final ITableFunction DEFAULT_NORMALIZE_TABLE_FUNCTION = new NormalizeTableFunction();
 
@@ -856,9 +868,9 @@ public class Compiler implements ICompiler {
 				// valueCombinationiterators are the same
 				for (int j = 0; j < parents.size(); j++) {
 					List<EntityAndArguments> values = residentNameToCurrentValueMap.get(keyOfParent[j]);
-					values.add(new EntityAndArguments(currentIteratorValue.get(j), argumentsOfParent.get(j)));
+					values.add(new EntityAndArguments(currentIteratorValue.get(j), argumentsOfParent.get(j), j));
 					for (List<OVInstance> alternative : otherNamingsOfParent.get(j)) {
-						values.add(new EntityAndArguments(currentIteratorValue.get(j), alternative));
+						values.add(new EntityAndArguments(currentIteratorValue.get(j), alternative, j));
 					}
 				}
 				
@@ -907,7 +919,13 @@ public class Compiler implements ICompiler {
 				} else {
 					//	if not default, look for the column to verify
 					// the first expression to return true is the one we want
-					header = this.tempTable.getFirstTrueClause(residentNameToCurrentValueMap);
+					try {
+						header = this.tempTable.getFirstTrueClause(residentNameToCurrentValueMap);
+					} catch (AmbiguousParents e) {
+						rollbackMFrags(parentToPreviousMFragMap);
+						throw new InconsistentTableSemanticsException(inNode(MessageFormat.format(
+								getResource().getString("AmbiguousParentsInCondition"), e.first, e.second)), null);
+					}
 					// note that default (else) expression should allways return true!
 					
 				}
@@ -2805,9 +2823,11 @@ public class Compiler implements ICompiler {
 			boolean expressionWasEvaluated = false;
 			// verdicts of isSameOVsameEntity on single states and pairs of states, valid until this evaluation ends (issue 2670)
 			SameOVMemo sameOVMemo = obtainSameOVMemo();
+			sameOVMemo.refuseAmbiguousParents();
 			if (isOverSeveralVariables()) {
 				return evaluateCombinations(sameOVMemo);
 			}
+			Set<Object> matches = hasParentUnderSeveralNames(parentsList) ? new HashSet<Object>() : null;
 			while (hasMoreCombination) {
 				// TODO the test below might be dangerous in multithread application...?
 				if (isSameOVsameEntity(sameOVMemo)) { // only evaluates same entities for same OVs
@@ -2815,7 +2835,7 @@ public class Compiler implements ICompiler {
 						boolean evaluation = this.getBooleanExpressionTree().evaluate();
 						ret = ret || evaluation;
 						if (evaluation) {
-							this.increaseValidParentSetCount();
+							countMatch(matches, parentsList, sameOVMemo);
 							// we cant return immediately because we should count "cardinality"
 						}
 					} else {	// if ALL, then AND
@@ -2823,7 +2843,7 @@ public class Compiler implements ICompiler {
 						if (ret == false) {
 							return false;
 						}
-						this.increaseValidParentSetCount();
+						countMatch(matches, parentsList, sameOVMemo);
 					}
 					expressionWasEvaluated = true; // there was a valid header, so, the return value is valid
 //				} else {
@@ -2871,6 +2891,50 @@ public class Compiler implements ICompiler {
 			return false;
 		}
 		
+		/** Whether a parent is offered under two names or more, as T(s, x) and T(t, x) when s and t are the same entity. */
+		private boolean hasParentUnderSeveralNames(List<TempTableHeader> leaves) {
+			for (TempTableHeader leaf : leaves) {
+				if (leaf.isKnownValue() || leaf.evaluationList == null) {
+					continue;
+				}
+				Set<Integer> parents = new HashSet<Integer>();
+				for (EntityAndArguments state : leaf.evaluationList) {
+					if (state.parent >= 0 && !parents.add(state.parent)) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+		
+		/**
+		 * Counts the combination that the leaves are at, for CARDINALITY. One parent is one match, whatever number of names it has (#4725):
+		 * two combinations are the same if they take the same parents for the same entities of the set's variables.
+		 * @param matches those counted so far; null if no parent has two names, so that each combination is a match of its own
+		 */
+		private void countMatch(Set<Object> matches, List<TempTableHeader> leaves, SameOVMemo memo) {
+			if (matches != null) {
+				List<Integer> parents = new ArrayList<Integer>();
+				Map<String, String> entities = new HashMap<String, String>();
+				for (TempTableHeader leaf : leaves) {
+					if (leaf.isKnownValue()) {
+						continue;
+					}
+					EntityAndArguments state = leaf.getCurrentEntityAndArguments();
+					parents.add(state.parent);
+					for (OVInstance each : state.arguments) {
+						if (memo.varSetNames.contains(each.getOv().getName())) {
+							entities.put(each.getOv().getName(), each.getEntity().getInstanceName());
+						}
+					}
+				}
+				if (!matches.add(Arrays.asList(parents, entities))) {
+					return;
+				}
+			}
+			this.increaseValidParentSetCount();
+		}
+		
 		/** Whether the entities have to belong together (#4192): the set has two variables or more, without the node's own arguments. */
 		private boolean isOverSeveralVariables() {
 			unbbayes.prs.mebn.ssbn.Combinations combinations = this.currentSSBNNode.getCombinations();
@@ -2889,6 +2953,7 @@ public class Compiler implements ICompiler {
 			List<TempTableHeader> leaves = this.getParents();
 			boolean ret = !this.isAny();
 			List<int[]> accepted = memo.getAccepted();
+			Set<Object> matches = hasParentUnderSeveralNames(leaves) ? new HashSet<Object>() : null;
 			for (int[] states : accepted) {
 				for (int i = 0; i < states.length; i++) {
 					if (states[i] >= 0) {
@@ -2897,7 +2962,7 @@ public class Compiler implements ICompiler {
 				}
 				boolean holds = this.getBooleanExpressionTree().evaluate();
 				if (holds) {
-					this.increaseValidParentSetCount();
+					countMatch(matches, leaves, memo);
 				}
 				ret = this.isAny() ? ret || holds : ret && holds;
 				if (!ret && !this.isAny()) {
@@ -2925,7 +2990,11 @@ public class Compiler implements ICompiler {
 				accept(memo, pos + 1, states, entities, accepted);
 				return;
 			}
+			int first = memo.sameParent[pos];
 			for (int k = 0; k < leaf.evaluationList.size(); k++) {
+				if (first != pos && k != states[first]) {
+					continue; // a parent's name stands for one parent within a condition (#4405)
+				}
 				List<OVInstance> arguments = leaf.evaluationList.get(k).arguments;
 				Map<String, String> now = new HashMap<String, String>(entities);
 				boolean fits = arguments.isEmpty() || isLeafStateAccepted(arguments, memo.varSetNames, memo.childArgs);
@@ -2988,6 +3057,12 @@ public class Compiler implements ICompiler {
 				if (args.isEmpty()) {
 					// ignore nodes with no arguments
 					continue;
+				}
+				
+				// a parent's name stands for one parent within a condition (#4405)
+				int sameAs = (memo != null) ? memo.sameParent[pos] : sameParent(leaves, pos);
+				if (sameAs != pos && leaves.get(sameAs).currentEvaluationIndex != leaf.currentEvaluationIndex) {
+					return false;
 				}
 				
 				// the verdict on this state of this leaf alone
@@ -3087,6 +3162,72 @@ public class Compiler implements ICompiler {
 		}
 		
 		/**
+		 * Within one condition, a parent's name stands for one and the same parent (#4405). The leaves that read it with the same
+		 * arguments, and so have the same list of its instances, take the same one of the list.
+		 * @return the position of the first leaf that reads the same parent as the leaf at {@code pos}; {@code pos} if it is the first one
+		 */
+		private int sameParent(List<TempTableHeader> leaves, int pos) {
+			TempTableHeader leaf = leaves.get(pos);
+			if (!(leaf instanceof TempTableHeaderParent)) {
+				return pos; // the same ordinary variable has the same entity anyway
+			}
+			for (int i = 0; i < pos; i++) {
+				TempTableHeader other = leaves.get(i);
+				if (other instanceof TempTableHeaderParent
+						&& residentNameEquals(other.getParent().getName(), leaf.getParent().getName())
+						&& Objects.equals(other.evaluationList, leaf.evaluationList)) {
+					return i;
+				}
+			}
+			return pos;
+		}
+		
+		/**
+		 * The ordinary variables' entities of each way to take two different instances of the parent that a leaf reads at once.
+		 * Empty in the usual case, where an entity has a parent only once.
+		 */
+		private Set<Map<String, String>> entitiesWithParentTwice(TempTableHeader leaf, SameOVMemo memo) {
+			List<EntityAndArguments> states = leaf.evaluationList;
+			List<Map<String, String>> entities = new ArrayList<Map<String, String>>();
+			List<Integer> parents = new ArrayList<Integer>();
+			for (EntityAndArguments state : states) {
+				if (state.arguments.isEmpty() || !isLeafStateAccepted(state.arguments, memo.varSetNames, memo.childArgs)) {
+					continue;
+				}
+				Map<String, String> own = new HashMap<String, String>();
+				for (OVInstance each : state.arguments) {
+					own.put(each.getOv().getName().toLowerCase(java.util.Locale.ROOT),
+							each.getEntity().getInstanceName().toLowerCase(java.util.Locale.ROOT));
+				}
+				entities.add(own);
+				parents.add(state.parent);
+			}
+			Set<Map<String, String>> twice = new HashSet<Map<String, String>>();
+			for (int i = 0; i < entities.size(); i++) {
+				for (int k = i + 1; k < entities.size(); k++) {
+					if (!parents.get(i).equals(parents.get(k)) && agree(entities.get(i), entities.get(k))) {
+						Map<String, String> both = new HashMap<String, String>(entities.get(i));
+						both.putAll(entities.get(k));
+						if (!isOverSeveralVariables() || this.currentSSBNNode.getCombinations().fit(both)) {
+							twice.add(both);
+						}
+					}
+				}
+			}
+			return twice;
+		}
+		
+		private boolean agree(Map<String, String> one, Map<String, String> other) {
+			for (Map.Entry<String, String> each : one.entrySet()) {
+				String entity = other.get(each.getKey());
+				if (entity != null && !entity.equals(each.getValue())) {
+					return false;
+				}
+			}
+			return true;
+		}
+		
+		/**
 		 * The part of {@link #isSameOVsameEntity()} that depends only on one state of one leaf.
 		 * @param args the arguments of the leaf's current state (not empty)
 		 * @return false if that state alone rules the combination out
@@ -3164,6 +3305,10 @@ public class Compiler implements ICompiler {
 			private final Object[][] argumentsSeen;
 			/** For each position, the position of the first leaf equal to it (what <code>indexOf</code> returned). */
 			final int[] firstPosition;
+			/** {@link TempTableHeaderCell#sameParent(List, int)} of each position */
+			final int[] sameParent;
+			/** whether no entity was found with two different parents both twice (#4405) */
+			private boolean isUnambiguous;
 			private final byte[][] leafVerdicts;
 			private final byte[][][] pairVerdicts;
 			/** the states of the leaves whose entities belong together (#4192), -1 for a leaf with a known value; null until they are asked for */
@@ -3178,8 +3323,10 @@ public class Compiler implements ICompiler {
 				int n = leaves.size();
 				this.argumentsSeen = new Object[n][];
 				this.firstPosition = new int[n];
+				this.sameParent = new int[n];
 				for (int i = 0; i < n; i++) {
 					this.firstPosition[i] = leaves.indexOf(leaves.get(i));
+					this.sameParent[i] = sameParent(leaves, i);
 				}
 				this.leafVerdicts = new byte[n][];
 				this.pairVerdicts = new byte[n][n][];
@@ -3203,6 +3350,7 @@ public class Compiler implements ICompiler {
 						continue;
 					}
 					this.accepted = null;
+					this.isUnambiguous = false;
 					this.leafVerdicts[pos] = null;
 					for (int other = 0; other < leaves.size(); other++) {
 						this.pairVerdicts[pos][other] = null;
@@ -3218,6 +3366,39 @@ public class Compiler implements ICompiler {
 						this.argumentsSeen[pos] = seen;
 					}
 				}
+			}
+			/**
+			 * Refuses a condition that reads two different parents which one entity has twice each: nothing says which instance of
+			 * the one goes with which instance of the other.
+			 */
+			void refuseAmbiguousParents() {
+				if (isUnambiguous) {
+					return;
+				}
+				List<TempTableHeader> read = new ArrayList<TempTableHeader>();
+				List<Set<Map<String, String>>> twice = new ArrayList<Set<Map<String, String>>>();
+				for (int pos = 0; pos < leaves.size(); pos++) {
+					TempTableHeader leaf = leaves.get(pos);
+					if (sameParent[pos] != pos || !(leaf instanceof TempTableHeaderParent) || leaf.isKnownValue()) {
+						continue;
+					}
+					Set<Map<String, String>> entities = entitiesWithParentTwice(leaf, this);
+					for (int other = 0; other < read.size(); other++) {
+						if (residentNameEquals(read.get(other).getParent().getName(), leaf.getParent().getName())) {
+							continue;
+						}
+						for (Map<String, String> one : twice.get(other)) {
+							for (Map<String, String> two : entities) {
+								if (agree(one, two)) {
+									throw new AmbiguousParents(read.get(other).getParent().getName(), leaf.getParent().getName());
+								}
+							}
+						}
+					}
+					read.add(leaf);
+					twice.add(entities);
+				}
+				isUnambiguous = true;
 			}
 			/** @return the same list for each row of the table */
 			List<int[]> getAccepted() {
@@ -3268,7 +3449,8 @@ public class Compiler implements ICompiler {
 				varSetNamesInCurrentIfClause.add(ovName);
 			}
 			
-			for (TempTableHeader leaf : leaves) {
+			for (int pos = 0; pos < leaves.size(); pos++) {
+				TempTableHeader leaf = leaves.get(pos);
 				if (leaf.isKnownValue()) {
 					continue;
 				}
@@ -3276,6 +3458,10 @@ public class Compiler implements ICompiler {
 				if (args.isEmpty()) {
 					// ignore nodes with no arguments
 					continue;
+				}
+				TempTableHeader sameAs = leaves.get(sameParent(leaves, pos));
+				if (sameAs != leaf && sameAs.currentEvaluationIndex != leaf.currentEvaluationIndex) {
+					return false;
 				}
 				
 				// at least 1 OV in arguments shall be declared in the varset field of this if-clause, or else current combination of values of parents must be ignored
@@ -4828,6 +5014,13 @@ public class Compiler implements ICompiler {
 	public class EntityAndArguments {
 		private Entity entity = null;
 		List<OVInstance> arguments = null;
+		/** which parent of the node has this state, or -1 for an ordinary variable */
+		private int parent = -1;
+		
+		EntityAndArguments(Entity entity, List<OVInstance> arguments, int parent) {
+			this(entity, arguments);
+			this.parent = parent;
+		}
 		/**
 		 * Creates an alternative (compact) way to represent a particular state of
 		 * a SSBNNode, by storing its current value (entity) and its current 

@@ -203,6 +203,11 @@ class SetVersionsTest(unittest.TestCase):
         sv.apply(repo, sv.resolve(versions), check=True, out=out)
         self.assertNotIn("warning", out.getvalue())
 
+    def test_the_new_mebn_editor_has_mebns_number(self):
+        # its jar goes into MEBN's ZIP, where dist.xml names it by MEBN's version (#2967)
+        versions = sv.read_versions(Path(__file__).parent / "versions.txt")
+        self.assertEqual(versions["unbbayes.prs.mebn"], versions["unbbayes.prs.mebn.editor"])
+
     def test_stale_library_path_of_a_deep_own_descriptor_is_reported(self):
         # the plug-in sits one folder deeper than modules/<m>/plugins/<m>/ and its folder is not the module's name
         (self.root / "modules/pomc/plugins/umpst").mkdir(parents=True)

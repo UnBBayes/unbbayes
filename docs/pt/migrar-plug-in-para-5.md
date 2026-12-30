@@ -109,6 +109,19 @@ e inicie o UnBBayes por um terminal.
 - **A mensagem acima o cita?** Veja de novo a importação, no `plugin.xml` *dentro da pasta descompactada*.
 - **Um teste seu pode conferir a importação antiga.** Nosso exemplo hello-world tem um assim.
 
+## O novo carregador de plug-ins
+
+O UnBBayes 5 carrega os plug-ins com um carregador próprio em vez do JPF. Seu plug-in não precisa de uma versão
+nova por causa dele, e o `plugin.xml` e as interfaces de `org.java.plugin` continuam. Confira:
+
+- seu `plugin.xml` não tem fragmento nem importação opcional, exportada ou *reverse-lookup*, e exporta só `*`;
+- seu código não chama nenhum
+  [dos métodos que agora lançam exceção](plugins.md#o-que-muda-do-jpf-no-código-java), como `Parameter.valueAsBoolean()`;
+- seu código não conta com as classes do JPF em `org.java.plugin.standard`.
+
+Se o seu plug-in se comportar de outro modo, [inicie o UnBBayes com o JPF](plugins.md#voltar-ao-jpf-para-comparar)
+(`-Dunbbayes.plugin.loader=jpf`, só na 5.0.x) e compare.
+
 ## O que mudou no núcleo
 
 **A 5.0 retira os caminhos pelos quais o modelo e os algoritmos chegavam à janela, e alguns nomes antigos que tinham
@@ -131,6 +144,7 @@ precise mudar:
 | `Network.removeNode`, com o nó de outra rede, como uma cópia | deixava os arcos do nó desta rede | retira os arcos também ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nada, a não ser que você retirasse os arcos depois |
 | `BestPlan`, o melhor plano de um diagrama de influência | com achados que não podem ser todos verdadeiros, dava zeros, e todas as opções eram as melhores | recusa esses achados com uma exceção ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e avise o usuário |
 | `FastLWApproximateEvaluation.evaluate(…)`, *Avaliar rede probabilística* | com achados que não podem ser todos verdadeiros, devolvia um resultado feito de zeros | lança `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e mostre a mensagem dela |
+| `IncrementalJunctionTreeAlgorithm`, o construtor da árvore de junção | era posto também na rede | fica com o algoritmo ([#4434](https://github.com/UnBBayes/unbbayes/issues/4434)) | Se você compila uma rede dessas sem o algoritmo, ponha-o antes: `net.setJunctionTreeBuilder(algorithm.getJunctionTreeBuilder())` |
 
 **Se o seu plug-in é um algoritmo de inferência,** `IInferenceAlgorithm` tem métodos novos. Cada um tem um valor padrão, e por
 isso a sua classe ainda compila. Confira se o padrão vale para o seu:
@@ -144,6 +158,10 @@ isso a sua classe ainda compila. Confira se o padrão vale para o seu:
 | `propagationChangesNetwork()` | `false` | propagar apaga nós ou muda a rede de vez |
 | `getNodesToBeRemoved()` | `null`: não sabe dizer | você sobrescreve `propagationChangesNetwork()`: devolva os nós que o próximo `propagate()` vai apagar, ou uma lista vazia se nenhum sai. A consulta deve ser rápida e não mudar nada. Ou seu algoritmo passa a evidência a outro: repasse a resposta dele ([#2989](https://github.com/UnBBayes/unbbayes/issues/2989)) |
 | `getStatusNotice()` | `null` | as pessoas devem saber algo sobre o último cálculo, por exemplo que ele parou antes do fim |
+
+**Se o seu plug-in usa o MEBN** e cria os próprios `SSBNNode` a partir de `SimpleSSBNNode`, chame
+`node.setCombinations(Combinations.of(simpleNode))` depois de adicionar os pais. Sem isso, uma tabela que pergunta sobre duas
+coisas ao mesmo tempo combina cada entidade com todas as outras ([#4192](https://github.com/UnBBayes/unbbayes/issues/4192)).
 
 ### Retirados na 5.0
 

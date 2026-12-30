@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import unbbayes.prs.undo.ExplanationEdit;
+import unbbayes.io.NetIO;
+import javax.swing.undo.AbstractUndoableEdit;
+import javax.swing.undo.CompoundEdit;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -72,6 +76,7 @@ import javax.swing.undo.UndoableEdit;
 
 import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
+import unbbayes.gui.table.TableFill;
 import unbbayes.actions.BinsFromCopy;
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.NumberOrStates;
@@ -109,6 +114,7 @@ import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
 import unbbayes.prs.undo.ArcTurnEdit;
+import unbbayes.prs.undo.NodeColorEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -183,6 +189,7 @@ public class GraphPane extends UCanvas {
 	/** The network shown. Other classes ask {@link #getGraph()}. */
 	private ProbabilisticNetwork net;
 
+	private transient Runnable coloursShown;
 	private JPopupMenu popup = new JPopupMenu();
 
 	public String PANEMODE_NONE = "None";
@@ -2945,13 +2952,49 @@ public class GraphPane extends UCanvas {
 			tellRefused("nothingChangedTitle", refusal);
 			return;
 		}
+		if (before.isMove()) {
+			record(edit); // no name changed: what names a state stays as written, and the tables are only calculated again
+			return;
+		}
 		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()),
 				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)),
 				Collections.singletonMap(node, before.getStates()));
 	}
 
+	/** @return whether the node has lines of a formula that aren't finished; they give chances in the order of its states */
+	boolean hasUnfinishedLines(Node node) {
+		return numbers != null && numbers.hasUnfinishedLines(node);
+	}
+
+	/**
+	 * As {@link #recordingNodeEdit}, for a change that moves the node's states to other places, so that <i>Undo</i> moves them
+	 * back with their numbers (#2986).
+	 *
+	 * @param order for each new place, the old place of its state
+	 */
+	void recordingStateMove(Node node, int[] order, Runnable change) {
+		endTableEditing();
+		NodeEdit.State before = captureNodeForUndo(node);
+		if (before != null) {
+			before.moves(order);
+		}
+		try {
+			change.run();
+		} finally {
+			recordNodeEdit(before, "moveStateEdit", null);
+		}
+	}
+
+	/** Does an entry of the menu <i>Fill</i> with a node's table, as one step of Undo, and draws the table again. */
+	void fillTable(Node node, TableFill entry) {
+		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		recordingNodeEdit(node, entry.key(), () -> entry.apply(table));
+		controller.createTable(node);
+	}
+
 	/** The edits that change numbers in a node's table, by the key of their name. */
-	private static final List<String> TABLE_EDITS = Collections.unmodifiableList(Arrays.asList("editTableEdit", "tableFunctionEdit"));
+	private static final List<String> TABLE_EDITS = Collections.unmodifiableList(Arrays.asList("editTableEdit", "tableFunctionEdit",
+			"tableFillAddUp", "tableFillShare", "tableFillSame"));
 
 	private static List<String> stateNames(Node node) {
 		List<String> states = new ArrayList<String>();
@@ -2959,6 +3002,118 @@ public class GraphPane extends UCanvas {
 			states.add(node.getStateAt(i));
 		}
 		return states;
+	}
+
+	/** In the new window, <i>Colour…</i> in the canvas menu is one step of <i>Undo</i>, as the node's panel is (#2986). */
+	@Override
+	public void onShapeColorChanged(Color color) {
+		if (WindowStyle.current() != WindowStyle.NEW || !isStructureEditable()) {
+			super.onShapeColorChanged(color);
+			return;
+		}
+		List<Node> chosen = new ArrayList<Node>();
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getState() == UShape.STATE_SELECTED && ((UShape) each).getNode() != null) {
+				chosen.add(((UShape) each).getNode());
+			}
+		}
+		CompoundEdit step = new CompoundEdit();
+		for (Node node : chosen) {
+			UndoableEdit edit = recoloured(node, color.getRGB());
+			if (edit != null) {
+				step.addEdit(edit);
+			}
+		}
+		step.end();
+		if (step.canUndo() && step.isSignificant()) {
+			undoManager.addEdit(step);
+			showColours();
+		}
+	}
+
+	/**
+	 * Gives a node a colour of its own, as one step of <i>Undo</i> (#2986). Nothing else about the node changes.
+	 *
+	 * @param rgb as {@link Node#getColorRGB()}
+	 */
+	void recolourNode(Node node, int rgb) {
+		UndoableEdit edit = recoloured(node, rgb);
+		if (edit != null) {
+			undoManager.addEdit(edit);
+			showColours();
+		}
+	}
+
+	/**
+	 * Paints every node in its colour. Unlike {@link #update()} it leaves the shapes in place, so the selected nodes stay
+	 * selected and the keyboard stays where it is.
+	 */
+	private void showColours() {
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getNode() != null) {
+				((UShape) each).setBackColor(((UShape) each).getNode().getColor());
+			}
+		}
+		repaint();
+		if (coloursShown != null) {
+			coloursShown.run();
+		}
+	}
+
+	/** @param shown run after a node got another colour, or its old one back: for what shows the colour beside the canvas */
+	void setColoursShown(Runnable shown) {
+		coloursShown = shown;
+	}
+
+	/** @return the step that undoes the node's new colour, or null when it had that colour */
+	private UndoableEdit recoloured(Node node, int rgb) {
+		Integer before = node.getColorRGB();
+		node.setColorRGB(rgb);
+		return NodeColorEdit.between(node, before, unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::showColours);
+	}
+
+	/**
+	 * Sets the notes of a node, or of the network for no node, as one step of <i>Undo</i> (issue #2986).
+	 *
+	 * @param node the node, or null for the network's own notes
+	 */
+	void setNotes(Node node, String notes) {
+		String name = resource.getString("notesEdit");
+		if (node != null) {
+			ExplanationEdit.State before = ExplanationEdit.capture(node);
+			node.setExplanationDescription(notes);
+			ExplanationEdit edit = ExplanationEdit.between(node, before, name, this::update);
+			if (edit != null) {
+				record(edit);
+			}
+			return;
+		}
+		Network network = (Network) controller.getGraph();
+		Object before = network.getProperty(NetIO.NOTES);
+		network.addProperty(NetIO.NOTES, notes);
+		record(new AbstractUndoableEdit() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void undo() {
+				super.undo();
+				network.addProperty(NetIO.NOTES, before == null ? "" : before);
+				update();
+			}
+
+			@Override
+			public void redo() {
+				super.redo();
+				network.addProperty(NetIO.NOTES, notes);
+				update();
+			}
+
+			@Override
+			public String getPresentationName() {
+				return name;
+			}
+		});
 	}
 
 	/**

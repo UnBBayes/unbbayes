@@ -23,10 +23,12 @@ import javax.swing.JTextArea;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.TypeContainer;
 
@@ -60,6 +62,7 @@ class EvidencePanel extends TabPanel {
 	private final Words words;
 	private final transient Evidence evidence;
 	private final transient Commands commands;
+	private final transient NumberEdits numbers;
 	private final JLabel title = new JLabel();
 	private final JTextArea none = Look.wrapped("");
 	private final JPanel list = column();
@@ -70,6 +73,12 @@ class EvidencePanel extends TabPanel {
 	private final JButton add;
 	private final transient List<Object> arguments = new ArrayList<Object>();
 	private final transient List<JComboBox<Entity>> choices = new ArrayList<JComboBox<Entity>>();
+	/** Where a number is typed; null for a node with states. */
+	private NameField number;
+	private JLabel unit;
+	private JTextArea limits;
+	/** What to know before adding: how to say that a reading of a number can be wrong, or what uncertain evidence stops. */
+	private final JTextArea hint = Look.wrapped("");
 	private boolean all;
 	/** Whether there is something to choose in each list. */
 	private boolean complete;
@@ -79,6 +88,7 @@ class EvidencePanel extends TabPanel {
 		this.words = words;
 		this.evidence = evidence;
 		this.commands = commands;
+		this.numbers = evidence.getNumbers();
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
 		setName("evidencePanel");
@@ -89,6 +99,7 @@ class EvidencePanel extends TabPanel {
 		addTitle.setText(words.get("addObservation"));
 		problem.setName("evidenceProblem");
 		problem.setVisible(false);
+		hint.setName("evidenceHint");
 		add = Look.button("addObservation", words.get("add"), null);
 		Look.primary(add);
 		add.addActionListener(e -> addOne());
@@ -100,6 +111,7 @@ class EvidencePanel extends TabPanel {
 		add(18, addTitle);
 		add(4, form);
 		add(2, uncertain);
+		add(4, hint);
 		add(4, problem);
 		add(8, add);
 		applyTheme();
@@ -122,6 +134,25 @@ class EvidencePanel extends TabPanel {
 	@Override
 	ResidentNode getElement() {
 		return node;
+	}
+
+	/** Chooses the entities of an observation to add and goes on to the field for its number. */
+	void choose(List<String> entities) {
+		for (int i = 0; i < node.getOrdinaryVariableList().size() && i < choices.size(); i++) { // not the box of the value
+			JComboBox<Entity> choice = choices.get(i);
+			if (i >= entities.size()) {
+				choice.setSelectedIndex(-1); // the node got this argument since the question: the user chooses it
+				continue;
+			}
+			for (int item = 0; item < choice.getItemCount(); item++) {
+				if (choice.getItemAt(item).getName().equalsIgnoreCase(entities.get(i))) {
+					choice.setSelectedIndex(item);
+				}
+			}
+		}
+		if (number != null) {
+			number.getField().requestFocusInWindow();
+		}
 	}
 
 	@Override
@@ -150,11 +181,12 @@ class EvidencePanel extends TabPanel {
 
 	/** Makes the form again only when the node's arguments have changed; otherwise it keeps what was chosen. */
 	private void refreshForm() {
+		boolean isNumber = NodeEdits.isNumber(node);
 		List<Object> now = new ArrayList<Object>();
 		for (OrdinaryVariable argument : node.getOrdinaryVariableList()) { // a type's text is its name without the _label it has inside
 			now.add(argument.getName() + " \u00b7 " + argument.getValueType());
 		}
-		if (choices.isEmpty() || !now.equals(arguments)) {
+		if (choices.isEmpty() && number == null || isNumber != (number != null) || !now.equals(arguments)) {
 			arguments.clear();
 			arguments.addAll(now);
 			choices.clear();
@@ -162,7 +194,12 @@ class EvidencePanel extends TabPanel {
 			for (Object argument : now) {
 				addChoice("argument", argument.toString());
 			}
-			addChoice("value", words.get("value"));
+			number = null;
+			if (isNumber) {
+				addNumber();
+			} else {
+				addChoice("value", words.get("value"));
+			}
 		}
 		String missing = null;
 		int i = 0;
@@ -173,6 +210,13 @@ class EvidencePanel extends TabPanel {
 				missing = words.get(commands.loadsEvidence() ? "noEntitiesYet" : "noEntitiesYetNoLoading",
 						argument.getValueType().toString());
 			}
+		}
+		if (isNumber) {
+			complete = missing == null;
+			showLimits();
+			showUncertain();
+			say(missing);
+			return;
 		}
 		List<Entity> values = evidence.valuesOf(node);
 		uncertain.setValues(values);
@@ -190,13 +234,17 @@ class EvidencePanel extends TabPanel {
 	}
 
 	private boolean isUncertain() {
-		return !choices.isEmpty() && choices.get(choices.size() - 1).getSelectedItem() == UNCERTAIN;
+		return number == null && !choices.isEmpty() && choices.get(choices.size() - 1).getSelectedItem() == UNCERTAIN;
 	}
 
 	/** Shows the part for uncertain evidence while its line is chosen. */
 	private void showUncertain() {
 		uncertain.setVisible(isUncertain());
 		add.setEnabled(complete && (!isUncertain() || uncertain.isReady()));
+		String text = number != null ? commands.allowsUncertain() ? evidence.adviceForReadings(node) : null
+				: isUncertain() && evidence.hasNumber() ? words.get("uncertainStops") : null;
+		hint.setText(text);
+		hint.setVisible(text != null);
 		revalidate();
 	}
 
@@ -207,6 +255,103 @@ class EvidencePanel extends TabPanel {
 				say(null); // the reason was about other numbers
 			}
 		}
+	}
+
+	/** The field for a number, with the unit beside it and the limits below it. */
+	private void addNumber() {
+		JLabel caption = Look.plain(words.get("value"));
+		Look.theme(caption, Font.PLAIN, -1, true);
+		caption.setAlignmentX(LEFT_ALIGNMENT);
+		number = new NameField("number", words.get("value"), this::addNumber);
+		caption.setLabelFor(number.getField());
+		number.getField().setColumns(8);
+		unit = Look.plain("");
+		unit.setName("numberUnit");
+		Look.theme(unit, Font.PLAIN, 0, false);
+		limits = Look.wrapped("");
+		limits.setName("numberLimits");
+		Look.theme(limits, Font.PLAIN, -1, true);
+		JTextArea reason = Look.wrapped("");
+		reason.setName("numberReason");
+		reason.setVisible(false);
+		Look.theme(reason, Font.PLAIN, -1, false);
+		reason.setForeground(CanvasPalette.current().warning());
+		reason.setAlignmentX(LEFT_ALIGNMENT);
+		number.tellTo(text -> {
+			reason.setText(text);
+			reason.setVisible(text != null);
+			revalidate();
+		});
+		JPanel beside = new JPanel(new BorderLayout(UIScale.scale(8), 0)) {
+
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
+		beside.setOpaque(false);
+		beside.setAlignmentX(LEFT_ALIGNMENT);
+		beside.add(number, BorderLayout.WEST);
+		beside.add(unit, BorderLayout.CENTER);
+		limits.setAlignmentX(LEFT_ALIGNMENT);
+		form.add(caption);
+		form.add(Box.createVerticalStrut(UIScale.scale(3)));
+		form.add(beside);
+		form.add(Box.createVerticalStrut(UIScale.scale(4)));
+		form.add(reason);
+		form.add(limits);
+		form.add(Box.createVerticalStrut(UIScale.scale(4)));
+	}
+
+	private void showLimits() {
+		NumericType type = node.getNumber() == null ? null : node.getNumber().getType();
+		number.getField().setEnabled(complete);
+		unit.setText(type == null || type.getUnit() == null ? "" : type.getUnit());
+		boolean closed = type != null && !Double.isInfinite(type.getLow()) && !Double.isInfinite(type.getHigh());
+		boolean open = type != null && Double.isInfinite(type.getLow()) && Double.isInfinite(type.getHigh());
+		limits.setVisible(type != null && !open);
+		limits.setText(closed ? words.get("numberLimits", words.decimal(type.getLow()), NumberEdits.withUnit(type.getHigh(), type, words))
+				: type == null ? "" : NumberEdits.rangeOf(type, words) + ".");
+	}
+
+	/** @return why a number can't be added, in words; null if it was, and the field is empty for the next one */
+	private String addNumber(String typed) {
+		if (!complete) {
+			return null; // what is missing is said already
+		}
+		if (isUnchosen()) {
+			return words.get("chooseEntities");
+		}
+		NumericType type = node.getNumber() == null ? NumericType.REAL : node.getNumber().getType();
+		String reason = numbers.problemOf(typed, type.isWhole());
+		if (reason != null) {
+			return reason;
+		}
+		double value = numbers.read(typed);
+		if (value < type.getLow()) {
+			return words.get("noValueBelow", node.getName(), NumberEdits.withUnit(type.getLow(), type, words));
+		}
+		if (value > type.getHigh()) {
+			return words.get("noValueAbove", node.getName(), NumberEdits.withUnit(type.getHigh(), type, words));
+		}
+		if (!type.contains(value)) { // a whole number that is too large to be counted
+			return words.get("typeWhole");
+		}
+		reason = commands.add(node, chosen(choices), NumberEntity.of(value));
+		if (reason == null) {
+			number.setShown("");
+		}
+		return reason;
+	}
+
+	private static List<ObjectEntityInstance> chosen(List<JComboBox<Entity>> choices) {
+		List<ObjectEntityInstance> chosen = new ArrayList<ObjectEntityInstance>();
+		for (JComboBox<Entity> choice : choices) {
+			chosen.add((ObjectEntityInstance) choice.getSelectedItem());
+		}
+		return chosen;
 	}
 
 	private void addChoice(String name, String label) {
@@ -266,6 +411,7 @@ class EvidencePanel extends TabPanel {
 	/** Gives a choice its entities, and keeps the chosen one if it is still there. */
 	private static void fill(JComboBox<Entity> choice, List<? extends Entity> entities) {
 		Object chosen = choice.getSelectedItem();
+		boolean unchosen = chosen == null && choice.getItemCount() > 0;
 		DefaultComboBoxModel<Entity> model = new DefaultComboBoxModel<Entity>();
 		for (Entity entity : entities) {
 			model.addElement(entity);
@@ -273,19 +419,41 @@ class EvidencePanel extends TabPanel {
 				model.setSelectedItem(entity);
 			}
 		}
+		if (unchosen) {
+			model.setSelectedItem(null); // left so on purpose
+		}
 		choice.setModel(model);
 	}
 
+	/** @return whether an argument is left for the user to choose */
+	private boolean isUnchosen() {
+		return choices.stream().anyMatch(choice -> choice.getSelectedItem() == null);
+	}
+
 	private void addOne() {
-		List<ObjectEntityInstance> chosen = new ArrayList<ObjectEntityInstance>();
-		for (JComboBox<Entity> choice : choices.subList(0, choices.size() - 1)) {
-			chosen.add((ObjectEntityInstance) choice.getSelectedItem());
+		if (number != null) {
+			if (number.getField().getText().trim().isEmpty()) {
+				number.refuse(words.get("typeNumber"));
+			} else {
+				number.commit();
+			}
+			if (number.isRefused()) {
+				number.getField().requestFocusInWindow();
+			}
+			return;
 		}
-		say(commands.add(node, chosen, isUncertain() ? uncertain.getEvidence(node)
+		if (isUnchosen()) {
+			say(words.get("chooseEntities"));
+			return;
+		}
+		say(commands.add(node, chosen(choices.subList(0, choices.size() - 1)), isUncertain() ? uncertain.getEvidence(node)
 				: (Entity) choices.get(choices.size() - 1).getSelectedItem()));
 	}
 
 	private void say(String reason) {
+		if (number != null) {
+			number.refuse(null); // the reason under the field was about another choice or other observations; what was typed stays
+		}
 		problem.setText(reason);
 		problem.setVisible(reason != null);
 		add.getAccessibleContext().setAccessibleDescription(reason);
@@ -338,6 +506,7 @@ class EvidencePanel extends TabPanel {
 		if (add != null) { // null while JPanel's constructor calls this
 			applyTheme();
 			uncertain.applyTheme();
+			number = null;
 			choices.clear(); // the captions and the rows have the theme's colours
 			refresh();
 		}
@@ -347,6 +516,7 @@ class EvidencePanel extends TabPanel {
 		Look.theme(title, Font.BOLD, 0, false);
 		Look.theme(none, Font.PLAIN, 0, true);
 		Look.theme(addTitle, Font.BOLD, 0, false);
+		Look.theme(hint, Font.PLAIN, -1, true);
 		Look.theme(problem, Font.PLAIN, -1, false);
 		problem.setForeground(CanvasPalette.current().warning());
 	}

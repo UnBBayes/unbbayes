@@ -16,6 +16,13 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import unbbayes.prs.mebn.ssbn.NumberNetwork;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.gui.NumberTexts;
+import unbbayes.controller.SENController;
+import unbbayes.actions.NumberAnswer;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -70,23 +77,30 @@ final class Answer {
 	private final List<Node> nodes = new ArrayList<Node>();
 	private final Map<Node, String> names = new IdentityHashMap<Node, String>();
 	private final Map<Node, ResidentNode> residents = new IdentityHashMap<Node, ResidentNode>();
+	private final Map<Node, List<String>> arguments = new IdentityHashMap<Node, List<String>>();
 	private final Map<Node, List<Node>> parents = new IdentityHashMap<Node, List<Node>>();
 	/** The observed state, or null for an uncertain observation; in the order of {@link #nodes}. */
 	private final Map<Node, String> known = new LinkedHashMap<Node, String>();
 	private final Map<Node, Integer> added = new LinkedHashMap<Node, Integer>();
 	private final Map<Node, float[]> first = new IdentityHashMap<Node, float[]>();
 	private final int arcs;
+	/** What Core shows of the numbers; null for a network without a number. */
+	private final SENController numbers;
+	/** The observed numbers, with what was observed of each. */
+	private final Map<Node, NumericFinding> observedNumbers = new IdentityHashMap<Node, NumericFinding>();
 
 	private Answer(SSBN ssbn, ProbabilisticNetwork network, Node asked, Query query, MultiEntityBayesianNetwork model) {
 		this.ssbn = ssbn;
 		this.network = network;
 		this.asked = asked;
 		nameNodes(query, model);
+		this.numbers = calculateNumbers();
+		Map<Node, List<Node>> ofModel = numbers == null ? Collections.<Node, List<Node>>emptyMap() : arcsOfModel();
 		int arcs = 0;
 		for (Node node : network.getNodes()) {
 			if (names.containsKey(node)) {
 				nodes.add(node);
-				List<Node> found = parentsBehindHelpers(node);
+				List<Node> found = ofModel.containsKey(node) ? ofModel.get(node) : parentsBehindHelpers(node);
 				parents.put(node, found);
 				arcs += found.size();
 				first.put(node, beliefs(node));
@@ -188,8 +202,73 @@ final class Answer {
 			}
 			entities.replaceAll(entity -> spelled.getOrDefault(entity.toLowerCase(Locale.ROOT), entity));
 			names.put(node, resident.getName() + "(" + String.join(", ", entities) + ")");
+			arguments.put(node, entities);
 			residents.put(node, resident);
 		}
+	}
+
+	/**
+	 * A network with numbers gets a controller of Core's, which knows their curves, averages and which answers are close and not exact. Its
+	 * compilation starts the network afresh, so the findings are entered again.
+	 */
+	private SENController calculateNumbers() {
+		if (ssbn.getNumbers() == null || !(ssbn.getAlgorithm() instanceof JunctionTreeAlgorithm)) {
+			return null;
+		}
+		for (Node node : network.getNodes()) {
+			if (ssbn.getNumbers().isObserved(node)) {
+				observedNumbers.put(node, NumericFinding.value(Double.parseDouble(node.getStateAt(0))));
+			}
+		}
+		SENController controller = new SENController(network, null);
+		controller.setInferenceAlgorithm(ssbn.getAlgorithm());
+		try {
+			controller.runCompilation();
+			// afterwards, because the scripts of other nodes have the old names
+			for (Map.Entry<Node, NumericFinding> each : observedNumbers.entrySet()) {
+				each.getKey().setStateAt(NumberTexts.observed(each.getValue(), ssbn.getNumbers().getObservedNumbers().get(each.getKey())), 0);
+			}
+			ssbn.reinitializeSSBN();
+			for (Node node : network.getNodes()) { // Core's panel names a node by its label, in the sentence why a number is close
+				if (names.containsKey(node)) {
+					node.setLabel(names.get(node));
+				}
+			}
+		} catch (RuntimeException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new IllegalStateException(e); // the same calculation has just worked
+		}
+		controller.showFindings(true);
+		return controller;
+	}
+
+	/**
+	 * The engine takes away the arc from an observed number to its child, because the value is in the child's table already, and adds nodes that only
+	 * compare. The nodes of the question still know their parents of the model.
+	 */
+	private Map<Node, List<Node>> arcsOfModel() {
+		Map<Node, List<Node>> found = new IdentityHashMap<Node, List<Node>>();
+		for (SSBNNode node : ssbn.getSsbnNodeList()) {
+			Node child = node.getProbNode() == null ? null : inNetwork(network, node.getProbNode());
+			if (child == null || !names.containsKey(child)) {
+				continue;
+			}
+			List<Node> parents = new ArrayList<Node>();
+			for (SSBNNode parent : node.getParents()) {
+				Node each = parent.getProbNode() == null ? null : inNetwork(network, parent.getProbNode());
+				if (each != null && names.containsKey(each) && !parents.contains(each)) {
+					parents.add(each);
+				}
+			}
+			for (Node each : parentsBehindHelpers(child)) { // such as the nodes of conditions, which the evidence doesn't settle
+				if (!parents.contains(each)) {
+					parents.add(each);
+				}
+			}
+			found.put(child, parents);
+		}
+		return found;
 	}
 
 	private List<Node> parentsBehindHelpers(Node child) {
@@ -229,6 +308,41 @@ final class Answer {
 				known.put(node, found.get(node));
 			}
 		}
+	}
+
+	/** @return the controller of the numbers, for the panel about one; null for a network without a number */
+	SENController getNumbers() {
+		return numbers;
+	}
+
+	/** @return whether the node is a number with an observed value, which there is nothing to calculate about */
+	boolean isObservedNumber(Node node) {
+		return observedNumbers.containsKey(node);
+	}
+
+	/** @return whether the node is a number that nobody observed, so that it has a curve and an average in the place of states */
+	boolean isNumber(Node node) {
+		return numbers != null && !observedNumbers.containsKey(node) && ssbn.getNumbers().isNumber(node);
+	}
+
+	/** @return what Core knows of a number; null for another node, and while it is calculated */
+	NumberAnswer numberOf(Node node) {
+		return isNumber(node) ? numbers.getAnswer().getNumber(node) : null;
+	}
+
+	/** @return whether the node's probabilities, or its average, are close and not exact */
+	boolean isApproximate(Node node) {
+		return numbers != null && !observedNumbers.containsKey(node) && numbers.getAnswer().isApproximate(node);
+	}
+
+	/** @return why the probabilities of a node with states are close and not exact; null if they are exact */
+	String whyClose(Node node) {
+		if (!isApproximate(node) || isNumber(node)) {
+			return null;
+		}
+		AnswerPrecision precision = numbers.getAnswer().getPrecision(node);
+		return precision.isExact() ? null
+				: NumberNetwork.text("CloseNotExact", nameOf(precision.getChild()), nameOf(precision.getParent()), precision.getParent().getStatesSize());
 	}
 
 	/** @return the network, for saving it and for its window */
@@ -277,6 +391,11 @@ final class Answer {
 		return names.get(node);
 	}
 
+	/** @return the names of the entities that the node is about, in the order of its arguments; empty for a condition */
+	List<String> entitiesOf(Node node) {
+		return arguments.containsKey(node) ? Collections.unmodifiableList(arguments.get(node)) : Collections.<String>emptyList();
+	}
+
 	/** @return the node of the model that this one comes from; null for a condition that became a node */
 	ResidentNode residentOf(Node node) {
 		return residents.get(node);
@@ -320,6 +439,15 @@ final class Answer {
 		return new ArrayList<Node>(added.keySet());
 	}
 
+	/** @return the state that the user observed here of each node, by the node's name, in the order they were added */
+	Map<String, String> addedByName() {
+		Map<String, String> states = new LinkedHashMap<String, String>();
+		for (Map.Entry<Node, Integer> one : added.entrySet()) {
+			states.put(nameOf(one.getKey()), one.getKey().getStateAt(one.getValue()));
+		}
+		return states;
+	}
+
 	/** @return the state that was observed, here or in the knowledge base; null for none, and for an uncertain observation */
 	String observedState(Node node) {
 		Integer state = added.get(node);
@@ -329,6 +457,13 @@ final class Answer {
 	/** @return the states to show, in the node's own order: all but an <i>absurd</i> one that is impossible */
 	List<Integer> statesOf(Node node) {
 		List<Integer> states = new ArrayList<Integer>();
+		if (observedNumbers.containsKey(node)) {
+			states.add(0); // the other state stands for every other value
+			return states;
+		}
+		if (isNumber(node)) {
+			return states;
+		}
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			if (!isAbsurd(node, i) || beliefIn(node, i) != 0) {
 				states.add(i);
@@ -429,6 +564,9 @@ final class Answer {
 			}
 			ssbn.addFindings(more); // together with the ones of the knowledge base, so that a node still ends on the user's numbers
 			ssbn.getAlgorithm().propagate();
+			if (numbers != null) {
+				numbers.showFindings(true);
+			}
 			return FindingsCheck.check(ssbn.getAlgorithm(), network, null);
 		} catch (RuntimeException e) {
 			throw e;

@@ -276,6 +276,19 @@ public final class CanvasPalette {
 	public Color nodeFillTop() { return surface; }
 	/** Fill of explanation nodes (a pale verde tint of the surface). */
 	public Color explanationFill() { return explanationFill; }
+
+	/**
+	 * A colour that the node's panel offers beside the one of the node's kind (#2986): blue, green, red, purple and grey. Pale,
+	 * so that text on it stays readable. The same in both themes, since the node keeps the colour in its file.
+	 *
+	 * @param index 0 to 4
+	 * @return the colour as 0xRRGGBB
+	 */
+	public static int nodeColourChoice(int index) {
+		return NODE_COLOUR_CHOICES[index];
+	}
+
+	private static final int[] NODE_COLOUR_CHOICES = { 0xdcebff, 0xdff5e6, 0xffe3e4, 0xede5fd, 0xe6e9f0 };
 	/** Default fill of decision nodes: the surface tinted towards their violet badge. */
 	public Color decisionFill() { return decisionFill; }
 	/** Default fill of utility nodes: the surface tinted towards their pink badge. */

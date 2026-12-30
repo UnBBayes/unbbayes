@@ -26,8 +26,8 @@
       "pt": "OWL2Entities"
     },
     "place": {
-      "en": "a tab in the window of a PR-OWL 2 model",
-      "pt": "uma aba na janela de um modelo PR-OWL 2"
+      "en": "in a tab of the window of a PR-OWL 2 model",
+      "pt": "em uma aba da janela de um modelo PR-OWL 2"
     }
   },
   "reads": [".ubf", ".owl"],

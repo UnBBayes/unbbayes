@@ -51,6 +51,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * order. It was only ever stored for networks that lost nothing by that. Format 1 (without {@code defaultTables}) is
  * not read: a snapshot of another format is skipped, and the network loads from its op log, which is exact. Not kept: the session's undo history, which the service
  * does not use (undo is refused as an op).
+ * <p>
+ * A homework copy's import op holds such a content and nothing else (#3892), so formats {@value #FORMAT_2} and
+ * {@value #FORMAT} must stay readable for as long as copies exist.
  */
 public final class NetworkSnapshots {
 
@@ -59,6 +62,9 @@ public final class NetworkSnapshots {
 
 	/** An older format that this class still reads. */
 	static final String FORMAT_2 = "net+evidence/2";
+
+	/** The side file that open_network and save_network use for where the tables' numbers came from. */
+	private static final String SOURCES_FILE = "network.net.provenance.json";
 
 	private final ActionRegistry actions;
 
@@ -120,6 +126,36 @@ public final class NetworkSnapshots {
 	}
 
 	/**
+	 * {@link #encode} with where the numbers of the tables came from as well, which a .net file doesn't hold (#3892).
+	 * The session is saved to a file of its own on the way, so give it one that nobody else uses.
+	 *
+	 * @return null if the network does not survive a snapshot
+	 */
+	String encodeWithSources(NetworkSession session, Supplier<NetworkSession> newSession) throws IOException {
+		String encoded = encode(session, newSession);
+		if (encoded == null || session.getNetwork() == null) {
+			return encoded;
+		}
+		FileAccess files = session.getFileAccess();
+		Path dir = Files.createTempDirectory("unbbayes-snapshot-");
+		try {
+			session.setFileAccess(FileAccess.within(List.of(dir.toFile())));
+			ActionResult saved = actions.run(session, "save_network",
+					new JSONObject().put("path", dir.resolve("network.net").toString()));
+			if (!saved.isOk()) {
+				return null;
+			}
+			Path side = dir.resolve(SOURCES_FILE);
+			return Files.exists(side)
+					? new JSONObject(encoded).put("sources", Files.readString(side, StandardCharsets.UTF_8)).toString()
+					: encoded;
+		} finally {
+			session.setFileAccess(files);
+			deleteRecursively(dir);
+		}
+	}
+
+	/**
 	 * Loads snapshot content into {@code session}, which should be new. Its file access is put
 	 * back as it was.
 	 *
@@ -141,6 +177,9 @@ public final class NetworkSnapshots {
 			dir = Files.createTempDirectory("unbbayes-snapshot-");
 			Path file = dir.resolve("network.net");
 			Files.writeString(file, json.getString("net"), StandardCharsets.UTF_8);
+			if (json.has("sources")) {
+				Files.writeString(dir.resolve(SOURCES_FILE), json.getString("sources"), StandardCharsets.UTF_8);
+			}
 			session.setFileAccess(FileAccess.within(List.of(dir.toFile())));
 			run(session, "open_network", new JSONObject().put("path", file.toString()));
 			restoreNodes(session.getNetwork(), json.optJSONArray("nodes"));

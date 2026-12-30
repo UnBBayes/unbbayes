@@ -263,6 +263,7 @@ make_image() {
 	opts="$opts --java-options -Dlog4j2.configurationFile=\$APPDIR/log4j2.xml"
 	opts="$opts --java-options --add-opens=java.base/java.security=ALL-UNNAMED"
 	opts="$opts --java-options --add-opens=java.base/java.net=ALL-UNNAMED"
+	opts="$opts --java-options --add-exports=java.xml/com.sun.org.apache.xml.internal.serialize=ALL-UNNAMED"
 	case "$platform" in
 	macos-*) opts="$opts --java-options --add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED" ;;
 	esac

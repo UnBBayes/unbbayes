@@ -1,6 +1,6 @@
 # MEBN editor 2.0: UX spec
 
-**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-28 — **Owner:** Org · Product designer
+**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-29 — **Owner:** Org · Product designer
 
 > **This page replaces the first spec (#2230).** Rommel asked for a new design as part of the product-wide revamp
 > (#1768). He approved the direction and the teal pills on 2026-12-23, after seeing the mockups (#2206).
@@ -47,7 +47,7 @@ main window around the editor (Core 5.0).
 | **Header** | The view switch **Model · Map · Beliefs**; on the right, **Knowledge base**, **More** (Save as picture…, Options…) and **Ask…** | *Beliefs* is enabled once a question has been answered. The knowledge base button always says what is loaded. |
 | **Side bar**, left | Four text tabs: **Model, Variables, Entities, Evidence**, each with a filter and a list | 252 px, resizable; it grows to fit its tab names. Counts are plain muted text. |
 | **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Arc**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity node*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
-| **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit**; **Arrange** in the title line | The legend hides when the canvas is less than 400 px high. |
+| **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit**; **Arrange** in the title line | The legend is at the bottom, 20 px from the left like the title. It takes two lines where one doesn't fit, as in Portuguese. It hides when the canvas is less than 400 px high, and while a node is under it (#4767): it has no background, and the words would cross. |
 | **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. Narrow windows differ, see below. |
 | **Status line** | The result of the last action | Success never opens a dialog. |
 
@@ -60,7 +60,7 @@ title bar of its own:
 ![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
 
 **Narrow windows.** When the tools no longer fit, the bar gives way in this order: the gaps get smaller, down to 4 px; *Delete* loses its word, as in the Portuguese window below; then the other tools do, except the active one. A shape without
-its word keeps it as tooltip and accessible name. This is measured, not a fixed width, because Portuguese words are longer. When the header no longer fits, the **Knowledge base** button moves into **More**. While the tools are off, the status line says why. Two parts then
+its word keeps it as tooltip and accessible name. This is measured, not a fixed width, because Portuguese words are longer. When the header no longer fits, the **Knowledge base** button's words are cut, and then it shows only its sign, a cylinder; its menu is the same. While the tools are off, the status line says why. Two parts then
 move behind a button, as in [Core 5.0](core-5.md):
 
 | Width | What changes |
@@ -95,6 +95,7 @@ new roles in Core's `CanvasPalette`, so no shape class holds a colour of its own
 - **States line:** up to four states, then *+ n more*. **Names:** the node grows to 250 px, then wraps to two lines, then ends in an
   ellipsis with the full name as tooltip. `NodeCardSize` doesn't do this (it sizes belief cards), so it is a new helper;
   it belongs in Core because the Bayesian network canvas needs the same rule.
+- **An input node says *from* and the name of its node's MFrag,** also when that is the MFrag it is in, as in the [picture with MEDG](#plug-ins).
 - **Clicking *from Starship_MFrag*** opens that MFrag with the node selected. The inspector's **Open in Starship_MFrag** does
   the same without a mouse.
 
@@ -274,11 +275,11 @@ views go in the same place.
   list **Value** ends with *Uncertain evidence…*. It asks what the numbers say, how often the sign would be seen in each state or how probable each
   state should be in the answer, and has one field for each state. In the list, the observation reads *ST3: uncertain*. While *Add* is off, a line under the choice says why. The sign ≈ isn't used here: it marks an answer that is close and not exact. Without the option, nothing changes.
 
-![After: the knowledge base menu](../assets/design/mebn-editor-2/light/14-knowledge-base.png#only-light)
-![After: the knowledge base menu](../assets/design/mebn-editor-2/dark/14-knowledge-base.png#only-dark)
+![After: the knowledge base menu of an example, with the evidence that comes with it](../assets/design/mebn-editor-2/light/14-knowledge-base.png#only-light)
+![After: the knowledge base menu of an example, with the evidence that comes with it](../assets/design/mebn-editor-2/dark/14-knowledge-base.png#only-dark)
 
-- The **Knowledge base** button opens a menu: what is loaded and from which file, *Load evidence…*, *Save evidence…*,
-  *Clear evidence…* and *Choose another knowledge base…* (the Options tab).
+- The **Knowledge base** button opens a menu: what is loaded and from where, [the evidence that belongs to this model](#evidence-from-a-list),
+  *Load evidence…*, *Save evidence…*, *Clear evidence…* and *Choose another knowledge base…* (the Options tab).
 - *Clear evidence…* asks first. There is no undo for it today, so the question says so.
 - *Save evidence…* asks before it replaces a file.
 - **Nodes that miss their numbers** ([#3482](https://github.com/UnBBayes/unbbayes/issues/3482)): several nodes with new probabilities move each
@@ -293,6 +294,125 @@ views go in the same place.
   triplestore doesn't support them. ***Clear evidence…* stays:** as today, it removes the entities and observations added in the editor, and its question says
   that the triplestore isn't changed.
 - **A knowledge base without files** loads and saves without a file dialog, as today, so those two items lose their *…*.
+
+### Evidence from a list
+
+For [#4741](https://github.com/UnBBayes/unbbayes/issues/4741). **Someone who opens an example loads its evidence and asks a question without seeing a file window.**
+
+![After: asking a question in an example that has no evidence yet; the evidence that comes with it is listed](../assets/design/mebn-editor-2/light/30-example-evidence.png#only-light)
+![After: asking a question in an example that has no evidence yet; the evidence that comes with it is listed](../assets/design/mebn-editor-2/dark/30-example-evidence.png#only-dark)
+
+**An example brings its evidence with it.** Each set of evidence has a name and one line that says what is in it, like the example itself on the start page. One click loads it. It is in two places:
+
+- **The Knowledge base menu,** under *Evidence for this example*, always. A tick marks the set that is loaded.
+- **Ask,** as cards, while the example has no observations. The cards take the place of the note about missing entities. After the click, the panel stays open with the same node,
+  the entity fields fill, and the focus goes to the first of them. When there are observations, the cards are gone and the line says *Uses the 36 observations in the knowledge base.*
+  A line above the cards says that a choice isn't final: *One at a time. You can change it later.*
+- When an example with evidence opens, the status line says *This example comes with evidence.* **Show** opens the menu.
+
+**The sets of an example are situations, so only one is loaded at a time.** The menu says so under its heading: *One at a time: another one replaces it.* The starting point is always **the example as it was opened**: the entities and observations of its file stay,
+such as the time steps T0 to T3 in StarTrek, and everything that came after goes, the set before and what the user added. The result is the same as opening the example again and loading the other set. MFrags, nodes and tables that the user changed stay.
+
+- **If nothing was changed since, there is no question,** because one click brings the old set back.
+- **If the user added, removed or changed anything, or loaded a file too,** a question comes first: *Load "One starship, distance unknown"? It replaces what is loaded, with what you added or
+  changed. This can't be undone.* **Replace** or **Cancel**, and Cancel has the focus. *Save evidence…* keeps the work first.
+- **Nothing to lose, no question:** after *Clear evidence…*, or when *Save evidence…* has just written all of it to a file.
+- **A click on the set with the tick** closes the menu if nothing was changed. Otherwise the same question comes, and *Replace* gives the set back as it was.
+
+![After: the knowledge base menu of a model of your own, with the files in its folder and the one used last](../assets/design/mebn-editor-2/light/31-own-evidence.png#only-light)
+![After: the knowledge base menu of a model of your own, with the files in its folder and the one used last](../assets/design/mebn-editor-2/dark/31-own-evidence.png#only-dark)
+
+**A model of the user's own** has two short lists in the same places, by file name:
+
+- **In this model's folder:** the files there that the knowledge base can read, such as `.plm`, by name, at most five. Subfolders aren't searched.
+- **Used last with this model:** at most five, the newest first, with their folder. A file that is in the first list isn't in the second. UnBBayes remembers this for each model, because evidence for
+  another model rarely fits. Files that are gone aren't shown.
+- **A click adds the file to what is there,** as *Load evidence…* does, because one's own evidence is often in several files. Each one that is loaded has a tick.
+- Under each heading a line says it: *Each one adds to what is loaded.*
+- A heading without files isn't shown. A new model that was never saved has neither list.
+- **In Ask,** the same files are cards under the note that a type has no entities, at most three; the menu has the rest.
+
+**What stays the same**
+
+- ***Load evidence…* stays,** in the menu, and in Ask as **Load evidence from a file…**. Its window starts in the model's folder; for an example, in the folder of its evidence; for a new model, in the last folder used.
+- **[When a file doesn't fit](#when-a-file-doesnt-fit)** holds for every click here too. For an example's set, the file is compared with the model without the set before it. If the new file can't be read, the old set stays.
+- **An example saved with *Save as…*** is a model of the user's own from that moment, and its file holds the entities that are there, those of the set and those the user added. So nothing takes them away any more: the example's list goes, its
+  sets are under *Used last with this model*, with their names, as long as their files are there, and a click adds, as with every file there. To go through the situations again, open the example again.
+- **While a question is answered,** the lists are disabled, with the same reason as the rest of the menu.
+- **A triplestore, or a knowledge base without files,** has no lists.
+- **Keyboard and screen reader:** the arrow keys reach every set in the menu, and Tab every card in Ask. A set is read as its name, its line and *loaded*.
+- **In a narrow window,** where the knowledge base's button is only a cylinder, its menu has the lists too. The classic editor doesn't get them.
+- **A long list** scrolls, in the menu and in the panel. Names and lines are cut with *…* and have the whole text as tooltip.
+
+**Where the names come from.** The entry of an example in [`examples.json`](../developer/plugins.md) gets a list:
+
+```json
+{
+  "file": "mebn/StarTrek/StarTrek.ubf",
+  "name": {"en": "Star Trek", "pt": "Star Trek"},
+  "description": {"en": "Which starships are a danger?", "pt": "Quais naves são um perigo?"},
+  "evidence": [
+    {
+      "file": "mebn/StarTrek/KnowledgeBase_Situation1.plm",
+      "name": {"en": "Four starships around ours", "pt": "Quatro naves ao redor da nossa"},
+      "description": {"en": "Two are cloaked. Sensors report on three.", "pt": "Duas camufladas, três com relatórios."}
+    }
+  ],
+  "question": {
+    "text": {"en": "How much danger is our ship ST0 in, at T0?", "pt": "Quanto perigo corre a nossa nave ST0, em T0?"},
+    "node": "DangerToSelf", "arguments": ["ST0", "T0"],
+    "evidence": "mebn/StarTrek/KnowledgeBase_Situation1.plm"
+  }
+}
+```
+
+- The rules are those of the examples: only files of the plug-in's own folder, a missing file is left out, and Portuguese falls back to English. A Core that doesn't know `evidence` ignores it.
+- **`question`** is [the question to try](#a-question-to-try). Only the editor reads it.
+- **An example in a folder without `examples.json`** shows the evidence files next to it, by file name.
+- **Everything is only read,** so it works in an installed program whose folder can't be written to.
+- **Core has to say which example a window came from.** Today the copy keeps only its title and file name.
+
+**The names for MEBN's own examples.** The MEBN plug-in has no `examples.json` yet, so it gets one, with these:
+
+| Example | Evidence | Name · line | Nome · linha |
+|---|---|---|---|
+| **Star Trek** · Which starships are a danger? (Quais naves são um perigo?) | `KnowledgeBase_Situation1` | Four starships around ours · Two are cloaked. Sensors report on three. | Quatro naves ao redor da nossa · Duas camufladas, três com relatórios. |
+| | `KnowledgeBase_Simple_HP_ST4_T1` | One starship, distance unknown · ST4 and a friendly ship are in our zone. | Uma nave, distância desconhecida · ST4 e uma nave amiga estão na nossa zona. |
+| | `KnowledgeBase_Simple_HP_ST1_T1` | One starship at phaser range · ST1 is in our zone, with no friendly ship. | Uma nave ao alcance do phaser · ST1 na nossa zona, sem nave amiga. |
+| **Server room** · How warm is each room, and which sensor is broken? (**Sala de servidores** · Qual é a temperatura de cada sala, e qual sensor está com defeito?) | `ServerRoom` | Two rooms, five sensors · Two sensors in R1 read 28.4 and 27.1 °C. | Duas salas, cinco sensores · Dois sensores em R1 leem 28,4 e 27,1 °C. |
+| **Vehicle identification** · What kind of vehicle did the sensor see? (**Identificação de veículos** · Que tipo de veículo o sensor viu?) | `VehicleIdentification` | Two moving objects · One slow on rough ground, one faster on a road. | Dois objetos em movimento · Um lento em terreno ruim, um mais rápido na estrada. |
+| **Vehicle identification, with images** · The same, with reports from images and the weather. (**Identificação de veículos, com imagens** · O mesmo, com relatórios de imagens e o tempo.) | `VehicleIdentification_extended` | One large object, seen from the side · The image report says tracked. | Um objeto grande, visto de lado · O relatório da imagem diz: com esteiras. |
+| **Conference in Lahore** · Is an attack planned, and where? (**Conferência em Lahore** · Há um ataque planejado, e onde?) | `LahoreBombing` | Five people, two places · Reports on a missing car and explosive residue. | Cinco pessoas, dois lugares · Relatos de um carro sumido e de resíduo de explosivo. |
+| **Drones for hospitals** · Will critical material reach each hospital? (**Drones para hospitais** · O material crítico chegará a cada hospital?) | `UAVCriticalMaterialTransportation` | Six drones, three hospitals · Five drones serve R1, one serves R2. | Seis drones, três hospitais · Cinco drones atendem R1, um atende R2. |
+| **Hepar II** · Which liver disorder explains the findings? (Qual doença do fígado explica os achados?) | none | | |
+
+`StarTrek_Simple_TwoSTs.ubf` isn't in the list: eight of its nodes have no states, so UnBBayes can't answer a question about it. Its two evidence files fit `StarTrek.ubf`, and are there.
+
+**The list gets shorter on purpose.** Without an `examples.json`, Core lists every file in the folder that it can open. With one, it lists only the examples in it. So the networks that were saved from an answer leave the list (the `.net` and `.xml` files of Hepar II and the `ssbn.net` of the drones). They stay in the folder, and *Open* finds them.
+
+### A question to try
+
+For [#4747](https://github.com/UnBBayes/unbbayes/issues/4747). **An example opens with one question that is ready to ask.**
+
+![After: StarTrek as it opens as an example, with a question to try and its evidence](../assets/design/mebn-editor-2/light/32-example-question.png#only-light)
+![After: StarTrek as it opens as an example, with a question to try and its evidence](../assets/design/mebn-editor-2/dark/32-example-question.png#only-dark)
+
+- **When an example opens,** from the page *New MTheory*, the start page or *File › Open example…*, the MFrag of the question's node is open, all of it in the canvas, and *Ask* is beside it. No node is picked yet, so there are no entity fields.
+- **A click on the question** loads its evidence, picks the node and fills the entities in. The focus goes to **Ask**. It doesn't ask by itself, so that people see what a question is made of. If evidence is loaded, [the same rules](#evidence-from-a-list) hold as for its set.
+- **Picking a node, or a set of evidence,** is the other way. The question stays above until the first answer. If its node or one of its entities was renamed or deleted, it isn't shown.
+- Below 1000 px, where the inspector is closed, *Ask* doesn't open by itself. **Ask…** opens it, with the question.
+- **Keyboard and screen reader:** the question is a button, read with its line: *Can starship ST4 harm us, at T1? Loads "Four starships around ours".* When the example opens, the focus is on it.
+
+| Example | Question | Pergunta | Asks | Answer |
+|---|---|---|---|---|
+| Star Trek | Can starship ST4 harm us, at T1? | A nave ST4 pode nos causar dano, em T1? | `HarmPotential(ST4, T1)`, with *Four starships around ours* | *true* 85.0% |
+| Server room | How warm is room R1? | Qual é a temperatura da sala R1? | `Temperature(R1)` | 27.0 °C on average |
+| Vehicle identification | What kind of vehicle is OBJ1? | Que tipo de veículo é OBJ1? | `ObjectType(OBJ1)` | *Tracked* 94.9% |
+| Vehicle identification, with images | What kind of vehicle is OBJ1? | Que tipo de veículo é OBJ1? | `ObjectType(OBJ1)` | *Tracked* 99.7% |
+| Conference in Lahore | Is the conference CONF the target of the attack CONFATK? | A conferência CONF é o alvo do ataque CONFATK? | `IsTarget(CONF, CONFATK)` | *true* 49.8% |
+| Drones for hospitals | Will the material reach hospital HOSP1? | O material chegará ao hospital HOSP1? | `GoalAchievement(HOSP1)` | *C_High* 86.8% |
+
+The answers are what MEBN 1.27.0-SNAPSHOT gives today, for the test; the window doesn't show them before the question. Hepar II has no evidence and no patient, so it has no question. An example without one opens as today, with *Ask* closed.
 
 ### When a file doesn't fit
 
@@ -369,13 +489,14 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 - **One query at a time in the whole program,** not per window, because the knowledge base engine is shared. When another window holds it, *Ask*
   is disabled, with *StarTrek.ubf is answering a question.* under it.
 
-![After: a query that cannot run because a type has no entities](../assets/design/mebn-editor-2/light/07-query-problem.png#only-light)
-![After: a query that cannot run because a type has no entities](../assets/design/mebn-editor-2/dark/07-query-problem.png#only-dark)
+![After: a question that can't be asked yet, because the user's own model has no entities of a type; the evidence files in its folder are listed](../assets/design/mebn-editor-2/light/07-query-problem.png#only-light)
+![After: a question that can't be asked yet, because the user's own model has no entities of a type; the evidence files in its folder are listed](../assets/design/mebn-editor-2/dark/07-query-problem.png#only-dark)
 
 | Case | What the user sees |
 |---|---|
 | No resident nodes | *This model has no resident nodes yet.* and **Add a resident** |
-| A type has no entities | The type is named, with **Load evidence…** above *Ask*. Typing a name is still possible, except for ordered types. |
+| A type has no entities | The type is named, and above *Ask* are the evidence files of this model and **Load evidence from a file…**. Typing a name is still possible, except for ordered types. |
+| An example without observations | [The evidence that comes with it](#evidence-from-a-list), as cards. If every type has entities, *Ask* is on too: the answer then uses only the general model. |
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
 | A table has a problem | Which node's, and the link **Edit table**, which opens it under the canvas. The question stays, to ask again after the correction. |
 | A table or the network is too large | The table, its size and the limit, and that fewer entities make it smaller. The engine's own message is in **Show details**. |
@@ -454,6 +575,7 @@ distribution, and an observation that was added or removed.
 - **One step brings everything back:** the values, the table with text that wasn't applied yet, and the observations that went away with the change.
 - **This is new work.** Today the new editor can undo only the places of nodes and the text of a table. Its other changes to the model empty the list of steps. The changes of a number need a step that keeps the node and its
   observations as they were.
+- **Undo of an observation stays in the *Evidence* tab,** and goes to the node there, because the canvas doesn't show observations.
 - **A change that can't be undone still ends the list,** as today: loading or clearing evidence, or deleting an MFrag. The question before a number changes says *Undo brings everything back.* only because it is true at that moment.
 - A change of a node with states can use the same step. That isn't needed for #4151. Where the step is used, *This can't be undone.* goes from the question.
 
@@ -498,7 +620,7 @@ distribution, and an observation that was added or removed.
 - **Value is a field,** with the unit beside it and the limits below it. Enter adds the observation. The list shows it with its unit: *S1 = 28.4 °C*.
 - **A value that can't be is refused beside the field,** and what was typed stays: *Type a number.* · *Type a whole number.* · *Reading has no value above 150 °C.*
 - **There is no *Uncertain evidence…* for a number.** When that option is on, a line says what to do instead: *For a reading that can be wrong, make a node for it, as Reading is for Temperature.* The example in it is the model's own
-  only if there is one; otherwise the line ends after *make a node for it*.
+  only if there is one; otherwise the line ends after *make a node for it*. On the node that is such a reading already there is no line.
 - **For a node with states, the form warns** before *Add*, when the model has a number: *With this, a question whose network has a number can't be answered.* **Add** stays on, because whether a number is in the network depends on the question. The question
   says it again [if it stops](#when-it-doesnt-fit).
 - **A file with a number outside the limits** loads without that line, which is in [the list](#when-a-file-doesnt-fit) with its reason. A clash shows both values with their unit.
@@ -604,7 +726,7 @@ on the right.
 - **Numbers never round to certainty.** One decimal, as in Core: *0.0%* and *100.0%* only for exactly 0 and 1; *<0.1%* and *>99.9%* for what is close to them. A percentage outside a card
   always names its state.
 - The cards are Core's belief cards, without the dot for the kind of a node, because here all are of one kind. An observation updates them at once.
-- **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. **More › Show log** has it after each question and after each
+- **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. In *Beliefs*, **More › Show log** has it after each question and after each
   observation that is added or taken back: *The probability of the evidence is 0.042%.* · *A probabilidade das evidências é 0,042%.* When a number was observed there is none, as in the classic window, and the log says why, in Core's words:
   *There is no probability here, because one exact value of Reading(S1) has none.*
 - Going back to *Model* keeps the result. When the model or the evidence changes, the status line says *The model has changed
@@ -620,6 +742,97 @@ several nodes between the same two MFrags share one arrow, and its tooltip names
 **conditions**, or the **links from conditions**; MFrags that only feed conditions sit apart. **Hide** and **Show** on one MFrag are in its context menu and in the tree's. An MFrag that uses its own node from an earlier time step has a small loop
 mark. Double-click opens the MFrag. Positions are laid out on opening, in the direction of the arrows, and aren't saved.
 
+### The full MTheory
+
+For [#4745](https://github.com/UnBBayes/unbbayes/issues/4745). Papers and talks show an MTheory with all its nodes in one drawing. **Cards · Full MTheory** in the Map's bar brings that drawing back; the cards stay the first choice.
+
+![After: the full MTheory of StarTrek](../assets/design/mebn-editor-2/light/34-full-mtheory.png#only-light)
+![After: the full MTheory of StarTrek](../assets/design/mebn-editor-2/dark/34-full-mtheory.png#only-dark)
+
+- **Each MFrag is a frame** with its name and all its nodes and arcs, in the shapes, colours and words of *Model*. Inside it, the nodes have the places they have in *Model*. If an arc runs behind a node there, **Arrange** in *Model* corrects both. In StarTrek, five do: two in *SensorReport_MFrag*, two in *Zone_MFrag* and one in *Starship_MFrag*. Piece 8b corrects the places in that file, and paints pictures 34 to 36 and its small picture again.
+- **No arrows between frames.** Every input says which MFrag it comes from, and the lines would cross the nodes of others. The cards show them.
+- **It opens with all of it in the window,** however small that is. **−**, **+** and **Fit** are in the corner, as for the cards.
+- **It is for looking, not for editing.** A click selects the MFrag, as on a card. Double-click opens it in *Model*, with the node under the pointer selected. **Hide** and **Show** work as for the cards; the status line then says *6 of 8 MFrags*. For a picture of a part there is a [shorter way](#a-figure-that-is-easy-to-read).
+- The choice stays until the window closes.
+
+**Where the frames are.** One after the other, each frame goes as far up and then as far left as it fits, with 28 px between two. So no frame covers another. This is tried in four orders (the highest first, the widest, the largest, and the model's own) and in many widths. The one with the largest letters in
+the shape that is wanted stays.
+
+**The places are the same in English and Portuguese.** For this drawing, a node is as wide as its words need in the wider of the two languages. Letters of another system's font change the size a little: up to 8% wider or narrower, they changed the names in the tall shape by 6% at most, in all seven examples.
+
+- **Arrange** has two shapes: *Wide, for a screen or a slide* (4:3) and *Tall, for a page* (16.5 × 21 cm, an A4 or Letter page with room for a caption). It opens wide.
+- **A frame can be moved** by its name or any free place in it. If it lands on another, it goes to the nearest free place. **⌥ with an arrow** (Alt on Windows and Linux) moves the selected frame by 10 px, or past a frame in its way to the next free place.
+- **Places are saved with a `.ubf` model** once a frame was moved or *Arrange* was used, never by looking. Both can be undone. The line is `MapPosition=120.0,40.0` in the MFrag's part of the file. Older versions ignore it, and drop it when they save (tried with two of 2026, 1.20.20 and 1.24.0). A model in an ontology has no
+  place for it, so its frames are arranged each time.
+- **When a frame with a saved place grows,** with a new node or a tick in *Show*, those in its way move right or down by as little as it takes, as [nodes do](#where-nodes-go). After a tick this is only for looking: without the tick they are back, and *Save* writes the places that the person chose.
+- **An MFrag that is new after places were saved** goes to the first free place by the same rule. The others stay where they are.
+
+**What it shows.** **Show** has two check boxes here, both ticked at first. The menu stays open while they are clicked, so that the drawing shows at once what each one does.
+
+![After: the menu Show as it opens, with both boxes ticked](../assets/design/mebn-editor-2/light/38-full-show.png#only-light)
+![After: the menu Show as it opens, with both boxes ticked](../assets/design/mebn-editor-2/dark/38-full-show.png#only-dark)
+
+With both boxes empty, and in the tall shape:
+
+![After: the full MTheory, tall, without the variables and the states](../assets/design/mebn-editor-2/light/35-full-small.png#only-light)
+![After: the full MTheory, tall, without the variables and the states](../assets/design/mebn-editor-2/dark/35-full-small.png#only-dark)
+
+- **Variables.** When off, a line under the MFrag's name says the same: *s, st: Starship · t: TimeStep*.
+- **States.** When off, a resident node has only its name. An input always keeps the MFrag that it comes from.
+
+### A picture for a paper
+
+![The picture that is saved for StarTrek, tall](../assets/design/mebn-editor-2/light/36-star-trek-full.png)
+
+**Save as picture…** saves the whole MTheory, whatever part is on the screen: light and on white in the dark theme too, without the dots and without a selection. This holds for the cards as well.
+
+**An empty margin is on all four sides,** as Rommel asked, so that no frame or card touches the edge: 20 px at 100%, as much as between a frame's line and its nodes. It grows and shrinks with the drawing; for Star Trek it is 2.6 mm on a page. PNG, PDF and the printed page have the same one, for the full MTheory, a part of it, the cards and the open MFrag. **It counts in the size of the picture,** and so in the points that the status line gives. On the screen nothing changes.
+
+- **PNG** has at least 300 dots per inch at the width of a page, never less than twice the size at 100%, and says so in the file, so that a word processor gives it the right width. **It has 40 million pixels at most,** about 160 MB while it is made, whatever the size of the model. Beyond that it gets fewer dots per inch, and the PDF is the sharp one.
+- **PDF** is the second kind of file, for the full MTheory. It stays sharp at any size. It needs no new library: the drawing has only shapes and words, and a small class writes them as paths. `PdfPicture.java`, beside the mockups, does it in about 450 lines and is a start for the real one.
+  The letters are paths too, so the text can't be searched or copied. The class knows no clips, pictures or transparency. If a node ever needs one, saving fails with a sentence and writes no file, never a drawing with a part missing: *The PDF could not be saved: it can't show {0}. Save a PNG picture instead.*
+
+**More › Print…** prints the same drawing as the picture: the whole MTheory with the boxes and places that are on the screen, light and on white, on one page. The page is upright or on its side, whichever gives the larger names, and the preview shows it. With *Cards* it prints the cards, and in *Model* the open MFrag. In *Beliefs* it prints the network, as built; the other two views come with 8b, and until then the command is grey there.
+
+**How large the names are in print** is in the status line, before anyone saves: *On a printed page, the names are 3.9 points high. From 6 on, they are easy to read. Show and Arrange can make them larger.* The last sentence comes below 6 points. *Show* always has something that helps: the two boxes, and *Only the selected MFrags*. With one MFrag on the screen the sentence is left out.
+
+| Example | MFrags | Wide | Tall | Tall, without variables and states | Two pictures, tall, with everything |
+|---|---|---|---|---|---|
+| Drones for hospitals | 3 | 7.4 | 9.0 | 12.7 | not needed |
+| Server room | 4 | 7.0 | 7.1 | 10.1 | not needed |
+| Vehicle identification | 6 | 4.5 | 6.1 | 7.4 | not needed |
+| Vehicle identification, with images | 6 | 4.1 | 5.0 | 5.8 | 6.9 |
+| Star Trek | 8 | 3.9 | 4.8 | 5.6 | **6.4 and 6.5** |
+| Conference in Lahore | 8 | 3.3 | 4.5 | 4.9 | 6.0 |
+| Hepar II | 22 | 3.2 | 4.1 | 4.6 | 6.0 |
+
+The numbers are points at the width of a page, 16.5 cm, with the margin counted. The wide shape is made for a screen or a slide, so on a page it is always the smaller one. **From about 6 points on, a name is easy to read in print. A model of up to about 6 MFrags fits one page at that size. For a larger one, use two pictures.** In the last column, Star Trek is split by subject, as below. The other numbers are for the smaller picture of the best split that a search found, so a split by subject can give a little less. Lahore and Hepar II are just at 6; three pictures give them 6.5 and 6.9. On a slide everything is about one and a half times as large.
+
+![The picture that is saved for Hepar II, the largest example, with 22 MFrags](../assets/design/mebn-editor-2/light/37-hepar-full.png)
+
+#### A figure that is easy to read
+
+Star Trek has 8 MFrags. In one picture the names are 4.8 points high. In two they are 6.4 and 6.5, with every variable and every state:
+
+| The ships and their zones: 6.4 points | The reports and the danger: 6.5 points |
+|---|---|
+| ![Star Trek, first picture: Starship, Zone, StarshipExistence and StarshipData](../assets/design/mebn-editor-2/light/40-part-ships.png) | ![Star Trek, second picture: SensorReport, SRData, DangerToSelf and DangerToOthers](../assets/design/mebn-editor-2/light/41-part-reports.png) |
+
+1. **Select the MFrags** for the first picture: ⌘-click (Ctrl on Windows and Linux) each frame, or drag a rectangle that begins on free ground. With the keyboard, Space adds the frame that has the focus or takes it out.
+2. ***Show* › Only the selected MFrags**, also in the context menu. The others go, and the ones that stay are arranged at once in the tall shape. The status line has the new size, and in the tree the others have a crossed-out eye, as after *Hide*. Its tooltip and its name for a screen reader are *Hidden in the Map*.
+3. **Save as picture…**
+4. ***Show* › Show all MFrags** brings the whole drawing back, with every frame where it was. Then the same for the second picture.
+
+![After: four of the eight MFrags, arranged for a page](../assets/design/mebn-editor-2/light/39-full-part.png#only-light)
+![After: four of the eight MFrags, arranged for a page](../assets/design/mebn-editor-2/dark/39-full-part.png#only-dark)
+
+- **A part never changes the model.** Frames can be moved in it, and *Arrange* works, but only the places of the whole drawing are saved.
+- **Nothing is lost between two pictures.** Every input says which MFrag it comes from, also when that one is in the other picture.
+- *Only the selected MFrags* is grey while none is selected, and *Show all MFrags* while all of them show.
+- **Other ways to larger names,** alone or together with this one: the two boxes of *Show*, the tall shape, moving frames closer by hand, and a page on its side.
+
+**Keyboard and screen reader:** the arrow keys go from frame to frame, ⌥ with an arrow moves one, Enter opens it in *Model*, and the menu key has *Hide*. A frame is read as *Starship_MFrag, 5 residents, 3 inputs, 3 context nodes, 4 variables*.
+
 ## Options
 
 ![After: the MEBN options, SSBN algorithm tab](../assets/design/mebn-editor-2/light/10-options.png#only-light)
@@ -632,10 +845,69 @@ tabs stay *Knowledge base*, *SSBN algorithm* and *Miscellaneous*.
 
 ## A new model
 
-![After: an empty model](../assets/design/mebn-editor-2/light/11-new.png#only-light)
-![After: an empty model](../assets/design/mebn-editor-2/dark/11-new.png#only-dark)
+For [#4747](https://github.com/UnBBayes/unbbayes/issues/4747). **A new model starts on a page in the style of Core's [start page](core-5.md#start-page):** what an MFrag is, a file to open, what to read, and six models to try. **It has a tab of its own, *New MTheory*, and stays there, as *Start* does.**
 
-The empty canvas says what an MFrag is and offers **Add an MFrag** and **Open an example…**. An MFrag with no nodes says
+![After: the page of a new model](../assets/design/mebn-editor-2/light/11-new.png#only-light)
+![After: the page of a new model](../assets/design/mebn-editor-2/dark/11-new.png#only-dark)
+
+- **It never changes by itself.** An MFrag added here, an example and a file each open in a tab of their own beside it, so the page is still there to go back to.
+- **How it opens:** with MEBN's entry in *New*, in the tool bar or the *File* menu, and in *Other kinds of model…* on the start page. If the page is open already, the same entry goes to its tab. There is never a second one.
+- **It can be closed,** with the × on its tab, as a model's tab can. *Start* has no ×, because everybody comes back to it. This page is only for people who build MTheories. Closing asks nothing and closes no model, and **the entry in *New* brings it back.**
+- **It isn't a model.** *Save*, *Undo* and *Redo* are grey, and it has no header, side bar or *Ask…*. So nobody is asked to save an empty model that they never wanted.
+- **Add an MFrag** is first and has the accent outline, with one sentence that says what an MFrag is. It makes a new model with its first MFrag and opens it. Enter on it is enough: it has the focus when the page opens.
+- **Open a file…** is *File › Open…*. A file can also be dropped on the page.
+
+![After: Star Trek, opened from the page, in a tab beside it](../assets/design/mebn-editor-2/light/32-example-question.png#only-light)
+![After: Star Trek, opened from the page, in a tab beside it](../assets/design/mebn-editor-2/dark/32-example-question.png#only-dark)
+
+**Try an example** has six cards of MEBN's own [`examples.json`](#evidence-from-a-list), in its order: Star Trek, Server room, Vehicle identification, the same with images, Conference in Lahore, Drones for hospitals. **All examples…** opens Core's list,
+which has Hepar II and those of other plug-ins too.
+
+- **A card** is one button with a small picture, the name, *8 MFrags* and the example's question, as on the start page.
+- **A click opens the example** with [its question to try](#a-question-to-try) and its evidence.
+- **An example that can't be opened** gives the message that *File › Open* gives, and the page stays.
+
+**The small picture** is the MTheory itself: every MFrag as a frame, and in it the nodes in their shapes and colours, where the file puts them, with their arcs. It has no words. What it shows stands in `examples.json`, so no model is read for the page and it opens as fast as today:
+
+```json
+"size": {"en": "8 MFrags", "pt": "8 MFrags"},
+"picture": {
+  "frames": [[0, 0, 520, 330], [548, 0, 500, 312]],
+  "nodes": [[96, 40, "v"], [258, 262, "r"]],
+  "arcs": [[0, 1]]
+}
+```
+
+- `frames` is new and may be left out. The new kinds are `r` resident, `i` input, `x` context and `v` variable. A Core that doesn't know them shows the card without a picture, as today.
+- The nodes are 18 px wide up to 20 of them, 12 px up to 60, and 9 px above. In such a picture they may touch, which they never do on the canvas.
+- `size` is the text at the right of the name, where Core has *N nodes*. Core's own list shows both too.
+- A test makes the picture from each model again and compares, so that the two can't drift apart.
+
+**Learn** has two links, to the pages in the program's language: *Your first MEBN question, in 15 minutes* ([A first MEBN model and query](../tutorials/mebn.md)) and *Numbers in a MEBN model* ([the guide](../user-guide/mebn-numbers.md)). When the starter tutorial of the new
+editor (#2885) is there, it takes the first place. The links are the only thing here that needs the internet. Without it the browser says so, as on the start page.
+
+**Narrower,** the page follows the start page: three cards side by side from 600 px of room, two from 360 px, one below. When two no longer fit beside the left column, the examples go under it, and the page scrolls.
+
+![After: the page of a new model in a narrow window](../assets/design/mebn-editor-2/light/33-new-narrow.png#only-light)
+![After: the page of a new model in a narrow window](../assets/design/mebn-editor-2/dark/33-new-narrow.png#only-dark)
+
+![After: the page of a new model in Portuguese](../assets/design/mebn-editor-2/light-pt/11-new.png#only-light)
+![After: the page of a new model in Portuguese](../assets/design/mebn-editor-2/dark-pt/11-new.png#only-dark)
+
+**Keyboard and screen reader,** as on the start page: Tab goes through the left column and then the cards, Enter or Space opens, the focus has its ring, and a card is read as its name, its size and its question, not its picture.
+
+**What Core opens for it.** The start page's cards, links, small pictures and their arrangement are private to Core today. They become one part that takes the words, the actions and one plug-in's examples. Core's own start page is built from the same part, so the two always look alike. The start pages of other plug-ins, such as MEBN Learning, can use it later; that isn't part of this.
+
+Core also needs **a tab that isn't a model**, for this page: no *Save*, no question when it closes, and only one of it, so opening it again goes to its tab. Whatever asks for the open network, or asks about unsaved work, passes it over. Today only *Start* is such a tab, and it can't be closed. It is new API, so it goes on the list of [#1050](https://github.com/UnBBayes/unbbayes/issues/1050).
+
+**MEDG and PR-OWL 2 have no entry of their own in *New*,** today or in 2.0. They extend MEBN's editor; of the three, only MEBN registers a kind of model. So this page opens with them too, and starts a model without decisions. A model with decisions or utilities starts in the classic editor, [for all of 2.x](#plug-ins). PR-OWL 2's tabs are there once it has moved to the new editor.
+
+**A model without an MFrag** can still happen: its last one was deleted, or *Undo* took it back. It keeps its tab, its header and its side bar, and has in the place of the canvas what is built now: a small card with **Add an MFrag** and **Open an example…**.
+**Ask…** looks like the other buttons there, not like the main one, until the model has a resident node to ask about.
+
+**If Core's part isn't there,** because it is late or an older Core runs the plug-in, there is no page: *New* opens an empty model with that small card, as now. So this page never holds the release.
+
+An MFrag with no nodes says
 *Add a resident node to say what this MFrag defines.*
 
 ## Plug-ins
@@ -649,6 +921,10 @@ appear only when a plug-in adds one. They stay above the editor, because each on
 
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/light/13-medg.png#only-light)
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/dark/13-medg.png#only-dark)
+
+> **For all of 2.x** (#2218): a model with decisions or utilities opens in the classic editor, with a message that says why, and MEDG
+> works there. What follows about MEDG in the new editor is for later (#4720). A question about a decision or a utility with one of
+> MEBN's own algorithms is refused with a message that names MEDG's *SSID generator*.
 
 **MEDG** adds *Decision* and *Utility* to **More nodes**, next to MEBN's own *Identity node*. The menu shows each type's shape and the plug-in's own
 name for it, and follows a *reload plug-ins* while the window is open. In the MFrag, the utility node is a **diamond**, as in the Bayesian network
@@ -671,7 +947,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Top row:** execute query | **Ask…** |
 | Turn to SSBN mode · See MTheory · Edit | The **Beliefs**, **Map** and **Model** views |
 | Save graph as an image · Options | **More** menu; also a button in Map and Beliefs |
-| **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu. With a triplestore: *Clear evidence…* only, as load and save never worked there |
+| **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu, now with [the evidence of the example or the model](#evidence-from-a-list). With a triplestore: *Clear evidence…* only, as load and save never worked there |
 | **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Evidence** |
 | Tree menu: open, delete, add MFrag, resident, input, context | Same menu, on the Model tree |
 | **Canvas:** copy, cut and paste nodes; move them | The same, with the *Edit* menu and its shortcuts. New: **Arrange** |
@@ -697,8 +973,10 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | Back to editing the model | **Model** |
 | The orange warning button | *3 warnings while building this network*, above the network, with **Show** |
 | Save the network · save it as an image | **Save network…** · **Save as picture…** |
-| Preview · print · log · warnings | **More › Print…**, **More › Show log**; warnings show as a count in the status line that opens the list |
-| **MTheory view:** show or hide each MFrag's title, body and round border | Removed. The Map has one card style, and the tree hides or shows an MFrag |
+| Preview · print · log · warnings | **More › Print…**; in *Beliefs* also **More › Show log**, as it is the log of a question. Warnings are [a line above the network](#beliefs) there, not a count in the status line |
+| **MTheory view:** every MFrag with all its nodes | *Map*, **Full MTheory** ([#4745](https://github.com/UnBBayes/unbbayes/issues/4745)) |
+| **MTheory view:** print it | **More › Print…** prints [what the picture has](#a-picture-for-a-paper), on one page |
+| **MTheory view:** show or hide each MFrag's title, body and round border | Removed. A frame always has its name and its line. **Show** hides the variables or the states, and the tree hides or shows an MFrag |
 
 ## Where the planned functions go
 
@@ -742,7 +1020,8 @@ The other open issues change no screen: they are about the engine, the examples 
 
 ## How it is built
 
-The editor lives in its own module, and no 1.x ZIP contains it. MEBN 2.0's ZIP does, and makes it the default. **The classic editor stays in
+The editor lives in its own module, and no 1.x ZIP contains it. MEBN 2.0's ZIP does. It first ships there with the classic editor still
+the default, and the switch then makes the new one the default. **The classic editor stays in
 the MEBN module for all of 2.x.** *Options › Miscellaneous › Open models in the classic editor* brings it back as the default. The parts
 below take what they need as arguments and never reach for the window, so MEBN Learning can use them later.
 
@@ -852,10 +1131,13 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 | 3 | The module, with the window and the extension points: header, side bar, status line, inspector. The classic MTheory view, table window and options dialog open from it (#2877) | 1b, 2 | TL |
 | 4 | Tool bar and *More nodes*; the MFrag canvas and its shapes; the inspector for resident, input, context and variable nodes, with *States › Edit…* and the condition editor, as a second pull request (#2878) | 2, 3 | TL |
 | 5 | Entities, findings and the knowledge base menu, with the plug-in section (#2879), then [loading a file that doesn't fit](#when-a-file-doesnt-fit) (#3388) as a pull request of its own | 3 | auto |
+| 5b | [Evidence from a list](#evidence-from-a-list) (#4741), in two pull requests: Core reads `evidence` and tells the window which example it came from; then the menu, *Ask*, and MEBN's `examples.json`. MEDG's list comes with 11 | 5, 6 | TL |
+| 5c | [The page of a new model](#a-new-model) and [the question to try](#a-question-to-try) (#4747), in two pull requests: Core's start page as a part that plug-ins can use, with MTheories in small pictures; then the page, the question, and the pictures and questions in MEBN's `examples.json` | 5b | TL |
 | 6 | Query panel and `QueryRun`, with a test that saving a `.ubf` makes no knowledge base call (#2880) | 3 | TL |
 | 6b | Cancel in the default algorithm, which then says it can be cancelled. Algorithms that extend it don't inherit that claim | Agreed with Table scale | TL |
 | 7 | Results view and display names (#2881) | 6 | auto |
 | 8 | Map (#2882) | 4 | auto |
+| 8b | [The full MTheory](#the-full-mtheory) (#4745), then [the picture for a paper](#a-picture-for-a-paper) with the PDF, as two pull requests | 8 | TL |
 | 9 | The docked table shell with *Insert* and *Check* (#2883). The translation and the report fill *Check* when the engine has them (#3164, #3363) | 3, agreed with Table scale | TL |
 | 10 | Options (#2884) | 3 | auto |
 | 11 | PR-OWL 2 and MEDG on the new extension points (#2217, #2218) | 4, 5 | TL |
@@ -864,8 +1146,14 @@ It needs Core 4.52.0 or later: the canvas works without the classic window only 
 
 **When this page merges,** 1, 1b and 2 can start side by side; 1b merges after 1, whose tests guard it. 6b starts once Table scale agrees.
 
-**Smallest version to release:** 1 to 7 with 1b and 6b, then 11 and 12. If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
-options dialog instead. Piece 3 tests all three.
+**Smallest version to release:** 1 to 7 with 1b, 5b and 6b, then 12 (the tutorials that people start with, #2885), parts 1 to 3 of 13 (the
+numbers, #4151), #3281 (the options) and the switch (#2967). If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
+options dialog instead. Piece 3 tests all three. If 5c is late, *New* opens an empty model with the small card that is built now. If 8b is
+late, the classic editor, one setting away, has its MTheory view.
+
+Piece 11 (MEDG, #2218) isn't needed whole, because today's editor stays for all of 2.x and MEDG works there. Two things are: a model with
+decisions or utilities opens in today's editor by itself, with one line that says why, and a question about a decision never answers 0 for
+every option.
 
 ### Core controls
 
@@ -877,7 +1165,7 @@ Piece 2 adds these to Core as new classes that nothing in 4.x uses, marked as no
 | **Text tabs** | Selected (bold, 3 px accent underline), other (muted), hover, focus ring; tabs that don't fit go to **⋯** | 8 px sides, 9 px above and below; 6 px sides when space is short |
 | **Tool with a shape and a word** | Active (accent line, selection fill, bold), idle, hover, focus ring, disabled (42% opacity), shape only | 7 px sides, 5 px above and below; 6 px from shape to word; 8 px corners |
 | **Inspector column** | Open, closed, over the canvas in narrow windows | 284 px, resizable; 14 px sides; title row with ✕ |
-| **Status line** | Text, text with a value on the right, warning count that opens a list | 12 px text; 5 px above, 6 below, 12 at the sides; a 1 px line in `divider()` above it |
+| **Status line** | Text, text with a value on the right, warning count that opens a list (this editor doesn't use the count) | 12 px text; 5 px above, 6 below, 12 at the sides; a 1 px line in `divider()` above it |
 
 The neutral bars on the belief card are **not** here: they change what 4.x shows, so they belong to Core 5.0's design.
 
@@ -953,7 +1241,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | The last question is still finishing. Editing resumes when it ends. | A última pergunta ainda está terminando. A edição volta quando ela acabar. |
 | StarTrek.ubf is answering a question. | StarTrek.ubf está respondendo a uma pergunta. |
 | PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
-| Open models in the classic editor | Abrir modelos no editor clássico |
+| Open models in the classic editor · Counts for the models that you open or create from now on. | Abrir os modelos no editor clássico · Vale para os modelos que você abrir ou criar daqui em diante. |
 | Which knowledge base should hold the evidence? | Qual base de conhecimento deve guardar as evidências? |
 | Maximum number of nodes · Allow uncertain conditions | Número máximo de nós · Permitir condições incertas |
 | When the evidence doesn't say whether a condition holds, its probability is used. Only for a condition that is a single true-or-false node. | Quando as evidências não dizem se uma condição vale, a probabilidade dela é usada. Só para uma condição que é um único nó de verdadeiro ou falso. |
@@ -998,6 +1286,28 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Height of the table · What to insert, and the check | Altura da tabela · O que inserir e a conferência |
 | Add a type under this one · Move up · Move down | Adicionar um tipo sob este · Mover para cima · Mover para baixo |
 | The answer is in the window "…" · Show it | A resposta está na janela "…" · Mostrar |
+| Evidence for this example · In this model's folder · Used last with this model | Evidências deste exemplo · Na pasta deste modelo · Usadas por último com este modelo |
+| From "Four starships around ours" · From fleet-monday.plm | De "Quatro naves ao redor da nossa" · De fleet-monday.plm |
+| in Documents/Exercises · (screen reader) loaded | em Documentos/Exercícios · carregadas |
+| (Ask) Load evidence for this example · In this model's folder: · Used last with this model: · Load evidence from a file… | Carregue evidências deste exemplo · Na pasta deste modelo: · Usadas por último com este modelo: · Carregar evidências de um arquivo… |
+| (status line) This example comes with evidence. · Show | Este exemplo vem com evidências. · Mostrar |
+| One at a time: another one replaces it. · Each one adds to what is loaded. | Uma de cada vez: outra toma o lugar dela. · Cada uma se soma ao que já está carregado. |
+| One at a time. You can change it later. | Uma de cada vez. Você pode trocar depois. |
+| New MTheory (the tab) | Nova MTheory |
+| Try this question · Loads "{0}". · Or choose what you want to know | Experimente esta pergunta · Carrega "{0}". · Ou escolha o que quer saber |
+| Start · Add an MFrag | Começar · Adicionar uma MFrag |
+| An MFrag describes one piece of what you know, such as how a sensor report depends on the ship it saw. A model is a set of MFrags. | Uma MFrag descreve uma parte do que você sabe, como a relação entre o relatório de um sensor e a nave que ele viu. Um modelo é um conjunto de MFrags. |
+| Open a file… · Or drop it anywhere in this window | Abrir um arquivo… · Ou solte-o em qualquer lugar desta janela |
+| Learn · Your first MEBN question, in 15 minutes · Numbers in a MEBN model | Aprender · Sua primeira pergunta em MEBN, em 15 minutos · Números em um modelo MEBN |
+| Cards · Full MTheory | Cartões · MTheory completa |
+| (*Show*) Variables: As nodes, or in a line under the name · States: Of the resident nodes · Only the selected MFrags · Show all MFrags | Variáveis: Como nós ou em uma linha sob o nome · Estados: Dos nós residentes · Só as MFrags selecionadas · Mostrar todas as MFrags |
+| (*Arrange*) Wide, for a screen or a slide · Tall, for a page | Larga, para tela ou slide · Alta, para uma página |
+| On a printed page, the names are {0} points high. · From 6 on, they are easy to read. · Show and Arrange can make them larger. · {0} of {1} MFrags | Em uma página impressa, os nomes têm {0} pontos. · A partir de 6, são fáceis de ler. · Mostrar e Organizar podem aumentá-los. · {0} de {1} MFrags |
+| (kinds of file) PNG picture · PDF, sharp at any size | Imagem PNG · PDF, nítido em qualquer tamanho |
+| The PDF could not be saved: it can't show {0}. Save a PNG picture instead. | Não foi possível salvar o PDF: ele não pode mostrar {0}. Salve uma imagem PNG. |
+| (the eye in the tree) Hidden in the Map | Oculta no mapa |
+| Try an example · All examples… · {0} MFrags | Experimente um exemplo · Todos os exemplos… · {0} MFrags |
+| Load "{0}"? It replaces what is loaded, with what you added or changed. This can't be undone. · Replace · Cancel | Carregar "{0}"? Isto substitui o que está carregado, com o que você adicionou ou mudou. Não dá para desfazer. · Substituir · Cancelar |
 | Knowledge base loaded: 16 entities, 36 observations. | Base de conhecimento carregada: 16 entidades, 36 observações. |
 | {0} observations have another value in the file · Which values do you want? The other {0} observations in {1} are loaded either way. | {0} observações têm outro valor no arquivo · Quais valores você quer? As outras {0} observações de {1} são carregadas de qualquer forma. |
 | Observation · Here now · In the file | Observação · Aqui agora · No arquivo |
@@ -1054,6 +1364,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | A step always ends at · for {0} · {0} stays while the table of {1} compares with it. | Um passo sempre termina em · para {0} · {0} fica enquanto a tabela de {1} comparar com ele. |
 | The other steps are chosen when you ask a question, where the values are likely. A number that was observed needs no steps. | Os outros passos são escolhidos quando você pergunta, onde os valores são prováveis. Um número observado não precisa de passos. |
 | From {0} to {1}. (below the field *Value*) | De {0} a {1}. (abaixo do campo *Valor*) |
+| {0}: doesn't fit {1} · {0}: isn't a whole number (*Visits(R1) = -3: doesn't fit 0 or more* · *Visits(R1) = 2.5: isn't a whole number*) | {0}: não cabe em {1} · {0}: não é um número inteiro |
 | For a reading that can be wrong, make a node for it, as {0} is for {1}. | Para uma leitura que pode estar errada, crie um nó para ela, como {0} é para {1}. |
 | observed · Add an observation… | observado · Adicionar observação… |
 | Most of the answer is in one step, {0}. With more steps it gets closer. · Use {0} steps | A maior parte da resposta está em um só passo, de {0}. Com mais passos, ela fica mais próxima. · Usar {0} passos |
@@ -1094,9 +1405,26 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - A plug-in that hasn't moved still works in the classic editor, and the new one says so once.
 - Closing the window during a query frees it once the engine ends.
 - A test shows that no knowledge base call runs on the interface thread during a run.
-- Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01`, `05` and `27` also in Portuguese.
+- Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01`, `05`, `11`, `27` and `30` also in Portuguese.
 - No node covers another in any MFrag of the example models, and opening one and closing it leaves the file as it was.
 - With twelve placed nodes and two of them on one spot, the other ten don't move, unless one is in the way.
+- **Evidence from a list:** a test opens StarTrek as an example, loads *One starship, distance unknown* from the list, asks HarmPotential(ST4, T1) and gets *true* 59.5%. With *Four starships around ours* instead, it is 85.0%. No
+  file window opens. The test runs with an examples folder that can't be written to.
+- Going from one set to another gives the same entities, observations and answers as opening the example again and loading the other set. The question comes only when something was added, removed or changed.
+- Open StarTrek as an example, load a set, add the entity ST9 and load another set: after *Replace*, ST9 is gone. The same with *Save as…* before the other set: no question, ST9 and the first set stay, and the other set is added.
+- **A new model:** each of the six cards opens its example, and its question gives the answer of the [table](#a-question-to-try). The test reads the table's numbers from the engine, and compares each small picture with its model.
+- **The page stays:** after *Add an MFrag*, an example and a file, each is in a tab of its own, and the page is as it was. Closed with its ×, it comes back from *New* in the tool bar, from *File* and from the start page. Asked for twice, there is one page. Closing it, or the program with only it open, asks nothing.
+- A model whose last MFrag was deleted has the small card, and *Undo* brings the canvas back.
+- The page opens as fast as the small card did, within 50 ms on the same machine, and reads no model. Without the internet everything works except the two links.
+- With a Core that doesn't have the part, *New* opens an empty model with the small card, and nothing fails.
+- **The full MTheory:** StarTrek and Hepar II open with no frame and no node covering another, wide and tall, with each box ticked and empty. The frames have the same places in English and Portuguese. *Print…* gives one page with the whole drawing. *Only the selected MFrags* with the four of picture 40 gives names of 6 points or more, *Show all MFrags* then puts every frame back, and the file doesn't change. Their saved pictures, PNG and PDF, are attached to #4745, and are the same from the dark theme. In each of them, and on the printed page, the margin is empty on all four sides, for the cards too.
+- A tick in *Show* that pushes a frame with a saved place, then *Save*: the file has the place that the person chose. Without the tick the frame is back.
+- `StarTrek.ubf` with the corrected places: only places differ, and a test gets the same answers as before.
+- A test saves a model with moved frames and opens it again, here and with the last MEBN 1.x: the older one opens it as if the line weren't there.
+- The PDF opens in a PDF reader and in LaTeX, and shows what the PNG shows; a test compares the two for all seven examples. The number of points in the status line is right for a page 16.5 cm wide.
+- The tutorial (#2885) has a step *A picture of your MTheory for a paper*, in English and Portuguese.
+- A test reads every `examples.json` in the repository: each file of evidence is there, loads without a line left out, and has a name and a line in both languages. Every evidence file next to a listed example is in the list.
+- The starter tutorial (#2885) loads the evidence from the list.
 - After any load, no node has two values for the same entities, and each line that wasn't loaded is in the list. The tests have a true/false node and a node with states, each with another value than the model's and with two values inside
   the file, and one line for every other reason in the list.
 - A script can't be applied as a translation when its table differs or wasn't compared.
@@ -1117,7 +1445,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D3 | Beliefs open on the answer and its parents | The whole network, which hides the answer |
 | D4 | Names that aren't in the knowledge base stay allowed, with a note | A closed list, which would remove something users can do today |
 | D5 | *Cancel* only where the algorithm can really be stopped; *Stop waiting* elsewhere | One button that promises more than it does |
-| D6 | The Map shows MFrags as cards, with their resident nodes; inputs and conditions on request | Today's view, which draws every node of every MFrag |
+| D6 | The Map opens with MFrags as cards, with their resident nodes; inputs and conditions on request. **Changed on 2026-12-29, at Rommel's request (#4745):** today's view, which draws every node of every MFrag, is a second choice beside the cards, not gone | Only one of the two: the cards show how MFrags depend on each other, the full MTheory is what papers show |
 | D7 | Editing pauses during a query | A copy of the model and knowledge base, which plug-in storage and external knowledge bases rule out |
 | D8 | New extension points; the classic editor stays for 2.x | An adapter that would have to be today's window |
 | D9 | Nodes that are too close move apart when the MFrag is shown, and the file changes only on *Save* | Leaving them, which hides names; or writing new places to the file just by opening it |
@@ -1129,13 +1457,18 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D15 | A number is observed in the model, and the question is asked again | A field in Beliefs, which would count the whole step and give another answer than the same value in the evidence |
 | D16 | One wide step: twice as many steps | Core's *Add steps there*, which sets ends at fixed values. In a model they would hold for every room, and be right for one. Steps that Core adds by itself (#3439) stay on its copy |
 | D17 | Undo brings back the observations too | Undo for the node alone, which would leave the evidence poorer than before |
+| D18 | An example's evidence is a list of names, and one set takes the place of another, until the model is saved as the user's own | Adding the second to the first, which mixes two situations; or file names, which say nothing to someone who didn't make them |
+| D19 | *New MTheory* is a page like the start page, in a tab of its own that stays and can be closed. **Changed on 2026-12-29, at Rommel's request (#4747):** it was in the place of the canvas and went with the first MFrag | The page in the place of the canvas, which is gone when someone wants a second example; a MEBN part of *Start*, which everybody would see, also those who never build an MTheory; or the small card alone, which shows nobody what a model looks like |
+| D20 | The question to try fills *Ask* in, and the user asks | Asking at once, which shows an answer but not how to ask |
+| D21 | The full MTheory places its frames to fill a page, by the best of four orders, and can't be edited | The model's own order alone. It is one of the four, so the result is never smaller in the shape that is wanted, and the tree finds an MFrag anyway |
+| D22 | The PDF is written by a small class of our own | A library, for a drawing of shapes and words; or SVG, which LaTeX doesn't take as it is |
 
 ## About the pictures
 
 They are painted off screen by `tools/design-mockups/MebnEditor2Mockups.java` on `DesignKit.java`, the parts every module's
 mockups share. The model, findings and probabilities are what UnBBayes 4.50.0 with MEBN 1.23.0 gives for `examples/mebn/StarTrek`
 with `KnowledgeBase_Situation1.plm`; `17` is painted by `CoreFamilyMockups.java`, and its beliefs after the added
-observation come from the same network. In `20`, two observations were changed to make them differ from the file. In `21`, the new script was translated by hand by the design note's rules, because the translator doesn't exist yet, and
+observation come from the same network. In `07` and `31`, the files are made up. The small pictures in `11` and `33` are drawn by `MTheoryMockups.java` from the example models: `mtheories.txt` has every node, place and arc, as MEBN reads them. `34` to `41` come from it too, and `36`, `37`, `40` and `41` are the saved pictures, with fewer colours to keep this page light. Picture `30` leaves out the question to try, which would stand above the list of nodes. In `32`, the open MFrag comes from it as well, at 76%, and *true* 85.0% is the engine's answer to its question. In `20`, two observations were changed to make them differ from the file. In `21`, the new script was translated by hand by the design note's rules, because the translator doesn't exist yet, and
 the 419,904 numbers are 4 states × (6 species × 3 kinds of harm)⁴. `22` is the example of the numeric nodes page, for any machine.
 `23` to `29` are painted by `MebnNumberMockups.java` and show `examples/mebn/ServerRoom`. The answer in `27` is that of MEBN 1.26.0 on UnBBayes 4.53.0, with *Reading(S3) = 29.3* added. The numbers in `28` are the engine's, for a table with the average of five readings.
 The states in `24` and the end at 25 °C in `25` are made up. The plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions

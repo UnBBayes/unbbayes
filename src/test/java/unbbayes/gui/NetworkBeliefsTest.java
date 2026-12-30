@@ -9,8 +9,11 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 import java.awt.BorderLayout;
+import javax.swing.ListModel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import java.util.ResourceBundle;
@@ -47,6 +50,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.IntFunction;
 import java.util.function.Function;
 import java.util.prefs.Preferences;
 
@@ -91,6 +95,7 @@ import unbbayes.io.NetIO;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.INode;
@@ -98,6 +103,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
@@ -340,13 +346,18 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(beliefs().isOpen());
 			assertEquals("yes  22.5", beliefs().getMostLikelyText(network.getNode("Test")));
-			assertEquals("", beliefs().getMostLikelyText(network.getNode("Drill")));
+			assertEquals("depends", beliefs().getMostLikelyText(network.getNode("Drill")));
 			assertEquals("", beliefs().getMostLikelyText(network.getNode("Cost")));
 			assertTrue(beliefs().getMostLikelyText(network.getNode("Seismic")).startsWith("diffuse"));
 			beliefs().choose(network.getNode("Test"));
 			assertFalse("a decision has no probabilities", find(beliefs().getDetails(), "whatChanged").isShowing());
 			assertEquals("Seismic test?, expected value. yes, best choice " + String.format("%.1f", 22.5) + ". no "
 					+ String.format("%.1f", 20.0), beliefs().getCanvas().getAccessibleContext().getAccessibleDescription());
+			window.setDecimals(2); // the decimals of the options are those of the expected values too
+			assertEquals("yes  " + String.format("%.2f", 22.5), beliefs().getMostLikelyText(network.getNode("Test")));
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.endsWith(". no " + String.format("%.2f", 20.0)));
+			window.setDecimals(1);
 			beliefs().choose(network.getNode("Cost"));
 			beliefs().observe((TreeVariable) network.getNode("Test"), Observation.is(1));
 		});
@@ -401,6 +412,266 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** Two assumed choices are joined by <i>and</i>. The plan never assumes more: it looks two decisions ahead (#2993). */
+	@Test
+	public void theSentenceListsTwoAssumedChoices() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("two decisions");
+		Node a = addNode(network, new DecisionNode(), "A", 2), b = addNode(network, new DecisionNode(), "B", 2);
+		Node seen = addNode(network, new ProbabilisticNode(), "Seen", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { a, b }, { a, seen }, { b, seen }, { a, utility }, { b, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) { // it differs with each choice, or there would be nothing to assume
+			chances.setValue(i, i % 2 == 0 ? (i / 2 + 1) / 10f : 1 - (i / 2 + 1) / 10f);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < utilities.tableSize(); i++) {
+			utilities.setValue(i, 10 * i); // the last option of each is the best
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> assertEquals("These numbers assume the best choices: A = \u201cs1\u201d and B = \u201cs1\u201d.",
+				beliefs().getAssumedSentence(seen)));
+	}
+
+	/**
+	 * With evidence below an open decision, its options show <i>?</i>, and the card says why and what to do, as today's window
+	 * does (#2993, #3528).
+	 */
+	@Test
+	public void optionsWithoutAValueSayWhy() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("orders");
+		Node order = addNode(network, new ProbabilisticNode(), "Order", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node second = addNode(network, new DecisionNode(), "Second", 2), review = addNode(network, new ProbabilisticNode(), "Review", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0), other = addNode(network, new UtilityNode(), "V", 0);
+		for (Node[] arc : new Node[][] { { first, second }, { order, second }, { order, review }, { second, review }, { order, utility },
+				{ second, utility }, { first, other } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		fill(order, .5f, .5f);
+		fill(review, .9f, .1f, .01f, .99f, .9f, .1f, .8f, .2f);
+		fill(utility, 60, 0, 50, 40);
+		fill(other, 0, -5);
+		open(network);
+		seeBeliefs();
+		String reason = "No expected values for First yet. Decide Second, add evidence on Order, or remove the evidence on Review.";
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) review, Observation.is(0)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(first);
+			assertEquals(reason, beliefs().getAssumedSentence(first));
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.startsWith("First") && heard.contains("s0, ?") && heard.contains("s1, ?"));
+			assertEquals("no number assumes anything", "", said("decisionAssumes"));
+			assertEquals("", beliefs().getMostLikelyText(first));
+			// no card says to decide something whose own card sends the user back
+			assertEquals("the decision that the sentence names says the same", reason, beliefs().getAssumedSentence(second));
+			beliefs().choose(second);
+			String named = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(named, named.startsWith("Second. s0, ?"));
+			beliefs().choose(order);
+			String waits = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(waits, waits.startsWith("Order, Decide Second first"));
+			beliefs().observe((TreeVariable) first, Observation.is(0)); // deciding it doesn't give it a number
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(reason, beliefs().getAssumedSentence(first));
+			assertEquals("", beliefs().getMostLikelyText(first));
+			beliefs().choose(first);
+			String made = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(made, made.startsWith("First. s0, ?. s1, \u2013"));
+			beliefs().observe((TreeVariable) second, Observation.is(0)); // what the sentence asks for
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(beliefs().getAssumedSentence(first));
+			assertEquals("s0  " + String.format("%.1f", 59.3), beliefs().getMostLikelyText(first));
+		});
+	}
+
+	/** An option that the evidence rules out has nothing to say while the decision has no values: it shows <i>?</i> (#2993). */
+	@Test
+	public void aRuledOutOptionWaitsWithTheOthers() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("ruled out");
+		Node order = addNode(network, new ProbabilisticNode(), "Order", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node second = addNode(network, new DecisionNode(), "Second", 2), seen = addNode(network, new ProbabilisticNode(), "Seen", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { first, second }, { order, second }, { second, seen }, { order, utility }, { second, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		fill(order, .5f, .5f);
+		fill(seen, 1, 0, 0, 1); // only the second option of Second can give the second result
+		fill(utility, 60, 0, 50, 40);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) seen, Observation.is(1)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(second);
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.startsWith("Second. s0, ?. s1, ?"));
+		});
+	}
+
+	/** Two decisions without an order are taken in one by the program, and each says what its numbers assume (#2993). */
+	@Test
+	public void unorderedDecisionsSayWhatTheyAssume() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("unordered");
+		Node a = addNode(network, new DecisionNode(), "A", 2), b = addNode(network, new DecisionNode(), "B", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(a, utility));
+		network.addEdge(new Edge(b, utility));
+		fill(utility, 0, 10, 20, 50);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			Node earlier = DecisionOrder.of(network.getNodes()).getDecisions().get(0);
+			Node later = earlier == a ? b : a;
+			beliefs().choose(earlier);
+			assertEquals("These numbers assume the best choice in " + later.getName() + " afterwards.", said("decisionAssumes").split("\n")[0]);
+			assertEquals("These numbers assume the best choice: " + earlier.getName() + " = \u201cs1\u201d.",
+					beliefs().getAssumedSentence(later));
+		});
+	}
+
+	private String heard(Node node) {
+		beliefs().choose(node);
+		return beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+	}
+
+	/** While the plan is calculated, nothing asks the user to decide anything, and nothing has a number that may be wrong (#2993). */
+	@Test
+	public void noCardSaysWhatToDoWhileThePlanIsOnItsWay() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("on its way");
+		Node first = addNode(network, new DecisionNode(), "First", 2), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		CountDownLatch release = new CountDownLatch(1);
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				try {
+					release.await(30, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			};
+			beliefs().open(false); // as if it opened for the first time
+			String waiting = heard(after);
+			release.countDown();
+			assertTrue(waiting, waiting.startsWith("After"));
+			assertFalse(waiting, waiting.contains("Decide") || waiting.contains("%"));
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> assertTrue(heard(after), heard(after).startsWith("After, after the best choice. ")));
+	}
+
+	/** Where the plan runs out of memory, the beliefs stay, and the nodes after the decision say what to do (#2993). */
+	@Test
+	public void aPlanThatFailsKeepsTheBeliefs() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("no plan");
+		Node before = addNode(network, new ProbabilisticNode(), "Before", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		Node second = addNode(network, new DecisionNode(), "Second", 2);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(first, second));
+		network.addEdge(new Edge(after, utility));
+		network.addEdge(new Edge(second, utility));
+		fill(before, .3f, .7f);
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0, 5, 2);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) first, Observation.is(0)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().getMostLikelyText(before), beliefs().getMostLikelyText(before).startsWith("s1"));
+			assertEquals("", beliefs().getMostLikelyText(first)); // made, and its number can't be trusted without the plan
+			assertTrue(heard(first), heard(first).contains("Decide Second first"));
+		});
+	}
+
+	/** After an update that failed, the cards go on saying what to do, also when they are drawn again (#2993). */
+	@Test
+	public void afterAFailedUpdateTheCardsStillSayWhatToDo() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("failed");
+		Node first = addNode(network, new DecisionNode(), "First", 2), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> { });
+			beliefs().beforePlan = () -> {
+				throw new InternalError("an error that the plan doesn't expect");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			beliefs().beliefsChanged(); // as after anything that doesn't run an update
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+		});
+	}
+
+	/** Without a plan, the sentences name the decision that is made first, wherever it stands in the file (#2993). */
+	@Test
+	public void withoutAPlanTheCardsNameTheFirstDecision() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("later one first");
+		Node second = addNode(network, new DecisionNode(), "Second", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, second));
+		network.addEdge(new Edge(second, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			assertTrue(heard(second), heard(second).contains("Decide First first"));
+		});
+	}
+
+	/** Sets the values of the node's table, which gets the node's parents from the arcs. */
+	private static void fill(Node node, float... values) {
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		for (int i = 0; i < values.length; i++) {
+			table.setValue(i, values[i]);
+		}
+	}
+
 	private static Node addNode(ProbabilisticNetwork network, Node node, String name, int states) {
 		node.setName(name);
 		for (int i = 0; i < states; i++) {
@@ -413,6 +684,55 @@ public class NetworkBeliefsTest {
 		}
 		network.addNode(node);
 		return node;
+	}
+
+	/** Decisions have a part of their own in the list, above the nodes, in the order in which they are taken (#2993). */
+	@Test
+	public void theListShowsDecisionsAboveTheNodes() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			Container decisions = beliefs().getList().getDecisions();
+			assertEquals(Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends"), namesOf(decisions));
+			List<String> tips = tipsOf(decisions);
+			assertTrue("the words of the card's title line: " + tips, tips.get(0).endsWith(GuiWords.of("beliefCardExpectedValue"))
+					&& tips.get(1).endsWith(GuiWords.of("beliefCardForEachResult")));
+			ListModel<Node> nodes = beliefs().getList().getNodeList().getList().getModel();
+			for (int i = 0; i < nodes.getSize(); i++) {
+				assertFalse("a decision isn't listed twice", nodes.getElementAt(i) instanceof DecisionNode);
+			}
+			beliefs().choose(network.getNode("Drill"));
+			assertEquals("the selected decision says so", Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends, selected"), namesOf(decisions));
+			beliefs().choose(network.getNode("Seismic"));
+			assertEquals(Arrays.asList("Seismic test?, yes  22.5", "Drill?, depends"), namesOf(decisions));
+			beliefs().getList().getNodeList().getFilterField().setText("Drill?");
+			assertEquals("but the filter finds it", 1, beliefs().getList().getNodeList().getList().getModel().getSize());
+		});
+	}
+
+	private static List<String> tipsOf(Container container) {
+		List<String> tips = new ArrayList<String>();
+		for (Component each : container.getComponents()) {
+			if (each instanceof AbstractButton) {
+				tips.add(((AbstractButton) each).getToolTipText((MouseEvent) null));
+			} else if (each instanceof Container) {
+				tips.addAll(tipsOf((Container) each));
+			}
+		}
+		return tips;
+	}
+
+	private static List<String> namesOf(Container container) {
+		List<String> names = new ArrayList<String>();
+		for (Component each : container.getComponents()) {
+			if (each instanceof AbstractButton) {
+				names.add(each.getAccessibleContext().getAccessibleName());
+			} else if (each instanceof Container) {
+				names.addAll(namesOf((Container) each));
+			}
+		}
+		return names;
 	}
 
 	/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
@@ -945,11 +1265,22 @@ public class NetworkBeliefsTest {
 	}
 
 	/** Like absorption: an update deletes the nodes with a state observed. What it says before that is up to the test. */
-	private static final class Changing extends JunctionTreeAlgorithm {
+	public static final class Changing extends JunctionTreeAlgorithm { // a copy makes its own
 		private Function<Changing, List<INode>> answer = Changing::observed;
 		private boolean newProbabilities;
+		private boolean unnormalized;
 		private volatile int updates;
 		private volatile RuntimeException refusal;
+		private static volatile boolean failNextCompile;
+
+		@Override
+		public void run() {
+			if (failNextCompile) {
+				failNextCompile = false;
+				throw new IllegalStateException("not this network");
+			}
+			super.run();
+		}
 
 		private List<INode> observed() {
 			List<INode> all = new ArrayList<INode>();
@@ -972,6 +1303,11 @@ public class NetworkBeliefsTest {
 		}
 
 		@Override
+		public boolean isAlgorithmWithNormalization() {
+			return !unnormalized;
+		}
+
+		@Override
 		public List<INode> getNodesToBeRemoved() {
 			return answer.apply(this);
 		}
@@ -984,6 +1320,7 @@ public class NetworkBeliefsTest {
 			}
 			List<INode> gone = observed();
 			super.propagate();
+			JunctionTreeAlgorithm.checkEvidence(this); // before anything goes
 			gone.forEach(node -> getNet().removeNode((Node) node));
 		}
 	}
@@ -1662,8 +1999,201 @@ public class NetworkBeliefsTest {
 		await(() -> find(window, "updateHere").isFocusOwner());
 		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateHere")).doClick(0));
 		await(() -> beliefs().getUpdates().isRunning() && !find(window, "updateLine").isVisible());
+		assertTrue("the old cards stay faded", beliefs().getCanvas().isOutOfDate());
 		await(() -> !beliefs().getUpdates().isRunning() && beliefs().getCanvas().isFocusOwner());
-		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(find(window, "updateLine").isVisible());
+			assertFalse(beliefs().getCanvas().isOutOfDate());
+		});
+	}
+
+	/** An observation that can't be true with the others changes nothing, and the status line says why (#3001). */
+	@Test
+	public void anImpossibleObservationChangesNothingAndSaysWhy() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("L", 0);
+		float before = belief("B", 0);
+		click("E", 1); // E is yes whenever L is
+		EdtTestSupport.runOnEdt(() -> {
+			assertSaid("refusedImpossible");
+			assertEquals(1, observed().size());
+			assertFalse(node("E").hasEvidence());
+			assertEquals(before, belief("B", 0), 0);
+		});
+	}
+
+	/** A state can show 0 and still be possible: it can be observed (#3001, #2923). */
+	@Test
+	public void aPossibleStateThatShowsZeroCanBeObserved() throws Throwable {
+		open(star(23, i -> new float[] {.99f, .01f, .01f, .99f}));
+		seeBeliefs();
+		for (int i = 0; i < 23; i++) {
+			click("R" + i, 0);
+		}
+		assertEquals("shows 0", 0, belief("T", 1), 0);
+		click("T", 1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getStatus().getText(), observed().containsKey(node("T")));
+			assertEquals(1, belief("T", 1), 0);
+		});
+	}
+
+	/** Possible, but too improbable to calculate: its own words, never that it can't be true (#3001). */
+	@Test
+	public void aTooUnlikelyObservationSaysSoInItsOwnWords() throws Throwable {
+		open(star(20, i -> i < 10 ? new float[] {.98f, .02f, 1e-38f, 1} : new float[] {1e-38f, 1, .98f, .02f}));
+		seeBeliefs();
+		// the repeat in double precision settles any network this small, so it is made to run out of memory
+		Field hook = Class.forName("unbbayes.prs.bn.LogPropagation").getDeclaredField("beforeWriting");
+		hook.setAccessible(true);
+		hook.set(null, (Runnable) () -> {
+			throw new OutOfMemoryError("test");
+		});
+		try {
+			String refused = null;
+			for (int i = 0; i < 20 && refused == null; i++) { // reports that pull both ways, until one can't be calculated
+				String name = "R" + i;
+				click(name, 0);
+				refused = node(name).hasEvidence() ? null : name;
+			}
+			assertNotNull(refused);
+			EdtTestSupport.runOnEdt(() -> assertSaid("refusedTooUnlikely"));
+		} finally {
+			hook.set(null, null);
+		}
+	}
+
+	private void assertSaid(String key) {
+		String sentence = word(key, "|");
+		String status = window.getStatus().getText();
+		assertTrue(status, status.contains(sentence.substring(sentence.indexOf('|') + 1)));
+	}
+
+	/** @return a network with one cause, <i>T</i>, and so many reports of it, each with its table */
+	private static ProbabilisticNetwork star(int reports, IntFunction<float[]> tables) throws Exception {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("star");
+		ProbabilisticNode cause = report(network, "T", null, .5f, .5f);
+		for (int i = 0; i < reports; i++) {
+			report(network, "R" + i, cause, tables.apply(i));
+		}
+		return network;
+	}
+
+	private static ProbabilisticNode report(ProbabilisticNetwork network, String name, ProbabilisticNode cause,
+			float... cells) throws Exception {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.appendState("y");
+		node.appendState("n");
+		node.getProbabilityFunction().addVariable(node);
+		node.setPosition(100 + 40 * network.getNodes().size(), cause == null ? 100 : 300);
+		network.addNode(node);
+		if (cause != null) {
+			network.addEdge(new Edge(cause, node));
+		}
+		for (int i = 0; i < cells.length; i++) {
+			node.getProbabilityFunction().setValue(i, cells[i]);
+		}
+		return node;
+	}
+
+	/** <i>Update a copy</i> updates a copy, and leaves this network and its waiting evidence as they were (#3001). */
+	@Test
+	public void updateACopyLeavesTheNetworkAsItWas() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		List<NetworkWindow> before = networkWindows();
+		EdtTestSupport.runOnEdt(() -> {
+			window.validate();
+			assertTrue("the blue button is at the right end", find(window, "updateHere").getX() < find(window, "updateCopy").getX());
+			((JButton) find(window, "updateCopy")).doClick(0);
+		});
+		await(() -> networkWindows().size() == before.size() + 1
+				&& networkWindows().stream().anyMatch(w -> !before.contains(w) && w.getSingleEntityNetwork().getNode("X") == null));
+		EdtTestSupport.runOnEdt(() -> {
+			assertNotNull(node("X"));
+			assertEquals(1, observed().size());
+			assertTrue(beliefs().getUpdates().isOutOfDate());
+		});
+	}
+
+	/** <i>Open a copy</i> takes what waits for such an update along (#3001). */
+	@Test
+	public void aCopyHasTheEvidenceThatWaits() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("X", 0);
+		NetworkWindow[] copy = new NetworkWindow[1];
+		EdtTestSupport.runOnEdt(() -> copy[0] = window.getUnbbayesFrame().openCopy(window));
+		await(() -> !copy[0].isCompiling() && copy[0].getBeliefs() != null
+				&& copy[0].getBeliefs().getUpdates().getObservations().size() == 1);
+	}
+
+	/** Evidence that can't all be true: no copy stays, and this window says why (#3001). */
+	@Test
+	public void anImpossibleUpdateOfACopyOpensNone() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		switchToChanging(new Changing());
+		click("L", 0);
+		click("E", 1);
+		List<NetworkWindow> before = networkWindows();
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateCopy")).doClick(0));
+		await(() -> word("updateImpossible").equals(window.getStatus().getText()));
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before, networkWindows());
+			assertEquals(2, observed().size());
+		});
+	}
+
+	/** A copy that doesn't compile isn't updated, and doesn't stay. */
+	@Test
+	public void aCopyThatDoesNotCompileIsNotUpdated() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Changing algorithm = switchToChanging(new Changing());
+		click("L", 0);
+		List<NetworkWindow> before = networkWindows();
+		List<String> messages = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			Changing.failNextCompile = true;
+			((JButton) find(window, "updateCopy")).doClick(0);
+			List<NetworkWindow> copies = networkWindows();
+			copies.removeAll(before);
+			copies.get(0).getController().getSENController().setErrorReporter((title, message) -> messages.add(message));
+		});
+		await(() -> word("updateCopyNotPossible").equals(window.getStatus().getText()));
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.singletonList("not this network"), messages);
+			assertEquals(before, networkWindows());
+			assertEquals(1, observed().size());
+			assertEquals(0, algorithm.updates);
+		});
+	}
+
+	/** Absorption is built on the algorithm of the most probable explanation, and gives probabilities all the same. */
+	@Test
+	public void anAlgorithmThatChangesTheNetworkIsNoExplanation() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Changing absorption = new Changing();
+		absorption.unnormalized = true;
+		switchToChanging(absorption);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().isOpen());
+			assertNotNull(find(window, "updateCopy"));
+		});
+	}
+
+	private List<NetworkWindow> networkWindows() {
+		return Arrays.stream(window.getUnbbayesFrame().getDesktop().getAllFrames()).filter(NetworkWindow.class::isInstance)
+				.map(NetworkWindow.class::cast).collect(Collectors.toList());
 	}
 
 	@Test
@@ -2192,6 +2722,36 @@ public class NetworkBeliefsTest {
 		assertEquals("nothing new, so no step", 2, observed().size());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		assertEquals(Collections.singleton(node("X")), observed().keySet());
+	}
+
+	/** The numbers are those of <i>Not this state</i>, so the evidence has its name, and stays the weights that the node holds. */
+	@Test
+	public void weightsWithOneZeroShowAsNotThatState() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			node("X").addLikeliHood(new float[] {1, 0});
+			window.evidenceEntered();
+		});
+		runQueued();
+		Observation given = observed().get(node("X"));
+		assertEquals(Collections.singletonList(1), given.getExcluded());
+		assertEquals(MessageFormat.format(GuiWords.of("evidenceNot"), "no"), beliefs().getObservationText(node("X"), given));
+		assertEquals(1, belief("X", 0), 1e-6);
+		click("A", 0);
+		runQueued();
+		assertEquals(given, observed().get(node("X")));
+		assertTrue("it still counts", beliefs().getUpdates().isCounted((TreeVariable) node("X")));
+		assertEquals(1, belief("X", 0), 1e-6);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		runQueued();
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().redo());
+		runQueued();
+		assertEquals("the same weights, not a finding", given, observed().get(node("X")));
+		assertEquals(1, belief("X", 0), 1e-6);
 	}
 
 	/** A double-click on a state in the tree at the left. */
@@ -2871,7 +3431,8 @@ public class NetworkBeliefsTest {
 		await(() -> !beliefs().getUpdates().isRunning());
 		assertNotNull(observed().get(node("X")).getLikelihood());
 		assertEquals("knowUncertain", chosen());
-		assertEquals(Collections.singletonList(nameOf("X") + ", " + GuiWords.of("beliefCardUncertain")), evidence());
+		assertEquals("its panel is open, so its row says that it is selected",
+				Collections.singletonList(nameOf("X") + ", " + GuiWords.of("beliefCardUncertain") + ", " + GuiWords.of("nodeSelected")), evidence());
 		assertEquals(0.198, belief("X", 0), 0.001);
 	}
 
@@ -2890,6 +3451,7 @@ public class NetworkBeliefsTest {
 			assertNotNull(find(beliefs().menu(node("X"), 0), "stateTakeBack"));
 			assertNotNull(find(beliefs().menu(node("X"), 1), "stateObserve"));
 			assertNull("a name has no state", find(beliefs().menu(node("X"), -1), "stateObserve"));
+			assertNotNull(find(beliefs().menu(node("X"), 1), "stateUncertain"));
 			named(beliefs().menu(node("X"), 1), "stateNot").doClick(0);
 		});
 		await(() -> !beliefs().getUpdates().isRunning());
@@ -3227,9 +3789,10 @@ public class NetworkBeliefsTest {
 
 	@Test
 	public void cardsCanBeAlignedAndDistributed() throws Throwable {
-		open(load(ASIA));
+		ProbabilisticNetwork network = load(ASIA);
+		open(network);
+		Map<String, String> places = places(network);
 		seeBeliefsInALargeWindow();
-		double x = node("X").getPosition().getX(), y = node("X").getPosition().getY();
 		click("X", -1);
 		EdtTestSupport.runOnEdt(() -> assertNull("one card", named(beliefs().menu(node("X"), -1), "cardsAlign")));
 		click("S", -1, 1, InputEvent.SHIFT_DOWN_MASK);
@@ -3267,8 +3830,14 @@ public class NetworkBeliefsTest {
 			Rectangle one = boxes.get(0), two = boxes.get(1), three = boxes.get(2);
 			assertEquals(across ? two.x - one.getMaxX() : two.y - one.getMaxY(), across ? three.x - two.getMaxX() : three.y - two.getMaxY(), 1);
 		}
-		assertEquals("Model isn't touched", x, node("X").getPosition().getX(), 0);
-		assertEquals(y, node("X").getPosition().getY(), 0);
+		EdtTestSupport.runOnEdt(() -> {
+			window.changeToPNEditionPane();
+			assertEquals("Model isn't touched", places, places(network));
+			File saved = File.createTempFile("arranged", ".net");
+			new NetIO().save(saved, network);
+			assertEquals("nor is the file", places, places(load(saved.getPath())));
+			assertTrue(saved.delete());
+		});
 	}
 
 	private void arrange(String menu, String how) throws Throwable {
@@ -3408,6 +3977,9 @@ public class NetworkBeliefsTest {
 			picture(look, "old-");
 			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(true));
 			await(() -> !beliefs().getUpdates().isOutOfDate());
+			switchToChanging(new Changing());
+			click("B", 0);
+			picture(look, "copy-");
 		}
 	}
 

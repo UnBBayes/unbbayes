@@ -151,9 +151,8 @@ public final class AnswerPrecision {
 
 	private static AnswerPrecision check(Network network, Set<Node> tables, Known known) {
 		for (Node node : network.getNodes()) {
-			NumericPart part = part(node);
-			if (part != null && tables.contains(node)) {
-				Set<Node> parents = approximateParents(node, part, known);
+			if (tables.contains(node)) {
+				Set<Node> parents = approximateParents(node, known);
 				if (!parents.isEmpty()) {
 					return new AnswerPrecision(node, parents.iterator().next());
 				}
@@ -166,8 +165,7 @@ public final class AnswerPrecision {
 	static boolean isValueUsedByEvidence(Node number, Known known) {
 		Deque<Node> next = new ArrayDeque<Node>();
 		for (INode child : number.getChildNodes()) {
-			NumericPart part = part((Node) child);
-			if (part != null && approximateParents((Node) child, part, known).contains(number)) {
+			if (approximateParents((Node) child, known).contains(number)) {
 				next.add((Node) child);
 			}
 		}
@@ -178,7 +176,7 @@ public final class AnswerPrecision {
 	static boolean areBinsUsedByEvidence(Node number, Known known) {
 		Deque<Node> next = new ArrayDeque<Node>();
 		for (INode child : number.getChildNodes()) {
-			if (part((Node) child) == null) {
+			if (part((Node) child) == null && !approximateParents((Node) child, known).contains(number)) {
 				next.add((Node) child);
 			}
 		}
@@ -200,6 +198,27 @@ public final class AnswerPrecision {
 			}
 		}
 		return false;
+	}
+
+	/** @return the parents whose value the node's table was computed from, and that have only bins, in the order of their use */
+	private static Set<Node> approximateParents(Node node, Known known) {
+		NumericPart part = part(node);
+		if (part != null) {
+			return approximateParents(node, part, known);
+		}
+		Set<Node> found = new LinkedHashSet<Node>();
+		if (node instanceof ProbabilisticNode) {
+			for (String name : ((ProbabilisticNode) node).getValuesUsed()) {
+				for (INode each : node.getParentNodes()) {
+					Node parent = (Node) each;
+					// a value that is observed later doesn't recalculate the table, so it doesn't count here
+					if (parent.getName().equals(name) && isNumber(parent) && !hasSingleValues(parent)) {
+						found.add(parent);
+					}
+				}
+			}
+		}
+		return found;
 	}
 
 	/** @return the parents whose value the node's distribution needs, and that have only bins, in the order of their use */

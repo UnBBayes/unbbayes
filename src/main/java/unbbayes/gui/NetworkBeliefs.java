@@ -1,5 +1,11 @@
 package unbbayes.gui;
 
+import javax.swing.Action;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.beans.PropertyVetoException;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -53,6 +59,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.MissingUtilities;
 import unbbayes.prs.id.BestPlan;
 import unbbayes.draw.ChoiceRows;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
@@ -68,6 +75,7 @@ import unbbayes.actions.NumberAnswer;
 import unbbayes.actions.NumericNodes;
 import unbbayes.util.Debug;
 import unbbayes.util.PercentText;
+import unbbayes.util.ResourceController;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.StatusNotice;
 
@@ -82,6 +90,8 @@ import unbbayes.util.extension.bn.inference.StatusNotice;
  * whoever has it. {@link #lookLater()} then finds it there, and it becomes a step like any other.
  */
 final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpdates.Window {
+
+	private static final Logger LOG = Logger.getLogger(NetworkBeliefs.class.getName());
 
 	private static final long serialVersionUID = 1L;
 
@@ -188,7 +198,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			} else {
 				updates.update();
 			}
-		});
+		}, this::updateCopy);
 		columns = new EditorColumns(list, updateLine.above(scroll), panel, words);
 		panel.addCloseListener(e -> {
 			canvas.setSelectedNode(null);
@@ -334,7 +344,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/** @return whether the algorithm looks for an explanation: 100% then marks states */
 	static boolean isExplanation(IInferenceAlgorithm algorithm) {
-		return algorithm instanceof JunctionTreeAlgorithm && !((JunctionTreeAlgorithm) algorithm).isAlgorithmWithNormalization();
+		return algorithm instanceof JunctionTreeAlgorithm && !((JunctionTreeAlgorithm) algorithm).isAlgorithmWithNormalization()
+				&& !algorithm.propagationChangesNetwork(); // absorption is built on the explanation algorithm, and gives probabilities
 	}
 
 	/** @return whether a plug-in has put the view of the compiled network into a panel of its own, as LPE does with its tabs */
@@ -529,6 +540,83 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * network, and nothing is observed.
 	 */
 	void updateHere() {
+		updateHere(this::notUpdated);
+	}
+
+	/**
+	 * <i>Update a copy</i>: <i>Open a copy</i> and the update there, in one step. This network stays as it is, and its evidence still waits.
+	 * If the update can't be done, no copy stays, and the line above the canvas says why.
+	 */
+	void updateCopy() {
+		if (window.isCompiling() || !updates.isNetworkChanging() || !updates.isOutOfDate() || !hasTabs()) {
+			return;
+		}
+		NetworkWindow copy;
+		try {
+			copy = window.getUnbbayesFrame().openCopy(window);
+		} catch (NetworkCopy.PartsLostException lost) {
+			say(MessageFormat.format(words.getString("openCopyNotPossible"), String.join(", ", lost.getParts())));
+			return;
+		}
+		copy.onceCompiled(() -> {
+			NetworkBeliefs there = copy.getBeliefs();
+			// the algorithm couldn't be made for the copy, or the copy didn't compile, which the program has said why
+			if (there == null || !copy.isCompiled() || !there.updates.isNetworkChanging()) {
+				closeCopy(copy);
+				say(words.getString("updateCopyNotPossible"));
+				return;
+			}
+			there.updateHere(why -> {
+				closeCopy(copy);
+				say(why);
+			});
+		});
+	}
+
+	/**
+	 * Gives a copy of the window what is observed here while it waits for an update that changes the network: it isn't in the network, so
+	 * <i>Open a copy</i> wouldn't take it over with the rest.
+	 */
+	void giveWaitingTo(NetworkWindow copy) {
+		if (!open || !updates.isNetworkChanging() || !updates.isOutOfDate()) {
+			return;
+		}
+		Map<String, Observation> waiting = new LinkedHashMap<String, Observation>();
+		updates.getObservations().forEach((node, observation) -> waiting.put(node.getName(), observation));
+		copy.onceCompiled(() -> {
+			NetworkBeliefs there = copy.getBeliefs();
+			if (there == null || !copy.isCompiled() || !there.updates.isNetworkChanging()) {
+				return;
+			}
+			Map<TreeVariable, Observation> same = new LinkedHashMap<TreeVariable, Observation>();
+			waiting.forEach((name, observation) -> same.put((TreeVariable) copy.getSingleEntityNetwork().getNode(name), observation));
+			if (there.updates.observeOnly(same)) {
+				there.beliefsChanged();
+			}
+		});
+	}
+
+	private void closeCopy(NetworkWindow copy) {
+		copy.dispose(); // without the question about an unsaved copy
+		try {
+			window.setSelected(true);
+		} catch (PropertyVetoException e) {
+			Debug.println(getClass(), "The first network couldn't be selected again", e);
+		}
+	}
+
+	/** Says on this window why an update, here or in a copy, wasn't done. */
+	private void say(Exception why) {
+		if (why instanceof ImpossibleEvidenceException && !((ImpossibleEvidenceException) why).isTooImprobable()) {
+			say(words.getString("updateImpossible"));
+		} else if (why instanceof TableTooLargeException) {
+			say(words.getString("updateTooLarge"));
+		} else {
+			failed(why);
+		}
+	}
+
+	private void updateHere(Consumer<Exception> notDone) {
 		if (window.isCompiling() || !updates.isNetworkChanging() || !updates.isOutOfDate()) {
 			return;
 		}
@@ -536,7 +624,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		getNodes().forEach(node -> before.put(node, shown.getName(node)));
 		window.getController().getSENController().updateNetwork(updates.getObservations(), why -> {
 			if (why != null) {
-				notUpdated(why);
+				notDone.accept(why);
 				return;
 			}
 			steps.networkUpdated();
@@ -555,13 +643,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		Debug.println(getClass(), "The network wasn't updated", why);
 		updates.enterCountedAgain();
 		beliefsChanged();
-		if (why instanceof ImpossibleEvidenceException && !((ImpossibleEvidenceException) why).isTooImprobable()) {
-			say(words.getString("updateImpossible"));
-		} else if (why instanceof TableTooLargeException) {
-			say(words.getString("updateTooLarge"));
-		} else {
-			failed(why);
-		}
+		say(why);
 	}
 
 	/** @return what is the case while the beliefs are from before the last change */
@@ -575,7 +657,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 */
 	private void showUpdateLine() {
 		boolean waits = open && updates.isOutOfDate() && !updates.isRunning(); // while it runs, the wait shows
-		canvas.setOutOfDate(waits);
+		// cards that were faded stay so while a slow update runs: their numbers are still the old ones
+		canvas.setOutOfDate(waits || open && updates.isRunning() && canvas.isOutOfDate());
 		if (!waits && !updates.isOutOfDate() && updateLine.takeUsed()) {
 			SwingUtilities.invokeLater(canvas::requestFocusInWindow); // the line goes, and its button with it
 		}
@@ -587,6 +670,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 					: gone.isEmpty() ? words.getString("updateWrites")
 					: gone.size() == 1 ? words.getString("updateRemovesOne") : MessageFormat.format(words.getString("updateRemoves"), gone.size()),
 					words.getString("updateHere"), false);
+			if (hasTabs()) {
+				OpenCopyAction can = newOpenCopy();
+				can.refresh();
+				updateLine.offerCopy(can.isEnabled() ? null : (String) can.getValue(Action.SHORT_DESCRIPTION));
+			}
 		}
 		updateLine.setVisible(waits);
 	}
@@ -839,7 +927,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (several.size() > 1) {
 			details.setNodes(several);
 			panel.setTitle(null, canvas.getSelectionText());
-			list.getNodeList().setSelectedNode(null);
+			list.setSelectedNode(null);
 			return;
 		}
 		details.setNode(node);
@@ -848,9 +936,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		} else {
 			panel.setTitle(null, window.getSingleEntityNetwork().getName());
 		}
-		if (list.getNodeList().getSelectedNode() != node) {
-			list.getNodeList().setSelectedNode(node);
-		}
+		list.setSelectedNode(node);
 	}
 
 	// ---- texts
@@ -939,6 +1025,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	public void setClosedToInput(boolean closed) {
 		if (closed) {
 			updateLine.keepKeyboard(); // before the wait takes it
+			if (shown.noPlanComing) { // one is tried again
+				shown.noPlanComing = false;
+				if (shown.planned == null && !shown.blocked.isEmpty()) {
+					shown.planOnTheWay = true;
+					canvas.beliefsChanged();
+					refresh();
+				}
+			}
 		}
 		window.setUpdating(closed);
 	}
@@ -947,6 +1041,22 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	public void showWait(BeliefUpdates.Wait wait) {
 		window.showWait(wait);
 		showUpdateLine(); // it goes while the wait says that the update runs
+	}
+
+	@Override
+	public boolean isCalculationDue() {
+		return shown.hasDecisions() && !updates.getCounted().equals(shown.planned);
+	}
+
+	/** For a test to hold the calculation of the plan: it runs on the thread of the update, before the plan. */
+	Runnable beforePlan = () -> { };
+
+	@Override
+	public Runnable calculate(Map<TreeVariable, Observation> counted) {
+		if (!shown.hasDecisions()) {
+			return null;
+		}
+		return shown.calculatePlan(counted);
 	}
 
 	@Override
@@ -1051,6 +1161,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void failed(Throwable why) {
+		shown.noPlanComing = true; // until an update runs again
+		if (shown.planOnTheWay) { // no plan comes: the cards say what to do about it
+			shown.planOnTheWay = false;
+			canvas.beliefsChanged();
+			refresh();
+		}
 		window.getController().getSENController().getErrorReporter().showError(words.getString("error"),
 				why.getMessage() == null ? why.toString() : why.getMessage());
 	}
@@ -1172,17 +1288,21 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** After an open decision where the plan can't be calculated. */
 		private final Set<Node> blocked = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 		private String openDecision;
+		/** Whether what follows an open decision has no numbers only until the update has the plan. */
+		private boolean planOnTheWay;
+		/** Whether the last update failed, so that no plan comes before another one runs. */
+		private boolean noPlanComing;
+		/** The decisions that evidence under an open decision leaves without expected values, and why (#3528). */
+		private Map<DecisionNode, MissingUtilities> missing = Collections.emptyMap();
 		/** What the beliefs counted when the plan was calculated; null before it is. */
 		private Map<TreeVariable, Observation> planned;
 
 		private void forget() {
-			planned = null;
+			noPlanComing = false;
+			takePlanAway();
 			beliefs.clear();
 			rankings.clear();
 			observations = Collections.emptyMap();
-			plan = null;
-			blocked.clear();
-			openDecision = null;
 		}
 
 		private boolean hasDecisions() {
@@ -1190,26 +1310,72 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 
 		/**
-		 * The plan of what follows from the best choice (#627). Where it can't be calculated, what comes after an open decision
-		 * has no numbers: a number that ignores an open decision is never shown.
+		 * The plan of what follows from the best choice (#627), as it is for what the network holds now. It reads the network and
+		 * changes nothing, neither there nor here, so it can run on the thread of an update: it can take seconds (#2993).
+		 *
+		 * @return what puts it here, on the interface thread
 		 */
-		private void readPlan() {
+		private Runnable calculatePlan(Map<TreeVariable, Observation> counted) {
+			BestPlan best = null;
+			Map<DecisionNode, MissingUtilities> without = Collections.emptyMap();
+			boolean failed = false;
+			try {
+				beforePlan.run();
+				best = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
+				without = MissingUtilities.of(window.getSingleEntityNetwork());
+			} catch (RuntimeException | OutOfMemoryError | StackOverflowError e) { // the beliefs are ready, and stay
+				if (!(e instanceof IllegalStateException)) { // that one says that it can't be calculated, which is no fault
+					LOG.log(Level.WARNING, "The best plan could not be calculated", e);
+				}
+				best = null; // half a plan would show a number that is wrong
+				failed = true;
+			}
+			BestPlan newPlan = best;
+			Map<DecisionNode, MissingUtilities> newMissing = without;
+			boolean none = failed;
+			return () -> {
+				takePlanAway();
+				noPlanComing = false;
+				planned = counted;
+				plan = newPlan;
+				missing = newMissing;
+				if (none) {
+					blockWhatFollows();
+				} else {
+					openDecision = plan.getFirstOpenDecision();
+				}
+			};
+		}
+
+		private void takePlanAway() {
+			planned = null;
 			plan = null;
 			blocked.clear();
 			openDecision = null;
-			if (!hasDecisions()) {
-				return;
+			missing = Collections.emptyMap();
+			planOnTheWay = false;
+		}
+
+		/** Until the plan is there, no card says why numbers are missing: there is nothing for the user to do. */
+		private void waitForPlan() {
+			blockWhatFollows();
+			planOnTheWay = !noPlanComing;
+		}
+
+		/**
+		 * Where there is no plan, what comes after an open decision has no numbers: a number that ignores an open decision is never
+		 * shown. While one is open, a decision that is made has none either, as only the plan can tell whether its number holds.
+		 */
+		private void blockWhatFollows() {
+			List<Node> open = getNodes().stream().filter(node -> node instanceof DecisionNode && !((DecisionNode) node).hasEvidence())
+					.collect(Collectors.toList());
+			open.forEach(this::block);
+			if (!open.isEmpty()) { // the sentences name the one that is made first, by the arcs; without such an order, the first here
+				openDecision = DecisionOrder.of(getNodes()).getDecisions().stream().filter(open::contains).findFirst()
+						.<Node>map(Function.identity()).orElse(open.get(0)).getName();
 			}
-			try {
-				plan = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
-				openDecision = plan.getFirstOpenDecision();
-			} catch (IllegalStateException e) {
-				for (Node node : getNodes()) {
-					if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence()) {
-						openDecision = openDecision == null ? node.getName() : openDecision;
-						block(node);
-					}
-				}
+			if (openDecision != null) {
+				getNodes().stream().filter(node -> node instanceof DecisionNode).forEach(blocked::add);
 			}
 		}
 
@@ -1221,6 +1387,34 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 		private BestPlan.Entry getEntry(Node node) {
 			return plan == null ? null : plan.getEntry(node);
+		}
+
+		/**
+		 * The decision that such a reason says to make says the same, so that it doesn't send the user back, and the other cards name
+		 * it too. Where two decisions have a reason of their own, each one's names the other, as making either one helps, and the
+		 * earlier one's counts for the other cards. A decision that is made can have one too: then the number of its chosen
+		 * option is missing, and the one that the engine gives for it is wrong.
+		 *
+		 * @return why the decision has no expected values yet, where it is the evidence that stands in the way, or null
+		 */
+		private String getMissingReason(Node node) {
+			BestPlan.Entry entry = getEntry(node);
+			if (entry == null && node instanceof DecisionNode && missing.containsKey(node)) { // made: the plan says nothing about it
+				return missingText((DecisionNode) node);
+			}
+			if (entry == null || entry.getStatus() != BestPlan.Status.DECIDE_FIRST || missing.isEmpty()) {
+				return null;
+			}
+			DecisionNode without = node instanceof DecisionNode && missing.containsKey(node) ? (DecisionNode) node : null;
+			if (without == null) {
+				Map.Entry<DecisionNode, MissingUtilities> earliest = missing.entrySet().iterator().next();
+				without = earliest.getValue().getDecision() == node ? earliest.getKey() : null;
+			}
+			return without == null ? null : missingText(without);
+		}
+
+		private String missingText(DecisionNode without) {
+			return missing.get(without).getText(without, this::getName, ResourceController.newInstance().getDefaultLocale());
 		}
 
 		@Override
@@ -1240,15 +1434,22 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				List<ChoiceRows.Row> rows = ChoiceRows.of(entry, new ChoiceRows.Words(words.getString("beliefCardBestChoice"),
 						words.getString("beliefCardEquallyGood"), words.getString("beliefCardOnlyChoice"),
 						words.getString("beliefCardImpossible"), words.getString("beliefCardMore")));
+				if (getMissingReason(node) != null) { // each option says that its value isn't known; the hint says why
+					return IntStream.range(0, node.getStatesSize())
+							.mapToObj(i -> new ChoiceRows.Row(node.getStateAt(i), "?", Double.NaN, false)).collect(Collectors.toList());
+				}
 				return rows.isEmpty() ? null : rows;
 			}
 			// no open decision changes them: the compiled numbers of a decision are the expected values of its options
 			Observation observation = updates.getCounted().get(node); // as the numbers, also while it is taken back and waits
 			int chosen = observation == null ? -1 : observation.getState();
 			float[] values = beliefs.get(node);
+			boolean unknown = getMissingReason(node) != null;
 			List<ChoiceRows.Row> rows = new ArrayList<ChoiceRows.Row>();
 			for (int i = 0; i < values.length; i++) {
-				rows.add(new ChoiceRows.Row(node.getStateAt(i), chosen < 0 || chosen == i ? null : "\u2013", chosen < 0 || chosen == i ? values[i] : Double.NaN, chosen == i));
+				boolean counts = chosen < 0 || chosen == i;
+				rows.add(new ChoiceRows.Row(node.getStateAt(i), !counts ? "\u2013" : unknown ? "?" : null,
+						counts && !unknown ? values[i] : Double.NaN, chosen == i));
 			}
 			return rows;
 		}
@@ -1268,11 +1469,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return null;
 			}
 			if (blocked.contains(node)) {
-				return node.getName().equals(openDecision) ? null : decide(decideFirst, openDecision);
+				return planOnTheWay || node.getName().equals(openDecision) ? null : decide(decideFirst, openDecision);
 			}
 			BestPlan.Entry entry = getEntry(node);
 			if (entry == null) {
-				return node instanceof DecisionNode ? words.getString("beliefCardExpectedValue") : null;
+				return node instanceof DecisionNode && getMissingReason(node) == null ? words.getString("beliefCardExpectedValue") : null;
 			}
 			switch (entry.getStatus()) {
 			case EXPECTED_UTILITIES:
@@ -1284,7 +1485,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			case TOO_MANY_RESULTS:
 				return words.getString("beliefCardDependsOnKnown");
 			default:
-				String first = entry.getDecision() == null ? openDecision : entry.getDecision();
+				if (getMissingReason(node) != null) {
+					return null; // its own sentence says what to do
+				}
+				// where evidence stands in the way, the other cards name the decision that the sentence names
+				String first = !missing.isEmpty() ? missing.values().iterator().next().getDecision().getName()
+						: entry.getDecision() == null ? openDecision : entry.getDecision();
 				return node.getName().equals(first) ? null : decide(decideFirst, first); // a decision doesn't wait for itself
 			}
 		}
@@ -1366,8 +1572,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 
 		private String decide(String pattern, String decision) {
-			String name = getNodes().stream().filter(node -> node.getName().equals(decision)).map(this::getName).findFirst().orElse(decision);
-			return MessageFormat.format(words.getString(pattern), name);
+			return MessageFormat.format(words.getString(pattern), shownName(decision));
 		}
 
 		DecisionWords getDecisionWords(Node node) {
@@ -1377,11 +1582,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return DecisionWords.NONE;
 			}
 			Observation made = updates.getCounted().get(node);
-			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words);
+			return DecisionWords.of(choices, made == null || made.isNot() ? -1 : made.getState(), words, getPercentText());
 		}
 
 		String getDecisionAssumes(Node node) {
-			if (plan == null || getChoices(node) == null) {
+			if (plan == null || getChoices(node) == null || getMissingReason(node) != null) {
 				return "";
 			}
 			List<String> lines = new ArrayList<String>();
@@ -1415,6 +1620,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** The choices that the numbers assume and the user hasn't made (#2993): for the tooltip, the panel and screen readers. */
 		@Override
 		public String getHint(Node node) {
+			String missingReason = blocked.contains(node) ? null : getMissingReason(node);
+			if (missingReason != null) {
+				return missingReason;
+			}
 			BestPlan.Entry entry = getEntry(node);
 			// only where there are numbers to speak of: not with too many results, a tie or a decision to make first
 			if (entry == null || blocked.contains(node) || entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES
@@ -1423,13 +1632,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 			List<String> choices = new ArrayList<String>();
 			for (Map.Entry<String, String> each : entry.getAssumedChoices().entrySet()) {
-				choices.add(MessageFormat.format(words.getString("assumedChoice"), getName(getNode(each.getKey())), each.getValue()));
+				choices.add(MessageFormat.format(words.getString("assumedChoice"), shownName(each.getKey()), each.getValue()));
 			}
 			String listed = choices.size() < 2 ? String.join("", choices)
 					: MessageFormat.format(words.getString("assumedLast"), String.join(", ", choices.subList(0, choices.size() - 1)),
 							choices.get(choices.size() - 1));
 			String later = entry.getDecision() == null || entry.getStatus() != BestPlan.Status.PROBABILITIES ? null
-					: getName(getNode(entry.getDecision()));
+					: shownName(entry.getDecision());
 			if (later != null) {
 				return choices.isEmpty() ? MessageFormat.format(words.getString("assumesForEachResult"), later)
 						: MessageFormat.format(words.getString("assumesOneThenForEachResult"), listed, later);
@@ -1440,28 +1649,37 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return MessageFormat.format(words.getString(choices.size() == 1 ? "assumesChoice" : "assumesChoices"), listed);
 		}
 
-		private Node getNode(String name) {
-			return getNodes().stream().filter(each -> each.getName().equals(name)).findFirst().get();
+		/** @return the name to show for the node that the plan calls so, or that name where no node has it any more */
+		private String shownName(String name) {
+			return getNodes().stream().filter(each -> each.getName().equals(name)).map(this::getName).findFirst().orElse(name);
 		}
 
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */
 		private String getDecisionText(Node node) {
 			List<ChoiceRows.Row> choices = getChoices(node);
 			BestPlan.Entry entry = getEntry(node);
-			if (choices == null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
+			if (choices != null && entry != null && entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+				return words.getString("listDepends"); // there is no one best option to name
+			}
+			if (choices == null || getMissingReason(node) != null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
 				return "";
 			}
 			return choices.stream().filter(ChoiceRows.Row::isBest).findFirst()
-					.map(row -> row.getLabel() + "  " + String.format("%.1f", row.getValue())).orElse("");
+					.map(row -> row.getLabel() + "  " + getPercentText().number(row.getValue())).orElse("");
 		}
 
 		private void read() {
 			observations = updates.getObservations();
-			// the plan reads the network, so it is as of the last update too: while the network lacks what was taken back and still counts, it stays
+			// the plan reads the network, so it is as of the last update too: while the network lacks what was taken back and still counts, it stays.
+			// The update works it out (see calculate); only where no update runs here, because it would change the network, this does
 			Map<TreeVariable, Observation> counted = updates.getCounted();
-			if (planned == null || !counted.equals(planned) && updates.getHeld().equals(counted)) {
-				readPlan();
-				planned = counted;
+			if (hasDecisions() && (planned == null || !counted.equals(planned) && updates.getHeld().equals(counted))) {
+				if (updates.isNetworkChanging()) {
+					calculatePlan(counted).run();
+				} else if (planned == null) {
+					takePlanAway();
+					waitForPlan();
+				}
 			}
 			for (Node node : getNodes()) {
 				if (!(node instanceof TreeVariable)) {

@@ -280,14 +280,14 @@ In the evidence tree:
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate
 again.
 
-In an influence diagram, a decision shows the expected utility of each option.
-For a decision that comes after another open one, the number of an option is the best expected utility you can still reach
+In an influence diagram, a decision shows the expected value of each option, also called its expected utility.
+For a decision that comes after another open one, the number of an option is the best expected value you can still reach
 if you settle on this option now, whatever you learn before, and choose the best option everywhere else. Make the decisions
 in their order, and each one shows what to choose then.
 
 Some options show no number:
 
-- **impossible**: this option can't be true together with the evidence, so it has no expected utility. The status line
+- **impossible**: this option can't be true together with the evidence, so it has no expected value. The status line
   says so too.
 - **–**: you chose another option of this decision.
 - **?**: the number can't be calculated yet, because some of the evidence depends on another decision that is still open.

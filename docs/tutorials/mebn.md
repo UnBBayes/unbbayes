@@ -59,6 +59,12 @@ Open **File > New...**: **MEBN** has its own icon, an MFrag; the same icon is on
 ![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/light/00-menu.png#only-light)
 ![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/dark/00-menu.png#only-dark)
 
+### The new editor
+
+From MEBN 2.0, the plug-in also holds a new editor. It is off until you choose it: in **MEBN Options**, in the tab **Miscellaneous**, clear
+**Open models in the classic editor**. The models that you open or create from then on use the new editor. The steps below use the classic one
+([#2967](https://github.com/UnBBayes/unbbayes/issues/2967)).
+
 ## The model
 
 The plug-in folder has the example `examples/mebn/StarTrek/`
@@ -100,8 +106,11 @@ The MTheory knows no starship yet. The first button right of **KB: Default** is 
 it, open `KnowledgeBase_Situation1.plm`, and UnBBayes says it loaded.
 
 A message also names each entity of your own file whose name can't be used. The knowledge base keeps some words for itself, such as
-`type`, so those aren't loaded. `true`, `false` and names with `#` are loaded, but a question that reaches one of them fails. A line about a name such as `?7` isn't loaded: it is a variable there,
+`type`, so those aren't loaded. `true`, `false` and names with a `:` before a `#`, such as `a:#7`, are loaded, but a question that reaches one of them fails. A line about a name such as `?7` isn't loaded: it is a variable there,
 and would hold for every entity.
+
+Two entities can't have instances with the same name, such as a town `N1` and a region `N1`. A file that has one is refused, with
+a message that names it and both entities: rename one of the two.
 
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/light/02-kb-loaded.png#only-light)
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/dark/02-kb-loaded.png#only-dark)
@@ -199,7 +208,8 @@ spell an entity in lower case (`st3`) and others in upper case (`ST3`); they are
 versions show 0 for every state, with no message. Your findings stay. Until you remove or change one of them, the other
 nodes show their probabilities without any findings, and the status line says so. To see it, open `StarTrek_Laxmi.ubf`
 with the situation `KB_Laxmi.plm`, both in the StarTrek examples, and ask **OperatorSpecies** for **ST0**: the situation
-says Romulan, which that model rules out.
+says Romulan, which that model rules out. Since MEBN 2.0.0, every other question with that situation says so too, because
+all the findings are checked together.
 
 **Many findings that contradict each other, but can all be true,** can still give wrong numbers in this window, with no message
 ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). [`HeadlessMebn`](mebn-api.md#headless-queries-in-a-few-lines) checks its

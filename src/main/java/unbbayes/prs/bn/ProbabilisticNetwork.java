@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -50,7 +51,7 @@ public class ProbabilisticNetwork
 	 */
 	Map<INode, Collection<IRandomVariable>> getVirtualNodes() {
 		if (virtualNodes == null) {
-			virtualNodes = new HashMap<INode, Collection<IRandomVariable>>();
+			virtualNodes = new LinkedHashMap<INode, Collection<IRandomVariable>>();
 		}
 		return virtualNodes;
 	}

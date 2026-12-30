@@ -14,18 +14,19 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-import org.java.plugin.ObjectFactory;
 import org.java.plugin.registry.Extension;
 import org.java.plugin.registry.ExtensionPoint;
 import org.java.plugin.registry.ParameterMultiplicity;
 import org.java.plugin.registry.PluginDescriptor;
 import org.java.plugin.registry.PluginRegistry;
 
+import unbbayes.util.extension.loader.PluginLoaders;
+
 /**
- * Checks that JPF connects every extension that a {@code plugin.xml} of this repository declares (issue #1249).
+ * Checks that the plug-in loader connects every extension that a {@code plugin.xml} of this repository declares (issue #1249).
  *
- * <p>JPF validates each extension against the {@code parameter-def}s of its extension point and <em>silently
- * leaves out</em> one that uses an undeclared parameter or breaks a multiplicity: no error, the panel, menu
+ * <p>The loader (UnBBayes' own, or JPF with {@code -Dunbbayes.plugin.loader=jpf}) validates each extension against the
+ * {@code parameter-def}s of its extension point and <em>leaves out</em> one that uses an undeclared parameter or breaks a multiplicity: no error, the panel, menu
  * entry or algorithm is just not offered. Pull request #645 lost three Noisy-MAX tabs this way with every test
  * green. This class does what UnBBayes does when it starts: it registers the core's shipped descriptor
  * ({@code plugins/unbbayes.core}) together with the descriptors of one {@code plugins} folder at a time (the
@@ -48,13 +49,13 @@ public class ExtensionConnectionCheck {
 
 	/**
 	 * @param root the repository root
-	 * @return problem key to the reason, sorted; empty if JPF connects every extension
+	 * @return problem key to the reason, sorted; empty if every extension is connected
 	 */
 	public static Map<String, String> check(File root) throws Exception {
 		Map<String, String> problems = new TreeMap<String, String>();
 		File core = new File(root, CORE_DESCRIPTOR);
 		for (File folder : pluginsFolders(root)) {
-			PluginRegistry registry = ObjectFactory.newInstance().createRegistry();
+			PluginRegistry registry = PluginLoaders.newRegistry();
 			Map<String, String> pathOfPluginId = new HashMap<String, String>();
 			List<File> descriptors = new ArrayList<File>();
 			descriptors.add(core);
@@ -72,9 +73,9 @@ public class ExtensionConnectionCheck {
 				try {
 					Map<String, org.java.plugin.registry.Identity> ids = registry.register(new URL[] { xml.toURI().toURL() });
 					if (ids.isEmpty() && !idAlreadyRegistered(registry, xml)) {
-						// JPF registers nothing, and says nothing, for a file it does not take as a plug-in manifest.
+						// A file that is not taken as a plug-in manifest registers nothing.
 						// (A second file with an id that is already registered is a duplicate: descriptor-baseline.txt, #332.)
-						problems.put("register " + relative(root, xml), "JPF registered no plug-in from this file");
+						problems.put("register " + relative(root, xml), "the loader registered no plug-in from this file");
 					}
 					for (org.java.plugin.registry.Identity id : ids.values()) {
 						pathOfPluginId.put(id.getId(), relative(root, xml));
@@ -107,14 +108,14 @@ public class ExtensionConnectionCheck {
 		return problems;
 	}
 
-	/** True if the {@code id} the descriptor declares is already in the registry, so JPF took the first file with it. */
+	/** True if the {@code id} the descriptor declares is already in the registry, so the first file with it was taken. */
 	private static boolean idAlreadyRegistered(PluginRegistry registry, File xml) throws IOException {
 		String text = new String(Files.readAllBytes(xml.toPath()), StandardCharsets.UTF_8);
 		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<plugin\\s[^>]*?\\bid=\"([^\"]+)\"").matcher(text);
 		return m.find() && registry.isPluginDescriptorAvailable(m.group(1));
 	}
 
-	/** Why JPF leaves {@code extension} out of {@code point}: the parameter it uses without declaration, or the multiplicity it breaks. */
+	/** Why the loader leaves {@code extension} out of {@code point}: the parameter it uses without declaration, or the multiplicity it breaks. */
 	static String reason(Extension extension, ExtensionPoint point) {
 		List<String> reasons = new ArrayList<String>();
 		Map<String, Integer> used = new TreeMap<String, Integer>();
@@ -138,7 +139,7 @@ public class ExtensionConnectionCheck {
 				reasons.add("parameter " + id + " is not declared by the extension point");
 			}
 		}
-		return reasons.isEmpty() ? "JPF does not connect it (reason not identified)" : String.join("; ", reasons);
+		return reasons.isEmpty() ? "not connected (reason not identified)" : String.join("; ", reasons);
 	}
 
 	/** The {@code plugins} folders: the core's, and each module's (nested ones too), never under {@code target} or sources. */

@@ -436,7 +436,8 @@ public class OptionsDialogTest {
 				button(dialog, accepted ? "ok" : "cancel").doClick(0);
 
 				assertEquals(!accepted, controller.getSENController().isToGroupCPTHeaders());
-				assertEquals(accepted, window.getNetWindowEdition().isUseFloatingColumn());
+				// on to begin with in this window (#2987), so the click that OK keeps turns it off
+				assertEquals(!accepted, window.getNetWindowEdition().isUseFloatingColumn());
 				assertEquals("full names at first", !accepted, NamesPreference.isFull());
 				assertEquals(accepted, controller.getSingleEntityNetwork().isCreateLog());
 				if (accepted) {
@@ -575,6 +576,22 @@ public class OptionsDialogTest {
 			button(dialog, "restore").doClick(0);
 			button(dialog, "ok").doClick(0);
 			assertFalse(options.isPaged());
+		});
+	}
+
+	@Test
+	public void theFirstColumnOptionComesBackAfterPagedTables() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().setUseFloatingColumn(true);
+			OptionsDialog dialog = dialog();
+			button(dialog, "paged").doClick(0);
+			button(dialog, "ok").doClick(0);
+			dialog = dialog();
+			button(dialog, "paged").doClick(0);
+			button(dialog, "ok").doClick(0);
+			assertFalse(options.isPaged());
+			assertTrue(window.getNetWindowEdition().isUseFloatingColumn());
 		});
 	}
 

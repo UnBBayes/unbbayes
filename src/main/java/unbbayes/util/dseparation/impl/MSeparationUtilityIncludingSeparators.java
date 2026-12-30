@@ -3,6 +3,7 @@
  */
 package unbbayes.util.dseparation.impl;
 
+import java.util.LinkedHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -47,23 +48,23 @@ public class MSeparationUtilityIncludingSeparators extends MSeparationUtility {
 	public Set<INode> getAllDSeparatedNodes(Set<INode> consideredNodes,
 			Set<INode> from, Set<INode> separators) {
 		
-		Set<INode> ret = new HashSet<INode>();
+		Set<INode> ret = new LinkedHashSet<INode>();
 		
 		// lets guarantee that no input parameters are changed after method execution
 		if (from != null) {
-			from = new HashSet<INode>(from);
+			from = new LinkedHashSet<INode>(from);
 		} else {
-			from = new HashSet<INode>(0);
+			from = new LinkedHashSet<INode>(0);
 		}
 		if (consideredNodes != null) {
-			consideredNodes = new HashSet<INode>(consideredNodes);
+			consideredNodes = new LinkedHashSet<INode>(consideredNodes);
 		} else {
-			consideredNodes = new HashSet<INode>(0);
+			consideredNodes = new LinkedHashSet<INode>(0);
 		}
 		if (separators != null) {
-			separators = new HashSet<INode>(separators);
+			separators = new LinkedHashSet<INode>(separators);
 		} else {
-			separators = new HashSet<INode>(0);
+			separators = new LinkedHashSet<INode>(0);
 		}
 		
 		
@@ -84,7 +85,7 @@ public class MSeparationUtilityIncludingSeparators extends MSeparationUtility {
 		// start m-separation algorithm
 		
 		// step 1 - use only nodes within "from", "consideredNodes", "separators" and their ancestors.
-		Set<INode> usedNodes = new HashSet<INode>();	// we assume a Set will prevent adding same nodes
+		Set<INode> usedNodes = new LinkedHashSet<INode>();	// we assume a Set will prevent adding same nodes
 		usedNodes.addAll(from);
 		usedNodes.addAll(consideredNodes);
 		usedNodes.addAll(separators);
@@ -120,7 +121,7 @@ public class MSeparationUtilityIncludingSeparators extends MSeparationUtility {
 		from.addAll(this.getAllAncestors(from, separators));
 
 		// optimization attempt #2 and #4 and some initializations for #3
-		Set<INode> reachableSeparators = new HashSet<>();
+		Set<INode> reachableSeparators = new LinkedHashSet<>();
 		from.addAll(this.getAllDescendants(from, separators,
 				new MSeparationUtilityNodeVisitor<Set<INode>>(
 						reachableSeparators) {

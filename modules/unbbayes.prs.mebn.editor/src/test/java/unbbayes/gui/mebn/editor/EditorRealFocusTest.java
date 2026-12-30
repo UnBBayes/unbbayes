@@ -36,9 +36,9 @@ import unbbayes.prs.mebn.ResidentNode;
  * The editor's window with the real keyboard focus and real keys (issue #2877). It runs only on the virtual display of CI, so
  * that it never takes the keyboard of somebody who works; {@link EditorWindowTest} has the tests for every computer.
  * <p>
- * For now it runs only in the nightly Build, which sets <code>-Dunbbayes.test.full=true</code>: now and then no component has the
- * focus, and that threw other people's pull requests out of the merge queue. It goes back to every Build when the cause is
- * repaired (issue #4447), before the release candidate of MEBN 2.0.
+ * The display has no window manager, and now and then the window there loses the keyboard by itself (issue #4447). The test
+ * then asks for it again. It never does so while the window still has it: an editor that sends the focus to the wrong place,
+ * or drops it, fails.
  */
 public class EditorRealFocusTest {
 
@@ -52,7 +52,6 @@ public class EditorRealFocusTest {
 	public void openStarTrek() throws Exception {
 		Assume.assumeTrue("takes the keyboard, so only on CI's own display",
 				"true".equals(System.getenv("CI")) && System.getProperty("os.name").startsWith("Linux"));
-		Assume.assumeTrue("only in the nightly Build until #4447 is repaired", Boolean.getBoolean("unbbayes.test.full"));
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		robot = new Robot();
 		MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
@@ -108,14 +107,34 @@ public class EditorRealFocusTest {
 		return task.get();
 	}
 
-	/** The display answers a key a little later. */
-	private static void waitFor(String what, Callable<Boolean> condition) throws Exception {
+	/**
+	 * The display answers a key a little later. If it has taken the keyboard from the window meanwhile, the window asks for it
+	 * again, which gives the focus back to the control that had it.
+	 */
+	private void waitFor(String what, Callable<Boolean> condition) throws Exception {
 		long end = System.nanoTime() + 5_000_000_000L;
 		while (!on(condition)) {
-			assertTrue(what + "; the focus is on "
-					+ KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner(), System.nanoTime() < end);
+			assertTrue(what + "; the focus is on " + KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()
+					+ "; the window has the keyboard: " + on(() -> main.isFocused()), System.nanoTime() < end);
+			on(() -> {
+				if (!main.isFocused()) {
+					main.toFront();
+					main.requestFocus();
+				}
+				return null;
+			});
 			Thread.sleep(10);
 		}
+	}
+
+	/** Gives a control the focus before a step. Asked again until it is there: the display can drop a request. */
+	private void give(Component control) throws Exception {
+		waitFor("it has the focus", () -> {
+			if (!control.isFocusOwner()) {
+				control.requestFocusInWindow();
+			}
+			return control.isFocusOwner();
+		});
 	}
 
 	private void type(int key) {
@@ -142,8 +161,7 @@ public class EditorRealFocusTest {
 
 	/** Enter opens the inspector on its first control, and Esc closes it and goes back. */
 	private void thereAndBack(Component from) throws Exception {
-		on(() -> from.requestFocusInWindow());
-		waitFor("it has the focus", from::isFocusOwner);
+		give(from);
 		assertFalse(on(() -> editor.getColumns().isPanelOpen()));
 		type(KeyEvent.VK_ENTER);
 		waitFor("Enter goes to the inspector",
@@ -163,14 +181,13 @@ public class EditorRealFocusTest {
 	public void theFocusStaysWhereItWasOnAPage() throws Exception {
 		on(() -> {
 			editor.getColumns().setPanelOpen(true);
-			return find(editor, "editArguments").requestFocusInWindow();
+			return null;
 		});
-		waitFor("on the link", () -> hasFocus("editArguments"));
+		give(on(() -> find(editor, "editArguments")));
 		type(KeyEvent.VK_SPACE);
 		waitFor("in the page", () -> hasFocus("back"));
 		Component before = on(() -> find(editor, "removeArgument"));
-		on(() -> before.requestFocusInWindow());
-		waitFor("on Remove", before::isFocusOwner);
+		give(before);
 		on(() -> {
 			editor.setConfirm(question -> true);
 			return null;
@@ -178,8 +195,7 @@ public class EditorRealFocusTest {
 		type(KeyEvent.VK_SPACE);
 		waitFor("on the next one's Remove", () -> find(editor, "removeArgument") != before
 				&& hasFocus("removeArgument"));
-		on(() -> find(editor, "back").requestFocusInWindow());
-		waitFor("on the way back", () -> hasFocus("back"));
+		give(on(() -> find(editor, "back")));
 		type(KeyEvent.VK_SPACE);
 		waitFor("on the link again", () -> hasFocus("editArguments"));
 	}
@@ -194,12 +210,12 @@ public class EditorRealFocusTest {
 			return null;
 		});
 		waitFor("the inspector shows it", () -> find(editor, "condition") != null);
-		on(() -> {
+		JTextComponent condition = on(() -> {
 			JTextComponent field = (JTextComponent) find(editor, "condition");
 			field.setText("");
-			return field.requestFocusInWindow();
+			return field;
 		});
-		waitFor("in the field", () -> hasFocus("condition"));
+		give(condition);
 		String typed = "s = s or t = t";
 		for (char key : typed.toCharArray()) {
 			type(key == '=' ? KeyEvent.VK_EQUALS : KeyEvent.getExtendedKeyCodeForChar(key));

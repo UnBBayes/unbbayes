@@ -176,6 +176,17 @@ public final class Shelf {
 	}
 
 	/**
+	 * A ZIP made for UnBBayes 4 with a plug-in and a helper in it, unzipped in the folder, and a newer one in the list: the shape of MEBN 1.26.0
+	 * (#4729). Only the list says that the two folders are one ZIP.
+	 */
+	public static Shelf oldWithHelper(File root, String version) throws IOException {
+		Folder folder = new Folder(root);
+		Folder.unzip(folder.getShared(), "models", Folder.manifest("models", version, "4.0.0"));
+		Folder.unzip(folder.getShared(), "part.models-" + version, Folder.manifest("part.models", version, "4.0.0", "models " + version));
+		return new Shelf(folder, null, false, null, java.awt.EventQueue::invokeLater, "models, 2.0.0");
+	}
+
+	/**
 	 * A UnBBayes 5 that starts with five plug-ins made for UnBBayes 4 in the folder that UnBBayes 4 uses, four of which have a version for UnBBayes 5
 	 * (#4072).
 	 * @param texts as for {@link #drawn}

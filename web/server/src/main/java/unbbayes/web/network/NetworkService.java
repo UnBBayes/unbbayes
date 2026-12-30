@@ -2,6 +2,10 @@ package unbbayes.web.network;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.zip.GZIPOutputStream;
+import java.util.zip.GZIPInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,6 +35,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -61,6 +66,9 @@ import unbbayes.io.LoadWarning;
 import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.RateLimiter;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.web.CoreSetup;
 import unbbayes.web.limits.Limits;
@@ -167,6 +175,9 @@ public class NetworkService {
 	public static final int DEFAULT_MAX_NODES = 1000;
 
 	private final OpLog oplog;
+	/** In the args of a homework copy's import op: {@link Given#content}, compressed. */
+	private static final String SNAPSHOT = "snapshot";
+
 	private static final Logger log = LoggerFactory.getLogger(NetworkService.class);
 	private final SnapshotStore snapshots;
 	private final NetworkSnapshots codec;
@@ -474,8 +485,15 @@ public class NetworkService {
 	}
 
 	private String createChecked(Ownership ownership) {
+		return createChecked(ownership, true);
+	}
+
+	/** @param counted false for a network that doesn't count towards what its owner may keep */
+	private String createChecked(Ownership ownership, boolean counted) {
 		synchronized (lockOf(ownership)) {
-			checkOwned(ownership);
+			if (counted) {
+				checkOwned(ownership);
+			}
 			checkRoomForNetwork();
 			String id = UUID.randomUUID().toString();
 			oplog.create(id, ownership);
@@ -823,6 +841,60 @@ public class NetworkService {
 		}
 	}
 
+	/**
+	 * A new network of this owner's, made of what a homework keeps (#3892): a student's copy. A guest's copy doesn't count
+	 * towards the networks a guest may keep. Its one op holds what was kept of the network, compressed, which also says
+	 * where the numbers of its tables came from.
+	 *
+	 * @param author who the op is by
+	 * @throws LimitExceededException if it is too soon, or there is no room
+	 */
+	public OpResult copyGiven(String author, Given given, String client, Ownership ownership) {
+		checkCreationRate(client, ownership);
+		NetworkSession session;
+		try {
+			session = openGiven(given.content());
+		} catch (NetworkSnapshots.SnapshotException e) {
+			log.warn("a homework's network can't be read: {}", e.getMessage());
+			return OpResult.rejected(null, -1, null, ActionException.UNSUPPORTED_FORMAT,
+					"the network of this homework can't be opened", null);
+		}
+		String id = createChecked(ownership, ownership.ownerGuest() == null);
+		if (given.fromGallery() != null) {
+			oplog.setFromGallery(id, given.fromGallery()); // the copy keeps the model's source and licence (design §2)
+		}
+		String clientOpId = "import-" + id;
+		// kept once and compressed: a large network as text takes megabytes, and each student's copy holds it
+		JSONObject args = new JSONObject().put("name", given.name())
+				.put(SNAPSHOT, Base64.getEncoder().encodeToString(gzip(given.content())));
+		OpResult result = onExecutor(id, clientOpId, net -> {
+			net.guests = ownership.ownerGuest() != null;
+			ActionResult described = actions.run(session, "describe_network", new JSONObject());
+			if (!described.isOk()) {
+				return OpResult.rejected(net.id, net.version, clientOpId, described);
+			}
+			JSONObject answer = described.toJSON().put("action", IMPORT);
+			answer.put("summary", "Started a copy of " + given.name() + ".");
+			try {
+				oplog.append(new OpRecord(net.id, 1, author, clientOpId, 0, IMPORT, args.toString(), answer.toString(),
+						Instant.ofEpochMilli(clock.getAsLong())));
+			} catch (RuntimeException e) {
+				log.warn("network {}: the copy could not be logged", net.id, e);
+				return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED, "the copy could not be saved",
+						"Start again.");
+			}
+			net.session = session;
+			net.version = 1;
+			return OpResult.accepted(net.id, 1, clientOpId, true, answer);
+		}).join();
+		// a copy that could not be saved must not stay
+		if (!result.isAccepted()) {
+			close(id);
+			oplog.delete(id);
+		}
+		return result;
+	}
+
 	/** The live copies of gallery models that this guest or account has (#1339), the most recently changed first. */
 	public List<OpLog.Copy> copies(Ownership owner) {
 		return oplog.copies(owner);
@@ -887,6 +959,123 @@ public class NetworkService {
 				return OpResult.rejected(net.id, net.version, null, e.getCode(), e.getMessage(), e.getHint());
 			}
 		});
+	}
+
+	/**
+	 * A network as it is given as homework (#3892).
+	 *
+	 * @param name        its name
+	 * @param content     all of it but the evidence, for {@link #openGiven}
+	 * @param fromGallery the gallery model it is a copy of, as id@version; null for any other
+	 */
+	public record Given(String name, byte[] content, String fromGallery) {
+	}
+
+	/** The largest network that can be given as homework: a copy without an account then has room for more. */
+	static final int GIVEN_NODES = 40;
+	static final long GIVEN_CELLS = 1_000_000;
+
+	/**
+	 * The network as it is now, to be kept with a homework: a snapshot of it without the evidence, and with what a .net
+	 * file doesn't hold, where the numbers of its tables came from.
+	 * <p>
+	 * It fails with an {@link ActionException}: {@link ActionException#TOO_LARGE} if the network has more than
+	 * {@value #GIVEN_NODES} nodes or {@value #GIVEN_CELLS} cells; {@link ActionException#UNSUPPORTED_FORMAT} if it can't
+	 * be kept as its owner sees it.
+	 */
+	public CompletableFuture<Given> given(String networkId) {
+		CompletableFuture<Given> ret = new CompletableFuture<>();
+		onExecutor(networkId, null, net -> {
+			try {
+				// first, and cheap: what comes next takes memory in proportion to the tables, of which an open network may
+				// have many times what a homework may
+				requireGivable(net.session);
+				// a session of its own, from the whole log: a snapshot holds no table sources
+				NetworkSession copy = replay(networkId, newSession(), 0, net.version);
+				requireGivable(copy); // the log may hold more than the open network does
+				// what is given must be what the owner sees, which may have been loaded from a snapshot
+				if (!withoutEvidence(copy).equals(withoutEvidence(net.session))) {
+					ret.completeExceptionally(notAsSeen());
+				} else {
+					ret.complete(keep(copy, fromGallery(networkId).orElse(null)));
+				}
+			} catch (LoadException e) {
+				log.warn("network {}: its log no longer replays, so it can't be given as homework: {}", networkId,
+						e.getMessage());
+				ret.completeExceptionally(notAsSeen());
+			} catch (ActionException | IOException | RuntimeException e) {
+				ret.completeExceptionally(e);
+			}
+			return OpResult.accepted(net.id, net.version, null, false, new JSONObject());
+		}).whenComplete((result, failure) -> {
+			// the network wasn't there, or was busy: the work above never ran
+			if (failure != null) {
+				ret.completeExceptionally(failure);
+			} else if (!result.isAccepted()) {
+				ret.completeExceptionally(new ActionException(result.code(), result.message(), result.hint()));
+			}
+		});
+		return ret;
+	}
+
+	private static String withoutEvidence(NetworkSession session) {
+		return NetworkSnapshots.fingerprint(session).lines().filter(line -> !line.startsWith("evidence "))
+				.collect(Collectors.joining("\n"));
+	}
+
+	private static ActionException notAsSeen() {
+		return new ActionException(ActionException.UNSUPPORTED_FORMAT,
+				"this network can't be kept as you see it, so it can't be given as homework",
+				"Export it, import the file as a new network, and give that one.");
+	}
+
+	/** Refuses a network with more nodes, or more cells in its tables, than a homework may have, from its sizes alone. */
+	private static void requireGivable(NetworkSession session) throws ActionException {
+		ProbabilisticNetwork network = session.requireNetwork();
+		if (network.getNodeCount() > GIVEN_NODES) {
+			throw new ActionException(ActionException.TOO_LARGE, "a network with more than " + GIVEN_NODES
+					+ " nodes can't be given as homework", "This one has " + network.getNodeCount() + ".");
+		}
+		long cells = 0;
+		for (Node node : network.getNodes()) {
+			if (node instanceof IRandomVariable variable && variable.getProbabilityFunction() instanceof PotentialTable table) {
+				cells += table.tableSize();
+			}
+		}
+		if (cells > GIVEN_CELLS) {
+			throw tooManyCells();
+		}
+	}
+
+	private static ActionException tooManyCells() {
+		return new ActionException(ActionException.TOO_LARGE, "a network whose tables have more than " + GIVEN_CELLS
+				+ " cells can't be given as homework", "Use fewer parents per node or fewer states.");
+	}
+
+	/** What {@link #given} keeps of {@code session}, which it changes. */
+	private Given keep(NetworkSession session, String fromGallery) throws ActionException, IOException {
+		ProbabilisticNetwork network = session.requireNetwork();
+		actions.run(session, "clear_evidence", new JSONObject());
+		fit(session, GIVEN_NODES, Math.min(GIVEN_CELLS, limits.compileCells()));
+		ActionResult compiled = actions.run(session, "compile", new JSONObject());
+		if (!compiled.isOk() && ActionException.TOO_LARGE.equals(compiled.getError().getCode())) {
+			throw tooManyCells();
+		}
+		String content = codec.encodeWithSources(session, this::newSession);
+		if (content == null) {
+			throw new ActionException(ActionException.UNSUPPORTED_FORMAT,
+					"this network can't be kept as it is, so it can't be given as homework", null);
+		}
+		return new Given(network.getName(), content.getBytes(StandardCharsets.UTF_8), fromGallery);
+	}
+
+	/**
+	 * A new session on a network that was kept with a homework.
+	 *
+	 * @throws NetworkSnapshots.SnapshotException if it can't be read
+	 */
+	NetworkSession openGiven(byte[] content) throws NetworkSnapshots.SnapshotException {
+		return codec.decode(new String(content, StandardCharsets.UTF_8), newSession());
 	}
 
 	/**
@@ -1322,7 +1511,8 @@ public class NetworkService {
 	public boolean restoreAsOwner(String networkId) {
 		Ownership ownership = ownership(networkId).orElse(Ownership.LEGACY);
 		synchronized (lockOf(ownership)) {
-			if (isDeleted(networkId)) {
+			// a guest's copy of a homework doesn't count, so it can always be restored (#3892)
+			if (isDeleted(networkId) && !(ownership.ownerGuest() != null && oplog.isHomeworkCopy(networkId))) {
 				checkOwned(ownership);
 			}
 			return restore(networkId, null, true);
@@ -1861,9 +2051,35 @@ public class NetworkService {
 		return result;
 	}
 
+	private static byte[] gzip(byte[] bytes) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try (GZIPOutputStream zip = new GZIPOutputStream(out)) {
+			zip.write(bytes);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		return out.toByteArray();
+	}
+
+	private static byte[] gunzip(byte[] bytes) {
+		try (GZIPInputStream zip = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
+			return zip.readAllBytes();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
 	/** Reads the network an {@link #IMPORT} op logged, with the evidence it entered: none in an op from before #4119. */
 	private NetworkSession imported(OpRecord record) throws LoadException {
 		JSONObject args = new JSONObject(record.args());
+		if (args.has(SNAPSHOT)) { // a homework copy (#3892)
+			try {
+				return openGiven(gunzip(Base64.getDecoder().decode(args.getString(SNAPSHOT))));
+			} catch (NetworkSnapshots.SnapshotException | UncheckedIOException e) {
+				throw new LoadException("network " + record.networkId() + ": what its homework gave no longer reads: "
+						+ e.getMessage());
+			}
+		}
 		try {
 			NetworkSession session = newSession(NetworkFiles.read(args.getString("fileName"),
 					Base64.getDecoder().decode(args.getString("content")), Integer.MAX_VALUE).network());

@@ -61,6 +61,12 @@ Abra **Arquivo > Novo...** (*File > New...*): **MEBN** tem seu próprio ícone, 
 ![Arquivo > Novo... com BN e MEBN e seus ícones](../assets/tutorials/mebn-pt/light/00-menu.png#only-light)
 ![Arquivo > Novo... com BN e MEBN e seus ícones](../assets/tutorials/mebn-pt/dark/00-menu.png#only-dark)
 
+### O editor novo
+
+A partir do MEBN 2.0, o plug-in traz também um editor novo. Ele só é usado quando você o escolhe: nas **Opções para MEBN**, na aba
+**Diversos**, desmarque **Abrir os modelos no editor clássico**. Os modelos que você abrir ou criar a partir de então usam o editor novo. Os
+passos abaixo usam o clássico ([#2967](https://github.com/UnBBayes/unbbayes/issues/2967)).
+
 ## O modelo
 
 A pasta do plug-in tem o exemplo `examples/mebn/StarTrek/`
@@ -105,9 +111,12 @@ Conhecimento** (*Load Knowledge Base*): clique nele, abra `KnowledgeBase_Situati
 que carregou.
 
 Uma mensagem também diz quais entidades do seu próprio arquivo têm um nome que não pode ser usado. A base de conhecimento guarda
-algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `#` são carregados, mas uma consulta que
+algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `:` antes de um `#`, como `a:#7`, são carregados, mas uma consulta que
 chega a um deles falha. Uma linha sobre um nome como `?7` não é carregada: ali ele é uma variável
 e valeria para todas as entidades.
+
+Duas entidades não podem ter instâncias com o mesmo nome, como uma cidade `N1` e uma região `N1`. Um arquivo que as tem é
+recusado, com uma mensagem que diz o nome e os dois tipos: mude um dos dois.
 
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/light/02-kb-loaded.png#only-light)
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/dark/02-kb-loaded.png#only-dark)
@@ -209,7 +218,8 @@ escrevem uma entidade em minúsculas (`st3`) e outros em maiúsculas (`ST3`); s�
 numa mensagem; as versões anteriores mostram 0 em todos os estados, sem mensagem. As suas evidências ficam. Até você
 remover ou mudar uma delas, os outros nós mostram suas probabilidades sem nenhuma evidência, e a barra de status diz isso.
 Para ver, abra `StarTrek_Laxmi.ubf` com a situação `KB_Laxmi.plm`, os dois nos exemplos StarTrek, e pergunte
-**OperatorSpecies** para **ST0**: a situação diz Romulan, que esse modelo exclui.
+**OperatorSpecies** para **ST0**: a situação diz Romulan, que esse modelo exclui. Desde o MEBN 2.0.0, qualquer outra pergunta com essa situação também
+avisa, porque todas as evidências são conferidas em conjunto.
 
 **Muitas evidências que se contradizem, mas podem ser todas verdadeiras,** ainda podem dar números errados nesta janela, sem
 mensagem ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). O [`HeadlessMebn`](mebn-api.md#consultas-sem-janela-em-poucas-linhas)

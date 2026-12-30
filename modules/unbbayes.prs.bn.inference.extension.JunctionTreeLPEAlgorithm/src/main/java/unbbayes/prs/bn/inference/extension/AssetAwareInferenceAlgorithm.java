@@ -216,6 +216,18 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 	
 
 	/* (non-Javadoc)
+	 * @see unbbayes.prs.bn.inference.extension.AbstractAssetNetAlgorithm#compileInFull()
+	 */
+	@Override
+	protected void compileInFull() {
+		if (getProbabilityPropagationDelegator() instanceof IncrementalJunctionTreeAlgorithm) {
+			// without the previous network, the incremental compilation has nothing to start from
+			((IncrementalJunctionTreeAlgorithm) getProbabilityPropagationDelegator()).setNetPreviousRun(null);
+		}
+		run();
+	}
+
+	/* (non-Javadoc)
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
 	 */
 	public void run() throws IllegalStateException {

@@ -27,7 +27,6 @@ import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import org.java.plugin.ObjectFactory;
 import org.java.plugin.registry.ManifestProcessingException;
 import org.java.plugin.registry.MatchingRule;
 import org.java.plugin.registry.PluginDescriptor;
@@ -38,6 +37,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import unbbayes.util.Debug;
+import unbbayes.util.extension.loader.PluginLoaders;
 
 /**
  * A plug-in as it is on the disk now. One that this package installed is one copy for the whole ZIP, which can have several folders, each
@@ -88,7 +88,8 @@ public final class PluginCopy {
 	/**
 	 * @param plugins the folder for the user's plug-ins, see {@link PluginInstaller#getFolder(int)}
 	 * @return what is there, in the order of the names of the folders; empty if there is no such folder. A folder whose
-	 *         <code>plugin.xml</code> can't be read is left out, as UnBBayes doesn't load it either
+	 *         <code>plugin.xml</code> can't be read is left out, as UnBBayes doesn't load it either. One that only our loader
+	 *         refuses (#2395) is in the list, so that it can be removed
 	 */
 	public static List<PluginCopy> readUserFolder(File plugins) throws IOException {
 		return read(plugins.toPath().toAbsolutePath().normalize(), true, false);
@@ -279,7 +280,7 @@ public final class PluginCopy {
 		return PluginDownload.hex(digest);
 	}
 
-	/** Reads it as the loader does, with the framework's own reader. */
+	/** Reads it as the loader does, with its reader, and also what our loader refuses for the form of its manifest. */
 	private static PluginDescriptor descriptor(Path plugin, byte[] manifest) {
 		if (manifest == null) {
 			return null;
@@ -301,7 +302,7 @@ public final class PluginCopy {
 					};
 				}
 			});
-			PluginRegistry registry = ObjectFactory.newInstance().createRegistry();
+			PluginRegistry registry = PluginLoaders.newListingRegistry();
 			registry.register(new URL[] { address });
 			Collection<PluginDescriptor> found = registry.getPluginDescriptors();
 			return found.isEmpty() ? null : found.iterator().next();

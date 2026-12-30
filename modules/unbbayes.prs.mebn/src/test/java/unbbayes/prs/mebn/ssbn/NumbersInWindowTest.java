@@ -29,6 +29,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
 import static org.junit.Assert.assertArrayEquals;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.numeric.NumericType;
@@ -121,7 +122,12 @@ public class NumbersInWindowTest extends NumberTestModel {
 			if (numbers.isObserved(node)) {
 				assertNull("its formula was only lent", ((ProbabilisticNode) node).getNumericPart());
 			} else {
-				assertEquals(node.getName(), !numbers.getPrecision(node).isExact(), controller.getSENController().getAnswer().isApproximate(node));
+				AnswerPrecision engine = numbers.getPrecision(node), window = controller.getSENController().getAnswer().getPrecision(node);
+				assertEquals(node.getName(), !engine.isExact(), controller.getSENController().getAnswer().isApproximate(node));
+				if (!engine.isExact()) { // the same reason too
+					assertEquals(node.getName(), engine.getChild().getName() + " uses " + engine.getParent().getName(),
+							window.getChild().getName() + " uses " + window.getParent().getName());
+				}
 			}
 		}
 	}

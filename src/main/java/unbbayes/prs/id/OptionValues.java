@@ -1,5 +1,6 @@
 package unbbayes.prs.id;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -73,7 +74,7 @@ final class OptionValues {
 	/** @return false for the only open decision and for the first one, which need no extra calculation */
 	static boolean isReadAtTheRoot(DecisionNode decision) {
 		List<Clique> path = pathToRoot(decision);
-		Set<Node> later = new HashSet<Node>();
+		Set<Node> later = new LinkedHashSet<Node>();
 		collectDescendants(decision, later);
 		// if no clique further up has an earlier open decision, the messages from there only add up
 		for (Clique clique : path.subList(1, path.size())) {
@@ -96,7 +97,7 @@ final class OptionValues {
 			return false;
 		}
 		List<Clique> path = pathToRoot(decision);
-		Set<Node> decisions = new HashSet<Node>();
+		Set<Node> decisions = new LinkedHashSet<Node>();
 		collectDecisions(path.get(path.size() - 1), decisions);
 		long cells = 0;
 		for (Node node : decisions) {
@@ -152,7 +153,7 @@ final class OptionValues {
 
 	/** @return whether UnBBayes chose an order for the decisions of this tree and put the node after this decision (#4120) */
 	private static boolean isChosenAsLater(DecisionNode node, DecisionNode decision, Clique root) {
-		Set<Node> decisions = new HashSet<Node>();
+		Set<Node> decisions = new LinkedHashSet<Node>();
 		collectDecisions(root, decisions);
 		DecisionOrder order = DecisionOrder.of(decisions);
 		return order.isChosen() && order.getDecisions().indexOf(node) > order.getDecisions().indexOf(decision);

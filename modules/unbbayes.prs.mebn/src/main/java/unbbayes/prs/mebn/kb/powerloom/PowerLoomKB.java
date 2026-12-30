@@ -47,6 +47,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.FindingsFile;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.KnowledgeBaseQueryException;
@@ -318,6 +319,19 @@ public class PowerLoomKB implements KnowledgeBase {
 		requireAlive();
 		useOwnModule();
 		Debug.println("Loading module " + file);
+		
+		// before anything is loaded: nothing is answered from such a file (#4413)
+		if (findingModule && getMEBN() != null) {
+			FindingsFile lines = null;
+			try {
+				lines = readFindings(file);
+			} catch (FindingsFile.UnreadableException e) {
+				Debug.println("Can't look for names in " + file + ": " + e.getMessage());
+			}
+			if (lines != null) {
+				FindingsLoad.refuseSharedNames(getMEBN(), lines);
+			}
+		}
 		
 		// a temporary file of its own (#2689): the rewritten copy used to be "Temp.plm" in the working directory, which two
 		// knowledge bases loading at once (two JVMs in one folder, or two threads) overwrote and deleted under each other, so
@@ -1007,7 +1021,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			      finding+=" "; 
 			         for(ObjectEntityInstance argument: randonVariableFinding.getArguments()){
 			        	 finding+=findingArgument(argument) + " ";
-			        	 if (argument.getName().contains(getWildCardSymbol())) {
+			        	 if (argument.getName().startsWith(getWildCardSymbol())) {
 			        		 wildCardArgs.add(argument);
 			        	 }
 			         }
@@ -1025,7 +1039,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			
 			for(ObjectEntityInstance argument: randonVariableFinding.getArguments()){
 			   	 finding+=findingArgument(argument) + " ";
-			   	 if (argument.getName().contains(getWildCardSymbol())) {
+			   	 if (argument.getName().startsWith(getWildCardSymbol())) {
 	        		 wildCardArgs.add(argument);
 	        	 }
 			}
@@ -1091,7 +1105,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	private String findingArgument(ObjectEntityInstance argument) {
 		String name = argument.getName();
-		return (name != null && name.contains(getWildCardSymbol())) ? name : PowerLoomNames.symbol(name);
+		return (name != null && name.startsWith(getWildCardSymbol())) ? name : PowerLoomNames.symbol(name);
 	}
 
 	/**

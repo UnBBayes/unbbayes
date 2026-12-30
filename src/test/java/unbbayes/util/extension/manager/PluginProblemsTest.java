@@ -15,13 +15,41 @@ import java.util.List;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.Parameter;
+import org.junit.runners.Parameterized.Parameters;
+
+import unbbayes.util.extension.loader.TinyPlugins;
 
 /**
  * #2367: a plug-in whose prerequisite is not installed used to be dropped without a message (MEBN Gibbs did not
  * appear in MEBN Options when the Monte Carlo sampling plug-in was missing). {@link UnBBayesPluginContextHolder#findPluginProblems()}
  * now names it.
  */
+@RunWith(Parameterized.class)
 public class PluginProblemsTest {
+
+	/** Each test runs with JPF's loader and with ours (#2395). */
+	@Parameters(name = "{0}")
+	public static Object[] loaders() {
+		return new Object[] { "jpf", "own" };
+	}
+
+	@Parameter
+	public String pluginLoader;
+
+	@Before
+	public void chooseTheLoader() {
+		TinyPlugins.use(pluginLoader);
+	}
+
+	@After
+	public void leaveTheLoader() {
+		TinyPlugins.reset();
+	}
 
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
@@ -212,15 +240,21 @@ public class PluginProblemsTest {
 		assertTrue(problem, problem.endsWith("Install a version of the plug-in made for this UnBBayes."));
 	}
 
-	/** #2866: a plug-in that can do without the missing one (an optional prerequisite) is not named. */
+	/**
+	 * #2866: a plug-in that can do without the missing one (an optional prerequisite) is not named. Our own loader (#2395)
+	 * refuses optional imports, so there it is named, with that reason.
+	 */
 	@Test
 	public void anOptionalPrerequisiteIsNoProblem() throws IOException {
 		File plugins = tmp.newFolder("plugins");
 		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo");
 		plugin(plugins, "test.mebn", "test.sampling.gibbs\" optional=\"true");
 		List<String> problems = holderFor(plugins).findPluginProblems();
-		assertEquals(problems.toString(), 1, problems.size());
-		assertTrue(problems.get(0).startsWith("the plug-in test.sampling.gibbs "));
+		boolean own = "own".equals(pluginLoader);
+		assertEquals(problems.toString(), own ? 2 : 1, problems.size());
+		assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.startsWith("the plug-in test.sampling.gibbs ")));
+		assertEquals(problems.toString(), own, problems.stream().anyMatch(p -> p.startsWith("the plug-in test.mebn ")
+				&& p.contains("optional=\"true\"")));
 	}
 
 	/** A fresh holder has nothing to show. */

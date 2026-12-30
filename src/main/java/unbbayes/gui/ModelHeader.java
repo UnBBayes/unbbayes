@@ -131,6 +131,11 @@ final class ModelHeader extends JPanel {
 		});
 	}
 
+	/** Makes <i>See beliefs</i> the main choice, or not: not while a line says why it would end the same way. */
+	void setSeeBeliefsMain(boolean main) {
+		seeBeliefs.putClientProperty("FlatLaf.style", main ? MAIN_CHOICE : null);
+	}
+
 	/** OOBN and MSBN hide the button in their windows, where a network alone has no beliefs; then nothing here leads to them. */
 	private void followCompile(AbstractButton compile, NetworkWindow window, ResourceBundle words) {
 		boolean empty = !compile.isEnabled() && window.getSingleEntityNetwork().getNodeCount() == 0;

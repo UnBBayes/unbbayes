@@ -1,5 +1,7 @@
 package unbbayes.prs.bn;
 
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -165,7 +167,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 
 			// access the nodes in the map
 			// iterate on a clone, because map will be modified in the loop
-			for (ProbabilisticNode nodeInMap : new HashSet<ProbabilisticNode>(
+			for (ProbabilisticNode nodeInMap : new LinkedHashSet<ProbabilisticNode>(
 					mapNodeStateStatistics.keySet())) {
 				if (nodeInMap == null || nodeInMap.getName() == null) {
 					// remove invalid entries immediately
@@ -361,8 +363,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 
 		// initialize maps of objects that calculate statistics associated with
 		// each node
-		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = new HashMap<ProbabilisticNode, List<StatisticalSummary>>();
-		Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT = new HashMap<ProbabilisticNode, List<Dirichlet>>();
+		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = new LinkedHashMap<ProbabilisticNode, List<StatisticalSummary>>();
+		Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT = new LinkedHashMap<ProbabilisticNode, List<Dirichlet>>();
 
 		// backup the list of evidences, because they will be reset when
 		// JunctionTreeAlgorithm#run() is called

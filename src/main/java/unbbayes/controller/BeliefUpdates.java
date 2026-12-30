@@ -1,5 +1,6 @@
 package unbbayes.controller;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -91,6 +92,24 @@ public class BeliefUpdates {
 		default void unusable(TreeVariable node, Observation observation, RuntimeException why) {
 		}
 
+		/**
+		 * @return whether the window has something of its own to work out from the beliefs as they count now, such as the best plan.
+		 *         An update then runs for it too, also when the beliefs are up to date
+		 */
+		default boolean isCalculationDue() {
+			return false;
+		}
+
+		/**
+		 * Works that out, so that it doesn't keep the interface thread. Unlike the other methods, it is called on the thread of an
+		 * update, after the beliefs are propagated, while the network holds what counts. The window is closed to input if it takes long.
+		 * @param counted what the beliefs count after this update
+		 * @return what takes over the result, run on the interface thread before {@link #beliefsChanged()}; or null
+		 */
+		default Runnable calculate(Map<TreeVariable, Observation> counted) {
+			return null;
+		}
+
 		/** The update failed. The beliefs stay as they were, and out of date. */
 		void failed(Throwable why);
 	}
@@ -113,9 +132,9 @@ public class BeliefUpdates {
 	private Map<TreeVariable, Observation> held = new LinkedHashMap<TreeVariable, Observation>();
 	/** The nodes that the algorithm had added for uncertain evidence when {@link #held} was written. */
 	private Collection<INode> addedThen = Collections.<INode>emptySet();
-	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
+	private Map<TreeVariable, float[]> beliefs = new LinkedHashMap<TreeVariable, float[]>();
 	/** The beliefs right after compiling. */
-	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
+	private Map<TreeVariable, float[]> beforeEvidence = new LinkedHashMap<TreeVariable, float[]>();
 	/** Whether the network was compiled with evidence, so that the beliefs without it are still to be calculated. */
 	private boolean beforeMissing;
 	/** Whether the first update after that hasn't been asked for: what is observed until then waits for it. */
@@ -319,7 +338,7 @@ public class BeliefUpdates {
 			return false;
 		}
 		boolean found = false;
-		Set<TreeVariable> uncertain = new HashSet<TreeVariable>();
+		Set<TreeVariable> uncertain = new LinkedHashSet<TreeVariable>();
 		held.forEach((node, observation) -> {
 			if (!observation.isFinding() && observation.getNumber() == null) {
 				uncertain.add(node);
@@ -337,7 +356,7 @@ public class BeliefUpdates {
 		// the uncertain evidence that is counted. These very nodes: an added node of an earlier update can have the same name
 		Set<INode> added = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
 		added.addAll(EnteredEvidence.addedNodes(network));
-		Set<INode> still = new HashSet<INode>();
+		Set<INode> still = new LinkedHashSet<INode>();
 		added.forEach(each -> still.add(each.getParentNodes().get(0)));
 		addedThen = new ArrayList<INode>(added);
 		found |= !still.containsAll(uncertain); // somebody took it out
@@ -470,7 +489,8 @@ public class BeliefUpdates {
 	 * network ({@link #isNetworkChanging()}).
 	 */
 	public void update() {
-		if (isRunning() || isNetworkChanging() || !isOutOfDate() && !isMissing() && !beforeMissing) {
+		if (isRunning() || isNetworkChanging()
+				|| !isOutOfDate() && !isMissing() && !beforeMissing && !window.isCalculationDue()) {
 			return;
 		}
 		final boolean first = beforeMissing;
@@ -525,6 +545,9 @@ public class BeliefUpdates {
 			}
 			showAnswer(result.numbers);
 			updateNanos = result.nanos;
+			if (result.also != null) {
+				result.also.run();
+			}
 			addedThen = new ArrayList<INode>(EnteredEvidence.addedNodes(network));
 		} else {
 			enterCountedAgain(); // the network may hold a part of what was tried
@@ -592,6 +615,8 @@ public class BeliefUpdates {
 		private final List<Refusal> refusals = new ArrayList<Refusal>();
 		private Throwable failure;
 		private long nanos;
+		/** What {@link Window#calculate} gave. */
+		private Runnable also;
 	}
 
 	private static final class Refusal {
@@ -639,6 +664,14 @@ public class BeliefUpdates {
 			result.refusals.clear();
 		}
 		result.nanos = System.nanoTime() - start;
+		if (result.failure == null) {
+			try {
+				result.also = window.calculate(Collections.unmodifiableMap(result.counted));
+			} catch (Exception | StackOverflowError | OutOfMemoryError e) {
+				result.failure = e;
+				result.refusals.clear();
+			}
+		}
 		return result;
 	}
 
@@ -716,7 +749,7 @@ public class BeliefUpdates {
 	}
 
 	private Map<TreeVariable, float[]> readBeliefs() {
-		Map<TreeVariable, float[]> all = new HashMap<TreeVariable, float[]>();
+		Map<TreeVariable, float[]> all = new LinkedHashMap<TreeVariable, float[]>();
 		for (Node node : network.getNodesCopy()) {
 			if (node instanceof TreeVariable) {
 				float[] each = new float[node.getStatesSize()];

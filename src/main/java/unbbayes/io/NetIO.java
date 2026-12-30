@@ -71,6 +71,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	/** Single array containing "net" */
 	public static final String[] SUPPORTED_EXTENSIONS = {"net"};
 
+	/**
+	 * The attribute for the notes of the network and of every node that isn't an explanation node, whose text stays in
+	 * {@code %descricao}. Also the name of the network's property that holds its notes. Older versions skip it.
+	 */
+	public static final String NOTES = "UnBBayes_Notes";
 	/** The network's attribute that holds the note {@link LearnedFromFile}; other programs and older versions skip it (issue #3408). */
 	static final String LEARNED_FROM_FILE = "UnBBayes_LearnedFromFile";
 
@@ -628,10 +633,13 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		return escaped.toString();
 	}
 
+	/** The signs that {@link #setUpStreamTokenizer(StreamTokenizer)} does not read as part of a name, so a name that has one is written quoted. */
+	private static final String SIGNS_THAT_END_A_NAME = ",\"\\()!#$&'*/:;<=>?@[]^`~";
+
 	/**
 	 * Formats a node name (with {@link #getDefaultNodeNamePrefix()}) to be written in a node or
-	 * potential declaration (#775). Names with a space or other whitespace, a comma, a double
-	 * quote or a backslash are not identifiers, so they are written as a quoted string, with
+	 * potential declaration (#775). Names with a space or other whitespace, or with a sign that would end the name as the file is
+	 * read, such as a comma, a quote, {@code #} or {@code ?} (#4424), are not identifiers, so they are written as a quoted string, with
 	 * {@link #escapeString(String)}, which {@link #readNodeName(StreamTokenizer)} reads back.
 	 * Other names are written as they are.
 	 * @param name : the name of a node
@@ -641,7 +649,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		String full = getDefaultNodeNamePrefix() + name;
 		for (int i = 0; i < full.length(); i++) {
 			char c = full.charAt(i);
-			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')') {
+			if (Character.isWhitespace(c) || SIGNS_THAT_END_A_NAME.indexOf(c) >= 0) {
 				return "\"" + escapeString(full) + "\"";
 			}
 		}
@@ -871,6 +879,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
         } else if (st.sval.equals(CountTables.ATTRIBUTE)) {
 			getNext(st);
 			this.countTableNames = CountTables.names(st.sval);
+        } else if (st.sval.equals(NOTES)) {
+			getNext(st);
+			net.addProperty(NOTES, st.sval);
         }
 		
 	}
@@ -1284,6 +1295,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				this.numericTexts.computeIfAbsent(node, n -> new LinkedHashMap<String, String>()).put(key, st.sval);
 				getNext(st);
 			}
+		} else if (st.sval.equals(NOTES)) {
+			if (getNext(st) == '"') {
+				node.setExplanationDescription(st.sval); // it stays the kind of node it is
+				getNext(st);
+			}
 		} else if (st.sval.equals("%descricao")) {
 			getNext(st);
 			node.setExplanationDescription(
@@ -1415,6 +1431,13 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 	}
 	
+	/** Writes nothing when there are no notes, so that such a file stays as it was. */
+	protected void saveNotes(PrintStream stream, String notes) {
+		if (notes != null && !notes.isEmpty()) {
+			stream.println("     " + NOTES + " = \"" + escapeString(notes) + "\";");
+		}
+	}
+
 	/**
 	 * Stores the content of net{[CONTENT]} header to a stream.
 	 * the informations are: 
@@ -1435,6 +1458,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		String tree = saveNodeHierarchy(net.getNodeHierarchy());
 		if (tree != null)
 			stream.println("     tree = \"" + escapeString(tree) + "\";");
+		saveNotes(stream, (String) net.getProperty(NOTES));
 		String learnedFromFile = LearnedFromFile.textOf(net);
 		if (learnedFromFile != null)
 			stream.println("     " + LEARNED_FROM_FILE + " = \"" + escapeString(LearnedFromFile.inAscii(learnedFromFile)) + "\";");
@@ -1536,6 +1560,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 				// an older version skips these attributes and reads a node with states (issue #2803)
 				NumericPartText.of(node).forEach((key, text) -> stream.println("     " + key + " = \"" + escapeString(text) + "\";"));
+				
+				if (node.getInformationType() != Node.EXPLANATION_TYPE) {
+					saveNotes(stream, node.getExplanationDescription());
+				}
 				
 				if (node.getInformationType() == Node.EXPLANATION_TYPE)
 		                        {

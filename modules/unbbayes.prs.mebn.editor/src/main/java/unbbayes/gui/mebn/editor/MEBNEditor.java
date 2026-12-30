@@ -67,6 +67,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UShape;
@@ -176,6 +177,8 @@ public class MEBNEditor extends JPanel {
 	private final JPanel view = new JPanel(viewCards);
 	private final SidePanel inspector = new SidePanel();
 	private final EditorColumns columns;
+	/** The node whose observation was asked for in the <i>Beliefs</i> view, so that the question is offered again after it. */
+	private transient ResidentNode toAskAgain;
 	private final StatusLine status = new StatusLine() {
 
 		private static final long serialVersionUID = 1L;
@@ -272,6 +275,11 @@ public class MEBNEditor extends JPanel {
 	/** What the last question was about, to ask it again. */
 	private transient ResidentNode askedNode;
 	private List<String> askedNames = Collections.emptyList();
+	/** Whether the question being started is asked again at once, so that what the user added to its answer is kept. */
+	private boolean keepsAdded;
+	/** The question of the answer in <i>Beliefs</i>; it isn't the last one started after a question that gave no answer. */
+	private transient ResidentNode answeredNode;
+	private transient List<String> answeredNames;
 	/** Whether the model or its evidence has changed since the answer. */
 	private boolean beliefsStale;
 	/** What the canvas and the inspector show, to see what changed. */
@@ -364,7 +372,7 @@ public class MEBNEditor extends JPanel {
 		arrangePlace.add(arrange); // a grid bag centres it in the title's height
 		above.add(arrangePlace, BorderLayout.EAST);
 		canvasPage.add(above, BorderLayout.NORTH);
-		dock = new TableDock(canvasScroll, words, new TableHost());
+		dock = new TableDock(new CanvasCorner(canvasScroll, canvas, words), words, new TableHost());
 		controller.beforeDeleting(this::closeTableOf);
 		canvasPage.add(dock, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
@@ -385,6 +393,9 @@ public class MEBNEditor extends JPanel {
 		view.add(beliefs, BELIEFS);
 		page.add(view, BorderLayout.CENTER);
 		header.views.addChangeListener(e -> showView());
+		for (UCanvas shown : new UCanvas[] { canvas, map.getCanvas(), beliefs.getCanvas() }) {
+			shown.addPropertyChangeListener(UCanvas.ZOOM_PROPERTY, e -> sayZoom());
+		}
 		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
 		header.knowledgeBase.addActionListener(
@@ -569,6 +580,7 @@ public class MEBNEditor extends JPanel {
 			}
 			sayBeliefs();
 			showColumnButtons();
+			sayZoom();
 			return;
 		}
 		showCentre();
@@ -589,6 +601,23 @@ public class MEBNEditor extends JPanel {
 		showColumnButtons();
 	}
 
+	/** @return the canvas that is shown, or null on the page of an empty model */
+	UCanvas getZoomCanvas() {
+		if (showsBeliefs()) {
+			return beliefs.getCanvas();
+		}
+		if (controller.getCurrentMFrag() == null) {
+			return null;
+		}
+		return isMap() ? map.getCanvas() : canvas;
+	}
+
+	/** The zoom of the shown canvas, on the right of the status line. */
+	private void sayZoom() {
+		UCanvas shown = getZoomCanvas();
+		status.setValue(shown == null ? null : CanvasZoom.format(shown.getZoom()));
+	}
+
 	private boolean isMap() {
 		return header.views.getSelectedIndex() == 1;
 	}
@@ -602,6 +631,7 @@ public class MEBNEditor extends JPanel {
 			toolsAndNote.add(notePlace, BorderLayout.CENTER);
 		}
 		cards.show(centre, empty ? EMPTY : isMap() ? MAP : CANVAS);
+		sayZoom();
 	}
 
 	/** The map marks the MFrag that is selected, or the one with the selected nodes. */
@@ -1006,6 +1036,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void leaveTab() {
+		toAskAgain = null;
 		if (tabPanel != null) {
 			tabPanel = null;
 			entityTree.select(null);
@@ -1058,6 +1089,9 @@ public class MEBNEditor extends JPanel {
 					.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded");
 			if (NodeEdits.isNumber(node)) {
 				changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
+				if (problem[0] == null && toAskAgain == node) {
+					status.setText(said.get(), words.get("askAgain"), () -> askAgain(true)); // Edit > Undo takes it back
+				}
 			} else {
 				problem[0] = evidence.add(node, arguments, value);
 				if (problem[0] == null) {
@@ -1616,7 +1650,10 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public boolean restored(NodeStep step, boolean undone, boolean tableChanged, String typed) {
 			ResidentNode node = step.getNode();
-			if (node.getMFrag() != controller.getCurrentMFrag()) {
+			if (step.isAboutObservations() && tabPanel instanceof EvidencePanel) {
+				evidenceTree.select(node); // the canvas doesn't show observations; this tab does
+				showTabPanel(node);
+			} else if (node.getMFrag() != controller.getCurrentMFrag()) {
 				canvas.quietly(() -> open(node)); // else nobody would see what changed
 			}
 			boolean open = tableChanged && (typed == null ? dock.getTable() != null && dock.getTable().getNode() == node : dock.open(node));
@@ -1890,6 +1927,9 @@ public class MEBNEditor extends JPanel {
 
 	/** @param names an entity for each argument of the node */
 	private void ask(ResidentNode node, List<String> names) {
+		boolean keeps = keepsAdded && node == answeredNode && names.equals(answeredNames);
+		keepsAdded = false;
+		List<String> entities = new ArrayList<String>(names);
 		if (run != null || !typedInModel()) {
 			return;
 		}
@@ -1898,8 +1938,22 @@ public class MEBNEditor extends JPanel {
 		knowledgeBase.remember();
 		String question = node.getName() + (names.isEmpty() ? "" : "(" + String.join(", ", names) + ")");
 		int observations = evidence.count();
+		MultiEntityBayesianNetwork askedOf = getModel();
+		Answer[] shown = new Answer[1];
 		QueryRun asked = new QueryRun(fileName == null ? getModel().getName() : fileName, model, query,
-				result -> answered(question, query, observations, result), clock);
+				// its numbers need a second calculation, which must not freeze the window (the model can't change meanwhile)
+				result -> shown[0] = Answer.of(result, query, askedOf), result -> {
+					// read now, not at the press: the old answer can be clicked while the question runs
+					Map<String, String> added = keeps && beliefs.getAnswer() != null ? beliefs.getAnswer().addedByName() : null;
+					answered(question, query, observations, result, shown[0]);
+					if (shown[0] != null && beliefs.getAnswer() == shown[0]) {
+						answeredNode = node;
+						answeredNames = entities;
+						if (added != null) {
+							addAgain(added);
+						}
+					}
+				}, clock);
 		if (!asked.start()) {
 			queryPanel.showState(); // it says who asks
 			return;
@@ -1947,7 +2001,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** The engine has ended, so the model can change again. */
-	private void answered(String question, Query query, int observations, QueryRun.Result result) {
+	private void answered(String question, Query query, int observations, QueryRun.Result result, Answer answer) {
 		seconds.stop();
 		run = null;
 		setEditingPaused(false);
@@ -1966,7 +2020,7 @@ public class MEBNEditor extends JPanel {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
 		} else {
-			showAnswer(question, query, observations, result.answer);
+			showAnswer(question, observations, result.answer, answer);
 		}
 		if (title != null) {
 			queryPanel.showFailure(title, text, log, table);
@@ -1985,8 +2039,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** Shows the network in the <i>Beliefs</i> view. What the view can't show, a network with decisions, gets a window of its own. */
-	private void showAnswer(String question, Query query, int observations, SSBN result) {
-		Answer answer = Answer.of(result, query, getModel());
+	private void showAnswer(String question, int observations, SSBN result, Answer answer) {
 		if (answer == null) {
 			openInWindow(question, result);
 			return;
@@ -2027,9 +2080,35 @@ public class MEBNEditor extends JPanel {
 		if (askedNode != null && getModel().getDomainResidentNode(askedNode.getName()) == askedNode) {
 			queryPanel.setQuestion(askedNode, askedNames);
 			if (now) {
+				keepsAdded = true;
 				queryPanel.askNow();
+				keepsAdded = false; // nothing was asked
 			}
 		}
+	}
+
+	/** Puts what the user had added to the last answer on the new one, and says what it can't take. */
+	private void addAgain(Map<String, String> added) {
+		if (added.isEmpty()) {
+			return;
+		}
+		List<String> left = beliefs.addAgain(added);
+		if (!left.isEmpty()) {
+			status.setText(words.get("beliefsNotKept", String.join(", ", left)));
+		}
+	}
+
+	/** @return the first of these entities that the form of an observation of the node can't offer any more; null if it has all */
+	private String goneFrom(ResidentNode node, List<String> names) {
+		List<OrdinaryVariable> arguments = node.getOrdinaryVariableList();
+		for (int i = 0; i < names.size(); i++) {
+			String name = names.get(i);
+			if (i >= arguments.size()
+					|| evidence.entitiesFor(arguments.get(i)).stream().noneMatch(entity -> entity.getName().equalsIgnoreCase(name))) {
+				return name;
+			}
+		}
+		return null;
 	}
 
 	/** What the <i>Beliefs</i> view asks for. */
@@ -2049,6 +2128,35 @@ public class MEBNEditor extends JPanel {
 			header.views.setSelectedIndex(0);
 			leaveAsk(false); // the inspector shows the node
 			canvas.quietly(() -> open(node));
+		}
+
+		@Override
+		public void addObservation(ResidentNode node, List<String> entities) {
+			if (mfragOf(node) == null) {
+				status.setText(words.get("beliefsNodeGone", node.getName()));
+				return;
+			}
+			String gone = goneFrom(node, entities); // deleted or renamed since the question
+			if (gone != null) {
+				status.setText(words.get("beliefsEntityGone", gone), words.get("askAgainOpens"), () -> MEBNEditor.this.askAgain(false));
+				return;
+			}
+			header.views.setSelectedIndex(0);
+			leaveAsk(false);
+			canvas.quietly(() -> open(node));
+			selectionChanged(); // the canvas and its title are about the node: a later edit is then no new choice that closes the form
+			evidenceTree.select(node); // observations are on this tab
+			for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
+				if (sideBar.getComponentAt(tab) == evidenceTree) {
+					sideBar.setSelectedIndex(tab);
+				}
+			}
+			showTabPanel(node);
+			openInspector(true);
+			if (tabPanel instanceof EvidencePanel) {
+				toAskAgain = node;
+				((EvidencePanel) tabPanel).choose(entities);
+			}
 		}
 
 		@Override

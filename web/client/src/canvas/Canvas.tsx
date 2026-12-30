@@ -46,6 +46,11 @@ import { ShareDialog } from '../account/ShareDialog';
 import { ShareNote } from '../account/ShareNote';
 import { GivenStrip } from '../account/GivenStrip';
 import { SharedStrip } from '../account/SharedStrip';
+import { NoteBeside } from '../account/NoteBeside';
+import { START_PAGE } from '../account/account';
+import type { ModelShown } from '../gallery/model';
+import { ModelStrip } from '../gallery/ModelStrip';
+import { AboutPanel } from '../gallery/AboutPanel';
 import { OnlyWatchChip, OnlyWatchNote, ViewOnlyChip, ViewOnlyNote, onlyExplains, whyViewOnly } from '../account/ViewOnly';
 import { AccountError } from '../account/account';
 import type { May } from '../account/messages';
@@ -131,6 +136,8 @@ export interface CanvasProps {
   layouter?: Layouter;
   /** For tests: how New network and Open a file reach the service and the next page (#1256). */
   start?: Partial<StartDeps>;
+  /** Set on a gallery model's page (#1339): the store then shows a model that nobody can change. */
+  model?: ModelShown;
 }
 
 export function Canvas(props: CanvasProps) {
@@ -184,8 +191,10 @@ function saveLeftPanel(open: boolean) {
   }
 }
 
-function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
+function Flow({ store, messages: said, fitView = true, layouter, start, model }: CanvasProps) {
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade, teacher } = useNetwork(store);
+  // a homework's teacher (#3892) is told why they may only look, wherever a viewer is told
+  const messages = useMemo(() => (teacher ? { ...said, account: { ...said.account, viewOnlyWhy: said.account.teacherWhy } } : said), [said, teacher]);
   const { state: signIn, account, metLimit, refused, refresh, notify, explain: explainFailure, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -205,7 +214,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       void refresh(); // the top bar still shows who was signed in
     }
   }, [ended, signInEnded, refresh]);
-  const endedLegacy = useEndedLegacy(store.networkId);
+  const endedLegacy = useEndedLegacy(store.networkId); // never of a model: this browser keeps no token for one
   // with sign-in on, only its maker's browser may rename a network made before accounts (#2972)
   const canEdit = status !== 'closed' && !viewOnly;
   const canRename = canEdit && mayRename;
@@ -351,6 +360,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       window.removeEventListener('pointercancel', lifted, true);
     };
   }, []);
+  // a model's page shows whose it is at first, where there is room (design §1)
+  const [about, setAbout] = useState(() => model !== undefined && window.innerWidth >= 1100);
   const selected = nodes.filter((n) => n.selected);
   const panelsNow = { left: leftPanel, analysis: analysis && doc !== null, node: selected.length === 1 ? selected[0].id : null, front };
   const settled = useRef(panelsNow);
@@ -365,7 +376,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       setFront('right');
     }
   }
-  const rightOpen = open.analysis ? 'analysis' : open.node !== null ? 'node' : null;
+  // a selected node takes the place of "About this model", which comes back after it
+  const rightOpen = open.analysis ? 'analysis' : open.node !== null ? 'node' : about && model ? 'about' : null;
   const leftShown = open.left && !(narrow && rightOpen !== null && open.front === 'right');
   const rightShown = narrow && leftShown ? null : rightOpen;
   const onePanel = narrow && doc !== null && (leftShown || rightShown !== null);
@@ -439,6 +451,17 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     const name = JSON.stringify(open.node);
     focusOn([...(fromList.current ? [`.evidence-outline [data-node=${name}]`] : []), `.react-flow__node[data-id=${name}]`]);
   }, [open.node, focusOn]);
+  const toggleAbout = () => {
+    if (rightShown === 'about') {
+      setAbout(false);
+      return;
+    }
+    setAbout(true);
+    setFront('right');
+    if (open.node !== null) {
+      closeNode();
+    }
+  };
   const chooseView = useCallback((next: NodeView) => {
     setView(next);
     saveView(next);
@@ -461,10 +484,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       return; // the sign-in ended or is another's, but the connection is still the first one's: its networks are not noted
     }
     // once `ready` has said whose it is, and the server who is signed in: that decides whether it is noted (#1349)
-    if (openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
-      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
+    // a model is not one of the person's networks
+    if (!model && openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
+      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member && !teacher ? 'link' : 'own'); // a student's copy is not noted here (#3892)
     }
-  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
+  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, teacher, signInEnded]);
   // one that does not open any more leaves the list (§6); while signed out of it, signing in again may open it
   const gone = signIn === 'on' && (deleted || (ended !== null && ended !== 'signed-out'));
   useEffect(() => {
@@ -1176,7 +1200,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // core's "go to the Global Options" advice is one nobody here can follow (#2423). Say what is true instead, as a
   // note rather than an alert: the visitor did nothing wrong.
   const needsDesktop = !!beliefsFailed && !!doc && doc.nodes.some((n) => n.type === 'continuous');
-  const beliefsError = beliefsFailed && !needsDesktop
+  // a model's strip says it instead, with the button to try again (design §7)
+  const beliefsError = beliefsFailed && !needsDesktop && !model
       ? (beliefsFailed.guestLimit && account?.guest
           ? messages.account.limit[beliefsFailed.guestLimit](account.guest)
           : messages.beliefsError(beliefsFailed.message))
@@ -1189,7 +1214,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
-  const undoAndRedo = (
+  // for the teacher of a homework what changes the copy isn't there, rather than grey (#3892, design §6)
+  const undoAndRedo = teacher ? null : (
     <>
       <Tip label={messages.undo} shortcut="Mod+Z">
         <button
@@ -1227,6 +1253,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       if (!clip || !data) {
         return false;
       }
+      // a student's copy gives the teacher nothing to take away (#3892, design §6)
+      if (teacher) {
+        setNotice(messages.nodesNotCopied);
+        return true; // the event is stopped, so nothing reaches the clipboard
+      }
       data.setData('text/plain', JSON.stringify(clip));
       pastes.current = 0;
       if (cut && canEdit) {
@@ -1245,7 +1276,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
       return true;
     },
-    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages],
+    [doc, selectedNames, canEdit, deleteNow, askFirst, forbidden, messages, teacher],
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
@@ -1320,6 +1351,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const printNetwork = useCallback(async () => {
     const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
     const shown = flow.getNodes();
+    if (teacher) {
+      setNotice(messages.copyNotPrinted);
+      return;
+    }
     if (!doc || !viewport || shown.length === 0) {
       return;
     }
@@ -1331,7 +1366,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     } catch (error) {
       setNotice(messages.printFailed(error instanceof Error ? error.message : String(error)));
     }
-  }, [doc, flow, messages]);
+  }, [doc, flow, messages, teacher]);
 
   useEffect(() => {
     printRef.current = () => void printNetwork();
@@ -1373,10 +1408,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     add('clear-all', messages.clearEvidence, clearEvidence, 'Mod+R', editing && Object.keys(doc.evidence).length > 0);
     add('undo', messages.undo, () => undo(false), 'Mod+Z', editing && history.undoReady);
     add('redo', messages.redo, () => undo(true), 'Mod+Shift+Z', editing && history.redoReady);
-    add('impact', messages.impactTab, () => openAnalysis('impact'));
-    add('separation', messages.separationTab, () => openAnalysis('separation'));
-    add('check', messages.checkRun, () => openAnalysis('check'));
-    add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, doc.nodes.some((n) => n.type === 'chance'));
+    // the analyses ask the server about a network, and a model is not one yet (#3607)
+    const analyses = !model;
+    add('impact', messages.impactTab, () => openAnalysis('impact'), undefined, analyses);
+    add('separation', messages.separationTab, () => openAnalysis('separation'), undefined, analyses);
+    add('check', messages.checkRun, () => openAnalysis('check'), undefined, analyses);
+    add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, analyses && doc.nodes.some((n) => n.type === 'chance'));
     add('left-panel', leftShown ? messages.hideLeftPanel : messages.showLeftPanel, () => {
       toggleLeftPanel();
       if (!leftShown) {
@@ -1385,9 +1422,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     });
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
-    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
-    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
-    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
+    const keeps = !teacher && doc.nodes.length > 0; // the teacher of a homework takes nothing away (#3892)
+    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, keeps);
+    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, keeps);
+    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', keeps);
     add('fit', messages.fitView, () => fit());
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
@@ -1407,12 +1445,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       node('soft', messages.softEvidenceOpen, () => setSoftNode(n.name), editing && evidenceNode);
       node('conditional', messages.conditionalOpen, () => setConditionalNode(n.name), editing && evidenceNode);
       node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
-      node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), n.type === 'chance' && doc.evidence[n.name] === undefined);
-      node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
-      node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
+      node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), analyses && n.type === 'chance' && doc.evidence[n.name] === undefined);
+      node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name), analyses);
+      node('print-table', messages.printTable, () => printTable(n.name), !teacher && n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status]);
+  }, [doc, canEdit, messages, newNetwork, history, leftShown, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, focusOn, filterNodes, chooseView, fit, findAndOpen, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename, own, onlyOwnerEdits, switchAndSay, status, model, teacher]);
 
   const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
     : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
@@ -1468,7 +1506,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       )}
       <TopBar
         messages={messages}
-        homeHref={homeUrl()}
+        homeHref={model ? START_PAGE : homeUrl()}
         renaming={renaming}
         onRenaming={setRenaming}
         onRename={doc && canRename ? (name) => send({ action: 'rename_network', args: { name } }) : undefined}
@@ -1481,14 +1519,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         title={doc?.name ?? messages.title}
         badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
-        onShare={canAskToShare ? share : undefined}
+        onShare={model ? model.copyLink : canAskToShare && !teacher ? share : undefined}
+        shareLabel={model ? messages.gallery.copyLink : undefined}
         exports={
-          doc
+          doc && !teacher
             ? [
-                { label: messages.exportNet, href: exportUrl(doc.networkId, 'net') },
-                { label: messages.exportNetGz, href: exportUrl(doc.networkId, 'net.gz') },
-                { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
-                { label: messages.exportDne, href: exportUrl(doc.networkId, 'dne') },
+                // a model has no file of its own to download yet: a copy has
+                ...(model
+                  ? []
+                  : (['net', 'net.gz', 'xml', 'dne'] as const).map((format) => ({
+                      label: { net: messages.exportNet, 'net.gz': messages.exportNetGz, xml: messages.exportXml, dne: messages.exportDne }[format],
+                      href: exportUrl(doc.networkId, format),
+                    }))),
                 { label: messages.exportSvg, onSelect: () => void exportImage('svg') },
                 { label: messages.exportPng, onSelect: () => void exportImage('png') },
                 { label: messages.printNetwork, onSelect: () => void printNetwork() },
@@ -1500,13 +1542,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           [
             {
               items: [
-                { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
-                { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
-                { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
-                ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+                ...(model ? [{ label: messages.gallery.aboutTitle, onSelect: toggleAbout }] : []),
+                ...(teacher
+                  ? []
+                  : [
+                      { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
+                      { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
+                      { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
+                      ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+                    ]),
               ],
             },
-            ...(explain
+            ...(explain || teacher
               ? []
               : [
                   {
@@ -1531,7 +1578,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               </button>
             </Tip>
             {undoAndRedo}
-            {blocked ? (
+            {model && (
+              <button type="button" className="ub-button" aria-pressed={rightShown === 'about'} onClick={toggleAbout}>
+                {messages.gallery.about}
+              </button>
+            )}
+            {teacher ? null : blocked ? (
               <button type="button" className="ub-button" {...blocked}>
                 <Icon name="align-start-vertical" />
                 {messages.arrangeMenu}
@@ -1563,10 +1615,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               </Menu.Portal>
             </Menu.Root>
             )}
-            <button type="button" className="ub-button" disabled={!blocked && (!clearAll || !canEdit)} onClick={() => send(clearAll)} {...blocked}>
-              <Icon name="bn-reset-evidence" />
-              {messages.clearEvidence}
-            </button>
+            {!teacher && (
+              <button type="button" className="ub-button" disabled={!blocked && (!clearAll || !canEdit)} onClick={() => send(clearAll)} {...blocked}>
+                <Icon name="bn-reset-evidence" />
+                {messages.clearEvidence}
+              </button>
+            )}
           </>
         }
       />
@@ -1575,7 +1629,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         groups={[
           [
             { id: 'select', icon: 'mouse-pointer-2', label: messages.toolSelect, active: tool === 'select', onClick: () => setTool('select') },
-            ...PLACING.map((type) => ({
+            ...(teacher ? [] : PLACING).map((type) => ({
               id: type,
               icon: type === 'chance' ? 'bn-node-probabilistic' : `bn-node-${type}`,
               label: type === 'chance' ? messages.toolChance : type === 'decision' ? messages.toolDecision : messages.toolUtility,
@@ -1599,9 +1653,13 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               label: rightShown === 'analysis' ? messages.hideAnalysis : messages.showAnalysis,
               active: rightShown === 'analysis',
               disabled: !doc,
+              // the analyses ask the server about a network, and a model is not one yet (#3607)
+              ...(model ? { disabled: false, explain } : {}),
               onClick: toggleAnalysis,
             },
-            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() },
+            ...(teacher
+              ? []
+              : [{ id: 'layout', icon: 'list-tree' as const, label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() }]),
           ],
           [
             { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
@@ -1620,6 +1678,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
       ) : given && !deleted ? (
         <GivenStrip messages={messages} onShare={() => setSharing(true)} onClose={() => store.closeGiven()} />
+      ) : model ? (
+        <ModelStrip messages={messages} model={model} />
       ) : shared && !deleted ? (
         <SharedStrip messages={messages} networkId={store.networkId} shared={shared} watching={watching} onJoined={() => store.reconnect()} />
       ) : (
@@ -1636,6 +1696,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             onClearAll={clearAll && canEdit ? () => send(clearAll) : null}
             onLoadEvidence={canEdit ? (file) => void loadEvidence(file) : null}
             onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
+            lookOnly={teacher}
             onFind={findInList}
             onClose={toggleLeftPanel}
             waiting={!leftShown}
@@ -1762,6 +1823,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             waiting={rightShown !== 'analysis'}
           />
         )}
+        {model && rightShown === 'about' && <AboutPanel messages={messages} about={model.about} onClose={() => setAbout(false)} />}
         {open.node !== null && (
           // it waits behind the analysis, so that what was typed in it is still there afterwards
           <NodePanel
@@ -1772,6 +1834,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             onNotice={setNotice}
             onSoftEvidence={canEdit ? setSoftNode : undefined}
             onConditional={canEdit ? setConditionalNode : undefined}
+            lookOnly={teacher}
             onClose={narrow ? closeNode : undefined}
             waiting={rightShown !== 'node'}
           />
@@ -1818,14 +1881,28 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       {noShare && (shared || legacy) && (
         <ShareNote messages={messages} networkId={store.networkId} shared={shared} linkEnds={linkEnds} beside={noShare} onClaim={() => setClaiming(true)} onClose={() => setNoShare(null)} />
       )}
-      {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {model && explain && explained && (
+        <NoteBeside
+          label={messages.account.viewOnly}
+          text={messages.gallery.modelWhy}
+          beside={explained}
+          // with a changed copy there is something to choose, so it asks first (design §2)
+          button={
+            model.own && !model.own.untouched
+              ? { label: messages.gallery.openCopyAsk, busy: false, run: () => { setExplained(null); model.ask(); } }
+              : { label: messages.gallery.openModelCopy, busy: model.copying, run: model.openCopy }
+          }
+          onClose={() => setExplained(null)}
+        />
+      )}
+      {!model && explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} teacher={teacher} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
       {chipOpen && own && onlyOwnerEdits && <OnlyWatchNote messages={messages} beside={chipOpen} onSwitchOff={() => {
         // the chip goes away, so the focus goes to what stands for the same dialog
         document.querySelector<HTMLElement>('.share-open')?.focus();
         void switchAndSay(false);
       }} onClose={() => setChipOpen(null)} />}
       <StatusBar
-        connection={statusText}
+        connection={model ? messages.gallery.modelStatus(model.version) : statusText}
         connected={connected && !late}
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,

@@ -1,5 +1,6 @@
 package unbbayes.io.structure;
 
+import java.util.LinkedHashMap;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -323,7 +324,7 @@ public class JSONStructureIO implements BaseIO, IPrintStreamBuilder {
 			if (tree != null) {
 				
 				// this will keep track of names of cliques
-				Map<Clique, String> cliqueToNameMap = new HashMap<Clique, String>();
+				Map<Clique, String> cliqueToNameMap = new LinkedHashMap<Clique, String>();
 				
 				// iterate on cliques: { "id" : "C1", "type": "clique", "nodes": ["D", "E"] }, ...
 				List<Clique> cliques = tree.getCliques();

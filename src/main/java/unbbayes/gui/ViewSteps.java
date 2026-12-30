@@ -46,6 +46,14 @@ final class ViewSteps extends UndoManager {
 
 	private static final long serialVersionUID = 1L;
 
+	/** how many times the network was edited, undone or redone */
+	private long edited;
+
+	/** @return a number that is another one after each edit, undo and redo */
+	synchronized long getEditCount() {
+		return edited;
+	}
+
 	enum View {
 		MODEL, BELIEFS
 	}
@@ -162,6 +170,16 @@ final class ViewSteps extends UndoManager {
 			public void beliefsChanged() {
 				follow();
 				beliefs.beliefsChanged();
+			}
+
+			@Override
+			public boolean isCalculationDue() {
+				return beliefs.isCalculationDue();
+			}
+
+			@Override
+			public Runnable calculate(Map<TreeVariable, Observation> counted) {
+				return beliefs.calculate(counted);
 			}
 
 			@Override
@@ -439,6 +457,7 @@ final class ViewSteps extends UndoManager {
 	@Override
 	public synchronized boolean addEdit(UndoableEdit edit) {
 		boolean added = super.addEdit(edit);
+		edited++;
 		lastSaid = null;
 		networkUpdated = false;
 		Map<String, KeptObservation> before = kept;
@@ -580,6 +599,7 @@ final class ViewSteps extends UndoManager {
 	public synchronized void undo() {
 		UndoableEdit step = editToBeUndone();
 		super.undo();
+		edited++;
 		Change change = changes.get(step);
 		if (change != null) {
 			kept = change.before;
@@ -596,6 +616,7 @@ final class ViewSteps extends UndoManager {
 	public synchronized void redo() {
 		UndoableEdit step = editToBeRedone();
 		super.redo();
+		edited++;
 		Change change = changes.get(step);
 		if (change != null) {
 			kept = change.after;

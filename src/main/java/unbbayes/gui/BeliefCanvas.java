@@ -339,7 +339,7 @@ public class BeliefCanvas extends UCanvas {
 		if (choices != null) {
 			for (ChoiceRows.Row row : choices) {
 				heard.append(". ").append(row.getLabel()).append(row.getChoice() == null ? "" : ", " + row.getChoice());
-				heard.append(Double.isNaN(row.getValue()) ? "" : String.format(" %.1f", row.getValue()));
+				heard.append(Double.isNaN(row.getValue()) ? "" : " " + percent.number(row.getValue()));
 			}
 		}
 		return heard.toString();
@@ -399,6 +399,7 @@ public class BeliefCanvas extends UCanvas {
 		this.percent = percent;
 		card = new BeliefCard(beliefs, percent, words);
 		arrange();
+		describe(); // a screen reader hears the numbers as they are written now
 	}
 
 	private void measure() {
@@ -1146,6 +1147,10 @@ public class BeliefCanvas extends UCanvas {
 		Rectangle box = placeOf(node);
 		Rectangle inside = inside(node);
 		return new Rectangle(box.x + inside.x, box.y + inside.y, inside.width, inside.height);
+	}
+
+	boolean isOutOfDate() {
+		return outOfDate;
 	}
 
 	/** @param old whether the beliefs are from before the last change, which fades them */

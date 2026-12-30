@@ -46,9 +46,10 @@ public class GalleryController {
 	private static final String MODELS = "/api/gallery";
 	private static final String V1_MODELS = "/api/v1/gallery";
 
-	/** A version never changes, so its document never does. */
-	private static final CacheControl FOR_GOOD = CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
-	/** Results may change with a new release's engine. */
+	/**
+	 * A version never changes, but the form of its document and its results can with a new release, so a browser must ask
+	 * again soon: not {@code immutable}.
+	 */
 	private static final CacheControl FOR_A_WHILE = CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic();
 
 	/** The key under which a remembered answer says why there is none. */
@@ -79,7 +80,7 @@ public class GalleryController {
 	public ResponseEntity<Map<String, Object>> model(@PathVariable String ref) {
 		GalleryModel model = find(ref);
 		Map<String, Object> document = answers.computeIfAbsent(ref, key -> document(model));
-		return ResponseEntity.ok().cacheControl(FOR_GOOD).body(document);
+		return ResponseEntity.ok().cacheControl(FOR_A_WHILE).body(document);
 	}
 
 	/**

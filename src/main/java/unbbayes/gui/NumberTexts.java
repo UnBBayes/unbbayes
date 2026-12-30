@@ -154,8 +154,11 @@ public final class NumberTexts {
 		return word("numberWideStep");
 	}
 
-	/** @return for a list, what stands beside the name of a number: what was observed, or the average, or the most likely step, with its sign */
-	static String beside(NumberAnswer answer, NumericFinding observed, NumericType type) {
+	/**
+	 * @return for a list, what stands beside the name of a number: what was observed, or the average, or the most likely step, with its sign
+	 * @since 5.0
+	 */
+	public static String beside(NumberAnswer answer, NumericFinding observed, NumericType type) {
 		if (observed != null) {
 			return observed(observed, type);
 		}

@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import unbbayes.prs.extension.IPluginNode;
+import unbbayes.util.extension.dto.INodeClassDataTransferObject;
+import unbbayes.util.extension.manager.CorePluginNodeManager;
+import unbbayes.io.NetIO;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
@@ -8,6 +12,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
@@ -39,6 +44,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
@@ -54,6 +60,7 @@ final class NodePanel extends JPanel {
 
 	private final transient GraphPane canvas;
 	private final ResourceBundle words;
+	private final NotesField notes;
 	private final Field name;
 	private final Field shortName;
 	private final JLabel dependsTitle = new JLabel();
@@ -63,6 +70,11 @@ final class NodePanel extends JPanel {
 	private final JLabel networkSize = new JLabel();
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
 	private final JPanel states = column();
+	private final NodeAppearance appearance;
+	private final NodeTableLine table;
+	/** A plug-in's node has this in the place of the table's line. */
+	private final JPanel pluginLine = column();
+	private transient Consumer<Node> tableOpener = node -> { };
 	private final JLabel statesTitle = new JLabel();
 	private final JButton statesEdit = NodeValueList.link("");
 	private final JPanel statesList = column();
@@ -74,9 +86,15 @@ final class NodePanel extends JPanel {
 	/** Above this many states, the line shows their number, as the node does in <i>Model</i>. */
 	private static final int NAMED_STATES = 10;
 	private transient Node node;
+	/** How many nodes are selected, when the panel is about no single one. */
+	private int selected;
+	/** The last line of a node's panel while the network has no arcs. */
+	private final JPanel arcHint = column();
 
 	NodePanel(GraphPane canvas, ResourceBundle words) {
 		this.canvas = canvas;
+		appearance = new NodeAppearance(canvas, words);
+		table = new NodeTableLine(words);
 		this.words = words;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
@@ -106,24 +124,51 @@ final class NodePanel extends JPanel {
 		about.add(left(dependsTitle));
 		about.add(Box.createVerticalStrut(UIScale.scale(6)));
 		about.add(depends);
+		about.add(arcHint);
+		about.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(left(table));
+		JButton openPanel = new JButton(words.getString("nodePanelOpenPanel"));
+		openPanel.setName("openPluginPanel");
+		openPanel.addActionListener(e -> tableOpener.accept(node));
+		pluginLine.add(left(openPanel));
+		pluginLine.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(pluginLine);
+		about.add(left(appearance));
 		add(about);
 		networkName.setName("networkName");
 		networkSize.setName("networkSize");
 		add(left(networkName));
 		add(Box.createVerticalStrut(UIScale.scale(6)));
 		add(left(networkSize));
+		notes = new NotesField(words.getString("nodePanelNotes"), words.getString("nodePanelNotesEmpty"),
+				text -> canvas.setNotes(node, text));
+		add(notes);
 	}
 
-	/** @return whether the panel has something to say about this node; a plug-in's own kind of node has none yet */
+	/** @return whether the panel has something to say about this node: one of the three kinds of Core, or a plug-in's */
 	static boolean shows(Node node) {
 		return node != null && (node.getClass() == ProbabilisticNode.class || node.getClass() == DecisionNode.class
-				|| node.getClass() == UtilityNode.class);
+				|| node.getClass() == UtilityNode.class || node instanceof IPluginNode);
 	}
 
 	/** @return the heading for the node, such as <i>Chance node</i>, or for the network when there is none */
 	String titleOf(Node shown) {
+		if (shown == null && selected > 1) {
+			return MessageFormat.format(words.getString("nodesSelected"), selected);
+		}
+		if (shown instanceof IPluginNode) {
+			return kindOf(shown);
+		}
 		return words.getString(shown == null ? "nodePanelNetwork" : shown instanceof DecisionNode ? "nodePanelDecision"
 				: shown instanceof UtilityNode ? "nodePanelUtility" : "nodePanelChance");
+	}
+
+	/** @return the name of the plug-in's kind of node as the plug-in gives it, the same as in <i>More nodes</i> */
+	private String kindOf(Node shown) {
+		CorePluginNodeManager kinds = canvas.getPluginNodeManager();
+		INodeClassDataTransferObject kind = kinds == null ? null : kinds.getPluginNodeInformation(shown.getClass());
+		String called = kind == null ? null : kind.getName();
+		return called == null || called.trim().isEmpty() ? words.getString("nodePanelPlugin") : called;
 	}
 
 	/** @return the shape of the node's kind, as the list of the nodes shows it */
@@ -131,10 +176,46 @@ final class NodePanel extends JPanel {
 		return NodeShape.of(shown);
 	}
 
+	/** @param opener opens the table of a node, for <i>Edit table</i> */
+	void setTableOpener(Consumer<Node> opener) {
+		tableOpener = opener;
+		table.setOpener(opener);
+	}
+
+	/** Call it when a number of a table was changed: the line about the table says what it is like now. */
+	void tableChanged() {
+		table.show(node);
+	}
+
+	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
+	void setSelectedCount(int count) {
+		selected = count;
+	}
+
+	/**
+	 * @return why Save can't take the short name that stands in its field, with a sentence that says what it is about; null when
+	 *         the short name is not what was refused
+	 */
+	String getRefusedShortName(boolean quitting) {
+		if (shortName.getRefused() == null) {
+			return null;
+		}
+		return MessageFormat.format(words.getString(quitting ? "nodePanelShortNameWrong" : "nodePanelNotSaved"),
+				NamesPreference.fullNameOf(node)) + " " + shortName.getRefused();
+	}
+
+	/** Puts the focus back in the field whose text stopped Save. */
+	void focusRefused() {
+		if (shortName.getRefused() != null) {
+			shortName.text.requestFocusInWindow();
+		}
+	}
+
 	/** Takes what is typed in the two fields, as when they are left: before Save, <i>Undo</i> and the beliefs. */
 	void applyTypedText() {
 		name.takeIfTyped();
 		shortName.takeIfTyped();
+		notes.takeIfTyped();
 		for (Field each : new ArrayList<Field>(stateFields)) {
 			each.takeIfTyped();
 		}
@@ -160,16 +241,32 @@ final class NodePanel extends JPanel {
 			node = shown;
 			name.forget();
 			shortName.forget();
+			notes.forget();
 			editingStates = false;
 			stateFields.clear();
 			statesList.removeAll();
 		}
 		about.setVisible(node != null);
-		networkName.setVisible(node == null);
-		networkSize.setVisible(node == null);
+		boolean plugin = node instanceof IPluginNode;
+		// a plug-in draws its own shape and edits its own numbers
+		appearance.show(plugin ? null : node);
+		appearance.setVisible(!plugin); // it stays as it was for the node before
+		table.show(plugin ? null : node);
+		pluginLine.setVisible(plugin);
+		networkName.setVisible(node == null && selected <= 1);
+		networkSize.setVisible(node == null && selected <= 1);
+		// not the network's while a node is selected that this panel has no fields for, such as a plug-in's
+		notes.setVisible(node != null || selected == 0);
+		// under a node's last part there is room already
+		notes.setBorder(BorderFactory.createEmptyBorder(node == null ? UIScale.scale(18) : 0, 0, 0, 0));
+		notes.setPlaceholder(words.getString(node == null ? "nodePanelNetworkNotesEmpty" : "nodePanelNotesEmpty"));
+		if (node != null) {
+			notes.load(node.getExplanationDescription());
+		}
 		if (node == null) {
 			if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network) {
 				Network network = (Network) canvas.getController().getGraph();
+				notes.load((String) network.getProperty(NetIO.NOTES));
 				networkName.setText(network.getName());
 				networkName.setFont(PartButton.font(Font.BOLD, 13f));
 				networkSize.setText(MessageFormat.format(words.getString("networkSize"), network.getNodes().size(),
@@ -193,19 +290,27 @@ final class NodePanel extends JPanel {
 			depends.add(left(row));
 		}
 		dependsTitle.setVisible(depends.getComponentCount() > 0);
+		arcHint.removeAll();
+		if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network
+				&& ((Network) canvas.getController().getGraph()).getEdges().isEmpty()) {
+			arcHint.add(note("arcHint", words.getString("nodePanelDrawArc")));
+		}
 		revalidate();
 		repaint();
 	}
 
 	/** Shows the node's states: their names on one line, or a field for each. A utility has none. */
 	private void showStates() {
-		states.setVisible(!(node instanceof UtilityNode));
-		if (node instanceof UtilityNode) {
+		boolean plugin = node instanceof IPluginNode;
+		boolean none = node instanceof UtilityNode || plugin && node.getStatesSize() == 0;
+		states.setVisible(!none);
+		if (none) {
 			return;
 		}
 		boolean decision = node instanceof DecisionNode;
 		String calculated = CptTableModel.statesRefusal(node);
-		boolean editable = canvas.isStructureEditable() && calculated == null;
+		// a plug-in's states are its panel's to change, as in today's window, which has no buttons for them there
+		boolean editable = canvas.isStructureEditable() && calculated == null && !plugin;
 		boolean open = editingStates && editable;
 		statesTitle.setText(words.getString(decision ? "nodePanelOptions" : "nodePanelStates"));
 		statesTitle.setFont(PartButton.font(Font.BOLD, 13f));
@@ -245,6 +350,41 @@ final class NodePanel extends JPanel {
 			}
 		});
 		statesList.add(left(add));
+		if (node.getStatesSize() > 1) {
+			statesList.add(Box.createVerticalStrut(UIScale.scale(4)));
+			String stays = orderStays();
+			String order = stays != null ? stays : decision ? "nodePanelOptionOrder" : "nodePanelStateOrder";
+			statesList.add(note("statesOrder", words.getString(order)));
+		}
+	}
+
+	/** @return the key of the text that says why the states keep their order, or null when they can be moved */
+	private String orderStays() {
+		if (StateOrder.hasContinuousChild(node)) {
+			return "nodePanelStateFixed";
+		}
+		return !StateOrder.canMove(node) || canvas.hasUnfinishedLines(node) ? "nodePanelStateFixedFormula" : null;
+	}
+
+	/**
+	 * Moves a state to another place, with its numbers, as one step of <i>Undo</i>.
+	 *
+	 * @return whether it was done
+	 */
+	private boolean moveState(int from, int to) {
+		if (from == to || !isThere() || orderStays() != null) {
+			return false;
+		}
+		applyTypedText();
+		if (getRefused() != null) {
+			return false;
+		}
+		canvas.recordingStateMove(node, StateOrder.moving(node.getStatesSize(), from, to),
+				() -> canvas.getController().moveState(node, from, to));
+		canvas.update();
+		refreshFields();
+		show(node);
+		return true;
 	}
 
 	private JPanel stateRow(int index) {
@@ -265,16 +405,23 @@ final class NodePanel extends JPanel {
 				(after.isEnabled() ? after : stateFields.get(next).text).requestFocusInWindow();
 			}
 		});
-		JPanel row = new JPanel(new BorderLayout(UIScale.scale(4), 0)) {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public java.awt.Dimension getMaximumSize() {
-				return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
-			}
-		};
+		JPanel row = new StateHandle.Row(new BorderLayout(UIScale.scale(4), 0));
 		row.setOpaque(false);
 		row.add(field, BorderLayout.CENTER);
+		if (node.getStatesSize() > 1 && orderStays() == null) {
+			StateHandle handle = new StateHandle(statesList, index, this::moveState);
+			handle.setToolTipText(words.getString("nodePanelMoveState"));
+			JPanel beside = column(); // the dots stay beside the field, also when a reason shows under it
+			beside.add(Box.createVerticalStrut(UIScale.scale(7)));
+			beside.add(handle);
+			row.add(beside, BorderLayout.WEST);
+			field.onArrows(words.getString("nodePanelMoveState"), step -> {
+				int to = index + step;
+				if (to >= 0 && to < node.getStatesSize() && moveState(index, to)) {
+					stateFields.get(to).text.requestFocusInWindow(); // the focus goes with the state
+				}
+			});
+		}
 		JPanel top = column();
 		top.add(remove);
 		row.add(top, BorderLayout.LINE_END);
@@ -328,7 +475,7 @@ final class NodePanel extends JPanel {
 	/** @return why the state can't have this name, or null when it was taken */
 	private String renameState(int index, String typed) {
 		if (typed.isEmpty()) {
-			return words.getString("nodePanelNoStateName");
+			return words.getString(node instanceof DecisionNode ? "nodePanelNoOptionName" : "nodePanelNoStateName");
 		}
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			if (i != index && node.getStateAt(i).equals(typed)) {
@@ -494,6 +641,8 @@ final class NodePanel extends JPanel {
 		private boolean setting;
 		private final transient java.util.function.Function<String, String> take;
 		private String loaded = "";
+		/** What the field's keys do besides typing; null for nothing. */
+		private String hint;
 
 		Field(String key, String caption, java.util.function.Function<String, String> take) {
 			this(key, words.getString(caption), words.getString(caption), take);
@@ -576,6 +725,28 @@ final class NodePanel extends JPanel {
 			return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
 		}
 
+		/**
+		 * Makes ⌥ with the up or down arrow move the state: {@code move} takes -1 or 1. A screen reader hears {@code keys}
+		 * from the field itself, since the dots that show it as a tooltip can't get the focus.
+		 */
+		void onArrows(String keys, java.util.function.IntConsumer move) {
+			hint = keys;
+			describe(error.isVisible() ? error.getText() : null);
+			for (int step : new int[] { -1, 1 }) {
+				String name = "move" + step;
+				text.getInputMap().put(KeyStroke.getKeyStroke(step < 0 ? KeyEvent.VK_UP : KeyEvent.VK_DOWN,
+						java.awt.event.InputEvent.ALT_DOWN_MASK), name);
+				text.getActionMap().put(name, new AbstractAction() {
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						move.accept(step);
+					}
+				});
+			}
+		}
+
 		void setEditable(boolean editable) {
 			text.setEditable(editable);
 		}
@@ -611,8 +782,13 @@ final class NodePanel extends JPanel {
 			error.setVisible(why != null);
 			error.setFont(PartButton.font(Font.PLAIN, 12f));
 			error.setForeground(CanvasPalette.current().warning());
-			text.getAccessibleContext().setAccessibleDescription(why);
+			describe(why);
 			revalidate();
+		}
+
+		/** A reason that stands under the field comes before what the keys do. */
+		private void describe(String why) {
+			text.getAccessibleContext().setAccessibleDescription(why == null ? hint : hint == null ? why : why + " " + hint);
 		}
 
 		void forget() {

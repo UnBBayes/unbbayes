@@ -91,9 +91,9 @@ public class MissingUtilitiesTest {
 		set(add(new UtilityNode(), "V", 0, d1), 0, -5);
 		propagate();
 		assertEquals(Collections.singleton(d1), MissingUtilities.of(net).keySet());
-		assertEquals("No expected utilities for D1 yet. Decide D2, add evidence on Order, or remove the evidence on Review.",
+		assertEquals("No expected values for D1 yet. Decide D2, add evidence on Order, or remove the evidence on Review.",
 				text(d1, Locale.ROOT));
-		assertEquals("Ainda não há utilidades esperadas para D1. Decida D2, adicione uma evidência em Order ou remova a evidência de Review.",
+		assertEquals("Ainda não há valores esperados para D1. Decida D2, adicione uma evidência em Order ou remova a evidência de Review.",
 				text(d1, new Locale("pt")));
 
 		propagate(order);
@@ -112,7 +112,7 @@ public class MissingUtilitiesTest {
 		set(add(new UtilityNode(), "W", 0, order, d2), 60, 0, 50, 40);
 		propagate();
 		assertEquals(Collections.singleton(d2), MissingUtilities.of(net).keySet());
-		assertEquals("No expected utilities for D2 yet. Decide D1, add evidence on Order, or remove the evidence on Review.", text(d2, Locale.ROOT));
+		assertEquals("No expected values for D2 yet. Decide D1, add evidence on Order, or remove the evidence on Review.", text(d2, Locale.ROOT));
 
 		propagate(d1);
 		assertTrue(MissingUtilities.of(net).isEmpty());
@@ -136,13 +136,13 @@ public class MissingUtilitiesTest {
 			found[i] = add(new ProbabilisticNode(), "F" + i, 2, d2);
 			found[i].addFinding(0);
 		}
-		assertEquals("No expected utilities for D1 yet. Decide D2, add evidence on everything that is known at D2, or remove the evidence that"
+		assertEquals("No expected values for D1 yet. Decide D2, add evidence on everything that is known at D2, or remove the evidence that"
 				+ " depends on D2.", text(d1, Locale.ROOT));
-		assertEquals("Ainda não há utilidades esperadas para D1. Decida D2, adicione evidências em tudo o que se sabe em D2 ou remova as"
+		assertEquals("Ainda não há valores esperados para D1. Decida D2, adicione evidências em tudo o que se sabe em D2 ou remova as"
 				+ " evidências que dependem de D2.", text(d1, new Locale("pt")));
 		seen[0].addFinding(0);
 		found[0].resetEvidence();
-		assertEquals("No expected utilities for D1 yet. Decide D2, add evidence on S1 and S2, or remove the evidence on F1 and F2.",
+		assertEquals("No expected values for D1 yet. Decide D2, add evidence on S1 and S2, or remove the evidence on F1 and F2.",
 				text(d1, Locale.ROOT));
 
 		ProbabilisticNode late = add(new ProbabilisticNode(), "Late", 2, d3);
@@ -210,9 +210,9 @@ public class MissingUtilitiesTest {
 		assertEquals(Collections.singleton(d2), MissingUtilities.of(net).keySet());
 		assertEquals(0, d2.getMarginalAt(63), 0);
 		assertEquals(126.5, d1.getMarginalAt(0), 1e-3);
-		assertEquals("No expected utilities for D2 yet. This network is too large to calculate them while D1 is open, so decide D1 first.",
+		assertEquals("No expected values for D2 yet. This network is too large to calculate them while D1 is open, so decide D1 first.",
 				text(d2, Locale.ROOT));
-		assertEquals("Ainda não há utilidades esperadas para D2. Esta rede é grande demais para calculá-las enquanto D1 estiver em aberto,"
+		assertEquals("Ainda não há valores esperados para D2. Esta rede é grande demais para calculá-los enquanto D1 estiver em aberto,"
 				+ " por isso decida D1 primeiro.", text(d2, new Locale("pt")));
 
 		// with two of three options left, D1 is still to be decided (#3675)

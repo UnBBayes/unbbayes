@@ -214,5 +214,6 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoChain.TooLarge","a própria cadeia é grande demais: mais de {0} células depois de {1} instâncias"},
 		{"NoChain.NotSmaller","a cadeia não é menor que a tabela: {0} células contra {1}"},
 		{"NoChain.ChainCells","a própria cadeia é grande demais: {0} células"},
+		{"AmbiguousParentsInCondition","{0} e {1} são, cada um, pai duas vezes para uma mesma entidade, e a condição não pode saber qual {0} vai com qual {1}. Escreva a tabela na nova linguagem de tabelas, que nomeia um pai com seus argumentos, como em {0}(s, x)"},
 	};
 }

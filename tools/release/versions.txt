@@ -25,6 +25,7 @@ unbbayes.datamining                                       1.3.2   # 1.3.1 (relea
 unbbayes.metaphor                                         1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#3116)
 unbbayes.metaphor.afin                                    1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#3116)
 unbbayes.prs.mebn                                         2.0.0   # 1.26.0 (released, mebn-v1.26.0); a new major: MEBN of Core 5.0 (#1438, #4192)
+unbbayes.prs.mebn.editor                                  2.0.0   # always MEBN's number: its jar is in MEBN's ZIP (#2967), and dist.xml names it by that
 unbbayes.gui.mebn.prowl2rl                                1.0.12  # 1.0.11 (released) + 8 bugs (#3564, #3598, #3767, #2217, #2217, #3838, #3583, #3263)
 unbbayes.prs.mebn.ontology.prowl2.textmode                1.1.2   # 1.1.1 (released) + 15 bugs (#3333, #3333, #3564, #3598, #3256, #2217, #3564, #3502, #3767, #2217, #2217, #3838, #3817, #3583, #252)
 unbbayes.gui.mebn.ontology.protege                        1.2.18  # raised by hand: PR-OWL 2 RL asks for it (#4213)

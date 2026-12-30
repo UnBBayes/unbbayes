@@ -799,3 +799,98 @@
 .sign-in > .keep-who {
   margin: 0 0 12px;
 }
+
+/* A gallery model's page while there is no model to show: loading, not found, not loaded (#1339) */
+.model-message {
+  max-width: 34rem;
+  margin: 20vh auto;
+  padding: 0 1rem;
+  text-align: center;
+}
+
+/* "About this model" beside a gallery model (#1339) */
+.node-panel.about-panel {
+  width: 320px;
+}
+
+.about-panel .panel-close {
+  margin-left: auto;
+}
+
+.about-rows {
+  margin: 0.75rem 0;
+}
+
+.about-rows dt {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.about-rows dt:first-child {
+  margin-top: 0;
+}
+
+.about-rows dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.about-rows p {
+  margin: 0 0 0.4rem;
+}
+
+/* a button that is a link, in a model's strip (#1339) */
+.model-strip a.ub-button {
+  text-decoration: none;
+}
+
+/* the question "Open a copy?" (#1339): its closing button in the corner */
+.share-ask .panel-head .panel-close {
+  margin-left: auto;
+}
+
+/* a button that reads as a link, in the question "Open a copy?" (#1339) */
+.share-ask .ub-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ub-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Copy link of a gallery model (#1339): under the top bar's button, at the right */
+.ub-dialog-backdrop.copy-links-backdrop {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 60px 12px 12px;
+  background: transparent;
+}
+
+.ub-dialog.copy-links {
+  width: min(42rem, 100%);
+}
+
+.copy-links .panel-head .panel-close {
+  margin-left: auto;
+}
+
+.copy-links-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+}
+
+.copy-links-row label {
+  grid-column: 1 / -1;
+}
+
+.copy-links-row input {
+  min-width: 0;
+}
+
+.copy-links-note {
+  opacity: 0.8;
+}

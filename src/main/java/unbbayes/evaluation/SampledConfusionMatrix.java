@@ -1,5 +1,6 @@
 package unbbayes.evaluation;
 
+import java.util.LinkedHashMap;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -205,7 +206,7 @@ final class SampledConfusionMatrix {
 	 * @throws EvaluationException if uncertain evidence depends on other nodes: the exact part has no place for it (#4260)
 	 */
 	static Map<TreeVariable, Condition> getConditions(ProbabilisticNetwork net) throws EvaluationException {
-		Map<TreeVariable, Condition> conditions = new HashMap<TreeVariable, Condition>();
+		Map<TreeVariable, Condition> conditions = new LinkedHashMap<TreeVariable, Condition>();
 		for (int i = 0; i < net.getNodeCount(); i++) {
 			if (net.getNodeAt(i) instanceof TreeVariable) {
 				TreeVariable node = (TreeVariable) net.getNodeAt(i);
@@ -223,7 +224,7 @@ final class SampledConfusionMatrix {
 
 	/** @return the state of each node that was observed in one, without the evidence that leaves more than one state open */
 	static Map<TreeVariable, Integer> getObservedStates(Map<TreeVariable, Condition> conditions) {
-		Map<TreeVariable, Integer> observed = new HashMap<TreeVariable, Integer>();
+		Map<TreeVariable, Integer> observed = new LinkedHashMap<TreeVariable, Integer>();
 		for (Map.Entry<TreeVariable, Condition> each : conditions.entrySet()) {
 			if (!each.getValue().not && each.getValue().likelihood == null) {
 				observed.put(each.getKey(), each.getValue().state);

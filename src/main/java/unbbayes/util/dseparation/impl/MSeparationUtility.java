@@ -1,5 +1,7 @@
 package unbbayes.util.dseparation.impl;
 
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -100,12 +102,12 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	public Map<INode, Set<INode>> buildClosedAdjacentNodeMap(
 			Set<INode> allKeys) {
-		Map<INode, Set<INode>> ret = new HashMap<>();
+		Map<INode, Set<INode>> ret = new LinkedHashMap<>();
 
 		for (INode key : allKeys) {
 
 			// build up the adjacent set
-			Set<INode> adjacents = new HashSet<>();
+			Set<INode> adjacents = new LinkedHashSet<>();
 			// add parents
 			for (INode node : key.getParentNodes()) {
 				// make sure only those nodes within allKeys are mapped
@@ -225,7 +227,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			// since we don't have an adjacency map, assume as a directed graph
 			// (use only children).
 			// use a set because it may contain duplicates
-			adjacents = new HashSet<>(from.getChildNodes());
+			adjacents = new LinkedHashSet<>(from.getChildNodes());
 		}
 		// adjacents in the processingPath causes a cycle. Ignore them.
 		adjacents.removeAll(processingPath);
@@ -237,7 +239,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// note that if a node is dead for my scope (currently processing path),
 		// it may not be dead for my upper scope (another path)
 		// that's why I must create deadNodes for my scope
-		Set<INode> deadNodesForMyScope = new HashSet<>(deadNodes);
+		Set<INode> deadNodesForMyScope = new LinkedHashSet<>(deadNodes);
 		adjacents.removeAll(deadNodesForMyScope);
 
 		// iterate on adjacent nodes first to find short paths
@@ -297,7 +299,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	public Set<List<INode>> getRoutes(INode from, INode to,
 			Map<INode, Set<INode>> closedAdjacentNodeMap,
 			Set<INode> nodesNotToContain, int maxRoutes) {
-		Set<INode> singleSet = new HashSet<>(1);
+		Set<INode> singleSet = new LinkedHashSet<>(1);
 		singleSet.add(to);
 		return this.getRoutes(from, singleSet, closedAdjacentNodeMap,
 				nodesNotToContain, maxRoutes);
@@ -341,7 +343,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// to be ignored
 		// so, initialize it
 		if (nodesNotToContain == null) {
-			nodesNotToContain = new HashSet<>();
+			nodesNotToContain = new LinkedHashSet<>();
 		}
 
 		if (isShortestPathOnly()) {
@@ -358,7 +360,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// recursive depth-first search
 		return this.getRoutesRec(from, setTo, closedAdjacentNodeMap,
 				new ArrayList<>(), nodesNotToContain, maxRoutes,
-				new HashSet<>()).stream().collect(Collectors.toSet());
+				new LinkedHashSet<>()).stream().collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	/**
@@ -516,13 +518,13 @@ public class MSeparationUtility implements IDSeparationUtility {
 		}
 
 		// the inverted map
-		Map<INode, Set<INode>> inverse = new HashMap<>();
+		Map<INode, Set<INode>> inverse = new LinkedHashMap<>();
 
 		// fill the map with empty set first,
 		// since we want a closed map
 		// (i.e., all values are present in the keys)
 		for (INode key : adjacency.keySet()) {
-			inverse.put(key, new HashSet<>());
+			inverse.put(key, new LinkedHashSet<>());
 		}
 
 		// create a queue to be used to visit the nodes
@@ -551,7 +553,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 				if (newValue == null) {
 					// this is just in case the original adjacency map
 					// was not a closed map.
-					newValue = new HashSet<>();
+					newValue = new LinkedHashSet<>();
 				}
 				newValue.add(destination);
 				inverse.put(origin, newValue);
@@ -574,11 +576,11 @@ public class MSeparationUtility implements IDSeparationUtility {
 	protected Map<INode, Set<INode>> initDijkstraInverseAdjacencyMap(
 			Map<INode, Set<INode>> templateMap) {
 
-		Map<INode, Set<INode>> ret = new HashMap<>();
+		Map<INode, Set<INode>> ret = new LinkedHashMap<>();
 
 		if (templateMap != null) {
 			for (INode node : templateMap.keySet()) {
-				ret.put(node, new HashSet<>());
+				ret.put(node, new LinkedHashSet<>());
 			}
 		}
 
@@ -605,13 +607,13 @@ public class MSeparationUtility implements IDSeparationUtility {
 		
 		// copy the original map, but do not include the
 		// nodes in "nodesNotToContain"
-		Map<INode, Set<INode>> ret = new HashMap<>();
+		Map<INode, Set<INode>> ret = new LinkedHashMap<>();
 		for (Entry<INode, Set<INode>> entry : originalAdjacencyMap.entrySet()) {
 			// ignore nodes in "nodesNotToContain"
 			if (nodesNotToContain.contains(entry.getKey())) {
 				continue;
 			}
-			Set<INode> value = new HashSet<>();
+			Set<INode> value = new LinkedHashSet<>();
 			for (INode neighbor : entry.getValue()) {
 				// ignore nodes in "nodesNotToContain"
 				if (nodesNotToContain.contains(neighbor)) {
@@ -641,7 +643,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	protected Map<INode, Float> initDijkstraDistance(INode source,
 			Map<INode, Set<INode>> originalAdjacencyMap) {
-		Map<INode, Float> dijkstra = new HashMap<>();
+		Map<INode, Float> dijkstra = new LinkedHashMap<>();
 		// 6 for each vertex v in Graph:
 		for (INode node : originalAdjacencyMap.keySet()) {
 			// 8 dist[v] ← INFINITY
@@ -752,12 +754,12 @@ public class MSeparationUtility implements IDSeparationUtility {
 		}
 
 		// prepare the map to return
-		Map<INode, Set<INode>> ret = new HashMap<>();
+		Map<INode, Set<INode>> ret = new LinkedHashMap<>();
 
 		// keep track of unvisited nodes.
 		// I'm using a set instead of a queue to avoid duplicates.
-		Set<INode> unvisitedNodes = new HashSet<>(nodes);
-		Set<INode> visitedNodes = new HashSet<>();
+		Set<INode> unvisitedNodes = new LinkedHashSet<>(nodes);
+		Set<INode> visitedNodes = new LinkedHashSet<>();
 		// iterate until there's no more unvisited nodes
 		while (!unvisitedNodes.isEmpty()) {
 			
@@ -782,7 +784,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			visitedNodes.add(currentNode);
 
 			// extract the children
-			Set<INode> children = new HashSet<>(currentNode.getChildNodes());
+			Set<INode> children = new LinkedHashSet<>(currentNode.getChildNodes());
 
 			// add the mapping to current node to all children
 			ret.put(currentNode, children);
@@ -880,7 +882,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	private Set<INode> getAllAncestorsRec(INode node, Set<INode> nodesToStop,
 			Set<INode> visited) {
-		Set<INode> ret = new HashSet<>();
+		Set<INode> ret = new LinkedHashSet<>();
 		try {
 			if (visited.contains(node)) {
 				throw new IllegalArgumentException(
@@ -891,7 +893,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 				if (!nodesToStop.contains(parent)) {
 					ret.add(parent);
 					ret.addAll(this.getAllAncestorsRec(parent, nodesToStop,
-							new HashSet<>(visited)));
+							new LinkedHashSet<>(visited)));
 				}
 			}
 		} catch (NullPointerException npe) {
@@ -920,7 +922,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	private Set<INode> getAllDescendantsRec(INode node, Set<INode> nodesToStop,
 			MSeparationUtilityNodeVisitor<? extends Collection<INode>> visitor) {
-		Set<INode> ret = new HashSet<>();
+		Set<INode> ret = new LinkedHashSet<>();
 		try {
 			for (INode child : node.getChildNodes()) {
 				if (!nodesToStop.contains(child)) {
@@ -969,14 +971,14 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	protected Set<INode> getAllAncestors(Set<INode> nodes,
 			Set<INode> nodesToStop) {
-		Set<INode> ret = new HashSet<>();
+		Set<INode> ret = new LinkedHashSet<>();
 		if (nodesToStop == null) {
-			nodesToStop = new HashSet<>(0);
+			nodesToStop = new LinkedHashSet<>(0);
 		}
 		for (INode node : nodes) {
 			// searches recursivelly
 			ret.addAll(this.getAllAncestorsRec(node, nodesToStop,
-					new HashSet<>()));
+					new LinkedHashSet<>()));
 		}
 		return ret;
 	}
@@ -1015,9 +1017,9 @@ public class MSeparationUtility implements IDSeparationUtility {
 	protected Set<INode> getAllDescendants(Set<INode> nodes,
 			Set<INode> nodesToStop,
 			MSeparationUtilityNodeVisitor<? extends Collection<INode>> visitor) {
-		Set<INode> ret = new HashSet<>();
+		Set<INode> ret = new LinkedHashSet<>();
 		if (nodesToStop == null) {
-			nodesToStop = new HashSet<>(0);
+			nodesToStop = new LinkedHashSet<>(0);
 		}
 		for (INode node : nodes) {
 			// searches recursivelly
@@ -1069,19 +1071,19 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// lets guarantee that no input parameters are changed after method
 		// execution
 		if (from != null) {
-			from = new HashSet<>(from);
+			from = new LinkedHashSet<>(from);
 		} else {
-			from = new HashSet<>(0);
+			from = new LinkedHashSet<>(0);
 		}
 		if (to != null) {
-			to = new HashSet<>(to);
+			to = new LinkedHashSet<>(to);
 		} else {
-			to = new HashSet<>(0);
+			to = new LinkedHashSet<>(0);
 		}
 		if (separators != null) {
-			separators = new HashSet<>(separators);
+			separators = new LinkedHashSet<>(separators);
 		} else {
-			separators = new HashSet<>(0);
+			separators = new LinkedHashSet<>(0);
 		}
 
 		// initial check
@@ -1122,7 +1124,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 		to.addAll(this.getAllAncestors(to, separators));
 
 		// optimization attempt #2 and #4 and some initializations for #3
-		Set<INode> reachableSeparators = new HashSet<>();
+		Set<INode> reachableSeparators = new LinkedHashSet<>();
 		to.addAll(this.getAllDescendants(to, separators,
 				new MSeparationUtilityNodeVisitor<Set<INode>>(
 						reachableSeparators) {
@@ -1187,7 +1189,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	public Set<INode> getAllNodesWithRouteTo(Set<INode> targets, Map<INode, Set<INode>> closedAdjacentNodeMap, Set<INode> separators) {
 		Set<INode> blocked = (separators == null) ? Collections.<INode>emptySet() : separators;
-		Set<INode> reached = new HashSet<INode>();
+		Set<INode> reached = new LinkedHashSet<INode>();
 		Queue<INode> queue = new LinkedList<INode>();
 		for (INode target : targets) {
 			if (!blocked.contains(target) && reached.add(target)) {
@@ -1221,7 +1223,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			Set<INode> to, Set<INode> separators) {
 
 		// we assume a Set will prevent adding same nodes
-		Set<INode> usedNodes = new HashSet<>();
+		Set<INode> usedNodes = new LinkedHashSet<>();
 		usedNodes.addAll(from);
 		usedNodes.addAll(to);
 		usedNodes.addAll(separators);
@@ -1248,24 +1250,24 @@ public class MSeparationUtility implements IDSeparationUtility {
 	public Set<INode> getAllDSeparatedNodes(Set<INode> consideredNodes,
 			Set<INode> from, Set<INode> separators) {
 
-		Set<INode> ret = new HashSet<>();
+		Set<INode> ret = new LinkedHashSet<>();
 
 		// lets guarantee that no input parameters are changed after method
 		// execution
 		if (from != null) {
-			from = new HashSet<>(from);
+			from = new LinkedHashSet<>(from);
 		} else {
-			from = new HashSet<>(0);
+			from = new LinkedHashSet<>(0);
 		}
 		if (consideredNodes != null) {
-			consideredNodes = new HashSet<>(consideredNodes);
+			consideredNodes = new LinkedHashSet<>(consideredNodes);
 		} else {
-			consideredNodes = new HashSet<>(0);
+			consideredNodes = new LinkedHashSet<>(0);
 		}
 		if (separators != null) {
-			separators = new HashSet<>(separators);
+			separators = new LinkedHashSet<>(separators);
 		} else {
-			separators = new HashSet<>(0);
+			separators = new LinkedHashSet<>(0);
 		}
 
 		// initial check
@@ -1360,7 +1362,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 		if (properties == null) {
 			return;
 		}
-		Collection<String> keysToRemove = new HashSet<>();
+		Collection<String> keysToRemove = new LinkedHashSet<>();
 		for (String key : properties.keySet()) {
 			if (key.startsWith(SHORTEST_PATH_CACHE_PROPERTY_KEY)) {
 				keysToRemove.add(key);

@@ -16,6 +16,7 @@ import javax.swing.SwingUtilities;
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
 
+import unbbayes.prs.mebn.extension.IDecisionSSBNGenerator;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.NetworkController;
@@ -70,7 +71,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * {@link MultiEntityUtilityNode}.
  * @author Shou Matsumoto
  */
-public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAwareSSBNGenerator {
+public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAwareSSBNGenerator, IDecisionSSBNGenerator {
 	
 	private INetworkMediator mediator = null;
 	private IInferenceAlgorithm inferenceAlgorithm;

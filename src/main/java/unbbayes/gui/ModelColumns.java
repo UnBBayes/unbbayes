@@ -16,6 +16,9 @@ import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 import unbbayes.gui.util.Shortcuts;
+import unbbayes.gui.table.CptTableModel;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.Node;
 
 /**
@@ -46,6 +49,11 @@ final class ModelColumns extends EditorColumns {
 		this(canvas, middle, new NodeListPanel(words), new SidePanel(), words);
 	}
 
+	/** @return what the panel says about the selected node */
+	NodePanel getAboutNode() {
+		return about;
+	}
+
 	private ModelColumns(GraphPane canvas, Component middle, NodeListPanel nodes, SidePanel nodePanel, ResourceBundle words) {
 		super(nodes, middle, nodePanel, words);
 		this.canvas = canvas;
@@ -53,6 +61,7 @@ final class ModelColumns extends EditorColumns {
 		this.nodePanel = nodePanel;
 		this.about = new NodePanel(canvas, words);
 		nodePanel.setContent(about);
+		nodes.setWrong(node -> wrongWith(node, words));
 		nodes.addChangeListener(e -> canvas.showNode(nodes.getSelectedNode()));
 		nodes.setWhenDone(() -> {
 			if (isListFolded()) { // it lies over the canvas, where it may cover the node
@@ -80,6 +89,16 @@ final class ModelColumns extends EditorColumns {
 			}
 		});
 		look();
+	}
+
+	/** @return why the node's table has to be corrected, as the title line of the table says it, or null if it doesn't */
+	private static String wrongWith(Node node, ResourceBundle words) {
+		if (!(node instanceof ProbabilisticNode) || node.getType() != Node.PROBABILISTIC_NODE_TYPE || node.getStatesSize() == 0
+				|| CptTableModel.tableRefusal(node) != null) { // a calculated table can't be corrected
+			return null;
+		}
+		List<TableCheck.Column> wrong = TableCheck.wrongColumnsOf(((ProbabilisticNode) node).getProbabilityFunction());
+		return wrong.isEmpty() ? null : ModelTableDock.problemText(words, wrong);
 	}
 
 	/** Makes the find key of the pane, and of the canvas in it, go to the filter. */
@@ -111,7 +130,7 @@ final class ModelColumns extends EditorColumns {
 		return nodePanel;
 	}
 
-	private void lookLater() {
+	void lookLater() {
 		if (!waiting) {
 			waiting = true;
 			SwingUtilities.invokeLater(() -> {
@@ -138,9 +157,11 @@ final class ModelColumns extends EditorColumns {
 		}
 		List<Node> selected = canvas.getSelectedGroup();
 		Node one = selected.size() == 1 ? selected.get(0) : null;
+		nodes.repaint(); // a table may have been corrected or spoiled, which the marks show
 		if (nodes.getSelectedNode() != one) {
 			nodes.setSelectedNode(one);
 		}
+		about.setSelectedCount(selected.size());
 		describe(NodePanel.shows(one) ? one : null);
 	}
 

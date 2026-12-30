@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -147,6 +148,16 @@ public final class PluginManagerWindow extends JDialog {
 			return;
 		}
 		shelf.setNotStarted(holder.getNotStarted(), holder.getNotStartedNeeding());
+		atStart(owner, shelf, quit, count, made, refused, problems, loader,
+				(plan, canStartAgain) -> StartNotice.ask(owner, shelf, plan, getLanguage(), canStartAgain));
+	}
+
+	/**
+	 * The rest of {@link #atStart(JFrame, UnBBayesPluginContextHolder, Consumer, IntConsumer, IntConsumer, List, List, BiConsumer)}, with the shelf.
+	 * @param ask shows the message and returns what was clicked; the second argument is whether UnBBayes can start itself again
+	 */
+	static void atStart(JFrame owner, PluginShelf shelf, Consumer<Runnable> quit, IntConsumer count, IntConsumer made, List<RefusedPlugin> refused,
+			List<String> problems, BiConsumer<List<RefusedPlugin>, List<String>> loader, BiFunction<StartNotice.Plan, Boolean, StartNotice.Choice> ask) {
 		StartMemory memory = StartMemory.read(shelf.getFolder());
 		StartNotice.Plan plan = StartNotice.plan(shelf, memory, refused, problems);
 		count.accept(plan.count());
@@ -167,16 +178,33 @@ public final class PluginManagerWindow extends JDialog {
 			return;
 		}
 		Runnable show = () -> {
-			for (Window each : owner.getOwnedWindows()) {
-				if (each instanceof PluginManagerWindow && each.isShowing()) { // the list came late, and the user is there already
+			StartNotice.Choice choice;
+			List<String> again;
+			try {
+				for (Window each : owner == null ? new Window[0] : owner.getOwnedWindows()) {
+					if (each instanceof PluginManagerWindow && each.isShowing()) { // the list came late, and the user is there already
+						shelf.close();
+						loader.accept(plan.refused, plan.problems); // what the message would have added
+						return;
+					}
+				}
+				// the published list says which plug-ins belong to one ZIP, so what there is to say is worked out again (#4729)
+				StartNotice.Plan now = StartNotice.plan(shelf, memory, refused, problems);
+				count.accept(now.count());
+				memory.tell(now.named, now.more);
+				if (!now.isNews) {
 					shelf.close();
-					loader.accept(plan.refused, plan.problems); // what the message would have added
+					loader.accept(now.refused, now.problems);
 					return;
 				}
+				again = Restarter.getCommand();
+				choice = ask.apply(now, again != null);
+			} catch (RuntimeException e) { // the user still hears what was left out (#4729)
+				Debug.println(PluginManagerWindow.class, "Can't build the message at the start", e);
+				shelf.close();
+				loader.accept(refused, problems);
+				return;
 			}
-			memory.tell(plan.named, plan.more);
-			List<String> again = Restarter.getCommand();
-			StartNotice.Choice choice = StartNotice.ask(owner, shelf, plan, getLanguage(), again != null);
 			if (choice == StartNotice.Choice.LATER) {
 				shelf.close();
 				return;

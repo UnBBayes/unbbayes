@@ -8,6 +8,8 @@ import { editorUrl, openedUrl } from './api';
 import { Editor } from './Editor';
 import { findModel, type GalleryModel } from './gallery/gallery';
 import { OpenedToast } from './gallery/OpenedToast';
+import { modelRef } from './gallery/model';
+import { ModelPage } from './gallery/ModelPage';
 import { Home } from './home/Home';
 import type { Messages } from './i18n';
 
@@ -58,6 +60,10 @@ export function App({ messages, fetcher = fetch, networkId, author = 'web', path
         {opened && <OpenedToast messages={messages} model={opened} />}
       </>
     );
+  }
+  const model = modelRef(path);
+  if (model !== null) {
+    return <ModelPage messages={messages} model={model} fetcher={fetcher} />;
   }
   const link = path === '/open' && gallery !== null ? { model: findModel(gallery) } : null;
   return <Home messages={messages} fetcher={fetcher} open={open} link={link} openedFromGallery={goToOpened} />;
