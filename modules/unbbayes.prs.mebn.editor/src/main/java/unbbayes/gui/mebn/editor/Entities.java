@@ -346,6 +346,9 @@ class Entities {
 		for (ObjectEntity type : all().getListEntity()) { // PowerLoom would give each the other's entities; its own capitals may change
 			taken |= type != element && type.getName().equalsIgnoreCase(name);
 		}
+		if (entity != null && !own) {
+			return words.get("nameOfEntity", name, entity.getInstanceOf().getName());
+		}
 		return taken ? words.get("nameTaken", name) : null;
 	}
 

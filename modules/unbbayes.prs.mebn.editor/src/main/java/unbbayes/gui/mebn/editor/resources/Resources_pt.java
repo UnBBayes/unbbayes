@@ -566,6 +566,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"nameLetters", "Use s\u00f3 letras, d\u00edgitos e _, sem espa\u00e7os nem acentos."},
 			{"nameDigit", "Um nome n\u00e3o pode come\u00e7ar com um d\u00edgito."},
 			{"nameTaken", "{0} j\u00e1 est\u00e1 em uso neste modelo."},
+			{"nameOfEntity", "{0} j\u00e1 \u00e9 uma entidade de {1}. Duas entidades n\u00e3o podem ter o mesmo nome."},
 			{"nameReserved", "{0} \u00e9 uma palavra reservada. Escolha outro nome."},
 			{"renamed", "{0} agora se chama {1}."},
 			{"tablesChangedOne", "1 tabela o usa e tamb\u00e9m tem o novo nome."},

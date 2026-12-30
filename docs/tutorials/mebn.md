@@ -103,6 +103,9 @@ A message also names each entity of your own file whose name can't be used. The 
 `type`, so those aren't loaded. `true`, `false` and names with `#` are loaded, but a question that reaches one of them fails. A line about a name such as `?7` isn't loaded: it is a variable there,
 and would hold for every entity.
 
+Two entities can't have instances with the same name, such as a town `N1` and a region `N1`. A file that has one is refused, with
+a message that names it and both entities: rename one of the two.
+
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/light/02-kb-loaded.png#only-light)
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/dark/02-kb-loaded.png#only-dark)
 

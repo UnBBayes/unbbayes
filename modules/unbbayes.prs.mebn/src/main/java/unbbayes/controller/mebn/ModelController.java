@@ -1005,9 +1005,9 @@ public class ModelController {
 	}
 
 	/**
-	 * Adds an instance to an entity. An instance another entity has is shared, not copied.
+	 * Adds an instance to an entity. One it already has stays as it is.
 	 *
-	 * @throws InvalidOperationException if the entity's instances have an order
+	 * @throws InvalidOperationException if the entity's instances have an order, or another entity has an instance with the name
 	 * @throws ReservedWordException     if the file format or the knowledge base uses the word
 	 * @see #createOrderableEntityInstance(ObjectEntity, String, ObjectEntityInstanceOrdereable)
 	 */
@@ -1019,8 +1019,12 @@ public class ModelController {
 		checkEntityName(name);
 		ObjectEntityInstance existing = model.getObjectEntityContainer().getEntityInstanceByName(name);
 		if (existing != null) {
-			Debug.println(getClass(), existing + " is already present. Just adding it to " + entity);
-			entity.getInstanceList().add(existing);
+			if (existing.getInstanceOf() != entity) {
+				// one of the two would be lost, and questions would get wrong numbers (#4413)
+				throw new InvalidOperationException(
+						say("sharedEntityName", existing.getName(), existing.getInstanceOf().getName(), entity.getName()));
+			}
+			Debug.println(getClass(), existing + " is already present in " + entity);
 			return;
 		}
 		try {

@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.kb;
 
 import java.io.File;
+import java.text.MessageFormat;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import unbbayes.util.ResourceController;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -318,6 +320,97 @@ public final class FindingsLoad {
 		return new ArrayList<Problem>(unusable.values());
 	}
 
+	/** A file that gives one name to entities of two types (#4413). */
+	public static final class SharedNameException extends UBIOException {
+		private static final long serialVersionUID = 1L;
+
+		SharedNameException(String message) {
+			super(message);
+		}
+	}
+
+	/**
+	 * Refuses a file that would give one name to entities of two types, in itself or with the model's: an entity is known by its name
+	 * alone, so one of the two would be lost, and questions would get wrong numbers with no message (#4413). Capitals don't tell names
+	 * apart.
+	 *
+	 * @param model  the model the file is loaded into
+	 * @param source the lines of the file, as {@link KnowledgeBase#readFindings(File)} gave them
+	 * @throws SharedNameException with a message that names the entity and both types
+	 */
+	public static void refuseSharedNames(MultiEntityBayesianNetwork model, FindingsFile source) throws UBIOException {
+		refuseSharedNames(model, source, false);
+	}
+
+	/**
+	 * @param toldLater whether a line that uses a declared entity as another type is left out and reported afterwards, so it is no reason
+	 *                  to refuse the file
+	 */
+	private static void refuseSharedNames(MultiEntityBayesianNetwork model, FindingsFile source, boolean toldLater)
+			throws UBIOException {
+		ObjectEntityContainer entities = model.getObjectEntityContainer();
+		Map<String, ObjectEntity> labels = new HashMap<String, ObjectEntity>(); // a type, by its label as the file writes it
+		Map<String, List<ObjectEntity>> declared = new HashMap<String, List<ObjectEntity>>(); // by the entity's name
+		for (ObjectEntity type : entities.getListEntity()) {
+			labels.put(key(type.getType().getName()), type);
+			for (ObjectEntityInstance instance : type.getInstanceList()) {
+				declared.computeIfAbsent(key(instance.getName()), k -> new ArrayList<ObjectEntity>(1)).add(type);
+			}
+		}
+		Map<String, ResidentNode> nodes = new HashMap<String, ResidentNode>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			nodes.put(key(node.getName()), node);
+			labels.remove(key(node.getName()));
+		}
+		for (Statement statement : source.getStatements()) {
+			if (statement.isVariable() || statement.getName() == null || statement.getArguments().size() != 1
+					|| !"true".equals(statement.getValue())) {
+				continue;
+			}
+			ObjectEntity type = labels.get(key(statement.getName()));
+			if (type != null) {
+				addType(entities, declared, statement.getArguments().get(0), type);
+			}
+		}
+		// a finding gives its entities a type too, with or without a line that declares them
+		Map<String, List<ObjectEntity>> used = toldLater ? new HashMap<String, List<ObjectEntity>>() : declared;
+		for (Statement statement : source.getStatements()) {
+			ResidentNode node = statement.getName() == null || statement.isVariable() ? null : nodes.get(key(statement.getName()));
+			if (node == null) {
+				continue;
+			}
+			Statement line = withNodesWords(statement, node);
+			for (int i = 0; i < line.getArguments().size() && i < node.getArgumentList().size(); i++) {
+				String entity = line.getArguments().get(i);
+				ObjectEntity type = typeOfArgument(entities, node, i);
+				if (type != null && !(toldLater && declared.containsKey(key(entity)))) {
+					addType(entities, used, entity, type);
+				}
+			}
+			String value = line.getValue();
+			ObjectEntity type = typeOfValue(node);
+			if (type != null && value != null && !"ABSURD".equalsIgnoreCase(value)
+					&& !(toldLater && declared.containsKey(key(value)))) {
+				addType(entities, used, value, type);
+			}
+		}
+	}
+
+	/** Adds a type of a name, and refuses one that is neither above nor below every other. */
+	private static void addType(ObjectEntityContainer entities, Map<String, List<ObjectEntity>> types, String entity, ObjectEntity type)
+			throws SharedNameException {
+		List<ObjectEntity> known = types.computeIfAbsent(key(entity), k -> new ArrayList<ObjectEntity>(1));
+		for (ObjectEntity other : known) {
+			// an entity of a type is of the types above it too
+			if (!entities.getDescendantsAndSelf(other).contains(type) && !entities.getDescendantsAndSelf(type).contains(other)) {
+				throw new SharedNameException(MessageFormat.format(ResourceController.newInstance()
+						.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName()).getString("sharedEntityName"), entity,
+						other.getName(), type.getName()));
+			}
+		}
+		known.add(type);
+	}
+
 	/**
 	 * Reads findings and compares them with the model, which stays as it was.
 	 *
@@ -334,6 +427,7 @@ public final class FindingsLoad {
 		FindingsFile source = file == null ? null : base.readFindings(file);
 		load.source = source;
 		if (source != null) {
+			refuseSharedNames(model, source, true); // here too: a knowledge base may not know the model
 			load.check(source);
 		}
 		load.before = new Content(model);
@@ -598,8 +692,12 @@ public final class FindingsLoad {
 	}
 
 	private ObjectEntity typeOfArgument(ResidentNode node, int index) {
+		return typeOfArgument(model.getObjectEntityContainer(), node, index);
+	}
+
+	private static ObjectEntity typeOfArgument(ObjectEntityContainer entities, ResidentNode node, int index) {
 		OrdinaryVariable variable = node.getOrdinaryVariableByIndex(index);
-		return variable == null ? null : model.getObjectEntityContainer().getObjectEntityByType(variable.getValueType());
+		return variable == null ? null : entities.getObjectEntityByType(variable.getValueType());
 	}
 
 	/** @return the type whose entities are the node's values; null if it has states */

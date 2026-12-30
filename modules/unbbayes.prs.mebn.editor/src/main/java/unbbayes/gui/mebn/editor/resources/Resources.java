@@ -566,6 +566,7 @@ public class Resources extends ListResourceBundle {
 			{"nameLetters", "Use only letters, digits and _, with no spaces or accents."},
 			{"nameDigit", "A name can't start with a digit."},
 			{"nameTaken", "{0} is already used in this model."},
+			{"nameOfEntity", "{0} is already an entity of {1}. Two entities can't have the same name."},
 			{"nameReserved", "{0} is a reserved word. Choose another name."},
 			{"renamed", "Renamed {0} to {1}."},
 			{"tablesChangedOne", "1 table uses it and has the new name too."},

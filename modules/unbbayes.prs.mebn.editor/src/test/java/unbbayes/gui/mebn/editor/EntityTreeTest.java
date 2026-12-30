@@ -265,6 +265,16 @@ public class EntityTreeTest {
 		on(() -> assertEquals(Arrays.asList("ST0", "ST1", "ST2", "ST3", "ST4", "ST5", "ST6"), names("Starship")));
 	}
 
+	/** An entity is known by its name alone, so another type can't have one with it (#4413). */
+	@Test
+	public void anotherTypesEntityNameIsRefused() throws Exception {
+		on(() -> {
+			Words words = new Words(Locale.ENGLISH);
+			Entities entities = new Entities(editor.getController().getModelController(), words);
+			assertEquals(words.get("nameOfEntity", "ST0", "Starship"), entities.addEntity(type("Zone"), "ST0"));
+		});
+	}
+
 	/** PowerLoom doesn't see capitals: with the types Aa and aa, each had the other's entities too. */
 	@Test
 	public void twoTypesNeedMoreThanOtherCapitals() throws Exception {
