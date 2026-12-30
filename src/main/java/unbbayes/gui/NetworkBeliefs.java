@@ -2,6 +2,8 @@ package unbbayes.gui;
 
 import javax.swing.Action;
 import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.beans.PropertyVetoException;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -87,6 +89,8 @@ import unbbayes.util.extension.bn.inference.StatusNotice;
  * whoever has it. {@link #lookLater()} then finds it there, and it becomes a step like any other.
  */
 final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpdates.Window {
+
+	private static final Logger LOG = Logger.getLogger(NetworkBeliefs.class.getName());
 
 	private static final long serialVersionUID = 1L;
 
@@ -1020,6 +1024,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	public void setClosedToInput(boolean closed) {
 		if (closed) {
 			updateLine.keepKeyboard(); // before the wait takes it
+			if (shown.noPlanComing) { // one is tried again
+				shown.noPlanComing = false;
+				if (shown.planned == null && !shown.blocked.isEmpty()) {
+					shown.planOnTheWay = true;
+					canvas.beliefsChanged();
+					refresh();
+				}
+			}
 		}
 		window.setUpdating(closed);
 	}
@@ -1148,6 +1160,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void failed(Throwable why) {
+		shown.noPlanComing = true; // until an update runs again
 		if (shown.planOnTheWay) { // no plan comes: the cards say what to do about it
 			shown.planOnTheWay = false;
 			canvas.beliefsChanged();
@@ -1276,12 +1289,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		private String openDecision;
 		/** Whether what follows an open decision has no numbers only until the update has the plan. */
 		private boolean planOnTheWay;
+		/** Whether the last update failed, so that no plan comes before another one runs. */
+		private boolean noPlanComing;
 		/** The decisions that evidence under an open decision leaves without expected values, and why (#3528). */
 		private Map<DecisionNode, MissingUtilities> missing = Collections.emptyMap();
 		/** What the beliefs counted when the plan was calculated; null before it is. */
 		private Map<TreeVariable, Observation> planned;
 
 		private void forget() {
+			noPlanComing = false;
 			takePlanAway();
 			beliefs.clear();
 			rankings.clear();
@@ -1307,7 +1323,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				best = BestPlan.of((ProbabilisticNetwork) window.getSingleEntityNetwork());
 				without = MissingUtilities.of(window.getSingleEntityNetwork());
 			} catch (RuntimeException | OutOfMemoryError | StackOverflowError e) { // the beliefs are ready, and stay
-				Debug.println(NetworkBeliefs.class, "There is no best plan", e);
+				if (!(e instanceof IllegalStateException)) { // that one says that it can't be calculated, which is no fault
+					LOG.log(Level.WARNING, "The best plan could not be calculated", e);
+				}
 				best = null; // half a plan would show a number that is wrong
 				failed = true;
 			}
@@ -1316,6 +1334,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			boolean none = failed;
 			return () -> {
 				takePlanAway();
+				noPlanComing = false;
 				planned = counted;
 				plan = newPlan;
 				missing = newMissing;
@@ -1339,7 +1358,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** Until the plan is there, no card says why numbers are missing: there is nothing for the user to do. */
 		private void waitForPlan() {
 			blockWhatFollows();
-			planOnTheWay = true;
+			planOnTheWay = !noPlanComing;
 		}
 
 		/**
