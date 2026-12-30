@@ -220,6 +220,14 @@ public class PanelSectionTest {
 				window[0].setPanelSection(section); // a second call asks again
 				assertSame(a, asked.get(asked.size() - 1));
 				assertTrue(panel.getSectionBox().isVisible());
+				window[0].getBeliefs().getCanvas().setSelectedNodes(java.util.Collections.emptyList());
+			});
+			assertTheOpenViewHasIt(window[0]);
+			EdtTestSupport.runOnEdt(() -> window[0].setPanelSection(section)); // Beliefs is open: Model must not take it from there
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				SidePanel panel = window[0].getBeliefs().getPanel();
+				assertSame("after a call in Beliefs", panel.getSectionBox(), field.getParent());
 				window[0].setPanelSection(null);
 				assertFalse(panel.getSectionBox().isVisible());
 				assertEquals(0, panel.getSectionBox().getComponentCount());
@@ -234,6 +242,33 @@ public class PanelSectionTest {
 				frame[0].dispose();
 				FlatLaf.setGlobalExtraDefaults(null);
 				UIManager.setLookAndFeel(lookBefore);
+			});
+		}
+	}
+
+	/** Model and Beliefs have a box each: the view that is open has the component, also if the plug-in returns one for both. */
+	private void assertTheOpenViewHasIt(NetworkWindow window) throws Throwable {
+		for (int turn = 0; turn < 4; turn++) {
+			boolean beliefs = turn % 2 == 1;
+			String view = (beliefs ? "Beliefs " : "Model ") + turn;
+			EdtTestSupport.runOnEdt(() -> {
+				if (beliefs) {
+					assertTrue(window.getController().compileNetwork());
+					window.changeToPNCompilationPane();
+				} else {
+					window.changeToPNEditionPane();
+				}
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				SidePanel panel = beliefs ? window.getBeliefs().getPanel() : window.getNetWindowEdition().getModelColumns().getNodePanel();
+				(beliefs ? window.getBeliefs().getColumns() : window.getNetWindowEdition().getModelColumns()).setPanelOpen(true);
+				panel.validate();
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				SidePanel panel = beliefs ? window.getBeliefs().getPanel() : window.getNetWindowEdition().getModelColumns().getNodePanel();
+				assertSame(view, panel.getSectionBox(), field.getParent());
 			});
 		}
 	}

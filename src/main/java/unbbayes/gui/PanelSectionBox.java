@@ -2,7 +2,9 @@ package unbbayes.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Font;
+import java.awt.event.HierarchyEvent;
 
 import javax.swing.Action;
 import javax.swing.BorderFactory;
@@ -21,8 +23,10 @@ class PanelSectionBox extends JPanel {
 	private static final long serialVersionUID = 1L;
 
 	private final JLabel heading = new JLabel();
-	private transient PanelSection section;
-	private transient Node node;
+	/** What is wanted here, and what was asked for last: they differ while the panel is out of sight. */
+	private transient PanelSection section, askedSection;
+	private transient Node node, askedNode;
+	private transient Component content;
 
 	PanelSectionBox() {
 		super(new BorderLayout(0, UIScale.scale(6)));
@@ -30,6 +34,11 @@ class PanelSectionBox extends JPanel {
 		setOpaque(false);
 		setVisible(false);
 		applyTheme();
+		addHierarchyListener(e -> {
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+				ask();
+			}
+		});
 	}
 
 	/**
@@ -41,20 +50,34 @@ class PanelSectionBox extends JPanel {
 	 * @param several true if several nodes are selected: then nothing is shown
 	 */
 	void show(PanelSection now, Node about, boolean several) {
-		PanelSection wanted = several ? null : now;
-		if (wanted == section && about == node) { // by identity: two nodes with the same name are equal
+		section = several ? null : now;
+		node = about;
+		ask();
+	}
+
+	/**
+	 * Asks the plug-in, if the section or the node is another one, or if the component isn't here any more: <i>Model</i> and
+	 * <i>Beliefs</i> have a box each, a plug-in may return the same component to both, and a component is in one place only.
+	 * For the same reason a panel that is out of sight doesn't ask; it does when it is shown.
+	 */
+	private void ask() {
+		Container place = getParent();
+		if (section != null && place != null && !place.isShowing()) {
 			return;
 		}
-		section = wanted;
-		node = about;
+		if (section == askedSection && node == askedNode && (content == null || content.getParent() == this)) { // by identity
+			return;
+		}
+		askedSection = section;
+		askedNode = node;
 		removeAll();
-		Component content = wanted == null ? null : wanted.getContent(about);
+		content = section == null ? null : section.getContent(node);
 		if (content != null) {
-			heading.setText(wanted.getTitle());
+			heading.setText(section.getTitle());
 			JPanel line = new JPanel(new BorderLayout());
 			line.setOpaque(false);
 			line.add(heading, BorderLayout.LINE_START);
-			Action action = wanted.getHeadingAction(about);
+			Action action = section.getHeadingAction(node);
 			if (action != null) {
 				JButton link = NodeValueList.link("");
 				link.setName("panelSectionLink");
@@ -63,7 +86,7 @@ class PanelSectionBox extends JPanel {
 			}
 			add(line, BorderLayout.NORTH);
 			add(content, BorderLayout.CENTER);
-			getAccessibleContext().setAccessibleName(wanted.getTitle());
+			getAccessibleContext().setAccessibleName(section.getTitle());
 		}
 		setVisible(content != null);
 		revalidate();
@@ -73,6 +96,8 @@ class PanelSectionBox extends JPanel {
 	/** Forgets what is shown, so that the next {@link #show} asks the plug-in again. */
 	void forget() {
 		show(null, null, false);
+		askedSection = null; // also if nothing was shown
+		askedNode = null;
 	}
 
 	@Override

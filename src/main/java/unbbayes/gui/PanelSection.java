@@ -23,6 +23,7 @@ public interface PanelSection {
 
 	/**
 	 * What the section shows. It is asked again when another node is selected, and after {@link NetworkWindow#setPanelSection}.
+	 * It is also asked when <i>Model</i> or <i>Beliefs</i> is opened and its component is in the other one.
 	 * The same component may be returned each time. It should take its colours from the look and feel or from
 	 * {@code CanvasPalette}, and follow a change of theme.
 	 *
