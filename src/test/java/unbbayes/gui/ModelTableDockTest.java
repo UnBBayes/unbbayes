@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
 import java.awt.event.InputEvent;
+import javax.swing.Action;
 import javax.swing.JViewport;
 import javax.swing.JScrollPane;
 import java.awt.event.FocusEvent;
@@ -10,6 +11,7 @@ import java.util.List;
 import javax.accessibility.AccessibleContext;
 import unbbayes.actions.NumericNodes;
 import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import javax.swing.KeyStroke;
@@ -18,6 +20,7 @@ import javax.swing.table.JTableHeader;
 import java.awt.FontMetrics;
 import java.awt.Font;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -49,6 +52,9 @@ import javax.swing.UIManager;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import javax.swing.ScrollPaneConstants;
+import unbbayes.prs.Edge;
+import javax.swing.JList;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
@@ -194,6 +200,234 @@ public class ModelTableDockTest {
 			}
 		}
 		return found;
+	}
+
+	/** A wide table keeps the names beside its numbers, wide enough for the names above, and Total stays under them. */
+	@Test
+	public void aWideTableKeepsTheNamesAndTheWordTotalInPlace() throws Throwable {
+		open("new", new FlatLightLaf(), wide());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Result"))));
+		settle();
+		int[] before = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, window.getTable().getTable());
+			assertNotNull("the names have a column of their own", scroll.getRowHeader());
+			JTable names = keptNames(window.getTable().getTable());
+			int needed = names.getFontMetrics(names.getFont().deriveFont(Font.BOLD))
+					.stringWidth("Quality of the seismic structure 1");
+			assertTrue("as wide as the names above", scroll.getRowHeader().getWidth() >= needed);
+			JTable corner = (JTable) scroll.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER);
+			assertEquals("a row of names for each row of the heading",
+					window.getTable().getTable().getTableHeader().getPreferredSize().height,
+					corner.getRowHeight() * corner.getRowCount(), corner.getRowCount());
+			ColumnTotals totals = (ColumnTotals) named(dock(), "modelTableTotals");
+			before[0] = totals.wordLeft();
+			assertTrue("Total stands under the names",
+					before[0] < SwingUtilities.convertPoint(scroll.getViewport(), 0, 0, totals).x);
+			scroll.getHorizontalScrollBar().setValue(scroll.getHorizontalScrollBar().getMaximum());
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("and stays there while the table scrolls", before[0],
+				((ColumnTotals) named(dock(), "modelTableTotals")).wordLeft()));
+	}
+
+	/** The table's own first column has no width while the names are beside it: no key and no selection reaches it. */
+	@Test
+	public void noKeyReachesTheColumnThatIsOutOfSight() throws Throwable {
+		open("new", new FlatLightLaf(), wide());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Result"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			for (String key : new String[] {"selectPreviousColumn", "selectFirstColumn",
+					"selectPreviousColumnExtendSelection", "selectFirstColumnExtendSelection", "numberBefore"}) {
+				table.changeSelection(0, 1, false, false);
+				Action action = table.getActionMap().get(key);
+				action.actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, key));
+				assertTrue(key, table.getSelectedColumn() != 0);
+				assertTrue(key + " lead", table.getColumnModel().getSelectionModel().getLeadSelectionIndex() != 0);
+			}
+			table.selectAll();
+			assertEquals("all the numbers", 1, table.getSelectedColumns()[0]);
+			table.changeSelection(0, 0, false, false);
+			assertEquals(1, table.getSelectedColumn());
+		});
+	}
+
+	@Test
+	public void namesArePastedIntoTheKeptColumn() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable names = keptNames(window.getTable().getTable());
+			names.changeSelection(0, 0, false, false);
+			paste(names, "sim\nnao\n");
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("sim", node("D").getStateAt(0));
+			assertEquals("nao", node("D").getStateAt(1));
+			assertEquals("sim", keptNames(window.getTable().getTable()).getValueAt(0, 0));
+		});
+	}
+
+	/** Select all and Copy takes the names along, which stand beside the table, and the block can be pasted back. */
+	@Test
+	public void aCopyOfWholeRowsHasTheNames() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("D"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.selectAll();
+			String all = copy(table);
+			assertTrue(all, all.startsWith("yes\t") && all.contains("\nno\t"));
+			for (String key : new String[] {"selectPreviousColumn", "selectFirstColumn",
+					"selectPreviousColumnExtendSelection", "selectFirstColumnExtendSelection"}) {
+				table.changeSelection(0, 1, false, false);
+				press(table, key);
+				assertFalse(key + " " + copy(table), copy(table).startsWith("yes"));
+			}
+			table.changeSelection(0, 2, false, false);
+			press(table, "selectFirstColumnExtendSelection");
+			assertFalse("a part of a row: " + copy(table), copy(table).startsWith("yes"));
+			table.changeSelection(0, table.getColumnCount() - 1, false, false);
+			press(table, "selectFirstColumnExtendSelection");
+			assertTrue(copy(table), copy(table).startsWith("yes\t"));
+			table.changeSelection(0, 1, false, false);
+			assertFalse(copy(table), copy(table).startsWith("yes"));
+			table.changeSelection(1, 2, false, true);
+			assertFalse("a block of numbers", copy(table).startsWith("yes"));
+			float second = tableOf("D").getValue(2);
+			table.changeSelection(0, 1, false, false);
+			paste(table, all.replace("0.9", "0.7").replace("\t0.1", "\t0.3"));
+			assertEquals("yes", node("D").getStateAt(0));
+			assertEquals(0.7f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(second, tableOf("D").getValue(2), 1e-6f);
+		});
+	}
+
+	private static void press(JTable table, String key) {
+		table.getActionMap().get(key).actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, key));
+	}
+
+	private static String copy(JTable table) {
+		KeyStroke key = KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+		table.getActionForKeyStroke(key).actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, "Copy"));
+		try {
+			return (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+		} catch (Exception e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** The list marks each table that has to be corrected, and the mark goes when the table is right again. */
+	@Test
+	public void theListMarksAWrongTableUntilItIsRight() throws Throwable {
+		open("new", new FlatLightLaf(), wide());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Result"))));
+		settle();
+		assertFalse(rowOf("Result").contains("adds up to"));
+		EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt("0.9", window.getTable().getTable().getRowCount() - 2, 1));
+		settle();
+		assertTrue(rowOf("Result"), rowOf("Result").contains("adds up to"));
+		EdtTestSupport.runOnEdt(() -> window.getTable().getTable().setValueAt("0.5", window.getTable().getTable().getRowCount() - 2, 1));
+		settle();
+		assertFalse(rowOf("Result"), rowOf("Result").contains("adds up to"));
+	}
+
+	/** @return the table of names that stays beside this one while it scrolls */
+	private static JTable keptNames(JTable table) {
+		JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
+		return (JTable) ((JViewport) scroll.getRowHeader().getView()).getView();
+	}
+
+	/** @return what a screen reader reads for the node's row of the list */
+	@SuppressWarnings("unchecked")
+	private String rowOf(String name) throws Throwable {
+		String[] read = new String[1];
+		EdtTestSupport.runOnEdt(() -> {
+			JList<Node> list = (JList<Node>) named(window.getNetWindowEdition().getModelColumns(), "nodes");
+			read[0] = ((JComponent) list.getCellRenderer().getListCellRendererComponent(list, node(name), 0, false, false))
+					.getAccessibleContext().getAccessibleName();
+		});
+		return read[0];
+	}
+
+	/** Averages learned for a node without states come from the data: the title line says so and no cell takes a number. */
+	@Test
+	public void numbersFromDataCantBeTypedOver() throws Throwable {
+		open("new", new FlatLightLaf(), naive());
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Length"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("These numbers come from the data and can't be changed here.",
+					((JLabel) named(dock(), "modelTableProblem")).getText());
+			assertFalse(window.getTable().getTable().editCellAt(1, 1));
+			assertFalse(named(dock(), "modelTableFill").isVisible());
+		});
+	}
+
+	/** Result depends on two nodes with long names and many states, which makes a table of 36 columns. */
+	private static ProbabilisticNetwork wide() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("wide");
+		ProbabilisticNode result = chance(net, "Result", 2);
+		for (int i = 1; i <= 2; i++) {
+			ProbabilisticNode parent = chance(net, "Cause" + i, 6);
+			parent.setDescription("Quality of the seismic structure " + i);
+			parent.setName("Quality of the seismic structure " + i);
+			Edge edge = new Edge(parent, result);
+			try {
+				net.addEdge(edge);
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		}
+		PotentialTable table = result.getProbabilityFunction();
+		for (int i = 0; i < table.tableSize(); i++) {
+			table.setValue(i, 0.5f);
+		}
+		return net;
+	}
+
+	private static ProbabilisticNode chance(ProbabilisticNetwork net, String name, int states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		for (int i = 0; i < states; i++) {
+			node.appendState("s" + i);
+		}
+		node.getProbabilityFunction().addVariable(node);
+		PotentialTable table = node.getProbabilityFunction();
+		for (int i = 0; i < table.tableSize(); i++) {
+			table.setValue(i, 1f / states);
+		}
+		node.setPosition(100 + 150 * net.getNodeCount(), 100);
+		net.addNode(node);
+		return node;
+	}
+
+	private static ProbabilisticNetwork naive() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("naive");
+		ProbabilisticNode kind = chance(net, "Kind", 2);
+		ProbabilisticNode length = new ProbabilisticNode();
+		length.setName("Length");
+		length.setMean(new double[] {1.5, 2.5});
+		length.setStandardDeviation(new double[] {0.1, 0.2});
+		length.setPosition(100, 250);
+		net.addNode(length);
+		try {
+			net.addEdge(new Edge(kind, length));
+		} catch (Exception e) {
+			throw new AssertionError(e);
+		}
+		return net;
 	}
 
 	private Node node(String name) {
@@ -595,7 +829,8 @@ public class ModelTableDockTest {
 			FontMetrics bold = header.getFontMetrics(header.getFont().deriveFont(Font.BOLD));
 			for (int i = 1; i < tableOf("D").getVariablesSize(); i++) {
 				String name = NamesPreference.fullNameOf((Node) tableOf("D").getVariableAt(i));
-				assertTrue(name + " is not cut off", window.getTable().getTable().getColumnModel().getColumn(0).getWidth()
+				// the column that shows is the one that stays beside the numbers
+				assertTrue(name + " is not cut off", keptNames(window.getTable().getTable()).getColumnModel().getColumn(0).getWidth()
 						> bold.stringWidth(name));
 			}
 		});
@@ -813,9 +1048,9 @@ public class ModelTableDockTest {
 		settle();
 		for (String block : new String[] { "no\t0.2\nyes\t0.8\n", "maybe\t0.2\nmaybe\t0.8\n" }) {
 			EdtTestSupport.runOnEdt(() -> {
-				JTable table = window.getTable().getTable();
-				table.changeSelection(0, 0, false, false);
-				paste(table, block);
+				JTable names = keptNames(window.getTable().getTable());
+				names.changeSelection(0, 0, false, false);
+				paste(names, block);
 			});
 			settle();
 			EdtTestSupport.runOnEdt(() -> {
@@ -866,13 +1101,14 @@ public class ModelTableDockTest {
 			table.changeSelection(0, 1, false, false);
 			assertTrue(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_5, '5')));
 			table.getCellEditor().cancelCellEditing(); // the number's arrows are on the field now
-			table.changeSelection(0, 0, false, false);
-			assertTrue(table.editCellAt(0, 0));
-			JTextField name = (JTextField) table.getEditorComponent();
+			JTable names = keptNames(window.getTable().getTable());
+			names.changeSelection(0, 0, false, false);
+			assertTrue(names.editCellAt(0, 0));
+			JTextField name = (JTextField) names.getEditorComponent();
 			for (int key : new int[] { KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT }) {
 				assertFalse(String.valueOf(name.getInputMap().get(KeyStroke.getKeyStroke(key, 0))).startsWith("cell"));
 			}
-			table.getCellEditor().cancelCellEditing();
+			names.getCellEditor().cancelCellEditing();
 			table.changeSelection(0, 1, false, false);
 			assertFalse(table.editCellAt(0, 1, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0,
 					InputEvent.META_DOWN_MASK, KeyEvent.VK_S, 's')));

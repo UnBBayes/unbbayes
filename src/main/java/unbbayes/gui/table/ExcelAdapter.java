@@ -89,7 +89,11 @@ public class ExcelAdapter implements ActionListener {
 						"Invalid Copy Selection", JOptionPane.ERROR_MESSAGE);
 				return;
 			}
+			boolean names = TableKeys.namesAsked(jTable1) && colsselected[0] == 1; // they stand beside the table (#2987)
 			for (int i = 0; i < numrows; i++) {
+				if (names) {
+					sbf.append(CptTableModel.exactText(jTable1, rowsselected[i], 0)).append('\t');
+				}
 				for (int j = 0; j < numcols; j++) {
 					// all decimals, not only those shown (#4426)
 					sbf.append(CptTableModel.exactText(jTable1, rowsselected[i], colsselected[j]));
@@ -133,7 +137,11 @@ public class ExcelAdapter implements ActionListener {
 		List<String[]> lines = new ArrayList<String[]>();
 		String refusal = null;
 		// split, not StringTokenizer: an empty cell or row keeps its place (issue #4505)
-		for (String row : text.split("\r\n|\r|\n")) {
+		String[] rows = text.split("\r\n|\r|\n");
+		if (startCol == 1 && TableKeys.namesAreBeside(jTable1)) {
+			dropNames(rows, startRow);
+		}
+		for (String row : rows) {
 			String[] line = row.split("\t", -1);
 			for (int j = 0; j < line.length; j++) {
 				if (refusal == null && !line[j].isEmpty() && isInside(startRow + lines.size(), startCol + j)
@@ -166,6 +174,23 @@ public class ExcelAdapter implements ActionListener {
 					jTable1.setValueAt(lines.get(i)[j], startRow + i, startCol + j);
 				}
 			}
+		}
+	}
+
+	/**
+	 * Takes the names off a block whose rows start with each row's own name and are as wide as the table with them: a copy of
+	 * whole rows, pasted back where the numbers are.
+	 */
+	private void dropNames(String[] rows, int startRow) {
+		for (int i = 0; i < rows.length; i++) {
+			String[] cells = rows[i].split("\t", -1);
+			if (cells.length != jTable1.getColumnCount() || startRow + i >= jTable1.getRowCount()
+					|| !cells[0].trim().equals(String.valueOf(jTable1.getValueAt(startRow + i, 0)))) {
+				return;
+			}
+		}
+		for (int i = 0; i < rows.length; i++) {
+			rows[i] = rows[i].substring(rows[i].indexOf('\t') + 1);
 		}
 	}
 

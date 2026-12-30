@@ -135,6 +135,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodePanelValuesOne","1 caso: {0}"},
 		{"modelTableValue","Valor"},
 		{"modelTableValuesMean","Qualquer número. Quanto maior, melhor: um custo é um número abaixo de zero."},
+		{"modelTableFromData","Estes números vêm dos dados e não podem ser alterados aqui."},
 		{"modelTableDecisionMean","Uma decisão não tem probabilidades: quem decide é você. Crenças mostra qual opção é a melhor."},
 		{"nodePanelEdit","Editar\u2026"},
         {"nodePanelTable","Tabela de probabilidades"},

@@ -115,6 +115,8 @@ class ModelTableDock extends JPanel {
 	private final Timer watch = new Timer(300, e -> lookAtRefusal());
 	/** the node whose table is here, or null */
 	private Node owned;
+	/** whether the numbers here were learned for a node without states, which can't be typed over */
+	private boolean fromData;
 	/** what {@link #say} shows, or null */
 	private String said;
 	private final KeyEventDispatcher nextKey = e -> {
@@ -340,6 +342,9 @@ class ModelTableDock extends JPanel {
 
 	/** @return why the table that is shown can't be changed, or null if it can */
 	private String calculated() {
+		if (fromData) {
+			return words.getString("modelTableFromData");
+		}
 		return numbers == null || numbers.getVariablesSize() == 0 ? null
 				: CptTableModel.tableRefusal((Node) numbers.getVariableAt(0));
 	}
@@ -428,6 +433,9 @@ class ModelTableDock extends JPanel {
 			JTable table = (JTable) ((JScrollPane) in).getViewport().getView();
 			table.getModel().addTableModelListener(changed);
 			listened.add(table.getModel());
+			if (fromData) {
+				table.setDefaultEditor(Object.class, null); // a typed number wouldn't be kept; selecting and copying stay
+			}
 			table.putClientProperty(CptTableListener.SAY, (Consumer<String>) this::say);
 			TableKeys.install(table);
 			followNextPage(table);
@@ -536,8 +544,9 @@ class ModelTableDock extends JPanel {
 		forgetTables();
 		unsay();
 		content = table;
-		numbers = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode
-				? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
+		boolean chance = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode;
+		fromData = chance && owner.getStatesSize() == 0; // an average and a deviation for each class, such as of Naive Bayes
+		numbers = chance && !fromData ? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
 		if (content != null) {
 			askForItsRows(content);
 			place.add(content, BorderLayout.CENTER);
