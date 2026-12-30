@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -57,15 +57,9 @@
       "column": "Now"
     },
     {
-      "id": "learning-1.18.1",
-      "project": "learning",
-      "name": "Learning 1.18.1 · Virtual Evidence Learning works again",
-      "column": "Now"
-    },
-    {
-      "id": "web-1.3.0",
+      "id": "web-1.4.0",
       "project": "web",
-      "name": "Web 1.3.0 · Model gallery",
+      "name": "Web 1.4.0 · Class mode, gallery and homework",
       "column": "Now"
     },
     {
@@ -157,9 +151,9 @@
       "column": "Later"
     },
     {
-      "id": "web-1.4.0",
+      "id": "web-1.5.0",
       "project": "web",
-      "name": "Web 1.4.0 · Homework for a class",
+      "name": "Web 1.5.0 · Gallery publishing",
       "column": "Next"
     },
     {
@@ -246,6 +240,20 @@
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "web-1.2.1",
+      "project": "web",
+      "name": "Web 1.2.1 · No edit lost on a reload",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "learning-1.18.1",
+      "project": "learning",
+      "name": "Learning 1.18.1 · Virtual Evidence Learning works again",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "mebn-learning-0.5.0",
