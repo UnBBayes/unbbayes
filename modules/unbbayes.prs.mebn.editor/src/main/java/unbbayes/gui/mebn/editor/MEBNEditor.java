@@ -136,6 +136,7 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
  */
 public class MEBNEditor extends JPanel {
 
+	private static final int LONGEST_LOSS = 8;
 	private static final long serialVersionUID = 1L;
 
 	/** How many of the side bar's tabs are the editor's own; the plug-ins' come after them. */
@@ -885,9 +886,10 @@ public class MEBNEditor extends JPanel {
 			if (element instanceof MFrag) {
 				MFrag mfrag = (MFrag) element;
 				String question = words.get("deleteMFrag", mfrag.getName());
+				String lost = lossOf(mfrag.getNodes());
 				String formulas = FormulaQuestion.about(Collections.singleton(mfrag));
-				if (!mfrag.getNodes().isEmpty()
-						&& !confirmed(formulas == null ? question : question + "\n" + formulas)) {
+				if (!mfrag.getNodes().isEmpty() && !confirmed(question + (lost == null ? "" : "\n" + lost)
+						+ (formulas == null ? "" : "\n\n" + formulas))) {
 					return;
 				}
 				int observations = observationsOf(mfrag.getNodes());
@@ -896,8 +898,9 @@ public class MEBNEditor extends JPanel {
 				sayDeleted(words.get("deleted", mfrag.getName()), observations);
 			} else {
 				Node node = (Node) element;
-				String formulas = FormulaQuestion.about(Collections.singleton(node));
-				if (formulas != null && !confirmed(formulas)) {
+				String question = deletionQuestion(words.get("deleteNodeQuestion", Part.label(node, words)),
+						Collections.singleton(node));
+				if (question != null && !confirmed(question)) {
 					return;
 				}
 				String name = Part.label(node, words);
@@ -2543,8 +2546,10 @@ public class MEBNEditor extends JPanel {
 				name = Part.label(shape.getNode(), words);
 			}
 		}
-		String formulas = FormulaQuestion.about(elements); // one question for all of them; arcs aren't in formulas
-		if (formulas != null && !confirm.test(formulas)) {
+		// one question for all of them
+		String question = deletionQuestion(elements.size() == 1 ? words.get("deleteNodeQuestion", name)
+				: words.get("deleteManyQuestion", elements.size()), elements);
+		if (question != null && !confirmed(question)) {
 			return false;
 		}
 		int observations = observationsOf(elements);
@@ -2556,6 +2561,62 @@ public class MEBNEditor extends JPanel {
 		controller.unselectAll();
 		sayDeleted(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()), observations);
 		return true;
+	}
+
+	/**
+	 * @return the question before these are deleted; null when nothing that somebody wrote or observed is lost, and no formula or
+	 *         input node that stays uses them
+	 */
+	private String deletionQuestion(String opening, Collection<?> elements) {
+		String lost = lossOf(elements);
+		String formulas = FormulaQuestion.about(elements); // arcs aren't in formulas
+		if (lost == null) {
+			return formulas;
+		}
+		return opening + "\n" + lost + "\n" + words.get("cantUndo") + (formulas == null ? "" : "\n\n" + formulas);
+	}
+
+	/**
+	 * A deletion can't be undone (#4769).
+	 *
+	 * @return in lines, the tables that somebody wrote and the observations that go with these nodes, and the tables of the nodes
+	 *         that stay and name one of them; null when there are none
+	 */
+	private String lossOf(Collection<?> elements) {
+		Set<Object> gone = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()); // nodes with one name are equal
+		gone.addAll(elements);
+		List<String> own = new ArrayList<String>(), others = new ArrayList<String>();
+		for (Object element : elements) {
+			if (!(element instanceof ResidentNode)) {
+				continue;
+			}
+			ResidentNode node = (ResidentNode) element;
+			String table = node.getTableFunction();
+			boolean written = table != null && !table.trim().isEmpty() && !nodeEdits.getNumbers().hasStartingDistribution(node);
+			int found = evidence.of(node).size();
+			if (written || found > 0) {
+				String observations = found == 0 ? null : words.count("lostObservations", found);
+				own.add(!written ? words.get("lostObserved", Part.label(node, words), observations)
+						: found == 0 ? words.get("lostTable", Part.label(node, words))
+								: words.get("lostTableAndObserved", Part.label(node, words), observations));
+			}
+			String users = nodeEdits.getNumbers().tablesNaming(node).stream().filter(child -> !gone.contains(child))
+					.map(ResidentNode::getName).collect(Collectors.joining(", "));
+			if (!users.isEmpty()) {
+				others.add(words.get("tablesUse", Part.label(node, words), users));
+			}
+		}
+		if (own.isEmpty() && others.isEmpty()) {
+			return null;
+		}
+		List<String> lines = new ArrayList<String>(own);
+		lines.addAll(others);
+		if (lines.size() > LONGEST_LOSS) { // a dialog doesn't scroll
+			int more = lines.size() - LONGEST_LOSS + 1;
+			lines.subList(LONGEST_LOSS - 1, lines.size()).clear();
+			lines.add(words.get("andMoreLost", more));
+		}
+		return (own.isEmpty() ? "" : words.get("youLose") + "\n") + String.join("\n", lines);
 	}
 
 	/** @return how many observations go when these elements are deleted */
