@@ -482,4 +482,21 @@ class HomeworkTest {
 					.matches("(user|guest):.+"));
 		}
 	}
+
+	/** A condition for switching homework on (Uber TL on #3892): trouble is answered with the switch, not a rollback. */
+	@Test
+	void copiesStillOpenAndAreKeptWithTheSwitchOff() throws Exception {
+		TestBrowser teacher = signedIn("Ana");
+		String link = linkOf(teacher, network(teacher));
+		TestBrowser student = guest();
+		String copy = copy(student, link, "Gil");
+
+		TestBrowser later = new TestBrowser(); // the same browser, at the server with the switch off and the same database
+		later.cookies.putAll(student.cookies);
+
+		assertEquals(200, later.send("GET", "/api/networks/" + copy, null).statusCode());
+		assertFalse(OFF.context.getBean(OpLog.class)
+				.unchangedSince(Ownership.State.GUEST, Instant.now().plus(Duration.ofDays(8))).contains(copy),
+				"the 7-day rule leaves it");
+	}
 }
