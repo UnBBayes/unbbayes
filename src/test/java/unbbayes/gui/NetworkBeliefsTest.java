@@ -362,6 +362,59 @@ public class NetworkBeliefsTest {
 				.collect(Collectors.joining(", "));
 	}
 
+	/** Which choices the numbers assume, in the tooltip, the panel and for a screen reader (#2993). */
+	@Test
+	public void aNodeAfterTwoDecisionsNamesBothChoices() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/car_buyer.net");
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			Node result = network.getNodes().stream().filter(node -> node.getName().equals("C6")).findFirst().get(); // R2: Test 2 result
+			assertEquals("These numbers assume T1: Do test 1? = \u201ctransmission\u201d, and then the best choice in T2: Do test 2? for each result.",
+					beliefs().getAssumedSentence(result));
+		});
+	}
+
+	/** A decision that shows no number has no numbers that could assume a choice (#2993). */
+	@Test
+	public void aDecisionWithTooManyResultsAssumesNothing() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("many results");
+		int results = 101;
+		Node first = addNode(network, new DecisionNode(), "First", 2), seen = addNode(network, new ProbabilisticNode(), "Seen", results);
+		Node second = addNode(network, new DecisionNode(), "Second", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { first, seen }, { first, second }, { seen, second }, { first, utility }, { second, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 1f / results);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < 4; i++) {
+			utilities.setValue(i, 10 * (i + 1));
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("These numbers assume the best choice: First = \u201cs1\u201d.", beliefs().getAssumedSentence(seen));
+			assertNull(beliefs().getAssumedSentence(second));
+		});
+	}
+
+	private static Node addNode(ProbabilisticNetwork network, Node node, String name, int states) {
+		node.setName(name);
+		for (int i = 0; i < states; i++) {
+			node.appendState("s" + i);
+		}
+		if (node instanceof ProbabilisticNode) {
+			((ProbabilisticNode) node).getProbabilityFunction().addVariable((ProbabilisticNode) node);
+		} else if (node instanceof UtilityNode) {
+			((UtilityNode) node).getProbabilityFunction().addVariable((UtilityNode) node);
+		}
+		network.addNode(node);
+		return node;
+	}
+
 	/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
 	@Test
 	public void aClickOnAnOptionDecidesIt() throws Throwable {
@@ -377,8 +430,20 @@ public class NetworkBeliefsTest {
 			assertEquals("Expected value 22.5. The other option, \u201cno\u201d, has 20.0: 2.5 less.", said("decisionSentence"));
 			assertEquals("These numbers assume the best choice in Drill? afterwards.\nThe nodes that come later show what follows from the best choice.",
 					said("decisionAssumes"));
+			assertEquals("nothing comes before it", "", said("assumedChoices"));
 			beliefs().choose(drill); // only the utility comes after it
+			assertEquals("These numbers assume the best choice: Seismic test? = \u201cyes\u201d.", said("assumedChoices"));
 			assertEquals("", said("decisionAssumes"));
+			Node structure = network.getNode("Seismic");
+			beliefs().choose(structure);
+			assertEquals("These numbers assume the best choice: Seismic test? = \u201cyes\u201d.", said("assumedChoices"));
+			assertEquals(said("assumedChoices"), beliefs().getAssumedSentence(structure));
+			BeliefCanvas canvas = beliefs().getCanvas();
+			canvas.setShapes(Collections.singleton(structure), true);
+			String heard = canvas.getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.endsWith("%. " + said("assumedChoices")));
+			assertFalse(heard, heard.contains(".:"));
+			canvas.setShapes(Collections.singleton(structure), false);
 		});
 		click("Test", 0);
 		await(() -> test.hasEvidence());
