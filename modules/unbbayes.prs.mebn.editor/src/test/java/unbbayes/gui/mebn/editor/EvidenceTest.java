@@ -56,6 +56,7 @@ import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.FindingsLoad;
@@ -1239,6 +1240,47 @@ public class EvidenceTest {
 			assertTrue(ticked(1));
 			assertTrue("nothing of the user's is lost: " + asked, asked.isEmpty());
 		});
+	}
+
+	/** The reviewer's case: a file brings a name that a new entity may not have, and the next set can't be read. */
+	@Test
+	public void aSetThatCannotBeReadKeepsEveryEntityItsOrderAndUndo() throws Exception {
+		File odd = folder.newFile("odd.plm"), broken = folder.newFile("broken.plm");
+		String situation = new String(Files.readAllBytes(SITUATION.toPath()), StandardCharsets.UTF_8);
+		Files.write(odd.toPath(), (situation + "\n(assert (Starship_label exists))\n").getBytes(StandardCharsets.UTF_8));
+		Files.write(broken.toPath(), "(assert (ST_s".getBytes(StandardCharsets.UTF_8));
+		on(() -> {
+			giveSets(broken);
+			load(odd);
+		});
+		String[] before = new String[1];
+		on(() -> {
+			assertTrue(held(), held().contains("exists"));
+			editor.getSideBar().setSelectedIndex(0);
+			editor.getModelTree().getCommands().open(model.getMFragByName("Starship_MFrag"));
+			press(all(editor, "arrange").get(0));
+		});
+		on(() -> {
+			assertTrue(editor.getCanvas().canUndo());
+			before[0] = held() + order();
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			assertEquals(1, asked.size());
+			assertEquals(before[0], held() + order());
+			assertTrue("nothing changed, so Undo stays", editor.getCanvas().canUndo());
+		});
+	}
+
+	private String order() {
+		StringBuilder all = new StringBuilder();
+		model.getObjectEntityContainer().getListEntityInstances().forEach(one -> {
+			if (one instanceof ObjectEntityInstanceOrdereable
+					&& ((ObjectEntityInstanceOrdereable) one).getPrev() != null) {
+				all.append(((ObjectEntityInstanceOrdereable) one).getPrev().getName()).append('<').append(one.getName()).append(' ');
+			}
+		});
+		return all.toString();
 	}
 
 	@Test

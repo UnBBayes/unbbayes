@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.editor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -93,7 +94,7 @@ final class AsOpened {
 
 	/**
 	 * Takes what the model and its knowledge base hold now away, and puts this back. An entity whose type, or an
-	 * observation whose node, is no longer in the model is left out.
+	 * observation whose node, is no longer in the model is left out. The names aren't checked again: the model held them.
 	 */
 	void restore(ModelController commands) throws Exception {
 		MultiEntityBayesianNetwork model = commands.getModel();
@@ -104,12 +105,10 @@ final class AsOpened {
 			if (!types.contains(instance.type)) {
 				continue;
 			}
-			if (instance.type.isOrdereable()) {
-				commands.createOrderableEntityInstance(instance.type, instance.name, null);
-			} else {
-				commands.createEntityInstance(instance.type, instance.name);
-			}
-			made.put(instance.name, model.getObjectEntityContainer().getEntityInstanceByName(instance.name));
+			ObjectEntityInstance one = instance.type.addInstance(instance.name);
+			model.getObjectEntityContainer().addEntityInstance(one);
+			model.getNamesUsed().add(instance.name);
+			made.put(instance.name, one);
 		}
 		for (Instance instance : instances) { // the order, once every entity is there
 			Object one = made.get(instance.name);
@@ -130,6 +129,36 @@ final class AsOpened {
 				commands.addFinding(observation.node, arguments, (Entity) value);
 			}
 		}
+	}
+
+	/**
+	 * Keeps the entities and observations themselves, not only what they say.
+	 *
+	 * @return what puts the same objects back, so that nothing that holds them, as an Undo step does, sees a change
+	 */
+	static Runnable keep(ModelController commands) {
+		MultiEntityBayesianNetwork model = commands.getModel();
+		List<ObjectEntityInstance> instances = new ArrayList<ObjectEntityInstance>(
+				model.getObjectEntityContainer().getListEntityInstances());
+		Map<ResidentNode, List<RandomVariableFinding>> findings = new LinkedHashMap<ResidentNode, List<RandomVariableFinding>>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			findings.put(node, new ArrayList<RandomVariableFinding>(node.getRandomVariableFindingList()));
+		}
+		boolean unsaved = model.hasUnsavedChanges();
+		return () -> {
+			commands.clearFindings();
+			for (ObjectEntityInstance instance : instances) {
+				((ObjectEntity) instance.getInstanceOf()).getInstanceList().add(instance);
+				model.getObjectEntityContainer().getListEntityInstances().add(instance);
+				model.getNamesUsed().add(instance.getName());
+			}
+			for (Map.Entry<ResidentNode, List<RandomVariableFinding>> one : findings.entrySet()) {
+				one.getKey().getRandomVariableFindingList().addAll(one.getValue());
+			}
+			if (!unsaved) {
+				model.markSaved();
+			}
+		};
 	}
 
 	@Override

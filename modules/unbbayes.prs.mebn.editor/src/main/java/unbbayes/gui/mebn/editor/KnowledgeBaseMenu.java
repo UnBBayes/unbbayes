@@ -253,6 +253,7 @@ class KnowledgeBaseMenu {
 				return;
 			}
 			commands.getKnowledgeBase(); // before anything is taken away: there may be none to load into
+			Runnable putBack = AsOpened.keep(commands);
 			boolean done = false;
 			FindingsLoad load = null;
 			try {
@@ -274,14 +275,14 @@ class KnowledgeBaseMenu {
 				done = true;
 			} finally {
 				if (!done) {
-					now.restore(commands);
+					putBack.run(); // nothing changed, so the Undo steps stay
 				} else {
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
 					loaded.clear();
 					loaded.add(one.file.getName());
+					host.modelChanged();
 				}
-				host.modelChanged();
 			}
 			sayLoaded(load, one.file.getName());
 		});
