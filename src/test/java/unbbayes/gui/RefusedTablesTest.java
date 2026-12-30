@@ -8,7 +8,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 
 import javax.swing.JButton;
-import javax.swing.JLabel;
+import javax.swing.text.JTextComponent;
+import javax.swing.AbstractButton;
 import java.awt.Container;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
@@ -240,7 +241,8 @@ public class RefusedTablesTest {
 			compile();
 			assertEquals("no message", 0, messages.size());
 			EdtTestSupport.runOnEdt(() -> {
-				assertEquals("! Not compiled: 2 columns in 2 tables don't add up to 1", ((JLabel) inLine("modelRefusalText")).getText());
+				assertEquals("Not compiled: 2 columns in 2 tables don't add up to 1",
+						((JTextComponent) inLine("modelRefusalText")).getText().trim());
 				JButton out = (JButton) inLine("modelRefusalButton");
 				assertEquals("Make them add up to 1 and compile", out.getText());
 				assertFalse("never the default", out.isDefaultCapable());
@@ -264,7 +266,8 @@ public class RefusedTablesTest {
 			values(wet, 0.9f, 0.9f, 1.2f, -0.2f);
 			compile();
 			EdtTestSupport.runOnEdt(() -> {
-				assertEquals("! Not compiled: a table needs correcting", ((JLabel) inLine("modelRefusalText")).getText());
+				assertEquals("Not compiled: a table needs correcting",
+						((JTextComponent) inLine("modelRefusalText")).getText().trim());
 				assertNull("only the user can correct it", inLine("modelRefusalButton"));
 				window.getTable().getTable().setValueAt("0.1", 1, 1);
 			});
@@ -338,14 +341,49 @@ public class RefusedTablesTest {
 		EdtTestSupport.settle();
 	}
 
+	/** The line's × takes it away, and so does Esc after the table was closed. */
+	@Test
+	public void theLineHasItsOwnCloseAndEscWorksWithTheTableClosed() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		try {
+			values(wet, 0.9f, 0.1f, 0.9f, 0.4f);
+			compile();
+			EdtTestSupport.runOnEdt(() -> {
+				ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+				assertFalse("the line has the only way out", named(dock, "modelTableRepair").isVisible());
+				((AbstractButton) inLine("modelRefusalClose")).doClick(0);
+				assertNull(inLine("modelRefusalText"));
+				assertTrue("back when the line is gone", named(dock, "modelTableRepair").isVisible());
+			});
+			press();
+			EdtTestSupport.runOnEdt(() -> {
+				ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+				((AbstractButton) named(dock, "modelTableClose")).doClick(0);
+				assertTrue(dock.getActionMap().get("closeTable").isEnabled());
+				dock.getActionMap().get("closeTable").actionPerformed(null);
+				assertNull(inLine("modelRefusalText"));
+			});
+		} finally {
+			System.clearProperty(WindowStyle.PROPERTY);
+		}
+	}
+
 	/** @return the part of the line above the canvas with this name, or null while the line isn't there */
 	private Component inLine(String name) {
-		for (Component part : window.getNetWindowEdition().getTableDock().getComponents()) {
-			if ("modelRefusal".equals(part.getName()) && part.isVisible()) {
-				for (Component in : ((Container) part).getComponents()) {
-					if (name.equals(in.getName())) {
-						return in;
-					}
+		UpdateLine line = window.getNetWindowEdition().getTableDock().getRefusalLine();
+		Component in = line.isVisible() ? named(line, name) : null;
+		return in != null && in.isVisible() ? in : null;
+	}
+
+	private static Component named(Component in, String name) {
+		if (name.equals(in.getName())) {
+			return in;
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				Component found = named(child, name);
+				if (found != null) {
+					return found;
 				}
 			}
 		}

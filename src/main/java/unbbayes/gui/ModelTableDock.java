@@ -97,10 +97,19 @@ class ModelTableDock extends JPanel {
 	/** the table of a chance node that is shown, or null */
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
-	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
+	private final TableModelListener changed = e -> SwingUtilities.invokeLater(() -> {
+		hideRefusal(); // the line speaks of the table as it was
+		check();
+	});
 	private Runnable whenChecked = () -> { };
 	/** why the network didn't compile, above the canvas; hidden while there is nothing to say */
-	private final JPanel refusal = new JPanel();
+	private final UpdateLine refusal;
+	/** what the button of that line does */
+	private Runnable wayOut;
+	/** the node whose table offers the same way out as the line, or null */
+	private Node onlyWrong;
+	/** told when the line comes and goes */
+	private Consumer<Boolean> whenRefused = shown -> { };
 	/** whether the network is still as the line found it; null while there is no line */
 	private BooleanSupplier stillSo;
 	/** looks while the line shows: an edit can come from Undo, the canvas or a plug-in, which don't pass here */
@@ -137,6 +146,13 @@ class ModelTableDock extends JPanel {
 		super(new BorderLayout());
 		this.canvas = canvas;
 		this.words = words;
+		refusal = new UpdateLine(words, () -> {
+			endEditing();
+			Runnable out = wayOut;
+			hideRefusal();
+			out.run();
+		}, this::hideRefusal);
+		refusal.setNames("modelRefusal");
 		split = new JSplitPane(JSplitPane.VERTICAL_SPLIT) {
 			private static final long serialVersionUID = 1L;
 
@@ -204,11 +220,6 @@ class ModelTableDock extends JPanel {
 		head.add(line, BorderLayout.CENTER);
 		head.add(end, BorderLayout.EAST);
 		place.add(head, BorderLayout.NORTH);
-		refusal.setName("modelRefusal");
-		refusal.setLayout(new BoxLayout(refusal, BoxLayout.LINE_AXIS));
-		refusal.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
-		refusal.setVisible(false);
-		add(refusal, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
 		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
 
@@ -219,7 +230,7 @@ class ModelTableDock extends JPanel {
 
 			@Override
 			public boolean isEnabled() {
-				return open; // while it is closed, Esc is for whoever else wants it
+				return open || stillSo != null; // else Esc is for whoever else wants it
 			}
 
 			@Override
@@ -383,7 +394,7 @@ class ModelTableDock extends JPanel {
 		}
 		List<TableCheck.Column> wrong = numbers == null ? Collections.emptyList() : TableCheck.wrongColumnsOf(numbers);
 		problem.setVisible(!wrong.isEmpty());
-		repair.setVisible(!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled()));
+		repair.setVisible(!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled()) && !(stillSo != null && owned == onlyWrong));
 		if (!wrong.isEmpty()) {
 			problem.setText("! " + problemText(wrong));
 			problem.setForeground(CanvasPalette.current().warning());
@@ -567,40 +578,41 @@ class ModelTableDock extends JPanel {
 	}
 
 	/**
-	 * Says above the canvas why the network didn't compile (#4250). The line goes away with the next change to the network, or
-	 * with Esc.
+	 * Says above the canvas why the network didn't compile (#4250). The line goes away with the next change to the network, with
+	 * its &times; or with Esc.
 	 *
 	 * @param button the words of the way out, or null when only the user can correct the tables
 	 * @param does what the way out does, for its tooltip; null with no button
+	 * @param only the one node whose table is wrong, or null when there are more
 	 * @param unchanged whether the network is still as it was when the compilation was refused
 	 */
-	void showRefusal(String text, String button, String does, Runnable wayOut, BooleanSupplier unchanged) {
-		refusal.removeAll();
-		JLabel says = new JLabel("! " + text);
-		says.setName("modelRefusalText");
-		says.setFont(says.getFont().deriveFont(Font.BOLD));
-		says.setForeground(CanvasPalette.current().warning());
-		says.getAccessibleContext().setAccessibleName(text);
-		says.setToolTipText(text); // whole, also when the window cuts it
-		refusal.add(says);
-		if (button != null) {
-			JButton out = new JButton(button);
-			out.setName("modelRefusalButton");
-			out.setToolTipText(does);
-			out.setDefaultCapable(false); // it changes numbers that the user typed
-			out.addActionListener(e -> {
-				endEditing();
-				hideRefusal();
-				wayOut.run();
-			});
-			refusal.add(Box.createHorizontalStrut(UIScale.scale(12)));
-			refusal.add(out);
-		}
+	void showRefusal(String text, String button, String does, Node only, Runnable out, BooleanSupplier unchanged) {
+		refusal.setSentence(text, button, does);
+		wayOut = out;
+		onlyWrong = button == null ? null : only;
 		stillSo = unchanged;
 		watch.start();
-		refusal.setVisible(true);
-		revalidate();
-		repaint();
+		setRefusalShown(true);
+	}
+
+	/** @return the line that says why the network didn't compile, which whoever holds the canvas puts above it */
+	UpdateLine getRefusalLine() {
+		return refusal;
+	}
+
+	/** @param action told whether the line shows, each time that changes */
+	void setWhenRefused(Consumer<Boolean> action) {
+		whenRefused = action;
+	}
+
+	private void setRefusalShown(boolean shown) {
+		refusal.setVisible(shown);
+		whenRefused.accept(shown);
+		if (refusal.getParent() != null) {
+			refusal.getParent().revalidate();
+			refusal.getParent().repaint();
+		}
+		check(); // the title's line leaves out its button while the line has the same one
 	}
 
 	private void lookAtRefusal() {
@@ -613,9 +625,15 @@ class ModelTableDock extends JPanel {
 		if (stillSo != null) {
 			stillSo = null;
 			watch.stop();
-			refusal.setVisible(false);
-			revalidate();
-			repaint();
+			setRefusalShown(false);
+		}
+	}
+
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		if (stillSo != null) {
+			watch.start(); // the line was on screen before, and may be out of date by now
 		}
 	}
 

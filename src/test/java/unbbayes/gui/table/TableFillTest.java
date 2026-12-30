@@ -85,8 +85,8 @@ public class TableFillTest {
 
 	@Test
 	public void saysHowManyColumnsChangeAndNamesTheColumnOfManyStates() {
-		assertEquals("Changes 2 columns.", TableFill.SHARE.describe(table(new float[] { 0.5f, 0 }, new float[] { 0, 0 }), words));
-		assertEquals("Changes column 1.",
+		assertEquals("Fills 3 zeros in 2 columns.", TableFill.SHARE.describe(table(new float[] { 0.5f, 0 }, new float[] { 0, 0 }), words));
+		assertEquals("Fills 6 zeros in column 1.",
 				TableFill.SHARE.describe(table(new float[] { 0.5f, 0, 0, 0, 0, 0, 0 }), words));
 	}
 

@@ -132,6 +132,11 @@ public class ModelTableDockTest {
 		EdtTestSupport.runOnEdt(() -> {
 			JTable table = window.getTable().getTable();
 			assertEquals("Value", table.getValueAt(table.getRowCount() - 1, 0));
+			assertFalse("a label, not the state's name", table.isCellEditable(table.getRowCount() - 1, 0));
+			String state = node("Payoff").getStateAt(0);
+			table.getModel().setValueAt("-250", table.getRowCount() - 1, 0); // as a paste does
+			assertEquals(state, node("Payoff").getStateAt(0));
+			assertEquals("Value", table.getValueAt(table.getRowCount() - 1, 0));
 			assertFalse("nothing to fill", named(dock(), "modelTableFill").isVisible());
 			assertEquals("Any number. More is better, so a cost is a number below zero.",
 					((JLabel) named(dock(), "modelTableHint")).getText());

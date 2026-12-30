@@ -70,12 +70,20 @@ public enum TableFill {
 			return MessageFormat.format(words.getString("tableFillSameDoes"), format.format(1d / states(table)));
 		}
 		Map<Integer, float[]> shared = shared(table);
+		int states = states(table);
+		int zeros = 0; // those of the table that get a number
+		for (Integer column : shared.keySet()) {
+			for (int i = 0; i < states; i++) {
+				zeros += table.getValue(column * states + i) == 0 ? 1 : 0;
+			}
+		}
 		if (shared.size() != 1) {
-			return MessageFormat.format(words.getString("tableFillShareMany"), shared.size());
+			return MessageFormat.format(words.getString("tableFillShareMany"), zeros, shared.size());
 		}
 		Map.Entry<Integer, float[]> only = shared.entrySet().iterator().next();
 		if (only.getValue().length > MOST_NUMBERS) {
-			return MessageFormat.format(words.getString("tableFillShareColumn"), only.getKey() + 1);
+			return MessageFormat.format(words.getString(zeros == 1 ? "tableFillShareColumnOne" : "tableFillShareColumn"), zeros,
+					only.getKey() + 1);
 		}
 		List<String> numbers = new ArrayList<String>();
 		for (float value : only.getValue()) {

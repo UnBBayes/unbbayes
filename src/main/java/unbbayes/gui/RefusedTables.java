@@ -1,9 +1,7 @@
 package unbbayes.gui;
 
 import unbbayes.prs.bn.ProbabilisticNode;
-import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.Node;
-import unbbayes.prs.INode;
 import java.util.ArrayList;
 import java.awt.Component;
 import java.util.Arrays;
@@ -111,27 +109,19 @@ class RefusedTables {
 			does = whatScalingDoes(refused);
 		}
 		List<Object> found = lookAtNetwork();
-		window.getNetWindowEdition().getTableDock().showRefusal(text, button, does, () -> scaleAndCompile(refused),
+		window.getNetWindowEdition().getTableDock().showRefusal(text, button, does,
+				tables == 1 ? refused.getNamed().getNode() : null, () -> scaleAndCompile(refused),
 				() -> found.equals(lookAtNetwork()));
 	}
 
-	/** @return what of the network decides whether it can be compiled: the nodes, their states, parents and numbers */
+	/**
+	 * What tells that the network changed, without a look at its numbers: there can be millions of them, and the line looks a few
+	 * times a second.
+	 */
 	private List<Object> lookAtNetwork() {
-		List<Object> ret = new ArrayList<Object>();
-		for (Node node : window.getSingleEntityNetwork().getNodes()) {
-			ret.add(System.identityHashCode(node));
-			ret.add(node.getStatesSize());
-			for (INode parent : node.getParentNodes()) {
-				ret.add(System.identityHashCode(parent));
-			}
-			if (node instanceof ProbabilisticNode) {
-				PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
-				for (int i = 0; i < table.tableSize(); i++) {
-					ret.add(table.getValue(i));
-				}
-			}
-		}
-		return ret;
+		return Arrays.asList(window.getGraphPane().getUndoManager() instanceof ViewSteps
+				? ((ViewSteps) window.getGraphPane().getUndoManager()).getEditCount() : 0,
+				window.getSingleEntityNetwork().getNodeCount(), window.getSingleEntityNetwork().getEdges().size());
 	}
 
 	/** Repairs the columns that are wrong now, which may be others than the ones that the refusal named, and compiles. */
