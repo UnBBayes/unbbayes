@@ -181,7 +181,8 @@ public class ILController extends ILToolkit {
         for (int i = 0; i < parents.size(); i++) {
             Node parent = (Node) node.getParents().get(i);
             if (parent.getDescription().equals(lastParent.getDescription())) {
-                parents.remove(lastParent);
+                // the learning variable of that name: lastParent is the network's node, another object
+                parents.remove(getTVariavel(lastParent, false));
                 break;
             }
         }

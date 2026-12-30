@@ -241,6 +241,31 @@ public class ILControllerTest {
 		assertEquals(Arrays.asList("A"), parentNames(net.getNode("B")));
 	}
 
+	/**
+	 * A frontier's counts have the size that its list of parents gives. The counts without one parent are made by
+	 * taking the learning variable of that parent off a list, though the parent is named by the network's node (#37).
+	 */
+	@Test
+	public void testTheCountsFitTheParentsOfEachFrontier() {
+		List<Object> frontierSet = new ArrayList<Object>();
+		for (int[][] counts : new int[][][] { INDEPENDENT, DEPENDENT, DEPENDENT }) {
+			new ILController(net, frontierSet, variables, data(counts), null, 200, false);
+		}
+
+		assertEquals(Arrays.asList("A"), parentNames(net.getNode("B")));
+		for (Object family : frontierSet) {
+			for (Object frontier : (List<?>) family) {
+				List<?> parents = (List<?>) ((Object[]) frontier)[1];
+				int cells = 0;
+				for (int[] row : (int[][]) ((Object[]) frontier)[2]) {
+					cells += row.length;
+				}
+				assertEquals("cells of " + ((Object[]) frontier)[0] + " with parents " + parents,
+						2 << parents.size(), cells);
+			}
+		}
+	}
+
 	@Test
 	public void testRejectsMissingData() {
 		try {
