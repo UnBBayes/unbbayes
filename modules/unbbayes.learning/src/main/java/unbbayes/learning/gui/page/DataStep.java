@@ -472,9 +472,9 @@ public class DataStep implements LearningStep {
 		return data;
 	}
 
-	/** @return a new request for the data as read now, or null after an error */
+	/** @return a new request for the data as read now, or null while there is a {@link #problem()} */
 	public LearningRequest.Builder request() {
-		return data == null ? null : LearningRequest.of(data);
+		return data == null || refused != null ? null : LearningRequest.of(data);
 	}
 
 	@Override
@@ -500,6 +500,9 @@ public class DataStep implements LearningStep {
 		if (data == null) {
 			return null;
 		}
+		if (data.getNames().size() == 1) {
+			return words.getString("oneColumn");
+		}
 		long gapsCount = missingValues();
 		if (gapsCount == 0) {
 			return MessageFormat.format(words.getString("nothingToFix"), data.getCaseCount(), data.getNames().size());
@@ -518,7 +521,7 @@ public class DataStep implements LearningStep {
 
 	@Override
 	public String problem() {
-		return problem;
+		return problem != null ? problem : refused;
 	}
 
 	@Override

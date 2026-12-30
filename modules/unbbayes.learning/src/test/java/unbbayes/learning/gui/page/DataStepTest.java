@@ -110,8 +110,18 @@ public class DataStepTest {
 
 		find(step.component(), "countsRows", JCheckBox.class).doClick();
 
-		assertNull(step.problem());
-		assertEquals("2 rows, 2 variables", step.line());
+		assertEquals("the status line says why, and the step isn't done", "Line 3: x isn't a count of rows.",
+				step.problem());
+		assertNull(step.request());
+		assertEquals("the table stays", "2 rows, 2 variables", step.line());
+	}
+
+	@Test
+	public void oneColumnIsAskedAboutInTheStatusLineToo() throws Exception {
+		DataStep step = new DataStep(words, file("a\nyes\n"), null);
+
+		assertEquals("Only one column came out. Is the separator right?", step.status());
+		assertNull("it doesn't stop the step", step.problem());
 	}
 
 	@Test
