@@ -148,6 +148,10 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
 	private static final String AUTHOR = "author";
+	/** Set on the socket of a homework's teacher who only looks. */
+	private static final String LOOKING = "looking";
+	/** What such a socket is told an edit is by. */
+	private static final String STUDENT = "student";
 	private static final String PENDING = "pending";
 	private static final String CLIENT = "client";
 	/** What this person is counted by, see {@link OpenEditors#personOf}; missing for a visitor with nothing of their own. */
@@ -275,7 +279,7 @@ public class EditingHandler extends TextWebSocketHandler {
 	private void editingSwitched(String networkId, boolean onlyOwner) {
 		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
 			Object given = out.session().getAttributes().get(GIVEN_ROLE);
-			if (given != LinkGrants.Role.VIEWER) {
+			if (given != LinkGrants.Role.VIEWER && !out.session().getAttributes().containsKey(LOOKING)) {
 				JSONObject message = new JSONObject().put("type", "editing").put("networkId", networkId).put("onlyOwnerEdits", onlyOwner);
 				if (given != null) { // else the owner
 					message.put("role", (onlyOwner ? LinkGrants.Role.VIEWER : LinkGrants.Role.EDITOR).wire());
@@ -413,8 +417,11 @@ public class EditingHandler extends TextWebSocketHandler {
 		Caller caller = callerOf(out.session());
 		CloseStatus why;
 		try {
-			if (authorizer.may(caller, networkId, Need.READ, null)) {
-				if (!hasAnotherRole(networkId, out)) {
+			// asked once, so that a change in between can't look like another role
+			boolean reads = authorizer.may(caller, networkId, Need.READ, null);
+			if (reads || authorizer.may(caller, networkId, Need.LOOK, null)) {
+				// a teacher who only looked and can now do more, or the other way round, connects again, as for another role
+				if (!hasAnotherRole(networkId, out) && reads != out.session().getAttributes().containsKey(LOOKING)) {
 					return false;
 				}
 				why = new CloseStatus(TRY_AGAIN_LATER, "your role on this network changed");
@@ -480,7 +487,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		// from here on, someone whom a share link let in is that link's holder
 		Caller caller = authorizer.on(callerOf(session), networkId);
 		session.getAttributes().put(CallerFilter.ATTRIBUTE, caller);
-		if (!authorizer.may(caller, networkId, Need.READ, null)) {
+		if (!authorizer.may(caller, networkId, Need.LOOK, null)) {
 			// the same answer whether or not there is such a network, so an id is never confirmed
 			session.close(noAccess(caller));
 			return;
@@ -490,6 +497,11 @@ public class EditingHandler extends TextWebSocketHandler {
 			session.close(service.isDeleted(networkId) ? new CloseStatus(DELETED, "this network was deleted")
 					: new CloseStatus(UNKNOWN_NETWORK, "no such network"));
 			return;
+		}
+		// a homework's teacher on a student's copy (#3892): sees it live, and is told nothing about the student
+		boolean looking = !authorizer.may(caller, networkId, Need.READ, null);
+		if (looking) {
+			session.getAttributes().put(LOOKING, true);
 		}
 		long asked;
 		try {
@@ -556,6 +568,12 @@ public class EditingHandler extends TextWebSocketHandler {
 					.put(LOGGED, true); // so that the page doesn't wait for an answer from an older server (#3809)
 			if (session.getAttributes().containsKey(OF_PAGE)) {
 				ready.put("alive", true); // so that the page counts the silence only if small messages come (#3809)
+			}
+			if (looking) {
+				ready.put("shared", new JSONObject().put("role", LinkGrants.Role.VIEWER.wire()).put("member", false))
+						.put("teacher", true);
+				send(out, ready);
+				return;
 			}
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
@@ -873,14 +891,21 @@ public class EditingHandler extends TextWebSocketHandler {
 			}
 			return true;
 		} catch (LimitExceededException e) {
-			if (NetworkService.UNKNOWN_NETWORK.equals(e.getCode())) {
-				close(session, noAccess(caller));
-				return false;
+			String code = e.getCode();
+			String message = e.getMessage();
+			String hint = e.getHint();
+			if (NetworkService.UNKNOWN_NETWORK.equals(code)) {
+				if (!authorizer.may(caller, networkId, Need.LOOK, null)) {
+					close(session, noAccess(caller));
+					return false;
+				}
+				code = NetworkService.FORBIDDEN_ROLE;
+				message = "you can look at this copy, not change it";
+				hint = null;
 			}
 			send(out, new JSONObject().put("type", "rejected").put("status", "rejected").put("clientOpId",
 					op.clientOpId() == null ? JSONObject.NULL : op.clientOpId()).put("error", new JSONObject()
-							.put("code", e.getCode()).put("message", e.getMessage())
-							.put("hint", e.getHint() == null ? JSONObject.NULL : e.getHint())));
+							.put("code", code).put("message", message).put("hint", hint == null ? JSONObject.NULL : hint)));
 			return false;
 		}
 	}
@@ -916,8 +941,16 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		String message = opMessage(record).toString(); // one text for all, however many are too slow to take it at once
+		String unnamed = null;
 		for (Outbox out : room) {
-			if (!isSender(out, record)) {
+			if (isSender(out, record)) {
+				continue;
+			}
+			if (out.session().getAttributes().containsKey(LOOKING)) {
+				// the author names the student's account or browser
+				unnamed = unnamed != null ? unnamed : opMessage(record).put("author", STUDENT).toString();
+				out.send(unnamed);
+			} else {
 				out.send(message);
 			}
 		}
