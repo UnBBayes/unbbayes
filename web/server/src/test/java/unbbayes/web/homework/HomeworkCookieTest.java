@@ -24,4 +24,12 @@ class HomeworkCookieTest {
 		assertThrows(IllegalStateException.class,
 				() -> HomeworkCopies.requireAccessFor(Duration.ofDays(90), Duration.ofDays(9)));
 	}
+
+	@Test
+	void theServerChecksItWhenHomeworkStarts() {
+		// the check comes first, so nothing else is needed to see it
+		assertThrows(IllegalStateException.class,
+				() -> new HomeworkCopies(null, null, null, null, null, Duration.ofDays(88), RETENTION));
+		assertDoesNotThrow(() -> new HomeworkCopies(null, null, null, null, null, Duration.ofDays(90), RETENTION));
+	}
 }
