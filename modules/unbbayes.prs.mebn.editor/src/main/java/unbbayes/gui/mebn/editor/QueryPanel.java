@@ -1,5 +1,9 @@
 package unbbayes.gui.mebn.editor;
 
+import javax.swing.text.View;
+import javax.swing.plaf.basic.BasicHTML;
+import java.awt.Insets;
+import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -81,6 +85,12 @@ class QueryPanel extends JPanel {
 
 		void loadEvidence();
 
+		/** @return the sets of evidence that come with the open example; none for a model of the user's own */
+		List<KnowledgeBaseMenu.ExampleSet> exampleSets();
+
+		/** Loads one of them in the place of what is there. */
+		void loadExample(KnowledgeBaseMenu.ExampleSet set);
+
 		void addResident();
 
 		void showOnCanvas(ResidentNode node);
@@ -108,6 +118,8 @@ class QueryPanel extends JPanel {
 
 	private final Words words;
 	private final transient Evidence evidence;
+	/** The evidence of the example, offered while there is no observation (#4741). */
+	private final JPanel cards = column();
 	private final transient Entities entities;
 	private final transient Commands commands;
 
@@ -216,6 +228,7 @@ class QueryPanel extends JPanel {
 			part.setAlignmentX(LEFT_ALIGNMENT);
 			help.add(part);
 		}
+		cards.setName("queryExamples");
 		load = Look.button("queryLoad", words.get("loadEvidence"), null);
 		load.addActionListener(e -> commands.loadEvidence());
 		details = Look.button("queryDetails", words.get("showDetails"), null);
@@ -231,6 +244,7 @@ class QueryPanel extends JPanel {
 		add(6, uses);
 		add(0, message);
 		add(8, help);
+		add(12, cards);
 		add(10, load); // Ask is off when it shows
 		add(10, ask);
 		add(10, details);
@@ -479,9 +493,12 @@ class QueryPanel extends JPanel {
 			text = words.get(commands.loadsEvidence() ? "askNoEntitiesDo" : "askNoEntitiesDoNoLoading")
 					+ (canType ? " " + words.get("askNoEntitiesType") : "");
 		}
-		message.show(running ? null : title, text);
+		boolean offered = !running && !empty && failure == null && evidence.count() == 0 && offerExamples();
+		cards.setVisible(offered);
+		load.setText(words.get(offered ? "loadFromFile" : "loadEvidence"));
+		message.show(running || offered ? null : title, text); // the cards take the note's place
 		message.table.setVisible(failure != null && failedTable != null && evidence.has(failedTable)); // or it was deleted
-		load.setVisible(!running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
+		load.setVisible(offered || !running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
 		details.setVisible(!running && log != null);
 		showHelp();
 
@@ -513,6 +530,42 @@ class QueryPanel extends JPanel {
 		tree.setEnabled(!running);
 		revalidate();
 		repaint();
+	}
+
+	/** Makes a card for each set of evidence that comes with the open example. @return whether there is one */
+	private boolean offerExamples() {
+		List<KnowledgeBaseMenu.ExampleSet> sets = commands.loadsEvidence() ? commands.exampleSets()
+				: Collections.<KnowledgeBaseMenu.ExampleSet>emptyList();
+		cards.removeAll();
+		if (sets.isEmpty()) {
+			return false;
+		}
+		JTextArea heading = Look.wrapped(words.get("askExampleEvidence"));
+		Look.theme(heading, Font.BOLD, 0, false);
+		JTextArea once = Look.wrapped(words.get("askOneAtATime"));
+		Look.theme(once, Font.PLAIN, -1, true);
+		for (JTextArea line : new JTextArea[] { heading, once }) {
+			line.setAlignmentX(LEFT_ALIGNMENT);
+			cards.add(line);
+		}
+		for (KnowledgeBaseMenu.ExampleSet set : sets) {
+			JButton card = new Card();
+			card.setText("<html>" + KnowledgeBaseMenu.html(set.name()) + (set.description().isEmpty() ? ""
+					: "<br><small style='font-weight: normal'>" + KnowledgeBaseMenu.html(set.description()) + "</small>"));
+			card.getAccessibleContext().setAccessibleName(set.name());
+			card.getAccessibleContext().setAccessibleDescription(set.description());
+			card.setHorizontalAlignment(SwingConstants.LEFT);
+			card.setAlignmentX(LEFT_ALIGNMENT);
+			card.addActionListener(e -> {
+				commands.loadExample(set);
+				if (!arguments.isEmpty() && evidence.count() > 0) {
+					arguments.get(0).choice.requestFocusInWindow();
+				}
+			});
+			cards.add(Box.createVerticalStrut(UIScale.scale(6)));
+			cards.add(card);
+		}
+		return true;
 	}
 
 	/** @return "Starship or TimeStep" */
@@ -686,6 +739,42 @@ class QueryPanel extends JPanel {
 	}
 
 	/** An argument of the node: its name and type, a field with the entities, and a line about what was typed. */
+	/** A button as wide as the panel, as high as its text needs at that width. */
+	private static class Card extends JButton {
+
+		private int width;
+
+		Card() {
+			setName("queryExample");
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension size = super.getPreferredSize();
+			View html = (View) getClientProperty(BasicHTML.propertyKey);
+			if (html == null || width <= 0) {
+				return size;
+			}
+			Insets around = getInsets();
+			html.setSize(width - around.left - around.right, 0);
+			return new Dimension(UIScale.scale(100), (int) Math.ceil(html.getPreferredSpan(View.Y_AXIS)) + around.top + around.bottom);
+		}
+
+		@Override
+		public Dimension getMaximumSize() {
+			return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+		}
+
+		@Override
+		public void setBounds(int x, int y, int newWidth, int height) {
+			super.setBounds(x, y, newWidth, height);
+			if (newWidth != width) {
+				width = newWidth;
+				revalidate(); // the height goes with the width
+			}
+		}
+	}
+
 	private class Argument {
 
 		private final String type;

@@ -261,6 +261,8 @@ public class MEBNEditor extends JPanel {
 	/** The <i>Ask a question</i> panel, which keeps what was chosen; null until it is opened first. */
 	private QueryPanel queryPanel;
 	/** Whether that panel has the inspector's place, and whether the inspector was open before. */
+	/** Whether the status line has said that the example comes with evidence. */
+	private boolean saidExample;
 	private boolean asking, openBeforeAsking;
 	/**
 	 * The node that the <i>Ask</i> panel has opened the table of, until {@link #inspect} hears that it is selected, which is after the
@@ -404,6 +406,7 @@ public class MEBNEditor extends JPanel {
 		}
 		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
+		addHierarchyListener(e -> sayExampleHasEvidence()); // Core says which example it is after the editor is made
 		header.knowledgeBase.addActionListener(
 				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
 		page.add(status, BorderLayout.SOUTH);
@@ -1880,6 +1883,17 @@ public class MEBNEditor extends JPanel {
 	private class QueryCommands implements QueryPanel.Commands {
 
 		@Override
+		public List<KnowledgeBaseMenu.ExampleSet> exampleSets() {
+			return knowledgeBase.exampleSets();
+		}
+
+		@Override
+		public void loadExample(KnowledgeBaseMenu.ExampleSet set) {
+			knowledgeBase.loadSet(set);
+			queryPanel.refresh(); // the cards go, and the entity fields fill
+		}
+
+		@Override
 		public void ask(ResidentNode node, List<String> names) {
 			MEBNEditor.this.ask(node, names);
 		}
@@ -2876,6 +2890,15 @@ public class MEBNEditor extends JPanel {
 			}
 		}
 		return null;
+	}
+
+	/** Says once, when the window of an example with evidence shows, that it has some; <i>Show</i> opens the menu. */
+	private void sayExampleHasEvidence() {
+		if (!saidExample && isShowing() && !knowledgeBase.exampleSets().isEmpty()) {
+			saidExample = true;
+			SwingUtilities.invokeLater(() -> status.setText(words.get("exampleHasEvidence"), words.get("show"),
+					() -> header.knowledgeBase.doClick()));
+		}
 	}
 
 	/** @return the menu of the header's <i>Knowledge base</i> button */

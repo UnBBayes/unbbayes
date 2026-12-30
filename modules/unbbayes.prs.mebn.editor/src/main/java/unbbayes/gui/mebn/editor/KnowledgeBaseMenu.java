@@ -91,6 +91,14 @@ class KnowledgeBaseMenu {
 			this.name = name;
 			this.description = description;
 		}
+
+		String name() {
+			return name;
+		}
+
+		String description() {
+			return description;
+		}
 	}
 
 	private final Words words;
@@ -202,7 +210,7 @@ class KnowledgeBaseMenu {
 
 	/** <i>Evidence for this example</i>: one item for each set, with a tick on the one that is loaded. */
 	private void addExampleSets(JPopupMenu menu) {
-		List<ExampleSet> sets = hasFile() ? Collections.<ExampleSet>emptyList() : examples.get();
+		List<ExampleSet> sets = exampleSets();
 		if (sets.isEmpty()) {
 			return;
 		}
@@ -222,7 +230,12 @@ class KnowledgeBaseMenu {
 		menu.addSeparator();
 	}
 
-	private static String html(String text) {
+	/** @return the sets to offer: none once the model has a file of the user's own */
+	List<ExampleSet> exampleSets() {
+		return hasFile() ? Collections.<ExampleSet>emptyList() : examples.get();
+	}
+
+	static String html(String text) {
 		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 
