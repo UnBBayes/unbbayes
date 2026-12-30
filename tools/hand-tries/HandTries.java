@@ -276,6 +276,7 @@ public final class HandTries {
 		});
 
 		step("inspector-description", () -> {
+			select(made[0]);
 			click(inspector("description"));
 			type("tried by hand");
 			clickAt(emptySpot(mfrag()));
@@ -284,7 +285,7 @@ public final class HandTries {
 		});
 
 		step("inspector-appearance", () -> {
-			clickAt(centre(node(made[0])));
+			select(made[0]);
 			click(inspector("colour"));
 			click(inspector("colourBlue"));
 		});
@@ -340,7 +341,14 @@ public final class HandTries {
 			click(waitFor("Options", () -> named("options")));
 			click(waitFor("Miscellaneous", () -> named("tabMiscellaneous")));
 			click(waitFor("the classic editor's box", () -> named("optionClassicEditor")));
-			click(waitFor("OK", () -> named("ok")));
+			Component ok = waitFor("OK", () -> named("ok"));
+			if (onEdt(() -> ok.getLocationOnScreen().y + ok.getHeight() > java.awt.Toolkit.getDefaultToolkit().getScreenSize().height)) {
+				say("FOUND: the OK button of MEBN options is below the screen; Enter is pressed instead");
+				press(KeyEvent.VK_ENTER);
+			} else {
+				click(ok);
+			}
+			waitFor("the options to close", () -> named("ok") == null ? Boolean.TRUE : null);
 			closeEditor();
 			open(example);
 			waitFor("today's editor", () -> find(c -> "Open MEBN Options".equals(tip(c))));
@@ -416,7 +424,7 @@ public final class HandTries {
 		});
 
 		step("ask-and-cancel", () -> {
-			ask("DangerToSelf");
+			askAtTheLastTime("DangerToSelf");
 			click(waitFor("Cancel", () -> named("queryStop")));
 			waitFor("Ask again", () -> {
 				Component button = named("askNow");
@@ -426,7 +434,7 @@ public final class HandTries {
 		});
 
 		step("save-and-close-while-asking", () -> {
-			ask("DangerToSelf");
+			askAtTheLastTime("DangerToSelf");
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
 			say("still answering at the save: " + onEdt(() -> named("queryStop") != null));
 			picture("saved-while-asking");
@@ -457,8 +465,25 @@ public final class HandTries {
 		click(waitFor("Confirm", () -> find(c -> c instanceof AbstractButton && "Confirm".equals(((AbstractButton) c).getText()))));
 	}
 
-	/** Opens the question's panel if it is not open, chooses the node in it and presses Ask. */
+	/** Clicks the node on the canvas, closing first a panel that lies over it in a narrow window. */
+	private static void select(Object name) throws Exception {
+		if (onEdt(() -> named("details") != null && ((AbstractButton) named("details")).isSelected())) {
+			click(waitFor("Details", () -> named("details")));
+		}
+		clickAt(centre(node(name)));
+	}
+
+	/** As {@link #ask}, but of the last time step, which the answer takes longest for. */
+	private static void askAtTheLastTime(String asked) throws Exception {
+		ask(asked, true);
+	}
+
 	private static void ask(String asked) throws Exception {
+		ask(asked, false);
+	}
+
+	/** Opens the question's panel if it is not open, chooses the node in it and presses Ask. */
+	private static void ask(String asked, boolean last) throws Exception {
 		if (onEdt(() -> named("queryNodes") == null)) {
 			click(waitFor("Model", () -> named("viewModel")));
 			click(waitFor("Ask", () -> named("ask")));
@@ -478,6 +503,20 @@ public final class HandTries {
 		});
 		settle();
 		clickAt(row);
+		if (last) { // the second box is the time step
+			Component time = waitFor("the time step's box", () -> {
+				List<Component> boxes = all("argument");
+				return boxes.size() > 1 ? boxes.get(1) : null;
+			});
+			onEdt(() -> {
+				javax.swing.JComboBox<?> box = (javax.swing.JComboBox<?>) (time instanceof javax.swing.JComboBox ? time
+						: find(time, c -> c instanceof javax.swing.JComboBox));
+				box.setSelectedIndex(box.getItemCount() - 1); // the list's popup has no names to click
+				say("asked at " + box.getSelectedItem());
+				return null;
+			});
+			settle();
+		}
 		onEdt(() -> { // it may be below the fold of the panel
 			JComponent below = (JComponent) named("askNow");
 			if (below != null) {
@@ -515,13 +554,14 @@ public final class HandTries {
 
 	/** A control of the inspector, brought into sight; the panel is opened first if it is folded. */
 	private static Component inspector(String name) throws Exception {
-		if (onEdt(() -> named("nodeName") == null && named("back") == null)) {
-			if (onEdt(() -> named("details") != null)) { // the window is narrow and the panel is folded
+		if (onEdt(() -> named("details") != null)) { // the window is narrow and the panel folds
+			if (onEdt(() -> !((AbstractButton) named("details")).isSelected())) {
 				click(waitFor("Details", () -> named("details")));
-			} else { // it was closed: Enter on the selected node opens it
-				onEdt(() -> named("mfragCanvas").requestFocusInWindow());
-				press(java.awt.event.KeyEvent.VK_ENTER);
 			}
+		} else if (onEdt(() -> named("nodeName") == null && named("back") == null && named(name) == null)) {
+			// it was closed: Enter on the selected node opens it
+			onEdt(() -> named("mfragCanvas").requestFocusInWindow());
+			press(java.awt.event.KeyEvent.VK_ENTER);
 		}
 		// a step that failed may have left one of the node's pages open
 		if (onEdt(() -> named("back") != null && named(name) == null)) {
@@ -679,6 +719,20 @@ public final class HandTries {
 
 	private static String tip(Component component) {
 		return component instanceof JComponent ? ((JComponent) component).getToolTipText() : null;
+	}
+
+	/** Every component of this name that shows. */
+	private static List<Component> all(String name) {
+		List<Component> found = new java.util.ArrayList<Component>();
+		for (Window window : Window.getWindows()) {
+			find(window, c -> {
+				if (name.equals(c.getName())) {
+					found.add(c);
+				}
+				return false;
+			});
+		}
+		return found;
 	}
 
 	private static Component named(String name) {
