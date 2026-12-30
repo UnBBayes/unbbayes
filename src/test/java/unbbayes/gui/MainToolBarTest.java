@@ -190,13 +190,28 @@ public class MainToolBarTest {
 		});
 	}
 
+	/** A page that says why it isn't saved. */
+	private static final class ReasonPage extends JInternalFrame implements PageWindow {
+		private static final long serialVersionUID = 1L;
+		private final String reason;
+
+		ReasonPage(String reason) {
+			super("Page", true, true, true, true);
+			this.reason = reason;
+		}
+
+		@Override
+		public String getSaveOffReason() {
+			return reason;
+		}
+	}
+
 	@Test
 	public void saveIsOffWhileAPageWithNothingToSaveShows() throws Throwable {
 		open("new", new FlatLightLaf());
 		EdtTestSupport.runOnEdt(() -> {
 			NetworkWindow network = addAsia();
-			JInternalFrame page = new JInternalFrame("Page", true, true, true, true);
-			page.putClientProperty(unbbayes.util.extension.UnBBayesModule.SAVE_OFF, "Open the network first, then save it.");
+			JInternalFrame page = new ReasonPage("Open the network first, then save it.");
 			page.setSize(200, 100);
 			page.setVisible(true);
 			frame.addWindow(page);

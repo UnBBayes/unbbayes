@@ -156,7 +156,7 @@ final class MainToolBar extends WordToolBar {
 		addTool(tool);
 	}
 
-	/** @param reason why the selected window can't be saved, or null when it can; see {@code UnBBayesModule.SAVE_OFF} */
+	/** @param reason why the selected window can't be saved, or null when it can; see {@code PageWindow.getSaveOffReason()} */
 	void setSaveOff(Supplier<String> reason) {
 		saveOff = reason;
 	}
@@ -179,7 +179,7 @@ final class MainToolBar extends WordToolBar {
 	/** Switches <i>Save</i>, <i>Undo</i> and <i>Redo</i> on or off, and names the steps. */
 	void refresh() {
 		String off = saveOff.get();
-		saveTool.setEnabled(hasWindow.getAsBoolean() && off == null);
+		saveTool.setEnabled(hasWindow.getAsBoolean());
 		if (off != null || saveOffShown) {
 			saveTool.setToolTipText(off);
 			saveOffShown = off != null;
