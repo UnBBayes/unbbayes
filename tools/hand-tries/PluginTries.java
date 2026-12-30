@@ -491,6 +491,12 @@ public final class PluginTries {
 		if (item != null) {
 			SwingUtilities.invokeLater(item::doClick); // the menus of the window are drawn by the program; the item is what counts
 			Thread.sleep(5000);
+			// the module's window is a tab of the program's: it must be there and show, or the action has done nothing
+			verdict("2 its window opened", HandTries.onEdt(() -> {
+				List<Component> shown = new ArrayList<Component>();
+				collect(frame, shown);
+				return shown.stream().anyMatch(each -> each.isShowing() && each.getClass().getName().startsWith(NEW + "."));
+			}));
 		}
 	}
 
