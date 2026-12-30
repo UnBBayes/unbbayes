@@ -1,7 +1,11 @@
 package unbbayes.gui.mebn.editor;
 
+import java.math.BigDecimal;
+import java.text.MessageFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
 
 import unbbayes.gui.mebn.cpt.ScriptErrors;
@@ -11,6 +15,7 @@ import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree;
 import unbbayes.prs.mebn.exception.MEBNException;
 
 /**
@@ -40,6 +45,8 @@ final class TableCheck {
 			this.fix = fix;
 		}
 	}
+
+	private static final BigDecimal ROUNDING_PER_STATE = new BigDecimal("0.0005"), MOST_ROUNDING = new BigDecimal("0.01");
 
 	private static final TableCheck LATER = new TableCheck(Collections.<Finding>emptyList(), false, true);
 
@@ -98,7 +105,9 @@ final class TableCheck {
 		try {
 			compiler.init(script);
 			compiler.parse();
-			return new TableCheck(findings(ScriptErrors.warnings(compiler, node, script)), false, false);
+			List<Finding> over = rowsOverOne(compiler, node, script, words);
+			return over.isEmpty() ? new TableCheck(findings(ScriptErrors.warnings(compiler, node, script)), false, false)
+					: new TableCheck(Collections.unmodifiableList(over), true, false);
 		} catch (MEBNException e) {
 			problem = e.getMessage();
 		} catch (RuntimeException e) {
@@ -112,7 +121,68 @@ final class TableCheck {
 			errors = Collections.singletonList(new Finding(line, at, at,
 					problem == null || problem.trim().isEmpty() ? words.get("tableRefused") : problem, null));
 		}
-		return new TableCheck(errors, true, false, compiler.getClass() == Compiler.class && !canBeRead(script));
+		List<Finding> all = new ArrayList<Finding>(errors);
+		all.addAll(rowsOverOne(compiler, node, script, words));
+		return new TableCheck(Collections.unmodifiableList(all), true, false, compiler.getClass() == Compiler.class && !canBeRead(script));
+	}
+
+	/**
+	 * The rows of plain numbers whose sum is over 1 by more than rounding (#4852). The compiler scales such a row without a word, so that
+	 * the answers use other numbers than the ones typed; the editor refuses it, and files still open as before. A row with a formula has no
+	 * sum until a question is asked. LPD 2 has this check of its own, and a plug-in's compiler may give its numbers another meaning, as the
+	 * utilities of a decision graph.
+	 */
+	private static List<Finding> rowsOverOne(ICompiler compiler, ResidentNode node, String script, Words words) {
+		if (compiler.getClass() != Compiler.class || Lpd2Parser.isLpd2(script)) {
+			return Collections.emptyList();
+		}
+		LpdTree.Script read = LpdParser.parse(script).getScript();
+		if (read == null || read.body == null) {
+			return Collections.emptyList();
+		}
+		// as much as rounding explains, with the limit of Core's tables (#4250)
+		BigDecimal most = BigDecimal.ONE.add(ROUNDING_PER_STATE.multiply(BigDecimal.valueOf(node.getPossibleValueList().size()))
+				.min(MOST_ROUNDING));
+		List<Finding> found = new ArrayList<Finding>();
+		Deque<LpdTree.Body> bodies = new ArrayDeque<LpdTree.Body>();
+		bodies.add(read.body);
+		while (!bodies.isEmpty()) {
+			LpdTree.Body body = bodies.pop();
+			if (body instanceof LpdTree.Row) {
+				BigDecimal sum = sumOfNumbers((LpdTree.Row) body);
+				if (sum != null && sum.compareTo(most) > 0) {
+					// the line on which the row ends, where the compiler's own message for a sum under 1 points; the whole row is marked
+					int line = 1 + (int) script.substring(0, body.end).chars().filter(c -> c == '\n').count();
+					found.add(new Finding(line, body.start, body.end, MessageFormat.format(words.get("tableRowOverOne"), String.valueOf(line),
+							sum.stripTrailingZeros().toPlainString()), null));
+				}
+			} else if (body instanceof LpdTree.Let) {
+				bodies.push(((LpdTree.Let) body).body);
+			} else if (body instanceof LpdTree.Case) {
+				LpdTree.Case cases = (LpdTree.Case) body;
+				bodies.push(cases.otherwise); // the last pushed is read first: the lines come in order
+				for (int i = cases.arms.size() - 1; i >= 0; i--) {
+					bodies.push(cases.arms.get(i).body);
+				}
+			}
+		}
+		return found;
+	}
+
+	/** @return what the row adds up to, or null if one of its values isn't a plain number */
+	private static BigDecimal sumOfNumbers(LpdTree.Row row) {
+		BigDecimal sum = BigDecimal.ZERO;
+		for (LpdTree.Entry entry : row.entries) {
+			if (!(entry.value instanceof LpdTree.NumberLiteral)) {
+				return null;
+			}
+			try {
+				sum = sum.add(new BigDecimal(((LpdTree.NumberLiteral) entry.value).text));
+			} catch (NumberFormatException e) {
+				return null; // a suffix that the language allows, such as .5f: the compiler's to judge
+			}
+		}
+		return sum;
 	}
 
 	/** @return whether the parser of the script's language can read it. The checkers look at names only then */
