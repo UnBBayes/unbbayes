@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +48,31 @@ final class OwnExtensionPoint extends OwnElement<ExtensionPoint> implements Exte
 		return parentPluginId != null && parentPointId != null;
 	}
 
+	/** The point this one names as its parent, valid or not; {@code null} if it names none or there is no such point. */
+	private OwnExtensionPoint parent() {
+		if (!hasParent() || !plugin.getRegistry().isPluginDescriptorAvailable(parentPluginId)) {
+			return null;
+		}
+		for (ExtensionPoint point : plugin.getRegistry().getPluginDescriptor(parentPluginId).getExtensionPoints()) {
+			if (point.getId().equals(parentPointId)) {
+				return (OwnExtensionPoint) point;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * This point, its parent, the parent's parent and so on. A broken manifest can make parents go in a circle, so it
+	 * stops at a point already there; nothing here may follow parents by recursion.
+	 */
+	private Set<OwnExtensionPoint> lineage() {
+		Set<OwnExtensionPoint> points = new LinkedHashSet<OwnExtensionPoint>();
+		for (OwnExtensionPoint point = this; point != null && points.add(point); point = point.parent()) {
+			// the step does the work
+		}
+		return points;
+	}
+
 	@Override
 	public String getUniqueId() {
 		return uniqueId();
@@ -69,10 +95,13 @@ final class OwnExtensionPoint extends OwnElement<ExtensionPoint> implements Exte
 			for (ParameterDefinition definition : definitions) {
 				ids.add(definition.getId());
 			}
-			ExtensionPoint parent = plugin.getRegistry().getExtensionPoint(parentPluginId, parentPointId);
-			for (ParameterDefinition definition : parent.getParameterDefinitions()) {
-				if (!ids.contains(definition.getId())) {
-					all.add(definition);
+			// throws, as before, if the parent isn't a valid point
+			plugin.getRegistry().getExtensionPoint(parentPluginId, parentPointId);
+			for (OwnExtensionPoint point : lineage()) {
+				for (ParameterDefinition definition : point.definitions) {
+					if (ids.add(definition.getId())) {
+						all.add(definition);
+					}
 				}
 			}
 			merged = all;
@@ -144,13 +173,18 @@ final class OwnExtensionPoint extends OwnElement<ExtensionPoint> implements Exte
 		throw Unsupported.method("ExtensionPoint.isExtensionConnected");
 	}
 
-	/** The parent point exists, and the number of extensions fits the point's multiplicity. */
+	/** Every parent exists, and each point of the line takes the number of extensions it has. */
 	@Override
 	public boolean isValid() {
-		OwnPluginRegistry registry = plugin.getRegistry();
-		if (hasParent() && registry.findExtensionPoint(parentPluginId, parentPointId) == null) {
-			return false;
+		for (OwnExtensionPoint point : lineage()) {
+			if (point.hasParent() && point.parent() == null || !point.multiplicityFits()) {
+				return false;
+			}
 		}
+		return true;
+	}
+
+	private boolean multiplicityFits() {
 		if (multiplicity == ExtensionMultiplicity.ANY) {
 			return true;
 		}
@@ -182,17 +216,19 @@ final class OwnExtensionPoint extends OwnElement<ExtensionPoint> implements Exte
 
 	@Override
 	public boolean isSuccessorOf(ExtensionPoint other) {
-		if (!hasParent()) {
-			return false;
+		for (OwnExtensionPoint point : lineage()) {
+			if (!point.hasParent()) {
+				return false;
+			}
+			if (point.parentPluginId.equals(other.getDeclaringPluginDescriptor().getId())
+					&& point.parentPointId.equals(other.getId())) {
+				return true;
+			}
+			if (plugin.getRegistry().findExtensionPoint(point.parentPluginId, point.parentPointId) == null) {
+				return false;
+			}
 		}
-		if (parentPluginId.equals(other.getDeclaringPluginDescriptor().getId()) && parentPointId.equals(other.getId())) {
-			return true;
-		}
-		try {
-			return plugin.getRegistry().getExtensionPoint(parentPluginId, parentPointId).isSuccessorOf(other);
-		} catch (IllegalArgumentException e) {
-			return false;
-		}
+		return false;
 	}
 
 	@Override

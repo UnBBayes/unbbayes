@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.java.plugin.ObjectFactory;
 import org.java.plugin.registry.Extension;
+import org.java.plugin.registry.ExtensionPoint;
 import org.java.plugin.registry.IntegrityCheckReport.ReportItem;
 import org.java.plugin.registry.PluginRegistry;
 import org.junit.Rule;
@@ -179,5 +180,29 @@ public class BrokenExtensionsTest {
 		ours.register(urls);
 		assertTrue(ours.getPluginDescriptor("guest").getExtension("g").isValid());
 		assertEquals(RegistryDump.of(jpf), RegistryDump.of(ours));
+	}
+
+	/** Parents that go in a circle answer instead of overflowing the stack; a point that is its own parent, as JPF. */
+	@Test
+	public void parentsInACircleDoNotOverflow() throws Exception {
+		URL[] urls = new Manifests(folder.getRoot())
+				.plugin("self", "<extension-point id=\"p\" parent-point-id=\"p\"><parameter-def id=\"x\"/></extension-point>"
+						+ "<extension-point id=\"a\" parent-point-id=\"b\"><parameter-def id=\"y\"/></extension-point>"
+						+ "<extension-point id=\"b\" parent-point-id=\"a\"><parameter-def id=\"z\"/></extension-point>"
+						+ "<extension-point id=\"other\"/>")
+				.urls();
+		PluginRegistry jpf = ObjectFactory.newInstance().createRegistry();
+		OwnPluginRegistry ours = new OwnPluginRegistry();
+		jpf.register(urls);
+		ours.register(urls);
+		assertTrue(jpf.isExtensionPointAvailable("self", "p"));
+		assertTrue(ours.isExtensionPointAvailable("self", "p"));
+		assertEquals(1, ours.getExtensionPoint("self", "p").getParameterDefinitions().size());
+		assertTrue(ours.isExtensionPointAvailable("self", "a"));
+		assertEquals(2, ours.getExtensionPoint("self", "a").getParameterDefinitions().size());
+		ExtensionPoint other = ours.getExtensionPoint("self", "other");
+		assertFalse(ours.getExtensionPoint("self", "a").isSuccessorOf(other));
+		assertFalse(ours.getExtensionPoint("self", "p").isSuccessorOf(other));
+		assertTrue(ours.getExtensionPoint("self", "a").isSuccessorOf(ours.getExtensionPoint("self", "b")));
 	}
 }
