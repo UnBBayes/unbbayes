@@ -92,6 +92,16 @@ async function get(url: string, fetcher: typeof fetch) {
   return response.json();
 }
 
+/** Whether a copy of the model starts with evidence; false where the server can't say. */
+export async function startsWithEvidence(ref: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const model = await get(`/api/gallery/${encodeURIComponent(ref)}`, fetcher);
+    return Object.keys((model.network as { evidence?: object }).evidence ?? {}).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Reads a model and its results. Throws a ServiceError, with the status 404 if there is no such model. */
 export async function loadModel(ref: string, fetcher: typeof fetch = fetch): Promise<Model> {
   const url = `/api/gallery/${encodeURIComponent(ref)}`;
