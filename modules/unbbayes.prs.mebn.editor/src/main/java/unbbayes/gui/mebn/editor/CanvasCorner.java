@@ -33,7 +33,19 @@ class CanvasCorner extends JLayeredPane {
 	private final JScrollPane scroll;
 	private final ZoomBox zoom;
 	private final UCanvas canvas;
-	private final JPanel legend = new JPanel();
+	private final JPanel legend = new JPanel() {
+
+		private static final long serialVersionUID = 1L;
+
+		/** A change of the theme: the words take the new theme's colour, also while the legend is hidden (#4819). */
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			for (Component entry : getComponents()) {
+				Look.theme(entry, Font.PLAIN, -1, true);
+			}
+		}
+	};
 	/** Whether there is room for the legend. */
 	private boolean fits;
 	private final LayoutManager oneLine = new FlowLayout(FlowLayout.LEFT, UIScale.scale(12), 0);

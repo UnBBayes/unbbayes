@@ -384,6 +384,31 @@ public class AskTest {
 		});
 	}
 
+	/** <i>Ask…</i> on a node shows it in the list, so a filter typed earlier that hides it is emptied (#4819). */
+	@Test
+	public void askOnANodeEmptiesAFilterThatHidesIt() throws Exception {
+		on(() -> {
+			editor.getModelTree().getCommands().open(node("HarmPotential"));
+			press("ask");
+			JTextField filter = (JTextField) all(editor.getQueryPanel(), "queryFilter").get(0);
+			RowTree nodes = (RowTree) all(editor.getQueryPanel(), "queryNodes").get(0);
+			for (String asked : new String[] { "HarmPotential", "DangerToSelf" }) { // the same node, and another
+				filter.setText("zzz");
+				esc();
+				editor.getModelTree().getCommands().open(node(asked));
+				press("ask");
+				assertEquals("", filter.getText());
+				assertSame(node(asked), editor.getQueryPanel().getNode());
+				assertSame(node(asked), RowTree.elementOf(nodes.getSelectionPath()));
+			}
+			filter.setText("danger"); // one that shows the node stays
+			esc();
+			press("ask");
+			assertEquals("danger", filter.getText());
+			return null;
+		});
+	}
+
 	/** An unknown entity is a question about the general model, but a time step that isn't in the order has no place in it. */
 	@Test
 	public void aNameCanBeTypedExceptForAnOrderedType() throws Exception {
