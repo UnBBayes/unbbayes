@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -136,7 +137,7 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
  */
 public class MEBNEditor extends JPanel {
 
-	private static final int LONGEST_LOSS = 8;
+	private static final int LONGEST_LOSS = 8, NAMED_USERS = 5;
 	private static final long serialVersionUID = 1L;
 
 	/** How many of the side bar's tabs are the editor's own; the plug-ins' come after them. */
@@ -886,7 +887,7 @@ public class MEBNEditor extends JPanel {
 			if (element instanceof MFrag) {
 				MFrag mfrag = (MFrag) element;
 				String question = words.get("deleteMFrag", mfrag.getName());
-				String lost = lossOf(mfrag.getNodes());
+				String lost = lossOf(mfrag.getNodes(), false);
 				String formulas = FormulaQuestion.about(Collections.singleton(mfrag));
 				if (!mfrag.getNodes().isEmpty() && !confirmed(question + (lost == null ? "" : "\n" + lost)
 						+ (formulas == null ? "" : "\n\n" + formulas))) {
@@ -899,7 +900,7 @@ public class MEBNEditor extends JPanel {
 			} else {
 				Node node = (Node) element;
 				String question = deletionQuestion(words.get("deleteNodeQuestion", Part.label(node, words)),
-						Collections.singleton(node));
+						Collections.singleton(node), false);
 				if (question != null && !confirmed(question)) {
 					return;
 				}
@@ -2525,7 +2526,8 @@ public class MEBNEditor extends JPanel {
 		status.setText(words.get("arcAdded", Part.label(from, words), Part.label(to, words)));
 	}
 
-	private boolean deleteFromCanvas(List<UShape> shapes) {
+	/** @param cut whether the nodes go to the clipboard, which keeps their tables */
+	private boolean deleteFromCanvas(List<UShape> shapes, boolean cut) {
 		if (context.isEditingPaused()) {
 			status.setText(words.get("editingPaused"));
 			return false;
@@ -2548,7 +2550,7 @@ public class MEBNEditor extends JPanel {
 		}
 		// one question for all of them
 		String question = deletionQuestion(elements.size() == 1 ? words.get("deleteNodeQuestion", name)
-				: words.get("deleteManyQuestion", elements.size()), elements);
+				: words.get("deleteManyQuestion", elements.size()), elements, cut);
 		if (question != null && !confirmed(question)) {
 			return false;
 		}
@@ -2567,8 +2569,8 @@ public class MEBNEditor extends JPanel {
 	 * @return the question before these are deleted; null when nothing that somebody wrote or observed is lost, and no formula or
 	 *         input node that stays uses them
 	 */
-	private String deletionQuestion(String opening, Collection<?> elements) {
-		String lost = lossOf(elements);
+	private String deletionQuestion(String opening, Collection<?> elements, boolean cut) {
+		String lost = lossOf(elements, cut);
 		String formulas = FormulaQuestion.about(elements); // arcs aren't in formulas
 		if (lost == null) {
 			return formulas;
@@ -2579,44 +2581,52 @@ public class MEBNEditor extends JPanel {
 	/**
 	 * A deletion can't be undone (#4769).
 	 *
+	 * @param cut whether the tables of these nodes are kept, to be pasted back
 	 * @return in lines, the tables that somebody wrote and the observations that go with these nodes, and the tables of the nodes
 	 *         that stay and name one of them; null when there are none
 	 */
-	private String lossOf(Collection<?> elements) {
+	private String lossOf(Collection<?> elements, boolean cut) {
 		Set<Object> gone = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()); // nodes with one name are equal
 		gone.addAll(elements);
-		List<String> own = new ArrayList<String>(), others = new ArrayList<String>();
+		List<String> own = new ArrayList<String>();
+		Set<String> users = new LinkedHashSet<String>(); // of all of them: each is named once
 		for (Object element : elements) {
 			if (!(element instanceof ResidentNode)) {
 				continue;
 			}
 			ResidentNode node = (ResidentNode) element;
 			String table = node.getTableFunction();
-			boolean written = table != null && !table.trim().isEmpty() && !nodeEdits.getNumbers().hasStartingDistribution(node);
+			boolean written = !cut && table != null && !table.trim().isEmpty()
+					&& !nodeEdits.getNumbers().hasStartingDistribution(node);
 			int found = evidence.of(node).size();
 			if (written || found > 0) {
 				String observations = found == 0 ? null : words.count("lostObservations", found);
+				String key = NodeEdits.isNumber(node) ? "lostDistribution" : "lostTable";
 				own.add(!written ? words.get("lostObserved", Part.label(node, words), observations)
-						: found == 0 ? words.get("lostTable", Part.label(node, words))
-								: words.get("lostTableAndObserved", Part.label(node, words), observations));
+						: found == 0 ? words.get(key, Part.label(node, words))
+								: words.get(key + "AndObserved", Part.label(node, words), observations));
 			}
-			String users = nodeEdits.getNumbers().tablesNaming(node).stream().filter(child -> !gone.contains(child))
-					.map(ResidentNode::getName).collect(Collectors.joining(", "));
-			if (!users.isEmpty()) {
-				others.add(words.get("tablesUse", Part.label(node, words), users));
-			}
+			nodeEdits.getNumbers().tablesNaming(node).stream().filter(child -> !gone.contains(child))
+					.forEach(child -> users.add(child.getName()));
 		}
-		if (own.isEmpty() && others.isEmpty()) {
+		if (own.isEmpty() && users.isEmpty()) {
 			return null;
 		}
 		List<String> lines = new ArrayList<String>(own);
-		lines.addAll(others);
 		if (lines.size() > LONGEST_LOSS) { // a dialog doesn't scroll
 			int more = lines.size() - LONGEST_LOSS + 1;
 			lines.subList(LONGEST_LOSS - 1, lines.size()).clear();
 			lines.add(words.get("andMoreLost", more));
 		}
-		return (own.isEmpty() ? "" : words.get("youLose") + "\n") + String.join("\n", lines);
+		if (!lines.isEmpty()) {
+			lines.add(0, words.get("youLose"));
+		}
+		if (!users.isEmpty()) { // after the cut to size, so that it is never left out
+			List<String> names = new ArrayList<String>(users);
+			lines.add(words.get("tablesUse", names.size() <= NAMED_USERS ? String.join(", ", names)
+					: words.get("someAndMore", String.join(", ", names.subList(0, NAMED_USERS)), names.size() - NAMED_USERS)));
+		}
+		return String.join("\n", lines);
 	}
 
 	/** @return how many observations go when these elements are deleted */
@@ -2668,7 +2678,7 @@ public class MEBNEditor extends JPanel {
 		String name = Part.label(nodes.get(0), words);
 		NodeClipboard copied = new NodeClipboard(controller.getCurrentMFrag(), nodes, canvas::centreOf);
 		int observations = cut ? observationsOf(nodes) : 0;
-		if (cut && !deleteFromCanvas(shapes)) {
+		if (cut && !deleteFromCanvas(shapes, true)) {
 			return; // the user said no: the clipboard keeps what it had
 		}
 		InternalClipboard.getInstance().putToClipboard(copied);
@@ -4014,7 +4024,7 @@ public class MEBNEditor extends JPanel {
 		/** Deletes the selected nodes and arcs: the <i>Delete</i> key and the tool come here. */
 		@Override
 		public void DeleteSelectedShape() {
-			deleteFromCanvas(new ArrayList<UShape>(getSelectedShapes()));
+			deleteFromCanvas(new ArrayList<UShape>(getSelectedShapes()), false);
 		}
 
 		/** Does something with the canvas and leaves the focus where it is, so that the arrows go on moving through the tree. */

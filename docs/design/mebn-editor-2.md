@@ -1263,6 +1263,14 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | You can look around. Saving and editing resume when the answer is ready. | Você pode navegar. Salvar e editar voltam quando a resposta estiver pronta. |
 | {0} can't be deleted while the model uses it, in {1}. | Não dá para excluir {0} enquanto o modelo usa esse nome, em {1}. |
 | Delete {0} and what goes with it: {1}? This can't be undone. | Excluir {0} e o que vai junto: {1}? Não dá para desfazer. |
+| Delete {0}? · Delete {0} elements? | Excluir {0}? · Excluir {0} elementos? |
+| You lose: | Você perde: |
+| {0}: its probability table · {0}: its probability table and {1} | {0}: a tabela de probabilidades · {0}: a tabela de probabilidades e {1} |
+| {0}: its distribution · {0}: its distribution and {1} | {0}: a distribuição · {0}: a distribuição e {1} |
+| 1 observation · {0} observations | 1 observação · {0} observações |
+| and {0} more | e mais {0} |
+| These tables use what you delete, and will have a problem until you correct them: {0}. | Estas tabelas usam o que você vai excluir e terão um problema até você corrigi-las: {0}. |
+| This can't be undone. | Não dá para desfazer. |
 | Ordered (such as time steps) · To change this, delete its entities first. | Ordenado (como passos de tempo) · Para mudar isto, exclua antes as entidades dele. |
 | {0} already has the value {1}. Remove it first. · Replace {0}? | {0} já tem o valor {1}. Remova-o antes. · Substituir {0}? |
 | Uncertain evidence… · What do your numbers say? | Evidência incerta… · O que os seus números dizem? |

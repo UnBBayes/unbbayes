@@ -514,10 +514,12 @@ public class MEBNEditorTest {
 			String question = asked.get(0);
 			assertTrue(question, question.startsWith("Delete " + name + "?\nYou lose:\n- " + name
 					+ ": its probability table and 1 observation\n"));
-			assertTrue(question, question.contains("The probability tables of DangerToSelf, CloakMode, StarshipClass use " + name + "."));
+			assertTrue(question, question.contains("These tables use what you delete, and will have a problem until you correct them: "
+					+ "DangerToSelf, CloakMode, StarshipClass."));
 			assertTrue(question, question.contains("This can't be undone."));
 			editor.getCanvas().cutSelection();
-			assertEquals("Cut asks too", question, asked.get(1));
+			assertEquals("Cut keeps the table, which Paste brings back", question.replace("its probability table and ", ""),
+					asked.get(1));
 			choose(species, "menuDelete");
 			assertEquals("and the tree", question, asked.get(2));
 			choose(species.getMFrag(), "menuDelete");
@@ -525,6 +527,17 @@ public class MEBNEditorTest {
 					&& asked.get(3).contains("its probability table and 1 observation"));
 			assertTrue("nothing changes on Cancel", species.getMFrag().getResidentNodeList().contains(species)
 					&& species.getRandomVariableFindingList().size() == 1);
+			MFrag shown = editor.getController().getModelController().getModel().getCurrentMFrag();
+			ResidentNode written = (ResidentNode) editor.getController().insertResidentNode(200, 100);
+			written.setTableFunction("[ true = 1 ]");
+			editor.getCanvas().update();
+			editor.getCanvas().setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(written).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().cutSelection();
+			assertEquals("Paste brings the table back, so there is nothing to ask: " + asked, 4, asked.size());
+			assertFalse(shown.getResidentNodeList().contains(written));
+			editor.getCanvas().setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(species).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
 			editor.setConfirm(q -> true);
 			editor.getCanvas().DeleteSelectedShape();
 			assertFalse(species.getMFrag().getResidentNodeList().contains(species));
