@@ -88,7 +88,7 @@ public final class OpenAs {
 	/** @return ": reason", without its period; nothing if the error only has a class name to show */
 	private static String reasonOf(Throwable reason) {
 		String message = reason.getMessage();
-		if (message == null || reason.getCause() != null && message.equals(reason.getCause().toString())) {
+		if (message == null || message.trim().isEmpty() || reason.getCause() != null && message.equals(reason.getCause().toString())) {
 			return "";
 		}
 		return ": " + (message.endsWith(".") ? message.substring(0, message.length() - 1) : message);

@@ -98,7 +98,7 @@ public class OpenAsTest {
 	@Test
 	public void aSureReaderThatFailsLeavesTheQuestionWithTheOthers() throws Exception {
 		two.sure = true;
-		two.broken = new RuntimeException();
+		two.broken = new RuntimeException("  ");
 		MoreThanOneCompatibleIOException several = question();
 		assertSame(two, several.getFailedIO());
 		OpenAs.read(file, several, (text, readers) -> {
