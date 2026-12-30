@@ -62,7 +62,9 @@ class Server:
                "SPRING_DATASOURCE_USERNAME": "unbbayes", "SPRING_DATASOURCE_PASSWORD": PASSWORD, "SERVER_ADDRESS": "0.0.0.0",
                "UNBBAYES_WEB_ALLOW_REMOTE": "true", "UNBBAYES_WEB_EXPOSURE_ACK": "container",
                # snapshots after a few edits, so that each version also reads the other's
-               "UNBBAYES_WEB_SNAPSHOT_EVERY": "4"}
+               "UNBBAYES_WEB_SNAPSHOT_EVERY": "4",
+               # so that the next version can copy a gallery model (#1339); a version without it ignores this
+               "UNBBAYES_WEB_GALLERY_ENABLED": "true"}
         command = ["docker", "run", "-d", "--name", self.name, "--network", NAME, "-p", f"127.0.0.1:{self.port}:8080"]
         for key, value in env.items():
             command += ["-e", f"{key}={value}"]
@@ -119,6 +121,12 @@ class Server:
     def node(self, network, name, x):
         """Adds a node with its place, as the editor does. Without one the core chooses it anew at each replay, and versions differ."""
         self.act(network, "add_node", name=name, states=["yes", "no"], x=x, y=300)
+
+    def gallery_copy(self, ref):
+        """A copy of a gallery model, with its starting evidence (#1339); None from a version that has no gallery."""
+        if not isinstance(self.call("GET", "/api/gallery"), list):
+            return None
+        return self.call("POST", "/api/networks", {"from": ref})["id"]
 
     def build(self, network, prefix, count):
         """A chain of nodes: one op for each node and arc, enough of them for a snapshot."""
@@ -218,12 +226,23 @@ def trial(live, following, wait):
     copy, _ = following.import_net(asia)
     following.act(copy, "set_evidence", evidence={"D": "yes"})
     check("  and edits and makes networks", len(following.read(newest)["data"]["nodes"]) == 4)
-    seen = {n: following.read(n) for n in (*seen, newest, copy)}
+    model = following.gallery_copy("base-rate@1")
+    if model:
+        check("  and copies a gallery model", following.read(model)["version"] == 1)
+    seen = {n: following.read(n) for n in (*seen, newest, copy, *([model] if model else []))}
 
     # and back: the live version again, with what the next one wrote
     following.stop()
     live.start()
-    same("after rolling back, the live version opens all of them, with the same beliefs", seen, {n: live.read(n) for n in seen})
+    back = {n: live.read(n) for n in seen}
+    if model:
+        # a copy takes the model's name by a rename in its first op, which a version before the gallery doesn't replay
+        print(f"      the copy's name: {seen[model]['data']['name']!r} in the next version, {back[model]['data']['name']!r} in the live one")
+        for answers in (seen, back):
+            answers[model]["data"].pop("name")
+    same("after rolling back, the live version opens all of them, with the same beliefs", seen, back)
+    if model:
+        seen.pop(model)
     live.node(newest, "Back", 300)
     check("  and edits a network that the next version made", len(live.read(newest)["data"]["nodes"]) == 5)
 

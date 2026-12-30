@@ -24,6 +24,12 @@ at a time. Deleting a network (guarded by its owner token, [see the limits](web-
 Migration `V3` adds Spring Session's tables for sign-in (`unbbayes.web.auth.mode=on`; empty when it is
 `off`). They hold login sessions, not networks; see [the login design](../design/web-login.md).
 
+Migration `V12` adds two columns to `network` for [copies of gallery models](../design/web-gallery.md) (#1339):
+`from_gallery` (the version copied, such as `asia@1`, else `NULL`) and `kept_from` (when an untouched copy was last handed
+back, which starts a guest's days again). The models themselves are not in the database: they are in the server's jar, listed
+in `gallery/models.json`. A version that has been released is never removed or changed. A version of the server before the
+gallery opens a copy, and shows the file's name of the network instead of the model's.
+
 ## Snapshots
 
 Every `unbbayes.web.snapshot-every` accepted ops (a version that is a multiple of it; `0` for never)
