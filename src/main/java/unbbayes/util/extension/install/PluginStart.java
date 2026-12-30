@@ -84,7 +84,7 @@ public final class PluginStart {
 		boolean forgot = !memory.getChanged().isEmpty();
 		memory.getChanged().clear(); // only what this start did is news; what the start before did is over, seen or not (#4558)
 		for (WaitingChange each : done) {
-			memory.getChanged().put(each.getName(), new StartMemory.Change(each.getFrom(), each.getRelease() == null));
+			memory.getChanged().put(each.getName(), new StartMemory.Change(each.getVersionBefore(), each.getRelease() == null));
 			memory.getRemoved().removeIf(one -> one.startsWith(each.getName() + " ")); // installed again, or removed anew
 			if (each.getRelease() == null) {
 				others.stream().filter(copy -> copy.getName().equals(each.getName()) || copy.getContains().containsKey(each.getName()))
