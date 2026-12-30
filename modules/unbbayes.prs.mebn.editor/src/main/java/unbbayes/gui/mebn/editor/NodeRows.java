@@ -5,8 +5,14 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
+
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 
 /**
  * Puts the nodes of an MFrag in centred rows, from the top: variables, context nodes, input nodes, resident nodes (#2878). A
@@ -29,6 +35,61 @@ final class NodeRows {
 	private final List<int[]> arcs;
 	/** Whether the inputs took more than one row. */
 	private boolean inputsGoOn;
+
+	/** The least width that a row may take. */
+	private static final int LEAST_ROW = 600;
+
+	/** More than half of the nodes have the same place as another one: nobody has placed them. */
+	static boolean isUnplaced(List<? extends Node> nodes) {
+		Map<Object, Integer> at = new HashMap<>();
+		for (Node node : nodes) {
+			at.merge(Arrays.asList(node.getPosition().x, node.getPosition().y), 1, Integer::sum);
+		}
+		int shared = 0;
+		for (int same : at.values()) {
+			shared += same > 1 ? same : 0;
+		}
+		return 2 * shared > nodes.size();
+	}
+
+	/** The row of a node's kind. A plug-in's decision or utility node goes with the residents, another type where its arcs allow. */
+	private static int rowOf(Node node) {
+		switch (node instanceof IMEBNPluginNode ? Part.OTHER : Part.of(node)) { // a plug-in's class can extend a resident's
+		case VARIABLE:
+			return VARIABLES;
+		case CONTEXT:
+			return CONTEXT;
+		case INPUT:
+			return INPUTS;
+		case OTHER:
+			if (node.getType() == Node.DECISION_NODE_TYPE || node.getType() == Node.UTILITY_NODE_TYPE
+					|| !node.getParents().isEmpty()) {
+				return RESIDENTS;
+			}
+			return node.getChildren().isEmpty() ? CONTEXT : INPUTS;
+		default:
+			return RESIDENTS;
+		}
+	}
+
+	/** @return the places in rows of an MFrag's nodes, in their order. @param width the room there is, or 0 */
+	static List<Rectangle> of(List<? extends Node> nodes, List<Dimension> sizes, int width) {
+		int[] kinds = new int[nodes.size()];
+		Map<Node, Integer> index = new IdentityHashMap<>();
+		for (Node node : nodes) {
+			kinds[index.size()] = rowOf(node);
+			index.put(node, index.size());
+		}
+		List<int[]> arcs = new ArrayList<>();
+		for (Node node : nodes) {
+			for (Node child : node.getChildren()) {
+				if (index.containsKey(child)) {
+					arcs.add(new int[] {index.get(node), index.get(child)});
+				}
+			}
+		}
+		return arrange(sizes, kinds, arcs, Math.max(LEAST_ROW, width));
+	}
 
 	private NodeRows(List<Dimension> sizes, int[] kinds, List<int[]> arcs) {
 		this.sizes = sizes;
