@@ -85,19 +85,21 @@ export interface NodePanelProps {
   onClose?: () => void;
   /** Another panel has its place (#3745). */
   waiting?: boolean;
+  /** Only for looking, as a homework's teacher is: the node's evidence has no buttons (#3892). */
+  lookOnly?: boolean;
 }
 
-export function NodePanel({ store, messages, node: name, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting = false }: NodePanelProps) {
+export function NodePanel({ store, messages, node: name, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting = false, lookOnly = false }: NodePanelProps) {
   const { doc, status, viewOnly, watching } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} watching={watching} onRenamed={onRenamed} onNotice={onNotice} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClose={onClose} waiting={waiting} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} watching={watching} onRenamed={onRenamed} lookOnly={lookOnly} onNotice={onNotice} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClose={onClose} waiting={waiting} />;
 }
 
-function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; watching: boolean; onRenamed?: (n: string) => void; onNotice?: (text: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClose?: () => void; waiting: boolean }) {
+function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting, lookOnly }: { lookOnly: boolean; store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; watching: boolean; onRenamed?: (n: string) => void; onNotice?: (text: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClose?: () => void; waiting: boolean }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)} {...waits(waiting)}>
@@ -129,7 +131,7 @@ function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenam
       <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
       {node.type !== 'utility' && node.type !== 'continuous' && <StatesSection doc={doc} node={node} messages={messages} closed={closed} onApply={send} onNotice={onNotice} />}
       {(node.type === 'chance' || node.type === 'decision') && (
-        <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
+        <EvidenceSection lookOnly={lookOnly} finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
       {node.type === 'chance' && <ExplanationSection doc={doc} node={node} messages={messages} onApply={send} />}
       </fieldset>
@@ -192,7 +194,7 @@ function DistributionSection({ node, messages }: { node: NetworkNode; messages: 
 }
 
 /** The node's finding in words, with the soft evidence dialog and Clear (#906). */
-function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditional, onClear }: { finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClear: () => void }) {
+function EvidenceSection({ lookOnly, finding, node, messages, onSoftEvidence, onConditional, onClear }: { lookOnly: boolean; finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClear: () => void }) {
   const text =
     finding === null
       ? messages.findingNone
@@ -209,18 +211,20 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditiona
     <section>
       <h2>{messages.evidenceHeading}</h2>
       <p className="panel-finding">{text}</p>
-      <div className="panel-row">
-        <button type="button" className="ub-button" disabled={!onSoftEvidence} onClick={() => onSoftEvidence?.(node.name)}>
-          <Icon name="gauge" size={14} />
-          {messages.softEvidenceOpen}
-        </button>
-        <button type="button" className="ub-button" disabled={!onConditional} onClick={() => onConditional?.(node.name)}>
-          {messages.conditionalOpen}
-        </button>
-        <button type="button" className="ub-button" disabled={finding === null || !onSoftEvidence} onClick={onClear}>
-          {messages.clearNodeEvidence}
-        </button>
-      </div>
+      {!lookOnly && (
+        <div className="panel-row">
+          <button type="button" className="ub-button" disabled={!onSoftEvidence} onClick={() => onSoftEvidence?.(node.name)}>
+            <Icon name="gauge" size={14} />
+            {messages.softEvidenceOpen}
+          </button>
+          <button type="button" className="ub-button" disabled={!onConditional} onClick={() => onConditional?.(node.name)}>
+            {messages.conditionalOpen}
+          </button>
+          <button type="button" className="ub-button" disabled={finding === null || !onSoftEvidence} onClick={onClear}>
+            {messages.clearNodeEvidence}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

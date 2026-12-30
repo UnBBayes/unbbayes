@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -816,6 +817,36 @@ class BeliefsView extends JPanel {
 		String observation = answer.nameOf(node) + " = " + node.getStateAt(state);
 		beliefsChanged(outcome == FindingsCheck.Outcome.ANSWERED ? null
 				: words.get(outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "beliefsImpossible" : "beliefsImprobable", observation));
+	}
+
+	/**
+	 * Adds what the user had added to an earlier answer of the same question.
+	 *
+	 * @param states the state of each node, by the node's name
+	 * @return the names that this answer can't take: the node isn't in it, the knowledge base says otherwise, or it can't be true with the rest
+	 */
+	List<String> addAgain(Map<String, String> states) {
+		List<String> left = new ArrayList<String>();
+		for (Map.Entry<String, String> one : states.entrySet()) {
+			Node node = null;
+			for (Node candidate : answer.getNodes()) {
+				if (answer.nameOf(candidate).equals(one.getKey())) {
+					node = candidate;
+				}
+			}
+			int state = -1;
+			for (int i = 0; node != null && i < node.getStatesSize(); i++) {
+				if (node.getStateAt(i).equals(one.getValue())) {
+					state = i;
+				}
+			}
+			if (state < 0 || (answer.isKnown(node) ? !one.getValue().equals(answer.observedState(node))
+					: answer.observe(node, state) != FindingsCheck.Outcome.ANSWERED)) {
+				left.add(one.getKey());
+			}
+		}
+		beliefsChanged(null);
+		return left;
 	}
 
 	/** Says which nodes aren't on the probabilities that the user gave them, or nothing if all are. */

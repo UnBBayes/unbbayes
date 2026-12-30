@@ -72,10 +72,14 @@ import unbbayes.gui.Theme;
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.Node;
 import unbbayes.actions.NumberAnswer;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -387,7 +391,8 @@ public class BeliefsViewTest {
 			commands().removeEntityInstance(commands().getModel().getObjectEntityContainer().getEntityInstanceByName("S3"));
 			layOut(editor);
 			press("beliefsAddObservation");
-			assertEquals("S3 isn't in the knowledge base any more.", status());
+			assertTrue(status(), status().startsWith("S3 isn't in the knowledge base any more."));
+			assertTrue(status(), buttons((Container) editor).stream().anyMatch(button -> "Ask again\u2026".equals(((AbstractButton) button).getText())));
 			assertTrue("the answer still shows", isShown(part("beliefsNumber")));
 			return null;
 		});
@@ -597,6 +602,191 @@ public class BeliefsViewTest {
 	}
 
 	/** The green check means that it is certain. */
+	@Test
+	public void whatWasAddedStaysWhenTheSameQuestionIsAskedAgain() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			Node alarm = find("Alarm(R1)");
+			beliefs().observe(alarm, 0);
+			beliefs().choose(find("Temperature(R1)"));
+			layOut(editor);
+			press("beliefsAddObservation");
+			layOut(editor);
+			((JTextField) part("number", JTextField.class)).setText("28");
+			press("addObservation");
+			return null;
+		});
+		on(() -> {
+			pressStatus("Ask again");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			Node alarm = find("Alarm(R1)");
+			assertEquals(Arrays.asList(alarm), answer().getAdded());
+			assertEquals(alarm.getStateAt(0), answer().observedState(alarm));
+			assertEquals(Arrays.asList("Nobody(R9)"), beliefs().addAgain(Collections.singletonMap("Nobody(R9)", "true")));
+			return null;
+		});
+	}
+
+	@Test
+	public void whatIsTakenBackWhileTheQuestionRunsStaysTakenBack() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			beliefs().observe(find("Alarm(R1)"), 0);
+			askAgainAtOnce();
+			beliefs().observe(find("Alarm(R1)"), 0); // the answer can't arrive before this has run
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(Collections.emptyList(), answer().getAdded());
+			return null;
+		});
+	}
+
+	@Test
+	public void whatWasAddedToOneQuestionIsNotPutOnAnother() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			beliefs().observe(find("Alarm(R1)"), 0);
+			editor.openAsk();
+			editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode("Temperature"), Arrays.asList("R1"));
+			press("askNow");
+			java.lang.reflect.Method stop = MEBNEditor.class.getDeclaredMethod("stopRun");
+			stop.setAccessible(true);
+			stop.invoke(editor);
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			askAgainAtOnce();
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals("Temperature(R1)", answer().nameOf(answer().getAsked()));
+			assertEquals(Collections.emptyList(), answer().getAdded());
+			return null;
+		});
+	}
+
+	/** The observation form of a node with states, which a node that was a number at the question can have become. */
+	@Test
+	public void theEntitiesOfAnAnswerLeaveTheValueAlone() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		on(() -> {
+			Class<?> type = Class.forName(MEBNEditor.class.getName() + "$BeliefsHost");
+			java.lang.reflect.Constructor<?> make = type.getDeclaredConstructor(MEBNEditor.class);
+			make.setAccessible(true);
+			java.lang.reflect.Method add = type.getDeclaredMethod("addObservation", ResidentNode.class, List.class);
+			add.setAccessible(true);
+			add.invoke(make.newInstance(editor), editor.getModel().getDomainResidentNode("Alarm"), Arrays.asList("R1"));
+			layOut(editor);
+			assertNotNull(((JComboBox<?>) all((Container) part("evidencePanel"), "value").get(0)).getSelectedItem());
+			return null;
+		});
+	}
+
+	private void askAgainAtOnce() throws Exception {
+		java.lang.reflect.Method again = MEBNEditor.class.getDeclaredMethod("askAgain", boolean.class);
+		again.setAccessible(true);
+		again.invoke(editor, true);
+	}
+
+	@Test
+	public void newProbabilitiesInAQuestionWithNumbersGiveTheBeliefsOfTheQuery() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		on(() -> {
+			ResidentNode node = editor.getModel().getDomainResidentNode("Alarm"); // a probability on a parent of a number is refused
+			Map<Entity, Double> numbers = new LinkedHashMap<>();
+			for (Entity state : node.getPossibleValueList()) {
+				numbers.put(state, numbers.isEmpty() ? 70d : 30d);
+			}
+			ObjectEntityInstance room1 = commands().getModel().getObjectEntityContainer().getEntityInstanceByName("R1");
+			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { room1 },
+					new UncertainEvidence("uncertain", node, numbers, false), editor.getModel()));
+			java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
+			field.setAccessible(true);
+			((ClassicViews) field.get(editor)).controller().setToIncludeSoftEvidences(true);
+			return null;
+		});
+		ask("Alarm", "R1");
+		on(() -> {
+			assertNotNull(status(), answer());
+			Query query = new MEBNQueryService().createQuery(editor.getModel(), "Alarm", new String[] { "R1" });
+			Network expected = commands().query(Collections.singletonList(query), () -> false).getNetwork();
+			for (Node node : expected.getNodes()) {
+				Node shown = answer().getNodes().stream().filter(one -> node.getName().equals(one.getName())).findFirst().orElse(null);
+				if (shown == null) {
+					continue;
+				}
+				for (int state = 0; state < node.getStatesSize(); state++) {
+					assertEquals(node.getName(), ((ProbabilisticNode) node).getMarginalAt(state), answer().beliefIn(shown, state), 1e-4f);
+				}
+			}
+			assertEquals(70f / 100, answer().beliefIn(find("Alarm(R1)"), 0), 1e-4f);
+			return null;
+		});
+	}
+
+	/** The second calculation, which gets the answer ready for the view, is on the same thread; a click then takes the answer away too. */
+	@Test
+	public void cancelWhileTheAnswerIsMadeReadyGivesNoAnswer() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		QueryRun[] run = new QueryRun[1];
+		QueryRun.Result[] result = new QueryRun.Result[1];
+		on(() -> {
+			Query query = new MEBNQueryService().createQuery(editor.getModel(), "Alarm", new String[] { "R1" });
+			run[0] = new QueryRun("test", commands(), query, ssbn -> run[0].cancel(), ended -> result[0] = ended, System::currentTimeMillis);
+			assertTrue(run[0].start());
+			return null;
+		});
+		waitUntil(() -> result[0] != null);
+		assertTrue(result[0].stopped);
+		assertNull(result[0].answer);
+	}
+
+	@Test
+	public void anArgumentThatTheNodeGotSinceTheQuestionIsForTheUserToChoose() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		int before = countObservations();
+		on(() -> {
+			ResidentNode node = editor.getModel().getDomainResidentNode("Temperature");
+			OrdinaryVariable other = new OrdinaryVariable("other", node.getOrdinaryVariableList().get(0).getValueType(), node.getMFrag());
+			node.getMFrag().addOrdinaryVariable(other);
+			node.addArgument(other, true);
+			beliefs().choose(find("Temperature(R1)"));
+			layOut(editor);
+			press("beliefsAddObservation");
+			layOut(editor);
+			List<Component> choices = all((Container) part("evidencePanel"), "argument");
+			assertEquals(2, choices.size());
+			assertNull(((JComboBox<?>) choices.get(1)).getSelectedItem());
+			((JTextField) part("number", JTextField.class)).setText("28");
+			press("addObservation");
+			assertEquals(before, countObservations());
+			return null;
+		});
+	}
+
+	private Node find(String name) {
+		return answer().getNodes().stream().filter(one -> answer().nameOf(one).equalsIgnoreCase(name)).findFirst()
+				.orElseThrow(() -> new AssertionError("no " + name + " in " + answer().getNodes().stream().map(answer()::nameOf).collect(java.util.stream.Collectors.toList())));
+	}
+
 	@Test
 	public void uncertainEvidenceHasNoCheck() throws Exception {
 		on(() -> {
