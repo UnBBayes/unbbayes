@@ -105,6 +105,15 @@ public class ExampleLibraryTest {
 	}
 
 	/** An entry that is missing, or outside the folder, is left out; the others stay. */
+	/** A plug-in says how large its model is in its own words, in the user's language (#4747). */
+	@Test
+	public void anEntryCanSayItsSize() throws IOException {
+		write("a.net", "");
+		write("examples.json", "{\"examples\": [{\"file\": \"a.net\", \"size\": {\"en\": \"8 MFrags\", \"pt\": \"8 MFrags!\"}}]}");
+		assertEquals("8 MFrags", ExampleLibrary.read(folder.getRoot(), OPENABLE, Locale.ENGLISH).get(0).getSize());
+		assertEquals("8 MFrags!", ExampleLibrary.read(folder.getRoot(), OPENABLE, new Locale("pt")).get(0).getSize());
+	}
+
 	@Test
 	public void anEntryOutsideTheFolderIsIgnored() throws IOException {
 		write("plugin/examples/a.net", "");

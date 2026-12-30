@@ -23,7 +23,8 @@ import unbbayes.util.Debug;
  * Portuguese:
  * <pre>{"examples": [{"file": "bn/net/asia.net", "name": {"en": "Chest clinic", "pt": "..."},
  *   "description": {"en": "Is it cancer, tuberculosis or bronchitis?", "pt": "..."}, "nodes": 8}]}</pre>
- * {@code nodes}, how many nodes it has, can be left out, and so can {@code evidence}: a list of evidence that comes with the
+ * {@code nodes}, how many nodes it has, can be left out; so can {@code size}, a text of the same kind that says how large it
+ * is in the words of its plug-in, such as <i>8 MFrags</i>, shown instead of the nodes (#4747); and so can {@code evidence}: a list of evidence that comes with the
  * example, each with a {@code file}, a {@code name} and a {@code description} of the same kind (#4741). Such a file follows the
  * rules of {@code file}: one that is missing or outside the folder is left out.
  * {@code file} is inside the folder, and may itself be a folder for a model made of several files. Files that are not on
@@ -44,6 +45,7 @@ final class ExampleLibrary {
 		private final int nodes;
 		private final ExamplePicture picture;
 		private List<OpenedExample.Evidence> evidence = Collections.emptyList();
+		private String size = "";
 
 		Example(File file, String name, String description) {
 			this(file, name, description, 0);
@@ -69,6 +71,11 @@ final class ExampleLibrary {
 		/** @return the small picture of its network, or null if its list has none */
 		ExamplePicture getPicture() {
 			return picture;
+		}
+
+		/** @return how large it is, in its plug-in's words; empty if its list doesn't say */
+		String getSize() {
+			return size;
 		}
 
 		/** @return how many nodes it has, or 0 if its list doesn't say */
@@ -160,6 +167,7 @@ final class ExampleLibrary {
 			String name = text(entry, "name", locale);
 			Example example = new Example(file, name.isEmpty() ? file.getName() : name, text(entry, "description", locale),
 					entry.optInt("nodes"), ExamplePicture.of(entry.optJSONObject("picture")));
+			example.size = text(entry, "size", locale);
 			example.evidence = evidence(folder, top, list, entry.optJSONArray("evidence"), locale);
 			examples.add(example);
 		}
