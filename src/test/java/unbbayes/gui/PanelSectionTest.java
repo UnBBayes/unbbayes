@@ -10,9 +10,13 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.AbstractAction;
+import javax.swing.Action;
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
@@ -71,7 +75,7 @@ public class PanelSectionTest {
 			PanelSectionBox box = new PanelSectionBox();
 			box.show(section, null, false);
 			assertTrue(box.isVisible());
-			assertEquals("Learned from", ((JLabel) box.getComponent(0)).getText());
+			assertEquals("Learned from", headingOf(box).getText());
 			assertEquals("Learned from", box.getAccessibleContext().getAccessibleName());
 			assertSame(field, box.getComponent(1));
 			box.show(section, null, false);
@@ -83,6 +87,49 @@ public class PanelSectionTest {
 			box.show(section, null, false);
 			assertEquals(3, asked.size());
 		});
+	}
+
+	/** A link stands at the end of the heading's line, before the content, and only if the plug-in has one. */
+	@Test
+	public void aLinkStandsBesideTheHeading() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			PanelSectionBox box = new PanelSectionBox();
+			box.show(section, null, false);
+			assertEquals("no link by default", 1, ((Container) box.getComponent(0)).getComponentCount());
+			int[] done = new int[1];
+			box.forget();
+			box.show(new PanelSection() {
+				@Override
+				public String getTitle() {
+					return "Learned from";
+				}
+
+				@Override
+				public Component getContent(Node node) {
+					return field;
+				}
+
+				@Override
+				public Action getHeadingAction(Node node) {
+					return new AbstractAction("Learn again\u2026") {
+						@Override
+						public void actionPerformed(ActionEvent e) {
+							done[0]++;
+						}
+					};
+				}
+			}, null, false);
+			JButton link = (JButton) ((Container) box.getComponent(0)).getComponent(1);
+			assertEquals("Learn again\u2026", link.getText());
+			assertTrue(link.isFocusable());
+			link.doClick();
+			assertEquals(1, done[0]);
+			assertSame("the line comes first, so Tab reaches the link before the content", field, box.getComponent(1));
+		});
+	}
+
+	private static JLabel headingOf(PanelSectionBox box) {
+		return (JLabel) ((Container) box.getComponent(0)).getComponent(0);
 	}
 
 	@Test
@@ -111,7 +158,7 @@ public class PanelSectionTest {
 			PanelSectionBox box = new PanelSectionBox();
 			box.show(section, null, false);
 			box.updateUI();
-			assertEquals(CanvasPalette.current().text(), ((Container) box).getComponent(0).getForeground());
+			assertEquals(CanvasPalette.current().text(), headingOf(box).getForeground());
 		});
 	}
 

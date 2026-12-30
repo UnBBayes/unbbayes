@@ -4,7 +4,9 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Font;
 
+import javax.swing.Action;
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
@@ -13,7 +15,7 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 
-/** The place of a {@link PanelSection} in a right panel: a line, the heading and the plug-in's component. Empty without one. */
+/** The place of a {@link PanelSection} in a right panel: the heading, with its link, and the plug-in's component. Empty without one. */
 class PanelSectionBox extends JPanel {
 
 	private static final long serialVersionUID = 1L;
@@ -49,7 +51,17 @@ class PanelSectionBox extends JPanel {
 		Component content = wanted == null ? null : wanted.getContent(about);
 		if (content != null) {
 			heading.setText(wanted.getTitle());
-			add(heading, BorderLayout.NORTH);
+			JPanel line = new JPanel(new BorderLayout());
+			line.setOpaque(false);
+			line.add(heading, BorderLayout.LINE_START);
+			Action action = wanted.getHeadingAction(about);
+			if (action != null) {
+				JButton link = NodeValueList.link("");
+				link.setName("panelSectionLink");
+				link.setAction(action);
+				line.add(link, BorderLayout.LINE_END);
+			}
+			add(line, BorderLayout.NORTH);
 			add(content, BorderLayout.CENTER);
 			getAccessibleContext().setAccessibleName(wanted.getTitle());
 		}
@@ -75,8 +87,6 @@ class PanelSectionBox extends JPanel {
 		CanvasPalette palette = CanvasPalette.current();
 		heading.setFont(PartButton.font(Font.BOLD, 13f));
 		heading.setForeground(palette.text());
-		setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(UIScale.scale(18), 0, 0, 0),
-				BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, palette.divider()),
-						BorderFactory.createEmptyBorder(UIScale.scale(12), 0, 0, 0))));
+		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(18), 0, 0, 0)); // as far as the panel's own sections are apart
 	}
 }

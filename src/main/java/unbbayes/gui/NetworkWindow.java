@@ -584,7 +584,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/**
 	 * Adds a titled section to the right panel of this network (#3133), or takes it away. Call it on the interface thread.
-	 * Call it again with the same section when what it shows has changed. Only the new window has that panel; today's
+	 * Call it again with the same section when what it shows has changed: the content is built again, so the keyboard
+	 * focus is lost if it was inside. Only the new window has that panel; today's
 	 * window keeps the section and shows nothing.
 	 * <p>
 	 * <b>Not yet public API:</b> it may change until Learning 2.0 ships.

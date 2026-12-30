@@ -2,6 +2,8 @@ package unbbayes.gui;
 
 import java.awt.Component;
 
+import javax.swing.Action;
+
 import unbbayes.prs.Node;
 
 /**
@@ -28,4 +30,15 @@ public interface PanelSection {
 	 * @return the component, or null if there is nothing to say: then the heading isn't shown either
 	 */
 	Component getContent(Node node);
+
+	/**
+	 * A link at the right end of the heading's line, as <i>Edit\u2026</i> stands beside <i>States</i>. Tab reaches it before
+	 * the content. It is asked with {@link #getContent}, and only shown with a content.
+	 *
+	 * @param node the selected node; null for the network
+	 * @return what the link does; its {@link Action#NAME} is the link's text. Null, the default, for no link
+	 */
+	default Action getHeadingAction(Node node) {
+		return null;
+	}
 }
