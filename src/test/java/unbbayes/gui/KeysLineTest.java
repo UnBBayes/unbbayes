@@ -93,6 +93,21 @@ public class KeysLineTest {
 		pane.doLayout();
 		assertTrue("at the top, off the card", line.getY() < card[0].y - line.getHeight());
 
+		card[0] = new Rectangle(20, 30, 80, pane.getHeight() - 60);
+		pane.doLayout();
+		assertFalse("the card would be under it at the bottom and at the top", line.isVisible());
+		card[0] = null;
+
+		JPanel model = new JPanel();
+		model.add(pane);
+		line.onlyIn(model);
+		pane.doLayout();
+		assertTrue(line.isVisible());
+		new JPanel().add(pane); // as into the view of a compiled network
+		pane.doLayout();
+		assertFalse(line.isVisible());
+		line.onlyIn(null);
+
 		pane.setSize(200, 100);
 		pane.doLayout();
 		assertFalse("too little room", line.isVisible());

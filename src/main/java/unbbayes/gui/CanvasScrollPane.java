@@ -42,7 +42,7 @@ final class CanvasScrollPane extends JScrollPane {
 
 	/**
 	 * Puts the box with the keys at the bottom left of the canvas, beside the zoom buttons (#2994). Where it would cover the
-	 * focused card, it stands at the top left.
+	 * focused card, it stands at the top left, and where it would cover it there too, it doesn't show.
 	 *
 	 * @param focused the focused card, in the coordinates of the canvas, or null for none
 	 */
@@ -113,8 +113,12 @@ final class CanvasScrollPane extends JScrollPane {
 			shown = size.height <= canvas.height - 2 * gap;
 			Rectangle box = new Rectangle(left, canvas.y + canvas.height - size.height - gap, size.width, size.height);
 			Rectangle card = focused.get();
-			if (card != null && box.intersects(SwingUtilities.convertRectangle(getViewport().getView(), card, this))) {
-				box.y = canvas.y + gap;
+			if (card != null) {
+				card = SwingUtilities.convertRectangle(getViewport().getView(), card, this);
+				if (box.intersects(card)) {
+					box.y = canvas.y + gap;
+					shown &= !box.intersects(card); // a short canvas: the card is never under it
+				}
 			}
 			keys.setBounds(box);
 		}

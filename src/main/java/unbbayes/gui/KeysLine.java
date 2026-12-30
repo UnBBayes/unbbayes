@@ -52,6 +52,8 @@ final class KeysLine extends JPanel {
 	/** The words, with the parts in bold between two marks: for the width they take on one line. */
 	private final String words;
 	private transient AWTEventListener mouse;
+	/** Where the canvas has to stand for its keys to hold, or null for anywhere; see {@link #onlyIn}. */
+	private Component home;
 	/** Whether the canvas has the focus, or has it but for a menu or another window. */
 	private boolean focused;
 	/** Whether the keyboard was used last: the program may take the focus away and give it back, as after an update. */
@@ -151,9 +153,18 @@ final class KeysLine extends JPanel {
 		return "     " + DecisionWords.BOLD + key + DecisionWords.BOLD + "\u00a0\u00a0" + does.replace(' ', '\u00a0');
 	}
 
+	/**
+	 * The keys are only listed while the canvas stands in this place: elsewhere, as in the view of a compiled network, they
+	 * don't hold.
+	 */
+	KeysLine onlyIn(Component place) {
+		home = place;
+		return this;
+	}
+
 	/** @return whether the keys are listed now */
 	boolean isListing() {
-		return focused && byKeyboard && isWanted();
+		return focused && byKeyboard && isWanted() && (home == null || SwingUtilities.isDescendingFrom(this, home));
 	}
 
 	/** The shapes on a canvas take the mouse for themselves, so a press is heard for every window. */

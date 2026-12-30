@@ -2207,7 +2207,7 @@ public class PNEditionPane extends JPanel {
 			canvasHolder = new JPanel(new BorderLayout());
 			// the line that says why the network didn't compile stands between the tools and the canvas
 			if (netWindow.getJspGraph() instanceof CanvasScrollPane) {
-				((CanvasScrollPane) netWindow.getJspGraph()).setKeys(KeysLine.model(netWindow.getGraphPane(), resource),
+				((CanvasScrollPane) netWindow.getJspGraph()).setKeys(KeysLine.model(netWindow.getGraphPane(), resource).onlyIn(canvasHolder),
 						this::selectedShapeBox);
 			}
 			canvasPlace.add(tableDock.getRefusalLine().above(canvasHolder), BorderLayout.CENTER);
