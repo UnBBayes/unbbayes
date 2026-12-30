@@ -18,7 +18,7 @@ public class ReadingWarningsResources extends ListResourceBundle {
 			{"noteHeading", "Missing in the file"},
 			{"noteDetails", "Details"},
 			{"knowledgeBaseThisOntology", "Knowledge base: this ontology"},
-			{"knowledgeBaseSaveQuestion", "Save the evidence in the model's ontology file? The file is rewritten at once, and the old one isn't kept."},
+			{"knowledgeBaseSaveQuestion", "Replace {0}?\nThe evidence goes into the model's ontology, which is in this file.\nThe file as it is now isn't kept."},
 			{"noteOrder", "Put them in order"},
 			{"note.TypeWithoutParent", "{0} was read without the type above it."},
 			{"note.TypesReadWithoutTheirLinks", "{0} were read as separate types. Don''t save the model over the original file."},

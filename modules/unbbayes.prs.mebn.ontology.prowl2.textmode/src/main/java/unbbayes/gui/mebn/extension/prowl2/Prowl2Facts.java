@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.extension.prowl2;
 
+import java.io.File;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -7,6 +8,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAxiom;
@@ -69,8 +72,11 @@ public class Prowl2Facts implements KnowledgeBaseSection {
 	/** Saving writes the model's ontology file at once, without keeping the old one. */
 	@Override
 	public String getSaveQuestion(KnowledgeBase knowledgeBase) {
+		OWLOntology ontology = ((PROWL2KnowledgeBase) knowledgeBase).getDefaultOWLReasoner().getRootOntology();
+		IRI file = ontology.getOWLOntologyManager().getOntologyDocumentIRI(ontology);
+		String name = "file".equals(file.getScheme()) ? new File(file.toURI()).getName() : file.toString();
 		return ResourceController.newInstance()
 				.getBundle(ReadingWarningsResources.class.getName(), Locale.getDefault(), Prowl2Facts.class.getClassLoader())
-				.getString("knowledgeBaseSaveQuestion");
+				.getString("knowledgeBaseSaveQuestion").replace("{0}", name);
 	}
 }

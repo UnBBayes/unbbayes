@@ -152,6 +152,7 @@ public class ModelFormatsTest {
 			named(editorIn(window).knowledgeBaseMenu(), "saveEvidence").doClick();
 		});
 		assertEquals(1, asked.size());
+		assertTrue(asked.get(0), asked.get(0).contains("VehicleIdentificationTBox.owl?\n"));
 		assertArrayEquals(before, Files.readAllBytes(ontology.toPath()));
 		on(() -> {
 			editorIn(window).setConfirm(question -> true);
