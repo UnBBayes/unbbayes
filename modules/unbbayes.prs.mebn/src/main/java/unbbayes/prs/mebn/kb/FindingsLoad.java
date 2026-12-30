@@ -272,14 +272,13 @@ public final class FindingsLoad {
 	}
 
 	/**
-	 * A question can't reach an entity called true or false, which PowerLoom takes for its own, or one with # in its name, where the generator of the
-	 * network cuts the name (#4424).
+	 * A question can't reach an entity called true or false, which PowerLoom takes for its own (#4424).
 	 *
 	 * @param entity the name of an entity
 	 * @return whether questions work with it
 	 */
 	public static boolean canBeAsked(String entity) {
-		return entity.indexOf('#') < 0 && !"true".equalsIgnoreCase(entity) && !"false".equalsIgnoreCase(entity);
+		return !"true".equalsIgnoreCase(entity) && !"false".equalsIgnoreCase(entity);
 	}
 
 	/**

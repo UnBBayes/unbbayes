@@ -106,6 +106,22 @@ public class HeadlessMebnTest {
 	static final double[] OBJ1_SPEED_T1_WHEELED_IMAGE = { 6.70276455e-04, 0.0183390198, 0.979326691, 1.60610396e-03, 5.79093262e-05 };
 
 	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
+	/** #4424: {@code #} and {@code ?} inside a name are signs of the name. The network cut a name at #, and ? was taken for a wildcard. */
+	@Test
+	public void aNameWithAHashOrAQuestionMarkIsAskedAbout() throws Exception {
+		String vehicles = "../../examples/mebn/VehicleIdentification/VehicleIdentification";
+		String file = new String(java.nio.file.Files.readAllBytes(new java.io.File(vehicles + ".plm").toPath()), java.nio.charset.StandardCharsets.UTF_8);
+		for (String name : new String[] { "a#7", "#7", "a#", "a?", "Who?" }) {
+			java.io.File kb = java.io.File.createTempFile("names", ".plm");
+			kb.deleteOnExit();
+			java.nio.file.Files.write(kb.toPath(), file.replaceAll("\\bOBJ1\\b", "|" + name + "|").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			HeadlessMebn.Model model = HeadlessMebn.load(new java.io.File(vehicles + ".ubf"), kb);
+			String answer = HeadlessMebn.query(model, null, null, java.util.Arrays.asList(new HeadlessMebn.Question("ObjectType", name)),
+					new HeadlessMebn.Options()).toJson();
+			org.junit.Assert.assertTrue(name + ": " + answer, answer.contains("Wheeled"));
+		}
+	}
+
 	@Test
 	public void vehicleIdentificationWithoutFindings() throws Exception {
 		Result r = ask(vehicles, none(), new Question("ObjectType", "Obj1"), new Question("ObjectType", "Obj2"));
