@@ -604,9 +604,35 @@ public class UnBBayesFrame extends JFrame {
 	 *            new module to add.
 	 */
 	public void addWindow(UnBBayesModule newModule) {
+		if (newModule instanceof PageWindow && goToPage(newModule)) {
+			return;
+		}
 		askBeforeClosing(newModule);
 		desktop.add(newModule);
 		newModule.setUnbbayesFrame(this);
+	}
+
+	/** Shows the page of this class that is open already, and drops the new one. @return whether there was one */
+	private boolean goToPage(UnBBayesModule newPage) {
+		for (JInternalFrame frame : desktop.getAllFrames()) {
+			if (frame != newPage && frame.getClass() == newPage.getClass() && !frame.isClosed()) {
+				try {
+					frame.setIcon(false);
+					frame.setSelected(true);
+				} catch (PropertyVetoException e) {
+					Debug.println(getClass(), "Could not show " + frame.getTitle(), e);
+				}
+				frame.toFront();
+				newPage.dispose();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return whether the window in front is a model, which <i>Save</i> would save: there is one, and it isn't a page */
+	boolean hasModelInFront() {
+		return getSelectedWindow() != null && !(getSelectedWindow() instanceof PageWindow);
 	}
 
 	/**
@@ -1210,7 +1236,7 @@ public class UnBBayesFrame extends JFrame {
 		}
 
 		public void openFile() {
-			alOpen.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "start"));
+			chooseFileToOpen();
 		}
 
 		/** The entries of <i>File &rsaquo; New from a plug-in</i>. The last one opens the plug-in manager at <i>More plug-ins</i>. */
@@ -1347,12 +1373,17 @@ public class UnBBayesFrame extends JFrame {
 				&& ((NetworkWindow) each).getFile() != null && title.equals(withoutExtension(((NetworkWindow) each).getFile().getName())));
 	}
 
+	/** Does what <i>File &rsaquo; Open…</i> does, for a card of a plug-in's page (#4747). */
+	public void chooseFileToOpen() {
+		alOpen.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start"));
+	}
+
 	/** Shows File &gt; Open Example, also for a module's own button. The lists are read now, not at start-up. */
 	public void showExamples() {
 		new OpenExampleDialog(this, exampleGroups(), this::openExample, this::showGallery).setVisible(true);
 	}
 
-	private void showGallery() {
+	void showGallery() {
 		// the checked download is opened the way a chosen file is (module choice, load warnings)
 		GalleryOpenDialog.show(this, file -> new OpenFileUsingModulesActionListener(file)
 				.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "gallery")));
@@ -1421,7 +1452,7 @@ public class UnBBayesFrame extends JFrame {
 			((CasesWindow) selected).toNetwork(); // the table is a part of that window's network
 			selected = desktop.getSelectedFrame();
 		}
-		if (!(selected instanceof UnBBayesModule)) {
+		if (!(selected instanceof UnBBayesModule) || selected instanceof PageWindow) {
 			Debug.println(this.getClass(), "No focused window to save.");
 			return;
 		}
@@ -1653,9 +1684,8 @@ public class UnBBayesFrame extends JFrame {
 		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
 		fileMenu.addMenuListener(new MenuListener() {
 			public void menuSelected(MenuEvent e) {
-				boolean hasWindow = getSelectedWindow() != null;
-				save.setEnabled(hasWindow);
-				saveAs.setEnabled(hasWindow);
+				save.setEnabled(hasModelInFront());
+				saveAs.setEnabled(hasModelInFront());
 				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
 				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
@@ -2980,7 +3010,7 @@ public class UnBBayesFrame extends JFrame {
 	 * and {@link #getPluginToolBar()}, which stand at its right end.
 	 */
 	private void createMainToolBar() {
-		mainToolBar = new MainToolBar(resource, () -> editMenu, () -> getSelectedWindow() != null, topPanel);
+		mainToolBar = new MainToolBar(resource, () -> editMenu, this::hasModelInFront, topPanel);
 		mainToolBar.setWordsFrom(EditorColumns.LIST_FOLDS); // with the list, the words go (#2994)
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);
