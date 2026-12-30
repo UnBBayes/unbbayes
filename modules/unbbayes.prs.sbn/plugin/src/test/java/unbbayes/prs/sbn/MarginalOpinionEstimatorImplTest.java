@@ -226,4 +226,61 @@ public class MarginalOpinionEstimatorImplTest {
 
 	}
 
+	/** A small variance is a finding only if the mean is 0 or 1: 10 % with many cases stays 10 % (#4662). */
+	@Test
+	void testSmallVarianceIsNotAFinding() {
+		MarginalOpinionEstimatorImpl toTest = (MarginalOpinionEstimatorImpl) MarginalOpinionEstimatorImpl.getInstance();
+		for (float mean : new float[] { 0.001f, 0.1f, 0.999f }) {
+			IOpinionDTO opinion = toTest.getBinomialOpinion(null, mean, mean * (1 - mean) / 100001);
+			assertEquals(mean, opinion.getMarginals().get(1), 1e-4f);
+			assertEquals(mean, 1 - opinion.getMarginals().get(0), 1e-4f);
+			assertEquals(0f, opinion.getEpistemicUncertainty(), 1e-4f);
+		}
+		// no variance at all: nothing to divide by
+		IOpinionDTO opinion = toTest.getBinomialOpinion(null, 0.25f, 0f);
+		assertEquals(0.25f, opinion.getMarginals().get(1), 0f);
+		assertEquals(0f, opinion.getEpistemicUncertainty(), 0f);
+	}
+
+	/** For three states the shares of the beliefs are the means, however noisy each variance is (#4662). */
+	@Test
+	void testMultinomialSharesAreTheMeans() {
+		MarginalOpinionEstimatorImpl toTest = (MarginalOpinionEstimatorImpl) MarginalOpinionEstimatorImpl.getInstance();
+		double[] mean = { 0.1, 0.2, 0.7 };
+		double[] variance = { 0.00012, 0.00013, 0.00024 };
+		List<StatisticalSummary> stats = new ArrayList<>();
+		for (int state = 0; state < mean.length; state++) {
+			// two samples with this mean and this (sample) variance
+			double half = Math.sqrt(variance[state] / 2);
+			stats.add(new SummaryStatisticsOf(mean[state] - half, mean[state] + half).summary);
+		}
+		IOpinionDTO opinion = toTest.getOpinion(null, stats);
+		float uncertainty = opinion.getEpistemicUncertainty();
+		for (int state = 0; state < mean.length; state++) {
+			// each belief is its share minus one case
+			assertEquals(mean[state] - uncertainty / 3, opinion.getMarginals().get(state), 1e-5);
+		}
+	}
+
+	/** A belief above 1 is rounded to 1, and the others to 0; it used to become 0 itself. */
+	@Test
+	void testBeliefAboveOne() {
+		MarginalOpinionEstimatorImpl toTest = (MarginalOpinionEstimatorImpl) MarginalOpinionEstimatorImpl.getInstance();
+		List<Float> alphas = List.of(5f, -1f, -1f);
+		IOpinionDTO opinion = toTest.calculateMultinomialOpinionBeliefsAndUncertainty(alphas);
+		assertEquals(List.of(1f, 0f, 0f), opinion.getMarginals());
+		assertEquals(0f, opinion.getEpistemicUncertainty(), 0f);
+	}
+
+	/** The mean and variance of some samples. */
+	private static final class SummaryStatisticsOf {
+		private final org.apache.commons.math3.stat.descriptive.SummaryStatistics summary = new org.apache.commons.math3.stat.descriptive.SummaryStatistics();
+
+		private SummaryStatisticsOf(double... samples) {
+			for (double sample : samples) {
+				summary.addValue(sample);
+			}
+		}
+	}
+
 }

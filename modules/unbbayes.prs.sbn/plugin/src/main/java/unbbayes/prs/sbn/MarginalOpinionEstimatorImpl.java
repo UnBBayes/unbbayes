@@ -94,8 +94,10 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 		// this is "u"
 		float uncertainty;
 
-		// if variance == 0 (with error margin), then we have a hard evidence...
-		if (Math.abs(varianceTrue) < ERROR_MARGIN) {
+		// A hard evidence has a variance of 0 AND a mean of 0 or 1 (with error margin). A small variance alone is not
+		// one: the variance of 10 % with 2,000 cases is already below the margin (#4662).
+		if (Math.abs(varianceTrue) < ERROR_MARGIN
+				&& (Math.abs(meanTrue) < ERROR_MARGIN || Math.abs(1f - meanTrue) < ERROR_MARGIN)) {
 			// this is a hard evidence.
 			// hard evidence has no uncertainty
 			uncertainty = 0f;
@@ -110,6 +112,11 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 				marginals.add(1f);
 				marginals.add(0f);
 			}
+		} else if (varianceTrue <= 0f) {
+			// nothing varies, so there's no uncertainty, and nothing to divide by
+			uncertainty = 0f;
+			marginals.add(1f - meanTrue);
+			marginals.add(meanTrue);
 		} else {
 			// common case:
 			// calculate alpha and beta parameters of Beta distribution
@@ -292,8 +299,17 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 			// The common case...
 			// calculate alpha parameters of Dirichlet distribution
 			List<Float> alphas = calculateDirichletAlphaParameter(marginalStats);
-			// calculate opinion beliefs from alphas
-			opinion = calculateMultinomialOpinionBeliefsAndUncertainty(alphas);
+			if (alphas == null) {
+				// nothing varies: the means are the beliefs, without uncertainty
+				List<Float> marginals = new ArrayList<>(marginalStats.size());
+				for (StatisticalSummary stat : marginalStats) {
+					marginals.add((float) stat.getMean());
+				}
+				opinion = new OpinionDTO(marginals, 0f);
+			} else {
+				// calculate opinion beliefs from alphas
+				opinion = calculateMultinomialOpinionBeliefsAndUncertainty(alphas);
+			}
 		} // end of else (i.e., the common case)
 
 		logger.debug("Estimated opinion: {}", opinion);
@@ -306,27 +322,19 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	
 
 	/**
-	 * Calculates the Dirichlet alpha parameters from means and variances
-	 * of marginal probabilities.
+	 * Calculates the Dirichlet alpha parameters from means and variances of marginal probabilities. There is one number
+	 * of cases for the whole node:
 	 * <pre>
-	 * AVG = alpha_i / alpha_0
-	 * VAR = AVG(1-AVG) / (alpha_0 + 1)
+	 * AVG_i = alpha_i / alpha_0
+	 * VAR_i = AVG_i(1-AVG_i) / (alpha_0 + 1)
+	 * alpha_0 = SUM_i[AVG_i(1-AVG_i)] / SUM_i[VAR_i] - 1
+	 * alpha_i = alpha_0 * AVG_i
 	 * </pre>
-	 * <pre>
-	 * alpha_0 = SUM_j[alpha_j]
-	 * </pre>
-	 * <pre>
-	 * VAR(alpha_0 + 1) = AVG(1-AVG)
-	 * VAR*alpha_0 + VAR = AVG-AVG^2
-	 * alpha_0 = (AVG(1-AVG))/VAR - 1
-	 * </pre>
-	 * <pre>
-	 * AVG = alpha_i / alpha_0
-	 * alpha_i = alpha_0 * AVG
-	 * alpha_i = ((AVG(1-AVG))/VAR - 1)* AVG
-	 * </pre>
-	 * @param marginalStats
-	 * @return
+	 * So the shares of the alphas are the means. One estimate for each state would put the sampling noise of its
+	 * variance into its share, however many cases there are (#4662).
+	 * 
+	 * @param marginalStats : mean and variance of each state
+	 * @return the alpha parameters, or null if no state varies (there is no finite number of cases then)
 	 */
 	private List<Float> calculateDirichletAlphaParameter(List<StatisticalSummary> marginalStats) {
 
@@ -334,13 +342,20 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 			throw new NullPointerException("No list of marginal statistics were provided.");
 		}
 
-		// alpha_i = ((AVG(1-AVG))/VAR - 1)* AVG
+		double spread = 0;
+		double variance = 0;
+		for (StatisticalSummary stat : marginalStats) {
+			spread += stat.getMean() * (1 - stat.getMean());
+			variance += stat.getVariance();
+		}
+		if (variance <= 0) {
+			return null;
+		}
+		double cases = spread / variance - 1;
+
 		List<Float> alphas = new ArrayList<>(marginalStats.size());
 		for (StatisticalSummary stat : marginalStats) {
-			double average = stat.getMean();
-			double variance = stat.getVariance();
-			double alpha = ((average * (1 - average)) / variance - 1) * average;
-			alphas.add((float) alpha);
+			alphas.add((float) (cases * stat.getMean()));
 		}
 
 		return alphas;
@@ -458,7 +473,7 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 						if (i == state) {
 							beliefs.set(state, belief);
 						} else {
-							beliefs.set(state, 0f);
+							beliefs.set(i, 0f);
 						}
 					}
 //					disbelief = 0f;
