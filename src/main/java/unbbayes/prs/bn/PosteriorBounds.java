@@ -38,7 +38,8 @@ import unbbayes.prs.Node;
  * <b>Findings that can't all be true</b> are refused wherever they are in the network, also in a part whose tables are
  * left out: before anything else is computed, the probability of the evidence is checked over every table it depends
  * on (those of the observed nodes and of their ancestors). A row with a range is judged by its range, not by the numbers
- * it replaces, and the findings must be possible at every one of the ranged rows' vertices; a row from 0 to 1 is so
+ * it replaces, and the findings must be possible at every vertex of the ranged rows that are left out (the kept ones
+ * are judged at their lowest values, as above), an entry of 1e-12 or less counting as 0; a row from 0 to 1 is so
  * accepted if each of its states leaves them possible. If more than {@link #DEFAULT_MAX_VERTEX_COMBINATIONS} different
  * choices of which entries are 0 would have to be tried, the request is refused without trying them.
  * <p>
@@ -346,7 +347,7 @@ public final class PosteriorBounds {
 						ranges.get(r.getNode(), r.getRow()), r.toString()));
 			}
 		}
-		if (!possibleAtEveryVertex(engine, rowAt, credal)) {
+		if (!possibleAtEveryVertex(engine, rowAt, credal, kept)) {
 			throw new BoundsRefusedException(BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO,
 					credal.isEmpty() ? "the evidence has probability zero: these findings can't all be true in this network"
 							: "the evidence has probability zero under some tables in the ranges: narrow the ranges, "
@@ -355,11 +356,12 @@ public final class PosteriorBounds {
 	}
 
 	/**
-	 * Whether the evidence is possible whatever vertex each ranged row is at, and so whatever tables inside the ranges.
+	 * Whether the evidence is possible whatever vertex each left-out ranged row is at, with the kept ones at their lows.
 	 * Only which entries are above 0 matters, and it is asked as possible or not: with many findings their probability
 	 * itself rounds to 0.
 	 */
-	private static boolean possibleAtEveryVertex(MassEngine engine, List<int[]> rowAt, List<CredalRow> credal) {
+	private static boolean possibleAtEveryVertex(MassEngine engine, List<int[]> rowAt, List<CredalRow> credal,
+			boolean[] kept) {
 		double[][] tables = new double[engine.nodeCount()][];
 		// enough, and quick: possible with every entry that can be 0 taken as 0
 		for (int i = 0; i < credal.size(); i++) {
@@ -371,9 +373,13 @@ public final class PosteriorBounds {
 		// but no table need have all those zeros at once: try each row's vertices
 		List<List<double[]>> choices = new ArrayList<List<double[]>>();
 		long combinations = 1;
-		for (CredalRow row : credal) {
+		for (int i = 0; i < credal.size(); i++) {
+			CredalRow row = credal.get(i);
 			List<double[]> choice = new ArrayList<double[]>();
-			for (int v = 0; v < row.vertexCount(); v++) {
+			if (kept[rowAt.get(i)[0]]) {
+				choice.add(marks(row.entryLow())); // the check on the kept tables asks the same of it
+			}
+			for (int v = 0; choice.isEmpty() || !kept[rowAt.get(i)[0]] && v < row.vertexCount(); v++) {
 				double[] marks = marks(row.vertex(v));
 				if (choice.stream().noneMatch(other -> java.util.Arrays.equals(other, marks))) {
 					choice.add(marks);

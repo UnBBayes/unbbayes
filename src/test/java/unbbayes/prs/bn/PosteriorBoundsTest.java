@@ -322,6 +322,26 @@ public class PosteriorBoundsTest {
 		assertRefusedZero(sure, c, findings, RowRanges.builder().firstState(a, 0, 0.0, 1.0).build());
 	}
 
+	/** Ranged rows that the answer needs don't count against the corners tried for the left-out ones (#4626). */
+	@Test
+	public void keptRangedRowsDoNotRefuseAnUnknownLeftOutRow() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many");
+		ProbabilisticNode a = twoStates(net, "A", null, 0.5f, 0.5f);
+		ProbabilisticNode b = twoStates(net, "B", a, 0.8f, 0.2f, 0.4f, 0.6f);
+		ProbabilisticNode c = twoStates(net, "C", b, 0.7f, 0.3f, 0.1f, 0.9f);
+		RowRanges.Builder ranges = RowRanges.builder().firstState(a, 0, 0.0, 1.0);
+		ProbabilisticNode last = c;
+		for (int i = 0; i < 12; i++) { // a chain under C whose end is the node asked about
+			last = twoStates(net, "D" + i, last, 0.7f, 0.3f, 0.2f, 0.8f);
+			ranges.firstState(last, 0, 0.6, 0.8);
+		}
+		Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+		findings.put(b, 0);
+		BoundsResult result = PosteriorBounds.compute(net, last, findings, ranges.build());
+		assertEquals(12, result.getUsedRows().size());
+		assertTrue(result.getLower(0) > 0);
+	}
+
 	/** Many findings that are all possible are not refused, however small their probability together (#4626). */
 	@Test
 	public void manyUnlikelyFindingsInALeftOutPartAreNotRefused() {
