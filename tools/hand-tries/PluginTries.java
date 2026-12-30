@@ -273,7 +273,8 @@ public final class PluginTries {
 	}
 
 	private static String versionOf(Object holder, String id) throws Exception {
-		return String.valueOf(call(descriptor(holder, id), "getVersion"));
+		Object descriptor = descriptor(holder, id);
+		return descriptor == null ? "" : String.valueOf(call(descriptor, "getVersion"));
 	}
 
 	/** @return the folder that the plug-in is loaded from, or an empty text */
