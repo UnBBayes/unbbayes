@@ -187,6 +187,46 @@ public class OntologyFollowsObservationsTest {
 		assertEquals("Road", finding("TerrainType", "Rgn1").getState().getName());
 	}
 
+	@Test
+	public void renamingAnEntityOrANodeKeepsTheCommentsOfTheFile() throws Exception {
+		OWLDataFactory factory = ontology().getOWLOntologyManager().getOWLDataFactory();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		OWLAxiom commented = stated.getAnnotatedAxiom(Collections.singleton(
+				factory.getOWLAnnotation(factory.getRDFSComment(), factory.getOWLLiteral("seen from the air"))));
+		ontology().getOWLOntologyManager().removeAxiom(ontology(), stated);
+		ontology().getOWLOntologyManager().addAxiom(ontology(), commented);
+		knowledgeBase.getDefaultOWLReasoner().flush();
+		answer();
+		model.getObjectEntityContainer().getEntityInstanceByName("Rgn1").setName("North");
+		model.getDomainResidentNode("TerrainType").setName("GroundType");
+		save();
+		assertTrue(ontology().containsAxiom(commented));
+	}
+
+	@Test
+	public void deletingANodeKeepsItsFacts() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		model.getDomainResidentNode("MTI").delete();
+		save();
+		assertEquals(facts, facts());
+	}
+
+	@Test
+	public void clearingEverythingBringsNoObservationBackOnARemovedEntity() throws Exception {
+		answer();
+		stateTerrainOnlyInAnImport();
+		controller().clearFindings();
+		try {
+			save();
+			fail("the imported fact still holds");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("TerrainType(Rgn1) = VeryRough"));
+		}
+		assertTrue(model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().isEmpty());
+		save();
+	}
+
 	/** One written as a group of statements, under a name that isn't the one the knowledge base gives. */
 	@Test
 	public void aChangedObservationWithMoreArgumentsIsSavedOnce() throws Exception {

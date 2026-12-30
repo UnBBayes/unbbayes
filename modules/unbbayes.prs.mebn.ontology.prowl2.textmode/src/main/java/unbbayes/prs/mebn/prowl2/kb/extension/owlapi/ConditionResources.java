@@ -12,6 +12,7 @@ public class ConditionResources extends ListResourceBundle {
 			{"NO_ENTITY", "The question was not answered, because the type of the variable {3} in the condition {2} has no entity in this model (context node {0}, MFrag {1}). Choose another type for the variable."},
 			{"NOT_KNOWN_DIFFERENT", "The question was not answered, because the ontology does not say whether {3} are different, and the condition {2} needs it (context node {0}, MFrag {1}). Declare them as different individuals in the ontology."},
 			{"STILL_COUNTS", "Removed observations are back in the model, because the ontology still states them: {0}. They are in a file that it imports, or they follow from other facts. Ask or save again to go on with them, or change the ontology."},
+			{"STILL_STATED_OF_REMOVED", "The ontology still states removed observations of entities that are no longer in the model: {0}. They are in a file that it imports, or they follow from other facts, so they may still count. Ask or save again to go on, or change the ontology."},
 			{"OLD_VALUE_STILL_STATED", "The ontology still states the old values of changed observations: {0}. They are in a file that it imports, or they follow from other facts. Change the ontology, or go back to the old values."},
 			{"QUERY_FAILED", "The question was not answered, because the condition {2} could not be checked (context node {0}, MFrag {1}): {3}"},
 		};

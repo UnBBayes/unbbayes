@@ -88,6 +88,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 */
 	@Override
 	public void createGenerativeKnowledgeBase(MultiEntityBayesianNetwork mebn) {
+		observations.startPass();
 		noteLoaded(mebn);
 		if (mebn != mtheoryWithOntologyFindings) {
 			observations.clear();
@@ -125,6 +126,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 
 	/** Notes observations without writing anything in the ontology. */
 	private void note(Collection<?> findings) {
+		observations.startPass();
 		reading = true;
 		try {
 			for (Object finding : findings) {

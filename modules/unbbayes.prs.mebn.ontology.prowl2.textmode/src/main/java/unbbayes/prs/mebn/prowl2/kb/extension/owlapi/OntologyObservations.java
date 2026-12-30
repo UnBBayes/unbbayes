@@ -2,7 +2,10 @@ package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -10,11 +13,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.OWLAxiom;
-import org.semanticweb.owlapi.model.OWLClassAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLDataPropertyAssertionAxiom;
-import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLObjectPropertyAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
@@ -22,6 +22,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
@@ -36,14 +37,53 @@ class OntologyObservations {
 	private static final class Counted {
 		private final RandomVariableFinding finding;
 		private final Set<OWLAxiom> axioms;
+		private final List<Object> arguments;
 
 		private Counted(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
 			this.finding = finding;
 			this.axioms = axioms;
+			this.arguments = argumentTypes(finding.getNode());
 		}
 	}
 
-	private final Map<String, Counted> counted = new LinkedHashMap<String, Counted>();
+	/** The node, entities and value of an observation as objects, which a rename keeps. */
+	private static final class Key {
+		private final List<Object> parts = new ArrayList<Object>();
+
+		private Key(RandomVariableFinding finding) {
+			parts.add(finding.getNode());
+			parts.addAll(Arrays.asList(finding.getArguments()));
+			parts.add(finding.getState());
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			if (!(other instanceof Key) || ((Key) other).parts.size() != parts.size()) {
+				return false;
+			}
+			for (int i = 0; i < parts.size(); i++) {
+				if (((Key) other).parts.get(i) != parts.get(i)) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		@Override
+		public int hashCode() {
+			return parts.stream().mapToInt(System::identityHashCode).reduce(1, (all, one) -> 31 * all + one);
+		}
+	}
+
+	private final Map<Key, Counted> counted = new LinkedHashMap<Key, Counted>();
+	private final OntologyStatements statements = new OntologyStatements();
+	/** For each node read in this pass, the entities for which it has two values. */
+	private final Map<ResidentNode, Set<String>> twoValued = new IdentityHashMap<ResidentNode, Set<String>>();
+
+	/** Called before the observations of a model are used again, which the user may have changed since. */
+	void startPass() {
+		twoValued.clear();
+	}
 
 	void clear() {
 		counted.clear();
@@ -56,11 +96,22 @@ class OntologyObservations {
 	 * @return whether the ontology states the observation already, or it follows from the ontology
 	 */
 	boolean count(RandomVariableFinding finding, Set<OWLAxiom> axioms, OWLReasoner reasoner) {
-		if (finding.getNode().getRandomVariableFindingList().stream()
-				.noneMatch(one -> argumentsOf(one).equals(argumentsOf(finding)) && !keyOf(one).equals(keyOf(finding)))) {
-			counted.put(keyOf(finding), new Counted(finding, axioms));
+		if (!twoValued.computeIfAbsent(finding.getNode(), OntologyObservations::entitiesWithTwoValues).contains(argumentsOf(finding))) {
+			counted.put(new Key(finding), new Counted(finding, axioms));
 		}
 		return holds(axioms, reasoner);
+	}
+
+	private static Set<String> entitiesWithTwoValues(ResidentNode node) {
+		Map<String, String> values = new HashMap<String, String>();
+		Set<String> two = new HashSet<String>();
+		for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+			String value = values.putIfAbsent(argumentsOf(finding), finding.getState().getName());
+			if (value != null && !value.equals(finding.getState().getName())) {
+				two.add(argumentsOf(finding));
+			}
+		}
+		return two;
 	}
 
 	/**
@@ -71,16 +122,22 @@ class OntologyObservations {
 	 *         A removed one is back in the model. The old value of a changed one stops every question and save while it holds.
 	 */
 	void takeOutRemoved(MultiEntityBayesianNetwork mebn, OWLReasoner reasoner, Runnable changed) {
-		Set<String> now = new HashSet<String>();
+		startPass();
+		Set<Object> now = new HashSet<Object>();
 		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
 			for (RandomVariableFinding finding : resident.getRandomVariableFindingList()) {
-				now.add(keyOf(finding));
+				now.add(new Key(finding));
+				now.add(describe(finding));
 			}
 		}
 		List<Counted> removed = new ArrayList<Counted>();
-		for (String key : new ArrayList<String>(counted.keySet())) {
-			if (!now.contains(key)) {
-				removed.add(counted.remove(key));
+		for (Key key : new ArrayList<Key>(counted.keySet())) {
+			if (!now.contains(key) && !now.contains(describe(counted.get(key).finding))) {
+				Counted one = counted.remove(key);
+				// with a deleted or redefined node the user removed no observation, so its facts stay
+				if (!isRedefined(one, mebn)) {
+					removed.add(one);
+				}
 			}
 		}
 		if (removed.isEmpty()) {
@@ -89,37 +146,64 @@ class OntologyObservations {
 		OWLOntology ontology = reasoner.getRootOntology();
 		Set<OWLAxiom> out = new HashSet<OWLAxiom>();
 		for (Counted one : removed) {
-			out.addAll(statements(ontology, one.axioms));
+			out.addAll(statements.of(ontology, one.axioms));
 		}
 		for (Counted one : counted.values()) {
-			out.removeAll(statements(ontology, one.axioms));
+			out.removeAll(statements.of(ontology, one.axioms));
 		}
 		ontology.getOWLOntologyManager().removeAxioms(ontology, out);
 		reasoner.flush();
 		changed.run();
 		List<Counted> back = new ArrayList<Counted>();
 		List<Counted> changedOnes = new ArrayList<Counted>();
+		List<Counted> gone = new ArrayList<Counted>();
 		for (Counted one : removed) {
 			if (holds(one.axioms, reasoner)) {
-				(hasValue(one.finding) ? changedOnes : back).add(one);
+				(hasValue(one.finding) ? changedOnes : hasEntities(one.finding, mebn) ? back : gone).add(one);
 			}
 		}
 		if (!changedOnes.isEmpty()) { // all stay noted, so the next try stops again
-			changedOnes.forEach(one -> counted.put(keyOf(one.finding), one));
-			back.forEach(one -> counted.put(keyOf(one.finding), one));
-			throw stillHolds("OLD_VALUE_STILL_STATED", changedOnes);
+			for (List<Counted> ones : Arrays.asList(changedOnes, back, gone)) {
+				ones.forEach(one -> counted.put(new Key(one.finding), one));
+			}
+			throw new IllegalStateException(stillHolds("OLD_VALUE_STILL_STATED", changedOnes));
 		}
+		List<String> said = new ArrayList<String>();
 		if (!back.isEmpty()) {
 			back.forEach(one -> one.finding.getNode().addRandomVariableFinding(one.finding));
-			throw stillHolds("STILL_COUNTS", back);
+			said.add(stillHolds("STILL_COUNTS", back));
+		}
+		if (!gone.isEmpty()) {
+			said.add(stillHolds("STILL_STATED_OF_REMOVED", gone));
+		}
+		if (!said.isEmpty()) {
+			throw new IllegalStateException(String.join(" ", said));
 		}
 	}
 
-	private static IllegalStateException stillHolds(String key, List<Counted> ones) {
+	private static boolean isRedefined(Counted one, MultiEntityBayesianNetwork mebn) {
+		ResidentNode node = one.finding.getNode();
+		Entity state = one.finding.getState();
+		return mebn.getDomainResidentNodes().stream().noneMatch(other -> other == node) || !argumentTypes(node).equals(one.arguments)
+				|| !(state instanceof ObjectEntityInstance) && !node.getPossibleValueListIncludingEntityInstances().contains(state);
+	}
+
+	private static List<Object> argumentTypes(ResidentNode node) {
+		return node.getArgumentList().stream().map(argument -> (Object) argument.getOVariable().getValueType())
+				.collect(Collectors.toList());
+	}
+
+	private static boolean hasEntities(RandomVariableFinding finding, MultiEntityBayesianNetwork mebn) {
+		List<Entity> entities = new ArrayList<Entity>(Arrays.asList(finding.getArguments()));
+		entities.add(finding.getState());
+		return entities.stream().filter(entity -> entity instanceof ObjectEntityInstance)
+				.allMatch(entity -> mebn.getObjectEntityContainer().getEntityInstanceByName(entity.getName()) != null);
+	}
+
+	private static String stillHolds(String key, List<Counted> ones) {
 		String pattern = ResourceController.newInstance().getBundle(ConditionResources.class.getName(), Locale.getDefault(),
 				OntologyObservations.class.getClassLoader()).getString(key);
-		return new IllegalStateException(MessageFormat.format(pattern,
-				ones.stream().map(one -> describe(one.finding)).collect(Collectors.joining("; "))));
+		return MessageFormat.format(pattern, ones.stream().map(one -> describe(one.finding)).collect(Collectors.joining("; ")));
 	}
 
 	/** @return whether the model has a value for the node and entities of the finding */
@@ -127,13 +211,13 @@ class OntologyObservations {
 		return finding.getNode().getRandomVariableFindingList().stream().anyMatch(one -> argumentsOf(one).equals(argumentsOf(finding)));
 	}
 
-	private static boolean holds(Set<OWLAxiom> axioms, OWLReasoner reasoner) {
+	private boolean holds(Set<OWLAxiom> axioms, OWLReasoner reasoner) {
 		for (OWLOntology ontology : reasoner.getRootOntology().getImportsClosure()) {
-			if (!statements(ontology, axioms).isEmpty()) {
+			if (!statements.of(ontology, axioms).isEmpty()) {
 				return true;
 			}
 		}
-		if (tupleOf(axioms) != null) {
+		if (OntologyStatements.tupleOf(axioms) != null) {
 			return false;
 		}
 		try {
@@ -161,65 +245,6 @@ class OntologyObservations {
 		return false;
 	}
 
-	/** @return the axioms of one ontology that state what these axioms state; empty if it doesn't state all of it */
-	private static Set<OWLAxiom> statements(OWLOntology ontology, Set<OWLAxiom> axioms) {
-		OWLIndividual tuple = tupleOf(axioms);
-		if (tuple != null) {
-			return tupleStatements(ontology, axioms, tuple);
-		}
-		Set<OWLAxiom> found = new HashSet<OWLAxiom>();
-		for (OWLAxiom axiom : axioms) {
-			Set<OWLAxiom> same = ontology.getAxiomsIgnoreAnnotations(axiom);
-			if (same.isEmpty()) {
-				return new HashSet<OWLAxiom>();
-			}
-			found.addAll(same);
-		}
-		return found;
-	}
-
-	/** @return the individual that stands for an observation with more arguments, or null */
-	private static OWLIndividual tupleOf(Set<OWLAxiom> axioms) {
-		for (OWLAxiom axiom : axioms) {
-			if (axiom instanceof OWLClassAssertionAxiom) {
-				return ((OWLClassAssertionAxiom) axiom).getIndividual();
-			}
-		}
-		return null;
-	}
-
-	/** The file may give the individual any name, so it is found by what is said about it. */
-	private static Set<OWLAxiom> tupleStatements(OWLOntology ontology, Set<OWLAxiom> axioms, OWLIndividual tuple) {
-		Map<OWLIndividual, Set<OWLAxiom>> candidates = null;
-		for (OWLAxiom axiom : axioms) {
-			if (!(axiom instanceof OWLObjectPropertyAssertionAxiom)) {
-				continue;
-			}
-			OWLObjectPropertyAssertionAxiom wanted = (OWLObjectPropertyAssertionAxiom) axiom;
-			boolean isSubject = tuple.equals(wanted.getSubject());
-			Map<OWLIndividual, Set<OWLAxiom>> here = new LinkedHashMap<OWLIndividual, Set<OWLAxiom>>();
-			for (OWLObjectPropertyAssertionAxiom stated : ontology.getAxioms(AxiomType.OBJECT_PROPERTY_ASSERTION)) {
-				if (stated.getProperty().equals(wanted.getProperty()) && (isSubject ? stated.getObject().equals(wanted.getObject())
-						: stated.getSubject().equals(wanted.getSubject()))) {
-					OWLIndividual individual = isSubject ? stated.getSubject() : stated.getObject();
-					if (candidates == null || candidates.containsKey(individual)) {
-						Set<OWLAxiom> said = here.computeIfAbsent(individual, k -> new HashSet<OWLAxiom>());
-						said.add(stated);
-						if (candidates != null) {
-							said.addAll(candidates.get(individual));
-						}
-					}
-				}
-			}
-			candidates = here;
-		}
-		Set<OWLAxiom> found = new HashSet<OWLAxiom>();
-		if (candidates != null) {
-			candidates.values().forEach(found::addAll);
-		}
-		return found;
-	}
-
 	private static String argumentsOf(RandomVariableFinding finding) {
 		StringBuilder names = new StringBuilder();
 		for (ObjectEntityInstance argument : finding.getArguments()) {
@@ -230,9 +255,5 @@ class OntologyObservations {
 
 	private static String describe(RandomVariableFinding finding) {
 		return finding.getNode().getName() + "(" + argumentsOf(finding) + ") = " + finding.getState().getName();
-	}
-
-	private static String keyOf(RandomVariableFinding finding) {
-		return describe(finding);
 	}
 }
