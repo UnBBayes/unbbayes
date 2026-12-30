@@ -31,6 +31,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+import com.formdev.flatlaf.icons.FlatSearchIcon;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.controller.BeliefUpdates;
@@ -73,6 +74,8 @@ final class BeliefDetails extends JPanel {
 	private final WrappedText noState = new WrappedText(true);
 	/** Whether this node has bars, when its states aren't filtered away. */
 	private boolean barsShown;
+	/** Whether the bars have a mark for what was believed before any evidence. */
+	private boolean legendShown;
 	private final NodeBars bars;
 	private final JLabel legend;
 	private final WrappedText sentence = new WrappedText(false);
@@ -283,7 +286,7 @@ final class BeliefDetails extends JPanel {
 		((Line) statesTitle.getParent()).setSpaceAbove(one ? 8 : 20);
 		show(statesTitle, !one || probable);
 		barsShown = one && !number && probable;
-		show(legend, one && !number && counts && probable && compared);
+		legendShown = one && !number && counts && probable && compared;
 		show(numberPart, number);
 		show(clickName, !one);
 		for (JComponent part : new JComponent[] {knowTitle, choices, knowHint}) {
@@ -478,6 +481,9 @@ final class BeliefDetails extends JPanel {
 				@Override
 				public void actionPerformed(ActionEvent e) {
 					int next = all.indexOf(Choice.this) + step;
+					while (next >= 0 && next < all.size() && !all.get(next).isVisible()) {
+						next += step; // the filter hides it
+					}
 					if (next >= 0 && next < all.size()) {
 						all.get(next).requestFocusInWindow();
 						choices.scrollRectToVisible(all.get(next).getBounds());
@@ -532,7 +538,8 @@ final class BeliefDetails extends JPanel {
 
 	/** Shows the states whose name has what was typed; what is chosen stays. */
 	private void applyFilter() {
-		boolean many = node instanceof TreeVariable && !shown.isNumber(node) && shown.getStates(node).size() >= MANY_STATES;
+		boolean many = node instanceof TreeVariable && !(node instanceof DecisionNode) && !shown.isNumber(node)
+				&& shown.getStates(node).size() >= MANY_STATES;
 		String typed = many ? stateFilter.getText().trim() : "";
 		String wanted = NodeListPanel.simple(typed);
 		Node of = node;
@@ -545,6 +552,7 @@ final class BeliefDetails extends JPanel {
 		}
 		show(stateFilter, many);
 		show(bars, barsShown && !none);
+		show(legend, legendShown && !none);
 		show(noState, none);
 		noState.setWords(none ? MessageFormat.format(words.getString("detailsNoState"), typed) : "");
 		choices.revalidate();
@@ -610,6 +618,7 @@ final class BeliefDetails extends JPanel {
 
 	private void look() {
 		CanvasPalette palette = CanvasPalette.current();
+		stateFilter.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon()); // it keeps the colours it is made with
 		for (JLabel title : new JLabel[] {statesTitle, knowTitle, dependsTitle, closeTitle}) {
 			title.setFont(PartButton.font(Font.BOLD, 13));
 			title.setForeground(palette.text());

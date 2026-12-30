@@ -2178,9 +2178,19 @@ public class NetworkBeliefsTest {
 			assertTrue(named(beliefs().getDetails(), "knowUncertain").isVisible());
 			stateFilter().setText("pump");
 			assertEquals("one bar of the two", row / 2, bars.getPreferredSize().height);
+			AbstractButton valve = named(beliefs().getDetails(), "knowState1");
+			stateFilter().setText("pu"); // Pipe and what follows are away: below Valve, which is chosen, comes Uncertain evidence
+			valve.requestFocusInWindow();
+		});
+		await(() -> named(beliefs().getDetails(), "knowState1").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowState1").getActionMap().get("choice1").actionPerformed(null));
+		await(() -> named(beliefs().getDetails(), "knowUncertain").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(details().contains(GuiWords.of("detailsBefore")));
 			stateFilter().setText("zzz");
 			assertFalse(bars.getParent().isVisible());
 			assertTrue(find(beliefs().getDetails(), "noState").getParent().isVisible());
+			assertFalse("no line about bars that aren't there", details().contains(GuiWords.of("detailsBefore")));
 		});
 		click("Few", -1);
 		click("Fault", -1);
