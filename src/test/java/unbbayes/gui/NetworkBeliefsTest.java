@@ -349,6 +349,11 @@ public class NetworkBeliefsTest {
 			assertFalse("a decision has no probabilities", find(beliefs().getDetails(), "whatChanged").isShowing());
 			assertEquals("Seismic test?, expected value. yes, best choice " + String.format("%.1f", 22.5) + ". no "
 					+ String.format("%.1f", 20.0), beliefs().getCanvas().getAccessibleContext().getAccessibleDescription());
+			window.setDecimals(2); // the decimals of the options are those of the expected values too
+			assertEquals("yes  " + String.format("%.2f", 22.5), beliefs().getMostLikelyText(network.getNode("Test")));
+			String heard = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.endsWith(". no " + String.format("%.2f", 20.0)));
+			window.setDecimals(1);
 			beliefs().choose(network.getNode("Cost"));
 			beliefs().observe((TreeVariable) network.getNode("Test"), Observation.is(1));
 		});

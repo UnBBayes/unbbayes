@@ -200,7 +200,7 @@ public final class BeliefCard {
 	}
 
 	/** @return the room for the rows of a decision: what they are about, the choice, and the number */
-	private static int choicesWidth(List<ChoiceRows.Row> choices, FontMetrics state) {
+	private int choicesWidth(List<ChoiceRows.Row> choices, FontMetrics state) {
 		int labels = 0, middle = 0, values = 0;
 		for (ChoiceRows.Row row : choices) {
 			labels = Math.max(labels, state.stringWidth(row.getLabel()));
@@ -209,15 +209,10 @@ public final class BeliefCard {
 				values = Math.max(values, state.stringWidth(choice));
 			} else {
 				middle = Math.max(middle, state.stringWidth(choice));
-				values = Math.max(values, state.stringWidth(formatValue(row.getValue())));
+				values = Math.max(values, state.stringWidth(percent.number(row.getValue())));
 			}
 		}
 		return Math.min(labels, LONGEST) + GAP + middle + GAP + values;
-	}
-
-	/** @return an expected value, with one decimal */
-	private static String formatValue(double value) {
-		return String.format("%.1f", value);
 	}
 
 	private void paintChoices(Graphics2D g, CanvasPalette palette, Node node, Rectangle card, List<ChoiceRows.Row> choices, int hoveredState) {
@@ -236,7 +231,7 @@ public final class BeliefCard {
 		for (ChoiceRows.Row row : choices) {
 			Font font = NodeStyle.stateFont().deriveFont(row.isBest() ? Font.BOLD : Font.PLAIN);
 			boolean none = Double.isNaN(row.getValue()); // then what there is to say of it stands in the number's place
-			String value = !none ? formatValue(row.getValue()) : row.getChoice() == null ? "" : row.getChoice();
+			String value = !none ? percent.number(row.getValue()) : row.getChoice() == null ? "" : row.getChoice();
 			write(g, value, font, none ? palette.mutedText() : palette.text(), right - g.getFontMetrics(font).stringWidth(value), middle,
 					Integer.MAX_VALUE);
 			write(g, row.getLabel(), font, palette.text(), card.x + PAD, middle, labels);

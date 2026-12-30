@@ -12,9 +12,12 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.draw.ChoiceRows;
+import unbbayes.util.PercentText;
 
 /** The product designer's words for the panel of a decision (#2993). */
 public class DecisionWordsTest {
+
+	private PercentText numbers = new PercentText(1, Locale.ROOT);
 
 	private final ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), Locale.ENGLISH);
 	private Locale before;
@@ -55,12 +58,22 @@ public class DecisionWordsTest {
 		assertSays("", "", 0, row("a", Double.NaN, false), row("b", 1, false));
 	}
 
+	/** The numbers have the decimals and the decimal sign of the options, and so has the difference (#2993). */
+	@Test
+	public void writesTheDecimalsOfTheOptions() {
+		numbers = new PercentText(3, new Locale("pt", "BR"));
+		assertSays("Best choice: a", "Expected value 2,010. The other option, \u201cb\u201d, has 1,990: 0,020 less.", -1, row("a", 2.01, true),
+				row("b", 1.99, false));
+		numbers = new PercentText(0, Locale.ROOT);
+		assertSays("Best choice: a", "Expected value 2. The other option, \u201cb\u201d, has 2: <1 less.", -1, row("a", 2.01, true), row("b", 1.99, false));
+	}
+
 	private void assertSays(String heading, String sentence, int decided, ChoiceRows.Row... rows) {
 		List<ChoiceRows.Row> list = new ArrayList<ChoiceRows.Row>();
 		for (ChoiceRows.Row row : rows) {
 			list.add(row);
 		}
-		DecisionWords said = DecisionWords.of(list, decided, words);
+		DecisionWords said = DecisionWords.of(list, decided, words, numbers);
 		assertEquals(heading, said.heading);
 		assertEquals(sentence, said.sentence.replace(String.valueOf(DecisionWords.BOLD), ""));
 	}
