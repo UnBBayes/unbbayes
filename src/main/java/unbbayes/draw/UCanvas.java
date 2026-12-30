@@ -1001,7 +1001,8 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	/**
 	 * Lets the arcs be used with the keyboard and read by a screen reader: Tab goes from arc to arc and selects it, Enter and
-	 * Delete call the caller. Without one, which is how every canvas starts, arcs take no focus.
+	 * Delete call the caller. A selected arc then has no handles at its ends. Without one, which is how every canvas starts, arcs take
+	 * no focus.
 	 *
 	 * @param keys what the arcs do and say; null for nothing
 	 */

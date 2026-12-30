@@ -94,6 +94,29 @@ public class ArcKeysTest {
 	}
 
 	@Test
+	public void aSelectedArcHasNoHandles() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			across.setState(UShape.STATE_SELECTED, null);
+			assertTrue("handles without arc keys", handles() > 0);
+			canvas.setArcKeys(keys);
+			assertEquals("gone when the keys come", 0, handles());
+			canvas.setShapeStateAll(UShape.STATE_NONE, null);
+			across.setState(UShape.STATE_SELECTED, null);
+			assertEquals(0, handles());
+		});
+	}
+
+	private int handles() {
+		int count = 0;
+		for (Component each : across.getComponents()) {
+			if (each instanceof UShapeSizeBtn && each.isVisible()) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	@Test
 	public void deleteOnTheCanvasLeavesTheCallersArcThere() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			canvas.setArcKeys(keys);

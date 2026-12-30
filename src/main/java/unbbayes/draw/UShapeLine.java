@@ -320,6 +320,9 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 	 * @param keys what Enter and Delete do, and what a screen reader says; null for an arc without the keyboard
 	 */
 	void setKeys(ArcKeys keys) {
+		if (keys != null) {
+			hideResizeBtn(); // of an arc that was selected before
+		}
 		if (keys != null && !hasKeys) {
 			hasKeys = true;
 			addFocusListener(new FocusAdapter() {
@@ -598,7 +601,8 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	// by young 1/23/2010
 	public void moveResizeBtn() {
-		if (!getCanvas().isShowingHandles(this)) {
+		// with arc keys an arc has no handles: the dots at its ends would cover its arrowhead (core-5.md, a selected arc)
+		if (getCanvas().getArcKeys() != null || !getCanvas().isShowingHandles(this)) {
 			hideResizeBtn();
 			return;
 		}
