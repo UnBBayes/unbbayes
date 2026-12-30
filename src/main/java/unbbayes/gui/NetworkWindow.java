@@ -470,6 +470,17 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 				: pnEditionPane.getModelColumns().getNodeFields().getRefused();
 	}
 
+	/**
+	 * @return what to say when {@link #getRefusedName()} stops Save, with the focus put back in the field; a short name gets a
+	 *         sentence before the reason that names the node
+	 */
+	String explainRefusedName(boolean quitting) {
+		NodePanel fields = pnEditionPane.getModelColumns().getNodeFields();
+		fields.focusRefused();
+		String about = fields.getRefusedShortName(quitting);
+		return about != null ? about : fields.getRefused();
+	}
+
 	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
 	List<MarkedLines> getMarkedLines() {
 		return pnEditionPane == null ? Collections.<MarkedLines>emptyList() : pnEditionPane.getNumbers().getMarkedLines();

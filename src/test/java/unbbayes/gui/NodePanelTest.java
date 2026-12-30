@@ -155,6 +155,9 @@ public class NodePanelTest {
 			field("nodeShortName").setText("a b");
 			window.applyTypedText();
 			assertEquals("Use only letters from A to Z, numbers and _.", window.getRefusedName());
+			assertTrue("a stopped Save says which node and that nothing was saved", window.explainRefusedName(false)
+					.startsWith("Not saved: the short name of "));
+			assertTrue(window.explainRefusedName(true).startsWith("The short name of "));
 			assertEquals("the typed text stays to be corrected", "a b", field("nodeShortName").getText());
 		});
 	}
@@ -240,6 +243,36 @@ public class NodePanelTest {
 		select(node);
 		EdtTestSupport.runOnEdt(() -> assertEquals("11 states",
 				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "stateNames")).getText()));
+	}
+
+	/** The panel is about no single node: it counts the selected ones, however they were selected. */
+	@Test
+	public void severalSelectedNodesAreCounted() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectAllNodes());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("8 nodes selected", columns().getNodePanel().getTitle());
+			assertFalse(find(columns().getNodePanel(), "networkSize").isVisible());
+		});
+		select();
+		EdtTestSupport.runOnEdt(() -> assertEquals("Network", columns().getNodePanel().getTitle()));
+	}
+
+	@Test
+	public void withoutArcsANodesPanelSaysHowToDrawOne() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		EdtTestSupport.runOnEdt(() -> assertNull(find(columns().getNodePanel(), "arcHint")));
+		EdtTestSupport.runOnEdt(() -> {
+			for (unbbayes.prs.Edge edge : new java.util.ArrayList<>(net.getEdges())) {
+				net.removeEdge(edge);
+			}
+			window.getGraphPane().update();
+		});
+		select();
+		select(node);
+		EdtTestSupport.runOnEdt(() -> assertEquals("Draw an arc from what influences it.",
+				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "arcHint")).getText()));
 	}
 
 	private void press(String button) throws Throwable {
