@@ -1,9 +1,10 @@
 // Opening a start-page example again in this browser reopens its own unedited copy (#1260, #1879).
 import { expect, test, type Page } from '@playwright/test';
-import { waitForEditor } from './helpers';
+import { galleryOff, waitForEditor } from './helpers';
 
 /** Opens the Sprinkler example from the start page and waits for the editor; returns the URL. */
 async function openSprinkler(page: Page): Promise<string> {
+  await galleryOff(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Sprinkler', exact: true }).click();
   await page.waitForURL(/\?network=/);

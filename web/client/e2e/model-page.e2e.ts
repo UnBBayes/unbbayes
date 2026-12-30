@@ -99,3 +99,11 @@ test('Copy link stands where Share is, with the two addresses', async ({ page })
   await page.keyboard.press('Escape');
   await expect(links).toBeHidden();
 });
+
+test('the start page of a server with the gallery lists its models, each with its page', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Gallery' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/gallery-cards.png' });
+  await page.getByRole('link', { name: 'Asia (chest clinic)', exact: true }).click();
+  await expect(page).toHaveURL(/\/g\/asia@1$/);
+});

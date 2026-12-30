@@ -4,12 +4,13 @@
 // test-results/two-visitor/ and are attached to the report; they are the flow `two-visitor` of the final gate.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { waitForEditor } from './helpers';
+import { waitForEditor, galleryOff } from './helpers';
 
 const SHOTS = 'test-results/two-visitor';
 
 /** Opens Chest clinic from the start page, as a visitor does, and waits for the editor; returns the network id. */
 async function openAsia(page: Page): Promise<string> {
+  await galleryOff(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Chest clinic (Asia)', exact: true }).click();
   await page.waitForURL(/\?network=/);
