@@ -1,5 +1,6 @@
 package unbbayes.controller;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -113,9 +114,9 @@ public class BeliefUpdates {
 	private Map<TreeVariable, Observation> held = new LinkedHashMap<TreeVariable, Observation>();
 	/** The nodes that the algorithm had added for uncertain evidence when {@link #held} was written. */
 	private Collection<INode> addedThen = Collections.<INode>emptySet();
-	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
+	private Map<TreeVariable, float[]> beliefs = new LinkedHashMap<TreeVariable, float[]>();
 	/** The beliefs right after compiling. */
-	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
+	private Map<TreeVariable, float[]> beforeEvidence = new LinkedHashMap<TreeVariable, float[]>();
 	/** Whether the network was compiled with evidence, so that the beliefs without it are still to be calculated. */
 	private boolean beforeMissing;
 	/** Whether the first update after that hasn't been asked for: what is observed until then waits for it. */
@@ -319,7 +320,7 @@ public class BeliefUpdates {
 			return false;
 		}
 		boolean found = false;
-		Set<TreeVariable> uncertain = new HashSet<TreeVariable>();
+		Set<TreeVariable> uncertain = new LinkedHashSet<TreeVariable>();
 		held.forEach((node, observation) -> {
 			if (!observation.isFinding() && observation.getNumber() == null) {
 				uncertain.add(node);
@@ -337,7 +338,7 @@ public class BeliefUpdates {
 		// the uncertain evidence that is counted. These very nodes: an added node of an earlier update can have the same name
 		Set<INode> added = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
 		added.addAll(EnteredEvidence.addedNodes(network));
-		Set<INode> still = new HashSet<INode>();
+		Set<INode> still = new LinkedHashSet<INode>();
 		added.forEach(each -> still.add(each.getParentNodes().get(0)));
 		addedThen = new ArrayList<INode>(added);
 		found |= !still.containsAll(uncertain); // somebody took it out
@@ -716,7 +717,7 @@ public class BeliefUpdates {
 	}
 
 	private Map<TreeVariable, float[]> readBeliefs() {
-		Map<TreeVariable, float[]> all = new HashMap<TreeVariable, float[]>();
+		Map<TreeVariable, float[]> all = new LinkedHashMap<TreeVariable, float[]>();
 		for (Node node : network.getNodesCopy()) {
 			if (node instanceof TreeVariable) {
 				float[] each = new float[node.getStatesSize()];

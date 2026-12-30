@@ -1,5 +1,7 @@
 package unbbayes.prs;
 
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -53,7 +55,7 @@ public class Network implements Graph{
 		nodeList = new ArrayList<>();
 		edgeList = new ArrayList<>();
 		// ConcurrentHashMap might be better for thread safety, although slower
-		nodeIndexes = new HashMap<>();
+		nodeIndexes = new LinkedHashMap<>();
 
 		// Event responsible for updating the index
 		// for the node that just changed its name.
@@ -580,7 +582,7 @@ public class Network implements Graph{
 	public Collection<? extends INode> getMarkovBlanket(INode target) {
 
 		// use a set to ignore duplicates
-		Set<INode> markovBlanket = new HashSet<INode>();
+		Set<INode> markovBlanket = new LinkedHashSet<INode>();
 
 		// parents
 		markovBlanket.addAll(target.getParentNodes());

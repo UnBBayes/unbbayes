@@ -115,8 +115,8 @@ final class EvidenceImpact extends AbstractAction {
 			double without = session.withFindings(others, read);
 			double difference = NetworkSession.round(with - without);
 			Node node = session.node(finding.getKey());
-			Set<Node> observed = new HashSet<Node>(); // hard findings: they block chains
-			Set<Node> uncertain = new HashSet<Node>(); // soft findings: they only open colliders
+			Set<Node> observed = new LinkedHashSet<Node>(); // hard findings: they block chains
+			Set<Node> uncertain = new LinkedHashSet<Node>(); // soft findings: they only open colliders
 			for (Map.Entry<String, Finding> other : others.entrySet()) {
 				Node at = session.node(other.getKey());
 				(blocks(at, other.getValue()) ? observed : uncertain).add(at);
@@ -241,9 +241,9 @@ final class EvidenceImpact extends AbstractAction {
 
 	/** Whether {@code a} and {@code b} are d-separated given {@code observed}, by the core's test. */
 	static boolean dSeparated(ProbabilisticNetwork net, Node a, Node b, Set<Node> observed) {
-		Set<INode> all = new HashSet<INode>(net.getNodes());
+		Set<INode> all = new LinkedHashSet<INode>(net.getNodes());
 		return MSeparationUtility.newInstance().isDSeparated(all, Collections.<INode>singleton(a),
-				Collections.<INode>singleton(b), new HashSet<INode>(observed));
+				Collections.<INode>singleton(b), new LinkedHashSet<INode>(observed));
 	}
 
 	/**
@@ -255,7 +255,7 @@ final class EvidenceImpact extends AbstractAction {
 	 * @return true if there are more active paths than listed (or the search ran out of steps)
 	 */
 	static boolean activePaths(Node from, Node to, Set<Node> observed, Set<Node> uncertain, List<List<Node>> out) {
-		Set<Node> opensColliders = new HashSet<Node>(); // a node with a finding, or an ancestor of one
+		Set<Node> opensColliders = new LinkedHashSet<Node>(); // a node with a finding, or an ancestor of one
 		for (Node node : observed) {
 			ancestors(node, opensColliders);
 		}

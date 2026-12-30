@@ -1,5 +1,6 @@
 package unbbayes.prs.id;
 
+import java.util.LinkedHashSet;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -90,7 +91,7 @@ public final class DecisionOrder {
 		}
 		Map<DecisionNode, Set<INode>> known = new LinkedHashMap<DecisionNode, Set<INode>>();
 		for (DecisionNode decision : open) {
-			Set<INode> seen = new HashSet<INode>(decision.getParentNodes());
+			Set<INode> seen = new LinkedHashSet<INode>(decision.getParentNodes());
 			before.get(decision).forEach(earlier -> seen.addAll(earlier.getParentNodes()));
 			seen.removeIf(node -> node instanceof DecisionNode);
 			known.put(decision, seen);
@@ -128,7 +129,7 @@ public final class DecisionOrder {
 
 	/** @return this node and everything that a path leads to: against the arcs only, or in both directions */
 	private static Set<INode> reach(INode from, boolean isBothWays) {
-		Set<INode> found = new HashSet<INode>();
+		Set<INode> found = new LinkedHashSet<INode>();
 		List<INode> queue = new ArrayList<INode>();
 		found.add(from);
 		queue.add(from);

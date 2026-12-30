@@ -1,5 +1,6 @@
 package unbbayes.prs.bn;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -137,7 +138,7 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 				
 				// if current node is selected in variable elimination, this will be likely the resulting clique,
 				// because nodes already in different cliques were supposedly eliminated already
-				Collection<Node> tentativeClique = new HashSet<Node>(currentNode.getAdjacents());
+				Collection<Node> tentativeClique = new LinkedHashSet<Node>(currentNode.getAdjacents());
 				tentativeClique.add(currentNode);
 				
 				// extract tentative separators of this clique and iterate on them
@@ -203,7 +204,7 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 									// check if they have common child in network.
 									// if so, this indirected arc is for moralization.
 									// if not, then this indirected arc is for triangulation
-									Collection<Node> commonChildren = new HashSet<Node>(nodeInClique.getChildren());
+									Collection<Node> commonChildren = new LinkedHashSet<Node>(nodeInClique.getChildren());
 									commonChildren.retainAll(nodeInSep.getChildren());
 									if (commonChildren.isEmpty()) {
 										// consider that indirected arc created with triangulation 
@@ -273,9 +274,9 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 		}
 		
 		// extract neighbor nodes that are not part of the clique
-		Collection<Node> neighborNodes = new HashSet<Node>();
+		Collection<Node> neighborNodes = new LinkedHashSet<Node>();
 		for (Node node : clique) {
-			Collection<Node> adjacents = new HashSet<Node>(node.getAdjacents());
+			Collection<Node> adjacents = new LinkedHashSet<Node>(node.getAdjacents());
 			adjacents.removeAll(clique);
 			neighborNodes.addAll(adjacents);
 		}
@@ -293,7 +294,7 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 			
 			// given variable elimination order, 
 			// consider that a tentative clique containing neighbor is the neighbor + its adjacent nodes
-			Collection<Node> neighborClique = new HashSet<Node>(neighbor.getAdjacents());
+			Collection<Node> neighborClique = new LinkedHashSet<Node>(neighbor.getAdjacents());
 			neighborClique.add(neighbor);
 			
 			// don't consider this neighbor and its adjacent nodes in next iteration

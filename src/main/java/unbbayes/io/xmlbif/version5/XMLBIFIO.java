@@ -1,6 +1,7 @@
 package unbbayes.io.xmlbif.version5;
 
 //by young 
+import java.util.LinkedHashSet;
 import java.awt.Color;
 import java.io.File;
 import java.io.FileInputStream;
@@ -241,7 +242,7 @@ public class XMLBIFIO {
 			return logTableMismatch(childNode, table);
 		}
 		Node[] ordered = new Node[currentParents.size()];
-		Set<Node> seen = new HashSet<Node>();
+		Set<Node> seen = new LinkedHashSet<Node>();
 		for (int i = 0; i < ordered.length; i++) {
 			Object variable = table.getVariableAt(i + 1);
 			// Every table variable must be a current parent, and none may repeat. Sizes are

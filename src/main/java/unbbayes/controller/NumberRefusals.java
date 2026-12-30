@@ -1,5 +1,6 @@
 package unbbayes.controller;
 
+import java.util.LinkedHashSet;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -129,7 +130,7 @@ final class NumberRefusals {
 	/** @return the nearest open decision that the number depends on, by a way that no made decision interrupts; or null */
 	private static DecisionNode openDecisionAbove(Node number) {
 		Deque<Node> next = new ArrayDeque<Node>();
-		Set<Node> seen = new HashSet<Node>();
+		Set<Node> seen = new LinkedHashSet<Node>();
 		next.add(number);
 		while (!next.isEmpty()) {
 			for (INode each : next.remove().getParentNodes()) {

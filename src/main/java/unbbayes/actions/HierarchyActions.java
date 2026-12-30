@@ -1,5 +1,6 @@
 package unbbayes.actions;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,8 +55,8 @@ final class HierarchyActions {
 		NodeHierarchy copy = net.getNodeHierarchy().copy();
 		List<Node> nodes = descriptionNodes(net);
 		copy.attachNodes(nodes);
-		Set<Node> listed = new HashSet<Node>();
-		Set<Node> members = new HashSet<Node>(nodes);
+		Set<Node> listed = new LinkedHashSet<Node>();
+		Set<Node> members = new LinkedHashSet<Node>(nodes);
 		JSONArray items = items(copy.getRoot(), members, listed);
 		boolean folders = false;
 		for (int i = 0; i < items.length(); i++) {
@@ -213,7 +214,7 @@ final class HierarchyActions {
 				}
 			}
 			NodeHierarchy built = new NodeHierarchy(NetIO.NET_HIERARCHY_ROOT_LABEL);
-			fill(session, built.getRoot(), items, new HashSet<Node>(members), new HashSet<Node>(), taken, 1);
+			fill(session, built.getRoot(), items, new LinkedHashSet<Node>(members), new LinkedHashSet<Node>(), taken, 1);
 
 			String name = StructureActions.RESOURCES.getString("hierarchyEdit");
 			JSONArray before = view(net);
