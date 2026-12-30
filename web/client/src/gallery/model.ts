@@ -11,12 +11,30 @@ export interface ModelShown {
   copying: boolean;
   /** Whether it starts with evidence; the message about the copy says so. */
   evidence: boolean;
+  about: ModelAbout;
+}
+
+/** Whose model it is and where it comes from, for the panel "About this model" (design §1). */
+export interface ModelAbout {
+  id: string;
+  version: number;
+  authors: string | null;
+  year: number | null;
+  citation: string | null;
+  doi: string | null;
+  source: string | null;
+  licence: string | null;
+  /** How our file differs from the original; null if it doesn't. */
+  changes: string | null;
+  /** The starting findings, each as `node = state`. */
+  evidence: string[];
 }
 
 export interface Model {
   ref: string;
   version: number;
   doc: NetworkDoc;
+  about: ModelAbout;
   /** The beliefs with the starting evidence, or why there are none. */
   beliefs: Pick<BeliefsMessage, 'posteriors' | 'probabilityOfEvidence' | 'error'>;
   /** The answer to `expected_utilities`, as an action's result. */
@@ -68,6 +86,21 @@ export async function loadModel(ref: string, fetcher: typeof fetch = fetch): Pro
         .then((answer) => ({ ok: true, action: 'expected_utilities', data: answer.data }))
         .catch(() => null)
     : null;
-  return { ref, version, doc, beliefs, utilities };
+  const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
+  const about: ModelAbout = {
+    id: ref.slice(0, ref.indexOf('@')),
+    version,
+    authors: text(model.authors),
+    year: typeof model.year === 'number' ? model.year : null,
+    citation: text(model.citation),
+    doi: text(model.doi),
+    source: text(model.source),
+    licence: text(model.licence),
+    changes: text(model.changes),
+    evidence: Object.entries(doc.evidence)
+      .filter(([, finding]) => typeof finding === 'string')
+      .map(([node, state]) => `${node} = ${state}`),
+  };
+  return { ref, version, doc, about, beliefs, utilities };
 }
 

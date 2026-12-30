@@ -50,6 +50,7 @@ import { NoteBeside } from '../account/NoteBeside';
 import { START_PAGE } from '../account/account';
 import type { ModelShown } from '../gallery/model';
 import { ModelStrip } from '../gallery/ModelStrip';
+import { AboutPanel } from '../gallery/AboutPanel';
 import { OnlyWatchChip, OnlyWatchNote, ViewOnlyChip, ViewOnlyNote, onlyExplains, whyViewOnly } from '../account/ViewOnly';
 import { AccountError } from '../account/account';
 import type { May } from '../account/messages';
@@ -357,6 +358,8 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
       window.removeEventListener('pointercancel', lifted, true);
     };
   }, []);
+  // a model's page shows whose it is at first, where there is room (design §1)
+  const [about, setAbout] = useState(() => model !== undefined && window.innerWidth >= 1100);
   const selected = nodes.filter((n) => n.selected);
   const panelsNow = { left: leftPanel, analysis: analysis && doc !== null, node: selected.length === 1 ? selected[0].id : null, front };
   const settled = useRef(panelsNow);
@@ -371,7 +374,8 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
       setFront('right');
     }
   }
-  const rightOpen = open.analysis ? 'analysis' : open.node !== null ? 'node' : null;
+  // a selected node takes the place of "About this model", which comes back after it
+  const rightOpen = open.analysis ? 'analysis' : open.node !== null ? 'node' : about && model ? 'about' : null;
   const leftShown = open.left && !(narrow && rightOpen !== null && open.front === 'right');
   const rightShown = narrow && leftShown ? null : rightOpen;
   const onePanel = narrow && doc !== null && (leftShown || rightShown !== null);
@@ -445,6 +449,17 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
     const name = JSON.stringify(open.node);
     focusOn([...(fromList.current ? [`.evidence-outline [data-node=${name}]`] : []), `.react-flow__node[data-id=${name}]`]);
   }, [open.node, focusOn]);
+  const toggleAbout = () => {
+    if (rightShown === 'about') {
+      setAbout(false);
+      return;
+    }
+    setAbout(true);
+    setFront('right');
+    if (open.node !== null) {
+      closeNode();
+    }
+  };
   const chooseView = useCallback((next: NodeView) => {
     setView(next);
     saveView(next);
@@ -1512,6 +1527,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
           [
             {
               items: [
+                ...(model ? [{ label: messages.gallery.aboutTitle, onSelect: toggleAbout }] : []),
                 { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
                 { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
                 { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
@@ -1543,6 +1559,11 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
               </button>
             </Tip>
             {undoAndRedo}
+            {model && (
+              <button type="button" className="ub-button" aria-pressed={rightShown === 'about'} onClick={toggleAbout}>
+                {messages.gallery.about}
+              </button>
+            )}
             {blocked ? (
               <button type="button" className="ub-button" {...blocked}>
                 <Icon name="align-start-vertical" />
@@ -1778,6 +1799,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
             waiting={rightShown !== 'analysis'}
           />
         )}
+        {model && rightShown === 'about' && <AboutPanel messages={messages} about={model.about} onClose={() => setAbout(false)} />}
         {open.node !== null && (
           // it waits behind the analysis, so that what was typed in it is still there afterwards
           <NodePanel
