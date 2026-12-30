@@ -626,7 +626,7 @@ public class LearnStep implements LearningStep {
 	}
 
 	/** A sentence that takes as many lines as its width asks for. */
-	private static final class Text extends JTextArea {
+	static final class Text extends JTextArea {
 		private static final long serialVersionUID = 1L;
 
 		Text() {
