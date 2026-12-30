@@ -20,6 +20,7 @@ import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
+import unbbayes.prs.extension.IPluginNode;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -545,8 +546,9 @@ class ModelTableDock extends JPanel {
 		unsay();
 		content = table;
 		boolean chance = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode;
-		fromData = chance && owner.getStatesSize() == 0; // an average and a deviation for each class, such as of Naive Bayes
-		numbers = chance && !fromData ? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
+		// an average and a deviation for each class, such as of Naive Bayes; a plug-in's node without states has its own panel
+		fromData = chance && owner.getStatesSize() == 0 && !(owner instanceof IPluginNode);
+		numbers = chance && owner.getStatesSize() > 0 ? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
 		if (content != null) {
 			askForItsRows(content);
 			place.add(content, BorderLayout.CENTER);
