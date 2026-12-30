@@ -171,6 +171,9 @@ class BeliefsView extends JPanel {
 	private final JLabel elsewhereText = new JLabel();
 	private final JButton elsewhereShow;
 	private transient BooleanSupplier showElsewhere;
+	/** in which the numbers of the log are written */
+	private final Locale numberLocale;
+
 	/** While this class sets <i>Show</i> itself. */
 	private boolean quiet;
 
@@ -178,6 +181,7 @@ class BeliefsView extends JPanel {
 		this.words = words;
 		this.host = host;
 		percent = new PercentText(1, locale);
+		numberLocale = locale;
 		missedNumbers = new MissedNumbers(words, percent);
 		files = new AnswerFiles(words, this, host);
 		setLayout(cards);
@@ -459,6 +463,7 @@ class BeliefsView extends JPanel {
 
 	/** Lets go of the answer, so that it can be freed. */
 	void forget() {
+		evidenceLines.clear();
 		closeMissedList(); // its names belong to this answer
 		if (answer != null && answer.getNumbers() != null) {
 			answer.getNumbers().getAnswer().removeNumberListener(numberReady);
@@ -941,7 +946,7 @@ class BeliefsView extends JPanel {
 
 	/** The log has the probability of the evidence after the question and after each observation that is added or taken back. */
 	private void sayEvidence() {
-		String line = answer.evidenceLine(words);
+		String line = answer.evidenceLine(words, numberLocale);
 		if (line != null) {
 			evidenceLines.add(line);
 		}

@@ -722,6 +722,29 @@ public class BeliefsViewTest {
 	}
 
 	@Test
+	public void theProbabilityOfTheEvidenceHasThreeDigits() {
+		assertEquals("0.042%", Answer.percentText(0.00042f, Math.log(0.00042), Locale.US));
+		assertEquals("0.00149%", Answer.percentText(0.0000149f, Math.log(0.0000149), Locale.US));
+		assertEquals("12.3%", Answer.percentText(0.12345f, Math.log(0.12345), Locale.US));
+		assertEquals("100%", Answer.percentText(1f, 0, Locale.US));
+		assertEquals("5.42E-10%", Answer.percentText(5.41735e-12f, Math.log(5.41735e-12), Locale.US));
+		assertEquals("1.00E-4%", Answer.percentText(9.9999e-7f, Math.log(9.9999e-7), Locale.US));
+		assertEquals("0,042%", Answer.percentText(0.00042f, Math.log(0.00042), Locale.forLanguageTag("pt-BR")));
+		assertEquals("1.00E-60%", Answer.percentText(0f, Math.log(1e-62), Locale.US));
+	}
+
+	@Test
+	public void theLogOfAQuestionIsForgottenWhenTheAnswerIsElsewhere() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			assertFalse(beliefs().log().isEmpty());
+			beliefs().setElsewhere("a window", () -> true);
+			assertEquals("", beliefs().log());
+			return null;
+		});
+	}
+
+	@Test
 	public void newProbabilitiesInAQuestionWithNumbersGiveTheBeliefsOfTheQuery() throws Exception {
 		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
 		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
