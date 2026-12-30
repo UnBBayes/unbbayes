@@ -182,7 +182,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		panel = new SidePanel(words);
 		panel.setContent(details);
 		list = new BeliefsList(this, shown, observer, this::openMenu, words);
-		updateLine = new UpdateLine(words, this::updateHere);
+		updateLine = new UpdateLine(words, () -> {
+			if (updates.isNetworkChanging()) {
+				updateHere();
+			} else {
+				updates.update();
+			}
+		});
 		columns = new EditorColumns(list, updateLine.above(scroll), panel, words);
 		panel.addCloseListener(e -> {
 			canvas.setSelectedNode(null);
@@ -558,14 +564,29 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 	}
 
-	/** The line above the cards that says what an update does to the network, while evidence waits for it. */
+	/** @return what is the case while the beliefs are from before the last change */
+	String getOutOfDateText() {
+		return words.getString(updates.getCounted().isEmpty() ? "beliefsNotCounted" : "detailsOld");
+	}
+
+	/**
+	 * The line above the cards while the beliefs are from before the last change, and the cards faded. For an algorithm whose update changes the
+	 * network, it says what the update does.
+	 */
 	private void showUpdateLine() {
-		boolean waits = open && updates.isNetworkChanging() && updates.isOutOfDate();
-		if (waits) {
+		boolean waits = open && updates.isOutOfDate() && !updates.isRunning(); // while it runs, the wait shows
+		canvas.setOutOfDate(waits);
+		if (!waits && !updates.isOutOfDate() && updateLine.takeUsed()) {
+			SwingUtilities.invokeLater(canvas::requestFocusInWindow); // the line goes, and its button with it
+		}
+		if (waits && !updates.isNetworkChanging()) {
+			updateLine.setText(getOutOfDateText(), "", words.getString("updateNow"), true);
+		} else if (waits) {
 			List<INode> gone = updates.getNodesToBeRemoved();
-			updateLine.setText(words.getString("beliefsNotCounted"), gone == null ? words.getString("updateChanges")
+			updateLine.setText(getOutOfDateText(), gone == null ? words.getString("updateChanges")
 					: gone.isEmpty() ? words.getString("updateWrites")
-					: gone.size() == 1 ? words.getString("updateRemovesOne") : MessageFormat.format(words.getString("updateRemoves"), gone.size()));
+					: gone.size() == 1 ? words.getString("updateRemovesOne") : MessageFormat.format(words.getString("updateRemoves"), gone.size()),
+					words.getString("updateHere"), false);
 		}
 		updateLine.setVisible(waits);
 	}
@@ -916,12 +937,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	@Override
 	public void setClosedToInput(boolean closed) {
+		if (closed) {
+			updateLine.keepKeyboard(); // before the wait takes it
+		}
 		window.setUpdating(closed);
 	}
 
 	@Override
 	public void showWait(BeliefUpdates.Wait wait) {
 		window.showWait(wait);
+		showUpdateLine(); // it goes while the wait says that the update runs
 	}
 
 	@Override
@@ -953,9 +978,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		IInferenceAlgorithm algorithm = window.getController().getInferenceAlgorithm();
 		StatusNotice notice = null;
-		if (updates.isOutOfDate()) {
-			parts.add(words.getString("beliefsNotCounted"));
-		} else if (updates.getUpdateNanos() >= 0) {
+		if (!updates.isOutOfDate() && updates.getUpdateNanos() >= 0) { // the line above the cards says that they are old
 			notice = algorithm.getStatusNotice(); // sampling that stopped early says so in the place of the time (#4259)
 			if (notice != null) {
 				parts.add(notice.text());

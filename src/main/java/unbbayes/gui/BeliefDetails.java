@@ -252,7 +252,7 @@ final class BeliefDetails extends JPanel {
 		bars.setNode(number || !probable ? null : node);
 		if (number) {
 			show(sentence, beliefs.getUpdates().isOutOfDate());
-			sentence.setWords(beliefs.getUpdates().isOutOfDate() ? outOfDate(observed) : "");
+			sentence.setWords(beliefs.getUpdates().isOutOfDate() ? outOfDate() : "");
 			showNumber();
 			showParents();
 		} else if (one && !known) {
@@ -269,7 +269,7 @@ final class BeliefDetails extends JPanel {
 		} else {
 			choicesFor = Collections.emptyList();
 			size.setWords(beliefs.getSizeText());
-			sentence.setWords(beliefs.getUpdates().isOutOfDate() ? outOfDate(observed)
+			sentence.setWords(beliefs.getUpdates().isOutOfDate() ? outOfDate()
 					: observed == 0 ? words.getString("detailsNothing") : MessageFormat.format(words.getString("detailsCounts"), observed));
 			show(sentence, true);
 			show(parents, false);
@@ -345,15 +345,15 @@ final class BeliefDetails extends JPanel {
 		closeWhy.setWords(why == null ? "" : why);
 	}
 
-	private String outOfDate(int counted) {
-		return words.getString(counted == 0 ? "beliefsNotCounted" : "detailsOld");
+	private String outOfDate() {
+		return beliefs.getOutOfDateText();
 	}
 
 	private void sayWhatChanged(int observed) {
 		boolean old = beliefs.getUpdates().isOutOfDate();
 		show(sentence, old || observed > 0);
 		if (old) {
-			sentence.setWords(outOfDate(observed));
+			sentence.setWords(outOfDate());
 			return;
 		}
 		int most = -1;

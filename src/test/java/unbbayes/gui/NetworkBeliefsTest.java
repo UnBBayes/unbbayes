@@ -56,6 +56,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
@@ -1544,6 +1545,62 @@ public class NetworkBeliefsTest {
 	}
 
 	/** Another algorithm compiles on a thread of its own. What was counted counts again, and what waited waits. */
+	/** With <i>Update while I work</i> off, a line with <i>Update</i> stands above the cards, which are faded (#3001). */
+	@Test
+	public void oldBeliefsSayItFadeAndUpdate() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		int[] fresh = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(find(window, "updateLine").isVisible());
+			fresh[0] = lookOf(window.getBeliefs().getCanvas());
+		});
+		click("S", 0);
+		click("S", 0); // taken back: nothing waits
+		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+		click("S", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(find(window, "updateLine").isVisible());
+			assertEquals("none is counted", word("beliefsNotCounted"), updateLine());
+			JButton update = (JButton) find(window, "updateHere");
+			assertEquals(word("updateNow"), update.getText());
+			assertTrue(find(window, "updateKeys").isVisible());
+			assertTrue("faded", lookOf(window.getBeliefs().getCanvas()) != fresh[0]);
+			assertEquals("!", ((JLabel) find(window, "updateMark")).getText());
+			update.requestFocusInWindow();
+		});
+		await(() -> find(window, "updateHere").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateHere")).doClick(0));
+		await(() -> !beliefs().getUpdates().isOutOfDate() && beliefs().getCanvas().isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+		click("X", 0); // one counted, one waiting
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("detailsOld"), updateLine()));
+	}
+
+	/** While a slow update runs, the wait says so, and the line with <i>Update</i> is gone (#3001). */
+	@Test
+	public void theUpdateLineGoesWhileASlowUpdateRuns() throws Throwable {
+		open(load(ASIA));
+		Sampler sampler = sample();
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		click("X", 0);
+		sampler.milliseconds = 1500;
+		EdtTestSupport.runOnEdt(() -> {
+			window.validate();
+			Component text = find(window, "updateLineText"), button = find(window, "updateHere");
+			int middle = SwingUtilities.convertPoint(text, 0, text.getHeight() / 2, window).y;
+			assertEquals("level with the button", SwingUtilities.convertPoint(button, 0, button.getHeight() / 2, window).y, middle, 1);
+			button.requestFocusInWindow();
+		});
+		await(() -> find(window, "updateHere").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateHere")).doClick(0));
+		await(() -> beliefs().getUpdates().isRunning() && !find(window, "updateLine").isVisible());
+		await(() -> !beliefs().getUpdates().isRunning() && beliefs().getCanvas().isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> assertFalse(find(window, "updateLine").isVisible()));
+	}
+
 	@Test
 	public void anotherAlgorithmFromBeliefs() throws Throwable {
 		open(load(ASIA));
@@ -1805,7 +1862,9 @@ public class NetworkBeliefsTest {
 		click("A", 0);
 		assertEquals(0.01, belief("A", 0), 1e-6);
 		String waits = window.getStatus().getText();
-		assertTrue(waits, waits.endsWith(" \u00b7 " + GuiWords.of("beliefsNotCounted")));
+		assertFalse("the line above the cards says it", waits.contains(GuiWords.of("beliefsNotCounted")));
+		EdtTestSupport.runOnEdt(() -> assertEquals(word("detailsOld").equals(updateLine()) ? word("detailsOld") : word("beliefsNotCounted"),
+				updateLine()));
 		press(KeyEvent.VK_ENTER, 0);
 		assertEquals(1, belief("A", 0), 1e-6);
 		click("X", 0);
@@ -3268,6 +3327,25 @@ public class NetworkBeliefsTest {
 	}
 
 	/** Shapes beside cards, one of them observed and one with uncertain evidence, for the pull request. */
+	@Test
+	public void picturesOfOldBeliefs() throws Throwable {
+		for (FlatLaf look : looks()) {
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			click("A", 0);
+			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+			click("X", 0);
+			click("L", -1);
+			picture(look, "old-");
+			EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(true));
+			await(() -> !beliefs().getUpdates().isOutOfDate());
+		}
+	}
+
 	@Test
 	public void picturesOfShapes() throws Throwable {
 		for (FlatLaf look : looks()) {
