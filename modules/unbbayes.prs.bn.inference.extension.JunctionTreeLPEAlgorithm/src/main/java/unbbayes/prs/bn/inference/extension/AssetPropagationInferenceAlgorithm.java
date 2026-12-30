@@ -3139,6 +3139,12 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 				continue;
 			}
 			
+			// the caller may give the node of the probability network: the cliques hold the asset network's one (issue #37)
+			Node assetChild = assetNet.getNode(child.getName());
+			if (assetChild != null) {
+				child = assetChild;
+			}
+			
 			// needs to remove duplicates and make sure to use asset nodes instead of prob nodes
 			List<INode> assetParents = new ArrayList<INode>(parents.size());
 			for (INode parent : parents) {
