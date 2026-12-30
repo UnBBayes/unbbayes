@@ -43,10 +43,19 @@ final class MTheoryMockups {
 	/** @param shape how wide the drawing should be for its height */
 	static List<Frame> read(String model, double shape) {
 		List<Frame> all = raw(model);
+		MebnEditor2Mockups.widest = true; // one picture for both languages
 		all.forEach(MTheoryMockups::fit);
+		MebnEditor2Mockups.widest = false;
 		place(all, shape);
 		check(model, all);
 		return all;
+	}
+
+	/** One MFrag of a model for the canvas of <i>Model</i>, with its nodes where the file has them. */
+	static MebnEditor2Mockups.Frag frag(String model, String name, String summary) {
+		Frame f = full(model, true, true, false).stream().filter(x -> x.name.equals(name)).findFirst().get();
+		List<MebnEditor2Mockups.N> nodes = f.nodes.stream().map(n -> new MebnEditor2Mockups.N(n.id(), n.kind(), n.name(), n.sub(), n.x() + 40, n.y() + 30)).toList();
+		return new MebnEditor2Mockups.Frag("Starship_MTheory", name, summary, nodes, f.arcs.stream().map(e -> new String[] { nodes.get(e[0]).id(), nodes.get(e[1]).id() }).toArray(String[][]::new), null);
 	}
 
 	private static List<Frame> raw(String model) {
@@ -73,6 +82,15 @@ final class MTheoryMockups {
 
 	/** The full view of a model. @param variables whether they are nodes, or a line under the MFrag's name  @param states whether residents show them  @param tall for a page, else wide, for a screen or a slide */
 	static List<Frame> full(String model, boolean variables, boolean states, boolean tall) {
+		MebnEditor2Mockups.widest = true;
+		try {
+			return arranged(model, variables, states, tall);
+		} finally {
+			MebnEditor2Mockups.widest = false;
+		}
+	}
+
+	private static List<Frame> arranged(String model, boolean variables, boolean states, boolean tall) {
 		List<Frame> all = raw(model);
 		for (Frame f : all) {
 			Map<String, String> types = new LinkedHashMap<>();
@@ -101,20 +119,25 @@ final class MTheoryMockups {
 		return all;
 	}
 
-	/** The highest frame first, each as far up and then as far left as it fits; the width is the one that gives the largest letters in that shape. */
+	/** Each frame as far up and then as far left as it fits. Of four orders and many widths, the one that gives the largest letters in that shape. */
 	private static void arrange(List<Frame> all, double shape) {
-		List<Frame> order = new ArrayList<>(all);
-		order.sort(Comparator.comparingDouble(f -> -f.h));
+		List<Comparator<Frame>> orders = List.of(Comparator.comparingDouble(f -> -f.h), Comparator.comparingDouble(f -> -f.w), Comparator.comparingDouble(f -> -f.w * f.h), Comparator.comparingInt(all::indexOf));
 		double best = 0, wide = 0, least = all.stream().mapToDouble(f -> f.w).max().orElse(0);
-		for (double w = least; w < least * 6; w += 10) {
-			Rectangle2D size = arrangeIn(order, w);
-			double k = Math.min(shape / size.getWidth(), 1 / size.getHeight());
-			if (k > best) {
-				best = k;
-				wide = w;
+		List<Frame> chosen = all;
+		for (Comparator<Frame> by : orders) {
+			List<Frame> order = new ArrayList<>(all);
+			order.sort(by);
+			for (double w = least; w < least * 6; w += 10) {
+				Rectangle2D size = arrangeIn(order, w);
+				double k = Math.min(shape / size.getWidth(), 1 / size.getHeight());
+				if (k > best) {
+					best = k;
+					wide = w;
+					chosen = order;
+				}
 			}
 		}
-		arrangeIn(order, wide);
+		arrangeIn(chosen, wide);
 	}
 
 	private static Rectangle2D arrangeIn(List<Frame> order, double wide) {
@@ -183,7 +206,7 @@ final class MTheoryMockups {
 		case "c" -> MebnEditor2Mockups.C;
 		default -> MebnEditor2Mockups.V;
 		};
-		String sub = p[8].isEmpty() ? null : kind == MebnEditor2Mockups.I ? DesignKit.t("from ", "de ") + p[8] : p[8].replace(" more", DesignKit.t(" more", " outros"));
+		String sub = p[8].isEmpty() ? null : kind == MebnEditor2Mockups.I ? DesignKit.t("from ", "de ") + p[8] : p[8].replace(" more", DesignKit.t(" more", p[8].endsWith("+ 1 more") ? " outro" : " outros"));
 		String name = p[2].replaceAll(",(?=\\S)", ", ").replaceAll("^\\( (.*) \\)$", "$1").replace("( ", "(").replace(" )", ")");
 		return new MebnEditor2Mockups.N(p[7], kind, name, sub, Integer.parseInt(p[3]), Integer.parseInt(p[4]));
 	}
@@ -294,6 +317,15 @@ final class MTheoryMockups {
 
 	/** The whole drawing at 100 %, as it is in the full view and in a saved picture. */
 	static void draw(Graphics2D g, List<Frame> all, String selected) {
+		MebnEditor2Mockups.widest = true;
+		try {
+			drawn(g, all, selected);
+		} finally {
+			MebnEditor2Mockups.widest = false;
+		}
+	}
+
+	private static void drawn(Graphics2D g, List<Frame> all, String selected) {
 		for (Frame f : all) {
 			Graphics2D h = (Graphics2D) g.create();
 			h.translate(f.x, f.y);
