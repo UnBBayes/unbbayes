@@ -48,6 +48,8 @@ public class SidePanel extends JPanel {
 	private final PartRow head = new PartRow(new BorderLayout());
 	private final PartButton close;
 	private final Body body = new Body();
+	/** What a plug-in adds below the content; empty and hidden without one. */
+	private final PanelSectionBox section = new PanelSectionBox();
 	private final JScrollPane scroll = new JScrollPane(body, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 			JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 
@@ -104,9 +106,18 @@ public class SidePanel extends JPanel {
 		if (content != null) {
 			body.add(content, BorderLayout.NORTH);
 		}
+		JPanel below = new JPanel(new BorderLayout()); // keeps the section at its own height, right below the content
+		below.setOpaque(false);
+		below.add(section, BorderLayout.NORTH);
+		body.add(below, BorderLayout.CENTER);
 		body.revalidate();
 		body.repaint();
 		scroll.getVerticalScrollBar().setValue(0);
+	}
+
+	/** @return the place below the content where a plug-in's section goes */
+	PanelSectionBox getSectionBox() {
+		return section;
 	}
 
 	/** @param listener is told when the user closes the panel, with ✕ or Esc. The panel doesn't hide itself */

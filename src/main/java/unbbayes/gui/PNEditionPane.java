@@ -2225,6 +2225,7 @@ public class PNEditionPane extends JPanel {
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
 			modelColumns.getAboutNode().setTableOpener(netWindow::openTable);
+			modelColumns.setSection(netWindow.getPanelSection());
 			ModelColumns columns = modelColumns;
 			tableDock.setWhenChecked(() -> {
 				columns.getAboutNode().tableChanged(); // what the panel says about the table

@@ -38,6 +38,8 @@ final class ModelColumns extends EditorColumns {
 	private List<String> texts = new ArrayList<String>();
 	private boolean waiting;
 	private final transient NodePanel about;
+	/** The plug-in's section, as the window has it; see {@link #setSection}. */
+	private transient PanelSection section;
 	/** The node the panel was last opened or closed for. */
 	private transient Node panelNode;
 
@@ -163,6 +165,14 @@ final class ModelColumns extends EditorColumns {
 		}
 		about.setSelectedCount(selected.size());
 		describe(NodePanel.shows(one) ? one : null);
+		nodePanel.getSectionBox().show(section, one, selected.size() > 1);
+	}
+
+	/** @param now what a plug-in adds below the panel's content; null for nothing */
+	void setSection(PanelSection now) {
+		section = now;
+		nodePanel.getSectionBox().forget();
+		lookLater();
 	}
 
 	/** @return what the node's panel holds */
