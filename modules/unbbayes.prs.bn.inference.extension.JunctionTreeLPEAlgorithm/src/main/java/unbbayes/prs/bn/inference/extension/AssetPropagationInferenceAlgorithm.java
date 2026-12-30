@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -2421,7 +2422,7 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 		
 		// make sure evidences contains nodes from the asset net, not from the prob net.
 		// also, ensure that only hard evidences are provided here, and check whether this is specifying evidence or "negative" evidence (evidence specifying that some states need to be 0%)
-		Map<INode, List<Float>> aux = new HashMap<INode, List<Float>>(origEvidences.size());
+		Map<INode, List<Float>> aux = new LinkedHashMap<INode, List<Float>>(origEvidences.size());
 		for (Entry<INode, List<Float>> entry : origEvidences.entrySet()) {
 			// prepare to iterate on entry.getValue()
 			List<Float> prob = entry.getValue();	
