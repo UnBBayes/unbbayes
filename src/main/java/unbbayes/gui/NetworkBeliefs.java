@@ -1593,17 +1593,23 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			List<String> lines = new ArrayList<String>();
 			List<DecisionNode> order = DecisionOrder.of(getNodes()).getDecisions();
 			List<DecisionNode> later = order.subList(order.indexOf(node) + 1, order.size()).stream()
-					.filter(each -> !each.isMade()).collect(Collectors.toList());
+					.filter(each -> !isCountedAsMade(each)).collect(Collectors.toList());
 			if (later.size() == 1) {
 				lines.add(MessageFormat.format(words.getString("decisionAssumesOne"),
 						DecisionWords.BOLD + getName(later.get(0)) + DecisionWords.BOLD));
 			} else if (later.size() > 1) {
 				lines.add(MessageFormat.format(words.getString("decisionAssumesSeveral"), String.valueOf(later.size())));
 			}
-			if (!((DecisionNode) node).isMade() && showsAfter(node, new HashSet<Node>())) {
+			if (!isCountedAsMade((DecisionNode) node) && showsAfter(node, new HashSet<Node>())) {
 				lines.add(words.getString("decisionNodesAfter"));
 			}
 			return String.join("\n", lines);
+		}
+
+		/** Whether the beliefs on show count a choice, or all options but one ruled out; not the node, which may wait for an update. */
+		private boolean isCountedAsMade(DecisionNode decision) {
+			Observation counted = updates.getCounted().get(decision);
+			return counted != null && (!counted.isNot() || counted.getExcluded().size() == decision.getStatesSize() - 1);
 		}
 
 		/** Whether a chance node that the arrows lead to from this one shows what follows from a best choice. */

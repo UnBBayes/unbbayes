@@ -768,6 +768,14 @@ public class NetworkBeliefsTest {
 			assertTrue(said("decisionAssumes"), said("decisionAssumes").contains("Second"));
 			beliefs().choose(second);
 			assertTrue(said("decisionAssumes"), said("decisionAssumes").contains(GuiWords.of("decisionNodesAfter")));
+			beliefs().observe((TreeVariable) second, Observation.is(1));
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> { // the choice is taken back, and the numbers go on counting it until Update
+			beliefs().getUpdates().setAtOnce(false);
+			beliefs().observe((TreeVariable) second, null);
+			beliefs().choose(first);
+			assertEquals("", said("decisionAssumes"));
 		});
 	}
 
