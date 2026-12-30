@@ -95,7 +95,7 @@ public final class HandTries {
 	}
 
 	private static void step(String name, Step step) {
-		if (ADDED ? !OF_THE_SHORT_RUN.contains(name) : "save-what-was-drawn".equals(name)) {
+		if (ADDED && !OF_THE_SHORT_RUN.contains(name)) {
 			return;
 		}
 		try {
@@ -150,12 +150,13 @@ public final class HandTries {
 			return null;
 		});
 		settle();
-		// Windows gives the keys to a window that is clicked, not to one that asks: an empty corner of the app
+		// Windows gives the keys to a window that is clicked, not to one that asks: the title bar, right of the menus. The
+		// bottom corner of the start page has a link, which opens a browser over the app
 		clickAt(onEdt(() -> {
 			for (java.awt.Frame one : java.awt.Frame.getFrames()) {
 				if (one.isShowing()) {
 					Point at = one.getLocationOnScreen();
-					return new Point(at.x + 40, at.y + one.getHeight() - 60);
+					return new Point(at.x + one.getWidth() * 72 / 100, at.y + 20);
 				}
 			}
 			throw new AssertionError("no window of the app");
@@ -175,13 +176,13 @@ public final class HandTries {
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
 			check(mfrag() != null, "an MFrag is shown");
-			maximize(); // the screen is small: as a user would
 			String from = onEdt(() -> named("mebnEditor").getClass().getProtectionDomain().getCodeSource().getLocation().toString());
 			say("MEBN's editor was loaded from " + from);
 			check(from.contains("/plugins/") && from.contains(".unbbayes") == ADDED,
 					ADDED ? "from the user's own plug-ins folder" : "from the app's own plug-ins");
 		});
 
+		String[] drawn = new String[2]; // the names at the two ends of the arc that is drawn
 		step("draw-node-and-arc", () -> {
 			Object mfrag = mfrag();
 			int nodes = nodes(mfrag).size();
@@ -194,8 +195,12 @@ public final class HandTries {
 			say("made " + call(made, "getName") + ", arc from " + call(from, "getName"));
 			press(KeyEvent.VK_ESCAPE);
 			click(waitFor("the arc tool", () -> named("toolArc")));
-			drag(centre(from), centre(made));
+			Point[] ends = centres(from, made);
+			drag(ends[0], ends[1]);
 			waitFor("one arc more", () -> edges(mfrag()).size() == edges + 1 ? Boolean.TRUE : null);
+			drawn[0] = (String) call(from, "getName");
+			drawn[1] = (String) call(made, "getName");
+			check(hasArc(mfrag(), drawn[0], drawn[1]), "the arc goes from " + drawn[0] + " to " + drawn[1]);
 			press(KeyEvent.VK_ESCAPE);
 		});
 
@@ -217,11 +222,18 @@ public final class HandTries {
 			check(mfrag != null, shown + " is read again");
 			check(nodes(mfrag).size() == count, "it has " + count + " nodes: " + nodes(mfrag).size());
 			check(edges(mfrag).size() == arcs, "it has " + arcs + " arcs: " + edges(mfrag).size());
+			check(hasArc(mfrag, drawn[0], drawn[1]), "the arc still goes from " + drawn[0] + " to " + drawn[1]);
+			// a model opened again may show another MFrag first: what follows goes on in this one
+			Object again = mfrag;
+			Component editor = named("mebnEditor");
+			onEdt(() -> call(editor, "showMFrag", again));
+			settle();
 		});
 
 		step("cut-and-paste", () -> {
 			int nodes = nodes(mfrag()).size();
-			clickAt(centre(nodes(mfrag()).get(nodes - 1)));
+			// the node that was drawn: after a save and a new reading, the last of the list may be another, and cutting a variable asks
+			clickAt(centre(node(drawn[1])));
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_X);
 			waitFor("the node cut", () -> nodes(mfrag()).size() == nodes - 1 ? Boolean.TRUE : null);
 			press(KeyEvent.VK_CONTROL, KeyEvent.VK_V);
@@ -261,7 +273,11 @@ public final class HandTries {
 			check(zoom.get() > before, "zoom in zooms in");
 			click(waitFor("zoom out", () -> named("zoomOut")));
 			double back = zoom.get();
-			move(middle(canvas));
+			move(onEdt(() -> { // the middle of what is in sight: the canvas itself runs off a small screen
+				java.awt.Rectangle seen = ((JComponent) canvas).getVisibleRect();
+				Point at = canvas.getLocationOnScreen();
+				return new Point(at.x + (int) seen.getCenterX(), at.y + (int) seen.getCenterY());
+			}));
 			robot.keyPress(KeyEvent.VK_CONTROL);
 			robot.mouseWheel(-1);
 			robot.keyRelease(KeyEvent.VK_CONTROL);
@@ -386,6 +402,7 @@ public final class HandTries {
 			click(waitFor("More", () -> named("more")));
 			click(waitFor("Options", () -> named("options")));
 			click(waitFor("Miscellaneous", () -> named("tabMiscellaneous")));
+			picture("mebn-options");
 			click(waitFor("the classic editor's box", () -> named("optionClassicEditor")));
 			Component ok = waitFor("OK", () -> named("ok"));
 			if (onEdt(() -> ok.getLocationOnScreen().y + ok.getHeight() > java.awt.Toolkit.getDefaultToolkit().getScreenSize().height)) {
@@ -403,7 +420,6 @@ public final class HandTries {
 			closeEditor();
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
-			maximize();
 		});
 
 		step("save-picture", () -> {
@@ -419,13 +435,14 @@ public final class HandTries {
 			press(KeyEvent.VK_ENTER);
 			waitFor("the picture " + chosen[0], () -> chosen[0].length() > 0 ? Boolean.TRUE : null);
 			say("picture saved: " + chosen[0] + ", " + chosen[0].length() + " bytes");
+			java.nio.file.Files.copy(chosen[0].toPath(), new File(pictures, "saved-as-picture.png").toPath(),
+					java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		});
 
 		step("open-the-example-again", () -> {
 			closeEditor();
 			open(fresh);
 			waitFor("the new editor", () -> named("mfragCanvas"));
-			maximize();
 		});
 
 		step("load-evidence", () -> {
@@ -470,8 +487,16 @@ public final class HandTries {
 		});
 
 		step("ask-and-cancel", () -> {
-			askAtTheLastTime("DangerToSelf");
-			click(waitFor("Cancel", () -> named("queryStop")));
+			atOnce = true; // the answer may take less than the pauses of an ordinary click
+			try {
+				askAtTheLastTime("DangerToSelf");
+				Component stop = waitFor("Cancel", () -> named("queryStop"));
+				move(middle(stop));
+				robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+				robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+			} finally {
+				atOnce = false;
+			}
 			waitFor("Ask again", () -> {
 				Component button = named("askNow");
 				return button != null && button.isEnabled() && named("queryStop") == null ? button : null;
@@ -491,6 +516,9 @@ public final class HandTries {
 				say("still answering at the save: " + onEdt(() -> named("queryStop") != null));
 				picture("saved-while-asking");
 				click(waitFor("File saved, OK", () -> find(c -> c instanceof AbstractButton && "OK".equals(((AbstractButton) c).getText()))));
+				// the first question's answer would take the panel's place under the second
+				waitFor("the first answer", () -> named("queryStop") == null ? Boolean.TRUE : null);
+				settle();
 				askAtTheLastTime("DangerToSelf");
 				say("still answering at the close: " + onEdt(() -> named("queryStop") != null));
 				closeEditor();
@@ -499,7 +527,6 @@ public final class HandTries {
 			}
 			open(fresh);
 			waitFor("the new editor", () -> named("mfragCanvas"));
-			maximize();
 			check(residents() == residents, "the saved file has " + residents + " resident nodes: " + residents());
 		});
 	}
@@ -600,18 +627,9 @@ public final class HandTries {
 	}
 
 	/** Makes the editor's window as large as the app. */
-	private static void maximize() throws Exception {
-		Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
-		click(waitFor("Maximize", () -> find(frame, c -> "Maximize".equals(tip(c)))));
-	}
-
-	/** Closes the editor's window with the button of its title bar; the inspector has a Close of its own. */
+	/** Closes the editor's tab with Ctrl+W: the window has no inner title bar. */
 	private static void closeEditor() throws Exception {
-		// today's editor has no name; the new one has, whichever of its views shows
-		Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class,
-				named("mebnEditor") != null ? named("mebnEditor") : find(c -> "Open MEBN Options".equals(tip(c)))));
-		click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c))
-				&& javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.plaf.basic.BasicInternalFrameTitlePane.class, c) != null)));
+		press(KeyEvent.VK_CONTROL, KeyEvent.VK_W);
 		waitFor("the editor to close",
 				() -> named("mebnEditor") == null && find(c -> "Open MEBN Options".equals(tip(c))) == null ? Boolean.TRUE : null);
 	}
@@ -714,6 +732,53 @@ public final class HandTries {
 		return new ArrayList<Object>((List<?>) call(mfrag, "getEdges"));
 	}
 
+	private static boolean hasArc(Object mfrag, String from, String to) {
+		for (Object arc : edges(mfrag)) {
+			if (from.equals(call(call(arc, "getOriginNode"), "getName")) && to.equals(call(call(arc, "getDestinationNode"), "getName"))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Where on the screen two nodes are drawn, both at once: the canvas is scrolled to hold the two before either point is
+	 * worked out, since a scroll between them would leave the first one old.
+	 */
+	private static Point[] centres(Object first, Object second) throws Exception {
+		Component canvas = named("mfragCanvas");
+		boolean tooFar = onEdt(() -> {
+			java.awt.Rectangle both = toView(canvas, bounds(canvas, first).union(bounds(canvas, second)));
+			java.awt.Rectangle seen = ((JComponent) canvas).getVisibleRect();
+			return both.width > seen.width || both.height > seen.height;
+		});
+		if (tooFar) {
+			click(waitFor("Fit", () -> named("zoomFit")));
+		}
+		onEdt(() -> {
+			((JComponent) canvas).scrollRectToVisible(toView(canvas, bounds(canvas, first).union(bounds(canvas, second))));
+			return null;
+		});
+		settle();
+		return onEdt(() -> {
+			Point[] points = new Point[2];
+			Object[] both = { first, second };
+			for (int i = 0; i < 2; i++) {
+				java.awt.Rectangle view = toView(canvas, bounds(canvas, both[i]));
+				check(((JComponent) canvas).getVisibleRect().contains(view.getCenterX(), view.getCenterY()),
+						call(both[i], "getName") + " is in view with the other end");
+				points[i] = screen(canvas, view);
+			}
+			return points;
+		});
+	}
+
+	private static java.awt.Rectangle bounds(Component canvas, Object node) {
+		Object shape = call(canvas, "getNodeUShape", node);
+		check(shape != null, call(node, "getName") + " is drawn");
+		return ((Component) shape).getBounds();
+	}
+
 	/** Where on the screen a node of the model is drawn. */
 	private static Point centre(Object node) throws Exception {
 		Component canvas = named("mfragCanvas");
@@ -721,7 +786,7 @@ public final class HandTries {
 			Object shape = call(canvas, "getNodeUShape", node);
 			check(shape != null, call(node, "getName") + " is drawn");
 			java.awt.Rectangle bounds = ((Component) shape).getBounds();
-			((JComponent) canvas).scrollRectToVisible(bounds);
+			((JComponent) canvas).scrollRectToVisible(toView(canvas, bounds));
 			return screen(canvas, toView(canvas, bounds));
 		});
 	}
@@ -739,6 +804,16 @@ public final class HandTries {
 
 	/** A spot of the canvas in sight with no node near it. */
 	private static Point emptySpot(Object mfrag) throws Exception {
+		Point spot = freeSpot(mfrag);
+		if (spot == null) { // a small canvas is full of nodes: Fit, as a user would, shows room around them
+			click(waitFor("Fit", () -> named("zoomFit")));
+			spot = freeSpot(mfrag);
+		}
+		check(spot != null, "the canvas has an empty spot");
+		return spot;
+	}
+
+	private static Point freeSpot(Object mfrag) throws Exception {
 		JComponent canvas = (JComponent) named("mfragCanvas");
 		return onEdt(() -> {
 			java.awt.Rectangle seen = canvas.getVisibleRect();
@@ -760,7 +835,7 @@ public final class HandTries {
 					}
 				}
 			}
-			throw new AssertionError("no empty spot on the canvas");
+			return null;
 		});
 	}
 

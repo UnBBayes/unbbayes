@@ -14,6 +14,7 @@ import java.util.prefs.Preferences;
 
 import javax.swing.JPanel;
 import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.Before;
@@ -35,6 +36,7 @@ public class KeysLineTest {
 
 	@After
 	public void away() throws Exception {
+		SwingUtilities.invokeAndWait(() -> { }); // a box that is still to be placed reads the preferences
 		node.removeNode();
 		KeysLine.preferences = null;
 	}

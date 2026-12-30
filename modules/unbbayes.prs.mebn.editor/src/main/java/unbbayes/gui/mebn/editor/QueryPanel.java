@@ -43,6 +43,8 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
+import unbbayes.prs.mebn.ssbn.UncertainFindingWithNumberException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -87,6 +89,11 @@ class QueryPanel extends JPanel {
 		void openTable(ResidentNode node);
 
 		/** Changes the steps of the number in the model and asks again. */
+		/** Shows an observation on the <i>Evidence</i> tab: that of the node about these entities. */
+		void showEvidence(String node, List<String> entities);
+
+		void showOptions();
+
 		void useFewerSteps(ResidentNode node, int steps);
 
 		/** Opens the form of an observation of this node and these entities. */
@@ -138,11 +145,13 @@ class QueryPanel extends JPanel {
 	/** The node whose table is the reason; null for another reason. */
 	private transient ResidentNode failedTable;
 	/** what helps a question whose table of numbers is too large; null else */
-	private transient SSBNTableTooLargeException tooLarge;
+	private transient Throwable helped; // the problem that the help is about, from QueryProblem.helpFor
 	private final JPanel help = column();
 	private final JTextArea helpText = Look.wrapped("");
 	private final JButton narrow = Look.button("queryUseSteps", "", null);
 	private final JButton observe = Look.link("queryAddObservation", "");
+	private final JButton showEvidence = Look.link("queryShowEvidence", "");
+	private final JButton options = Look.link("queryOptions", "");
 	private final Timer look = new Timer(LOOK_AGAIN, e -> showState());
 
 	QueryPanel(Words words, Evidence evidence, Entities entities, Commands commands) {
@@ -189,14 +198,21 @@ class QueryPanel extends JPanel {
 		Look.primary(narrow);
 		narrow.setText(words.get("beliefsUseSteps", 2)); // hidden until a table is too large
 		narrow.addActionListener(e -> {
-			SSBNTableTooLargeException asked = tooLarge;
+			SSBNTableTooLargeException asked = (SSBNTableTooLargeException) helped;
 			forgetFailure();
 			commands.useFewerSteps(asked.getNodeToNarrow(), asked.getFewerSteps());
 		});
 		observe.setText(words.get("beliefsAddObservation"));
-		observe.addActionListener(e -> commands.addObservation(tooLarge.getNodeToObserve(), entitiesToObserve()));
+		observe.addActionListener(e -> commands.addObservation(((SSBNTableTooLargeException) helped).getNodeToObserve(), entitiesToObserve()));
+		showEvidence.setText(words.get("askShowEvidence"));
+		showEvidence.addActionListener(e -> {
+			UncertainFindingWithNumberException finding = (UncertainFindingWithNumberException) helped;
+			commands.showEvidence(finding.getNode(), finding.getEntities());
+		});
+		options.setText(words.get("options"));
+		options.addActionListener(e -> commands.showOptions());
 		for (JComponent part : new JComponent[] { helpText, (JComponent) Box.createVerticalStrut(UIScale.scale(6)), narrow,
-				(JComponent) Box.createVerticalStrut(UIScale.scale(6)), observe }) {
+				(JComponent) Box.createVerticalStrut(UIScale.scale(6)), observe, showEvidence, options }) {
 			part.setAlignmentX(LEFT_ALIGNMENT);
 			help.add(part);
 		}
@@ -410,7 +426,7 @@ class QueryPanel extends JPanel {
 		failureText = null;
 		log = null;
 		failedTable = null;
-		tooLarge = null;
+		helped = null;
 	}
 
 	/** Asks, if everything is there. */
@@ -566,9 +582,9 @@ class QueryPanel extends JPanel {
 		showFailure(title, text, log, table, null);
 	}
 
-	/** @param tooLarge what the engine says about a table that is too large, or null */
-	void showFailure(String title, String text, String log, ResidentNode table, SSBNTableTooLargeException tooLarge) {
-		this.tooLarge = tooLarge;
+	/** @param helped the problem that the panel can help with, from {@link QueryProblem#helpFor}, or null */
+	void showFailure(String title, String text, String log, ResidentNode table, Throwable helped) {
+		this.helped = helped;
 		failure = title;
 		failureText = text;
 		this.log = log;
@@ -578,19 +594,30 @@ class QueryPanel extends JPanel {
 
 	private List<String> entitiesToObserve() {
 		List<String> names = new ArrayList<String>();
-		for (String name : tooLarge.getEntitiesToObserve()) {
+		for (String name : ((SSBNTableTooLargeException) helped).getEntitiesToObserve()) {
 			names.add(entities.asEntered(name));
 		}
 		return names;
 	}
 
-	/** What to do about a table of numbers that is too large. */
+	/** What to do about a table of numbers that is too large, an uncertain finding or an algorithm that doesn't know numbers. */
 	private void showHelp() {
-		SSBNTableTooLargeException large = running || failure == null ? null : tooLarge;
+		Throwable why = running || failure == null ? null : helped;
+		SSBNTableTooLargeException large = why instanceof SSBNTableTooLargeException ? (SSBNTableTooLargeException) why : null;
+		boolean uncertain = why instanceof UncertainFindingWithNumberException;
+		boolean algorithm = why instanceof NumberNotAnsweredException;
 		boolean numbers = large != null && !large.getUnobserved().isEmpty();
 		ResidentNode node = large == null ? null : large.getNodeToNarrow();
 		boolean fewer = large != null && QueryProblem.canNarrow(large);
-		help.setVisible(numbers || fewer);
+		help.setVisible(numbers || fewer || uncertain || algorithm);
+		showEvidence.setVisible(uncertain);
+		options.setVisible(algorithm);
+		helpText.setVisible(!algorithm); // the engine's message says enough; the link is what helps
+		narrow.setVisible(fewer);
+		observe.setVisible(numbers);
+		if (uncertain) {
+			helpText.setText(words.get("askHelpUncertain"));
+		}
 		if (!numbers && !fewer) {
 			return;
 		}
@@ -602,8 +629,6 @@ class QueryPanel extends JPanel {
 		} else {
 			helpText.setText(words.get(one ? "askHelpObserveIt" : "askHelpObserve"));
 		}
-		narrow.setVisible(fewer);
-		observe.setVisible(numbers);
 	}
 
 	/** @return what gets the focus when the panel opens: the first thing that is still to choose, or <i>Ask</i> */
