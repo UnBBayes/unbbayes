@@ -252,6 +252,8 @@ export interface AccountMessages {
   /** For somebody who may only view the network. */
   viewOnly: string;
   viewOnlyWhy: string;
+  /** Why the teacher of a homework may only look at a student's copy (#3892). */
+  teacherWhy: string;
   openCopy: string;
   nowEditor: string;
   nowViewer: string;
@@ -536,6 +538,7 @@ const en: AccountMessages = {
   nothingShared: 'Nothing shared with you yet. When someone shares a network, open its link and choose Join.',
   viewOnly: 'View only',
   viewOnlyWhy: 'You can view this network, not change it. To try evidence, open a copy.',
+  teacherWhy: 'You can look at this copy, not change it.',
   openCopy: 'Open a copy',
   nowEditor: 'You can now edit this network.',
   nowViewer: 'You can now only view this network.',
@@ -831,6 +834,7 @@ const pt: AccountMessages = {
   nothingShared: 'Nada foi compartilhado com você ainda. Quando alguém compartilhar uma rede, abra o link e escolha Participar.',
   viewOnly: 'Só leitura',
   viewOnlyWhy: 'Você pode ver esta rede, mas não mudá-la. Para testar evidências, abra uma cópia.',
+  teacherWhy: 'Você pode ver esta cópia, não alterá-la.',
   openCopy: 'Abrir uma cópia',
   nowEditor: 'Agora você pode editar esta rede.',
   nowViewer: 'Agora você só pode ver esta rede.',

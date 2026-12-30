@@ -76,6 +76,41 @@ describe('Canvas', () => {
     });
   }
 
+  it("tells a homework's teacher whose copy it is, and offers no copy of it (#3892)", () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    act(() => {
+      socket.push({ type: 'state', ...garden });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'View only' }));
+
+    const note = screen.getByRole('dialog', { name: 'View only' });
+    expect(note.textContent).toContain('You can look at this copy, not change it.');
+    expect(within(note).queryByRole('button', { name: 'Open a copy' })).toBeNull();
+  });
+
+  it("keeps no trace of a student's copy in the teacher's browser (#3892)", async () => {
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'n1', name: 'Garden', openedAt: '2026-01-01T00:00:00.000Z' }]));
+    const fetcher = ((path: string) =>
+      Promise.resolve(Response.json(path === '/api/info' ? { service: 's', actions: [], signIn: true } : { signedIn: true, id: 'ana', displayName: 'Ana', providers: [] }))) as typeof fetch;
+    const messages = messagesFor('en');
+    store.signedInAs('ana');
+    render(
+      <AccountProvider messages={messages} fetcher={fetcher}>
+        <Canvas store={store} messages={messages} fitView={false} />
+      </AccountProvider>,
+    );
+
+    act(() => {
+      socket.push({ type: 'state', ...garden });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    // noted as a link's network, it would stay with the account's name on it
+    await waitFor(() => expect(localStorage.getItem('unbbayes.recent')).toBe('[]'));
+  });
+
   it.each([
     ['en', 4401, "You've been signed out. Sign in again to keep editing.", 'Sign in', 'Set Rain\'s table'],
     ['pt', 4401, 'Sua sessão terminou. Entre de novo para continuar editando.', 'Entrar', 'Definir a tabela de Rain'],
