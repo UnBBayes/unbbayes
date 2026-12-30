@@ -81,8 +81,11 @@ public final class LearningMockups {
 			s.put("15-update-review", () -> update(1, updateReview(), t("2 arcs added, none removed.", "2 arcos adicionados, nenhum removido."), DesignKit.button(t("Back", "Voltar")), DesignKit.button(t("Discard", "Descartar")), DesignKit.primary(t("Save as…", "Salvar como…"))));
 			s.put("19-more-settings", () -> own(2, learn(4), t("Ready to learn from 1,000 rows.", "Pronto para aprender de 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("18-from-settings", () -> fromFile(fromSettings(), t("Ready to learn from 1,012 rows.", "Pronto para aprender de 1.012 linhas."), next(t("Learn the network", "Aprender a rede"))));
-			s.put("17-review-pt", () -> own(3, review(0), "7 arcos aprendidos com GES e BIC.", DesignKit.primary("Abrir a rede")));
 			s.put("16-classifier", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses", "Aprendizado: contact-lenses"), t("Learn a classifier", "Aprender um classificador"), "contact-lenses.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 1, classifier(), t("4 clues, 1 variable to predict.", "4 pistas, 1 variável a prever."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Continue to Learn", "Continuar para Aprender")))));
+			s.put("17-review-pt", () -> { // the page shows it as the Portuguese window, so it is that in every run; the last one, because the language stays
+				DesignKit.pt = true;
+				return own(3, review(0), "7 arcos aprendidos com GES e BIC.", DesignKit.primary("Abrir a rede"));
+			});
 		});
 	}
 

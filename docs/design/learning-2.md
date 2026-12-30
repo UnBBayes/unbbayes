@@ -1,6 +1,6 @@
 # Learning 2.0: UX spec
 
-**Status:** Approved: the direction by Rommel on 2026-12-23, the page by the [independent review](https://github.com/UnBBayes/unbbayes/issues/1153#issuecomment-8168034961) on 2026-12-28. The parts added on 2026-12-30 are in review. Ships with Core 5.0 — **Issues:** #1153 (this design), #1155 to #1157 (the build), #2207 (update with new data), #1095 (arc review) — **Updated:** 2026-12-30 — **Owner:** Org · Product designer
+**Status:** Approved: the direction by Rommel on 2026-12-23, the page by the [independent review](https://github.com/UnBBayes/unbbayes/issues/1153#issuecomment-8168034961) on 2026-12-28, and the parts added on 2026-12-30 by [their own review](https://github.com/UnBBayes/unbbayes/pull/4869). Ships with Core 5.0 — **Issues:** #1153 (this design), #1155 to #1157 (the build), #2207 (update with new data), #1095 (arc review) — **Updated:** 2026-12-30 — **Owner:** Org · Product designer
 
 **Context.** The Learning plug-in builds a Bayesian network from a table with one case per row: first the arcs, then the
 probabilities. Today it opens four small windows one after another, with no way back, and *TAN*, *BAN*, *Virtual Evidence

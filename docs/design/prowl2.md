@@ -1,6 +1,6 @@
 # PR-OWL 2 in the MEBN editor
 
-**Status:** In review. Rommel accepted the direction and three answers on 2026-12-23 ([his answer](https://github.com/UnBBayes/unbbayes/issues/1768#issuecomment-8023749311)) ·
+**Status:** Approved: the direction and three answers by Rommel on 2026-12-23 ([his answer](https://github.com/UnBBayes/unbbayes/issues/1768#issuecomment-8023749311)), the page by [its design review](https://github.com/UnBBayes/unbbayes/pull/4867) on 2026-12-30 ·
 **Issue:** [#4794](https://github.com/UnBBayes/unbbayes/issues/4794) · **Ships with:** Core 5.0, on the day of MEBN 2.0, as its own plug-in version · **Updated:** 2026-12-30
 
 ## Problem
@@ -153,7 +153,7 @@ For `pr-owl2.owl` the panel says *Every PR-OWL 2 model imports this one, so it c
 ![The options with the reasoner of Protégé: one list, Reasoner, with None first](../assets/design/prowl2/light/07-protege-reasoner.png#only-light)
 ![The options with the reasoner of Protégé: one list, Reasoner, with None first](../assets/design/prowl2/dark/07-protege-reasoner.png#only-dark)
 
-**Picture 7.** With Protégé, one list replaces *Current reasoner* and *Choose another reasoner*.
+**Picture 7.** With Protégé, one list replaces *Current reasoner* and *Choose another reasoner*. *None* is always its first line; the others are the reasoners that are installed.
 
 ![The Knowledge base menu with the facts in the ontology: load, save, clear, choose another knowledge base](../assets/design/prowl2/light/15-knowledge-menu.png#only-light)
 ![The Knowledge base menu with the facts in the ontology: load, save, clear, choose another knowledge base](../assets/design/prowl2/dark/15-knowledge-menu.png#only-dark)
@@ -260,6 +260,8 @@ Each is a sentence in the place where it happened, with **Details** for the prog
 
 - **Undo.** *Change…*, the arguments, *Use this*, *Remove the link* and a new node are one step each, with the ontology's part. So are creating, renaming and deleting an entity type, which change a class of the ontology.
   This is **item 13** of the [plan](#plan) and isn't built: today *Undo* leaves the ontology as it is. **Until then**, *Remove the link* and deleting an entity type keep today's questions, which say that it can't be undone.
+  **Before Core 5.0,** whether 13 is ready or not: after an *Undo*, the saved file holds what the screen shows. Nobody has tried yet what is saved then, so this is tried first ([the Uber TL's ruling](https://github.com/UnBBayes/unbbayes/issues/4794#issuecomment-8227380304)): change a link, make a node from a property,
+  and make, rename and delete an entity type; *Undo*, save, open again. Where the file differs, it is repaired, or that step has no *Undo* and says so.
   Removing an import or a property always asks first, because it can't be undone.
 - **Without a mouse.** *Make a node from a property…* does what the drag does. In *Imports*, the arrow keys go from card to card along the arrows, and *Enter* moves to the panel. *Shift F10* opens a card's menu.
 - **Order of the focus.** *Properties to nodes*: filter, list, its buttons, *Show*, table, panel. *Imports*: the two buttons, cards, panel. *Ask*: a problem comes before the fields, and its link is the next stop.
@@ -426,7 +428,7 @@ The case that nothing answers at the address is an illustration.
     | Items | What they get |
     |---|---|
     | 4 to 7, 10 and 12 | The same as with *PR-OWL 2*, because these belong to the shared package, the editor and the *Ask* panel |
-    | 8 | The new names and the one list of reasoners (picture 7), in that plug-in's own options |
+    | 8 | The new names and the one list of reasoners (picture 7), in that plug-in's own options, **and the safe save** (picture 15): today this plug-in too writes the `.owl` in place |
     | 11 | Theirs alone |
     | 1, 2 and 9 | As today, until #344: the facts are used after *In the ontology, with Protégé's reasoner* is chosen in the options, and saving asks for the format |
 - **Item 4 needs one more extension point.** A plug-in can replace the panel of its own kinds of node. Here it adds a part inside MEBN's panel of a resident node.
@@ -459,7 +461,7 @@ The case that nothing answers at the address is an illustration.
 
 - **Large ontologies.** Counting what an import brings, and which of its names the model uses, must not hold up the opening. The cards can show the counts when they are ready.
 - **An MFrag without positions (item 10).** No code that arranges it was found. If the editor does it already, only the status line is left.
-- **Undo for the ontology's part** (item 13) isn't there yet, and its cost isn't known. If it can't be ready for 5.0, the questions stay and nothing else changes.
+- **Undo for the ontology's part** (item 13) isn't there yet, and its cost isn't known. It doesn't hold 5.0: until it is ready, the questions stay. What is saved after an *Undo* does hold it.
 - **To check while building:** a node that is pasted keeps its link and its arguments; a type can't take the name of a class that is there already, so that no class loses what the ontology says about it.
 - **Observations of a relation between three things** were once found when loaded and not when asked ([#250](https://github.com/UnBBayes/unbbayes/issues/250), of 2016). Item 5 lets people make such links easily, so check it first.
 - **New property…**, **Add…** and **Remove…** are the only new functions here. They can wait: with Protégé, its own editor does this.
@@ -471,7 +473,7 @@ The order is by what helps most. A to D are for Core 5.0. The Uber TL confirms t
 | Phase | Builds (items of #4794) | Done when |
 |---|---|---|
 | **A. Open and ask** | 1 facts used on opening · 2 what was read, what to look at · 8 options by where the facts are, and one way to save them | *VehicleIdentification* is opened and *Tracked* is asked without touching an option; *ProcurementRedFlags* still loads its `.plm` |
-| **B. Properties** | 4 the property in the node's panel · 5 arguments in the panel, with a suggestion · 6 the list beside the table, a node without a mouse · **13, new:** *Undo* with the ontology's part | The three nodes to look at in *VehicleIdentification* are settled with the keyboard only, saved, and opened again with the same links |
+| **B. Properties** | 4 the property in the node's panel · 5 arguments in the panel, with a suggestion · 6 the list beside the table, a node without a mouse · **13, new:** *Undo* with the ontology's part | The three nodes to look at in *VehicleIdentification* are settled with the keyboard only, saved, and opened again with the same links. First of all: what is saved after an *Undo* ([behaviour](#behaviour-keyboard-and-accessibility)) |
 | **C. A triplestore's problems** | 12 the condition named, with its link; *Connect first* with its link | Both cases are shown in *Ask*, and the link lands on the condition or on *Address* |
 | **D. Open as, save as** | 3 asked by content, with plain names (with #2223) · 9 *Save as…* · 10 arranging | A file that only one plug-in recognises opens without a question. Pictures 2, 12 and 17 match, in both themes and both languages |
 | **E. May come after 5.0** | 7 imports as a drawing · 11 Protégé's tab | Until then *Imports* is the list that #2217 built, and *Reasoner › Synchronize Reasoner* stays in Protégé's menu |
