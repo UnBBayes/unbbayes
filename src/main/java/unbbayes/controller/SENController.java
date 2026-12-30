@@ -588,9 +588,15 @@ public class SENController {
 	 * Call it after a propagation or a reset, before the evidence tree is updated. The tree and the status line then say which
 	 * options have no expected utility, because the findings are impossible under them (#3490) or another decision comes first (#3528).
 	 *
+	 * A controller without a window only renews {@link #getAnswer()}: a program that calculates the network itself calls it after each calculation.
+	 *
 	 * @param shown true if the numbers of the network include its findings; false after a reset or if there is no answer
 	 */
 	public void showFindings(boolean shown) {
+		if (screen == null) {
+			answer.renew(singleEntityNetwork, shown);
+			return;
+		}
 		clearFindingsStatus();
 		if (enteredStatus != null && enteredStatus.equals(screen.getStatus().getText())) {
 			screen.setStatus(compiledStatus); // this evidence isn't only that of the file any more

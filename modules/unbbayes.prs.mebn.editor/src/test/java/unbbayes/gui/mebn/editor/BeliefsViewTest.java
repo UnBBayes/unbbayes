@@ -291,6 +291,43 @@ public class BeliefsViewTest {
 	// ---- the answer ----
 
 	@Test
+	public void aNumberShowsCoresPanelInThePlaceOfStates() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			Node temperature = null, cooling = null;
+			for (Node node : answer().getNodes()) {
+				temperature = answer().nameOf(node).equalsIgnoreCase("Temperature(R1)") ? node : temperature;
+				cooling = answer().nameOf(node).equalsIgnoreCase("Cooling(R1)") ? node : cooling;
+			}
+			beliefs().choose(temperature);
+			beliefs().observe(cooling, 0);
+			beliefs().choose(temperature);
+			layOut(editor);
+			assertTrue(((Component) part("beliefsNumber")).isVisible());
+			assertFalse(((Component) part("beliefsBars")).isVisible());
+			assertTrue(beliefs().textOf(temperature), beliefs().textOf(temperature).contains("\u00b0C"));
+			picture("number");
+			beliefs().choose(answer().getAsked());
+			layOut(editor);
+			assertTrue(((Component) part("beliefsBars")).isVisible());
+			picture("state");
+			return null;
+		});
+	}
+
+	/** Paints the window to a file of the folder that the property {@code pictures} names, to look at it. */
+	private void picture(String name) throws Exception {
+		String where = System.getProperty("pictures");
+		if (where != null) {
+			BufferedImage image = new BufferedImage(editor.getWidth(), editor.getHeight(), BufferedImage.TYPE_INT_RGB);
+			editor.printAll(image.getGraphics());
+			ImageIO.write(image, "png", new File(where, name + ".png"));
+		}
+	}
+
+	@Test
 	public void theViewOpensOnTheAnswerAndItsParents() throws Exception {
 		on(() -> {
 			assertFalse("there is no answer yet", editor.getHeader().views.isEnabledAt(2));
