@@ -163,6 +163,7 @@ class OptionsWindow extends JDialog {
 		if (base != null) { // null: none was needed yet
 			bases.selectInUse(base);
 		}
+		bases.forgetPick();
 		algorithms.selectInUse(controller.getSSBNGenerator());
 		softEvidence.setSelected(controller.isToIncludeSoftEvidences());
 		aliases.setSelected(controller.isPolymorphismEnabled());
@@ -207,14 +208,16 @@ class OptionsWindow extends JDialog {
 	private boolean useChoices() {
 		ModelController model = controller.getModelController();
 		KnowledgeBase now = model.getKnowledgeBaseInUse();
-		boolean same = !bases.hasSettings() && bases.getSelected().getEngine() == now;
+		// the one in use stays unless the user chose: a model can be opened with one that is none of these very objects (#4794)
+		KnowledgeBase chosen = now == null || bases.isPicked() ? bases.getSelected().getEngine() : now;
+		boolean same = !bases.hasSettings() && chosen == now;
 		try (EngineLock.Hold hold = same ? null : model.holdForKnowledgeBase()) {
 			if (!bases.commitSelected()) {
 				return refused(0, bases, "settingsRefused");
 			}
 			if (!same) {
 				try {
-					controller.setKnowledgeBase(bases.getSelected().getEngine());
+					controller.setKnowledgeBase(chosen);
 				} catch (RuntimeException | LinkageError e) {
 					e.printStackTrace();
 					model.setKnowledgeBase(now); // the new one couldn't be filled

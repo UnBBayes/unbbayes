@@ -935,6 +935,19 @@ public class EditorPluginsTest {
 		on(() -> assertEquals("<html>Test: connected", ((AbstractButton) find("knowledgeBase")).getText()));
 	}
 
+	/** No false note: the first plug-in's failure is made good by the second's knowledge base. */
+	@Test
+	public void aLaterPluginsKnowledgeBaseTakesTheNoteBack() throws Exception {
+		plugin(ID, extension("EditorKnowledgeBaseSection", "a", code(NotOpening.class))
+				+ extension("EditorKnowledgeBaseSection", "b", code(Opening.class)));
+		open(null);
+		on(() -> editor.useKnowledgeBaseOfModel());
+		on(() -> assertSame(Opening.given, editor.getController().getModelController().getKnowledgeBaseInUse()));
+		on(() -> assertFalse(said().startsWith("The model opened with MEBN's own")));
+		on(() -> editor.getController().selectModel());
+		on(() -> assertTrue(all(editor, "noteText0").isEmpty()));
+	}
+
 	/** Never silently: the answers would differ. */
 	@Test
 	public void aModelWhoseKnowledgeBaseCantBeMadeSaysSo() throws Exception {

@@ -478,6 +478,7 @@ public class MEBNEditor extends JPanel {
 	 */
 	void useKnowledgeBaseOfModel() {
 		ModelController model = controller.getModelController();
+		boolean failed = false;
 		for (EditorPlugins.Added<KnowledgeBaseSection> section : plugins.knowledgeBaseSections) {
 			KnowledgeBase before = model.getKnowledgeBaseInUse();
 			try {
@@ -494,9 +495,12 @@ public class MEBNEditor extends JPanel {
 			} catch (Exception | LinkageError e) {
 				e.printStackTrace();
 				model.setKnowledgeBase(before); // it couldn't be filled
-				openingNotes.add(new ModelNote(words.get("baseNotUsed"), words.get("baseNotUsedWhy")));
-				status.setText(words.get("baseNotUsed"));
+				failed = true;
 			}
+		}
+		if (failed) { // and no other plug-in gave one
+			openingNotes.add(new ModelNote(words.get("baseNotUsed"), words.get("baseNotUsedWhy")));
+			status.setText(words.get("baseNotUsed"));
 		}
 	}
 
@@ -2522,9 +2526,9 @@ public class MEBNEditor extends JPanel {
 		return null;
 	}
 
-	/** The plug-ins whose notes failed, which were told. */
 	/** The editor's own notes about how the model was opened. */
 	private final transient List<ModelNote> openingNotes = new ArrayList<ModelNote>();
+	/** The plug-ins whose notes failed, which were told. */
 	private final Set<ModelNotes> failedNotes = Collections.newSetFromMap(new IdentityHashMap<ModelNotes, Boolean>());
 
 	/** @return every plug-in's notes about the model; a plug-in that fails is told, and the others are still asked */

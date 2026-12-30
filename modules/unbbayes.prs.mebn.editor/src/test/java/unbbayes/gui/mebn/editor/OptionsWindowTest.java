@@ -593,6 +593,31 @@ public class OptionsWindowTest {
 		});
 	}
 
+	/** A model can be opened with a knowledge base that is none of the window's own: OK leaves it (#4794). */
+	@Test
+	public void okKeepsTheKnowledgeBaseTheModelWasOpenedWith() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			for (KnowledgeBase opened : Arrays.asList(new Base(), new Base() { })) { // one of a listed type, and of none
+				used().setKnowledgeBase(opened);
+				options.showInUse();
+				click("ok");
+				assertSame(opened, used().getKnowledgeBaseInUse());
+				options.showInUse();
+				click("defaultKnowledgeBase");
+				click("ok");
+				assertNotSame("the user's choice is used", opened, used().getKnowledgeBaseInUse());
+			}
+			Base opened = new Base();
+			used().setKnowledgeBase(opened);
+			options = new OptionsWindow(null, new Words(Locale.ENGLISH), editor.getPlugins(), classic());
+			click(ID + ".base");
+			click("ok");
+			assertSame("a window made afterwards has that one as its choice", opened, used().getKnowledgeBaseInUse());
+		});
+	}
+
 	/** Runs a step on the interface thread while another thread has the engine. */
 	private void whileTheEngineIsBusy(Step step) throws Exception {
 		CountDownLatch taken = new CountDownLatch(1), done = new CountDownLatch(1);
