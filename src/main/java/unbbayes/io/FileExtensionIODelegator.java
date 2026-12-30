@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import unbbayes.util.Debug;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Graph;
 
@@ -84,11 +85,37 @@ public class FileExtensionIODelegator implements BaseIO {
 			this.lastLoadIO = compatibleIOs.iterator().next();
 			return this.lastLoadIO.load(input);
 		} else if (compatibleIOs.size() > 1) {
-			// there were more than 1 compatible IO. This is unexpected.
-			throw new MoreThanOneCompatibleIOException(compatibleIOs);
+			// several take the extension: if only one knows the content, that one reads it (issue #2223)
+			BaseIO sure = onlySureOne(compatibleIOs, input);
+			if (sure == null) {
+				throw new MoreThanOneCompatibleIOException(compatibleIOs);
+			}
+			this.lastLoadIO = sure;
+			return sure.load(input);
 		}
 		
 		throw new LoadException();
+	}
+
+	/** @return the one reader among these that recognises the file, or null if none does or several do */
+	private static BaseIO onlySureOne(List<BaseIO> ios, File file) {
+		BaseIO sure = null;
+		for (BaseIO io : ios) {
+			boolean knows = false;
+			try {
+				knows = io.recognises(file);
+			} catch (IOException | RuntimeException | LinkageError e) {
+				// a reader of a plug-in that fails while looking is not sure; the file still opens
+				Debug.println(FileExtensionIODelegator.class, io + " could not look into " + file + ": " + e);
+			}
+			if (knows) {
+				if (sure != null) {
+					return null;
+				}
+				sure = io;
+			}
+		}
+		return sure;
 	}
 
 	/* (non-Javadoc)
