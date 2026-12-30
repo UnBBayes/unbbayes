@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.NodeNumber;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -2128,6 +2129,34 @@ public class MEBNEditor extends JPanel {
 			header.views.setSelectedIndex(0);
 			leaveAsk(false); // the inspector shows the node
 			canvas.quietly(() -> open(node));
+		}
+
+		@Override
+		public void openAccuracy(ResidentNode node) {
+			if (mfragOf(node) == null) {
+				status.setText(words.get("beliefsNodeGone", node.getName()));
+				return;
+			}
+			header.views.setSelectedIndex(0);
+			leaveAsk(false);
+			canvas.quietly(() -> open(node));
+			selectionChanged();
+			openInspector(true);
+			parts.open(AccuracyPage::new, node);
+		}
+
+		@Override
+		public void useSteps(ResidentNode node, int steps) {
+			NodeNumber number = mfragOf(node) == null ? null : node.getNumber();
+			if (number == null) {
+				status.setText(words.get("beliefsNodeGone", node.getName()));
+				return;
+			}
+			NodeNumber more = new NodeNumber(number.getType(), steps, number.getOwnEdges());
+			if (partHost.editNode(node, words.get("stepSteps", node.getName()), null, () -> nodeEdits.getNumbers().change(node, more),
+					words.get("stepsNow", node.getName(), steps))) {
+				MEBNEditor.this.askAgain(true);
+			}
 		}
 
 		@Override

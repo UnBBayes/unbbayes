@@ -782,6 +782,35 @@ public class BeliefsViewTest {
 		});
 	}
 
+	@Test
+	public void anAnswerInOneStepIsAskedAgainWithTwiceTheSteps() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(((JTextArea) part("beliefsClose")).getText().startsWith("\u2248 Close, not exact"));
+			press("beliefsAccuracy");
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("2");
+			steps.postActionEvent();
+			return null;
+		});
+		ask("Temperature", "R1");
+		on(() -> {
+			assertTrue(status(), answer().isInOneStep(answer().getAsked()));
+			picture("one-step");
+			JButton use = (JButton) part("beliefsUseSteps");
+			assertEquals("Use 4 steps and ask", use.getText());
+			use.doClick();
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(4, answer().residentOf(answer().getAsked()).getNumber().getWantedBins());
+			return null;
+		});
+	}
+
 	private Node find(String name) {
 		return answer().getNodes().stream().filter(one -> answer().nameOf(one).equalsIgnoreCase(name)).findFirst()
 				.orElseThrow(() -> new AssertionError("no " + name + " in " + answer().getNodes().stream().map(answer()::nameOf).collect(java.util.stream.Collectors.toList())));
